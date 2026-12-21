@@ -221,8 +221,11 @@ namespace Neuralife.VirtualHand.Tests
             if(advance)
                 for(int i=0;i<13;i++) { s.Pen.Root.transform.position-=Vector3.up*.005f; Tick(); }
             Assert.AreEqual(expected,s.CapSeated);
+            Assert.AreEqual(expected,s.CapRetained);
             s.Pen.Root.transform.position+=Vector3.up*.08f;
             Tick(); Assert.Zero(s.CapInsertDepthM);
+            Assert.AreEqual(expected,s.CapSeated,"Insertion history must survive withdrawal");
+            Assert.False(s.CapRetained,"Withdrawn tip cannot be retained");
         }
 
         [TestCase(false,false)]

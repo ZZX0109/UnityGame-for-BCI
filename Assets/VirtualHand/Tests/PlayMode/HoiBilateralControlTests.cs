@@ -344,6 +344,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 }
                 for(int j=0;j<14;j++) yield return Tick;
                 rec.Capture("result");
+                Debug.Log($"FINAL21 {id} phase={op.Phase} flip={op.AccumulatedFlipDeg:F2} face={op.PipShownOnTop} palm={op.PalmTurn:F2} stable={op.StableSteps} shiftMm={op.RelativeSlide*1000:F2}");
                 rec.End();
                 Assert.AreEqual(InHandOperatorRuntime.OperatorPhase.Achieved,op.Phase,op.LastRefusal);
                 yield break;
@@ -628,7 +629,10 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.True(menu.HasScored);
         }
 
-        [UnityTest] public IEnumerator InsertCapByBothWrists()
+        [UnityTest] public IEnumerator InsertCapByBothWrists()=>FitCap(false);
+        [UnityTest] public IEnumerator ReleaseAfterInsertion()=>FitCap(true);
+        [UnityTest] public IEnumerator SeatBeforeRelease()=>FitCap(true,true);
+        IEnumerator FitCap(bool release,bool lower=false)
         {
             yield return Begin(BilateralTaskId.CapPen);
             var pen=Item(608);
@@ -656,8 +660,45 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.True(lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,608,out shaft));
             Assert.True(BilateralTaskSuite.ShaftClear(shaft.MinimumSkinDistanceM));
             rec.Capture("seated");
-            rec.End();
             Assert.True(menu.HasScored);
+            if(!release){rec.End();yield break;}
+            if(lower)
+            {
+                // Bring the pen tip close to the bottom before releasing the load.
+                // Route the wrist through the original contact and IK path.
+                yield return Travel(Side.Right,608,cap.position+V(0,47,0)-pen.position,50,3);
+                for(int n=0;n<12;n++)yield return Tick;
+                Assert.True(Bound(608)&&Bound(609));
+                rec.Capture("bottom");
+            }
+            bool stillHeld=false;
+            string lostFit=null;
+            // A latched insertion event is not evidence that the parts stay
+            // together on release. Measure the endpoints after removing each grip.
+            for(int h=1;h>=0;h--){
+                lab.contactDriver.ManualIntent[h]=false;
+                var releaseSide=h==1?Side.Right:Side.Left;
+                Assert.True(lab.TrySetManualGripPose(releaseSide,h==1?608:609,null));
+                for(int n=0;n<30;n++)yield return Tick;
+                Assert.False(Bound(h==1?608:609));
+                if(h==1) stillHeld=Bound(609);
+                float Height(int id)=>lab.ManualTargets.Single(t=>t.objectId==id).cylinderHeightM;
+                var tip=cap.InverseTransformDirection(pen.position-pen.up*(Height(608)*.5f)-cap.position);
+                var offset=new Vector2(tip.x,tip.z).magnitude;
+                float depth=Height(609)*.5f-tip.y;
+                Debug.Log($"CAP21 released={releaseSide} lateral={offset*1000:F3} depth={depth*1000:F3} tilt={Vector3.Angle(cap.up,pen.up):F2} latched={menu.HasScored} retained={menu.CapRetained}");
+                rec.Capture(h==1?"release-pen":"release-both");
+                float clearance=lab.ManualTargets.Single(t=>t.objectId==609).cylinderRadiusM-
+                    lab.ManualTargets.Single(t=>t.objectId==608).cylinderRadiusM-.001f;
+                // Finish both releases and save the second observation even
+                // if the first has already failed.
+                if(!(menu.CapRetained && offset<=clearance && depth>=.024f))
+                    lostFit+=$"{releaseSide}: {menu.Status} gap={clearance-offset} depth={depth}\n";
+            }
+            rec.End();
+            Assert.False(menu.HasAnyBinding);
+            Assert.True(stillHeld,"Support lost when releasing pen");
+            Assert.IsNull(lostFit,lostFit);
         }
     }
 }

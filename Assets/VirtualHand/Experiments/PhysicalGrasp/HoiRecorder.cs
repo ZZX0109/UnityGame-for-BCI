@@ -85,10 +85,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             public string kind="task",task,status;
             public int step,render,slices;
-            public float receivedL,spillL,turns,depthM,validPourSeconds,spillLimitL;
+            public float receivedL,spillL,turns,depthM,capTipDepthM,validPourSeconds,spillLimitL;
             public bool practice,bothSupported,pourInterrupted;
             public bool insertionBlocked,pourBlocked,streamBlocked,carryBlocked;
-            public bool paused,poured,unlockedAndLifted,inserted,twoSupports,delivered;
+            public bool paused,poured,unlockedAndLifted,inserted,capRetained,twoSupports,delivered;
         }
 
         void RecordTask(BilateralTaskSuite s)
@@ -100,6 +100,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 validPourSeconds=s.ValidPourSeconds,spillLimitL=s.SpillLimitL,pourInterrupted=s.PourInterrupted,
                 receivedL=s.MilkInCupL,spillL=s.MilkSpilledL,paused=s.PourPausedMidway,poured=s.PourSuccess,
                 turns=s.LidTurnProgress,unlockedAndLifted=s.LidLiftedOff,depthM=s.CapInsertDepthM,inserted=s.CapSeated,
+                capTipDepthM=s.CapTipDepthM,capRetained=s.CapRetained,
                 twoSupports=s.TrayCarriedByBothHands,delivered=s.TrayDelivered,slices=s.SliceThicknessesM.Count
             }));
         }

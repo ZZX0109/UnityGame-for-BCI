@@ -362,6 +362,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             var closest=Action==TrainingAction.DiceFlip && obs.MinimumSkinDistanceM<0 &&
                 sampler.TrySampleAllClosestSurfaces(activeGeometry,out var skin)?skin:null;
             for(int i=0;i<20;i++) padPlan[i]=physicalLab.ManualArms.GetHandControlValue(side,i);
+            // Choose once from the observed input. TryPlanPadMotion changes
+            // padPlan in place, so a second choice could unload two digits.
+            bool thumbLimited=padPlan[0]>.97f && padPlan[2]<.03f;
+            int reset=direction>0?1:thumbLimited?0:2;
             for(int j=0;j<5;j++)
             {
                 bool roll=Action==TrainingAction.DiceFlip;
@@ -379,7 +383,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     // Re-seat one pad at a time. The remaining contacts support
                     // the object, and the unloaded digit contributes no traction.
                     var back=Vector3.ProjectOnPlane(Vector3.Cross(Vector3.right,surface-body.position),n);
-                    delta=correction+(j==(direction>0?1:2)?back.normalized*.00035f:Vector3.zero);
+                    delta=correction+(j==reset?back.normalized*.00050f:Vector3.zero);
                 }
                 else if(recruit)
                 {

@@ -176,6 +176,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public BilateralProp Cap;
         public float CapInsertDepthM;
         public bool CapSeated;
+        // Current fit and historical insertion are distinct observations.
+        public bool CapRetained { get; private set; }
+        public float CapTipDepthM { get; private set; }
         public bool InsertionBlocked {get; private set;}
         public static bool ShaftClear(float minGapM) =>
             !float.IsInfinity(minGapM) && minGapM>=-.0005f;
@@ -354,6 +357,17 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 }
             }
             else Part(shape,scale,Vector3.zero,Quaternion.identity);
+            if(name=="Bilateral Pen")
+            {
+                // Sweep CCD needs a primitive on the moving body. The convex
+                // shaft keeps its flat end. This inscribed sphere touches the
+                // same plane, without enlarging the barrel or the contact area.
+                var tip=root.AddComponent<SphereCollider>();
+                tip.radius=target.cylinderRadiusM*.9f;
+                tip.center=Vector3.down*(size.y*.5f-tip.radius);
+                tip.contactOffset=.0005f;
+                colliders.Add(tip);
+            }
             if(name=="Bilateral Holder")
                 Part(PrimitiveType.Cube,new Vector3(.12f,.012f,.018f),new Vector3(.103f,-.0145f,.01056f),Quaternion.Euler(0,-5.86f,0));
             if(name=="Bilateral JarGrip")
@@ -468,7 +482,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _hasLid=_lidUnlocked=_capApproach=_transported=_sliceReady=_knifeWasOverPotato=false;
             _lastDepth=_previousSliceHeight=0;
             TrayCarriedByBothHands=TrayDelivered=TrayDropped=TrayTiltedSpill=false;
-            InsertionBlocked=LidLiftedOff=CapSeated=PourPausedMidway=PourSuccess=false;
+            CapTipDepthM=0;
+            CapRetained=InsertionBlocked=LidLiftedOff=CapSeated=PourPausedMidway=PourSuccess=false;
             LidTurnProgress=CapInsertDepthM=MilkInCupL=MilkSpilledL=0;
             SliceThicknessesM.Clear();
             foreach (var prop in ActiveProps)
@@ -746,14 +761,25 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             float depth=-tip.y;
             float room=.5f*(Cap.Size.x-Pen.Size.x)-.001f;
             var entry=tip+axis*(Mathf.Max(depth,0)/Mathf.Max(.01f,axis.y));
-            bool aligned=!InsertionBlocked && Pair(Cap,Pen) && axis.y>.99f &&
+            bool fits=room>0 && axis.y>.99f &&
                 tip.x*tip.x+tip.z*tip.z<room*room && entry.x*entry.x+entry.z*entry.z<room*room;
+            bool aligned=fits && !InsertionBlocked && Pair(Cap,Pen);
             if(!aligned || depth>Cap.Size.y-.001f || depth-_lastDepth>.015f) _capApproach=false;
             if(aligned && depth<=0 && depth>=-.05f) _capApproach=true;
             CapInsertDepthM=_capApproach ? Mathf.Max(0,depth) : 0;
             if(CapInsertDepthM>=CapInsertRequiredM-.000001f) CapSeated=true;
             _lastDepth=depth;
-            StatusLine=$"{CapInsertDepthM*1000:F1} / 24 mm  "+(CapSeated?"完成":!Pair(Cap,Pen)?"请双手分别持笔与帽":InsertionBlocked?"手指挡住入口":!aligned?"方向或轴线偏离":!_capApproach?"退出至入口重新对准":"已对准，缓慢插入");
+            CapTipDepthM=depth;
+            CapRetained=CapSeated && fits && depth>=CapInsertRequiredM && depth<=Cap.Size.y-.001f;
+            if(CapSeated)
+            {
+                string hint=!CapRetained?"当前偏离或退出，重新对准":
+                    Pen.Held?(depth<Cap.Size.y-.004f?"已插入，继续下放至接近帽底":"先松笔，再松帽"):
+                    Cap.Held?"松开笔帽":"双手已松开，当前仍套合";
+                StatusLine=$"曾达标 · 当前深度 {depth*1000:F1} mm  {hint}";
+                return;
+            }
+            StatusLine=$"{CapInsertDepthM*1000:F1} / 24 mm  "+(!Pair(Cap,Pen)?"请双手分别持笔与帽":InsertionBlocked?"手指挡住入口":!aligned?"方向或轴线偏离":!_capApproach?"退出至入口重新对准":"已对准，缓慢插入");
         }
 
         void TickCarryTray()

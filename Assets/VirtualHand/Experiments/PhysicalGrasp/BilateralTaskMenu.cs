@@ -23,6 +23,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public bool TwoSupports=>_suite!=null && _suite.TrayCarriedByBothHands;
         public float ReceivedL=>_suite?.MilkInCupL ?? 0;
         public bool PausedMidway=>_suite!=null && _suite.PourPausedMidway;
+        public bool CapRetained => _suite!=null && _suite.CapRetained;
         public string Status => _suite?.StatusLine ?? "";
         internal event Action<BilateralTaskSuite> TaskObserved;
         public BilateralTaskId Selected => _suite?.ActiveTask ?? BilateralTaskId.PourMilk;
