@@ -125,7 +125,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             double now=lastStep=Now;
             Trial.Step=lab.ManualStep;
             if(lab.HoiPlayback || lab.EegOwnsRightFingers){Trial.End(now,"SourceChanged",false);return;}
-            if(!Tracked(0)||!Tracked(1)||!Tip(hand,out var tip))
+            bool left=Tracked(0),right=Tracked(1);
+            if(journal.RecordMotion)
+            {
+                journal.Sample(now,Trial.Step,0,lab.ManualWrist(Side(0)),left);
+                journal.Sample(now,Trial.Step,1,lab.ManualWrist(Side(1)),right);
+            }
+            if(!left||!right||!Tip(hand,out var tip))
             {
                 Trial.Tick(now,false); return;
             }

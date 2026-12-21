@@ -58,7 +58,9 @@ def collect(matrix):
             group=[r for r in combined if r['hand']==side and int(r['diameter'])==size]
             if group:
                 print(side,size,len(group),[r['result'] for r in group],
-                    'peak',max((r.get('peakMm_afterMm') or 0) for r in group),
+                    'planned',len(group),'started',sum(bool(r.get('folder')) for r in group),
+                    'placed',sum(r.get('success')=='True' for r in group),
+                    'peak',max((r['peakMm_afterMm'] for r in group if r.get('peakMm_afterMm') is not None),default=None),
                     'outgoing',[r.get('outgoingPeak') for r in group])
 
 

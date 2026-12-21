@@ -179,16 +179,48 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public readonly string Session=Guid.NewGuid().ToString("N");
         public readonly string Folder;
         readonly StreamWriter stream;
-        int sequence;
+        StreamWriter wrist;
+        int sequence,point;
+        [Serializable] sealed class WristSample
+        {
+            public string session,hand;
+            public int trial,seq,step;
+            public double time;
+            public bool valid;
+            public float[] p_m=new float[3];
+        }
+        readonly WristSample sample=new WristSample();
+        public bool RecordMotion=>wrist!=null;
+        public void Sample(double time,int step,int side,Transform model,bool tracked)
+        {
+            if(wrist==null)return;
+            var p=model?model.position:Vector3.zero;
+            sample.session=Session;sample.trial=sequence;sample.time=time;sample.step=step;
+            sample.seq=point;sample.hand=side==0?"L":"R";
+            sample.valid=model&&tracked&&float.IsFinite(p.x)&&float.IsFinite(p.y)&&float.IsFinite(p.z);
+            var values=sample.p_m;
+            if(sample.valid){values[0]=p.x;values[1]=p.y;values[2]=p.z;}
+            else sample.p_m=null;
+            try{wrist.WriteLine(JsonUtility.ToJson(sample));}
+            catch(IOException e){Debug.LogError("Wrist trace interrupted "+e.Message);wrist=null;}
+            finally{sample.p_m=values;}
+            if(side==1)point++;
+        }
         readonly List<string> summaryRows=new List<string>();
         public AssessmentJournal()
         {
             Folder=Path.Combine(Application.persistentDataPath,"Assessment06",Session);
             Directory.CreateDirectory(Folder);
+            if(Environment.GetEnvironmentVariable("NL06_MOTION")=="1")
+            {
+                try{wrist=new StreamWriter(new FileStream(Path.Combine(Folder,"wrist.ndjson"),FileMode.CreateNew,FileAccess.Write,FileShare.Read));}
+                catch(IOException e){Debug.LogWarning("No wrist trace "+e.Message);}
+            }
             stream=new StreamWriter(new FileStream(Path.Combine(Folder,"events.ndjson"),FileMode.CreateNew,FileAccess.Write,FileShare.Read));
         }
         public AssessmentTrial Start(FunctionTask task,TestLane lane,int hand,int slot,int retry,TrialSource source,double now)
         {
+            point=0;
             return new AssessmentTrial(task,lane,hand,slot,retry,Session,++sequence,source,now,
                 Save);
         }
@@ -200,6 +232,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public void Export()
         {
             stream.Flush();
+            if(wrist!=null)try{wrist.Flush();}catch(IOException e){Debug.LogError(e.Message);wrist=null;}
             using var csv=new StreamWriter(Path.Combine(Folder,"attempts.csv"));
             csv.WriteLine("session,trial,task,hand,lane,source,slot,retry,gaze,highlightShown,firstLookS,reachS,contactS,holdS,moveS,releaseS,returnS,elapsedS,result,quality,validCount,receivedMl,spilledMl,bothSeconds,autonomous");
             var times=new Dictionary<string,string>();
@@ -216,6 +249,6 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     At("Return"),seconds,r.detail,r.quality,r.validCount,r.receivedMl,r.spilledMl,r.bothSeconds,false));
             }
         }
-        public void Dispose()=>stream.Dispose();
+        public void Dispose(){stream.Dispose();wrist?.Dispose();}
     }
 }
