@@ -71,7 +71,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public const float SuccessHalfWindowL = 0.05f; // ±0.05 L of target
         public const float PourTiltThresholdDeg = 55f;
         // A single step just below the flow threshold can precede a dropped jug.
-        const float PourReturnDeg = 45f;
+        internal const float PourReturnDeg = 45f;
         public const float SliceMinM = 0.006f;
         public const float SliceMaxM = 0.024f;
         public const float LidRequiredTurns = 3f;

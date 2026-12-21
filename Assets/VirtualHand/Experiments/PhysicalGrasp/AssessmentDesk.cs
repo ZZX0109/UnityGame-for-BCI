@@ -36,8 +36,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 return;
             }
             var diameter=AssessmentTrial.DiameterMm(slot)*.001f;
-            var start=deskFront+new Vector3(-Sign*.14f,.055f,.235f);
-            var cylinder=factory.MakeProp("圆柱",PrimitiveType.Cylinder,new Vector3(diameter,.055f,diameter),start,Amber);
+            var start=deskFront+new Vector3(-Sign*.14f,.05f,.24f);
+            var cylinder=factory.MakeProp("圆柱",PrimitiveType.Cylinder,new Vector3(diameter,.05f,diameter),start,Amber);
             // Keep the existing physical cup response across all three diameters.
             props.Add(cylinder);
             PlaceGoal();

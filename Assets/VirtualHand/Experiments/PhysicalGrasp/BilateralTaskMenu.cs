@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using Neuralife.VirtualHand.Interaction;
 using UnityEngine;
 
@@ -80,6 +81,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             return true;
         }
         public bool BeginTask(BilateralTaskId id,bool freeCup=false,bool practice=false)
+        => BeginAssessmentDesk(id,freeCup,practice,null);
+
+        internal bool BeginAssessmentDesk(BilateralTaskId id,bool freeCup,bool practice,Func<BilateralTaskSuite,IEnumerable<BilateralProp>> configure)
         {
             if(!lab || !deskTable || !Enum.IsDefined(typeof(BilateralTaskId),id)) return false;
             if(lab.ManualMode) lab.UsePresetMode();
@@ -89,7 +93,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _suite.BuildAll();
             _suite.SelectTask(freeCup?BilateralTaskId.PourMilk:id);
             if(freeCup) _suite.Jug.Root.SetActive(false);
-            var bodies=_suite.ActiveProps.Where(p=>p.Root.activeSelf).Select(p=>p.Profile).ToArray();
+            var bodies=(configure?.Invoke(_suite)??_suite.ActiveProps).Where(p=>p.Root.activeSelf).Select(p=>p.Profile).ToArray();
             if(!lab.StartManualMode(bodies))
             {
                 Clear();
@@ -222,7 +226,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         void DrawMenu(int id)
         {
             if(!assessment) assessment=GetComponent<FunctionalAssessment>() ?? gameObject.AddComponent<FunctionalAssessment>();
-            if(assessment.Draw(this)) { GUI.DragWindow(); return; }
+            if(assessment.Draw()) { GUI.DragWindow(); return; }
             GUILayout.BeginHorizontal();
             bool enabledBefore=GUI.enabled;
             GUI.enabled=enabledBefore && !HasAnyBinding && !lab.HoiPlayback;

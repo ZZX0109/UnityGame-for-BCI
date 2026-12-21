@@ -1211,7 +1211,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 "manual-table-limited.png");
         }
 
-        static IEnumerator AlignDeskHand(PhysicalGraspLabDriver driver, SeatedHandSide side, int objectId,
+        internal static IEnumerator AlignDeskHand(PhysicalGraspLabDriver driver, SeatedHandSide side, int objectId,
             ManualGripPose pose = ManualGripPose.Pinch,int passes=1)
         {
             // Follow the on-screen axes with the same discrete steps as the buttons.

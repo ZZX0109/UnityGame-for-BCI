@@ -101,6 +101,173 @@ namespace Neuralife.VirtualHand.PlayTests
                 yield return null;
             }
         }
+        [Test] public void ObservationWithoutBindingAndMissingTracking()
+        {
+            var a=Begin(FunctionTask.Cup,TestLane.Highlight);
+            a.Look(1.1,false,602,"OpenXREye");
+            a.Look(1.2,true,601,"OpenXREye"); // synthetic event, not device validation
+            a.Tick(1.4,false); a.Tick(1.7,true);
+            a.Tick(61,true);
+            Assert.True(rows.Any(r=>r.phase=="LookWithoutHold"));
+            Assert.True(rows.Any(r=>r.phase=="WrongLook"));
+            Assert.True(rows.All(r=>r.source=="Simulation"&&!r.autonomous));
+            Assert.False(a.Success);
+            a=Begin(FunctionTask.Blocks); a.CloseInput(2,true,false); a.CloseInput(3,false,false);
+            Assert.True(rows.Any(r=>r.phase=="EmptyGrip"));
+            a.Transfer(4,new TransferObservation{id=601,owner=1});
+            Assert.True(rows.Any(r=>r.phase=="WrongHand"));
+            a.Transfer(5,new TransferObservation{id=603,owner=0,fromSource=true,aligned=true});
+            a.Transfer(6,new TransferObservation{id=604,owner=0,fromSource=true,aligned=true});
+            Assert.True(rows.Any(r=>r.phase=="MultiGrip"));
+            a.Tick(61,true);
+            Assert.AreEqual(0,a.ValidCount);
+        }
+        [Test] public void LookingIsNotGrasping()
+        {
+            var a=Begin(FunctionTask.Cup,TestLane.Highlight);
+            a.Look(1.1,false,602,"SimulatedMouse");a.Look(1.2,true,601,"SimulatedMouse");
+            Assert.False(a.HasLook);a.Tick(61,true);
+            Assert.False(a.Success); Assert.AreEqual("Timeout",a.Result);
+            Assert.True(rows.All(r=>!r.autonomous));
+            Assert.True(rows.Any(r=>r.phase=="LookMissing"));
+        }
+        [UnityTest] public IEnumerator CupAndPourModes()
+        {
+            yield return Load();
+            var lab=UnityEngine.Object.FindObjectOfType<PhysicalGraspLabDriver>();
+            var a=lab.GetComponent<FunctionalAssessment>()??lab.gameObject.AddComponent<FunctionalAssessment>();
+            foreach(var kind in new[]{FunctionTask.Cup,FunctionTask.Pour})
+            foreach(var lane in new[]{TestLane.Unassisted,TestLane.Highlight})
+            {
+                Assert.True(a.StartAttempt(kind,lane,0));
+                for(int i=0;i<90&&!a.Trial.Cued;i++) yield return new WaitForFixedUpdate();
+                Assert.True(a.Trial.Cued);
+                Assert.AreEqual(kind==FunctionTask.Cup?3:2,lab.ManualTargets.Count);
+                var cup=lab.ManualTargets.Single(x=>x.objectId==601);
+                Assert.True(cup.GetComponent<Rigidbody>().useGravity);
+                foreach(var p in lab.ManualTargets) Assert.Less(Vector3.Angle(p.transform.up,Vector3.up),3f,p.name);
+                var start=cup.transform.position;
+                var ray=new Ray(start+new Vector3(.036f,.32f,0),Vector3.down);
+                a.PreviewRay(ray);
+                Assert.AreEqual(lane==TestLane.Highlight,a.Trial.HighlightShown);
+                Assert.False(a.Trial.HasLook);
+                Assert.AreEqual(start,cup.transform.position);
+                Assert.AreEqual(0,lab.executor.ActiveBindingCount);
+                Capture(lab.experimentCamera,kind.ToString()+lane);
+                Assert.False(a.Trial.Success);
+                a.StopAttempt();
+                Assert.True(File.Exists(Path.Combine(a.Folder,"attempts.csv")));
+                yield return null;
+            }
+            Debug.Log("06 scene session "+a.Folder);
+        }
+        [UnityTest] public IEnumerator GraspOnAssessmentDesk()=>Carry(FunctionTask.Cylinder,TestLane.Unassisted);
+        [UnityTest] public IEnumerator AssessmentCupManual()=>Carry(FunctionTask.Cup,TestLane.Unassisted);
+        [UnityTest] public IEnumerator AssessmentCupCued()=>Carry(FunctionTask.Cup,TestLane.Highlight);
+
+        static IEnumerator Carry(FunctionTask task,TestLane lane)
+        {
+            yield return Load();
+            var lab=UnityEngine.Object.FindObjectOfType<PhysicalGraspLabDriver>();
+            var a=lab.GetComponent<FunctionalAssessment>()??lab.gameObject.AddComponent<FunctionalAssessment>();
+            Assert.True(a.StartAttempt(task,lane,0,task==FunctionTask.Cylinder?10:0));
+            yield return new WaitForSeconds(1.2f);
+            var prefix=task==FunctionTask.Cylinder?"cylinder":"cup"+lane;
+            if(task==FunctionTask.Cup)
+            {
+                var cup=lab.ManualTargets[0].transform;
+                a.PreviewRay(new Ray(cup.position+new Vector3(.036f,.32f,0),Vector3.down));
+                Assert.AreEqual(lane==TestLane.Highlight,a.Trial.HighlightShown);
+            }
+            lab.contactDriver.ManualIntent[0]=true;
+            yield return HoiDeskPlayTests.ApproachCup(lab,lab.GetComponent<HoiRecorder>(),new float[20]);
+            Capture(lab.experimentCamera,prefix+"-contact");
+            Debug.Log("06 scene physical "+a.Folder);
+            Assert.True(lab.executor.TryGetBinding(601,out var binding)&&binding.Valid,"No physical binding");
+            var body=lab.ManualTargets[0].transform;
+            var wrist=lab.ManualWrist(SeatedHandSide.Left);
+            var start=body.position;
+            var rest=wrist.rotation;
+            var grip=Quaternion.Inverse(rest)*(start-wrist.position);
+            var travel=a.Goal-start; travel.y=0;
+            for(int k=1;k<=59&&!a.Trial.Done;k++)
+            {
+                float t=Mathf.Clamp01((k-9)/40f);
+                float lift=Mathf.Min(.032f,Mathf.Min(k*.004f,.006f+(59-k)*.0026f));
+                var turn=Quaternion.Euler(0,26*t,14*t)*rest;
+                var pos=start+travel*t+Vector3.up*lift-turn*grip;
+                bool ok=lab.ManualArms.TrySetWristTargetWorld(SeatedHandSide.Left,pos,turn,
+                    UpperLimbInputProvenance.KinematicInference,"physical_grasp_lab_desktop",out var res);
+                if(!ok) Debug.Log("06 scene IK rejection "+k+" "+JsonUtility.ToJson(res));
+                yield return new WaitForSeconds(.10f);
+                if(k==9)
+                {
+                    Assert.True(lab.TryGetManualGraspFeedback(601,out var held)&&held.State==ManualGraspState.Lifted);
+                    Capture(lab.experimentCamera,prefix+"-lift");
+                }
+                if(task==FunctionTask.Cylinder&&k%2==1) Capture(lab.experimentCamera,"rotate"+((k-1)/2).ToString("D3"));
+                if(!ok) break;
+            }
+            Debug.Log($"06 scene release delta={a.Goal-body.position:F4} result={a.Trial.Result}");
+            lab.contactDriver.ManualIntent[0]=false;
+            lab.TrySetManualGripPose(SeatedHandSide.Left,601,null);
+            yield return new WaitForSeconds(1);
+            Capture(lab.experimentCamera,prefix+"-release");
+            Assert.True(a.Trial.Success,a.Trial.Result);
+            a.StopAttempt();
+        }
+        [UnityTest] public IEnumerator PhysicalBlockPickup()
+        {
+            yield return Load();
+            var lab=UnityEngine.Object.FindObjectOfType<PhysicalGraspLabDriver>();
+            var a=lab.GetComponent<FunctionalAssessment>()??lab.gameObject.AddComponent<FunctionalAssessment>();
+            Assert.True(a.StartAttempt(FunctionTask.Blocks,TestLane.Practice,0));
+            while(!a.Trial.Done) yield return null;
+            Assert.AreEqual(0,a.Trial.ValidCount);
+            yield return null;
+            Assert.True(a.StartAttempt(FunctionTask.Blocks,TestLane.Unassisted,0));
+            yield return new WaitForSeconds(1);
+            const SeatedHandSide side=SeatedHandSide.Left;
+            const int id=602;
+            Assert.True(lab.TrySetManualGripPose(side,id,null));
+            yield return R19.PhysicalGraspLabScenePlayModeTests.AlignDeskHand(lab,side,id);
+            lab.contactDriver.ManualIntent[0]=true;
+            Assert.True(lab.TrySetManualGripPose(side,id,ManualGripPose.Pinch));
+            yield return new WaitForSeconds(.62f);
+            Capture(lab.experimentCamera,"block-contact");
+            Assert.True(lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,id,out var c));
+            Debug.Log($"06 scene block gap {c.DistanceM(FingerContactFinger.Thumb)} {c.DistanceM(FingerContactFinger.Index)} mask {c.SupportMask} {c.RejectionReason} {a.Folder}");
+            Assert.True(lab.executor.TryGetBinding(id,out var binding)&&binding.Valid);
+            var cube=lab.ManualTargets.Single(p=>p.objectId==id).transform;
+            var wrist=lab.ManualWrist(side);
+            var start=cube.position;
+            var rest=wrist.rotation;
+            var grip=Quaternion.Inverse(rest)*(start-wrist.position);
+            for(int k=1;k<=92 && !a.Trial.Done;k++)
+            {
+                float t=Mathf.Clamp01((k-18)/56f);
+                float lift=Mathf.Min(.09f,Mathf.Min(k*.005f,.01f+(92-k)*.005f));
+                var turn=Quaternion.Euler(0,44*t,0)*rest;
+                var pos=start+new Vector3(.24f*t,lift,.05f*t)-turn*grip;
+                bool ok=lab.ManualArms.TrySetWristTargetWorld(side,pos,turn,UpperLimbInputProvenance.KinematicInference,"physical_grasp_lab_desktop",out _);
+                yield return new WaitForSeconds(.1f);
+                if(k%4==1) Capture(lab.experimentCamera,"block"+((k-1)/4).ToString("D3"));
+                if(!ok||!lab.executor.TryGetBinding(id,out var bound)||!bound.Valid)
+                {
+                    Debug.Log($"06 scene block stop {k} IK={ok} pos={cube.position:F4}");break;
+                }
+            }
+            lab.contactDriver.ManualIntent[0]=false;
+            lab.TrySetManualGripPose(side,id,null);
+            yield return new WaitForSeconds(1);
+            Capture(lab.experimentCamera,"block-release");
+            Debug.Log($"06 scene block final {cube.position:F4} count={a.Trial.ValidCount} {a.Trial.LastEvent}");
+            Assert.AreEqual(1,a.Trial.ValidCount);
+            while(!a.Trial.Done) yield return null;
+            Assert.True(a.Trial.Success);
+            Assert.AreEqual(1,a.Trial.ValidCount);
+            a.StopAttempt();
+        }
         static void Capture(Camera view,string name)
         {
             if(string.IsNullOrEmpty(Root))return;
@@ -123,6 +290,35 @@ namespace Neuralife.VirtualHand.PlayTests
             yield return null;
         }
         static string Root=>Environment.GetEnvironmentVariable("NL06_EVIDENCE");
+        [UnityTest] public IEnumerator RightTouchMustReturn()
+        {
+            yield return Load();
+            var lab=UnityEngine.Object.FindObjectOfType<PhysicalGraspLabDriver>();
+            var a=lab.GetComponent<FunctionalAssessment>()??lab.gameObject.AddComponent<FunctionalAssessment>();
+            foreach(bool returnHome in new[]{true,false})
+            {
+                Assert.True(a.StartAttempt(FunctionTask.Touch,TestLane.Unassisted,1,1,returnHome?0:1,.12f));
+                for(int i=0;i<100&&!a.Trial.Cued;i++) yield return new WaitForFixedUpdate();
+                Assert.True(a.Trial.Cued);
+                string prefix=returnHome?"rightReturn":"rightStay";
+                int frame=0;
+                for(int i=0;i<1800&&!a.Trial.Done;i++)
+                {
+                    if(i%4==0 && (i<120 || i%100==0))
+                        Capture(lab.experimentCamera,prefix+(frame++).ToString("D3"));
+                    if(i%4==0 && (!a.Trial.Touched||returnHome))
+                        lab.TryNudgeManualWrist(SeatedHandSide.Right,Vector3.forward*(a.Trial.Touched?-.004f:.004f));
+                    yield return new WaitForFixedUpdate();
+                }
+                Capture(lab.experimentCamera,prefix+frame.ToString("D3"));
+                Debug.Log("06 right touch "+a.Folder+" "+a.Trial.Result);
+                Assert.True(a.Trial.Touched);
+                Assert.AreEqual(returnHome,a.Trial.Success);
+                Assert.AreEqual(returnHome?"Returned":"Timeout",a.Trial.Result);
+                a.StopAttempt();
+                yield return null;
+            }
+        }
         [UnityTest] public IEnumerator ManualTouchScene()
         {
             yield return Load();
@@ -136,6 +332,7 @@ namespace Neuralife.VirtualHand.PlayTests
 
             for(int i=0;i<180&&!a.Trial.Done;i++)
             {
+                if(i%4==0) Capture(lab.experimentCamera,"touch"+(i/4).ToString("D3"));
                 if(i%20==0 && lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,lab.ManualTargets[0].objectId,out var hit))
                 {
                     var p=hit.Sample(1);

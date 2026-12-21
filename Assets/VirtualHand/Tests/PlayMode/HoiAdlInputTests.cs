@@ -66,7 +66,10 @@ namespace Neuralife.VirtualHand.PlayTests
         [UnityTest] public IEnumerator HoldingHandOverMouthBlocksPour()=>Pour(false,obstructed:true);
         [UnityTest] public IEnumerator HigherStreamStillHitsHand()=>Pour(false,obstructed:true,mouthHeightMm:12);
         [UnityTest] public IEnumerator JugBottomAgainstKnucklesStopsBeforeFlow()=>Pour(false,obstructed:true,mouthHeightMm:-15);
-        IEnumerator Pour(bool practice,bool crossing=false,bool excess=false,bool obstructed=false,int mouthHeightMm=0,bool traceOnly=false)
+        [UnityTest] public IEnumerator AssessmentPourManual()=>Pour(false,lane:TestLane.Unassisted);
+        [UnityTest] public IEnumerator AssessmentPourCued()=>Pour(false,lane:TestLane.Highlight);
+
+        IEnumerator Pour(bool practice,bool crossing=false,bool excess=false,bool obstructed=false,int mouthHeightMm=0,bool traceOnly=false,TestLane? lane=null)
         {
             yield return EditorSceneManager.LoadSceneInPlayMode(
                 "Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity",
@@ -74,7 +77,13 @@ namespace Neuralife.VirtualHand.PlayTests
             yield return null;
             var lab=Object.FindObjectOfType<PhysicalGraspLabDriver>();
             var menu=Object.FindObjectOfType<BilateralTaskMenu>();
-            Assert.True(menu.BeginTask(BilateralTaskId.PourMilk,practice:practice));
+            FunctionalAssessment assessment=null;
+            if(lane.HasValue)
+            {
+                assessment=lab.GetComponent<FunctionalAssessment>()??lab.gameObject.AddComponent<FunctionalAssessment>();
+                Assert.True(assessment.StartAttempt(FunctionTask.Pour,lane.Value,0));
+            }
+            else Assert.True(menu.BeginTask(BilateralTaskId.PourMilk,practice:practice));
             yield return new WaitForSeconds(1.2f);
             Assert.True(lab.ManualContactReady);
             var rec=lab.GetComponent<HoiRecorder>();
@@ -84,6 +93,7 @@ namespace Neuralife.VirtualHand.PlayTests
             var wrist=lab.ManualWrist(side);
             var jug=lab.ManualTargets.Single(x=>x.objectId==602).transform;
             var cup=lab.ManualTargets.Single(x=>x.objectId==601).transform;
+            if(assessment) assessment.PreviewRay(new Ray(cup.position+new Vector3(.036f,.32f,0),Vector3.down));
             // The left hand brings the cup within comfortable reach before
             // the right hand lifts the jug. Both travel through the arm IK.
             const SeatedHandSide helper=SeatedHandSide.Left;
@@ -330,6 +340,12 @@ namespace Neuralife.VirtualHand.PlayTests
                     yield break;
                 }
                 Assert.True(menu.HasScored,menu.Status);
+                if(assessment)
+                {
+                    Debug.Log($"06 pour {lane} {assessment.Folder} {menu.Status}");
+                    Assert.True(assessment.Trial.Success,assessment.Trial.Result);
+                    Assert.AreEqual(lane==TestLane.Highlight,assessment.Trial.HighlightShown);
+                }
                 Assert.True(lab.executor.TryGetBinding(601,out var cupGrip) && cupGrip.Valid);
                 Assert.True(lab.executor.TryGetBinding(602,out var jugGrip) && jugGrip.Valid);
                 Assert.LessOrEqual(Vector3.Angle(jug.up,Vector3.up),45);

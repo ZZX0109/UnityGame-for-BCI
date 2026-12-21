@@ -12,8 +12,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
     // The existing ADL menu owns the entry. Never write wrist positions, binding state or scores.
     public sealed partial class FunctionalAssessment : MonoBehaviour
     {
-        static readonly string[] Names={"伸手触碰","方块转移","圆柱取放"};
-        static readonly string[] Lanes={"练习","无辅助"};
+        static readonly string[] Names={"伸手触碰","方块转移","圆柱取放","取杯","双手倒奶"};
+        static readonly string[] Lanes={"练习","无辅助","注视高亮"};
         static readonly string[] Directions={"左近","中近","右近","左远","中远","右远"};
         public AssessmentTrial Trial {get;private set;}
         public string Folder=>journal?.Folder;
@@ -38,16 +38,17 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             lab=GetComponent<PhysicalGraspLabDriver>();
             menu=GetComponent<BilateralTaskMenu>();
-            if(!menu||!menu.deskTable||!lab||lab.HoiPlayback||lab.EegOwnsRightFingers||Running||
+            if((TryGetComponent<PhysicalGraspGaze>(out var monitor)&&monitor.Recording)||!menu||!menu.deskTable||!lab||lab.HoiPlayback||lab.EegOwnsRightFingers||Running||
                 !Enum.IsDefined(typeof(FunctionTask),kind)||index<0||index>=AssessmentTrial.Slots(kind)||
                 side<0||side>1||!(reach>=.08f&&reach<=.25f)) return false;
+            if(kind==FunctionTask.Pour) side=0;
             if(!Enum.IsDefined(typeof(TestLane),mode)) return false;
             if(kind==FunctionTask.Blocks&&mode!=TestLane.Practice&&!practiced[side]) return false;
             if(lab.ManualMode) lab.UsePresetMode();
             if(!menu.SelectSource(0)) return false;
             Open=true; task=(int)kind; lane=(int)mode; hand=side; slot=index; retry=repeat; range=reach;
             if(journal==null) journal=new AssessmentJournal();
-            began=lastStep=Now; finalized=false;
+            began=lastStep=Now; finalized=false;restoreMonitor=false;
             Trial=journal.Start(kind,mode,hand,slot,retry,TrialSource.Simulation,began);
             var factory=new BilateralTaskSuite(menu.deskTable,Debug.Log);
             var desk=menu.deskTable.bounds;
@@ -58,15 +59,46 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     origin+new Vector3(0,.18f,.38f),new Color(.13f,.88f,.76f));
                 props.Add(p);
             }
-            else BuildTransport(factory);
-            bool started=props.Count>0 && lab.StartManualMode(props.Select(x=>x.Profile).ToArray());
+            else if(kind==FunctionTask.Blocks || kind==FunctionTask.Cylinder) BuildTransport(factory);
+            bool started;
+            if(kind==FunctionTask.Cup || kind==FunctionTask.Pour)
+            {
+                started=menu.BeginAssessmentDesk(BilateralTaskId.PourMilk,kind==FunctionTask.Cup,false,suite=>
+                {
+                    props.Add(suite.Cup);
+                    if(kind==FunctionTask.Pour) props.Add(suite.Jug);
+                    else
+                    {
+                        if(hand==1)
+                        {
+                            suite.Cup.Initial+=Vector3.right*.28f;
+                            suite.Cup.Root.transform.position=suite.Cup.Body.position=suite.Cup.Initial;
+                        }
+                        PlaceGoal();
+                        // Reuse two task props as physical distractors, with their own IDs and contacts.
+                        foreach(var extra in new[]{suite.CupOnTray,suite.Jug})
+                        {
+                            extra.Root.SetActive(true);
+                            extra.Initial=deskFront+new Vector3(Sign*(extra==suite.CupOnTray?.069f:.218f),extra.Size.y/2,.286f);
+                            extra.Root.transform.position=extra.Body.position=extra.Initial;
+                            extra.Body.rotation=extra.InitialRotation;
+                            props.Add(extra);
+                        }
+                    }
+                    return props;
+                });
+            }
+            else started=lab.StartManualMode(props.Select(x=>x.Profile).ToArray());
             if(!started)
             {
                 Trial.End(Now,"SetupFailed",false); Cleanup(); Finish(); return false;
             }
             // Executor applies its body profile at registration. Only the fixed test target is stationary.
             if(kind==FunctionTask.Touch) props[0].Body.isKinematic=true;
+            if(kind!=FunctionTask.Touch)
+                foreach(var p in props) lab.SetGripHint(p.Id,kind==FunctionTask.Blocks?ManualGraspDesk.Block36Hint:407);
             ownDesk=true; readyStep=lab.ManualStep;
+            InitObservers();
             lab.ManualStopping+=OnStop;
             lab.ManualStepCompleted+=Sample;
             return true;
@@ -103,8 +135,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 if(Trial.Task!=FunctionTask.Touch)
                 {
                     string config=Trial.Task==FunctionTask.Blocks?"sideMm=36;count=6;dividerMm=55":
-                        $"diameterMm={AssessmentTrial.DiameterMm(slot)};heightMm=110;massG=35;staticFriction=0.6;dynamicFriction=0.4";
-                    Trial.Cue(now,config+";goalM="+Goal.ToString("F4",System.Globalization.CultureInfo.InvariantCulture));
+                        $"diameterMm={AssessmentTrial.DiameterMm(slot)};heightMm=100;massG=35;staticFriction=0.6;dynamicFriction=0.4";
+                    if(Trial.Task==FunctionTask.Pour) config="targetMl=250;bandMl=50;spillLimitMl="+menu.ActiveSuite.SpillLimitL*1000;
+                    if(Trial.Task==FunctionTask.Cup) config="diameterMm=75;distractors=2";
+                    Trial.Cue(now,Trial.Task==FunctionTask.Pour?config:config+";goalM="+Goal.ToString("F4",System.Globalization.CultureInfo.InvariantCulture));
                     return;
                 }
                 Goal=Home+AssessmentTrial.Offset(slot,range);
@@ -117,7 +151,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             else if(Trial.Tick(now,true))
             {
                 Trial.Reach(now,excursion);
-                ReadTransport(now);
+                if(Trial.Task==FunctionTask.Pour) ReadPour(now);
+                else ReadTransport(now);
+                if(Running && Trial.Task==FunctionTask.Cylinder) BeforeSolve();
             }
         }
         void Update()
@@ -133,13 +169,18 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         void Finish()
         {
             if(finalized) return;
-            finalized=true; journal.Flush();
+            finalized=true; ClearHighlight();
+            if(restoreMonitor && gaze) gaze.enabled=true;
+            restoreMonitor=false;
+            try {journal.Export();}
+            catch(System.IO.IOException e){notice="导出失败 · "+e.Message;Debug.LogError(notice);return;}
             if(Trial.Task==FunctionTask.Blocks && Trial.Lane==TestLane.Practice &&
                !Trial.Interrupted && Trial.Result=="TimeUp") practiced[Trial.Hand]=true;
             notice=Trial.Result+" · 有效 "+Trial.ValidCount+(Trial.Interrupted?" · 已中断":"");
         }
         void Cleanup()
         {
+            if(Trial.Task!=FunctionTask.Cup&&Trial.Task!=FunctionTask.Pour)
             foreach(var prop in props){if(prop.Root){prop.Root.SetActive(false);Destroy(prop.Root);}}
             foreach(var obj in decorations) if(obj){obj.SetActive(false);Destroy(obj);}
             props.Clear();decorations.Clear();
@@ -150,7 +191,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if(Trial!=null) Finish();
             lab.ManualStepCompleted-=Sample;
             lab.ManualStopping-=OnStop;
-            ownDesk=false; Cleanup();
+            ownDesk=false; StopAllCoroutines(); Cleanup();
         }
         public void StopAttempt()
         {
@@ -158,11 +199,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         }
         void OnDisable()
         {
+            if(ownDesk && lab && lab.ManualMode) StopAttempt();
             if(ownDesk) OnStop();
             journal?.Dispose(); journal=null;
         }
         void OnApplicationPause(bool paused){if(paused && Running) Trial.End(Now,"Stopped",false);}
-        internal bool Draw(BilateralTaskMenu owner)
+        internal bool Draw()
         {
             if(!Open)
             {
@@ -173,12 +215,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             bool old=GUI.enabled;
             GUI.enabled=old&&!Running;
             int next=GUILayout.Toolbar(task,Names);
-            int side=GUILayout.Toolbar(hand,new[]{"左手","右手"});
+            int side=next==(int)FunctionTask.Pour?0:GUILayout.Toolbar(hand,new[]{"左手","右手"});
             int mode=GUILayout.Toolbar(lane,Lanes);
             if(next!=task||hand!=side||mode!=lane){StopAttempt();notice="";slot=retry=0;task=next;hand=side;lane=mode;Trial=null;}
+            previewMouse=GUILayout.Toggle(previewMouse,"鼠标模拟视线 · 不记录为眼动");
             if(task==0)
             {
                 GUILayout.BeginHorizontal();
+                GUI.enabled=old&&!Running&&slot==0;
                 GUILayout.Label($"舒适伸距 {range*100:F0} cm");
                 range=GUILayout.HorizontalSlider(range,.08f,.25f,GUILayout.Width(235));
                 GUILayout.EndHorizontal();
@@ -187,12 +231,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             var kind=(FunctionTask)task;
             string cue=kind==FunctionTask.Touch?Directions[slot%6]+" · 食指触碰后返回":
                 kind==FunctionTask.Blocks?"逐个越过白色隔板，松手放稳 · "+(lane==0?"练习 15 秒":"正式 60 秒"):
+                kind==FunctionTask.Cup?"取浅蓝杯 · 避开干扰物，放入绿框":
+                kind==FunctionTask.Pour?"左手持杯，右手持壶 · 倒入 200–300 mL 后回正":
                 $"直径 {AssessmentTrial.DiameterMm(slot)} mm · 持稳后抬起，移入绿框，松开";
             GUILayout.Label($"{slot+1} / {AssessmentTrial.Slots(kind)}   {cue}");
             if(Running)
             {
                 GUILayout.Label(!Trial.Cued?"准备 · 保持起始姿势":Trial.Lost?"失追 · 此次不计有效":
                     $"{Math.Max(0,Trial.Limit-(Now-Trial.CueTime)):F1} s   "+(Trial.Touched?"返回起点":"使用左侧面板移腕"));
+                if(kind==FunctionTask.Pour) GUILayout.Label(menu.Status);
+                GUILayout.Label(gazeStatus+"   ·   "+Trial.LastEvent);
                 if(kind!=FunctionTask.Touch&&Trial.Cued)
                 {
                     var intent=lab.contactDriver.ManualIntent;
@@ -215,6 +263,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 if(Trial!=null && Trial.Done && slot+1<AssessmentTrial.Slots(kind) && GUILayout.Button("下一次"))
                     StartAttempt(kind,(TestLane)lane,hand,slot+1,0,range);
                 GUI.enabled=old;
+                if(journal!=null&&GUILayout.Button("导出报告")){journal.Export();notice=Folder;Debug.Log(Folder);}
                 if(GUILayout.Button("返回日常任务")){StopAttempt();Open=false;Trial=null;slot=retry=0;}
                 GUILayout.EndHorizontal();
             }
