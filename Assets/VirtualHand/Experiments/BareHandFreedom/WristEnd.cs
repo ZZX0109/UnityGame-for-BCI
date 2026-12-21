@@ -6,6 +6,11 @@ namespace Neuralife.VirtualHand
 {
     internal static class WristEnd
     {
+        // Reapplying a saturated measurement must not compound the scale.
+        // Cache only meshes for which a profile was actually accepted.
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Mesh,Vector3[]> reference =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<Mesh,Vector3[]>();
+
         // A measured section across the graft 40 mm proximal to the wrist.
         // No scaling outside the transition band or on the graft seam.
         internal static bool Fit(Mesh mesh, Vector3 wrist, Vector3 axis, Vector3 across, WristCalibration.Side side)
@@ -13,10 +18,13 @@ namespace Neuralife.VirtualHand
             if(side==null || !side.confirm40mm || !side.Valid() ||
                side.wristWidth.origin!=WristCalibration.Origin.Measured ||
                side.wristThickness.origin!=WristCalibration.Origin.Measured)return false;
+            if(!mesh || axis.sqrMagnitude<1e-8f || Vector3.Cross(axis,across).sqrMagnitude<1e-8f)return false;
+            axis=axis.normalized;
             var y=Vector3.Cross(axis,across).normalized;
             var x=Vector3.Cross(y,axis);
-            var p=mesh.vertices;
             var tags=mesh.uv3;
+            if(tags.Length!=mesh.vertexCount||mesh.normals.Length!=mesh.vertexCount)return false;
+            var p=reference.TryGetValue(mesh,out var raw)?(Vector3[])raw.Clone():mesh.vertices;
             var lo=Vector2.positiveInfinity;
             var hi=Vector2.negativeInfinity;
             var tri=mesh.triangles;
@@ -32,8 +40,13 @@ namespace Neuralife.VirtualHand
             var span=hi-lo;
             if(span.x<.005f || span.y<.005f)return false;
             var mid=(lo+hi)*.5f;
-            float sx=Mathf.Clamp(side.wristWidth.Metres(0)/span.x,.88f,1.12f)-1;
-            float sy=Mathf.Clamp(side.wristThickness.Metres(0)/span.y,.88f,1.12f)-1;
+            float width=side.wristWidth.Metres(0)/span.x, thickness=side.wristThickness.Metres(0)/span.y;
+            if(!float.IsFinite(width)||!float.IsFinite(thickness))return false;
+            float sx=Mathf.Clamp(width,.88f,1.12f),sy=Mathf.Clamp(thickness,.88f,1.12f);
+            if(raw==null)reference.Add(mesh,(Vector3[])p.Clone());
+            if(width!=sx || thickness!=sy)
+                Debug.LogWarning($"[W02] {mesh.name} 40 mm 截面已限幅。请求 {width:F3} × {thickness:F3}，实际 {sx:F3} × {sy:F3}。仅调整腕部外观。");
+            sx-=1;sy-=1;
             var old=mesh.normals;
             for(int i=0;i<p.Length;i++){
                 if(tags[i]==Vector2.up)continue;
@@ -55,6 +68,7 @@ namespace Neuralife.VirtualHand
         // The Elena graft has one open proximal boundary. Keep all vertices and all weights.
         internal static void Build(Mesh mesh,Vector3 wrist,Vector3 axis)
         {
+            reference.Remove(mesh);
             if(mesh.subMeshCount!=1) throw new InvalidOperationException("Unexpected wrist submeshes");
             var tags=mesh.uv3;
             var vertices=mesh.vertices;

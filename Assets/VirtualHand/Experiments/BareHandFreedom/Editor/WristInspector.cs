@@ -50,7 +50,7 @@ namespace Neuralife.VirtualHand.Editor
             Field("Palm width",ref s.palmWidth);
             for(int i=0;i<5;i++)Field("Digit "+(i+1),ref s.fingers[i]);
             profile.lockTorsoYaw=EditorGUILayout.Toggle("Lock torso yaw",profile.lockTorsoYaw);
-            EditorGUILayout.HelpBox("Missing = 0 mm and quality 0. Wrist dimensions are reference values only. Save before entering Play mode.",MessageType.Info);
+            EditorGUILayout.HelpBox("Missing = 0 mm and quality 0. 40 mm 同截面宽厚均为 Measured 且已确认时只调整腕部外观，比例范围 0.88–1.12，超限见 Console。 Save before entering Play mode.",MessageType.Info);
             using(new EditorGUI.DisabledScope(!profile.Valid()))
                 if(GUILayout.Button("Save local profile for next scene"))profile.Save(WristCalibration.LocalPath);
             if(GUILayout.Button("Reload"))profile=WristCalibration.Load(WristCalibration.LocalPath);

@@ -159,6 +159,17 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.True(Apply());
                 Assert.AreEqual(.045f,m.bounds.size.x,.00001f);
                 Assert.AreEqual(.0448f,m.bounds.size.y,.00001f);
+                var fitted=m.vertices;
+                Assert.True(Apply()); CollectionAssert.AreEqual(fitted,m.vertices);
+                s.wristWidth.mm=15; s.wristThickness.mm=10;
+                Assert.True(Apply());
+                Assert.AreEqual(.044f,m.bounds.size.x,.00001f);
+                Assert.AreEqual(.0352f,m.bounds.size.y,.00001f);
+                s.wristWidth.origin=WristCalibration.Origin.Preset;
+                Assert.False(Apply());
+                s.wristWidth.origin=WristCalibration.Origin.Measured;
+                s.wristThickness.quality=float.NaN;
+                Assert.False(Apply());
             }finally{Object.DestroyImmediate(m);}
         }
 
