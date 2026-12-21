@@ -93,6 +93,37 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void DwellAndFreshnessMustBothHoldAtConfirmation()
+        {
+            var g=new EegPredGaze();
+            for(int i=0;i<=16;i++)Assert.False(g.Observe(7,1+i*.05));
+            g.Bind(true,1.82,1.83);
+            Assert.True(g.Observe(7,1.90));
+            Assert.AreEqual(7,g.ConfirmedTarget);
+            g.Expire(2.06);
+            Assert.Zero(g.ConfirmedTarget);
+            for(int i=0;i<20;i++)Assert.False(g.Observe(7,3+i*.05));
+            g.Bind(true,3.81,3.95);
+            Assert.False(g.Observe(7,4.02)); // receipt fresh, CLOSE itself stale
+            g.Bind(true,4.03,4.04);
+            Assert.False(g.Observe(7,4.02)); // duplicate sample
+            Assert.Zero(g.ConfirmedTarget);
+            g.Bind(true,double.NaN,4.04);
+            Assert.False(g.Observe(7,4.06));
+        }
+
+        [Test]
+        public void HistoricalCloseWithoutOpenXrOrAClockCannotArmAnything()
+        {
+            var g=new EegPredGaze();
+            g.Bind(true,1.0,1.01);
+            for(int i=0;i<26;i++)Assert.False(g.Observe(3,1.02+i*.05));
+            g.Bind(false,2.32,2.33);
+            Assert.False(g.Observe(3,2.34));
+            Assert.Zero(g.ConfirmedTarget);
+        }
+
+        [Test]
         public void OneConfirmationPerUninterruptedFixation()
         {
             var stream = AtDwell();
