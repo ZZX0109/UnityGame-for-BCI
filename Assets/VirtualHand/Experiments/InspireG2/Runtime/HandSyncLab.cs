@@ -187,11 +187,12 @@ namespace Neuralife.G2
             WriteFrame();
             redraw=true;
         }
-        public void RenderViews()
+        public void RenderViews(bool correctSurface=true)
         {
             if(Trial.Stopped)return;
             var t=Trial;
-            bare.ResolveSurface();wearer.ResolveSurface();
+            if(correctSurface){bare.ResolveSurface();wearer.ResolveSurface();}
+            else{bare.RestoreSurface();wearer.RestoreSurface();}
             if(t.History==null)view.Draw(t.Actual.q,null,t.Actual,t.Config,ContactGeometry.Center(t.Config),
                 ContactGeometry.Axis(t.Config),false,t.Robot.Motion);
             for(int i=0;i<(t.History==null?3:1);i++)

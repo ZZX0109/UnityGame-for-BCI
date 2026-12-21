@@ -261,6 +261,85 @@ namespace Neuralife.G2.Play
             Assert.AreEqual("OPEN",lab.Row.intent);
         }
 
+        // Clip each triangle to the end planes and test its projected disk
+        // intersection, including crossings without an interior vertex.
+        static int Trim(Vector3[] src,int count,Vector3[] dst,float sign,float half)
+        {
+            int n=0;
+            for(int i=0;i<count;i++){
+                Vector3 a=src[i],b=src[(i+1)%count];
+                float u=half-sign*a.y,v=half-sign*b.y;
+                if(u>0)dst[n++]=a;
+                if((u>0)!=(v>0))dst[n++]=a+(b-a)*(u/(u-v));
+            }
+            return n;
+        }
+        static void Surface(StreamWriter output,SkinnedMeshRenderer skin,Transform body,int frame,bool corrected)
+        {
+            var mesh=new Mesh();
+            skin.BakeMesh(mesh,true);
+            var vertices=mesh.vertices;
+            float half=body.lossyScale.y,r=body.lossyScale.x*.5f;
+            int inside=0,hit=0;
+            float max=0;
+            var inv=Quaternion.Inverse(body.rotation);
+            for(int i=0;i<vertices.Length;i++){
+                var v=vertices[i]=inv*(skin.transform.TransformPoint(vertices[i])-body.position);
+                float depth=Mathf.Min(half-Mathf.Abs(v.y),r-Mathf.Sqrt(v.x*v.x+v.z*v.z));
+                if(depth>0){inside++;max=Mathf.Max(depth,max);}
+            }
+            var a=new Vector3[6];var b=new Vector3[6];var ids=mesh.triangles;
+            for(int i=0;i<ids.Length;i+=3){
+                for(int j=0;j<3;j++)a[j]=vertices[ids[i+j]];
+                int n=Trim(b,Trim(a,3,b,1,half),a,-1,half);
+                if(n<3)continue;
+                bool pos=true,neg=true,edge=false;
+                for(int j=0;j<n;j++){
+                    Vector3 p=a[j],q=a[(j+1)%n];p.y=q.y=0;
+                    float c=p.x*q.z-q.x*p.z;
+                    pos&=c>0;neg&=c<0;
+                    Vector3 d=q-p;
+                    float u=d.sqrMagnitude==0?0:Mathf.Clamp01(-Vector3.Dot(p,d)/d.sqrMagnitude);
+                    edge|=(p+u*d).sqrMagnitude<r*r;
+                }
+                if(edge||pos||neg)hit++;
+            }
+            output.WriteLine(FormattableString.Invariant($"{frame},{skin.name},{corrected},{inside},{vertices.Length},{hit},{ids.Length/3},{max*1000}"));
+            UnityEngine.Object.Destroy(mesh);
+        }
+
+        [UnityTest] public IEnumerator VisualOnlyDoesNotChangeGrip()
+        {
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(Scene,new LoadSceneParameters(LoadSceneMode.Single));
+            var lab=UnityEngine.Object.FindObjectOfType<HandSyncLab>();
+            lab.Playing=false;
+            var output=Environment.GetEnvironmentVariable("NL_RUN")??"BuildOutput/HandSync/VisualCheck";
+            Directory.CreateDirectory(output);
+            using var log=File.CreateText(Path.Combine(output,"surface.csv"));
+            log.WriteLine("frame,skin,corrected,inside,vertices,hit,triangles,max_mm");
+            var baseline=new string[300];
+            lab.WrapMode=3;
+            for(int pass=0;pass<2;pass++){
+                lab.Restart(SyncClip.Cylinder);
+                for(int i=0;i<300;i++){
+                    if(i>0)lab.Advance();
+                    var r=lab.Row;
+                    string key=JsonUtility.ToJson(r.EL)+JsonUtility.ToJson(r.G)+JsonUtility.ToJson(r.RH);
+                    if(pass==0){baseline[i]=key;continue;}
+                    Assert.AreEqual(baseline[i],key,"Visual toggle changed contact at "+i);
+                    if(!new[]{0,56,80,107,128,160,220,240,241,250,299}.Contains(i))continue;
+                    var objects=GameObject.FindObjectsOfType<MeshRenderer>().Where(v=>v.name=="Independent simulated cylinder").ToArray();
+                    foreach(bool corrected in new[]{false,true}){
+                        lab.RenderViews(corrected);
+                        Assert.GreaterOrEqual(objects.Length,2);
+                        foreach(var skin in new[]{Neuralife.VirtualHand.RehabGlove.GloveVisualBinder.Body(lab.Bare),lab.Garment}){
+                            var body=objects.OrderBy(v=>(v.transform.position-skin.bounds.center).sqrMagnitude).First().transform;
+                            Surface(log,skin,body,i,corrected);
+                        }
+                    }
+                }
+            }
+        }
         [UnityTest] public IEnumerator WrapEvidence()
         {
             yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(Scene,new LoadSceneParameters(LoadSceneMode.Single));
@@ -269,7 +348,7 @@ namespace Neuralife.G2.Play
             var output=Environment.GetEnvironmentVariable("NL_RUN")??"BuildOutput/HandSync/Sweep";
             Directory.CreateDirectory(output);
             Assert.True(lab.Detailed);
-            foreach(var config in new[]{(0,0,0),(1,-4,0),(2,0,0),(3,0,0),(3,-3,0),(3,3,0),(3,0,-5),(3,0,5)})
+            foreach(var config in new[]{(0,0,0),(1,-4,0),(2,0,0),(2,-3,0),(2,3,0),(2,0,-5),(2,0,5),(3,0,0),(3,-3,0),(3,3,0),(3,0,-5),(3,0,5)})
             {
                 var (mode,offset,yaw)=config;
                 lab.WrapMode=mode;lab.InitialOffset=offset*.001f;lab.InitialYaw=yaw;
@@ -279,6 +358,13 @@ namespace Neuralife.G2.Play
                 for(int i=0;i<HandSyncTrial.Frames;i++){
                     if(i>0)lab.Advance();
                     sink.WriteLine(lab.Row.ToLine());
+                    if(mode>=2){
+                        foreach(var trace in new[]{lab.Row.EL,lab.Row.G,lab.Row.RH}){
+                            Assert.True(trace.integrated_mm.All(float.IsFinite),tag);
+                            if(trace.grip)Assert.True(trace.support_frames>=3 && trace.palm_support && trace.side_wrap,tag);
+                            if(trace.lifted)Assert.True(trace.grip && trace.height_mm>60,tag);
+                        }
+                    }
                     if(i==107 && offset==0&&yaw==0 && (mode==0||mode==3)){
                         lab.RenderViews();
                         var objects=GameObject.FindObjectsOfType<MeshRenderer>().Where(v=>v.name=="Independent simulated cylinder").ToArray();

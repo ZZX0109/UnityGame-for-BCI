@@ -8,7 +8,9 @@ namespace Neuralife.G2
     {
         readonly SkinnedMeshRenderer skin;
         readonly Mesh source, work, sample = new Mesh();
-        readonly Vector3[] baseline, points;
+        readonly Vector3[] baseline, points, relative, correction;
+        readonly int[] triangles;
+        const float Budget=.006f, Clearance=.00003f;
         readonly Transform[] bones;
         readonly BoneWeight[] weights;
         readonly Matrix4x4[] bind, matrices;
@@ -21,6 +23,9 @@ namespace Neuralife.G2
             work.MarkDynamic();
             baseline=source.vertices;
             points=new Vector3[baseline.Length];
+            relative=new Vector3[baseline.Length];
+            correction=new Vector3[baseline.Length];
+            triangles=source.triangles;
             bones=skin.bones;
             weights=source.boneWeights;
             bind=source.bindposes;
@@ -29,6 +34,8 @@ namespace Neuralife.G2
         public void Restore(){if(skin && skin.sharedMesh==work)skin.sharedMesh=source;}
         public void Dispose(){ Restore(); Object.Destroy(work); Object.Destroy(sample); }
 
+        static float MinProjection(Vector3 a,Vector3 b,Vector3 c,Vector3 n)=>
+            Mathf.Min(Vector3.Dot(a,n),Mathf.Min(Vector3.Dot(b,n),Vector3.Dot(c,n)));
         public void Resolve(Transform cylinder)
         {
             Restore();
@@ -37,18 +44,56 @@ namespace Neuralife.G2
             var localToWorld=skin.transform.localToWorldMatrix;
             var up=cylinder.up;
             var center=cylinder.position;
+            var scale=cylinder.lossyScale;
+            float halfHeight=Mathf.Abs(scale.y), radius=Mathf.Abs(scale.x)*.5f;
             for(int b=0;b<bind.Length;b++)matrices[b]=bones[b].localToWorldMatrix*bind[b];
             bool changed=false;
             System.Array.Copy(baseline,points,points.Length);
             for(int i=0;i<points.Length;i++)
             {
-                Vector3 d=localToWorld.MultiplyPoint3x4(posed[i])-center;
-                float h=Vector3.Dot(d,up), end=.05f-Mathf.Abs(h);
+                relative[i]=localToWorld.MultiplyPoint3x4(posed[i])-center;
+                // First reserve the minimum displacement needed at each
+                // vertex. Face separation must never consume that budget.
+                var v=relative[i];
+                float h=Vector3.Dot(v,up);
+                Vector3 radial=v-h*up;
+                float end=halfHeight-Mathf.Abs(h),side=radius-radial.magnitude;
+                correction[i]=end<=0||side<=0?Vector3.zero:
+                    (end<side?up*Mathf.Sign(h):radial.normalized)*Mathf.Min(Budget,Mathf.Min(end,side)+Clearance);
+            }
+            // Separate the entire face from the convex load, not only its
+            // vertices. All points on one side of a tangent plane are safe.
+            // Choose a radial or end plane with the smallest worst displacement.
+            float search=(radius+Budget)*(radius+Budget)+halfHeight*halfHeight;
+            for(int j=0;j<triangles.Length;j+=3)
+            {
+                int a=triangles[j],b=triangles[j+1],c=triangles[j+2];
+                if(relative[a].sqrMagnitude>search && relative[b].sqrMagnitude>search &&
+                    relative[c].sqrMagnitude>search)continue;
+                Vector3 p=relative[a]+correction[a],q=relative[b]+correction[b],r=relative[c]+correction[c];
+                var centroid=p+q+r;
+                var cap=up*Mathf.Sign(Vector3.Dot(centroid,up));
+                float end=halfHeight-MinProjection(p,q,r,cap);
                 if(end<=0)continue;
-                Vector3 radial=d-up*h;
-                float side=.019f-radial.magnitude;
+                Vector3 outward=Vector3.ProjectOnPlane(centroid,up).normalized;
+                float side=radius-MinProjection(p,q,r,outward);
                 if(side<=0)continue;
-                var normal=end<side?up*Mathf.Sign(h):radial.normalized;
+                var n=side<end?outward:cap;
+                float plane=(side<end?radius:halfHeight)+Clearance;
+                for(int k=j;k<j+3;k++){
+                    int id=triangles[k];
+                    float needed=plane-Vector3.Dot(relative[id]+correction[id],n);
+                    if(needed<=0)continue;
+                    var next=correction[id]+n*needed;
+                    if(next.sqrMagnitude>Budget*Budget)continue;
+                    var moved=relative[id]+next;
+                    if(Mathf.Abs(Vector3.Dot(moved,up))>=halfHeight ||
+                        Vector3.ProjectOnPlane(moved,up).sqrMagnitude>=radius*radius)
+                        correction[id]=next;
+                }
+            }
+            for(int i=0;i<points.Length;i++){
+                if(correction[i].sqrMagnitude==0)continue;
                 var w=weights[i];
                 var m=Matrix4x4.identity;
                 for(int col=0;col<3;col++)
@@ -60,7 +105,7 @@ namespace Neuralife.G2
                 }
                 if(Mathf.Abs(m.determinant)<1e-10f)continue;
                 // Keep errors beyond the deformation budget visible in residual checks.
-                points[i]+=m.inverse.MultiplyVector(normal*Mathf.Min(.006f,Mathf.Min(end,side)+.00003f));
+                points[i]+=m.inverse.MultiplyVector(correction[i]);
                 changed=true;
             }
             if(!changed)return;

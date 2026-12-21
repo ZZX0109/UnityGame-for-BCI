@@ -13,7 +13,7 @@ namespace Neuralife.G2
     {
         public float[] gap_mm;
         public float[] planned_mm,solved_mm,integrated_mm;
-        public Vector3 wrist_m, object_m;
+        public Vector3 wrist_m, object_m,velocity_mps,relative_velocity_mps;
         public int opposed_mask, support_frames, compression_mask;
         public bool side_wrap;
         public string physical_state;
@@ -26,6 +26,7 @@ namespace Neuralife.G2
             float min=patch.Min(c=>c.gap);
             var axis=ContactGeometry.Axis(s);
             var sample=new LoadTrace {
+                velocity_mps=m.velocity, relative_velocity_mps=m.velocity-m.wristVelocity,
                 planned_mm=patch.Select(c=>1000*c.candidateGap).ToArray(),
                 solved_mm=patch.Select(c=>1000*c.gap).ToArray(),
                 integrated_mm=patch.Select(c=>1000*ContactGeometry.Distance(c.center,s,ContactGeometry.Center(s)+m.Relative,c.radius,out _,out _)).ToArray(),
@@ -56,6 +57,7 @@ namespace Neuralife.G2
         readonly Transform load;
         readonly Vector3 home;
         SurfaceCompliance body,cover;
+        public void RestoreSurface(){body?.Restore();cover?.Restore();}
         public void ResolveSurface()
         {
             if(!surface.enabled)return;
@@ -116,7 +118,7 @@ namespace Neuralife.G2
             load=obj.transform;
             load.SetParent(holder.parent,false);
             load.rotation=Quaternion.FromToRotation(Vector3.up,axisY);
-            load.localScale=new Vector3(.038f,.05f,.038f);
+
             Reset();
             // Establish the pad centre from the open palm mesh once. No fitting
             // to the object position or to the outcome of a grasp.
@@ -193,7 +195,7 @@ namespace Neuralife.G2
         {
             if(pose==null)return null;
             if(!s.wrap){driver.SetControls(pose);return null;}
-            transport??=new Transport(s);
+            transport??=new Transport(s,Local(Register()));
             if(!transportStarted && s.handGoal!=Vector3.zero)
             {
                 // A missed wrap leaves the hand at the approach pose.
@@ -263,6 +265,7 @@ namespace Neuralife.G2
             var gaps=new float[5];
             for(int d=0;d<5;d++)gaps[d]=1000*ContactGeometry.Distance(Local(joints[d,3].position),s,transport.Center,radius,out _,out _);
             surface.enabled=true;
+            load.localScale=new Vector3(s.diameter,s.thickness*.5f,s.diameter);
             load.rotation=Quaternion.FromToRotation(Vector3.up,World(ContactGeometry.Axis(s)));
             root.position=home+World(m.hand);
             load.position=root.position+origin+World(transport.Center);

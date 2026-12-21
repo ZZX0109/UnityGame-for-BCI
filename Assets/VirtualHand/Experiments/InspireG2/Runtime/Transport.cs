@@ -9,7 +9,7 @@ namespace Neuralife.G2
     // The body has three translation degrees of freedom; its orientation stays fixed.
     [Serializable] public sealed class MotionFrame
     {
-        public Vector3 hand,position,velocity;
+        public Vector3 hand,position,velocity,wristVelocity;
         public bool grip,supported,slipping,released,dropped;
         public float limitN,slip,normalN;
         public int contacts,supportFrames;
@@ -45,7 +45,30 @@ namespace Neuralife.G2
         readonly float[] initial=new float[5];
         readonly Setup body;
 
-        public Transport(Setup setup){body=setup.Copy();}
+        // The cylinder pose stays as requested. On a tilted fixture the old
+        // zero wrist starts inside the load. Back the initial open hand away
+        // along its normal only until clear. Never close a positive gap.
+        readonly Vector3 rest;
+        public Transport(Setup setup,Vector3? wearerPalm=null)
+        {
+            body=setup.Copy();
+            if(!setup.wrap || setup.wrapYaw==0)return;
+            var axis=ContactGeometry.Axis(body);
+            var center=ContactGeometry.Center(body);
+            if(axis.y<.5f)return;
+            float retreat=0;
+            for(int i=-1;i<=1;i++){
+                var pad=wearerPalm??new Vector3(.026f,i*.023f,.111f);
+                float r=ContactGeometry.Radius(body)+FK.Radius;
+                float z=pad.z-center.z;
+                if(Abs(z)>=r)continue;
+                float distance=ContactGeometry.Distance(pad,body,center,FK.Radius,out _,out _);
+                if(distance>=0)continue;
+                float minX=(Sqrt(r*r-z*z)+(pad.y-center.y)*(-axis.x))/axis.y;
+                retreat=Max(retreat,minX-(center.x-pad.x));
+            }
+            hand=rest=Vector3.left*retreat;
+        }
         public bool SameBody(Setup s)=>body.fixture==s.fixture&&body.thickness==s.thickness&&
             body.diameter==s.diameter&&body.eccentricity==s.eccentricity;
         public Vector3 Center=>ContactGeometry.Center(body)+position-hand;
@@ -98,6 +121,22 @@ namespace Neuralife.G2
             for(int i=1;i<5;i++)others+=(mask>>i)&1;
             return (mask&1)!=0&&others>=3&&(mask&224)!=0;
         }
+        void YieldAtSurface(Feedback f,Setup s)
+        {
+            for(int pass=0;pass<32;pass++)
+            {
+                bool clear=true;
+                foreach(var pad in f.contacts)
+                {
+                    if(pad==null||!pad.valid)continue;
+                    float gap=ContactGeometry.Distance(pad.center,s,Center,pad.radius,out _,out var normal);
+                    if(gap>=-1e-7f)continue;
+                    hand-=gap*normal;
+                    clear=false;
+                }
+                if(clear)break;
+            }
+        }
         float memoryLoad;
         public MotionFrame Advance(Setup s,Feedback f,bool live,float dt,float[] drive,float[] actual)
         {
@@ -141,10 +180,12 @@ namespace Neuralife.G2
             }
             // Slew-limit the wrist independently of the load. On input loss, freeze
             // the hand, remove traction, keep integrating gravity and floor contact.
-            Vector3 want=Vector3.ClampMagnitude((s.handGoal-hand)*12,.16f);
+            var startHand=hand;
+            var goal=rest+s.handGoal;
+            Vector3 want=Vector3.ClampMagnitude((goal-hand)*12,.16f);
             handVelocity=online?Vector3.MoveTowards(handVelocity,want,2.2f*dt):Vector3.zero;
-            if(online&&Vector3.Dot(want,handVelocity)>0&&(s.handGoal-hand).sqrMagnitude<handVelocity.sqrMagnitude*dt*dt)
-                handVelocity=(s.handGoal-hand)/dt;
+            if(online&&Vector3.Dot(want,handVelocity)>0&&(goal-hand).sqrMagnitude<handVelocity.sqrMagnitude*dt*dt)
+                handVelocity=(goal-hand)/dt;
             // The lateral surface presses against the palm above the row
             // of palm pads. Use that normal, not the global horizontal axis.
             var axis=s.wrap?(ContactGeometry.Center(s)-new Vector3(.026f,0,.111f)).normalized:ContactGeometry.Axis(s);
@@ -181,12 +222,21 @@ namespace Neuralife.G2
                     var planar=new Vector3(velocity.x,velocity.y,0);
                     velocity+=Vector3.MoveTowards(planar,Vector3.zero,.55f*Gravity*h)-planar;
                 }
-                if(!held)continue;
+                if(!held)
+                {
+                    // A scripted open hand is a compliant follower, not a
+                    // second drive for the cylinder. Yield at the unilateral
+                    // surface after release. The free load retains momentum,
+                    // gravity and floor friction. Lost input freezes the wrist.
+                    if(online && s.wrap && terminal=="Released" && s.request=="Release")
+                        YieldAtSurface(f,s);
+                    continue;
+                }
                 float delta=(position-hand-relative).magnitude;
                 if(delta>1e-7f){slip+=delta;result.slipping=true;}
                 if(slip>=MaxSlip||!Patch(f,s,out count))Detach(true);
             }
-            result.hand=hand;result.position=position;result.velocity=velocity;
+            result.wristVelocity=(hand-startHand)/dt;result.hand=hand;result.position=position;result.velocity=velocity;
             result.slip=slip;result.grip=held;result.contacts=count;
             result.supported=position.z<=1e-6f;
             result.state=result.dropped?"Dropped":result.released?"Released":held?
