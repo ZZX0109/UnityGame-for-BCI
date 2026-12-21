@@ -211,6 +211,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             pose=new Pose(mid+rotation*(_owner.position-_center),rotation*_owner.rotation);
         }
 
+        FunctionalAssessment assessment;
         void OnGUI()
         {
             if(!lab || !lab.showOnGui || lab.externalExperimentControl) return;
@@ -220,6 +221,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         static readonly string[] Guides={"左手持续持杯，右手持壶倾倒后回正","左手握蓝色侧柄扶稳，右手抬起再下压，完成三次","左手握绿色侧柄，右手俯视逆时针转盖三圈后上提 40 mm","对准开口再插入 24 mm，保持手指避让","左右两端各自支撑，抬起后运至目标并停稳"};
         void DrawMenu(int id)
         {
+            if(!assessment) assessment=GetComponent<FunctionalAssessment>() ?? gameObject.AddComponent<FunctionalAssessment>();
+            if(assessment.Draw(this)) { GUI.DragWindow(); return; }
             GUILayout.BeginHorizontal();
             bool enabledBefore=GUI.enabled;
             GUI.enabled=enabledBefore && !HasAnyBinding && !lab.HoiPlayback;

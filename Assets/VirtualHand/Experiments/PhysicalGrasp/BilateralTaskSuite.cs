@@ -293,7 +293,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         /// <summary>Makes one prop primitive. Cylinder/sphere scale
         /// semantics: cylinders are 1 m x 2 m at scale 1 (so y is half
         /// the wanted height), spheres are 1 m at scale 1.</summary>
-        BilateralProp MakeProp(string name, PrimitiveType shape,
+        internal BilateralProp MakeProp(string name, PrimitiveType shape,
             Vector3 scale, Vector3 position, Color color)
         {
             var root = new GameObject(name);
@@ -379,7 +379,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 profile.angularDamper=.08f;
                 profile.maxTorqueNm=.35f;
             }
-            else if (name=="Bilateral Cup" || name=="Bilateral MilkJug")
+            else if (name=="Bilateral Cup" || name=="Bilateral MilkJug" || name=="圆柱")
             {
                 // The hollow base shifts the centre of mass below the drive.
                 // Target 0.025 mm static deflection at 35 g. Keep the drive

@@ -1,0 +1,162 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using UnityEngine;
+
+namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+{
+    public enum FunctionTask { Touch, Blocks, Cylinder, Cup, Pour }
+    public enum TestLane { Practice, Unassisted, Highlight }
+    public enum TrialSource { Simulation, Replay, Live }
+
+    // A request to close a hand is not a contact or a successful trial.
+    public sealed partial class AssessmentTrial
+    {
+        [Serializable]
+        public sealed class Row
+        {
+            public string schema="assessment/06.1", session, device, build, task, hand, lane, source,
+                nature, assistance, clock="Unity.realtimeSinceStartupAsDouble", units="s,m,mm,mL",
+                phase, quality, detail, gazeSource;
+            public int trial, slot, retry, seq, objectId, step, validCount;
+            public double time, elapsed;
+            public bool autonomous;
+        }
+
+        public readonly FunctionTask Task;
+        public readonly TestLane Lane;
+        public readonly int Hand, Slot;
+        public readonly double Limit;
+        public bool Done {get;private set;}
+        public bool Success {get;private set;}
+        public bool Interrupted {get;private set;}
+        public int ValidCount {get;private set;}
+        public string Result {get;private set;}="Ready";
+        public bool Cued {get;private set;}
+        public double CueTime {get;private set;}
+        public bool Reached {get;private set;}
+        public bool Touched {get;private set;}
+        public bool HasLook {get;private set;}
+        public bool Lost {get;private set;}
+        public int Step;
+        public string GazeSource="Missing";
+        readonly Row row;
+        readonly Action<string> output;
+        readonly HashSet<string> once=new HashSet<string>();
+        double last;
+        public static Vector3 Offset(int slot,float range)
+        {
+            float distance=range*((slot%6)<3?.58f:1f);
+            return Quaternion.Euler(0,(slot%3-1)*32,0)*Vector3.forward*distance;
+        }
+        public static int DiameterMm(int slot) => slot<5?40:slot<10?60:80;
+        public static int Slots(FunctionTask task) => task==FunctionTask.Touch?18:task==FunctionTask.Cylinder?15:1;
+        public AssessmentTrial(FunctionTask task,TestLane lane,int hand,int slot,int retry,
+            string session,int trial,TrialSource source,double time,Action<string> output)
+        {
+            if(hand<0||hand>1||slot<0||slot>=Slots(task)) throw new ArgumentOutOfRangeException();
+            Task=task; Lane=lane; Hand=hand; Slot=slot; this.output=output;
+            Limit=task==FunctionTask.Touch?30:task==FunctionTask.Blocks && lane==TestLane.Practice?15:60;
+            row=new Row{session=session,trial=trial,slot=slot+1,retry=retry,task=task.ToString(),
+                hand=task==FunctionTask.Pour?"Both":hand==0?"Left":"Right",lane=lane.ToString(),
+                source=source.ToString(),assistance=lane==TestLane.Highlight?"GazeHighlight":"None",
+                nature="Derived",device=Application.platform+"/"+SystemInfo.deviceModel,
+                build="06.1/"+Application.version+"/"+Application.unityVersion+"/"+Application.buildGUID};
+            Event(time,"Ready");
+        }
+        public void Event(double time,string phase,string detail="",int id=0,string quality="OK")
+        {
+            if(Done) return;
+            if(time<last||double.IsNaN(time)||double.IsInfinity(time)) throw new ArgumentException("invalid trial clock");
+            last=time;
+            row.validCount=ValidCount; row.time=time; row.elapsed=Cued?time-CueTime:0; row.seq++; row.phase=phase;
+            row.quality=quality; row.detail=detail; row.objectId=id; row.step=Step; row.gazeSource=GazeSource;
+            // No approved human measurement path exists in the desktop lab.
+            row.autonomous=false;
+            output(JsonUtility.ToJson(row));
+        }
+        public void Cue(double time,string parameters)
+        {
+            if(Cued||Done) return;
+            CueTime=time; Cued=true; Event(time,"Cue",parameters,0,"Preset");
+        }
+        public void Once(double time,string phase,string detail="",int id=0,string quality="OK")
+        {
+            if(once.Add(phase)) Event(time,phase,detail,id,quality);
+        }
+        public bool Tick(double time,bool tracked)
+        {
+            if(Done||!Cued) return false;
+            if(Lost==tracked)
+            {
+                Lost=!tracked;
+                if(Lost) Interrupted=true;
+                Event(time,Lost?"TrackingLost":"TrackingRecovered","",0,Lost?"Missing":"OK");
+            }
+            if(time-CueTime>=Limit)
+            {
+                if(Task==FunctionTask.Blocks) End(time,"TimeUp",ValidCount>0);
+                else End(time,"Timeout",false);
+                return false;
+            }
+            return tracked;
+        }
+        public void Look(double time,bool correct,int id,string source)
+        {
+            if(!Cued||Done||Lost) return;
+            GazeSource=source;
+            if(correct) HasLook=true;
+            Once(time,correct?"FirstLook":"WrongLook",source,id);
+        }
+        public void Reach(double time,float displacement)
+        {
+            if(!Reached && displacement>=.012f){Reached=true;Event(time,"Reach");}
+        }
+        public void Touch(double time,float displacement,bool contact,bool opposite)
+        {
+            if(!Tick(time,true)) return;
+            if(opposite){Event(time,"WrongHand");End(time,"WrongHand",false);return;}
+            Reach(time,displacement);
+            if(!Touched && contact && Reached){Touched=true;Event(time,"Contact");}
+            if(Touched && !contact && displacement<=.009f)
+            {
+                Event(time,"Return"); End(time,"Returned",true);
+            }
+        }
+        public void End(double time,string result,bool passed)
+        {
+            if(Done) return;
+            if(!HasLook) Event(time,GazeSource=="Missing"?"LookMissing":"NoCorrectLook","",0,"Missing");
+            if(result=="Stopped"||result=="Retry"||result=="SourceChanged"||result=="SetupFailed") Interrupted=true;
+            Success=passed&&!Interrupted;
+            if(Task!=FunctionTask.Blocks) ValidCount=Success?1:0;
+            if(Interrupted) ValidCount=0;
+            Result=result;
+            Event(time,"End",result,0,Interrupted?"Interrupted":Success?"Pass":"Fail");
+            Done=true;
+        }
+    }
+
+    // One stream per anonymous session, one final row per attempt. No names, raw eye rays or EEG.
+    internal sealed class AssessmentJournal : IDisposable
+    {
+        public readonly string Session=Guid.NewGuid().ToString("N");
+        public readonly string Folder;
+        readonly StreamWriter stream;
+        int sequence;
+        public AssessmentJournal()
+        {
+            Folder=Path.Combine(Application.persistentDataPath,"Assessment06",Session);
+            Directory.CreateDirectory(Folder);
+            stream=new StreamWriter(Path.Combine(Folder,"events.ndjson"));
+        }
+        public AssessmentTrial Start(FunctionTask task,TestLane lane,int hand,int slot,int retry,TrialSource source,double now)
+        {
+            return new AssessmentTrial(task,lane,hand,slot,retry,Session,++sequence,source,now,
+                line=>stream.WriteLine(line));
+        }
+        public void Flush()=>stream.Flush();
+        public void Dispose()=>stream.Dispose();
+    }
+}
