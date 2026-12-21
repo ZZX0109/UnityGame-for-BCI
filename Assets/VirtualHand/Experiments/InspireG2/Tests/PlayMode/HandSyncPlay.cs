@@ -144,6 +144,81 @@ namespace Neuralife.G2.Play
             }
         }
 
+        [UnityTest] public IEnumerator WrapEvidence()
+        {
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(Scene,new LoadSceneParameters(LoadSceneMode.Single));
+            var lab=UnityEngine.Object.FindObjectOfType<HandSyncLab>();
+            lab.Playing=false;
+            var output=Environment.GetEnvironmentVariable("NL_RUN")??"BuildOutput/HandSync/Sweep";
+            Directory.CreateDirectory(output);
+            Assert.True(lab.Detailed);
+            foreach(var config in new[]{(0,0,0),(1,-4,0),(2,0,0),(3,0,0),(3,-3,0),(3,3,0),(3,0,-5),(3,0,5)})
+            {
+                var (mode,offset,yaw)=config;
+                lab.WrapMode=mode;lab.InitialOffset=offset*.001f;lab.InitialYaw=yaw;
+                lab.Restart(SyncClip.Cylinder);
+                string tag=mode+"_"+offset+"_"+yaw;
+                using var sink=File.CreateText(Path.Combine(output,tag+".sync.ndjson"));
+                for(int i=0;i<HandSyncTrial.Frames;i++){
+                    if(i>0)lab.Advance();
+                    sink.WriteLine(lab.Row.ToLine());
+                    if(i==107 && offset==0&&yaw==0 && (mode==0||mode==3)){
+                        lab.RenderViews();
+                        var objects=GameObject.FindObjectsOfType<MeshRenderer>().Where(v=>v.name=="Independent simulated cylinder").ToArray();
+                        foreach(var skin in new[]{Neuralife.VirtualHand.RehabGlove.GloveVisualBinder.Body(lab.Bare),lab.Garment}){
+                            var mesh=new Mesh();
+                            // Use the renderer scale convention of the palm registration.
+                            skin.BakeMesh(mesh,true);
+                            var body=objects.OrderBy(v=>(v.transform.position-skin.bounds.center).sqrMagnitude).First().transform;
+                            Vector3 c=body.position;
+                            float[] distances=mesh.vertices.Select(v=>{
+                                var d=skin.transform.TransformPoint(v)-c;
+                                float y=Vector3.Dot(d,body.up);
+                                return 1000*Mathf.Max(Mathf.Abs(y)-.05f,(d-y*body.up).magnitude-.019f);
+                            }).ToArray();
+                            Debug.Log($"HS21 mesh {tag} {skin.name} {distances.Min():F3} mm {distances.Count(v=>v<0)}/{distances.Length}");
+                            Assert.GreaterOrEqual(distances.Min(),0f);
+                            UnityEngine.Object.Destroy(mesh);
+                        }
+                    }
+                    if((mode==0&&i==107||mode==3&&(i==107||i==160||i==251))&&offset==0&&yaw==0){
+                        lab.RenderViews();
+                        for(int j=0;j<3;j++){
+                            var prev=RenderTexture.active;
+                            RenderTexture.active=(RenderTexture)lab.View(j);
+                            var tx=new Texture2D(600,600,TextureFormat.RGB24,false);
+                            tx.ReadPixels(new Rect(0,0,600,600),0,0);tx.Apply();
+                            File.WriteAllBytes(Path.Combine(output,tag+"_"+i+"_"+j+".png"),tx.EncodeToPNG());
+                            RenderTexture.active=prev;UnityEngine.Object.Destroy(tx);
+                        }
+                    }
+                }
+                if(mode==3&&yaw==0){
+                    foreach(var x in new[]{lab.Row.EL,lab.Row.G,lab.Row.RH}){
+                        Assert.IsTrue(x.geometry_valid);
+                        Assert.Greater(x.object_m.y,.09f);
+                        Assert.IsFalse(x.grip);
+                        Assert.Less(x.height_mm,1f);
+                    }
+                }
+                Debug.Log("HS21 sampled "+tag);
+            }
+            lab.InitialYaw=0;lab.InitialOffset=.25f;
+            lab.Restart(SyncClip.Cylinder);
+            for(int i=1;i<300;i++){
+                lab.Advance();
+                foreach(var f in new[]{lab.Row.EL,lab.Row.G,lab.Row.RH})
+                    Assert.False(f.grip||f.lifted||f.contact);
+            }
+            lab.Restart(SyncClip.Fault);
+            lab.Seek(96);
+            Assert.True(lab.Trial.Stopped);
+            lab.InitialOffset=0;
+            lab.Restart(SyncClip.Cylinder);
+            Assert.False(lab.Trial.Stopped||lab.Row.RH.grip||lab.Row.EL.grip||lab.Row.G.grip);
+            Assert.AreEqual(0,lab.Row.seq);
+        }
+
         [UnityTest] public IEnumerator Wearable()
         {
             yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(Scene,new LoadSceneParameters(LoadSceneMode.Single));

@@ -12,7 +12,7 @@ namespace Neuralife.G2
         public Vector3 hand,position,velocity;
         public bool grip,supported,slipping,released,dropped;
         public float limitN,slip,normalN;
-        public int contacts;
+        public int contacts,supportFrames;
         public string state;
         public Vector3 Relative=>position-hand;
 
@@ -119,6 +119,7 @@ namespace Neuralife.G2
                 for(int i=0;i<5;i++)if(drive[i==0?11:Bench.Drives[i][0]]>.25f)open=false;
                 if(open){interlock=false;stable=0;}
             }
+            result.supportFrames=held?3:stable;
             if(stable>=3&&!held&&online&&!interlock)
             {
                 stable=0;held=true;slip=0;terminal=null;

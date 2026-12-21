@@ -20,7 +20,7 @@ namespace Neuralife.G2
         public static Vector3 ProbeCenter(FK fk,int i)=>fk.pad[i]+fk.normal[i]*(FK.Radius+ProbeRadius*.5f);
         public static readonly Vector3 Inclined=new Vector3(-.38f,-.23f,.90f).normalized;
         public static bool Wrap(Setup s)=>s.fixture==Fixture.Cylinder && s.wrap;
-        public static Vector3 Axis(Setup s)=>Wrap(s)?Vector3.up:Inclined;
+        public static Vector3 Axis(Setup s)=>Wrap(s)?Quaternion.AngleAxis(s.wrapYaw,Vector3.forward)*Vector3.up:Inclined;
         public static float Radius(Setup s)=>s.fixture==Fixture.Cylinder&&s.diameter>0?s.diameter*.5f:.019f;
         public static Vector3 Center(Setup s)
         {
@@ -28,7 +28,7 @@ namespace Neuralife.G2
             {
                 // Tangency to the palm proxy row y = +/-23 mm, z = 111 mm at zero offset.
                 float r=Radius(s)+FK.Radius;
-                return new Vector3(.026f+Sqrt(Max(0,r*r-.011f*.011f))+s.eccentricity,0,.122f);
+                return new Vector3(.026f+Sqrt(Max(0,r*r-.011f*.011f))+s.eccentricity,s.wrapOffset,.122f);
             }
             return new Vector3(.11f,.036f,.152f)+Inclined*(s.fixture==Fixture.OneSide?.025f:0)+Vector3.right*s.eccentricity;
         }

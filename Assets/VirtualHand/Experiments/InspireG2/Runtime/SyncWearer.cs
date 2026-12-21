@@ -12,19 +12,37 @@ namespace Neuralife.G2
     public sealed class LoadTrace
     {
         public float[] gap_mm;
+        public float[] planned_mm,solved_mm,integrated_mm;
+        public Vector3 wrist_m, object_m;
+        public int opposed_mask, support_frames, compression_mask;
+        public bool side_wrap;
+        public string physical_state;
         [NonSerialized] public float? slip_mm;
         public float height_mm,min_proxy_gap_mm;
         public bool palm_support,geometry_valid;
         public bool contact,grip,lifted,released,dropped;
-        public static LoadTrace Read(MotionFrame m,float[] gaps,ContactSample[] patch)
+        public static LoadTrace Read(MotionFrame m,float[] gaps,ContactSample[] patch,Setup s)
         {
             float min=patch.Min(c=>c.gap);
-            return new LoadTrace { gap_mm=gaps,contact=patch.Any(c=>c.finger<5&&c.touching),
+            var axis=ContactGeometry.Axis(s);
+            var sample=new LoadTrace {
+                planned_mm=patch.Select(c=>1000*c.candidateGap).ToArray(),
+                solved_mm=patch.Select(c=>1000*c.gap).ToArray(),
+                integrated_mm=patch.Select(c=>1000*ContactGeometry.Distance(c.center,s,ContactGeometry.Center(s)+m.Relative,c.radius,out _,out _)).ToArray(),
+                wrist_m=m.hand,object_m=m.position,physical_state=m.state,support_frames=m.supportFrames,
+                side_wrap=Bench.SideWrap(patch,axis),gap_mm=gaps,contact=patch.Any(c=>c.finger<5&&c.touching),
                 palm_support=patch.Any(c=>c.part=="palm"&&c.touching),min_proxy_gap_mm=1000*min,
                 geometry_valid=patch.All(c=>c.valid) && min>=-ContactGeometry.Touch,grip=m.grip,
                 lifted=m.grip && m.position.z>.06f,height_mm=1000*m.position.z,
                 released=m.released,dropped=m.dropped,
                 slip_mm=m.grip||m.dropped||m.released?m.slip*1000:(float?)null };
+            foreach(var p in patch) if(p.finger<5 && p.touching && p.valid && p.compression>.003f*s.baseline) sample.compression_mask|=1<<p.finger;
+            foreach(var palm in patch.Where(c=>c.part=="palm"&&c.valid&&c.touching&&c.facing>.2f&&Mathf.Abs(Vector3.Dot(c.normal,axis))<.2f))
+                foreach(var c in patch)
+                    if(c.finger<5&&c.valid&&c.touching&&(c.part!="pad"||c.facing>.2f)&&Mathf.Abs(Vector3.Dot(c.normal,axis))<.2f&&Vector3.Dot(palm.normal,c.normal)<-.4f)
+                        sample.opposed_mask|=1<<c.finger;
+            sample.geometry_valid &= sample.integrated_mm.All(v=>float.IsFinite(v)&&v>=-ContactGeometry.Touch*1000);
+            return sample;
         }
     }
 
@@ -36,6 +54,15 @@ namespace Neuralife.G2
         public readonly Transform root;
         readonly Transform[,] joints=new Transform[5,4];
         readonly Transform load;
+        readonly Vector3 home;
+        SurfaceCompliance body,cover;
+        public void ResolveSurface()
+        {
+            if(!surface.enabled)return;
+            (body??=new SurfaceCompliance(GloveVisualBinder.Body(driver))).Resolve(load);
+            if(garment)(cover??=new SurfaceCompliance(garment.GetComponent<SkinnedMeshRenderer>())).Resolve(load);
+        }
+        public void Dispose(){body?.Dispose();cover?.Dispose();}
         Vector3 axisX,axisY,axisZ,origin;
         readonly float palmSign,padOffset;
         readonly float radius;
@@ -47,7 +74,7 @@ namespace Neuralife.G2
         public readonly Vector3 focus,look;
         public SyncWearer(GameObject pair,Transform holder,bool worn,Material material)
         {
-            root=holder;
+            root=holder;home=root.position;
             var right=pair.transform.Find("Right wrist").GetComponentInChildren<HandRigDriver>(true);
             driver=UnityEngine.Object.Instantiate(right,holder,false);
             driver.gameObject.SetActive(true);
@@ -133,6 +160,7 @@ namespace Neuralife.G2
         }
         public void Reset()
         {
+            root.position=home;body?.Restore();cover?.Restore();
             transport=null;transportStarted=false;
             surface.enabled=false;
             Array.Copy(PoseLibrary.OpenPose(driver),applied,20);
@@ -161,7 +189,7 @@ namespace Neuralife.G2
             return min;
         }
 
-        public LoadTrace Apply(float[] pose,Setup s)
+        public LoadTrace Apply(float[] pose,Setup s,float[] request=null)
         {
             if(pose==null)return null;
             if(!s.wrap){driver.SetControls(pose);return null;}
@@ -187,7 +215,8 @@ namespace Neuralife.G2
                 for(int d=0;d<5;d++)
                 {
                     float distance=Sample(d,s);
-                    bool blocked=applied[4*d]!=goal[4*d];
+                    int first=4*d;
+                    bool blocked=applied[first]!=goal[first]||applied[first+1]!=goal[first+1]||applied[first+2]!=goal[first+2];
                     if(distance>=-ContactGeometry.Touch && (!blocked || distance<=ContactGeometry.Touch))continue;
                     void Set(float v)
                     {
@@ -225,16 +254,19 @@ namespace Neuralife.G2
             for(int d=0;d<5;d++)
             {
                 int j=d==0?11:Bench.Drives[d][0];
-                cmd[j]=pose[4*d];now[j]=applied[4*d];
+                // Only the release test needs the input before the pneumatic lag.
+                cmd[j]=request!=null&&s.request=="Release"?request[d]:pose[4*d];
+                now[j]=applied[4*d];
             }
             var m=transport.Advance(s,f,true,(float)HandSyncTrial.Dt,cmd,now);
             transportStarted|=m.grip;
             var gaps=new float[5];
             for(int d=0;d<5;d++)gaps[d]=1000*ContactGeometry.Distance(Local(joints[d,3].position),s,transport.Center,radius,out _,out _);
             surface.enabled=true;
-            load.rotation=Quaternion.FromToRotation(Vector3.up,axisY);
+            load.rotation=Quaternion.FromToRotation(Vector3.up,World(ContactGeometry.Axis(s)));
+            root.position=home+World(m.hand);
             load.position=root.position+origin+World(transport.Center);
-            return LoadTrace.Read(m,gaps,f.contacts);
+            return LoadTrace.Read(m,gaps,f.contacts,s);
         }
     }
 }

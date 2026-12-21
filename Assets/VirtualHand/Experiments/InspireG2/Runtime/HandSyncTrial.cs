@@ -22,6 +22,7 @@ namespace Neuralife.G2
         readonly R2GloveBench glove=new R2GloveBench();
         readonly R2Replay replay;
         readonly float[] open,fist,pinch,wrap;
+        public int WrapMode;
         public int Index {get;private set;}=-1;
         public double TimeS=>Index*Dt;
         public bool Stopped {get;private set;}
@@ -31,6 +32,7 @@ namespace Neuralife.G2
         public float[] Elena {get;private set;}
         public float[] Worn {get;private set;}
         public Target Target {get;private set;}
+        bool robotStarted;
         public Feedback Actual {get;private set;}
         public R2Response Bend {get;private set;}
         public GloveFrame Glove {get;private set;}
@@ -140,7 +142,14 @@ namespace Neuralife.G2
             Target=retarget.Map(new Sample{side="Right",frame=Index,time=t,source="MANUAL",manual=q,
                 intentSource=Source,intentCommand=Command},t,false);
             if(!Target.valid)throw new InvalidOperationException(Target.reason);
-            Actual=Robot.Tick(Target,t,Config);
+            var step=Config;
+            if(Config.wrap && !robotStarted && Config.handGoal!=Vector3.zero)
+            {
+                step=Config.Copy();
+                step.handGoal=Vector3.zero;
+            }
+            Actual=Robot.Tick(Target,t,step);
+            robotStarted|=Robot.Motion?.grip==true;
             if(!Actual.valid || !Model.Legal(Actual.q))throw new InvalidOperationException("Invalid simulator state");
             Kinematics.Set(Actual.q);
             // The glove has no opposition channel. Reject pinch instead of closing all digits.
@@ -152,7 +161,7 @@ namespace Neuralife.G2
             Bend=glove.Tick(t,bendMode,Clip==SyncClip.Fault && Index==72?27:31,true,values);
             glove.TryReadFrame(SeatedHandSide.Right,t,out var frame);
             Glove=frame; Issue=Bend.fault;
-            if(Config.wrap)
+            if(Config.wrap && WrapMode<2)
             {
                 // Native CMC leads MCP and IP to clear the rim. Reverse that
                 // sequence during release. These are pose goals, never object motion.
@@ -162,6 +171,22 @@ namespace Neuralife.G2
                 Elena[2]=.65f*Mathf.Clamp01((phase-64)/17);
             }
             Worn=frame==null?null:Pose(open,fist,frame.Bend);
+            if(Config.wrap && WrapMode>=2)
+            {
+                // Clear the end cap with opposition first. Fold MCP before IP.
+                float tick=Mathf.Min(Index,350-Index);
+                Elena[3]=.5f-.4f*Mathf.Clamp01((tick-31)/12);
+                Elena[0]=.78f*Mathf.Clamp01((tick-42)/22);
+                Elena[1]=.81f*Mathf.Clamp01((tick-58)/23);
+                Elena[2]=Mathf.Clamp01((tick-77)/26);
+                if(Worn!=null&&WrapMode>=3) {
+                    // Assistance is an explicitly separate virtual pre-shape.
+                    float u=frame.Bend[0];
+                    Worn[3]=.1f; Worn[0]=.82f; Worn[1]=.56f+.44f*u; Worn[2]=.44f+.56f*u;
+                    for(int d=1;d<5;d++)for(int j=0;j<3;j++)
+                        Worn[4*d+j]=.54f+.46f*Worn[4*d+j];
+                }
+            }
             return true;
         }
     }

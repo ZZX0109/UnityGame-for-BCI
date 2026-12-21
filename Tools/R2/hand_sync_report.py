@@ -104,6 +104,14 @@ def cylinder(rows,key):
         previous=times[name]
     if rows[0]['seq']!=0 or len(rows)!=CYLINDER_FRAMES:
         failure='incomplete_recording'
+    if rows[0].get('build','').endswith('-S21') and not failure:
+        at_release=next(r[key] for r in rows if r[key]['released'])
+        if at_release['height_mm']>1 or at_release['object_m']['y']<.09:
+            failure='released_before_setdown'
+        elif not any(x[key]['grip'] and x[key]['object_m']['y']>.09 and x[key]['lifted'] for x in rows):
+            failure='missing_transport'
+        elif rows[-1][key]['height_mm']>1 or rows[-1][key]['grip']:
+            failure='not_at_rest'
     geometry_failure='invalid_geometry' if invalid else 'unverified_geometry' if unverified else None
     failure=failure or geometry_failure
     initial=(rows[0][key] or {}).get('palm_support') if rows[0]['seq']==0 else None

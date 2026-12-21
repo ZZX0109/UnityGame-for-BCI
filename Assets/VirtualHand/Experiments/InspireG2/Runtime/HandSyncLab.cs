@@ -42,6 +42,7 @@ namespace Neuralife.G2
         public HandSyncTrial Trial {get;private set;}
         public SyncFrame Row {get;private set;}
         public bool Playing=true;
+        public HandRigDriver Bare=>bare.driver;
         public HandRigDriver Worn=>wearer.driver;
         public SkinnedMeshRenderer Garment=>wearer.garment.GetComponent<SkinnedMeshRenderer>();
         public bool Detailed=>view.detailed;
@@ -89,9 +90,12 @@ namespace Neuralife.G2
         void OnDestroy()
         {
             EndRecord();view?.Dispose();
+            bare?.Dispose();wearer?.Dispose();
             foreach(var rt in targets)if(rt)Destroy(rt);
             if(material)Destroy(material);
         }
+        public int WrapMode=2;
+        public float InitialOffset,InitialYaw;
         public void Restart(SyncClip clip,string file=null,bool review=false)
         {
             EndRecord();
@@ -109,6 +113,10 @@ namespace Neuralife.G2
             }
             archivePath=file;
             Trial=new HandSyncTrial(model,bare.driver,clip,replay);
+            if(clip==SyncClip.Cylinder){
+                Trial.Config.wrapOffset=InitialOffset; Trial.Config.wrapYaw=InitialYaw;
+                Trial.WrapMode=WrapMode;
+            }
             elapsed=0;
             bare.Reset();wearer.Reset();
             Advance();
@@ -132,12 +140,13 @@ namespace Neuralife.G2
             }
             bool active=t.Step(InputPose);
             if(!Reviewing && t.Clip==SyncClip.Free)take.Add((float[])t.Elena.Clone());
-            Row=new SyncFrame{trial=t.Clip.ToString(),build=revision,seq=t.Index,t_ms=t.Index*25,
+            Row=new SyncFrame{trial=t.Clip.ToString(),build=revision+"-S21",seq=t.Index,t_ms=t.Index*25,
                 intent=t.Command,quality=t.Issue??"OK",source=t.Source,
                 origin=Reviewing || t.Clip==SyncClip.Replay?"offline_replay":"synthetic"};
             if(!active){WriteFrame();EndRecord();Playing=false;redraw=true;return;}
+            if(t.Config.wrap&&t.WrapMode>=3)Row.assist="glove_preposition_only";
             Row.EL=bare.Apply(t.Elena,t.Config);
-            Row.G=wearer.Apply(t.Worn,t.Config);
+            Row.G=wearer.Apply(t.Worn,t.Config,t.Bend?.requested);
             wearer.garment.Show(GloveView.Worn,t.Glove?.Bend,t.Glove==null?0:31,-1,true,false);
             Row.elena_goal=t.Elena;
             Row.elena=(float[])bare.driver.LastControls.Clone();
@@ -152,7 +161,7 @@ namespace Neuralife.G2
                 for(int d=0;d<5;d++)
                     gaps[d]=1000*ContactGeometry.Distance(t.Kinematics.pad[d],t.Config,
                         ContactGeometry.Center(t.Config)+motion.Relative,FK.Radius,out _,out _);
-                Row.RH=LoadTrace.Read(motion,gaps,t.Actual.contacts);
+                Row.RH=LoadTrace.Read(motion,gaps,t.Actual.contacts,t.Config);
             }
             WriteFrame();
             redraw=true;
@@ -161,6 +170,7 @@ namespace Neuralife.G2
         {
             if(Trial.Stopped)return;
             var t=Trial;
+            bare.ResolveSurface();wearer.ResolveSurface();
             view.Draw(t.Actual.q,null,t.Actual,t.Config,ContactGeometry.Center(t.Config),
                 ContactGeometry.Axis(t.Config),false,t.Robot.Motion);
             for(int i=0;i<3;i++)

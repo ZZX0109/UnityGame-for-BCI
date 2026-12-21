@@ -169,6 +169,10 @@ namespace Neuralife.G2
             }
             else
             {
+                if(Trial.Clip==SyncClip.Cylinder && Key(932,683,304,WrapMode==3?"手套预摆位辅助 · 开":"手套预摆位辅助 · 关",WrapMode==3)){
+                    WrapMode=WrapMode==3?2:3;
+                    Restart(SyncClip.Cylinder);Playing=true;
+                }
                 Text(32,688,Trial.Clip==SyncClip.Cylinder?"同规格圆柱  ·  直径 38 mm  /  长 100 mm  /  60 g     各模型独立解算接触、抬起、滑移与释放":
                     Trial.Clip==SyncClip.Fault?"第 72 帧注入手套通道缺失，锁存至重启。第 80 帧拒判，第 96 帧停止。":
                     "选择手势或拖动时间轴对照各模型。连续调节可独立修改每指四路输入。",17,muted,1200);

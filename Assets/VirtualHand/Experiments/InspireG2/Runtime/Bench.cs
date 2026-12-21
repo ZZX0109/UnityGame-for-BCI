@@ -17,7 +17,7 @@ namespace Neuralife.G2
         public Vector3 handGoal,spawn;
         public Quaternion attitude=Quaternion.identity;
         public int profile;
-        public float heading;
+        public float heading, wrapOffset, wrapYaw;
         public bool barrier,aboutWrist;
         public Vector3 wristGoal;
         public int dropEvery,probe;
