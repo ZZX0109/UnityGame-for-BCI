@@ -2,7 +2,11 @@
   "name": "Neuralife.InspireG2.Editor",
   "references": [
     "Neuralife.InspireG2",
-    "Neuralife.VirtualHand.BareHandFreedom.Editor", "Neuralife.VirtualHand.BareHandFreedom"
+    "Neuralife.VirtualHand.BareHandFreedom.Editor",
+    "Neuralife.VirtualHand.BareHandFreedom",
+    "Neuralife.VirtualHand.Runtime",
+    "Neuralife.VirtualHand.RehabGlove",
+    "Neuralife.UpperLimb.Core"
   ],
   "includePlatforms": [
     "Editor"

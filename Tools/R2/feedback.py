@@ -125,6 +125,7 @@ def audit(rows,device,kind,timeout=.15,*,end_rx=None,resolution=None):
     first_rx=None
     last_event=None
     hand=None
+    session_clock=None
     def expired(age):
         # Inclusive deadline. Only absorb rounding at the picosecond scale.
         return age>timeout and not math.isclose(age,timeout,rel_tol=0,abs_tol=1e-12)
@@ -133,6 +134,15 @@ def audit(rows,device,kind,timeout=.15,*,end_rx=None,resolution=None):
         try:
             if not isinstance(r,dict): raise ValueError('row type')
             if r.get('fault',False) is not False: raise ValueError('fault flag')
+            # Existing FIXTURE captures can omit both clocks (the documented
+            # single session clock). A different declared clock invalidates pairing.
+            clock_name=r.get('clock')
+            if 'clock' in r and (not isinstance(clock_name,str) or not clock_name.strip()):
+                raise ValueError('invalid clock name')
+            if 'rx' in r and last_event is not None and clock_name!=session_clock:
+                raise ValueError('mixed feedback clocks')
+            if 'rx' in r:
+                session_clock=clock_name
             # A timestamped ACK can prove that recording continued, but
             # cannot refresh the last measured feedback.
             if 'rx' in r:
@@ -145,6 +155,8 @@ def audit(rows,device,kind,timeout=.15,*,end_rx=None,resolution=None):
             if r.get('kind')=='FAULT': raise ValueError('device fault')
             if r.get('kind')!=kind or r.get('device')!=device or r.get('unit')!=units:
                 raise ValueError('provenance, device or units')
+            if r.get('is_rx',True) is not True:
+                raise ValueError('transmit echo')
             y=vector(r.get('measured'),device)
             t,s=r.get('rx'),r.get('seq')
             if not number(t) or t<0 or type(s)!=int or s<0: raise ValueError('clock or seq')
@@ -156,6 +168,8 @@ def audit(rows,device,kind,timeout=.15,*,end_rx=None,resolution=None):
                     raise ValueError('invalid hand id')
                 if n and current!=hand: raise ValueError('mixed hand ids')
                 hand=current
+            if r.get('independent',kind!='MEASURED') is not True:
+                raise ValueError('no independent readback')
             if seq is not None:
                 if s<=seq or t<=last: raise ValueError('duplicate or disordered')
                 if s!=seq+1: missing+=s-seq-1; faults.append([i,'sequence gap'])
@@ -164,6 +178,9 @@ def audit(rows,device,kind,timeout=.15,*,end_rx=None,resolution=None):
             last=t;seq=s;n+=1
             if 'target_t' in r and 'target' not in r: raise ValueError('missing target vector')
             if 'target' in r:
+                if (r.get('target_clock')!=clock_name or
+                    (kind=='MEASURED' and clock_name is None)):
+                    raise ValueError('missing or different target clock')
                 target=vector(r['target'],device)
                 t0=r.get('target_t')
                 if not number(t0) or t0<0 or t0>t or expired(t-t0):
@@ -195,24 +212,26 @@ def audit(rows,device,kind,timeout=.15,*,end_rx=None,resolution=None):
                 faults=faults,stream_consistent=clean,paired=len(diff),hardware_authorized=False,
                 complete_comparison=clean and n==len(diff) and kind!='CANDIDATE')
     report.update(end_rx=end_rx,observed_tail_ms=round(1000*tail,6) if tail is not None else None)
-    if diff:
-        e=np.asarray(diff)
-        report.update(mae_per_channel=np.mean(np.abs(e),axis=0).tolist(),
-                      rmse_per_channel=np.sqrt((e**2).mean(axis=0)).tolist(),
-                      p95_absolute=float(np.percentile(np.abs(e),95)),p95_pair_age_ms=float(np.percentile(lag,95)*1000))
+    if not report['complete_comparison']:
+        # Keep counts and row errors. Never score a candidate, partial capture
+        # or a surviving subset of an invalid stream.
+        return report
+    e=np.asarray(diff)
+    report.update(mae_per_channel=np.mean(np.abs(e),axis=0).tolist(),
+                  rmse_per_channel=np.sqrt((e**2).mean(axis=0)).tolist(),
+                  p95_absolute=float(np.percentile(np.abs(e),95)),p95_pair_age_ms=float(np.percentile(lag,95)*1000))
     # Only compare adjacent, fully paired observations. A long hold or
     # twelve idle channels must not dilute one finger's transition error.
-    if clean and n==len(diff):
-        report['longest_flat_after_change']=flat_response(samples,changes)
-        if resolution is not None:
-            report['resolution']=resolution
-            report['observed_changes']=observed_changes(samples,references,resolution)
-            report['longest_bounded_after_change']=flat_response(samples,changes,resolution)
-        mask=np.asarray(changes)
-        err=np.abs(e[1:])
-        report['changed_target_samples']=mask.sum(0).tolist()
-        report['changed_target_mae']=[float(col[m].mean()) if m.any() else None
-                                      for col,m in zip(err.T,mask.T,strict=True)]
+    report['longest_flat_after_change']=flat_response(samples,changes)
+    if resolution is not None:
+        report['resolution']=resolution
+        report['observed_changes']=observed_changes(samples,references,resolution)
+        report['longest_bounded_after_change']=flat_response(samples,changes,resolution)
+    mask=np.asarray(changes)
+    err=np.abs(e[1:])
+    report['changed_target_samples']=mask.sum(0).tolist()
+    report['changed_target_mae']=[float(col[m].mean()) if m.any() else None
+                                  for col,m in zip(err.T,mask.T,strict=True)]
     return report
 
 

@@ -1,7 +1,10 @@
 {
   "name": "Neuralife.InspireG2.PlayModeTests",
   "references": [
-    "Neuralife.InspireG2"
+    "Neuralife.InspireG2",
+    "Neuralife.VirtualHand.Runtime",
+    "Neuralife.VirtualHand.RehabGlove",
+    "Neuralife.UpperLimb.Core"
   ],
   "includePlatforms": [],
   "optionalUnityReferences": [

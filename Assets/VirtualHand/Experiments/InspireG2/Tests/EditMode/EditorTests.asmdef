@@ -2,7 +2,9 @@
   "name": "Neuralife.InspireG2.EditorTests",
   "references": [
     "Neuralife.VirtualHand.Runtime",
-    "Neuralife.InspireG2"
+    "Neuralife.InspireG2",
+    "Neuralife.VirtualHand.RehabGlove",
+    "Neuralife.UpperLimb.Core"
   ],
   "includePlatforms": [
     "Editor"

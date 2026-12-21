@@ -1,0 +1,17 @@
+{
+  "name": "Neuralife.VirtualHand.RehabGlove",
+  "rootNamespace": "Neuralife.VirtualHand.RehabGlove",
+  "references": [
+    "Neuralife.VirtualHand.Runtime",
+    "Neuralife.UpperLimb.Core"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

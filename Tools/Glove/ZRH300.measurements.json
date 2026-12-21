@@ -1,0 +1,68 @@
+{
+  "schema": "neuralife.zrh300.dimensions/1",
+  "kind": "manual_dimensions",
+  "source_ref": null,
+  "approval_ref": null,
+  "side": null,
+  "size": null,
+  "unit": "mm",
+  "frame": "wrist_thumb_negative_x_distal_y_dorsal_z",
+  "views": {
+    "dorsal": {
+      "view_ref": null,
+      "ruler_mm": null,
+      "ruler_px": null
+    },
+    "palmar": {
+      "view_ref": null,
+      "ruler_mm": null,
+      "ruler_px": null
+    },
+    "side": {
+      "view_ref": null,
+      "ruler_mm": null,
+      "ruler_px": null
+    }
+  },
+  "palm_width_mm": null,
+  "housing_width_mm": null,
+  "digits": {
+    "thumb": {
+      "length_mm": null,
+      "rail_width_mm": null,
+      "rail_thickness_mm": null
+    },
+    "index": {
+      "length_mm": null,
+      "rail_width_mm": null,
+      "rail_thickness_mm": null
+    },
+    "middle": {
+      "length_mm": null,
+      "rail_width_mm": null,
+      "rail_thickness_mm": null
+    },
+    "ring": {
+      "length_mm": null,
+      "rail_width_mm": null,
+      "rail_thickness_mm": null
+    },
+    "little": {
+      "length_mm": null,
+      "rail_width_mm": null,
+      "rail_thickness_mm": null
+    }
+  },
+  "cuff": {
+    "width_mm": null,
+    "distal_edge_y_mm": null
+  },
+  "hose": {
+    "diameter_mm": null,
+    "outlet_xyz_mm": [
+      null,
+      null,
+      null
+    ]
+  }
+}

@@ -1,0 +1,176 @@
+using UnityEngine;
+using System;
+using System.IO;
+
+namespace Neuralife.G2
+{
+    public partial class HandSyncLab
+    {
+        static readonly Color cyan=new Color(.28f,.90f,.78f), blue=new Color(.44f,.76f,1),
+            gold=new Color(1,.74f,.40f), muted=new Color(.65f,.74f,.82f), bg=new Color(.05f,.094f,.14f);
+        static readonly string[] labels={"张手","握拳","捏合","圆柱抓取","故障回放","意图回放","连续调节"};
+        static readonly string[] digits={"拇","食","中","环","小"};
+        static readonly string[] axes={"MCP","PIP","DIP","侧摆"};
+        static readonly string[] thumbAxes={"CMC","MCP","IP","对掌"};
+        int finger;
+        GUIStyle label,button;
+        Font font;
+        bool save;
+        string saved="";
+        static void Fill(Rect r,Color c){GUI.color=c;GUI.DrawTexture(r,Texture2D.whiteTexture);GUI.color=Color.white;}
+        void Text(float x,float y,string value,int size,Color color,float w=380)
+        {
+            label.fontSize=size;label.normal.textColor=color;
+            GUI.Label(new Rect(x,y,w,30),value,label);
+        }
+        bool Key(float x,float y,float w,string name,bool on=false)
+        {
+            Rect r=new Rect(x,y,w,34);
+            Fill(r,on?new Color(.08f,.38f,.39f):r.Contains(Event.current.mousePosition)?
+                new Color(.18f,.28f,.37f):new Color(.105f,.17f,.24f));
+            return GUI.Button(r,name,button);
+        }
+        void Bars(int lane,float x,float[] values,float[] desired)
+        {
+            if(values==null)return;
+            float width=362f/values.Length;
+            float Fraction(int i,float value)=>lane==2?Mathf.InverseLerp(model.lo[i],model.hi[i],value):value;
+            for(int i=0;i<values.Length;i++)
+            {
+                float h=31*Fraction(i,values[i]);
+                float left=x+i*width;
+                Fill(new Rect(left,513,width-4,31),bg);
+                Fill(new Rect(left,544-h,width-4,h),lane==0?blue:lane==1?gold:cyan);
+                if(desired!=null)Fill(new Rect(left,543-31*Fraction(i,desired[i]),width-4,2),Color.white);
+            }
+        }
+        static string State(LoadTrace v)=>v.dropped?"掉落":v.released?"已释放":v.lifted?"抬起":v.grip?"稳定持有":v.contact?"接触":"未接触";
+        void Lane(int i,float x,string name,string sub,Color accent,float[] values,float[] goal,LoadTrace load)
+        {
+            Fill(new Rect(x,125,394,483),new Color(.077f,.139f,.197f));
+            Fill(new Rect(x,125,394,3),accent);
+            Text(x+16,138,name,21,Color.white);
+            if(values!=null)
+            {
+                GUI.DrawTexture(new Rect(x+29,170,336,336),targets[i]);
+                Bars(i,x+18,values,goal);
+            }
+            else
+            {
+                Text(x+25,294,Trial.Stopped?"回放停止":Trial.Issue=="channel"?"通道失效 · 已锁存":"捏合不可用",23,gold);
+                Text(x+25,334,Trial.Stopped?"请重新开始":Trial.Issue=="channel"?"其余模型仍按统一时钟推进":"五路弯曲缺少独立拇指对掌自由度",16,muted);
+            }
+            Text(x+16,549,sub,15,accent);
+            if(load!=null)
+            {
+                string slip=!load.slip_mm.HasValue?"—":load.slip_mm.Value.ToString("F2")+" mm";
+                Text(x+16,575,$"{(load.geometry_valid?State(load):"几何无效")}    高度 {load.height_mm:F1} mm    滑移 {slip}",15,Color.white);
+            }
+            else Text(x+16,575,i==0?"拇 → 小指，每指四路":i==1?"图片拟合 · 压力和传感器读回未提供":
+                Detailed?"原始网格 · 8 区模拟触觉":"简化视图 · 8 区模拟触觉",14,muted);
+        }
+#if UNITY_STANDALONE && !UNITY_EDITOR
+        System.Collections.IEnumerator Start()
+        {
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"--hs03-preview")<0)yield break;
+            Restart(SyncClip.Cylinder);
+            Seek(160);
+            yield return null;
+            yield return null;
+            string file=Path.Combine(Application.temporaryCachePath,"HS03-"+Guid.NewGuid().ToString("N")+".png");
+            ScreenCapture.CaptureScreenshot(file);
+            Debug.Log("HS03 PREVIEW "+file+" detailed="+Detailed+" held="+Row.RH.grip);
+            for(int i=0;i<24;i++)yield return null;
+            Application.Quit(Detailed && Row.RH.grip?0:2);
+        }
+#endif
+        void OnGUI()
+        {
+            if(Trial==null||Row==null)return;
+            if(label==null)
+            {
+                font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei UI","Microsoft YaHei","Arial"},18);
+                label=new GUIStyle(GUI.skin.label){font=font,alignment=TextAnchor.MiddleLeft,wordWrap=false};
+                button=new GUIStyle(label){alignment=TextAnchor.MiddleCenter,fontSize=16};
+                button.normal.textColor=button.hover.textColor=button.active.textColor=Color.white;
+            }
+            float scale=Mathf.Min(Screen.width/1280f,Screen.height/800f);
+            var matrix=GUI.matrix;
+            GUI.matrix=Matrix4x4.TRS(new Vector2((Screen.width-1280*scale)*.5f,(Screen.height-800*scale)*.5f),
+                Quaternion.identity,Vector3.one*scale);
+            Text(32,16,"NEURALIFE    /    三模型同步实验台",25,Color.white,650);
+            Text(757,16,"HS03    ·    右手    /    40 Hz    ·    离线仿真    ·    实体控制关闭",17,cyan,515);
+            for(int i=0;i<labels.Length;i++)
+                if(Key(32+i*145,67,135,labels[i],i==(int)Trial.Clip)){Restart((SyncClip)i);Playing=true;}
+            if(Key(1080,67,164,save?"结束记录":"记录后续帧"))ToggleRecord();
+            Lane(0,32,"01   Elena","20 路姿态控制  /  0 – 1",blue,Row.elena,Row.elena_goal,Row.EL);
+            Lane(1,444,"02   ZRH300","5 路模拟弯曲  /  白线为目标",gold,Row.glove,Row.glove_goal,Row.G);
+            Lane(2,856,"03   RH5 DG2","13 主动  +  5 从动推算  /  按关节范围显示",cyan,Row.rh5,Row.rh5_goal,Row.RH);
+            if(Key(32,628,106,Playing?"暂停":"播放",Playing))
+            {
+                if(Trial.Stopped||Trial.Index>=LastFrame && Trial.Clip!=SyncClip.Replay)Restart(Trial.Clip,archivePath,Reviewing);
+                Playing=!Playing;
+            }
+            if(Key(148,628,106,"从头开始")){Restart(Trial.Clip,archivePath,Reviewing);Playing=true;}
+            if(Trial.Clip==SyncClip.Free && !Reviewing)
+            {
+                if(Key(282,628,165,"回放本次调节")){Restart(SyncClip.Free,null,true);Playing=true;}
+                Text(462,629,"最多保留 120 秒   ·   切换模式清空临时回放",15,muted,460);
+            }
+            else
+            {
+                var cursor=GUI.HorizontalSlider(new Rect(286,640,638,22),Trial.Index,0,Math.Max(1,LastFrame));
+                if(Mathf.RoundToInt(cursor)!=Trial.Index){EndRecord();Seek(Mathf.RoundToInt(cursor));}
+            }
+            Text(955,629,$"{Trial.TimeS:F3} s    #{Trial.Index:D3}     {Trial.Command}",18,Color.white);
+            if(Reviewing)Text(32,688,"正在复播手动输入。再次点「连续调节」开始新试次。",17,blue,900);
+            else if(Trial.Clip==SyncClip.Free)
+            {
+                for(int j=0;j<5;j++)if(Key(32+53*j,699,48,digits[j],j==finger))finger=j;
+                for(int j=0;j<4;j++)
+                {
+                    int index=4*finger+j;float x=325+j*237;
+                    Text(x,684,(finger==0?thumbAxes:axes)[j]+"   "+InputPose[index].ToString("F2"),15,blue);
+                    InputPose[index]=GUI.HorizontalSlider(new Rect(x,722,202,20),InputPose[index],0,1);
+                }
+            }
+            else
+            {
+                Text(32,688,Trial.Clip==SyncClip.Cylinder?"同规格圆柱  ·  直径 38 mm  /  长 100 mm  /  60 g     各模型独立解算接触、抬起、滑移与释放":
+                    Trial.Clip==SyncClip.Fault?"第 72 帧注入手套通道缺失，锁存至重启。第 80 帧拒判，第 96 帧停止。":
+                    "选择手势或拖动时间轴对照各模型。连续调节可独立修改每指四路输入。",17,muted,1200);
+            }
+            Text(32,755,"来源   "+Row.source+"     /     "+Row.quality+"     /     模拟反馈不代表设备测量",15,muted,630);
+            Text(664,755,saved,14,cyan,586);
+            GUI.matrix=matrix;
+        }
+        StreamWriter output;
+        string recording;
+        void WriteFrame()
+        {
+            if(output==null)return;
+            Row.session=recording;
+            output.WriteLine(Row.ToLine());
+        }
+        void ToggleRecord()
+        {
+            if(save){EndRecord();return;}
+            if(Trial.Stopped || Trial.Index>=LastFrame && Trial.Clip!=SyncClip.Replay)
+            {Restart(Trial.Clip,archivePath,Reviewing);Playing=true;}
+            var dir=Path.Combine(Application.persistentDataPath,"HandSync");
+            Directory.CreateDirectory(dir);
+            recording=Guid.NewGuid().ToString("N");
+            var path=Path.Combine(dir,Trial.Clip+"-"+recording+".sync.ndjson");
+            output=File.CreateText(path);
+            save=true;WriteFrame();
+            saved="记录中  "+Path.GetFileName(path);
+            Debug.Log("HS03 "+path);
+        }
+        void EndRecord()
+        {
+            if(!save)return;
+            output.Dispose();output=null;save=false;
+            saved="已保存到 persistentDataPath/HandSync";
+        }
+    }
+}

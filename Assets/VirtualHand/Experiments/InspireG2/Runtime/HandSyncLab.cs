@@ -1,0 +1,197 @@
+using System;
+using System.IO;
+using System.Linq;
+using Neuralife.VirtualHand;
+using Neuralife.VirtualHand.RehabGlove;
+using UnityEngine;
+
+namespace Neuralife.G2
+{
+    [Serializable] public sealed class SyncFrame
+    {
+        public string session="HS03", trial, build, hand="Right",clock="sim_tick_25ms", intent,quality,
+            source="SIM", device="ElenaFF / ZRH300-image / TianGong-01adf773-SI-1",
+            origin="synthetic", nature="preset_targets_simulated_responses", assist="off",
+            pressure="unavailable", sensor_bend="unavailable", tactile="simulated", units="control01,bend01,rad,mm";
+        public int seq,t_ms;
+        public bool device_authorized;
+        public float[] elena_goal,elena,glove_goal,glove,rh5_goal,rh5,followers;
+        public bool[] zone_valid;
+        public string[] zone_state;
+        public string followers_nature="estimated",glove_nature="estimated",rh5_nature="simulated";
+        [NonSerialized] public LoadTrace EL,G,RH;
+        // Unity otherwise serializes missing objects as populated default instances.
+        public string ToLine()
+        {
+            static string Trace(LoadTrace s)
+            {
+                if(s==null)return "null";
+                var slip=s.slip_mm?.ToString("R",System.Globalization.CultureInfo.InvariantCulture)??"null";
+                return JsonUtility.ToJson(s).TrimEnd('}')+",\"slip_mm\":"+slip+"}";
+            }
+            return JsonUtility.ToJson(this).TrimEnd('}').Replace(":[]",":null")+
+                ",\"EL\":"+Trace(EL)+",\"G\":"+Trace(G)+",\"RH\":"+Trace(RH)+"}";
+        }
+    }
+
+    public sealed partial class HandSyncLab:MonoBehaviour
+    {
+        public GameObject elenaPair;
+        public TextAsset intentDemo;
+        public string revision;
+        public HandSyncTrial Trial {get;private set;}
+        public SyncFrame Row {get;private set;}
+        public bool Playing=true;
+        public HandRigDriver Worn=>wearer.driver;
+        public SkinnedMeshRenderer Garment=>wearer.garment.GetComponent<SkinnedMeshRenderer>();
+        public bool Detailed=>view.detailed;
+        Mechanism model;
+        SyncWearer bare,wearer;
+        BenchView view;
+        readonly Camera[] cameras=new Camera[3];
+        readonly RenderTexture[] targets=new RenderTexture[3];
+        Material material;
+        public float[] InputPose {get;private set;}
+        // Keep one bounded, synthetic manual take for deterministic re-simulation.
+        const int MaxTake=40*120;
+        readonly System.Collections.Generic.List<float[]> take=new System.Collections.Generic.List<float[]>();
+        public bool Reviewing {get;private set;}
+        public int LastFrame=>Trial.Clip==SyncClip.Free?(Reviewing?take.Count-1:MaxTake-1):
+            Trial.Clip==SyncClip.Replay?54:Trial.Clip==SyncClip.Fault?96:HandSyncTrial.Frames-1;
+        double elapsed;
+        string archivePath;
+        bool redraw;
+        Transform Group(string label,int i)
+        {
+            var root=new GameObject(label).transform;
+            root.SetParent(transform,false);
+            root.position=Vector3.right*(i*3);
+            var cam=new GameObject(label+" view").AddComponent<Camera>();
+            cam.transform.SetParent(transform,false);
+            cam.enabled=false;cam.orthographic=true;cam.nearClipPlane=.005f;cam.farClipPlane=1.7f;
+            cam.clearFlags=CameraClearFlags.SolidColor;
+            cam.backgroundColor=new Color(.068f,.129f,.18f);
+            cam.targetTexture=targets[i]=new RenderTexture(600,600,24);
+            cameras[i]=cam;
+            return root;
+        }
+        void Awake()
+        {
+            model=Mechanism.Load();
+            material=new Material(Shader.Find("Standard")){color=new Color(.98f,.61f,.16f)};
+            bare=new SyncWearer(elenaPair,Group("Elena",0),false,material);
+            wearer=new SyncWearer(elenaPair,Group("ZRH300",1),true,material);
+            var robot=Group("RH5DG2",2);
+            view=new BenchView(robot,cameras[2],model);
+            InputPose=(float[])PoseLibrary.OpenPose(bare.driver).Clone();
+            Restart(SyncClip.Fist);
+        }
+        void OnDestroy()
+        {
+            EndRecord();view?.Dispose();
+            foreach(var rt in targets)if(rt)Destroy(rt);
+            if(material)Destroy(material);
+        }
+        public void Restart(SyncClip clip,string file=null,bool review=false)
+        {
+            EndRecord();
+            Reviewing=clip==SyncClip.Free && review && take.Count>0;
+            if(!Reviewing)take.Clear();R2Replay replay=null;
+            if(clip==SyncClip.Replay)
+            {
+                replay=new R2Replay();
+                if(string.IsNullOrEmpty(file))
+                {
+                    file=Path.Combine(Application.temporaryCachePath,"HS03-"+GetInstanceID()+".csv");
+                    File.WriteAllText(file,intentDemo.text);
+                }
+                replay.Begin(-1,0,file);
+            }
+            archivePath=file;
+            Trial=new HandSyncTrial(model,bare.driver,clip,replay);
+            elapsed=0;
+            bare.Reset();wearer.Reset();
+            Advance();
+        }
+        public void Seek(int frame)
+        {
+            Playing=false;
+            if(Trial.Clip==SyncClip.Free && !Reviewing)return;
+            if(Trial.Clip==SyncClip.Free)frame=Mathf.Clamp(frame,0,LastFrame);
+            if(frame<Trial.Index)Restart(Trial.Clip,archivePath,Reviewing);
+            while(Trial.Index<frame && !Trial.Stopped)Advance();
+        }
+        public void Advance()
+        {
+            if(Trial.Stopped)return;
+            var t=Trial;
+            if(t.Clip==SyncClip.Free)
+            {
+                if(t.Index>=LastFrame){Playing=false;EndRecord();return;}
+                if(Reviewing)Array.Copy(take[t.Index+1],InputPose,20);
+            }
+            bool active=t.Step(InputPose);
+            if(!Reviewing && t.Clip==SyncClip.Free)take.Add((float[])t.Elena.Clone());
+            Row=new SyncFrame{trial=t.Clip.ToString(),build=revision,seq=t.Index,t_ms=t.Index*25,
+                intent=t.Command,quality=t.Issue??"OK",source=t.Source,
+                origin=Reviewing || t.Clip==SyncClip.Replay?"offline_replay":"synthetic"};
+            if(!active){WriteFrame();EndRecord();Playing=false;redraw=true;return;}
+            Row.EL=bare.Apply(t.Elena,t.Config);
+            Row.G=wearer.Apply(t.Worn,t.Config);
+            wearer.garment.Show(GloveView.Worn,t.Glove?.Bend,t.Glove==null?0:31,-1,true,false);
+            Row.elena_goal=t.Elena;
+            Row.elena=(float[])bare.driver.LastControls.Clone();
+            Row.glove_goal=t.Bend?.requested; Row.glove=t.Glove?.Bend;
+            Row.rh5_goal=t.Target.q; Row.rh5=t.Actual.q;Row.followers=t.Followers;
+            Row.zone_valid=t.Actual.zones.Select(z=>z!=null && z.valid).ToArray();
+            Row.zone_state=t.Actual.zones.Select(z=>z?.valid==true?z.state:"missing").ToArray();
+            if(t.Config.wrap)
+            {
+                var motion=t.Robot.Motion;
+                var gaps=new float[5];
+                for(int d=0;d<5;d++)
+                    gaps[d]=1000*ContactGeometry.Distance(t.Kinematics.pad[d],t.Config,
+                        ContactGeometry.Center(t.Config)+motion.Relative,FK.Radius,out _,out _);
+                Row.RH=LoadTrace.Read(motion,gaps,t.Actual.contacts);
+            }
+            WriteFrame();
+            redraw=true;
+        }
+        public void RenderViews()
+        {
+            if(Trial.Stopped)return;
+            var t=Trial;
+            view.Draw(t.Actual.q,null,t.Actual,t.Config,ContactGeometry.Center(t.Config),
+                ContactGeometry.Axis(t.Config),false,t.Robot.Motion);
+            for(int i=0;i<3;i++)
+            {
+                var h=i==0?bare:wearer;
+                var cam=cameras[i];
+                bool robot=i==2;
+                var focus=robot?Vector3.right*6+FK.World(new Vector3(.035f,0,.115f)+(t.Robot.Motion?.hand??Vector3.zero)):
+                    h.root.position+h.focus;
+                var dir=robot?new Vector3(.48f,-.24f,.84f).normalized:h.look;
+                cam.orthographicSize=robot?.148f:.155f;
+                cam.transform.SetPositionAndRotation(focus-dir*.55f,Quaternion.LookRotation(dir,robot?Vector3.up:h.Up));
+                cam.Render();
+            }
+            redraw=false;
+        }
+        public Texture View(int i)=>targets[i];
+        void Update()
+        {
+            if(!Playing || Trial.Stopped)return;
+            elapsed+=Math.Min(.15,Time.unscaledDeltaTime);
+            while(elapsed>=HandSyncTrial.Dt && !Trial.Stopped)
+            {
+                if(Trial.Clip!=SyncClip.Replay && Trial.Index>=LastFrame)
+                {EndRecord();Playing=false;break;}
+                elapsed-=HandSyncTrial.Dt;
+                Advance();
+            }
+        }
+        void LateUpdate(){if(redraw)RenderViews();}
+        void OnApplicationFocus(bool focus){if(!focus)Playing=false;}
+        void OnApplicationPause(bool paused){if(paused)Playing=false;}
+    }
+}
