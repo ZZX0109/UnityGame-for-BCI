@@ -1279,7 +1279,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 driver.Export(Path.Combine(directory, name + ".ndjson"));
         }
 
-        static void CaptureScene(Camera camera, string directory, string name)
+        internal static void CaptureScene(Camera camera, string directory, string name)
         {
             if (string.IsNullOrEmpty(directory))
                 return;

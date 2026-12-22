@@ -913,6 +913,109 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 "Quaternion comparison must preserve whole q/-q equivalence.");
         }
 
+        // Independent of the two contact samples. Include edges and face interiors
+        // on the deformed mesh, including the palm and the non-participating fingers.
+        sealed class SlideAudit : IDisposable
+        {
+            readonly Mesh mesh = new Mesh();
+            readonly List<Vector3> points = new List<Vector3>();
+            readonly System.Text.StringBuilder report = new System.Text.StringBuilder("physicsStep,record,skinMm,vertexMm,thumbBoneMm,indexBoneMm\n");
+            readonly string directory;
+            readonly string name;
+            readonly GraspGeometryTarget target;
+            readonly ElenaSkinContactSampler hand;
+            int[] triangles;
+            int steps;
+            float minGap = float.PositiveInfinity;
+            bool captured;
+
+            public SlideAudit(InHandManipulationLabDriver driver, string path)
+            {
+                directory = path;
+                name = driver.SelectedScenario.ToString();
+                target = driver.physicalLab.targets.Single(t => t.shape == GraspGeometryTarget.SurfaceShape.Sphere);
+                hand = driver.contactDriver.handSamplers[0];
+            }
+
+            static float Edge(Vector3 a, Vector3 b)
+            {
+                Vector3 d = b - a;
+                return (a - d * Mathf.Clamp01(Vector3.Dot(a, d) / Mathf.Max(1e-16f,d.sqrMagnitude))).sqrMagnitude;
+            }
+
+            static float Triangle(Vector3 a, Vector3 b, Vector3 c)
+            {
+                var n = Vector3.Cross(b-a, c-a);
+                float area = n.sqrMagnitude;
+                if (area > 1e-20f && Vector3.Dot(Vector3.Cross(a,b),n) >= 0f &&
+                    Vector3.Dot(Vector3.Cross(b,c),n) >= 0f && Vector3.Dot(Vector3.Cross(c,a),n) >= 0f)
+                {
+                    float h = Vector3.Dot(a,n);
+                    return h*h/area;
+                }
+                return Mathf.Min(Edge(a,b),Mathf.Min(Edge(b,c),Edge(c,a)));
+            }
+
+            public void Sample(InHandManipulationLabDriver driver)
+            {
+                if (driver.Records.Count == 0) return;
+                var row = driver.Records[driver.Records.Count - 1];
+                var renderer = hand.skinRenderer;
+                renderer.BakeMesh(mesh, true);
+                if (triangles == null) triangles = mesh.triangles;
+                mesh.GetVertices(points);
+                Vector3 centre = target.transform.position;
+                var toWorld = renderer.transform.localToWorldMatrix;
+                float closest = float.PositiveInfinity;
+                for (int i = 0; i < points.Count; ++i)
+                {
+                    points[i] = toWorld.MultiplyPoint3x4(points[i]) - centre;
+                    closest = Mathf.Min(closest, points[i].sqrMagnitude);
+                }
+                float vertex = Mathf.Sqrt(closest) - target.sphereRadiusM;
+                for (int i = 0; i < triangles.Length; i+=3)
+                {
+                    Vector3 a=points[triangles[i]], b=points[triangles[i+1]], c=points[triangles[i+2]];
+                    // Reject faces outside the current separating plane at vertex a.
+                    float aa = a.sqrMagnitude;
+                    float lower = Mathf.Min(aa, Mathf.Min(Vector3.Dot(a,b),Vector3.Dot(a,c)));
+                    if (lower > 0f && lower*lower >= aa*closest) continue;
+                    closest = Mathf.Min(closest, Triangle(a,b,c));
+                }
+                float gap = Mathf.Sqrt(closest) - target.sphereRadiusM;
+                float Bone(FingerContactFinger finger)
+                {
+                    if (!hand.TryGetTipTransform(finger,out var bone,out _)) throw new InvalidOperationException("No tip");
+                    return (bone.position-centre).magnitude - target.sphereRadiusM;
+                }
+                float thumb = Bone(FingerContactFinger.Thumb), index = Bone(FingerContactFinger.Index);
+                minGap = Mathf.Min(minGap, Mathf.Min(gap, Mathf.Min(thumb,index)));
+                report.AppendLine(FormattableString.Invariant($"{++steps},{row.fixed_step_index},{gap*1000:F6},{vertex*1000:F6},{thumb*1000:F6},{index*1000:F6}"));
+                if (row.target_update_accepted)
+                    Assert.That(Vector3.Distance(row.requested_palm_relative_position_m,
+                        row.actual_palm_relative_position_m), Is.LessThanOrEqualTo(0.015f * driver.replaySourceStepS + 1e-6f));
+                if (!captured && row.manipulation_counted && !string.IsNullOrEmpty(directory))
+                {
+                    captured = true;
+                    PhysicalGraspLabScenePlayModeTests.CaptureScene(driver.physicalLab.experimentCamera, directory, name+".png");
+                }
+            }
+
+            public void Verify()
+            {
+                Assert.That(steps, Is.Positive);
+                Assert.That(triangles.Length, Is.Positive);
+                Assert.That(minGap, Is.GreaterThanOrEqualTo(0f), name + " crossed the visible sphere.");
+            }
+
+            public void Dispose()
+            {
+                UnityEngine.Object.Destroy(mesh);
+                if (!string.IsNullOrEmpty(directory))
+                    System.IO.File.WriteAllText(System.IO.Path.Combine(directory, name+"-skin.csv"),report.ToString());
+            }
+        }
+
         static IEnumerator RunScenario(InHandManipulationLabDriver driver,
             InHandManipulationScenario scenario)
         {
@@ -923,8 +1026,17 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             driver.SelectScenario((int)scenario);
             driver.StartAutoDemo();
             int fixedSteps = 0;
-            while (!driver.AutoComplete && fixedSteps++ < 2400)
-                yield return new WaitForFixedUpdate();
+            bool inspect = scenario == InHandManipulationScenario.SphereTranslation ||
+                scenario == InHandManipulationScenario.SphereTranslationOutward;
+            using (var audit = inspect ? new SlideAudit(driver,output) : null)
+            {
+                while (!driver.AutoComplete && fixedSteps++ < 2400)
+                {
+                    yield return new WaitForFixedUpdate();
+                    audit?.Sample(driver);
+                }
+                audit?.Verify();
+            }
             Assert.That(driver.AutoComplete, Is.True,
                 scenario + " did not terminate within the deterministic step budget.");
             Assert.That(driver.Records, Is.Not.Empty);
