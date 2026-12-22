@@ -269,6 +269,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         bool _referenceValid;
         InHandConstellation _referenceConstellation;
         Pose _referenceObjectPalm;
+        float _referenceTipRadius;
         Pose _initialObjectPalm;
         bool _initialObjectPalmValid;
         float[] _referenceControls = new float[20];
@@ -446,7 +447,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (_stageRepeat == 0)
                 PrepareStage(stage);
             float u = stage.Repeats <= 1 ? 1f :
-                _stageRepeat / (float)(stage.Repeats - 1);
+                Mathf.Clamp01(_stageRepeat / (float)(stage.Repeats - 1));
             ApplyFingerCurls(FingerContactHand.Left, stage.StartCurls,
                 stage.EndCurls, u);
             ApplyFingerCurls(FingerContactHand.Right, OpenCurls, OpenCurls, 1f);
@@ -577,6 +578,28 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 executor.TryGetBinding(target.objectId, out _))
                 _stageRepeat = stage.Repeats - 1;
 
+            // A commanded overlap is not a transferred load. The routed fingers
+            // can still be flexing when the nominal overlap timer expires.
+            if (SelectedScenario == InHandManipulationScenario.FingerTransferRegrasp &&
+                stage.Action == StageAction.ContactSetRebase &&
+                _stageRepeat >= stage.Repeats - 1 && !_referenceValid)
+            {
+                const int maxExtraSteps = 48;
+                if (!hasBinding || _stageRepeat >= stage.Repeats + maxExtraSteps)
+                {
+                    // Stop here rather than transferring load to an unverified set.
+                    string failure = hasBinding ? "transfer_timeout" : "transfer_lost";
+                    _records[_records.Count - 1].target_refusal = failure;
+                    executor.ReleaseAll();
+                    _stageIndex = _stages.Length;
+                    CompleteScenario();
+                    UpdateStatus(failure);
+                    return;
+                }
+                _stageRepeat++;
+                UpdateStatus(stage.Phase);
+                return;
+            }
             _stageRepeat++;
             if (_stageRepeat >= Mathf.Max(1, stage.Repeats))
             {
@@ -592,6 +615,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             if (stage.Action != StageAction.SlipThresholdFailure)
                 RestoreSlipLimit();
+            // Capture the load after the withdrawing thumb stops contributing.
+            if (stage.Action == StageAction.ManipulateTranslation &&
+                _stageIndex > 0 && _stages[_stageIndex - 1].Action == StageAction.ContactSetRebase)
+                _referenceValid = false;
             if (stage.Action == StageAction.Reference ||
                 stage.Action == StageAction.ContactSetRebase)
             {
@@ -1032,6 +1059,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                                          !double.IsInfinity(value));
         }
 
+        // Called only after TryBuildCurrentConstellation validates the active set.
+        float TipRadius()
+        {
+            Vector3 centroid = Vector3.zero;
+            foreach (Vector3 tip in _lastActiveTipBonePalm)
+                centroid += tip;
+            return centroid.magnitude / _lastActiveTipBonePalm.Length;
+        }
+
         void ProcessFingerTarget(Stage stage, GraspGeometryTarget target,
             PhysicalGraspBody body, GraspObservationIdentity identity,
             Pose palmPose, double timestampS, PhysicalGraspBindingSnapshot binding)
@@ -1060,6 +1096,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     return;
                 }
                 _referenceConstellation = current;
+                _referenceTipRadius = TipRadius();
                 _referenceObjectPalm = actualObjectPalm;
                 _referenceValid = true;
                 Array.Copy(contactDriver.handSamplers[0].handDriver.LastControls,
@@ -1092,11 +1129,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 return;
             }
 
-            // Do not move the physical target with a sub-threshold rotation
+            // Do not move the physical target with a sub-threshold routed
             // sample that the evidence contract will reject on the same frame.
             // Keeping the existing 0.05 routed-control threshold on both sides
             // prevents excluded warm-up motion from breaking the contact set.
-            if (stage.Action == StageAction.ManipulateRotation &&
+            if ((stage.Action == StageAction.ManipulateRotation ||
+                 stage.Shape == GraspGeometryTarget.SurfaceShape.Sphere) &&
                 ControlDelta(contactDriver.handSamplers[0].handDriver.LastControls,
                     _referenceControls) < 0.05f)
             {
@@ -1116,6 +1154,27 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 return;
             }
 
+            // The closest skin vertex can switch sides of the pad. Use the
+            // tracked distal bones for the radial component of a pinch slide.
+            // The contact constellation and independent collider gate still
+            // authorize every update.
+            if (!includeRotation && stage.Shape == GraspGeometryTarget.SurfaceShape.Sphere)
+            {
+                Vector3 radial = _referenceObjectPalm.position.normalized;
+                float travel = TipRadius() - _referenceTipRadius;
+                Vector3 skinTravel = requested.position - _referenceObjectPalm.position;
+                if (Vector3.Dot(radial, skinTravel) * travel < 0f)
+                    requested.position = _referenceObjectPalm.position + radial * travel;
+                // Bound the response to a change of nearest skin sample.
+                const float maxPinchSlideMps = 0.015f;
+                requested.position = Vector3.MoveTowards(actualObjectPalm.position,
+                    requested.position, maxPinchSlideMps * replaySourceStepS);
+            }
+            // Pure roll of a sphere has no translational lever arm at the
+            // pad centroid. Keep its original centre as the compliant target.
+            // The measured tripod still supplies the complete angular delta.
+            if (includeRotation && stage.Shape == GraspGeometryTarget.SurfaceShape.Sphere)
+                requested.position = _referenceObjectPalm.position;
             if (includeRotation && TryGetPalmRotationAxisConstraint(
                     SelectedScenario, out Vector3 constrainedAxis))
             {
@@ -1138,6 +1197,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 requested.rotation = PalmRelativePoseSample.Canonicalize(
                     Quaternion.AngleAxis(sign * angleDeg, constrainedAxis) *
                     _referenceObjectPalm.rotation);
+                // On Y, project the offset onto the same arc as the orientation.
+                // Preserve the X rig's separate angular gain and translation.
+                if (SelectedScenario == InHandManipulationScenario.CylinderRotationY)
+                {
+                    Quaternion turn = requested.rotation *
+                        Quaternion.Inverse(_referenceObjectPalm.rotation);
+                    requested.position = current.CentroidPalmM + turn *
+                        (_referenceObjectPalm.position - _referenceConstellation.CentroidPalmM);
+                }
             }
 
             _lastRequestedTarget = requested;
@@ -1852,17 +1920,17 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     return PositiveStages(GraspGeometryTarget.SurfaceShape.Sphere,
                         "sphere-outward", false,
                         C(0.68f, 0.68f, 0.10f, 0.08f, 0.08f),
-                        C(0.38f, 0.38f, 0.10f, 0.08f, 0.08f), Mask(0, 1));
+                        C(0.62f, 0.62f, 0.10f, 0.08f, 0.08f), Mask(0, 1));
                 case InHandManipulationScenario.SphereRotation:
                     return PositiveStages(GraspGeometryTarget.SurfaceShape.Sphere,
                         "sphere-rotation", true,
                         C(0.30f, 0.25f, 0.62f, 0.08f, 0.08f),
-                        C(0.305f, 0.3675f, 0.52f, 0.08f, 0.08f), Mask(0, 1, 2));
+                        C(0.30f, 0.25f, 0.69f, 0.08f, 0.08f), Mask(0, 1, 2));
                 case InHandManipulationScenario.BoxRotation:
                     return PositiveStages(GraspGeometryTarget.SurfaceShape.Box,
                         "box-rotation", true,
                         C(0.30f, 0.26f, 0.62f, 0.42f, 0.08f),
-                        C(0.31f, 0.49f, 0.42f, 0.42f, 0.08f), Mask(0, 1, 2, 3));
+                        C(0.30f, 0.27f, 0.69f, 0.42f, 0.08f), Mask(0, 1, 2, 3));
                 case InHandManipulationScenario.FingerGaiting:
                     return FingerGaitingStages();
                 case InHandManipulationScenario.SlipDropRecovery:
@@ -1919,7 +1987,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // same 0.05 evidence/actuation gate without pushing any fingertip
             // outside the strict analytic/PhysX surface band.
             float[] otherFingersDriveCurls = C(0.02f, 0.48f, 0.48f, 0.48f, 0.21f);
+            // Preserve the supporting fingers until the thumb has returned.
+            float[] returned = (float[])otherFingersDriveCurls.Clone();
+            returned[0] = allCurls[0];
             float[] pinchCurls = C(0.45f, 0.45f, 0.08f, 0.08f, 0.08f);
+            // Ease off the supporting fingers before opening fully at separation.
+            // A snap to the open pose also pulls the index pad off the corner.
+            float[] finalPair = C(returned[0], returned[1], 0.28f, 0.28f, 0.08f);
             return new[]
             {
                 S("power_acquire", GraspGeometryTarget.SurfaceShape.Box,
@@ -1950,11 +2024,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 S("thumb_return_overlap",
                     GraspGeometryTarget.SurfaceShape.Box,
                     StageAction.ContactSetRebase, 8, all,
-                    otherFingersDriveCurls, allCurls),
+                    otherFingersDriveCurls, returned),
                 S("other_fingers_release_to_thumb",
                     GraspGeometryTarget.SurfaceShape.Box,
                     StageAction.ContactSetRebase, 8, thumbIndex,
-                    allCurls, pinchCurls),
+                    returned, finalPair),
                 // After proving a continuous round-trip transfer on the same
                 // binding, separate on a fresh epoch and reacquire through the
                 // same authorized chain to retain the explicit regrasp case.

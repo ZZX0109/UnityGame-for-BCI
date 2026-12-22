@@ -476,6 +476,9 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     driver.Records.Where(value =>
                         value.phase.Contains("_settle")).ToArray();
                 Assert.That(settleRows, Is.Not.Empty, scenario.ToString());
+                Assert.That(settleRows.All(r => r.has_owner && r.constraint_active &&
+                    r.active_finger_mask == r.requested_finger_mask), Is.True,
+                    scenario + " lost contact while settling.");
                 Vector3 initialObject = rows[0].initial_palm_relative_position_m;
                 Vector3 settledObject = settleRows[settleRows.Length - 1]
                     .actual_palm_relative_position_m;
@@ -532,6 +535,8 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     scenario.ToString());
                 Assert.That(rows.Max(value => value.relative_rotation_rad),
                     Is.GreaterThan(0.01f), scenario.ToString());
+                Assert.That(rows.All(r => r.has_owner && r.constraint_active), Is.True,
+                    scenario + " lost the binding before rotation ended.");
                 AssertIndependentColliderContact(driver, rows.Where(value =>
                     value.manipulation_counted).ToArray());
                 if (scenario == InHandManipulationScenario.SphereRotation)
@@ -911,8 +916,10 @@ namespace Neuralife.VirtualHand.PlayTests.R19
         static IEnumerator RunScenario(InHandManipulationLabDriver driver,
             InHandManipulationScenario scenario)
         {
-            driver.exportRelativePath = "evidence/R19-stage2/test-traces/" +
-                                        scenario + ".acceptance.ndjson";
+            string output = System.Environment.GetEnvironmentVariable("NL_R3_TRACE");
+            driver.exportRelativePath = System.IO.Path.Combine(
+                string.IsNullOrWhiteSpace(output) ? "evidence/R19-stage2/test-traces" : output,
+                scenario + ".acceptance.ndjson");
             driver.SelectScenario((int)scenario);
             driver.StartAutoDemo();
             int fixedSteps = 0;
