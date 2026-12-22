@@ -1,8 +1,22 @@
-"""Run with B snapshot, matched A result and independent A fixture, in a new evidence directory."""
+"""Run with B snapshot, matched A result and independent A fixture, in a new evidence directory. Optionally append history B and A folders."""
 import sys,shutil,csv,time,json,hashlib,statistics
 from pathlib import Path
 from viewer06 import view
-s,t,f=map(Path,sys.argv[1:])
+s,t,f,*history=map(Path,sys.argv[1:])
+if history:
+    source,answer=history
+    raw=source/'events.ndjson'
+    before=raw.read_bytes()
+    html=view(source,answer)
+    assert raw.read_bytes()==before
+    assert html.count('<article>')==len(json.loads((source/'manifest.json').read_bytes())['trials'])>0
+    assert '固定手腕' in html and '模型峰高' in html and '达标' not in html
+    try:
+        view(source,t)
+    except ValueError:
+        print('PASS history read-only and cross-batch rejection')
+    else:
+        raise AssertionError('unrelated desktop reply accepted')
 def score():
     raw=(s/'events.ndjson').read_bytes()
     return hashlib.sha256(raw+(s/'motion.ndjson').read_bytes()).hexdigest(),[(r['trial'],r['reason'],r['outcome'],r['t_us']) for r in map(json.loads,raw.splitlines()) if r['original_name']=='End']
