@@ -236,6 +236,17 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.False(rows.Any(r=>r.phase=="CylinderApproach"));
         }
 
+        [Test]
+        public void AdaptiveCurlUsesClearanceAndRetainsFineLimit()
+        {
+            foreach(var gap in new[]{float.NaN,float.PositiveInfinity,-.001f,0f,.00065f,.035f,.12f})
+                Assert.AreEqual(0f,FunctionalAssessment.PracticeCurlStep(gap,true));
+            Assert.AreEqual(.005f,FunctionalAssessment.PracticeCurlStep(.0007f,true));
+            Assert.AreEqual(.010f,FunctionalAssessment.PracticeCurlStep(.00252f,true));
+            Assert.AreEqual(.020f,FunctionalAssessment.PracticeCurlStep(.01252f,true));
+            Assert.AreEqual(.005f,FunctionalAssessment.PracticeCurlStep(.01252f,false));
+        }
+
         [UnityTest]
         public IEnumerator PracticeControlDeniedInBaseline()
         {
@@ -248,6 +259,7 @@ namespace Neuralife.VirtualHand.PlayTests
             yield return HoiDeskPlayTests.ApproachCup(lab,lab.GetComponent<HoiRecorder>(),new float[20]);
             Assert.True(a.Trial.Cued && !a.Trial.Done);
             Assert.False(a.TryPracticeCurl());
+            Assert.False(a.TryPracticeCurl(false));
             Assert.False(lab.executor.TryGetBinding(601,out _));
             a.StopAttempt();
             Assert.True(a.Trial.MissedCylinderGapM>0 && !a.Trial.Success);

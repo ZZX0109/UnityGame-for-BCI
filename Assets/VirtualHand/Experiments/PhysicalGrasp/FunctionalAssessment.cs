@@ -204,9 +204,20 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             ownDesk=false; StopAllCoroutines(); Cleanup();
         }
         double nextCurl;
+        const float CurlStopM=.00065f, CurlRangeM=.035f, MicroCurl=.005f;
+        // The original Elena approach closes about 0.7–0.86 mm per micro step.
+        // Leave room for the closest moving pad and keep the last step fine.
+        public static float PracticeCurlStep(float distanceM,bool adaptive)
+        {
+            if(!(distanceM>CurlStopM && distanceM<CurlRangeM))return 0;
+            int units=adaptive?Mathf.Clamp(Mathf.FloorToInt((distanceM-CurlStopM)/.0009f),1,4):1;
+            return units*MicroCurl;
+        }
+
         // Explicit operator input for the practice lane. Never moves the arm,
         // changes grip intent, writes a binding or supplies a score.
-        public bool TryPracticeCurl()
+        public bool TryPracticeCurl()=>TryPracticeCurl(true);
+        public bool TryPracticeCurl(bool adaptive)
         {
             if(!Running || !Trial.Cued || Trial.Lost || Trial.Task!=FunctionTask.Cylinder ||
                 Trial.Lane!=TestLane.Practice || Now<nextCurl || !lab.ManualContactReady ||
@@ -218,20 +229,28 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             float[] q=new float[20];
             for(int j=0;j<20;j++)q[j]=lab.ManualArms.GetHandControlValue(side,j);
             int mask=0;
-            // Follow the existing cup input convention. Preserve spread, opposition
-            // and the little finger. The rig still applies its full collision gates.
+            float nearest=float.PositiveInfinity;
+            // Move eligible pads together. Stop each finger independently. Never
+            // borrow another digit's reading or drive spread/opposition.
             for(int d=0;d<4;d++){
                 float dist=gap.DistanceM((FingerContactFinger)d);
-                if(!(dist>.00065f && dist<.035f))continue;
-                for(int i=4*d;i<4*d+3;i++){
-                    if(q[i]>=1)continue;
-                    q[i]=Mathf.Min(1,q[i]+.005f);
-                    mask|=1<<d;
-                }
+                if(adaptive && !float.IsFinite(dist))return false;
+                if(PracticeCurlStep(dist,false)==0)continue;
+                int j=4*d;
+                if(q[j]>=1 && q[j+1]>=1 && q[j+2]>=1)continue;
+                nearest=Mathf.Min(nearest,dist);
+                mask|=1<<d;
             }
-            if(mask==0 || !lab.ManualArms.TrySetHandControls(side,q))return false;
+            if(mask==0)return false;
+            float step=PracticeCurlStep(nearest,adaptive);
+            for(int d=0;d<4;d++)
+                if((mask&(1<<d))!=0)
+                    for(int i=4*d;i<4*d+3;i++)q[i]=Mathf.Min(1,q[i]+step);
+            if(!lab.ManualArms.TrySetHandControls(side,q))return false;
             nextCurl=Now+.16;
-            Trial.Event(Now,"PracticeCurl","mask="+mask,props[0].Id,"Assisted");
+            var mode=adaptive?"adaptive":"micro";
+            Trial.Event(Now,"PracticeCurl",FormattableString.Invariant(
+                $"mask={mask};mode={mode};delta={step:F3};nearestMm={nearest*1000:F3}"),props[0].Id,"Assisted");
             return true;
         }
         public void StopAttempt()
@@ -289,7 +308,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         }
                         GUILayout.Label($"未持有 · 间距 mm　拇 {Gap(0)}　食 {Gap(1)}　中 {Gap(2)}");
                     }
-                    if(GUILayout.RepeatButton("练习辅助 · 勾选抓握后按住微合，松开即停")) TryPracticeCurl();
+                    GUILayout.BeginHorizontal();
+                    GUILayout.Label("练习辅助 · 勾选抓握后按住，松开即停");
+                    if(GUILayout.RepeatButton("自适应合指")) TryPracticeCurl();
+                    if(GUILayout.RepeatButton("微合")) TryPracticeCurl(false);
+                    GUILayout.EndHorizontal();
                 }
                 if(kind==FunctionTask.Cylinder && Trial.Cued && cylinderOwned){
                     string hint=cylinderGap<0?"底边抵桌，停止下压":cylinderTilt>20?"先扶正":"检查绿框位置";
