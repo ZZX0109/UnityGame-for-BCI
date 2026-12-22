@@ -598,6 +598,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             ExecutorStepOutcome executorOutcome = ConsumeExecutorStep(
                 target.objectId, hasObservation ? identity : default,
                 targetBindingGeneration);
+            if (hasObservation && executorOutcome.Terminal == PhysicalGraspTerminal.SlipDropped.ToString())
+                contactDriver.host.NotifyPhysicalSlip(target.objectId, FingerContactHand.Left, identity.Epoch);
             if (targetRequestAccepted)
             {
                 _lastTargetAccepted = executorOutcome.CommitCount == 1 &&

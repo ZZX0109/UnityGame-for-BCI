@@ -631,6 +631,10 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 value.pre_drop_position_error_m >
                     value.injected_slip_limit_m &&
                 !value.direct_object_transform_write), Is.True);
+            Assert.That(fault.SkipWhile(value =>
+                    value.terminal != PhysicalGraspTerminal.SlipDropped.ToString())
+                .All(value => !value.has_owner && !value.constraint_active), Is.True,
+                "The dropped object must not remain owned or reattach before separation.");
             PhysicalGraspRecord[] drops = driver.executor.Records.Where(value =>
                 value.event_type == "physical_drop").ToArray();
             Assert.That(drops, Has.Length.EqualTo(1));

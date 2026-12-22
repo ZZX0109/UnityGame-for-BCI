@@ -498,6 +498,19 @@ namespace Neuralife.VirtualHand
             return _grasps.TryGetOwner(objectId, out hand, out mode);
         }
 
+        // Revoke only the owner whose current observation lost physical support.
+        // The existing separation gate prevents immediate re-grasp on stale contacts.
+        public void NotifyPhysicalSlip(int objectId, FingerContactHand hand, long epoch)
+        {
+            if (!TryGetGraspOwner(objectId, out var owner) || owner != hand)
+                return;
+            var side = hand == FingerContactHand.Left ? _leftContact : _rightContact;
+            if (epoch <= 0 || side.Epoch != epoch)
+                return;
+            RevokeContactSide(hand, side);
+            FlushGraspFrame();
+        }
+
         public GraspTransition[] DrainGraspTransitions()
         {
             // A source can disappear without another geometry sample. Refresh
