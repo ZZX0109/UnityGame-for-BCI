@@ -946,7 +946,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 Quaternion turn=default;
                 int id=-1,mask=0,n=0;
                 ulong generation=0;
-                bool held=false,wasBound=false;
+                bool held=false,wasBound=false, captured=false;
                 int[] faces=null;
                 double last=-1;
                 int stale=0;
@@ -965,6 +965,12 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     var row=driver.Records[driver.Records.Count-1];
                     bool same=id==row.object_id;
                     if(!same) target=driver.physicalLab.targets.Single(t=>t && t.objectId==row.object_id);
+                    if (!captured && (row.has_owner || !row.phase.EndsWith("acquire")))
+                    {
+                        captured=true;
+                        PhysicalGraspLabScenePlayModeTests.CaptureScene(driver.physicalLab.experimentCamera,
+                            output,scenario+".png");
+                    }
                     var renderer=driver.contactDriver.handSamplers[0].skinRenderer;
                     renderer.BakeMesh(mesh,true);
                     mesh.GetVertices(points);
@@ -1021,6 +1027,17 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             finally{UnityEngine.Object.Destroy(mesh);}
         }
 
+        [Test]
+        public void TriangleDistanceUsesOnlyTheFiniteEdges()
+        {
+            Vector3 a=new Vector3(-1,1,0), b=new Vector3(1,1,0), c=new Vector3(0,2,0);
+            Assert.That(SlideAudit.Triangle(a,b,c), Is.EqualTo(1f).Within(1e-6));
+            Assert.That(SlideAudit.Triangle(c,b,a), Is.EqualTo(1f).Within(1e-6));
+            Assert.That(SlideAudit.Triangle(Vector3.right,2*Vector3.right,Vector3.right+Vector3.up),
+                Is.EqualTo(1f).Within(1e-6));
+            Assert.That(SlideAudit.Triangle(a,b,Vector3.down), Is.EqualTo(0f).Within(1e-6));
+        }
+
         sealed class SlideAudit : IDisposable
         {
             readonly Mesh mesh = new Mesh();
@@ -1046,7 +1063,8 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             static float Edge(Vector3 a, Vector3 b)
             {
                 Vector3 d = b - a;
-                return (a - d * Mathf.Clamp01(Vector3.Dot(a, d) / Mathf.Max(1e-16f,d.sqrMagnitude))).sqrMagnitude;
+                float t = Mathf.Clamp01(-Vector3.Dot(a,d) / Mathf.Max(1e-16f,d.sqrMagnitude));
+                return (a + t*d).sqrMagnitude;
             }
 
             public static float Triangle(Vector3 a, Vector3 b, Vector3 c)

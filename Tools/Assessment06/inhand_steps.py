@@ -1,8 +1,38 @@
 """Summarize MeshContinuitySurvey. Maxima locate jumps, never infer a passing grasp."""
 import csv
 import math
-import sys
+import json
+import argparse
 from pathlib import Path
+
+
+def motion(records, scenario):
+    # Never join endpoints across discontinuous support or a change of owner.
+    start = previous = None
+    counted = 0
+    translation = angle = None
+    for index, row in enumerate(records, 1):
+        if row["scenario_id"] != scenario or row["fixed_step_index"] != index:
+            raise ValueError(f"{scenario}: wrong replay or missing record {index}")
+        if not row["manipulation_counted"]:
+            previous = None
+            continue
+        counted += 1
+        if not row["has_owner"] or not row["binding_generation"]:
+            raise ValueError("Credited motion without ownership")
+        key = (row["object_id"], row["binding_generation"], row["stage_index"])
+        point = tuple(row["actual_palm_relative_position_m"][k] for k in "xyz")
+        q = tuple(row["actual_palm_relative_rotation_xyzw"][k] for k in "xyzw")
+        if not all(map(math.isfinite, point + q)) or abs(math.hypot(*q)-1) > .001:
+            raise ValueError("Invalid relative pose")
+        if key != previous:
+            start = point, q
+        else:
+            translation = max(translation or 0., math.dist(point, start[0])*1000)
+            dot = abs(sum(a*b for a,b in zip(q, start[1]))) / (math.hypot(*q)*math.hypot(*start[1]))
+            angle = max(angle or 0., math.degrees(2*math.acos(min(1.,dot))))
+        previous = key
+    return dict(creditedRecords=counted, contiguousPalmMm=translation, contiguousPalmDeg=angle)
 
 
 def summarize(path):
@@ -10,6 +40,13 @@ def summarize(path):
         rows = list(csv.DictReader(f))
     if not rows or not rows[-1]["phase"].endswith("release") and not rows[-1]["terminal"]:
         raise ValueError("Missing samples")
+    scenario = path.name.split(".")[0]
+    trace = path.with_name(scenario + ".ndjson")
+    with trace.open(encoding="utf-8-sig") as source:
+        records = [json.loads(line) for line in source]
+    if not records or int(rows[-1]["record"]) != len(records) or int(rows[0]["step"]) != 1:
+        raise ValueError(f"{scenario}: truncated step or replay stream")
+    measured = motion(records, scenario)
     shape = "faceGapMm" if rows[0]["faceGapMm"] else "vertexGapMm"
     values = []
     switches = breaks = unbound = support_loss = detached = 0
@@ -17,6 +54,10 @@ def summarize(path):
     event_steps = {"loss": [], "detach": [], "switch": [], "break": []}
     switching_jump = 0.
     for row in rows:
+        idx = int(row["record"])
+        if (not 1 <= idx <= len(records) or row["phase"] != records[idx-1]["phase"] or
+                int(row["object"]) != records[idx-1]["object_id"]):
+            raise ValueError(f"{scenario}: step does not match replay")
         gap = float(row[shape])
         if not all(math.isfinite(float(row[k])) for k in (shape, "deltaMm", "angleDeg", "time")):
             raise ValueError("Nonfinite measurement")
@@ -47,7 +88,7 @@ def summarize(path):
         return round(float(row[key]), 5), int(row["step"])
     distance, at = peak("deltaMm")
     angle, turn = peak("angleDeg")
-    return dict(scenario=path.name.split(".")[0], samples=len(rows), method=shape,
+    return dict(scenario=scenario, samples=len(rows), method=shape, **measured,
                 inside=sum(v<0 for v in values), peakMm=round(max(0.,-min(values)),6),
                 deepestStep=rows[values.index(min(values))]["step"] if min(values)<0 else "",
                 jumpMm=distance, jumpStep=at, angleDeg=angle, turnStep=turn,
@@ -60,11 +101,20 @@ def summarize(path):
 
 
 if __name__ == "__main__":
-    folder = Path(sys.argv[1])
-    data = [summarize(f) for f in sorted(folder.glob("*.steps.csv"))]
-    if len(data) != 14:
-        raise SystemExit(f"Expected 14 complete scenarios, got {len(data)}")
-    with (folder/"continuity.csv").open("x",newline="",encoding="utf-8") as output:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--only", nargs="+", help="Explicit targeted replays, separate output")
+    args = parser.parse_args()
+    folder = args.folder
+    files = sorted(folder.glob("*.steps.csv"))
+    if args.only:
+        if any(not name.isalnum() for name in args.only) or len(set(args.only)) != len(args.only):
+            parser.error("Invalid or repeated scenario name")
+        files = [folder/(name+".steps.csv") for name in args.only]
+    elif len(files) != 14:
+        raise SystemExit(f"Expected 14 complete scenarios, got {len(files)}")
+    data = [summarize(f) for f in files]
+    with (folder/("targeted.csv" if args.only else "continuity.csv")).open("x",newline="",encoding="utf-8") as output:
         writer = csv.DictWriter(output,fieldnames=list(data[0]))
         writer.writeheader()
         writer.writerows(data)

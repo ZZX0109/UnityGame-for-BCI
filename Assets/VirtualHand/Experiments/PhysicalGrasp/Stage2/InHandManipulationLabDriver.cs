@@ -439,6 +439,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             contactDriver.UseReplaySurfaceContact = SurfaceSlide;
             palmRecorder.ClearAcceptedRuntimeObservations();
             _records.Clear();
+            _extensionClearance = 0f;
             _stageIndex = _stageRepeat = _sampleSequence = _fixedStepIndex = 0;
             _executorHostStepSequence = 0;
             _manualStepRequested = false;
@@ -676,8 +677,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 _blockedWristTravel = default;
                 if (SurfaceSlide)
                 {
-                    var motion = _stages.First(s => s.Action == StageAction.ManipulateTranslation);
-                    _extensionClearance = motion.EndCurls[1] < motion.StartCurls[1] ? 0.0004f : 0f;
+                    _extensionClearance = _stages.Any(s => s.Action == StageAction.ManipulateTranslation &&
+                        s.EndCurls[1] < s.StartCurls[1]) ? 0.0004f : 0f;
                 }
                 _acquisitionSurfaceReadyFrames = 0;
                 _acquisitionSignedDistances = Array.Empty<float>();
@@ -856,8 +857,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _trackedWrist[1] = _awayTrackedWrist[1];
         }
 
+        // Two-pad spheres use the same surface fit during recovery and
+        // wrist-only checks. The forced object trajectory is a separate fault fixture.
         bool SurfaceSlide => SelectedScenario == InHandManipulationScenario.SphereTranslation ||
-            SelectedScenario == InHandManipulationScenario.SphereTranslationOutward;
+            SelectedScenario == InHandManipulationScenario.SphereTranslationOutward ||
+            SelectedScenario == InHandManipulationScenario.TrackingLossRecovery ||
+            SelectedScenario == InHandManipulationScenario.SlipDropRecovery ||
+            SelectedScenario == InHandManipulationScenario.WristDrivenNegativeControl;
 
         // Elena's local palm normal with a small roll toward the thumb pad.
         static readonly Vector3 PadDirection = Quaternion.AngleAxis(4f,Vector3.up) * Vector3.left;
