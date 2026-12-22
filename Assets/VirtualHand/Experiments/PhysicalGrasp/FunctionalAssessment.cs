@@ -96,6 +96,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             // Executor applies its body profile at registration. Only the fixed test target is stationary.
             if(kind==FunctionTask.Touch) props[0].Body.isKinematic=true;
+            if(kind==FunctionTask.Cylinder) lab.ManualArms.DeskCylinder=lab.ManualTargets[0];
             if(kind!=FunctionTask.Touch)
                 foreach(var p in props) lab.SetGripHint(p.Id,kind==FunctionTask.Blocks?ManualGraspDesk.Block36Hint:407);
             ownDesk=true; readyStep=lab.ManualStep;
@@ -184,6 +185,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if(Trial.Task==FunctionTask.Blocks && Trial.Lane==TestLane.Practice &&
                !Trial.Interrupted && Trial.Result=="TimeUp") practiced[Trial.Hand]=true;
             notice=Trial.Result+" · 有效 "+Trial.ValidCount+(Trial.Interrupted?" · 已中断":"");
+            if(Trial.MissedCylinderGapM is float gap)
+                notice+=gap>0 ? $" · 未持有，最近间距 {1000*gap:F1} mm" : " · 表面已接触，未持有";
         }
         void Cleanup()
         {

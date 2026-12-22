@@ -75,8 +75,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         // AABB and can overestimate the vertical extent of a tilted cylinder.
         public static float RimClearance(float centerY,float radius,float height,float upY)
         {
-            float c=Mathf.Clamp01(Mathf.Abs(upY));
-            return centerY-.5f*height*c-radius*Mathf.Sqrt(Mathf.Max(0,1-c*c));
+            return Neuralife.VirtualHand.UpperLimb.BilateralUpperLimbController.RimClearance(centerY,radius,height,upY);
         }
         void ReadTransport(double now)
         {
@@ -110,6 +109,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     speed=p.Body.velocity.magnitude,tilt=Vector3.Angle(p.Root.transform.up,Vector3.up),
                     inCorridor=corridor,overGoal=over};
                 if(Trial.Task==FunctionTask.Cylinder){
+                    s.skinGapM=c.MinimumSkinDistanceM;
                     cylinderOwned=owner==hand;
                     cylinderTilt=s.tilt;
                     cylinderGap=RimClearance(p.Position.y-deskFront.y,p.Size.x*.5f,p.Size.y,p.Root.transform.up.y);

@@ -8,6 +8,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
     public struct TransferObservation
     {
         public int id,owner,mask;
+        // Optional, signed, post-solve skin distance. Missing samples are not zero.
+        public float? skinGapM;
         public float bottom, displacement, nearEdge, farEdge, speed, tilt;
         public bool commanded, aligned, contact, overGoal, fromSource, inCorridor;
     }
@@ -44,9 +46,29 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             wasClosing=close;
         }
         bool hadOwner;
+        bool cylinderAcquired;
+        float? minimumGap;
+        int nearestMask,nearestStep,nearestObject;
+        public float? MissedCylinderGapM=>Task==FunctionTask.Cylinder && !cylinderAcquired ? minimumGap : null;
+        void RecordCylinderMiss(double time)
+        {
+            if(MissedCylinderGapM is float gap)
+                Event(time,"CylinderApproach",FormattableString.Invariant(
+                    $"minSkinMm={1000*gap:F3};maskAtMin={nearestMask};stepAtMin={nearestStep}"),nearestObject,"Observed");
+        }
         public void Transfer(double time,TransferObservation s)
         {
             if(!Cued||Done||Lost||s.id<=0||counted.Contains(s.id)) return;
+            if(Task==FunctionTask.Cylinder){
+                cylinderAcquired|=s.owner==Hand;
+                if(s.commanded && s.owner<0 && s.skinGapM is float gap && float.IsFinite(gap)
+                    && (!minimumGap.HasValue || gap<minimumGap.Value)){
+                    minimumGap=gap;
+                    nearestMask=s.mask;
+                    nearestStep=Step;
+                    nearestObject=s.id;
+                }
+            }
             bool box=Task==FunctionTask.Blocks;
             if(s.owner<0 && rejected.Remove(s.id)) return;
             if(rejected.Contains(s.id)) return;

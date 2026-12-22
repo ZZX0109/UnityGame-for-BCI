@@ -160,6 +160,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public void End(double time,string result,bool passed)
         {
             if(Done) return;
+            RecordCylinderMiss(time);
             if(!HasLook) Event(time,GazeSource!="OpenXREye"?"LookMissing":"NoCorrectLook","",0,GazeSource=="OpenXREye"?"Observed":"Missing");
             if(HasLook && Task!=FunctionTask.Touch && !heldDuringTrial)
                 Event(time,"LookWithoutHold");

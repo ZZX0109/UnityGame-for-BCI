@@ -200,6 +200,42 @@ namespace Neuralife.VirtualHand.PlayTests
         [UnityTest, Timeout(600000)]
         public IEnumerator CylinderPracticeProbe()=>Sweep(true);
 
+        // Separate diagnostic input. No production grip preset, sensor,
+        // proximity feedback or practice controller supplies these increments.
+        [UnityTest, Timeout(600000)]
+        public IEnumerator CylinderFixedFingerInput()=>Sweep(false,true);
+
+        [Test] public void CylinderMissRequiresMeasuredGapAndNoOwner()
+        {
+            var t=Begin(FunctionTask.Cylinder);
+            var s=new TransferObservation{id=601,owner=-1,commanded=true};
+            t.Transfer(1.1,s);
+            s.skinGapM=float.NaN;
+            t.Transfer(1.2,s);
+            s.commanded=false; s.skinGapM=0;
+            t.Transfer(1.3,s);
+            Assert.Null(t.MissedCylinderGapM);
+            s.commanded=true;s.skinGapM=.0125f;
+            t.Transfer(1.4,s);
+            s.skinGapM=.02f;
+            t.Transfer(1.5,s);
+            t.End(2,"Stopped",false);
+            Assert.AreEqual(.0125f,t.MissedCylinderGapM);
+            Assert.False(t.Success);
+            var sample=rows.Single(r=>r.phase=="CylinderApproach");
+            Assert.AreEqual(601,sample.objectId);
+            StringAssert.Contains("minSkinMm=12.500",sample.detail);
+            Assert.AreEqual("End",rows.Last().phase);
+            t=Begin(FunctionTask.Cylinder);
+            s.skinGapM=-.0003f;
+            t.Transfer(1.1,s);
+            s.owner=0;s.aligned=s.fromSource=s.contact=true;s.mask=7;
+            t.Transfer(1.2,s);
+            t.End(2,"Stopped",false);
+            Assert.Null(t.MissedCylinderGapM);
+            Assert.False(rows.Any(r=>r.phase=="CylinderApproach"));
+        }
+
         [UnityTest]
         public IEnumerator PracticeControlDeniedInBaseline()
         {
@@ -214,13 +250,16 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.False(a.TryPracticeCurl());
             Assert.False(lab.executor.TryGetBinding(601,out _));
             a.StopAttempt();
+            Assert.True(a.Trial.MissedCylinderGapM>0 && !a.Trial.Success);
+            Debug.Log($"CYL06 empty grip {a.Trial.MissedCylinderGapM*1000:F3} mm {a.Folder}");
         }
 
-        static IEnumerator Sweep(bool practice)
+        static IEnumerator Sweep(bool practice,bool fixedInput=false)
         {
-            int reps=practice?1:5;
-            if(Environment.GetEnvironmentVariable("NL06_MATRIX")!=(practice?"probe":"30") || string.IsNullOrEmpty(Root))
-                Assert.Ignore("Set NL06_MATRIX=30 or probe and NL06_EVIDENCE to a new local results directory.");
+            int reps=practice||fixedInput?1:5;
+            string requested=fixedInput?"compare":practice?"probe":"30";
+            if(Environment.GetEnvironmentVariable("NL06_MATRIX")!=requested || string.IsNullOrEmpty(Root))
+                Assert.Ignore($"Set NL06_MATRIX={requested} and NL06_EVIDENCE to a new local results directory.");
             using var summary=new StreamWriter(new FileStream(Path.Combine(Root,"matrix.csv"),FileMode.CreateNew));
             summary.WriteLine("hand,diameter,repeat,folder,steps,p95CoreMs,observedLift,ikRejected,result,success,interrupted");
             int attempted=0;
@@ -243,7 +282,23 @@ namespace Neuralife.VirtualHand.PlayTests
                 lab.ManualStepCompleted+=Record;
                 yield return new WaitForSeconds(1.2f);
                 lab.contactDriver.ManualIntent[h]=true;
-                yield return HoiDeskPlayTests.ApproachCup(lab,lab.GetComponent<HoiRecorder>(),new float[20],side);
+                var controls=new float[20];
+                yield return HoiDeskPlayTests.ApproachCup(lab,lab.GetComponent<HoiRecorder>(),controls,side);
+                if(fixedInput){
+                    // Open-loop replay of an additional thumb-through-ring
+                    // flexion, based on the previous separate practice probe.
+                    // Do not stop on contact, sample a gap or inject ownership.
+                    int increments=slotBase==0?17:slotBase==5?4:0;
+                    a.Trial.Event(Time.realtimeSinceStartupAsDouble,"ScriptedFingerInput",
+                        $"steps={increments};delta=0.005;periodS=0.17",601,"Simulation");
+                    for(int n=0;n<increments;n++){
+                        for(int j=0;j<16;j++)
+                            if(j%4!=3) controls[j]=Mathf.Min(1,controls[j]+.005f);
+                        Assert.True(lab.ManualArms.TrySetHandControls(side,controls));
+                        yield return new WaitForSeconds(.17f);
+                    }
+                    if(increments>0)yield return new WaitForSeconds(.3f);
+                }
                 if(practice){
                     int changes=0;
                     for(int i=0;i<40 && !lab.executor.TryGetBinding(601,out _) && a.TryPracticeCurl();i++){

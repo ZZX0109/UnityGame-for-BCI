@@ -27,6 +27,13 @@ namespace Neuralife.VirtualHand.UpperLimb
         readonly ElenaSkinContactSampler.SkinSweep _wristSweep = new ElenaSkinContactSampler.SkinSweep();
         Bounds _graspTable;
         internal bool ProtectCarriedVessels { get; set; }
+        internal GraspGeometryTarget DeskCylinder { get; set; }
+
+        internal static float RimClearance(float centerY,float radius,float height,float upY)
+        {
+            float c=Mathf.Clamp01(Mathf.Abs(upY));
+            return centerY-.5f*height*c-radius*Mathf.Sqrt(Mathf.Max(0,1-c*c));
+        }
         readonly bool[] _carryLimited = new bool[2];
         public bool CarryLimited => _carryLimited[0] || _carryLimited[1];
         internal bool IsCarryLimited(SeatedHandSide side) => _carryLimited[side==SeatedHandSide.Left ? 0 : 1];
@@ -40,6 +47,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             public UpperLimbJointAngles Requested;
             public UpperLimbJointAngles Accepted;
             public int OwnedProps;
+            public Vector3 LoadCenter, LoadAxis;
             public bool TableLimited, CarryLimited;
             public bool Stopped;
         }
@@ -376,6 +384,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             _graspSkin = skin;
             skin[0].OppositeDeskHand = skin[1];
             skin[1].OppositeDeskHand = skin[0];
+            DeskCylinder = default;
             _graspProps = props;
             _graspExecutor = executor;
             _graspClearanceLimits = new float[props.Length];
@@ -399,12 +408,20 @@ namespace Neuralife.VirtualHand.UpperLimb
             var desk = sampler.ReadDeskState();
             int ownedProps = 0;
             GraspGeometryTarget vessel = null;
+            GraspGeometryTarget cylinder = null;
+            Vector3 center=default, axis=default;
             Matrix4x4 anchorInverse = Matrix4x4.identity;
             for (int i = 0; i < _graspProps.Length; i++)
                 if (_graspExecutor.TryGetBinding(_graspProps[i].objectId, out var binding) &&
                     binding.Valid && binding.OwnerHand == sampler.hand)
                 {
                     ownedProps |= 1 << i;
+                    if (DeskCylinder && _graspProps[i] == DeskCylinder)
+                    {
+                        cylinder = DeskCylinder;
+                        center = binding.DesiredWorldPositionM;
+                        axis = binding.DesiredWorldRotationXyzw * Vector3.up;
+                    }
                     if (ProtectCarriedVessels && _graspProps[i].wallM > 0)
                     {
                         vessel = _graspProps[i];
@@ -412,7 +429,10 @@ namespace Neuralife.VirtualHand.UpperLimb
                             binding.DesiredWorldRotationXyzw, Vector3.one).inverse;
                     }
                 }
+            // A soft joint's requested pose may differ even with an unchanged
+            // baked surface. Never reuse a stopped pose across that change.
             if (_graspArmChecks[index] is GraspArmCheck previous && previous.Geometry == desk &&
+                previous.LoadCenter.Equals(center) && previous.LoadAxis.Equals(axis) &&
                 previous.OwnedProps == ownedProps && previous.Start.ApproximatelyEquals(start, 0f) &&
                 previous.Requested.ApproximatelyEquals(next, 0f))
             {
@@ -451,6 +471,18 @@ namespace Neuralife.VirtualHand.UpperLimb
             Matrix4x4 fromWorld = Matrix4x4.TRS(wrist.position, wrist.rotation, Vector3.one).inverse;
             float tableSkinLimit = _wristSweep.Table(_graspTable, Matrix4x4.identity);
             float tableArmLimit = Mathf.Min(0f, ArmTableClearance(startPose));
+            // Sweep the lower rim of the held load as well as the hand.
+            // Reject further descent through the desk, allowing withdrawal.
+            // The joint and the free body remain under the original executor.
+            float Bottom(Vector3 p,Vector3 up)
+            {
+                if(p.x<_graspTable.min.x || p.x>_graspTable.max.x ||
+                   p.z<_graspTable.min.z || p.z>_graspTable.max.z)return float.PositiveInfinity;
+                return RimClearance(p.y-_graspTable.max.y,cylinder.cylinderRadiusM,cylinder.cylinderHeightM,up.y);
+            }
+            // Allow PhysX to start solving at the collider's existing contact
+            // offset. A load already resting closer to the table can withdraw.
+            float rimLimit = cylinder ? Mathf.Min(cylinder.sceneCollider.contactOffset, Bottom(center,axis)) : 0f;
             float otherLimit = Mathf.Min(0f, sampler.OppositeClearance(Matrix4x4.identity));
             UpperLimbJointAngles requested = next;
             float maxAngle = 0f;
@@ -472,7 +504,8 @@ namespace Neuralife.VirtualHand.UpperLimb
                     return false;
                 }
                 if (sampler.OppositeClearance(delta) < otherLimit) return false;
-                if (ArmTableClearance(pose) < tableArmLimit ||
+                if ((cylinder && Bottom(delta.MultiplyPoint3x4(center),delta.MultiplyVector(axis))<rimLimit) ||
+                    ArmTableClearance(pose) < tableArmLimit ||
                     _wristSweep.Table(_graspTable, delta) < tableSkinLimit)
                 {
                     _graspTableLimited[index] = true;
@@ -499,6 +532,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                     Requested = requested,
                     Accepted = next,
                     OwnedProps = ownedProps,
+                    LoadCenter = center, LoadAxis = axis,
                     CarryLimited = _carryLimited[index],
                     TableLimited = _graspTableLimited[index],
                     Stopped = stopped,
