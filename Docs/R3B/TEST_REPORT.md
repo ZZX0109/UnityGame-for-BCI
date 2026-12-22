@@ -1,0 +1,53 @@
+# 测试报告 · R3 B 阶段同步
+
+仅计编辑器仿真、历史数据和离线验证。未进行真人或实体设备测试。二进制和原始帧留在授权机。下文 sync-1339、fix-1159、continue-1058 的共同上级为 Neuralife_R3_B_20261221。
+
+## 五项复核
+
+1. 三手分支 d1b3fefc 起，stage_sdk_history.py 同时预检 R09/R10，在同卷临时目录生成四文件和清单，回读后整体改名发布。拒绝已存在目标。使用 python Tools/R2/test_stage_sdk_history.py 加授权回放根目录，3/3 通过。S02 的两轮各 18 条历史决策已对账，含 4 次拒判。另跑 test_s21_actions.py，正常、额外、缺失、重复、乱序 5/5。没有上传回放和原始脑电。
+2. 在同一条模拟圆柱记录上单独改动手别、任务、来源，分别去除 Hold、Lift、Move、Release、Placed，并注入提前、滞后、未知试次腕点。旧 b1a650e4 仅拒绝来源变化。ea74b0b2 拒绝全部 11 个反例，正常记录可导出。原取杯、触碰与超时样例导出 28 事件、4796 模型腕点。python -m unittest discover -s Tools/Assessment06 通过 8 项。
+3. 原 CylinderMatrix 记录使用 python Tools/Assessment06/series06.py 跟矩阵路径及 --matrix30 复算。每手每档计划五次。检查槽位、身份、无辅助和重复会话，分开统计有阶段证据和最终成功。练习使用另一份矩阵，不传该参数。下表来自 sync-1339 的 stages.csv。共 20 次原动作在接触前停止，40 和 60 mm 分别还差约 12.52 和 2.52 mm。80 mm 交出重叠峰值 0.2046 mm，20 ms。
+
+|组别|直径 mm|计划|启动|取得物权|持稳|抬起|搬运|释放|放稳|最终成功|
+|---|---|---|---|---|---|---|---|---|---|---|
+|无辅助 All|All|30|30|10|10|10|10|10|10|10|
+|无辅助 Left|40|5|5|0|0|0|0|0|0|0|
+|无辅助 Left|60|5|5|0|0|0|0|0|0|0|
+|无辅助 Left|80|5|5|5|5|5|5|5|5|5|
+|无辅助 Right|40|5|5|0|0|0|0|0|0|0|
+|无辅助 Right|60|5|5|0|0|0|0|0|0|0|
+|无辅助 Right|80|5|5|5|5|5|5|5|5|5|
+|练习 All|All|6|6|6|6|6|6|6|6|6|
+
+4. 掌内诊断使用 c78156e6 的 MeshContinuitySurvey。设置进程环境 NL_R3_SURVEY 指向全新目录，Unity PlayMode 使用筛选器 MeshContinuitySurvey。退出后运行 python Tools/Assessment06/inhand_steps.py 加该目录。首次整批进入失追时固定时钟重复，原失败保存在 sync-1339/mesh1。独立加载后 mesh2.xml 14 项采集完成，共 12530 步，间隔均为 20 ms。仅表示采样完整。下表为 sync-1339/mesh2/*.steps.csv 的脱敏汇总。球测蒙皮三角面、边和顶点，方体与圆柱仅测蒙皮顶点对解析表面的有符号距离，未检查相邻步之间的连续扫掠。最大跳变量为相邻物理步的位置和角度差，不设新的合格阈值。
+
+|预设|步数|穿入步|峰值 mm @步|最大位移 mm @步|最大转角 ° @步|支撑结束步|桌面以上解除绑定步、阶段与终态|指令换指/不连续|换指最大位移 mm|持有时掩码不符步|
+|---|---|---|---|---|---|---|---|---|---|---|
+|BoxRotation|955|683|134.9658 @542|2.49335 @667|2.20752 @492|938|—|0/0|—|0|
+|CylinderRotationX|1108|817|120.9146 @330|2.58626 @708|2.17501 @594|1089|1089/cylinder-x_release/Released|0/0|—|91|
+|CylinderRotationY|1019|717|130.9541 @356|2e-05 @374|0.0 @1|751|751/cylinder-y_settle/Released|0/0|—|258|
+|CylinderTranslation|765|483|118.6301 @280|2.58622 @485|0.0 @1|749|—|0/0|—|48|
+|FingerGaiting|726|450|102.022 @280|0.24623 @430|0.0 @1|710|710/gait_release/Released|7/0|0.000634|30|
+|FingerTransferRegrasp|1451|850|133.9661 @1248|2.49525 @655|0.0 @1|892、1433|892/thumb_transfer_fresh_epoch_separation/Cancelled、1433/transfer_release/Released|6/0|0.017505|191|
+|GraspModeSwitch|626|284|46.01957 @539|0.28507 @472|0.0 @1|610|610/mode_release/Released|4/0|0.285068|16|
+|PresetTrajectoryNegativeControl|534|179|53.91829 @511|2.18554 @467|0.0 @1|517|517/preset_release/Released|0/0|—|0|
+|SlipDropRecovery|1051|337|36.16871 @1030|0.2249 @1026|0.0 @1|468、1034|468/slip_limit_failure/SlipDropped、1034/slip_recovered_release/Released|0/0|—|0|
+|SphereRotation|1047|633|8.921594 @1022|0.0 @455|2.41252 @605|1030|1030/sphere-rotation_release/Released|0/0|—|392|
+|SphereTranslation|783|0|0|0.23023 @587|0.0 @1|767|767/sphere_release/Released|0/0|—|0|
+|SphereTranslationOutward|809|0|0|0.23023 @571|0.0 @1|792|792/sphere-outward_release/Released|0/0|—|0|
+|TrackingLossRecovery|1110|337|35.84447 @1087|0.22619 @1078|0.0 @1|505、1092|505/tracking_loss/Cancelled、1092/recovered_release/Released|0/0|—|0|
+|WristDrivenNegativeControl|546|188|35.76937 @463|1.37362 @476|0.0 @1|530|530/negative_release/Released|0/0|—|50|
+
+支撑结束包含正常释放。支撑使用执行器绑定、物权、活动约束和非空手指掩码。连续性依据同一物体、绑定代次、连续支撑及活动指集合有交集。换指只统计持有时相邻非空请求的变化。非空交集不保证每个请求指都接触。空中解除依据目标底边高于支撑面，不等价于非自愿掉落。CylinderRotationY 第 751 步处于 settle，实际掩码由 7 变 5，绑定终止，留作异常。第 468 步 SlipDropped 与第 505 步失追取消分别属于故障用例。
+
+双向移球复验最小净距 0.071004 / 0.018582 mm。此前 fix-1159/padG 为 0.071004 / 0.018612 mm。向外总采样步数从 777 到 809。旧版本每方向平移时 20/20 骨端进入，修后均无穿入。其余 12 个预设含故障对照均测到穿入。上述结果只适用于 R19，不能套用到桌面自由捏取或五项日常任务。
+
+5. A 依赖按 [安装方法](STATUS.md) 从固定版本以 git archive 只读提取，B1710-03 与 A1709-B03 匹配并生成 Trials.html。verify_viewer.py 对缺件、摘要变化、重复、协议错误和来源错误全部拒绝，开关查看器前后宿主输入摘要与三个结局一致。未启动控制或写入 A。
+
+## 沿用的回归证据
+
+上轮自动输入中蓝球、长方体、圆柱双向交接 6/6，仍有 8 个弱支撑步。五任务测得倒奶 290.4 mL、末角 42.34°，切土豆 3 片，拧盖约 3 圈，笔帽插入约 26.19 mm，端托盘双持 6.26 s。保留失败记录和接触残差。三手 38 mm 圆柱五种输入，Elena 和 RH5 各 5/5 抬起并释放，手套关闭预摆位 0/5，开启 5/5。历史预测只驱动 Elena 右手。桌面六入口启动与 415 文件摘要已核验。未将上轮测试重复计入本次新增执行。
+
+## 本地只读交接
+
+按 STATUS 安装 A 依赖。在 EEG 分支运行 `python Tools/EEGHand/export_r3_history.py ROOT TICKS OUT BATCH HANDS_SHA`。ROOT 指向获准的历史回放索引根，TICKS 提供 R09 和 R10 两份动作流，OUT 为已有的本地交接目录，BATCH 使用新的 B 批次名，HANDS_SHA 指向产生动作的三手提交。B1710-04 经 A 的 read 和 process 读取，36 试次、84 事件，12 条 CLOSE 的模型峰高超过 60 mm。固定手腕、辅助显示，仅模型事件，无真人腕轨迹。R10 删去首步的副本被拒绝，未发布残包。查看器仍使用配对的 B1710-03 / A1709-B03，117 项指标，5 项异常检查通过。

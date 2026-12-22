@@ -1,0 +1,31 @@
+# R3 B · 2026-12-22 · 阶段同步
+
+入口为 [模块版本](BRANCH_INDEX.md)、[构建产物](BUILD_INDEX.md)、[测试与复现](TEST_REPORT.md)、[风险](KNOWN_ISSUES.md)、[试用](PILOT.md) 和 [现场检查](FIELD_TEST.md)。同步只涉及 B 的五个开发分支，沿用已建立的 1710 名称。未建立重复或空分支。未修改主线、A、Game01–03。基线以首次从 GitHub 读取的 126 条分支记录为准。SDK 为独立 Git 历史。
+
+- 已复查共享仓库 263 个工作树与独立 SDK，核对 R3 本地提交、协作目录、交接状态、检查点和构建记录。机器生成的 OpenXR、Android、锁文件和本机缓存未作为业务修复上传。
+- 桌面 Win64 对应 b1a650e4。后续 ea74b0b2 修复试次一致性、时间窗和阶段统计。掌内专项采样在 PlayMode 测试中执行，不改播放器判定。原失效试次仍在受控归档内。
+- R09/R10 整体发布已由三手分支实现。最新三手候选 71560545。EEG、W02 和两版 Eye01 保持各自工程边界。
+- 剩余物理问题按逐步证据处理，先看换指和非球体回放。现场验证未进行。授权机的 STATUS、检查点、原始结果与文件摘要保留在本地。当前阶段的软件复查完成后不启动无人值守上传。
+
+## A 只读依赖
+
+[A 分支](https://github.com/ZZX0109/UnityGame-for-BCI/tree/r3/a-analysis-20261221-1709) 已由 A 单独发布，B 复验使用以下固定提交。不修改或代发 A 的代码。仅运行 B 的评估导出和指标统计无需 A。查看器需 A 负责人提供以下提交的只读检出目录或获准的 Git bundle，保留整个 Tools/R3A 包，不能只取 exchange.py。可从已有授权本地仓库取出依赖，执行示例如下。使用独立 Python 3.12 环境，从 B 工程根目录运行。
+
+```powershell
+$pin = 'd46ec63d2ce842f33636d1585567492db7543a95'
+$repoA = (Get-Location).Path
+git fetch --no-tags https://github.com/ZZX0109/UnityGame-for-BCI.git refs/heads/r3/a-analysis-20261221-1709
+if ($LASTEXITCODE) { throw '无法获取 A 依赖' }
+$dep = Join-Path $env:TEMP ([guid]::NewGuid().ToString())
+New-Item -ItemType Directory -Path $dep | Out-Null
+git -C $repoA archive --format=zip -o "$dep/a.zip" $pin Tools/R3A
+if ($LASTEXITCODE) { throw '缺少指定 A 提交，请向 A 负责人取得该版本' }
+Expand-Archive -LiteralPath "$dep/a.zip" -DestinationPath "$dep/pkg"
+$env:PYTHONPATH = "$dep/pkg"
+python -m pip install -r "$dep/pkg/Tools/R3A/requirements.txt"
+python -c "from Tools.R3A.exchange import reconcile, verify"
+$share = if ($env:NEURALIFE_R3_ROOT) { $env:NEURALIFE_R3_ROOT } else { "$env:LOCALAPPDATA/Neuralife/R3_20261221" }
+python Tools/Assessment06/viewer06.py "$share/B/outbox/B1710-03" "$share/A/outbox/A1709-B03" "$dep/Trials.html"
+```
+
+依赖版本和两份经批准的快照需同时满足。没有快照时只看本机已生成的 Trials.html。原始 EEG、腕点、设备或个人资料不得进入 Git。
