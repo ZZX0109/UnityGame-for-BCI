@@ -859,7 +859,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         // Two-pad spheres use the same surface fit during recovery and
         // wrist-only checks. The forced object trajectory is a separate fault fixture.
-        bool SurfaceSlide => SelectedScenario == InHandManipulationScenario.SphereTranslation ||
+        bool SurfaceSlide => SelectedScenario == InHandManipulationScenario.SphereRotation ||
+            SelectedScenario == InHandManipulationScenario.SphereTranslation ||
             SelectedScenario == InHandManipulationScenario.SphereTranslationOutward ||
             SelectedScenario == InHandManipulationScenario.TrackingLossRecovery ||
             SelectedScenario == InHandManipulationScenario.SlipDropRecovery ||
@@ -875,13 +876,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         float _extensionClearance;
         Vector3 _blockedWristTravel;
 
-        static bool FitSlideCenter(ElenaSkinContactSampler hand, IReadOnlyList<Vector3> skin,
+        bool FitSlideCenter(ElenaSkinContactSampler hand, IReadOnlyList<Vector3> skin,
             IReadOnlyList<int> labels, float radius, out Vector3 center)
         {
             center = default;
 
             var n = hand.PalmReference.rotation * PadDirection;
-            Vector3 a = default, b = default;
+            bool tripod = SelectedScenario == InHandManipulationScenario.SphereRotation;
+            Vector3 a = default, b = default, c = default;
             int countA = 0, countB = 0;
             for (int i = 0; i < skin.Count; i++)
             {
@@ -894,16 +896,34 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // The centre of a sphere touching two vertices lies on the
             // perpendicular bisector circle. Re-evaluate both support points
             // on the entire distal patches when the centre changes.
-            for (int pass = 0; pass < 6; pass++)
+            for (int pass = 0; pass < (tripod ? 14 : 6); pass++)
             {
-                float da = float.PositiveInfinity, db = float.PositiveInfinity;
+                float da = float.PositiveInfinity, db = float.PositiveInfinity, dc = float.PositiveInfinity;
                 for (int i = 0; i < skin.Count; i++)
                 {
                     int f = labels[i];
-                    if (f != 0 && f != 1) continue;
+                    if (f != 0 && f != 1 && !(tripod && f == 2)) continue;
                     float d = (skin[i] - center).sqrMagnitude;
                     if (f == 0 && d < da) { da = d; a = skin[i]; }
                     if (f == 1 && d < db) { db = d; b = skin[i]; }
+                    if (f == 2 && d < dc) { dc = d; c = skin[i]; }
+                }
+                if (tripod)
+                {
+                    // Intersect the three measured pad spheres. Only the solution
+                    // on the palm-facing side can be reached from the approach.
+                    Vector3 ab = b - a, ac = c - a;
+                    Vector3 cross = Vector3.Cross(ab, ac);
+                    if (!float.IsFinite(dc) || cross.sqrMagnitude < 1e-12f) return false;
+                    Vector3 offset = (ab.sqrMagnitude * Vector3.Cross(ac, cross) +
+                        ac.sqrMagnitude * Vector3.Cross(cross, ab)) / (2f * cross.sqrMagnitude);
+                    float height2 = radius * radius - offset.sqrMagnitude;
+                    if (height2 <= 0f) return false;
+                    Vector3 normal = Vector3.Dot(cross,n) < 0f ? -cross.normalized : cross.normalized;
+                    Vector3 fit = a + offset + normal * Mathf.Sqrt(height2);
+                    if ((fit - center).sqrMagnitude < 1e-12f) { center = fit; return true; }
+                    center = fit;
+                    continue;
                 }
                 Vector3 half = (a - b) * 0.5f, mid = (a + b) * 0.5f;
                 float h2 = radius * radius - half.sqrMagnitude;
@@ -1367,11 +1387,30 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 {
                     Vector3 normal = -(_lastActiveSurfaceNormalsWorld[0] + _lastActiveSurfaceNormalsWorld[1]).normalized;
                     float closest = Mathf.Min(_lastActiveSignedDistances[0], _lastActiveSignedDistances[1]);
-                    float radial = Mathf.Clamp(SlideGapM + 0.00008f - closest, -maxSlide, maxSlide);
+                    // A tripod can lose the far pad if the two-pad reserve is
+                    // applied on top of the spherical fit. Include all normals.
+                    bool tripod = _lastActiveSignedDistances.Length == 3;
+                    if (tripod)
+                    {
+                        normal = -(_lastActiveSurfaceNormalsWorld[0] + _lastActiveSurfaceNormalsWorld[1] +
+                            _lastActiveSurfaceNormalsWorld[2]).normalized;
+                        closest = Mathf.Min(closest, _lastActiveSignedDistances[2]);
+                    }
+                    // Centre the three measured gaps within the existing 1 mm
+                    // contact band. The closest pad retains a positive mesh margin.
+                    float desiredGap = SlideGapM + 0.00008f;
+                    if (tripod)
+                    {
+                        float spread = _lastActiveSignedDistances.Max() - closest;
+                        desiredGap = Mathf.Clamp((.001f - spread) * .5f, .00017f, SlideGapM);
+                    }
+                    float radial = Mathf.Clamp(desiredGap - closest, -maxSlide, maxSlide);
                     float tangent = Mathf.Sqrt(Mathf.Max(0f, maxSlide * maxSlide - radial * radial));
                     step = normal * radial + Vector3.ClampMagnitude(Vector3.ProjectOnPlane(step, normal), tangent);
                 }
                 requested.position = actualObjectPalm.position + Quaternion.Inverse(palmPose.rotation) * step;
+                if (stage.Action == StageAction.Settle && SelectedScenario == InHandManipulationScenario.SphereRotation)
+                    requested.rotation = binding.PalmRelativeRotationXyzw;
             }
             else if (!includeRotation && stage.Shape == GraspGeometryTarget.SurfaceShape.Sphere)
             {
@@ -1387,7 +1426,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // Pure roll of a sphere has no translational lever arm at the
             // pad centroid. Keep its original centre as the compliant target.
             // The measured tripod still supplies the complete angular delta.
-            if (includeRotation && stage.Shape == GraspGeometryTarget.SurfaceShape.Sphere)
+            if (!SurfaceSlide && includeRotation && stage.Shape == GraspGeometryTarget.SurfaceShape.Sphere)
                 requested.position = _referenceObjectPalm.position;
             if (includeRotation && TryGetPalmRotationAxisConstraint(
                     SelectedScenario, out Vector3 constrainedAxis))

@@ -541,6 +541,10 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     value.manipulation_counted).ToArray());
                 if (scenario == InHandManipulationScenario.SphereRotation)
                 {
+                    var settled = driver.Records.Where(value => value.phase.EndsWith("_settle")).ToArray();
+                    Assert.IsNotEmpty(settled);
+                    Assert.True(settled.All(value => value.has_owner && value.constraint_active &&
+                        value.active_finger_mask == value.requested_finger_mask), "Tripod support lost while settling");
                     Assert.That(rows.All(value =>
                         value.base_geometry_orientation_observability ==
                             "UNOBSERVABLE_SPHERICAL_SYMMETRY" &&
