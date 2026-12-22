@@ -3,6 +3,27 @@ import unittest
 
 from review06 import summarize
 from series06 import verify_baseline
+from inhand_steps import motion
+
+
+class PalmMotion(unittest.TestCase):
+    @staticmethod
+    def record(i, x, generation=1, counted=True):
+        return dict(scenario_id="test", fixed_step_index=i, object_id=101, has_owner=True,
+                    stage_index=1, binding_generation=generation, manipulation_counted=counted,
+                    actual_palm_relative_position_m=dict(x=x,y=0,z=0),
+                    actual_palm_relative_rotation_xyzw=dict(x=0,y=0,z=0,w=(-1)**i))
+
+    def test_no_credit_for_rebinding_or_excluded_motion(self):
+        r = self.record
+        rows = [r(1, 0), r(2, .001), r(3, 1, 2), r(4, 2, 2, False), r(5, 3, 2)]
+        out = motion(rows,"test")
+        self.assertAlmostEqual(out["contiguousPalmMm"], 1)
+        self.assertEqual(out["contiguousPalmDeg"], 0)
+        self.assertIsNone(motion(rows[:1],"test")["contiguousPalmMm"])
+        for invalid in (rows[1:], [dict(rows[0],has_owner=False)], [dict(rows[0],scenario_id="other")]):
+            with self.assertRaises(ValueError):
+                motion(invalid, "test")
 
 
 class CylinderIdentity(unittest.TestCase):

@@ -51,3 +51,13 @@
 ## 本地只读交接
 
 按 STATUS 安装 A 依赖。在 EEG 分支运行 `python Tools/EEGHand/export_r3_history.py ROOT TICKS OUT BATCH HANDS_SHA`。ROOT 指向获准的历史回放索引根，TICKS 提供 R09 和 R10 两份动作流，OUT 为已有的本地交接目录，BATCH 使用新的 B 批次名，HANDS_SHA 指向产生动作的三手提交。B1710-04 经 A 的 read 和 process 读取，36 试次、84 事件，12 条 CLOSE 的模型峰高超过 60 mm。固定手腕、辅助显示，仅模型事件，无真人腕轨迹。R10 删去首步的副本被拒绝，未发布残包。查看器仍使用配对的 B1710-03 / A1709-B03，117 项指标，5 项异常检查通过。
+
+## 2026-12-22 桌面增量 ee90b2d7
+
+Unity 2022.3.62f3c1 Windows Editor PlayMode。原始失败及本轮输入留在内部 repair1410，旧版 Windows 包未包含本次修改。以下均为脚本模拟，不能作为使用者自主运动结果。
+
+- 原 CylinderMatrix，NL06_MATRIX=30，NL06_EVIDENCE 指向独立空目录。使用原接近策略和到达条件，新增手动相对屈指映射。第一次非零输入定姿，后续增加量按三倍响应，上限额外 0.10，接近极限时渐收，零值复位。不读取直径、距离或物权来生成屈指量。线性对照可在试次外选择。禁止把两者合并为同一输入档。
+- 用 python Tools/Assessment06/series06.py <目录>/matrix.csv --matrix30 复核。左右手每档各 5/5 放稳，原 40 和 60 mm 各 0/10，80 mm 原 10/10。计划、启动、获取、保持、抬起、搬运、释放、放稳各 30。无滑移、掉落或 IK 拒绝。核心段单次 p95 最大 4.68 ms，未测整帧延时。求解前最深 0.885 mm，求解后 40/60 未检出，80 左交出 0.204 mm 持续一个物理步。距离缺测不计为零。
+- NL06_MATRIX=nine 单跑 CylinderOriginalNineInputs。原失败输入的前四指每次追加 0.005，固定九次，提前接触也不停止。40/60 两手 4/4 放稳。被动支撑生效后，60 左、右释放后分别 0.094、0.073 mm 一个物理步。持有未检出穿入。原失败和中间滑落记录保留在 meshB、nineD、guardE。
+- 掌内场景 NL_R3_SURVEY 指向空目录，MeshContinuitySurvey 选择以下五项。python Tools/Assessment06/inhand_steps.py <目录> --only SphereTranslation SphereTranslationOutward TrackingLossRecovery SlipDropRecovery WristDrivenNegativeControl。4347 步三角面间隙最小 0.056908 mm，未出现绑定和物权不一致。两方向持续有效记录各 6 条，首次有效记录起的最大相对位移分别 1.148、1.287 mm。保留旧 384.64 mm 大球、预设腕和重力补偿，不能外推至自由小球。
+- 实验切向限位让圆柱平移只有 0.308 mm，球旋转无计分，换指场景存在未建立支撑。实验补丁单独保留，未替换正式路径。旧三角形边界外推已修正，历史有疑问的面距离不能直接充当同算法基线。

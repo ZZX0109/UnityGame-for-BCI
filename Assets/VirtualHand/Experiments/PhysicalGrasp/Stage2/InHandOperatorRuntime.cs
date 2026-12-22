@@ -551,6 +551,18 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 out desired,out why)) { LastRefusal=why; return; }
             if((desired.position-binding.PalmRelativePositionM).sqrMagnitude<1e-10f &&
                 Quaternion.Angle(desired.rotation,binding.PalmRelativeRotationXyzw)<.05f) return;
+            // Check the requested change before submitting it. The Host still
+            // owns contact, binding and release. Neither hand is repositioned.
+            var worldGoal=new Pose(palm.position+palm.rotation*desired.position,palm.rotation*desired.rotation);
+            var opposite=lab.ManualSampler(side==SeatedHandSide.Left?SeatedHandSide.Right:SeatedHandSide.Left);
+            if(!opposite || !sampler.TryReadBakedSkin(out var ownerSkin,out _) ||
+               !opposite.TryReadBakedSkin(out var otherSkin,out _) ||
+               !ElenaSkinContactSampler.ClearsInHandMotion(activeGeometry,ownerSkin,worldGoal) ||
+               !ElenaSkinContactSampler.ClearsInHandMotion(activeGeometry,otherSkin,worldGoal))
+            {
+                LastRefusal="blocked_by_skin_or_missing_snapshot";
+                return;
+            }
             if(!executor.TryUpdateAuthorizedPalmRelativeTarget(id,identity,palm,desired,time,
                 out var rejected,out bool clamped))
             { LastRefusal=rejected.ToString(); return; }

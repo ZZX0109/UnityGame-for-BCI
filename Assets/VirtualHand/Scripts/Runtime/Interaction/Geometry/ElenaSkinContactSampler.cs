@@ -596,6 +596,44 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             return VesselSweepClear(vessel, _snapshotWorldVertices, nextToLocal);
         }
 
+        // Reverse the proposed prop motion into the two stationary skin snapshots.
+        // Only the thin solid pen and the die use this check. Do not average
+        // distances across digits: retreat on one side cannot pay for intrusion on another.
+        internal static bool ClearsInHandMotion(GraspGeometryTarget prop, IReadOnlyList<Vector3> skin,
+                                                 Pose goal)
+        {
+            if (!prop || skin == null || skin.Count == 0 || prop.wallM > 0f) return false;
+            var t = prop.transform;
+            float radius = prop.DimensionsM.magnitude * .5f;
+            var origin = t.position;
+            var initialRotation = t.rotation;
+            float travel = Vector3.Distance(origin, goal.position);
+            float arc = Quaternion.Angle(initialRotation, goal.rotation) * Mathf.Deg2Rad;
+            float length = travel + arc * (radius + travel);
+            if (!float.IsFinite(length) || length > .05f) return false;
+            var current = t.worldToLocalMatrix;
+            int count = Mathf.Max(1, Mathf.CeilToInt(length / .00025f));
+            float reach = radius + travel;
+            for (int i = 0; i < skin.Count; i++)
+            {
+                var point = skin[i];
+                var start = current.MultiplyPoint3x4(point);
+                if (start.sqrMagnitude > reach * reach) continue;
+                if (!prop.TryProjectLocal(start, out _, out _, out float gap)) return false;
+                if (gap > length) continue;
+                float floor = Mathf.Min(0f, gap);
+                for (int n = 1; n <= count; n++)
+                {
+                    float u = (float)n / count;
+                    var rotation = Quaternion.Slerp(initialRotation, goal.rotation, u);
+                    var local = Quaternion.Inverse(rotation) * (point - Vector3.Lerp(origin, goal.position, u));
+                    if (!prop.TryProjectLocal(local, out _, out _, out float next) ||
+                        !float.IsFinite(next) || next < floor - .000001f) return false;
+                }
+            }
+            return true;
+        }
+
         internal static bool VesselSweepClear(GraspGeometryTarget vessel, Vector3[] skin, Matrix4x4 nextToLocal)
         {
             // Allow for sub-step tracking error and the corners of the 32 wall panels.

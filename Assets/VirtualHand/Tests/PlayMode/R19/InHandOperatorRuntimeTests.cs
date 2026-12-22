@@ -57,6 +57,32 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             op.StopAction();
         }
 
+        [UnityTest] public IEnumerator InHandSweepRejectsCrossingEvenWhenBothEndsClear()
+        {
+            yield return LoadScene();
+            var op=FindRuntime();
+            Assert.True(op.StartAction(InHandOperatorRuntime.TrainingAction.PenRegrip));
+            var pen=op.pen.GetComponent<GraspGeometryTarget>();
+            var t=pen.transform;
+            Pose Shift(float metres)=>new Pose(t.position+t.right*metres,t.rotation);
+            var near=t.TransformPoint(Vector3.right*.005f);
+            Assert.False(ElenaSkinContactSampler.ClearsInHandMotion(pen,new[]{near},Shift(.01f)));
+            Assert.True(ElenaSkinContactSampler.ClearsInHandMotion(pen,new[]{near},Shift(-.001f)));
+            var inside=t.TransformPoint(Vector3.right*.0039f);
+            Assert.True(ElenaSkinContactSampler.ClearsInHandMotion(pen,new[]{inside},Shift(-.001f)));
+            Assert.False(ElenaSkinContactSampler.ClearsInHandMotion(pen,new[]{inside},Shift(.001f)));
+            op.StopAction();
+            Assert.True(op.StartAction(InHandOperatorRuntime.TrainingAction.DiceFlip));
+            var die=op.die.GetComponent<GraspGeometryTarget>();
+            t=die.transform;
+            var side=t.TransformPoint(new Vector3(.5f*die.boxSizeM.x+.0001f,0,.018f));
+            bool Clear(float degrees)=>ElenaSkinContactSampler.ClearsInHandMotion(die,new[]{side},
+                new Pose(t.position,t.rotation*Quaternion.AngleAxis(degrees,Vector3.up)));
+            Assert.False(Clear(3));
+            Assert.True(Clear(-3));
+            op.StopAction();
+        }
+
         [UnityTest] public IEnumerator PenBandsAndNoAirWalk()
         {
             yield return LoadScene();
