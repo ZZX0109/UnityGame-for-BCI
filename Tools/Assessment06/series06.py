@@ -39,6 +39,31 @@ def stage_counts(items):
     return counts
 
 
+def verify_baseline(item, rows):
+    """Bind each matrix slot to its actual event stream, including input mapping."""
+    diameter = int(item["diameter"])
+    slot = {40: 0, 60: 5, 80: 10}[diameter] + int(item["repeat"])
+    profile = None
+    cued = False
+    for row in rows:
+        if (row["slot"] != slot or row["hand"] != item["hand"] or
+                row["task"] != "Cylinder" or row["source"] != rows[0]["source"]):
+            raise ValueError("Cylinder slot or identity mismatch")
+        if row["lane"] != "Unassisted" or row["assistance"] != "None" or row["phase"] == "PracticeCurl":
+            raise ValueError("Assistance in baseline")
+        if row["phase"] == "ManualFlexionProfile":
+            if profile or cued or not row.get("detail"):
+                raise ValueError("Invalid input profile sequence")
+            profile = row["detail"]
+        if row["phase"] == "Cue":
+            cued = True
+            if f"diameterMm={diameter}" not in row["detail"].split(";"):
+                raise ValueError("Cylinder cue diameter mismatch")
+    if not cued and any(r["phase"] in ("Acquired", "Lift", "Placed") for r in rows):
+        raise ValueError("Missing cylinder cue")
+    return profile or "legacy-or-linear"
+
+
 def collect(matrix, matrix30=False):
     root=matrix.parent
     combined=[]
@@ -50,25 +75,28 @@ def collect(matrix, matrix30=False):
         if len(items)!=30 or keys!=expected:
             raise ValueError("Incomplete or duplicate CylinderMatrix input")
     sessions=set()
+    baseline_profile=None
     for item in items:
         if not item['folder']:
             combined.append(item); continue
         file=Path(item['folder'])/'events.ndjson'
         text=file.read_text(encoding='utf-8-sig').splitlines()
         report=review06.summarize(iter(text))
-        first=json.loads(text[0])
+        rows=list(map(json.loads,text))
+        first=rows[0]
         if first["session"] in sessions or first["task"]!="Cylinder" or first["hand"]!=item["hand"]:
             raise ValueError("Reused or mismatched cylinder session")
-        if matrix30 and (first["lane"]!="Unassisted" or first["assistance"]!="None" or
-                         any(json.loads(line)["phase"]=="PracticeCurl" for line in text)):
-            raise ValueError("Assistance in baseline")
+        if matrix30:
+            profile = verify_baseline(item, rows)
+            if baseline_profile is not None and profile != baseline_profile:
+                raise ValueError("Mixed manual input profiles")
+            item["inputProfile"] = baseline_profile = profile
         sessions.add(first["session"])
         with (root/(file.parent.name+'.json')).open('w') as f:json.dump(report,f,indent=2,allow_nan=False)
         if len(report['trials'])!=1: raise ValueError('Expected one trial')
         trial=report['trials'][0]
         if report['autonomousScore'] is not None or trial['result']!=item['result']:
             raise ValueError("Trial result mismatch")
-        rows=list(map(json.loads,text))
         item["quality"]=rows[-1]["quality"]
         for phase in ['Contact','Acquired','Hold','Lift','Move','Release','Placed']:
             item[phase]=next((r['elapsed'] for r in rows if r['phase']==phase),None)

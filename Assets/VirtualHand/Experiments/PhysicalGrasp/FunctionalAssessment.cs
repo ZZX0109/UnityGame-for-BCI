@@ -20,6 +20,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public Vector3 Home {get;private set;}
         public Vector3 Goal {get;private set;}
         public bool Open {get;private set;}
+        bool linearManualInput;
+        public bool LinearManualInput
+        {
+            get => linearManualInput;
+            set { if (!Running) linearManualInput = value; }
+        }
         PhysicalGraspLabDriver lab;
         BilateralTaskMenu menu;
         AssessmentJournal journal;
@@ -96,7 +102,17 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             // Executor applies its body profile at registration. Only the fixed test target is stationary.
             if(kind==FunctionTask.Touch) props[0].Body.isKinematic=true;
-            if(kind==FunctionTask.Cylinder) lab.ManualArms.DeskCylinder=lab.ManualTargets[0];
+            if(kind==FunctionTask.Cylinder)
+            {
+                lab.ManualArms.DeskCylinder=lab.ManualTargets[0];
+                for (int i = 0; i < 2; i++)
+                    lab.ManualSampler(Side(i)).GuardAssessmentCylinder(lab.executor);
+                if(mode==TestLane.Unassisted && !LinearManualInput)
+                {
+                    lab.ManualArms.RelativeGripSide=Side(side);
+                    Trial.Event(Now,"ManualFlexionProfile","relative3;cap=0.1;reset=open",601,"Simulation");
+                }
+            }
             if(kind!=FunctionTask.Touch)
                 foreach(var p in props) lab.SetGripHint(p.Id,kind==FunctionTask.Blocks?ManualGraspDesk.Block36Hint:407);
             ownDesk=true; readyStep=lab.ManualStep;
@@ -278,6 +294,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             int side=next==(int)FunctionTask.Pour?0:GUILayout.Toolbar(hand,new[]{"左手","右手"});
             int mode=GUILayout.Toolbar(lane,Lanes);
             if(next!=task||hand!=side||mode!=lane){StopAttempt();notice="";slot=retry=0;task=next;hand=side;lane=mode;Trial=null;}
+            if ((FunctionTask)task==FunctionTask.Cylinder && (TestLane)lane==TestLane.Unassisted)
+                LinearManualInput=GUILayout.Toggle(LinearManualInput,"原始线性屈指（对照）");
             previewMouse=GUILayout.Toggle(previewMouse,"鼠标模拟视线 · 不记录为眼动");
             if(task==0)
             {
@@ -300,6 +318,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 GUILayout.Label(!Trial.Cued?"准备 · 保持起始姿势":Trial.Lost?"失追 · 此次不计有效":
                     $"{Math.Max(0,Trial.Limit-(Now-Trial.CueTime)):F1} s   "+(Trial.Touched?"返回起点":"使用左侧面板移腕"));
                 if(kind==FunctionTask.Pour) GUILayout.Label(menu.Status);
+                if(kind==FunctionTask.Cylinder && Trial.Lane==TestLane.Unassisted && !LinearManualInput)
+                    GUILayout.Label("手动屈指 · 首次定姿，追加弯曲 3 倍响应（最多额外 0.10），伸直复位");
                 if(kind==FunctionTask.Cylinder && Trial.Cued && Trial.Lane==TestLane.Practice && !cylinderOwned){
                     if(props.Count==1 && lab.contactDriver.TryGetManualGraspProximity((FingerContactHand)hand,props[0].Id,out var pads)){
                         string Gap(int d){

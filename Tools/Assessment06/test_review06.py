@@ -2,6 +2,25 @@ import json
 import unittest
 
 from review06 import summarize
+from series06 import verify_baseline
+
+
+class CylinderIdentity(unittest.TestCase):
+    def test_same_trial_different_labels(self):
+        item = dict(diameter="60", repeat="1", hand="Left")
+        start = dict(slot=6, hand="Left", task="Cylinder", lane="Unassisted",
+                     assistance="None", source="Simulation", phase="Ready")
+        cue = dict(start, phase="Cue", detail="diameterMm=60;heightMm=100")
+        gain = dict(start, phase="ManualFlexionProfile", detail="relative3")
+        self.assertEqual(verify_baseline(item, [start, gain, cue]), "relative3")
+        self.assertEqual(verify_baseline(item, [start, cue]), "legacy-or-linear")
+        for change in [dict(slot=7), dict(detail="diameterMm=600"), dict(hand="Right"),
+                       dict(source="Device"), dict(phase="PracticeCurl"), dict(phase="Lift"),
+                       dict(assistance="Assisted")]:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                verify_baseline(item, [start, dict(cue, **change)])
+        with self.assertRaises(ValueError):
+            verify_baseline(item, [start, cue, gain])
 
 
 def records(events, lane="Unassisted"):

@@ -408,7 +408,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             for (int index = 0; index < Targets.Length; index++)
             {
                 _feedback[index] = ReadGrasp(index,contacts);
-                if(_looseProps && _hasHeld[index] && (!_feedback[index].Owner.HasValue ||
+                if((_looseProps || Samplers[0].GuardCylinderRelease) && _hasHeld[index] &&
+                   (!_feedback[index].Owner.HasValue ||
                    _feedback[index].State==ManualGraspState.Separating))
                     _passiveSupport=true;
             }

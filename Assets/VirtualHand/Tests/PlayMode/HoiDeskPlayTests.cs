@@ -90,7 +90,7 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.False(lab.executor.TryGetBinding(601,out _));
         }
 
-        internal static IEnumerator ApproachCup(PhysicalGraspLabDriver lab,HoiRecorder rec,float[] controls,SeatedHandSide side=SeatedHandSide.Left)
+        internal static IEnumerator ApproachCup(PhysicalGraspLabDriver lab,HoiRecorder rec,float[] controls,SeatedHandSide side=SeatedHandSide.Left,bool originalNine=false)
         {
             var wrist=lab.ManualWrist(side);
             var prop=lab.ManualTargets.Single(x=>x.objectId==601);
@@ -136,14 +136,16 @@ namespace Neuralife.VirtualHand.PlayTests
             }
             yield return new WaitForSeconds(.35f);
             Report();
-            for(int k=1;k<=9 && !lab.executor.TryGetBinding(601,out _);k++)
+            // Archived 40/60 mm failures had all four gaps above threshold throughout.
+            // Reissue all nine commands even if a repaired grip acquires earlier.
+            for(int k=1;k<=9 && (originalNine || !lab.executor.TryGetBinding(601,out _));k++)
             {
                 lab.contactDriver.TryGetManualGraspProximity((side==SeatedHandSide.Left?FingerContactHand.Left:FingerContactHand.Right),601,out var gap);
                 for(int i=0;i<16;i++)
                     if(i%4!=3)
                     {
                         float g=gap.DistanceM((FingerContactFinger)(i/4));
-                        if(g>.00065f) controls[i]+=.005f;
+                        if(originalNine || g>.00065f) controls[i]+=.005f;
                         else if(g<0) controls[i]-=.0025f;
                     }
                 lab.ManualArms.TrySetHandControls(side,controls);

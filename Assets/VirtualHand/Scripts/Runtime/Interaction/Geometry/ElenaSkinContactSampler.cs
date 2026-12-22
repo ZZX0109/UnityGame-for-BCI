@@ -247,11 +247,19 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             return true;
         }
 
-        PhysicalGraspExecutor _looseExecutor;
+        PhysicalGraspExecutor DeskLoadExecutor;
+        internal bool GuardCylinderRelease { get; private set; }
+
+        internal void GuardAssessmentCylinder(PhysicalGraspExecutor executor)
+        {
+            DeskLoadExecutor = executor;
+            GuardCylinderRelease = true;
+        }
 
         internal void ConfigureGraspDesk(GraspGeometryTarget[] targets, Bounds table, PhysicalGraspExecutor looseExecutor)
         {
-            _looseExecutor = looseExecutor;
+            GuardCylinderRelease = false;
+            DeskLoadExecutor = looseExecutor;
             _deskTargets = targets;
             _deskTable = table;
             _deskProps = new Dictionary<GraspGeometryTarget, DeskProp>(targets.Length);
@@ -321,9 +329,9 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             {
                 var prop = _deskProps[target];
                 RefreshDeskProp(target, prop);
-                if (!_looseExecutor) continue;
+                if (!DeskLoadExecutor) continue;
                 var delta = Matrix4x4.identity;
-                bool owned = _looseExecutor.TryGetBinding(target.objectId, out var binding) &&
+                bool owned = DeskLoadExecutor.TryGetBinding(target.objectId, out var binding) &&
                     binding.Valid && !binding.Separated && binding.OwnerHand == hand && palmReference;
                 if (owned)
                 {
@@ -416,14 +424,18 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             if(!TryReadBakedSkin(out var vertices,out _)) return float.NegativeInfinity;
             _fingerSweep.Prepare(vertices);
             float actual = Mathf.Min(other, _fingerSweep.FingerLimit(_deskTargets, _deskTable, rejectBelow));
-            if (!_looseExecutor || actual < rejectBelow) return actual;
+            if (!DeskLoadExecutor || actual < rejectBelow) return actual;
             // A lagging joint can leave a temporary opening. Keep its own
             // depth budget independent of the instantaneous skin clearance.
             foreach (var target in _deskTargets)
             {
                 var prop = _deskProps[target];
                 if (!prop.Owned) continue;
-                float gap = _fingerSweep.Prop(target, prop.AnchorDelta);
+                // Respect the same wall margin at the joint's rest pose. A transient
+                // opening on the trailing side is not room for further flexion.
+                float gap = target.FingerStopOffsetM > 0f
+                    ? MeasurePropClearance(target, vertices, prop.AnchorDelta) - target.FingerStopOffsetM
+                    : _fingerSweep.Prop(target, prop.AnchorDelta);
                 if (float.IsNegativeInfinity(rejectBelow))
                     prop.AnchorLimit = Mathf.Min(gap, -HandRigDriver.DesktopGraspPenetrationToleranceM);
                 else if (gap < prop.AnchorLimit)

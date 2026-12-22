@@ -384,6 +384,8 @@ namespace Neuralife.VirtualHand.UpperLimb
             _graspSkin = skin;
             skin[0].OppositeDeskHand = skin[1];
             skin[1].OppositeDeskHand = skin[0];
+            RelativeGripSide = null;
+            Array.Clear(_gripStart, 0, _gripStart.Length);
             DeskCylinder = default;
             _graspProps = props;
             _graspExecutor = executor;
@@ -1290,6 +1292,17 @@ namespace Neuralife.VirtualHand.UpperLimb
         /// Sets the existing 20 normalized hand channels without writing a hand
         /// transform. The next Host/Router tick remains their sole production writer.
         /// </summary>
+        // The operator establishes each joint's initial posture. Further voluntary
+        // flexion has a fixed input gain. Neither the prop nor contact is sampled.
+        internal SeatedHandSide? RelativeGripSide;
+        readonly float[] _gripStart = new float[20];
+
+        internal static float DeskFlexion(float x, float start)
+        {
+            float extra = Mathf.Clamp((x - start) * 2f, 0f, 0.1f);
+            return x + Mathf.Min(extra, 0.75f * (1f - x));
+        }
+
         public bool TrySetHandControls(SeatedHandSide side, float[] controls20)
         {
             if (side != SeatedHandSide.Left && side != SeatedHandSide.Right)
@@ -1305,6 +1318,9 @@ namespace Neuralife.VirtualHand.UpperLimb
             var copy = new float[20];
             for (int i = 0; i < copy.Length; i++)
                 copy[i] = controls20[i];
+            if (RelativeGripSide == side)
+                for (int i = 0; i < copy.Length; i++)
+                    if (copy[i] == 0f || _gripStart[i] == 0f) _gripStart[i] = copy[i];
             if (side == SeatedHandSide.Left) leftControls20 = copy;
             else rightControls20 = copy;
             RecoverInputIfNeeded(side);
@@ -1958,6 +1974,14 @@ namespace Neuralife.VirtualHand.UpperLimb
             string handGrantSourceId = sourceId.Trim();
             AuthorizedHandInputSource source = inputProvenance == UpperLimbInputProvenance.Replay
                 ? AuthorizedHandInputSource.Replay : AuthorizedHandInputSource.Manual;
+            // Desk flexion response is input-only. Keep the operator's raw channels
+            // for editing and replay, and submit the mapped angles to the normal guards.
+            if (RelativeGripSide == side && source == AuthorizedHandInputSource.Manual && !hasSourceInputFrame)
+            {
+                controls = (float[])controls.Clone();
+                for (int i = 0; i < controls.Length; i++)
+                    if (i % 4 != 3 && _gripStart[i] > 0f) controls[i] = DeskFlexion(controls[i], _gripStart[i]);
+            }
             var input = new AuthorizedHandInputFrame(
                 side, source, handGrantSourceId, epoch, revision, timestamp,
                 controls, true, inputPosition, inputRotation);

@@ -198,6 +198,28 @@ namespace Neuralife.VirtualHand.PlayTests
         public IEnumerator CylinderMatrix()=>Sweep(false);
 
         [UnityTest, Timeout(600000)]
+        public IEnumerator CylinderOriginalNineInputs()=>Sweep(false,originalNine:true);
+
+        [Test]
+        public void ManualFlexionRequiresAnInputChange()
+        {
+            foreach (float anchor in new[] { .02f, .25f, .6f, .98f })
+            {
+                Assert.AreEqual(anchor, BilateralUpperLimbController.DeskFlexion(anchor,anchor));
+                float last = -1f;
+                for (int i = 0; i <= 1000; i++)
+                {
+                    float x = i / 1000f;
+                    float y = BilateralUpperLimbController.DeskFlexion(x,anchor);
+                    Assert.That(y, Is.InRange(x, Math.Min(1f, x + .10f)));
+                    Assert.Greater(y,last);
+                    if (x <= anchor) Assert.AreEqual(x,y);
+                    last = y;
+                }
+            }
+        }
+
+        [UnityTest, Timeout(600000)]
         public IEnumerator CylinderPracticeProbe()=>Sweep(true);
 
         // Separate diagnostic input. No production grip preset, sensor,
@@ -253,6 +275,8 @@ namespace Neuralife.VirtualHand.PlayTests
             yield return Load();
             var lab=UnityEngine.Object.FindObjectOfType<PhysicalGraspLabDriver>();
             var a=lab.GetComponent<FunctionalAssessment>()??lab.gameObject.AddComponent<FunctionalAssessment>();
+            // Preserve the original empty-grip negative control in linear mode.
+            a.LinearManualInput=true;
             Assert.True(a.StartAttempt(FunctionTask.Cylinder,TestLane.Unassisted,0));
             yield return new WaitForSeconds(1.2f);
             lab.contactDriver.ManualIntent[0]=true;
@@ -266,16 +290,16 @@ namespace Neuralife.VirtualHand.PlayTests
             Debug.Log($"CYL06 empty grip {a.Trial.MissedCylinderGapM*1000:F3} mm {a.Folder}");
         }
 
-        static IEnumerator Sweep(bool practice,bool fixedInput=false)
+        static IEnumerator Sweep(bool practice,bool fixedInput=false,bool originalNine=false)
         {
-            int reps=practice||fixedInput?1:5;
-            string requested=fixedInput?"compare":practice?"probe":"30";
+            int reps=practice||fixedInput||originalNine?1:5;
+            string requested=originalNine?"nine":fixedInput?"compare":practice?"probe":"30";
             if(Environment.GetEnvironmentVariable("NL06_MATRIX")!=requested || string.IsNullOrEmpty(Root))
                 Assert.Ignore($"Set NL06_MATRIX={requested} and NL06_EVIDENCE to a new local results directory.");
             using var summary=new StreamWriter(new FileStream(Path.Combine(Root,"matrix.csv"),FileMode.CreateNew));
             summary.WriteLine("hand,diameter,repeat,folder,steps,p95CoreMs,observedLift,ikRejected,result,success,interrupted");
             int attempted=0;
-            foreach(int slotBase in new[]{10,5,0})
+            foreach(int slotBase in originalNine ? new[]{5,0} : new[]{10,5,0})
             for(int h=0;h<2;h++)
             for(int rep=0;rep<reps;rep++){
                 yield return Load();
@@ -295,7 +319,12 @@ namespace Neuralife.VirtualHand.PlayTests
                 yield return new WaitForSeconds(1.2f);
                 lab.contactDriver.ManualIntent[h]=true;
                 var controls=new float[20];
-                yield return HoiDeskPlayTests.ApproachCup(lab,lab.GetComponent<HoiRecorder>(),controls,side);
+                yield return HoiDeskPlayTests.ApproachCup(lab,lab.GetComponent<HoiRecorder>(),controls,side,originalNine);
+                if(!practice)
+                {
+                    Assert.False(a.TryPracticeCurl());
+                    Assert.False(a.TryPracticeCurl(false));
+                }
                 if(fixedInput){
                     // Open-loop replay of an additional thumb-through-ring
                     // flexion, based on the previous separate practice probe.
@@ -355,7 +384,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 Debug.Log($"S21 {key} {a.Trial.Result} {a.Folder}");
                 Assert.False(a.Trial.Success && (!lifted || a.Trial.Interrupted));
             }
-            Assert.AreEqual(6*reps,attempted,"Not all physical inputs could be started");
+            Assert.AreEqual((originalNine?4:6)*reps,attempted,"Not all physical inputs could be started");
         }
 
         static IEnumerator Carry(FunctionTask task,TestLane lane)

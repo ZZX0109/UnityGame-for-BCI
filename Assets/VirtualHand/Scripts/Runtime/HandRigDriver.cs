@@ -605,6 +605,9 @@ namespace Neuralife.VirtualHand
                 }
                 for (int channel = first; channel < first + 4; channel++)
                     _target[channel] = Mathf.Lerp(_current[channel], requested[channel], safe);
+                if (safe < 1f && GraspDeskSampler.GuardCylinderRelease &&
+                         requested[first] < _current[first] && requested[first+1] < _current[first+1])
+                    OpenAlongFreeJoints(first, requested, clearance);
             }
             bool moved = !_current.SequenceEqual(_target);
             Array.Copy(_target, _current, _current.Length);
@@ -617,6 +620,26 @@ namespace Neuralife.VirtualHand
                 _blockedFingerControls ??= new float[_current.Length];
                 Array.Copy(requested, _blockedFingerControls, _current.Length);
                 _blockedFingerGeometry = GraspDeskSampler.ReadDeskState();
+            }
+        }
+
+        // Straightening all joints together can initially push the pad into the
+        // rim. Permit only requested joint motion with a clear swept path.
+        void OpenAlongFreeJoints(int first, float[] requested, float clearance)
+        {
+            for (int k = first; k < first+4; k++)
+            {
+                float start = _target[k];
+                int count = Mathf.CeilToInt(Mathf.Abs(requested[k]-start) / .04f);
+                for (int i = 1; i <= count; i++)
+                {
+                    float previous = _target[k];
+                    _target[k] = Mathf.Lerp(start, requested[k], (float)i/count);
+                    ApplyPose(_target);
+                    if (GraspDeskSampler.FingerLimit(clearance) >= clearance) continue;
+                    _target[k] = previous;
+                    break;
+                }
             }
         }
 
