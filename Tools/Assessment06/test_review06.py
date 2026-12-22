@@ -14,6 +14,19 @@ class PalmMotion(unittest.TestCase):
                     actual_palm_relative_position_m=dict(x=x,y=0,z=0),
                     actual_palm_relative_rotation_xyzw=dict(x=0,y=0,z=0,w=(-1)**i))
 
+    def test_vertex_region_is_not_triangle_or_requested_contact(self):
+        from inhand_steps import vertex_regions
+        old = dict(step="1", faceGapMm="-2", vertexGapMm="0", requested="3")
+        self.assertEqual(vertex_regions([old])["nonDistalDeepestSteps"], "")
+        row = dict(old, nearestVertex="0", distalFinger="1")
+        rows = [row, dict(row, step="2", vertexGapMm="-1"),
+                dict(row, step="3", vertexGapMm="-3", distalFinger="-1"),
+                dict(row, step="4", vertexGapMm="-2", distalFinger="3")]
+        self.assertEqual(vertex_regions(rows), dict(firstVertexInside="2", worstVertex=0,
+                         worstRegion="nonDistal", nonDistalDeepestSteps=1, unrequestedDeepestSteps=1))
+        with self.assertRaises(ValueError):
+            vertex_regions([dict(row, distalFinger="5")])
+
     def test_snapshot_join_rejects_stale_contact_without_masking_executor_lag(self):
         record = dict(phase="hold", object_id=303, has_owner=True, binding_generation=2,
                       active_finger_mask=7, requested_finger_mask=7)

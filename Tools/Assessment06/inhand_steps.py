@@ -50,6 +50,36 @@ def check_snapshot(row, records, previous_index):
     return index
 
 
+def vertex_regions(rows):
+    """Classify the deepest vertex per step, independently of triangle depth."""
+    result = dict(firstVertexInside="", worstVertex="", worstRegion="",
+                  nonDistalDeepestSteps="", unrequestedDeepestSteps="")
+    if not ({"nearestVertex", "distalFinger"} & rows[0].keys()):
+        return result
+    other = passive = 0
+    worst = 0.
+    for row in rows:
+        vertex = int(row["nearestVertex"])
+        finger = int(row["distalFinger"])
+        gap = float(row["vertexGapMm"])
+        if vertex < 0 or not -1 <= finger <= 4 or not math.isfinite(gap):
+            raise ValueError("Invalid vertex attribution")
+        if gap >= 0:
+            continue
+        if not result["firstVertexInside"]:
+            result["firstVertexInside"] = row["step"]
+        if finger == -1:
+            other += 1
+        elif not (int(row["requested"]) & (1 << finger)):
+            passive += 1
+        if gap < worst:
+            worst = gap
+            result["worstVertex"] = vertex
+            result["worstRegion"] = ("nonDistal", "thumb", "index", "middle", "ring", "little")[finger + 1]
+    result.update(nonDistalDeepestSteps=other, unrequestedDeepestSteps=passive)
+    return result
+
+
 def summarize(path):
     with path.open(encoding="utf-8-sig", newline="") as f:
         rows = list(csv.DictReader(f))
@@ -106,7 +136,7 @@ def summarize(path):
         return round(float(row[key]), 5), int(row["step"])
     distance, at = peak("deltaMm")
     angle, turn = peak("angleDeg")
-    return dict(scenario=scenario, samples=len(rows), method=shape, **measured,
+    return dict(scenario=scenario, samples=len(rows), method=shape, **measured, **vertex_regions(rows),
                 inside=sum(v<0 for v in values), peakMm=round(max(0.,-min(values)),6),
                 deepestStep=rows[values.index(min(values))]["step"] if min(values)<0 else "",
                 jumpMm=distance, jumpStep=at, angleDeg=angle, turnStep=turn,

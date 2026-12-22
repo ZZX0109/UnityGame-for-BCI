@@ -949,7 +949,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             {
                 var file=System.IO.Path.Combine(output,scenario+".steps.csv");
                 using var writer=new System.IO.StreamWriter(new System.IO.FileStream(file,System.IO.FileMode.CreateNew));
-                writer.WriteLine("step,time,record,phase,object,vertexGapMm,faceGapMm,deltaMm,angleDeg,tableGapMm,owned,bound,generation,requested,active,supportLost,detachAboveTable,maskChange,continuous,terminal");
+                writer.WriteLine("step,time,record,phase,object,vertexGapMm,faceGapMm,deltaMm,angleDeg,tableGapMm,owned,bound,generation,requested,active,supportLost,detachAboveTable,maskChange,continuous,terminal,nearestVertex,distalFinger");
                 driver.exportRelativePath=System.IO.Path.Combine(output,scenario+".ndjson");
                 driver.SelectScenario((int)scenario);
                 driver.StartAutoDemo();
@@ -991,13 +991,19 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     var centre=target.transform.position;
                     var rotation=target.transform.rotation;
                     float min=float.PositiveInfinity;
+                    int nearest=-1;
+                    var labels=driver.contactDriver.handSamplers[0].DistalFingerByVertex;
+                    Assert.AreEqual(points.Count,labels.Count);
                     bool sphere=target.shape==GraspGeometryTarget.SurfaceShape.Sphere;
                     for(int i=0;i<points.Count;i++)
                     {
                         var point=world.MultiplyPoint3x4(points[i]);
                         points[i]=point-centre;
-                        if(sphere)min=Mathf.Min(min,points[i].sqrMagnitude);
-                        else if(target.TryProject(point,out var p))min=Mathf.Min(min,p.SignedDistanceM);
+                        float metric;
+                        if(sphere) metric=points[i].sqrMagnitude;
+                        else if(target.TryProject(point,out var p)) metric=p.SignedDistanceM;
+                        else continue;
+                        if(metric<min) { min=metric; nearest=i; }
                     }
                     Assert.True(float.IsFinite(min));
                     float vertex=sphere?Mathf.Sqrt(min)-target.sphereRadiusM:min;
@@ -1030,7 +1036,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     bool continuous=same && held && supported && generation==row.binding_generation && (mask&row.active_finger_mask)!=0;
                     float delta=same?Vector3.Distance(prior,centre)*1000:0;
                     float angle=same?Quaternion.Angle(turn,rotation):0;
-                    writer.WriteLine(FormattableString.Invariant($"{++n},{Time.fixedTimeAsDouble:R},{row.fixed_step_index},{row.phase},{row.object_id},{vertex*1000:F6},{face},{delta:F6},{angle:F6},{dy:F6},{row.has_owner},{bound},{row.binding_generation},{row.requested_finger_mask},{row.active_finger_mask},{lost},{same && wasBound && !bound && dy>0},{change},{continuous},{row.terminal}"));
+                    writer.WriteLine(FormattableString.Invariant($"{++n},{Time.fixedTimeAsDouble:R},{row.fixed_step_index},{row.phase},{row.object_id},{vertex*1000:F6},{face},{delta:F6},{angle:F6},{dy:F6},{row.has_owner},{bound},{row.binding_generation},{row.requested_finger_mask},{row.active_finger_mask},{lost},{same && wasBound && !bound && dy>0},{change},{continuous},{row.terminal},{nearest},{labels[nearest]}"));
                     wasBound=bound;held=supported;mask=row.active_finger_mask;generation=row.binding_generation;
                     id=row.object_id;prior=centre;turn=rotation;
                 }

@@ -78,6 +78,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             }
         }
         int[] _fingerByVertex;
+        internal IReadOnlyList<int> DistalFingerByVertex => _fingerByVertex;
         Transform[] _tipTransforms = new Transform[5];
         string[] _tipPaths = new string[5];
         Vector3[] _snapshotWorldVertices;

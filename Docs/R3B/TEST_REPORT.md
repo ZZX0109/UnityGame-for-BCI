@@ -74,3 +74,10 @@ Unity 2022.3.62f3c1 Windows Editor PlayMode。原始失败及本轮输入留在�
 原 mesh2 顶点穿入峰值 130.9541 mm。spinS 无穿入但只有 0.01156 rad。spinT 通过原断言，仍有 176 个持有采样接触集合不符，因此新增旋转与稳定期持续三指断言。沿原接触授权路径，使用三指骨端在指定轴法平面上的有符号最小二乘转角，按剩余关节输入分配法向与切向运动，受原限位和接触门槛约束。没有改变任务输入、物权、速度上限和评分阈值。
 
 Unity PlayMode 使用 NL_R3_SURVEY 指向新目录，过滤 MeshContinuitySurvey.*CylinderRotationY、CylinderRotation_TwoAxesAreFingerDrivenInsideWristBound、Translation_MultipleShapesAndDirectionsFollowElenaTipCentroid。用 python Tools/Assessment06/inhand_steps.py <目录> --only CylinderRotationY 复核。内部 repair1410/spinV.xml 三项通过，spinV/targeted.csv 共 1146 步，最小顶点间隙 0.174329 mm，31 条计分记录，峰值 0.026936 rad，持续区间 1.543°。失去支撑仅在第 1128 步主动释放。保留 spinT、spinU 中间证据。限原大圆柱、重力补偿回放及顶点采样，不能据此认定真实自由抓握或整张网格无穿入。
+
+## 圆柱双轴顶点归因
+
+基线 03fc82b4 加只读观测。NL_R3_SURVEY 指向新目录，PlayMode 过滤 MeshContinuitySurvey.*(CylinderRotationX|CylinderRotationY)，随后 python Tools/Assessment06/inhand_steps.py <目录> --only CylinderRotationX CylinderRotationY。repair1410/axisX2.xml 两项采集成功，axisX2/targeted.csv 共 2132 步。Tools/Assessment06 下 python -m unittest discover 共 12 项通过，见 region20.log。
+
+- X 轴 1055 步，首次穿入第 266 步顶点 10865，峰值第 294 步顶点 10402 深 117.775 mm。783 步最深顶点均为非指端标签，无法细分掌面或近节。持有期间 440 步接触集合不匹配，计分记录 0。与历史峰值不同，保留各次结果。axisX1/candidate.patch 中的实验性端面约束在相同输入下最小间隙 0.272 mm，未取得物权，未采用。
+- Y 轴 1077 步，最小手物顶点间隙 0.174329 mm，持续旋转 1.543°。按 steps.csv 的 tableGapMm 统计，438 步低于支撑参考面，最深 4.538 mm。ApplyStage2Environment 忽略支撑碰撞，当前回放不能证明桌面支撑有效。负间隙按无限平面测量，尚需核对有限桌面边界。顶点归因不代替三角面检测。
