@@ -27,28 +27,30 @@ def difference_jerk(t, pos):
     return float(np.trapezoid(power,np.r_[t[0],centers,t[-1]]))
 
 
-def polynomial_jerk(t, pos):
+def polynomial_jerk(t, pos, span_s=WINDOW_S):
     """Offline, local fifth-degree fit with a shifted window at each endpoint."""
-    if t[-1]-t[0] < WINDOW_S:
+    if not np.isfinite(span_s) or span_s <= 0:
+        raise ValueError("invalid_window")
+    if t[-1]-t[0] < span_s:
         return None
-    left = np.clip(t-WINDOW_S/2, t[0], t[-1]-WINDOW_S)
+    left = np.clip(t-span_s/2, t[0], t[-1]-span_s)
     lo = np.searchsorted(t, left-1e-10)
-    hi = np.searchsorted(t, left+WINDOW_S+1e-10)
+    hi = np.searchsorted(t, left+span_s+1e-10)
     if np.min(hi-lo) < 7:
         return None
     power = []
     for i,(a,b) in enumerate(zip(lo,hi)):
-        u = (t[a:b]-t[i])/WINDOW_S
+        u = (t[a:b]-t[i])/span_s
         X = np.vander(u, 6, increasing=True)
         coefs,_,rank,sv = np.linalg.lstsq(X, pos[a:b]-pos[i], rcond=None)
         if rank != 6 or sv[-1] < sv[0]*1e-7:
             return None
-        jerk = 6*coefs[3]/WINDOW_S**3
+        jerk = 6*coefs[3]/span_s**3
         power.append(jerk @ jerk)
     return float(np.trapezoid(power, t))
 
 
-def analyse(rows):
+def analyse(rows, *, span_s=WINDOW_S):
     """Input must already delimit one movement and one wrist. Reject fragmented data."""
     segments, excluded = tracks(rows)
     def missing(reason):
@@ -66,7 +68,7 @@ def analyse(rows):
     if d<MIN_DISPLACEMENT_M:
         return missing("small_net_displacement")
     scale=float(t[-1]**5/d**2)
-    smooth=polynomial_jerk(t,pos)
+    smooth=polynomial_jerk(t,pos,span_s)
     return dict(reason="" if smooth is not None else "insufficient_fit_support",
                 raw=difference_jerk(t,pos)*scale,polynomial=None if smooth is None else smooth*scale)
 
