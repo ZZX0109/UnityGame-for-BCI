@@ -214,6 +214,8 @@ namespace Neuralife.G2.Play
                 var tip=lab.Bare.GetComponentsInChildren<Transform>(true).First(v=>v.name.StartsWith("index_03.R_end"));
                 var open=tip.position;
                 float travel=0;bool captured=false;
+                bool closing=false,raised=false,priorGrip=false;
+                int cycles=0;
                 using var sink=File.CreateText(Path.Combine(output,run+".ndjson"));
                 for(int i=0;i<=lab.LastFrame+1;i++){
                     if(i!=0)lab.Advance();
@@ -223,6 +225,27 @@ namespace Neuralife.G2.Play
                     Assert.AreEqual("history",row.source);
                     Assert.AreEqual(sim?"preset":"estimated",row.nature);
                     if(lab.Trial.Stopped)break;
+                    if(!sim){
+                        var el=row.EL;
+                        Assert.True(el.geometry_valid && !el.dropped,run+" frame "+i);
+                        if(hist.StartMs>=0){
+                            closing=true;
+                            if(!priorGrip){
+                                Assert.Less(Mathf.Abs(el.wrist_m.z),.0001f,run+" premature wrist motion");
+                                Assert.Zero(el.object_m.z);
+                            }
+                        }
+                        priorGrip=el.grip;
+                        if(el.lifted){
+                            Assert.True(closing && el.grip && el.support_frames>=3 && el.palm_support && el.side_wrap && el.height_mm>60);
+                            raised=true;
+                        }
+                        if(closing && hist.StartMs<0){
+                            Assert.True(raised && el.released && !el.grip,run+" incomplete CLOSE before "+i);
+                            cycles++;
+                            closing=raised=false;
+                        }
+                    }
                     if(i==0)Assert.AreEqual("REST",row.intent);
                     if(sim && i==43)Assert.Greater(Vector3.Distance(tip.position,open),.02f);
                     if(sim && i==49){
@@ -243,6 +266,10 @@ namespace Neuralife.G2.Play
                         File.WriteAllBytes(Path.Combine(output,run+".png"),tx.EncodeToPNG());
                         RenderTexture.active=rt;UnityEngine.Object.Destroy(tx);
                     }
+                }
+                if(!sim){
+                    Assert.False(closing);
+                    Assert.Greater(cycles,0);
                 }
                 Assert.True(lab.Trial.Stopped);
                 Assert.AreEqual("file_stop",hist.Termination);
@@ -274,7 +301,7 @@ namespace Neuralife.G2.Play
             }
             return n;
         }
-        static void Surface(StreamWriter output,SkinnedMeshRenderer skin,Transform body,int frame,bool corrected)
+        static bool Surface(StreamWriter output,SkinnedMeshRenderer skin,Transform body,int frame,bool corrected)
         {
             var mesh=new Mesh();
             skin.BakeMesh(mesh,true);
@@ -306,6 +333,7 @@ namespace Neuralife.G2.Play
             }
             output.WriteLine(FormattableString.Invariant($"{frame},{skin.name},{corrected},{inside},{vertices.Length},{hit},{ids.Length/3},{max*1000}"));
             UnityEngine.Object.Destroy(mesh);
+            return inside==0 && hit==0;
         }
 
         [UnityTest] public IEnumerator VisualOnlyDoesNotChangeGrip()
@@ -317,6 +345,9 @@ namespace Neuralife.G2.Play
             Directory.CreateDirectory(output);
             using var log=File.CreateText(Path.Combine(output,"surface.csv"));
             log.WriteLine("frame,skin,corrected,inside,vertices,hit,triangles,max_mm");
+            int measured=0,intersections=0;
+            bool dense=Environment.GetEnvironmentVariable("NL_HS_MESH_ALL")=="1";
+            int[] checkpoints={0,56,80,107,128,160,220,240,241,250,299};
             var baseline=new string[300];
             lab.WrapMode=3;
             for(int pass=0;pass<2;pass++){
@@ -327,18 +358,25 @@ namespace Neuralife.G2.Play
                     string key=JsonUtility.ToJson(r.EL)+JsonUtility.ToJson(r.G)+JsonUtility.ToJson(r.RH);
                     if(pass==0){baseline[i]=key;continue;}
                     Assert.AreEqual(baseline[i],key,"Visual toggle changed contact at "+i);
-                    if(!new[]{0,56,80,107,128,160,220,240,241,250,299}.Contains(i))continue;
+                    if(!dense && !checkpoints.Contains(i))continue;
                     var objects=GameObject.FindObjectsOfType<MeshRenderer>().Where(v=>v.name=="Independent simulated cylinder").ToArray();
                     foreach(bool corrected in new[]{false,true}){
                         lab.RenderViews(corrected);
                         Assert.GreaterOrEqual(objects.Length,2);
                         foreach(var skin in new[]{Neuralife.VirtualHand.RehabGlove.GloveVisualBinder.Body(lab.Bare),lab.Garment}){
                             var body=objects.OrderBy(v=>(v.transform.position-skin.bounds.center).sqrMagnitude).First().transform;
-                            Surface(log,skin,body,i,corrected);
+                            bool clear=Surface(log,skin,body,i,corrected);
+                            if(corrected){
+                                measured++;
+                                if(!clear)intersections++;
+                            }
                         }
                     }
                 }
             }
+            log.Flush();
+            Assert.AreEqual(2*(dense?300:checkpoints.Length),measured);
+            Assert.Zero(intersections,"See surface.csv for all intersecting frames");
         }
         [UnityTest] public IEnumerator WrapEvidence()
         {
@@ -354,12 +392,24 @@ namespace Neuralife.G2.Play
                 lab.WrapMode=mode;lab.InitialOffset=offset*.001f;lab.InitialYaw=yaw;
                 lab.Restart(SyncClip.Cylinder);
                 string tag=mode+"_"+offset+"_"+yaw;
+                var lifted=new bool[3];
+                var released=new bool[3];
                 using var sink=File.CreateText(Path.Combine(output,tag+".sync.ndjson"));
                 for(int i=0;i<HandSyncTrial.Frames;i++){
                     if(i>0)lab.Advance();
                     sink.WriteLine(lab.Row.ToLine());
                     if(mode>=2){
-                        foreach(var trace in new[]{lab.Row.EL,lab.Row.G,lab.Row.RH}){
+                        var traces=new[]{lab.Row.EL,lab.Row.G,lab.Row.RH};
+                        for(int j=0;j<traces.Length;j++){
+                            var trace=traces[j];
+                            Assert.True(trace.geometry_valid && !trace.dropped,tag+" model "+j+" frame "+i);
+                            if(trace.thumb_end_contact && (trace.opposed_mask&1)==0)
+                                Assert.False(trace.side_wrap || trace.grip);
+                            if(trace.lifted)lifted[j]=true;
+                            if(trace.released){
+                                Assert.True(lifted[j] && !released[j],tag);
+                                released[j]=true;
+                            }
                             Assert.True(trace.integrated_mm.All(float.IsFinite),tag);
                             if(trace.grip)Assert.True(trace.support_frames>=3 && trace.palm_support && trace.side_wrap,tag);
                             if(trace.lifted)Assert.True(trace.grip && trace.height_mm>60,tag);
@@ -394,6 +444,19 @@ namespace Neuralife.G2.Play
                             File.WriteAllBytes(Path.Combine(output,tag+"_"+i+"_"+j+".png"),tx.EncodeToPNG());
                             RenderTexture.active=prev;UnityEngine.Object.Destroy(tx);
                         }
+                    }
+                }
+                if(mode>=2){
+                    var traces=new[]{lab.Row.EL,lab.Row.G,lab.Row.RH};
+                    for(int j=0;j<traces.Length;j++){
+                        // The five-channel glove has no independent opposition.
+                        // No simulated assisted pre-shape may leak into mode 2.
+                        Assert.AreEqual(mode==3?"glove_preposition_only":"off",lab.Row.assist);
+                        if(j==1 && mode==2)continue;
+                        Assert.True(lifted[j] && released[j],tag+" model "+j);
+                        Assert.Greater(traces[j].object_m.y,.09f,tag);
+                        Assert.Less(traces[j].height_mm,1f,tag);
+                        Assert.False(traces[j].grip,tag);
                     }
                 }
                 if(mode==3&&yaw==0){

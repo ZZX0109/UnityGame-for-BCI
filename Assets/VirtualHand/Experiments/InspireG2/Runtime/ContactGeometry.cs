@@ -11,6 +11,7 @@ namespace Neuralife.G2
         public bool valid,touching;
         public Vector3 center,point,normal;
         public float radius,candidateGap,gap,compression,facing;
+        public float remainingTravel;
     }
 
     public static class ContactGeometry

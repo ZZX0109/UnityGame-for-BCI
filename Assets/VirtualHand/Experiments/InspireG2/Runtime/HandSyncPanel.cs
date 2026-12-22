@@ -44,7 +44,9 @@ namespace Neuralife.G2
                 if(desired!=null)Fill(new Rect(left,543-31*Fraction(i,desired[i]),width-4,2),Color.white);
             }
         }
-        static string State(LoadTrace v)=>v.dropped?"掉落":v.released?"已释放":v.lifted?"抬起":v.grip?"稳定持有":v.contact?"接触":"未接触";
+        static string State(LoadTrace v)=>v.dropped?"掉落":v.released?"已释放":v.lifted?"抬起":v.grip?"稳定持有":
+            !v.contact?"未接触":!v.palm_support?"缺掌托":(v.opposed_mask&1)==0?
+            (v.thumb_end_contact?"拇指抵端沿":"拇指未对侧"):!v.side_wrap?"侧向支撑不足":"确认支撑中";
         void Lane(int i,float x,string name,string sub,Color accent,float[] values,float[] goal,LoadTrace load)
         {
             Fill(new Rect(x,125,394,483),new Color(.077f,.139f,.197f));
@@ -90,6 +92,10 @@ namespace Neuralife.G2
                         RenderViews();
                         ok &= Row.source=="history" && Row.EL?.grip==true && SaveView(0,id);
                         Debug.Log("HS21 "+id+" "+Row.intent+" tick="+Trial.Index+" held="+Row.EL?.grip);
+                        while(!Trial.Stopped && Row.EL?.grip==true && !Row.EL.lifted && Trial.Index<LastFrame)Advance();
+                        RenderViews();
+                        ok &= Row.EL?.lifted==true && Row.EL.geometry_valid && SaveView(0,id+"-lift");
+                        Debug.Log("HS21 "+id+" lift tick="+Trial.Index+" height_mm="+Row.EL?.height_mm);
                         AbortHistory("test_stop");
                     }
                 }catch(Exception ex){Debug.LogException(ex);ok=false;}
@@ -206,7 +212,7 @@ namespace Neuralife.G2
                 Text(480,160,"Ofner 2017    /    S02    /    "+h.Run+"    ·    右手",24,Color.white);
                 Text(480,216,"公开历史运动想象预测    ·    仅驱动虚拟 Elena",19,blue);
                 Text(480,279,"SDK  #"+h.Sequence+"      "+h.SampleMs+" ms      "+h.Command,26,cyan);
-                Text(480,351,"100 ms 心跳，最长 2 秒辅助显示。腕部使用固定测试路径。",17,muted);
+                Text(480,351,"100 ms 心跳，最多 2 秒。抓稳后按固定路径抬腕（模拟）。",17,muted);
                 Text(480,397,"保持需要先合手。松开或拒判会撤销合手请求。",17,muted);
                 Text(480,443,"显示时钟与源采样时间分开。此处不计实时延迟或人员成绩。",17,muted);
                 Text(480,512,h.Termination??"SDK 1.0.0   /   history   ·   estimated",18,gold);

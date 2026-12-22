@@ -103,10 +103,14 @@ namespace Neuralife.G2
 
         void Oppose(float tick)
         {
-                Elena[3]=.5f-.4f*Mathf.Clamp01((tick-31)/12);
-                Elena[0]=.78f*Mathf.Clamp01((tick-42)/22);
-                Elena[1]=.81f*Mathf.Clamp01((tick-58)/23);
-                Elena[2]=Mathf.Clamp01((tick-77)/26);
+            // The long cylinder approach can finish the full root excursion
+            // before flexion. The short history window retains its old range.
+            bool history=History!=null;
+            float fold=tick+(history?8:0);
+            Elena[3]=.5f-.4f*Mathf.Clamp01((tick-31)/12);
+            Elena[0]=history ? .78f*Mathf.Clamp01((tick-42)/22) : Mathf.Clamp01((tick-40)/26);
+            Elena[1]=.81f*Mathf.Clamp01((fold-58)/23);
+            Elena[2]=Mathf.Clamp01((fold-77)/26);
         }
 
         public bool Step(float[] manual=null)
@@ -135,8 +139,12 @@ namespace Neuralife.G2
                 int age=History.StartMs<0?-1:Index-History.StartMs/25;
                 level=Mathf.Clamp01((age+1)/32f);
                 Config.request=age>=0?"Wrap":"Release";
-                Config.handGoal=age>=69?Vector3.forward*.08f:Vector3.zero;
+                // The fixed lift starts only after the solver has reported
+                // support on the preceding tick. The trial never grants grip.
+                Config.handGoal=age>=0?Vector3.forward*.08f:Vector3.zero;
                 Elena=Pose(open,fist,Enumerable.Repeat(level,5).ToArray());
+                // Overlap MCP/IP closure by 200 ms with the end of CMC
+                // opposition. Keep both the per-joint slew and 2 s deadline.
                 if(age>=0)Oppose(32+age);
                 if(Command!="STOP")return true;
             }
@@ -203,7 +211,11 @@ namespace Neuralife.G2
                 if(Worn!=null&&WrapMode>=3) {
                     // Assistance is an explicitly separate virtual pre-shape.
                     float u=frame.Bend[0];
-                    Worn[3]=.1f; Worn[0]=.82f; Worn[1]=.56f+.44f*u; Worn[2]=.44f+.56f*u;
+                    // Pre-opposition creates clearance for the thicker cover.
+                    // Fold the distal link only once the bend signal has risen.
+                    Worn[3]=.05f; Worn[0]=1f;
+                    Worn[1]=.44f+.56f*u;
+                    Worn[2]=Mathf.Clamp01((u-.44f)/.25f);
                     for(int d=1;d<5;d++)for(int j=0;j<3;j++)
                         Worn[4*d+j]=.54f+.46f*Worn[4*d+j];
                 }

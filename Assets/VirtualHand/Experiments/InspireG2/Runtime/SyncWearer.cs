@@ -15,13 +15,13 @@ namespace Neuralife.G2
         public float[] planned_mm,solved_mm,integrated_mm;
         public Vector3 wrist_m, object_m,velocity_mps,relative_velocity_mps;
         public int opposed_mask, support_frames, compression_mask;
-        public bool side_wrap;
+        public bool side_wrap,thumb_end_contact;
         public string physical_state;
         [NonSerialized] public float? slip_mm;
-        public float height_mm,min_proxy_gap_mm;
+        public float height_mm,min_proxy_gap_mm,integrated_palm_compression_mm;
         public bool palm_support,geometry_valid;
         public bool contact,grip,lifted,released,dropped;
-        public static LoadTrace Read(MotionFrame m,float[] gaps,ContactSample[] patch,Setup s)
+        public static LoadTrace Read(MotionFrame m,float[] gaps,ContactSample[] patch,Setup s,ContactSample integratedPalm=null)
         {
             float min=patch.Min(c=>c.gap);
             var axis=ContactGeometry.Axis(s);
@@ -31,6 +31,7 @@ namespace Neuralife.G2
                 solved_mm=patch.Select(c=>1000*c.gap).ToArray(),
                 integrated_mm=patch.Select(c=>1000*ContactGeometry.Distance(c.center,s,ContactGeometry.Center(s)+m.Relative,c.radius,out _,out _)).ToArray(),
                 wrist_m=m.hand,object_m=m.position,physical_state=m.state,support_frames=m.supportFrames,
+                thumb_end_contact=patch.Any(c=>c.finger==0 && c.valid && c.touching && Mathf.Abs(Vector3.Dot(c.normal,axis))>=.2f),
                 side_wrap=Bench.SideWrap(patch,axis),gap_mm=gaps,contact=patch.Any(c=>c.finger<5&&c.touching),
                 palm_support=patch.Any(c=>c.part=="palm"&&c.touching),min_proxy_gap_mm=1000*min,
                 geometry_valid=patch.All(c=>c.valid) && min>=-ContactGeometry.Touch,grip=m.grip,
@@ -42,14 +43,19 @@ namespace Neuralife.G2
                 foreach(var c in patch)
                     if(c.finger<5&&c.valid&&c.touching&&(c.part!="pad"||c.facing>.2f)&&Mathf.Abs(Vector3.Dot(c.normal,axis))<.2f&&Vector3.Dot(palm.normal,c.normal)<-.4f)
                         sample.opposed_mask|=1<<c.finger;
+            if(integratedPalm!=null){
+                sample.integrated_mm[patch.Length-1]=integratedPalm.gap*1000;
+                sample.integrated_palm_compression_mm=integratedPalm.compression*1000;
+            }
             sample.geometry_valid &= sample.integrated_mm.All(v=>float.IsFinite(v)&&v>=-ContactGeometry.Touch*1000);
             return sample;
         }
     }
 
-    // Bone marker proxies, not skin pressure. Coordinates are rigid and metric.
+    // Bone proxies and neutral palmar surface samples, not measured pressure. Coordinates are rigid and metric.
     internal sealed class SyncWearer
     {
+        internal const float TissueTravelM=.006f;
         public readonly HandRigDriver driver;
         public readonly GloveVisualBinder garment;
         public readonly Transform root;
@@ -64,12 +70,16 @@ namespace Neuralife.G2
             (body??=new SurfaceCompliance(GloveVisualBinder.Body(driver))).Resolve(load);
             if(garment)(cover??=new SurfaceCompliance(garment.GetComponent<SkinnedMeshRenderer>())).Resolve(load);
         }
-        public void Dispose(){body?.Dispose();cover?.Dispose();}
+        public void Dispose(){body?.Dispose();cover?.Dispose();UnityEngine.Object.Destroy(palmMesh);}
         Vector3 axisX,axisY,axisZ,origin;
         readonly float palmSign,padOffset;
         readonly float radius;
         readonly float[] applied=new float[20];
         readonly Transform wrist;
+        readonly SkinnedMeshRenderer palmSkin;
+        readonly Mesh palmMesh=new Mesh();
+        readonly System.Collections.Generic.List<Vector3> vertices=new System.Collections.Generic.List<Vector3>();
+        readonly System.Collections.Generic.List<int> metacarpals=new System.Collections.Generic.List<int>();
         bool transportStarted;
         Transport transport;
         readonly MeshRenderer surface;
@@ -123,7 +133,7 @@ namespace Neuralife.G2
             // Establish the pad centre from the open palm mesh once. No fitting
             // to the object position or to the outcome of a grasp.
             Vector3 reference=Register();
-            var skin=GloveVisualBinder.Body(driver);
+            var skin=palmSkin=GloveVisualBinder.Body(driver);
             var mesh=new Mesh();
             try
             {
@@ -139,7 +149,18 @@ namespace Neuralife.G2
                     best=error;
                 }
                 if(best>.0001f)throw new InvalidOperationException("Elena palm registration failed");
-                Debug.Log("HS03 palm offset "+padOffset);
+                // Select the palmar side of the metacarpal band in the
+                // neutral pose. Neither the load nor its yaw enters this fit.
+                mesh.GetVertices(vertices);
+                float span=Vector3.Distance(joints[1,0].position,joints[4,0].position);
+                for(int i=0;i<vertices.Count;i++)
+                {
+                    var v=skin.transform.TransformPoint(vertices[i])-reference;
+                    float along=Vector3.Dot(v,axisZ);
+                    if(Vector3.Dot(v,axisX)>0 && along>=-.022f && along<=.022f &&
+                        Mathf.Abs(Local(v+reference).y)<=span*.5f)metacarpals.Add(i);
+                }
+                if(metacarpals.Count==0)throw new InvalidOperationException("No palmar skin samples");
             }
             finally{UnityEngine.Object.Destroy(mesh);}
         }
@@ -189,6 +210,31 @@ namespace Neuralife.G2
                 min=Mathf.Min(min,gap);
             }
             return min;
+        }
+
+        // Resolve the unilateral compression of the soft tissue beside
+        // the central rigid pad. Only an actual intersecting surface can
+        // yield. Never move the hand, close a gap or move a free cylinder.
+        ContactSample SkinPatch(Setup s)
+        {
+            var matrix=palmSkin.transform.localToWorldMatrix;
+            float depth=float.PositiveInfinity;
+            Vector3 point=default,outward=default;
+            var center=transport.Center;
+            foreach(int i in metacarpals)
+            {
+                var p=Local(matrix.MultiplyPoint3x4(vertices[i]));
+                float d=ContactGeometry.Distance(p,s,center,0,out _,out var n);
+                if(d>=depth)continue;
+                depth=d;
+                point=p;
+                outward=n;
+            }
+            float compression=Mathf.Clamp(-depth,0,TissueTravelM);
+            var patch=ContactGeometry.Sample(point+outward*compression,Vector3.right,
+                6,"palm",0,s,center,depth,float.IsFinite(depth));
+            patch.remainingTravel=TissueTravelM-compression;
+            return patch;
         }
 
         public LoadTrace Apply(float[] pose,Setup s,float[] request=null)
@@ -248,9 +294,14 @@ namespace Neuralife.G2
                 }
                 if(!changed)break;
             }
-            var f=new Feedback{valid=true,contacts=new ContactSample[21]};
+            var f=new Feedback{valid=true,contacts=new ContactSample[22]};
             for(int d=0;d<5;d++)Sample(d,s,f.contacts,planned);
             f.contacts[20]=ContactGeometry.Sample(Local(Register()),Vector3.right,5,"palm",FK.Radius,s,transport.Center,0,true);
+            body?.Restore();
+            palmSkin.BakeMesh(palmMesh,true);
+            palmMesh.GetVertices(vertices);
+            Vector3 before=transport.Center;
+            f.contacts[21]=SkinPatch(s);
             f.wrapContact=Bench.SideWrap(f.contacts,ContactGeometry.Axis(s));
             var cmd=new float[13];var now=new float[13];
             for(int d=0;d<5;d++)
@@ -261,15 +312,20 @@ namespace Neuralife.G2
                 now[j]=applied[4*d];
             }
             var m=transport.Advance(s,f,true,(float)HandSyncTrial.Dt,cmd,now);
-            transportStarted|=m.grip;
+            // During set-down, keep the commanded destination while the
+            // fingers open. A new wrap still needs fresh stable support.
+            transportStarted=m.grip || (transportStarted && s.request=="Release" && s.handGoal!=Vector3.zero);
             var gaps=new float[5];
             for(int d=0;d<5;d++)gaps[d]=1000*ContactGeometry.Distance(Local(joints[d,3].position),s,transport.Center,radius,out _,out _);
             surface.enabled=true;
             load.localScale=new Vector3(s.diameter,s.thickness*.5f,s.diameter);
             load.rotation=Quaternion.FromToRotation(Vector3.up,World(ContactGeometry.Axis(s)));
+            // Re-evaluate the same undeformed skin at the integrated centre.
+            // Preserve the raw depth and test residual overlap beyond travel.
+            var palm=(transport.Center-before).sqrMagnitude>1e-16f?SkinPatch(s):f.contacts[21];
             root.position=home+World(m.hand);
             load.position=root.position+origin+World(transport.Center);
-            return LoadTrace.Read(m,gaps,f.contacts,s);
+            return LoadTrace.Read(m,gaps,f.contacts,s,palm);
         }
     }
 }

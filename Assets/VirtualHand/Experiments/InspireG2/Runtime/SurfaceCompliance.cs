@@ -10,7 +10,8 @@ namespace Neuralife.G2
         readonly Mesh source, work, sample = new Mesh();
         readonly Vector3[] baseline, points, relative, correction;
         readonly int[] triangles;
-        const float Budget=.006f, Clearance=.00003f;
+        const float Budget=SyncWearer.TissueTravelM;
+        const float Clearance=.00003f;
         readonly Transform[] bones;
         readonly BoneWeight[] weights;
         readonly Matrix4x4[] bind, matrices;
@@ -52,14 +53,17 @@ namespace Neuralife.G2
             for(int i=0;i<points.Length;i++)
             {
                 relative[i]=localToWorld.MultiplyPoint3x4(posed[i])-center;
-                // First reserve the minimum displacement needed at each
-                // vertex. Face separation must never consume that budget.
+                // Near the rim, project neighbouring vertices to the same
+                // side wall when reachable. Splitting them across the cap
+                // and wall can leave a chord through the solid.
                 var v=relative[i];
                 float h=Vector3.Dot(v,up);
                 Vector3 radial=v-h*up;
                 float end=halfHeight-Mathf.Abs(h),side=radius-radial.magnitude;
-                correction[i]=end<=0||side<=0?Vector3.zero:
-                    (end<side?up*Mathf.Sign(h):radial.normalized)*Mathf.Min(Budget,Mathf.Min(end,side)+Clearance);
+                if(end<=0||side<=0){correction[i]=Vector3.zero;continue;}
+                bool toCap=side+Clearance>Budget && end<side;
+                correction[i]=(toCap?up*Mathf.Sign(h):radial.normalized)*
+                    Mathf.Min(Budget,(toCap?end:side)+Clearance);
             }
             // Separate the entire face from the convex load, not only its
             // vertices. All points on one side of a tangent plane are safe.

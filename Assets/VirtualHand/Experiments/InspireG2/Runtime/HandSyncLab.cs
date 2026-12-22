@@ -16,7 +16,7 @@ namespace Neuralife.G2
         public int seq,t_ms,sdkSeq=-1,sdkMs=-1;
         public string sdkRun,termination,wristSource;
         public bool device_authorized;
-        public float[] elena_goal,elena,glove_goal,glove,rh5_goal,rh5,followers;
+        public float[] elena_goal,elena,glove_goal,glove,glove_pose_goal,glove_pose,rh5_goal,rh5,followers;
         public bool[] zone_valid;
         public string[] zone_state;
         public string followers_nature="estimated",glove_nature="estimated",rh5_nature="simulated";
@@ -155,7 +155,7 @@ namespace Neuralife.G2
                 Row.sdkRun=h.Run;Row.sdkSeq=h.Sequence;Row.sdkMs=h.SampleMs;
                 Row.source="history";Row.nature=h.Profile=="PRED"?"estimated":"preset";
                 Row.trial="SDK-"+h.Profile;Row.termination=h.Termination;
-                Row.assist="display_hold";Row.wristSource="fixed_test_lift_after_69_ticks";
+                Row.assist="display_hold";Row.wristSource="fixed_test_lift_after_stable_support";
                 if(active){
                     Row.EL=bare.Apply(t.Elena,t.Config);
                     Row.elena_goal=t.Elena;Row.elena=(float[])Bare.LastControls.Clone();
@@ -171,6 +171,10 @@ namespace Neuralife.G2
             wearer.garment.Show(GloveView.Worn,t.Glove?.Bend,t.Glove==null?0:31,-1,true,false);
             Row.elena_goal=t.Elena;
             Row.elena=(float[])bare.driver.LastControls.Clone();
+            if(t.Worn!=null && t.Config.wrap){
+                Row.glove_pose_goal=t.Worn;
+                Row.glove_pose=(float[])wearer.driver.LastControls.Clone();
+            }
             Row.glove_goal=t.Bend?.requested; Row.glove=t.Glove?.Bend;
             Row.rh5_goal=t.Target.q; Row.rh5=t.Actual.q;Row.followers=t.Followers;
             Row.zone_valid=t.Actual.zones.Select(z=>z!=null && z.valid).ToArray();

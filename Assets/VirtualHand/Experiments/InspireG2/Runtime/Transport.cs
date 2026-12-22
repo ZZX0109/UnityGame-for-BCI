@@ -121,7 +121,7 @@ namespace Neuralife.G2
             for(int i=1;i<5;i++)others+=(mask>>i)&1;
             return (mask&1)!=0&&others>=3&&(mask&224)!=0;
         }
-        void YieldAtSurface(Feedback f,Setup s)
+        void YieldAtSurface(Feedback f,Setup s,float response)
         {
             for(int pass=0;pass<32;pass++)
             {
@@ -130,6 +130,10 @@ namespace Neuralife.G2
                 {
                     if(pad==null||!pad.valid)continue;
                     float gap=ContactGeometry.Distance(pad.center,s,Center,pad.radius,out _,out var normal);
+                    // The deformable palm yields at the wrist servo rate.
+                    // Rigid contacts have zero travel. Reuse only the unspent
+                    // part of this tick's compression budget across substeps.
+                    gap+=pad.remainingTravel*response;
                     if(gap>=-1e-7f)continue;
                     hand-=gap*normal;
                     clear=false;
@@ -182,7 +186,9 @@ namespace Neuralife.G2
             // the hand, remove traction, keep integrating gravity and floor contact.
             var startHand=hand;
             var goal=rest+s.handGoal;
-            Vector3 want=Vector3.ClampMagnitude((goal-hand)*12,.16f);
+            const float servoRate=12f;
+            float response=1f-Exp(-servoRate*dt);
+            Vector3 want=Vector3.ClampMagnitude((goal-hand)*servoRate,.16f);
             handVelocity=online?Vector3.MoveTowards(handVelocity,want,2.2f*dt):Vector3.zero;
             if(online&&Vector3.Dot(want,handVelocity)>0&&(goal-hand).sqrMagnitude<handVelocity.sqrMagnitude*dt*dt)
                 handVelocity=(goal-hand)/dt;
@@ -229,7 +235,7 @@ namespace Neuralife.G2
                     // surface after release. The free load retains momentum,
                     // gravity and floor friction. Lost input freezes the wrist.
                     if(online && s.wrap && terminal=="Released" && s.request=="Release")
-                        YieldAtSurface(f,s);
+                        YieldAtSurface(f,s,response);
                     continue;
                 }
                 float delta=(position-hand-relative).magnitude;
