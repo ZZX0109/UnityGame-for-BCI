@@ -69,8 +69,8 @@ def _csv(path, rows):
 
 def _subject_bootstrap(per_subject, method, reference, group, key):
     return paired_bootstrap(
-        {s: per_subject[s][reference][group][key] for s in PEOPLE},
-        {s: per_subject[s][method][group][key] for s in PEOPLE})
+        {s: per_subject[reference][s][group][key] for s in PEOPLE},
+        {s: per_subject[method][s][group][key] for s in PEOPLE})
 
 
 def _preview_rows(method, trials, streams):
