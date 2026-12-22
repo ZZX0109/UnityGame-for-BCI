@@ -361,6 +361,31 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             GUILayout.EndArea();
         }
 
+        bool SurfaceCylinder => SelectedScenario == InHandManipulationScenario.CylinderTranslation;
+
+        GraspGeometryTarget _sweptProp;
+        float _originalFingerStop;
+        Vector3 _referencePadBones;
+        Vector3 TipBoneCentroid()
+        {
+            var sum = Vector3.zero;
+            foreach (var tip in _lastActiveTipBonePalm) sum += tip;
+            return sum / _lastActiveTipBonePalm.Length;
+        }
+
+        void RestoreFingerSweep()
+        {
+            if (!_sweptProp) return;
+            _sweptProp.FingerStopOffsetM = _originalFingerStop;
+            var hand = contactDriver.handSamplers[0];
+            if (hand && hand.handDriver && hand.handDriver.GraspDeskSampler == hand)
+            {
+                hand.handDriver.GraspDeskSampler = null;
+                hand.handDriver.SlidingSurface = null;
+            }
+            _sweptProp = null;
+        }
+
         void OnDisable()
         {
             if (_initialized && physicalLab && StandaloneReplay)
@@ -368,7 +393,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             autoRun = false;
             RestoreSlipLimit();
             RestoreStage2Environment();
-            if (_initialized && SurfaceSlide) contactDriver.UseReplaySurfaceContact = false;
+            RestoreFingerSweep();
+            if (_initialized) contactDriver.UseReplaySurfaceContact = false;
             if (_initialized && executor != null)
                 executor.ReleaseAll();
         }
@@ -436,7 +462,20 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (StandaloneReplay && _stages != null && _stages.Length != 0)
                 physicalLab.SetInHandFocus(Target(_stages[0].Shape));
             ApplyStage2Environment();
-            contactDriver.UseReplaySurfaceContact = SurfaceSlide;
+            contactDriver.UseReplaySurfaceContact = SurfaceSlide || SurfaceCylinder;
+            RestoreFingerSweep();
+            if (SurfaceCylinder)
+            {
+                var hand = contactDriver.handSamplers[0];
+                _sweptProp = Target(_stages[0].Shape);
+                _originalFingerStop = _sweptProp.FingerStopOffsetM;
+                _sweptProp.FingerStopOffsetM = Mathf.Max(_originalFingerStop,
+                    HandRigDriver.DesktopGraspPenetrationToleranceM + SlideGapM);
+                hand.ConfigureGraspDesk(new[] { _sweptProp },
+                    supportSurfaceCollider ? supportSurfaceCollider.bounds : default, null);
+                hand.handDriver.GraspDeskSampler = hand;
+                hand.handDriver.SlidingSurface = _sweptProp;
+            }
             palmRecorder.ClearAcceptedRuntimeObservations();
             _records.Clear();
             _extensionClearance = 0f;
@@ -999,9 +1038,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             GraspGeometryTarget target = Target(shape);
             ElenaSkinContactSampler sampler = contactDriver.handSamplers[0];
-            bool hasSkin = sampler.TrySampleAllSurfacesNearSignedDistance(target,
-                desiredSignedDistanceM,
-                out ElenaSkinContactSampler.SkinSample[] samples);
+            ElenaSkinContactSampler.SkinSample[] samples;
+            bool hasSkin = SurfaceCylinder
+                ? sampler.TrySampleAllClosestSurfaces(target, out samples)
+                : sampler.TrySampleAllSurfacesNearSignedDistance(target, desiredSignedDistanceM, out samples);
+            var before = _trackedWrist[0];
             Vector3 centroid = Vector3.zero;
             int count = 0;
             for (int finger = 0; finger < 5; finger++)
@@ -1034,6 +1075,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Vector3 error;
             if (stageProgress < AcquisitionClearanceFraction)
             {
+                if (SurfaceCylinder)
+                {
+                    var turn = Quaternion.FromToRotation(sampler.PalmReference.rotation * PadDirection, Vector3.down);
+                    _trackedWrist[0].rotation = Quaternion.RotateTowards(before.rotation,
+                        turn * before.rotation, MaxAcquisitionRotationDeg);
+                }
                 float extent = Mathf.Max(0.01f, target.DimensionsM.magnitude);
                 Vector3 probe = target.transform.position +
                                 Vector3.up * (extent + AcquisitionClearanceM);
@@ -1048,7 +1095,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 if (!hasSkin)
                     return;
                 if (!TrySolveAcquisitionTwist(target, samples, alignmentMask,
-                        desiredSignedDistanceM,
+                        SurfaceCylinder ? SlideGapM : desiredSignedDistanceM,
                         sampler.PalmReference.position,
                         out Vector3 translationM, out Vector3 rotationRad))
                     return;
@@ -1080,7 +1127,60 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Vector3 correction = Vector3.ClampMagnitude(
                 error * AcquisitionCorrectionGain + velocityFeedForward,
                 MaxAcquisitionCorrectionM);
+            if (stageProgress >= AcquisitionClearanceFraction &&
+                SurfaceCylinder)
+            {
+                // Keep the supporting patch on the finite top face when wrist
+                // rotation carries the pads sideways, away from the initial probe.
+                Vector3 lateral = Vector3.ProjectOnPlane(target.transform.position - centroid, Vector3.up);
+                correction = Vector3.ClampMagnitude(Vector3.up * correction.y +
+                    lateral * AcquisitionCorrectionGain, MaxAcquisitionCorrectionM);
+            }
             _trackedWrist[0].position += correction;
+            if (!SurfaceCylinder || stageProgress < AcquisitionClearanceFraction) return;
+            if (!sampler.TryReadBakedSkin(out var skin, out _))
+            {
+                _trackedWrist[0] = before;
+                _acquisitionSurfaceReadyFrames = 0;
+                return;
+            }
+            var pivot = sampler.PalmReference.position;
+            var turnDelta = _trackedWrist[0].rotation * Quaternion.Inverse(before.rotation);
+            // Evaluate the proposed rigid motion on the entire skin, including
+            // the palm and inactive digits. Keep the unconsumed input separate.
+            var motion = Matrix4x4.TRS(pivot + correction - turnDelta * pivot, turnDelta, Vector3.one);
+            float gap = ElenaSkinContactSampler.MeasurePropClearance(target, skin, motion);
+            if (float.IsPositiveInfinity(gap)) return; // outside the sampler's broad phase
+            if (!Finite(gap))
+            {
+                _trackedWrist[0] = before;
+                _acquisitionSurfaceReadyFrames = 0;
+                return;
+            }
+            if (gap < SlideGapM)
+            {
+                float height = 0f;
+                for (int pass = 0; pass < 6 && gap < SlideGapM; pass++)
+                {
+                    float step = SlideGapM - gap + 0.000002f;
+                    height += step;
+                    motion.m13 += step;
+                    gap = ElenaSkinContactSampler.MeasurePropClearance(target, skin, motion);
+                }
+                if (gap < 0 || !Finite(gap) || height > MaxAcquisitionCorrectionM)
+                {
+                    _trackedWrist[0] = before;
+                    _acquisitionSurfaceReadyFrames = 0;
+                    return;
+                }
+                _trackedWrist[0].position += Vector3.up * height;
+            }
+            // Integrate the original negative-depth command in free space only.
+            if (TrySolveAcquisitionTwist(target, samples, alignmentMask, desiredSignedDistanceM,
+                    pivot, out var free, out _))
+                _blockedWristTravel += Vector3.ClampMagnitude((free - _blockedWristTravel) *
+                    AcquisitionCorrectionGain, MaxAcquisitionCorrectionM) -
+                    (_trackedWrist[0].position - before.position);
         }
 
         static bool PalmClearOfSphere(GraspGeometryTarget target, Vector3 palm)
@@ -1117,7 +1217,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 ElenaSkinContactSampler.SkinSample sample = samples[finger];
                 analytic.Add(sample.Surface.SignedDistanceM);
                 if (!sample.Valid || !sample.Surface.GeometryValid ||
-                    (SurfaceSlide
+                    ((SurfaceSlide || SurfaceCylinder)
                         ? (sample.Surface.SignedDistanceM < 0f || sample.Surface.SignedDistanceM > SlideGapM + _extensionClearance + 0.00005f ||
                            !target.TryProject(sample.HandSurfaceWorldM + _blockedWristTravel, out var unbounded) ||
                            !unbounded.GeometryValid || unbounded.SignedDistanceM > AcquisitionEnterDistanceM)
@@ -1326,6 +1426,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 }
                 _referenceConstellation = current;
                 _referenceTipRadius = TipRadius();
+                if (SurfaceCylinder) _referencePadBones = TipBoneCentroid();
                 _referenceObjectPalm = actualObjectPalm;
                 _referenceValid = true;
                 Array.Copy(contactDriver.handSamplers[0].handDriver.LastControls,
@@ -1427,6 +1528,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 if (stage.Action == StageAction.Settle && SelectedScenario == InHandManipulationScenario.SphereRotation)
                     requested.rotation = binding.PalmRelativeRotationXyzw;
             }
+            else if (SurfaceCylinder)
+            {
+                // The closest skin vertex can change under rolling contact.
+                // Transport along the cap using the same material landmarks
+                // every frame, after the skin/collider checks on all pads.
+                var normal = Quaternion.Inverse(palmPose.rotation) * target.transform.up;
+                var tangent = Vector3.ProjectOnPlane(TipBoneCentroid() - _referencePadBones, normal);
+                requested.position = _referenceObjectPalm.position + tangent;
+            }
             else if (!includeRotation && stage.Shape == GraspGeometryTarget.SurfaceShape.Sphere)
             {
                 Vector3 radial = _referenceObjectPalm.position.normalized;
@@ -1519,7 +1629,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             _lastActiveTipBonePalm = tipBoneLocals.ToArray();
             ElenaSkinContactSampler.SkinSample[] samples;
-            bool sampled = SurfaceSlide
+            bool sampled = SurfaceSlide || SurfaceCylinder
                 ? sampler.TrySampleObjectClearance(target, identity.Epoch, identity.Revision,
                     out samples, out _, out _, out _)
                 : sampler.TrySampleAllSurfacesNearSignedDistance(target, identity.Epoch, identity.Revision,
@@ -1728,7 +1838,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             bool geometryEvaluated = _lastActiveSignedDistances.Length > 0;
             bool geometryValid = geometryEvaluated &&
                 _lastActiveMask == stage.FingerMask &&
-                (!SurfaceSlide || _lastActiveSignedDistances.All(d => d >= 0f)) &&
+                (!(SurfaceSlide || SurfaceCylinder) || _lastActiveSignedDistances.All(d => d >= 0f)) &&
                 _lastColliderValidationEvaluated &&
                 _lastColliderValidationValid &&
                 _lastActiveSignedDistances.Length ==

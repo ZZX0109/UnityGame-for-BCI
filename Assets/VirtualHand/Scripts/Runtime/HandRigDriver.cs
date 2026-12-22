@@ -526,6 +526,7 @@ namespace Neuralife.VirtualHand
         HandInputRouter _controlWriter;
         internal const float DesktopGraspPenetrationToleranceM = 0.00035f;
         internal ElenaSkinContactSampler GraspDeskSampler { get; set; }
+        internal GraspGeometryTarget SlidingSurface { get; set; }
         (int Pose, int Surfaces)? _blockedFingerGeometry;
         float[] _blockedFingerControls;
 
@@ -605,7 +606,9 @@ namespace Neuralife.VirtualHand
                 }
                 for (int channel = first; channel < first + 4; channel++)
                     _target[channel] = Mathf.Lerp(_current[channel], requested[channel], safe);
-                if (safe < 1f && GraspDeskSampler.GuardCylinderRelease &&
+                if (safe < 1f && SlidingSurface)
+                    SlideAtContact(first, requested, clearance);
+                else if (safe < 1f && GraspDeskSampler.GuardCylinderRelease &&
                          requested[first] < _current[first] && requested[first+1] < _current[first+1])
                     OpenAlongFreeJoints(first, requested, clearance);
             }
@@ -641,6 +644,61 @@ namespace Neuralife.VirtualHand
                     break;
                 }
             }
+        }
+
+        // Project the residual joint command onto the digit's contact tangent.
+        // The gradient comes from the actual skinned distal patch; the final
+        // candidate still passes the full hand, table and object sweep.
+        void SlideAtContact(int first, float[] requested, float clearance)
+        {
+            float Gap()
+            {
+                ApplyPose(_target);
+                if (!GraspDeskSampler.TryReadBakedSkin(out var points, out var labels))
+                    return float.NaN;
+                float gap = float.PositiveInfinity;
+                var m = SlidingSurface.transform.worldToLocalMatrix;
+                for (int i = 0; i < points.Count; i++)
+                    if (labels[i] == first/4 && SlidingSurface.TryProjectLocal(
+                            m.MultiplyPoint3x4(points[i]),out _,out _,out float distance))
+                        gap = Mathf.Min(gap, distance);
+                return gap;
+            }
+
+            float gap = Gap();
+            if (!float.IsFinite(gap) || gap > .001f) return;
+            Vector4 basePose = default, remaining = default, gradient = default;
+            for (int i = 0; i < 4; i++)
+            {
+                int k = first + i;
+                float x = basePose[i] = _target[k];
+                remaining[i] = requested[k] - x;
+                if (i == 3) continue;
+                float h = x < .999f ? .001f : -.001f;
+                _target[k] = x + h;
+                gradient[i] = (Gap() - gap) / h;
+                _target[k] = x;
+            }
+            // Penalize corrections at the distal hinge. The proximal hinge
+            // has the longer lever for accommodating pad pressure.
+            var correction = new Vector4(gradient.x, .5f * gradient.y, .25f * gradient.z, 0f);
+            float norm = Vector4.Dot(correction, gradient);
+            if (!float.IsFinite(norm) || norm < 1e-9f) return;
+            Vector4 step = remaining - correction * (Vector4.Dot(remaining,gradient)/norm);
+            step *= Mathf.Min(1f,.025f/Mathf.Max(step.magnitude,1e-6f));
+            float floor = SlidingSurface.FingerStopOffsetM - DesktopGraspPenetrationToleranceM;
+            float release = Mathf.Max(0f, floor + .00003f - gap);
+            for (int pass = 0; pass < 3; pass++)
+            {
+                Vector4 candidate = step + correction * (release/norm);
+                if (candidate.magnitude > .03f || Vector4.Dot(candidate,remaining) <= 0f) break;
+                for (int i = 0; i < 4; i++)
+                    _target[first+i] = Mathf.Clamp01(basePose[i]+candidate[i]);
+                ApplyPose(_target);
+                if (GraspDeskSampler.FingerLimit(clearance) >= clearance) return;
+                step *= .5f;
+            }
+            for (int i = 0; i < 4; i++) _target[first+i] = basePose[i];
         }
 
         bool TestGraspFinger(int first, float[] requested, float amount, float minimumClearance)
