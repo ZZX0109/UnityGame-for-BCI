@@ -915,6 +915,108 @@ namespace Neuralife.VirtualHand.PlayTests.R19
 
         // Independent of the two contact samples. Include edges and face interiors
         // on the deformed mesh, including the palm and the non-participating fingers.
+        static IEnumerable SurveyScenarios => Enum.GetValues(typeof(InHandManipulationScenario));
+
+        // Observer only. Keep the fixed-step clock separate from replay records.
+        // Report vertex SDF for every shape and triangle distance for the sphere.
+        [UnityTest]
+        public IEnumerator MeshContinuitySurvey([ValueSource(nameof(SurveyScenarios))] InHandManipulationScenario scenario)
+        {
+            string output=Environment.GetEnvironmentVariable("NL_R3_SURVEY");
+            if(string.IsNullOrWhiteSpace(output)) Assert.Ignore("Set NL_R3_SURVEY to a fresh directory.");
+            System.IO.Directory.CreateDirectory(output);
+            yield return LoadScene();
+            var driver=All<InHandManipulationLabDriver>().Single();
+            var mesh=new Mesh();
+            var points=new List<Vector3>();
+            try
+            {
+                var file=System.IO.Path.Combine(output,scenario+".steps.csv");
+                using var writer=new System.IO.StreamWriter(new System.IO.FileStream(file,System.IO.FileMode.CreateNew));
+                writer.WriteLine("step,time,record,phase,object,vertexGapMm,faceGapMm,deltaMm,angleDeg,tableGapMm,owned,bound,generation,requested,active,supportLost,detachAboveTable,maskChange,continuous,terminal");
+                driver.exportRelativePath=System.IO.Path.Combine(output,scenario+".ndjson");
+                driver.SelectScenario((int)scenario);
+                driver.StartAutoDemo();
+                GraspGeometryTarget target=null;
+                Vector3 prior=default;
+                Quaternion turn=default;
+                int id=-1,mask=0,n=0;
+                ulong generation=0;
+                bool held=false,wasBound=false;
+                int[] faces=null;
+                double last=-1;
+                int stale=0;
+                while(!driver.AutoComplete && n<2400)
+                {
+                    yield return new WaitForFixedUpdate();
+                    if(Time.fixedTimeAsDouble==last || driver.Records.Count==0)
+                    {
+                        if(++stale>2400)Assert.Fail("Fixed clock or replay stalled");
+                        if(stale%8==0)yield return null;
+                        continue;
+                    }
+                    if(last>=0)Assert.That(Time.fixedTimeAsDouble-last,Is.EqualTo(Time.fixedDeltaTime).Within(.00001));
+                    last=Time.fixedTimeAsDouble;
+                    stale=0;
+                    var row=driver.Records[driver.Records.Count-1];
+                    bool same=id==row.object_id;
+                    if(!same) target=driver.physicalLab.targets.Single(t=>t && t.objectId==row.object_id);
+                    var renderer=driver.contactDriver.handSamplers[0].skinRenderer;
+                    renderer.BakeMesh(mesh,true);
+                    mesh.GetVertices(points);
+                    if(faces==null)faces=mesh.triangles;
+                    var world=renderer.transform.localToWorldMatrix;
+                    var centre=target.transform.position;
+                    var rotation=target.transform.rotation;
+                    float min=float.PositiveInfinity;
+                    bool sphere=target.shape==GraspGeometryTarget.SurfaceShape.Sphere;
+                    for(int i=0;i<points.Count;i++)
+                    {
+                        var point=world.MultiplyPoint3x4(points[i]);
+                        points[i]=point-centre;
+                        if(sphere)min=Mathf.Min(min,points[i].sqrMagnitude);
+                        else if(target.TryProject(point,out var p))min=Mathf.Min(min,p.SignedDistanceM);
+                    }
+                    Assert.True(float.IsFinite(min));
+                    float vertex=sphere?Mathf.Sqrt(min)-target.sphereRadiusM:min;
+                    string face="";
+                    if(sphere)
+                    {
+                        for(int i=0;i<faces.Length;i+=3)
+                        {
+                            var a=points[faces[i]];var b=points[faces[i+1]];var c=points[faces[i+2]];
+                            float lower=Mathf.Min(a.sqrMagnitude,Mathf.Min(Vector3.Dot(a,b),Vector3.Dot(a,c)));
+                            if(lower>0 && lower*lower>=a.sqrMagnitude*min)continue;
+                            min=Mathf.Min(min,SlideAudit.Triangle(a,b,c));
+                        }
+                        face=((Mathf.Sqrt(min)-target.sphereRadiusM)*1000).ToString("F6",System.Globalization.CultureInfo.InvariantCulture);
+                    }
+                    float dy=float.NaN;
+                    if(driver.supportSurfaceCollider)
+                    {
+                        var up=Quaternion.Inverse(rotation)*Vector3.up;
+                        float extent=sphere?target.sphereRadiusM:
+                            target.shape==GraspGeometryTarget.SurfaceShape.Cylinder?
+                            Mathf.Abs(up.y)*target.cylinderHeightM*.5f+new Vector2(up.x,up.z).magnitude*target.cylinderRadiusM:
+                            .5f*Vector3.Dot(new Vector3(Mathf.Abs(up.x),Mathf.Abs(up.y),Mathf.Abs(up.z)),target.boxSizeM);
+                        dy=1000*(centre.y-extent-driver.supportSurfaceCollider.bounds.max.y);
+                    }
+                    bool bound=driver.executor.TryGetBinding(row.object_id,out var binding)&&binding.Valid;
+                    bool supported=bound && row.has_owner && row.constraint_active && row.active_finger_mask!=0;
+                    bool lost=same && held && !supported;
+                    bool change=same && mask!=0 && mask!=row.active_finger_mask;
+                    bool continuous=same && held && supported && generation==row.binding_generation && (mask&row.active_finger_mask)!=0;
+                    float delta=same?Vector3.Distance(prior,centre)*1000:0;
+                    float angle=same?Quaternion.Angle(turn,rotation):0;
+                    writer.WriteLine(FormattableString.Invariant($"{++n},{Time.fixedTimeAsDouble:R},{row.fixed_step_index},{row.phase},{row.object_id},{vertex*1000:F6},{face},{delta:F6},{angle:F6},{dy:F6},{row.has_owner},{bound},{row.binding_generation},{row.requested_finger_mask},{row.active_finger_mask},{lost},{same && wasBound && !bound && dy>0},{change},{continuous},{row.terminal}"));
+                    wasBound=bound;held=supported;mask=row.active_finger_mask;generation=row.binding_generation;
+                    id=row.object_id;prior=centre;turn=rotation;
+                }
+                Assert.True(driver.AutoComplete && n>0,scenario.ToString());
+            }
+            finally{UnityEngine.Object.Destroy(mesh);}
+        }
+
         sealed class SlideAudit : IDisposable
         {
             readonly Mesh mesh = new Mesh();
@@ -943,7 +1045,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 return (a - d * Mathf.Clamp01(Vector3.Dot(a, d) / Mathf.Max(1e-16f,d.sqrMagnitude))).sqrMagnitude;
             }
 
-            static float Triangle(Vector3 a, Vector3 b, Vector3 c)
+            public static float Triangle(Vector3 a, Vector3 b, Vector3 c)
             {
                 var n = Vector3.Cross(b-a, c-a);
                 float area = n.sqrMagnitude;
