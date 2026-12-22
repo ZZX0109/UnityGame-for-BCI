@@ -928,6 +928,13 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             Assert.That(driver.AutoComplete, Is.True,
                 scenario + " did not terminate within the deterministic step budget.");
             Assert.That(driver.Records, Is.Not.Empty);
+            var sphere = driver.physicalLab.targets.Single(t =>
+                t.shape == GraspGeometryTarget.SurfaceShape.Sphere);
+            foreach (var sample in driver.Records.Where(r =>
+                         r.manipulation_counted && r.object_id == sphere.objectId))
+                Assert.That(Vector3.Distance(sample.palm_world_position_m, sample.object_world_position_m),
+                    Is.GreaterThanOrEqualTo(sphere.sphereRadiusM),
+                    sample.phase + " counted a palm reference inside the sphere.");
         }
 
         static T[] All<T>() where T : Component =>

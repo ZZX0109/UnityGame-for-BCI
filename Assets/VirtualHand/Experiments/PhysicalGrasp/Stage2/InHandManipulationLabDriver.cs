@@ -332,8 +332,39 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             ExecuteNextStage();
         }
 
+        bool StandaloneReplay => gameObject.scene.name == "InHandManipulationLab";
+
+        void OnGUI()
+        {
+            if (!StandaloneReplay || !_initialized || _stages == null)
+                return;
+            TraceRecord last = _records.Count > 0 ? _records[_records.Count - 1] : null;
+            GUILayout.BeginArea(new Rect(12, 12, Mathf.Min(408, Screen.width - 24), 116), GUI.skin.box);
+            GUILayout.Label("In-hand replay  /  " + SelectedScenario + "  /  simulation");
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("<")) SelectScenario((int)SelectedScenario - 1);
+            if (GUILayout.Button(">")) SelectScenario((int)SelectedScenario + 1);
+            if (GUILayout.Button(_autoComplete ? "Replay" : autoRun ? "Pause" : "Run"))
+            {
+                if (_autoComplete) StartAutoDemo();
+                else autoRun = !autoRun;
+            }
+            if (GUILayout.Button("Step") && !_autoComplete) StepDemo();
+            if (GUILayout.Button("Reset")) { StopAutoDemo(); ResetLab(); }
+            GUILayout.EndHorizontal();
+            if (last != null)
+            {
+                GUILayout.Label(last.phase + "  /  " + (last.has_owner ? last.grasp_mode : "unowned"));
+                GUILayout.Label(last.target_refusal?.StartsWith("transfer_") == true ? last.target_refusal :
+                    _autoComplete ? "Complete" : "Left hand  /  gravity compensated");
+            }
+            GUILayout.EndArea();
+        }
+
         void OnDisable()
         {
+            if (_initialized && physicalLab && StandaloneReplay)
+                physicalLab.SetInHandFocus(null);
             autoRun = false;
             RestoreSlipLimit();
             RestoreStage2Environment();
@@ -401,6 +432,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Initialize();
             RestoreSlipLimit();
             physicalLab.ResetLab();
+            if (StandaloneReplay && _stages != null && _stages.Length != 0)
+                physicalLab.SetInHandFocus(Target(_stages[0].Shape));
             ApplyStage2Environment();
             palmRecorder.ClearAcceptedRuntimeObservations();
             _records.Clear();
@@ -457,6 +490,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             int contactEligibility = ContactEligibilityMask(stage);
             if (stage.Action == StageAction.Acquire &&
                 _acquisitionSurfaceReadyFrames < AcquisitionReadyFrames)
+                contactEligibility = 0;
+            // Never grant contact simply because the acquisition timer expired.
+            if (contactEligibility != 0 && !PalmClearOfSphere(target,
+                    contactDriver.handSamplers[0].PalmReference.position))
                 contactEligibility = 0;
             _lastContactEligibilityMask = contactEligibility;
             contactDriver.SetReplayContactEligibilityMask(
@@ -857,7 +894,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             {
                 if (!hasSkin)
                     return;
-                if (!TrySolveAcquisitionTwist(samples, alignmentMask,
+                if (!TrySolveAcquisitionTwist(target, samples, alignmentMask,
                         desiredSignedDistanceM,
                         sampler.PalmReference.position,
                         out Vector3 translationM, out Vector3 rotationRad))
@@ -893,16 +930,27 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _trackedWrist[0].position += correction;
         }
 
+        static bool PalmClearOfSphere(GraspGeometryTarget target, Vector3 palm)
+        {
+            if (target.shape != GraspGeometryTarget.SurfaceShape.Sphere)
+                return true;
+            return target.TryProject(palm, out var projection) &&
+                projection.GeometryValid && projection.SignedDistanceM >= 0f;
+        }
+
         void UpdateAcquisitionSurfaceReadiness(GraspGeometryTarget target,
             ElenaSkinContactSampler.SkinSample[] samples, bool hasSkin,
             int fingerMask)
         {
-            if (!hasSkin)
+            bool clear = PalmClearOfSphere(target,
+                contactDriver.handSamplers[0].PalmReference.position);
+            if (!hasSkin || !clear)
             {
                 _acquisitionSurfaceReadyFrames = 0;
                 _acquisitionSignedDistances = Array.Empty<float>();
                 _acquisitionColliderSignedDistances = Array.Empty<float>();
-                _acquisitionGateReason = "skin_snapshot_unavailable";
+                _acquisitionGateReason = clear ? "skin_snapshot_unavailable" :
+                    "palm_inside_sphere";
                 return;
             }
             var analytic = new List<float>();
@@ -959,7 +1007,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _acquisitionGateReason = count > 0 ? string.Empty : "empty_mask";
         }
 
-        static bool TrySolveAcquisitionTwist(
+        static bool TrySolveAcquisitionTwist(GraspGeometryTarget target,
             ElenaSkinContactSampler.SkinSample[] samples, int fingerMask,
             float desiredSignedDistanceM,
             Vector3 pivotWorld, out Vector3 translationM,
@@ -997,6 +1045,23 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             if (count == 0)
                 return false;
+
+            // Finger contacts alone leave the wrist orientation underdetermined.
+            // When the pivot approaches the sphere, include the outward normal
+            // in the same least-squares fit. Rotation has zero lever at the pivot.
+            const float palmClearanceM = 0.018f;
+            if (target.shape == GraspGeometryTarget.SurfaceShape.Sphere &&
+                target.TryProject(pivotWorld, out var palm) && palm.GeometryValid &&
+                palm.SignedDistanceM < palmClearanceM)
+            {
+                Vector3 n = palm.SurfaceNormalWorld.normalized;
+                for (int i = 0; i < 3; i++)
+                {
+                    rhs[i] += n[i] * (palmClearanceM - palm.SignedDistanceM);
+                    for (int j = 0; j < 3; j++)
+                        normal[i, j] += n[i] * n[j];
+                }
+            }
 
             // Translation and wrist rotation have different units. Damping the
             // rotational block more strongly keeps the solution conservative,
@@ -1072,6 +1137,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             PhysicalGraspBody body, GraspObservationIdentity identity,
             Pose palmPose, double timestampS, PhysicalGraspBindingSnapshot binding)
         {
+            if (!PalmClearOfSphere(target, palmPose.position))
+            {
+                _lastTargetAccepted = _lastTargetClamped = false;
+                _lastTargetRefusal = "palm_inside_sphere";
+                ClearActiveGeometry();
+                return;
+            }
             if (!TryBuildCurrentConstellation(stage, target, identity, palmPose,
                     out InHandConstellation current, out Vector3[] palmPoints,
                     out string reason))
@@ -1475,7 +1547,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                                    stage.Action == StageAction.ManipulateRotation;
             bool counted = countableAction && _lastTargetAccepted && hasBinding &&
                 hasOwner && owner == FingerContactHand.Left && wristWithin &&
-                controlDelta >= 0.05f && geometryValid;
+                controlDelta >= 0.05f && geometryValid &&
+                PalmClearOfSphere(target, palmPose.position);
             string exclusion = counted ? string.Empty : ExclusionReason(stage,
                 hasObservation, hasBinding, hasOwner, owner, wristWithin,
                 controlDelta, anchorRefusal);
@@ -1763,6 +1836,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         [ContextMenu("Export Stage 2 In-Hand NDJSON")]
         public void ExportConfiguredPath()
         {
+            if (!Application.isEditor)
+            {
+                string stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fffffff");
+                Export(Path.Combine(Application.persistentDataPath, "InHand",
+                    SelectedScenario + "-" + stamp + ".ndjson"));
+                return;
+            }
             string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
             Export(Path.GetFullPath(Path.Combine(root, exportRelativePath)));
         }
@@ -1886,8 +1966,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 case InHandManipulationScenario.SphereTranslation:
                     return PositiveStages(GraspGeometryTarget.SurfaceShape.Sphere,
                         "sphere", false,
-                        C(0.38f, 0.38f, 0.10f, 0.08f, 0.08f),
-                        C(0.68f, 0.68f, 0.10f, 0.08f, 0.08f), Mask(0, 1));
+                        SpherePinch(),
+                        C(0.74f, 0.74f, 0.10f, 0.08f, 0.08f), Mask(0, 1));
                 case InHandManipulationScenario.CylinderTranslation:
                     return PositiveStages(GraspGeometryTarget.SurfaceShape.Cylinder,
                         "cylinder", false,
@@ -1919,13 +1999,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 case InHandManipulationScenario.SphereTranslationOutward:
                     return PositiveStages(GraspGeometryTarget.SurfaceShape.Sphere,
                         "sphere-outward", false,
-                        C(0.68f, 0.68f, 0.10f, 0.08f, 0.08f),
+                        SpherePinch(),
                         C(0.62f, 0.62f, 0.10f, 0.08f, 0.08f), Mask(0, 1));
                 case InHandManipulationScenario.SphereRotation:
                     return PositiveStages(GraspGeometryTarget.SurfaceShape.Sphere,
                         "sphere-rotation", true,
-                        C(0.30f, 0.25f, 0.62f, 0.08f, 0.08f),
-                        C(0.30f, 0.25f, 0.69f, 0.08f, 0.08f), Mask(0, 1, 2));
+                        C(0.68f, 0.68f, 0.68f, 0.08f, 0.08f),
+                        C(0.68f, 0.68f, 0.75f, 0.08f, 0.08f), Mask(0, 1, 2));
                 case InHandManipulationScenario.BoxRotation:
                     return PositiveStages(GraspGeometryTarget.SurfaceShape.Box,
                         "box-rotation", true,
@@ -2054,8 +2134,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         static Stage[] RecoveryStages()
         {
             int mask = Mask(0, 1);
-            float[] start = C(0.38f, 0.38f, 0.08f, 0.08f, 0.08f);
-            float[] end = C(0.62f, 0.62f, 0.08f, 0.08f, 0.08f);
+            float[] start = SpherePinch();
+            float[] end = C(0.74f, 0.74f, 0.10f, 0.08f, 0.08f);
             return new[]
             {
                 S("initial_acquire", GraspGeometryTarget.SurfaceShape.Sphere,
@@ -2084,7 +2164,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         static Stage[] NegativeControlStages()
         {
             int mask = Mask(0, 1);
-            float[] curls = C(0.40f, 0.40f, 0.08f, 0.08f, 0.08f);
+            float[] curls = SpherePinch();
             Stage negative = S("wrist_motion_only",
                 GraspGeometryTarget.SurfaceShape.Sphere,
                 StageAction.WristNegativeControl, 14, mask, curls, curls);
@@ -2147,8 +2227,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         static Stage[] SlipDropRecoveryStages()
         {
             int mask = Mask(0, 1);
-            float[] start = C(0.38f, 0.38f, 0.08f, 0.08f, 0.08f);
-            float[] end = C(0.64f, 0.64f, 0.08f, 0.08f, 0.08f);
+            float[] start = SpherePinch();
+            float[] end = C(0.74f, 0.74f, 0.10f, 0.08f, 0.08f);
             return new[]
             {
                 S("slip_acquire", GraspGeometryTarget.SurfaceShape.Sphere,
@@ -2182,7 +2262,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         static Stage[] PresetNegativeStages()
         {
             int mask = Mask(0, 1);
-            float[] curls = C(0.40f, 0.40f, 0.08f, 0.08f, 0.08f);
+            float[] curls = SpherePinch();
             return new[]
             {
                 S("preset_acquire", GraspGeometryTarget.SurfaceShape.Sphere,
@@ -2353,6 +2433,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             target != null &&
             target.shape == GraspGeometryTarget.SurfaceShape.Cylinder &&
             MarkerEnabled(target);
+
+        // Start with a curled pad pair. At the legacy open approach the
+        // large replay sphere can enclose the palm despite two valid pads.
+        static float[] SpherePinch() => C(0.68f, 0.68f, 0.10f, 0.08f, 0.08f);
 
         static float[] C(float thumb, float index, float middle,
             float ring, float little) =>

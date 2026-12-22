@@ -1643,10 +1643,48 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _finePinchProfileActive = enabled;
         }
 
+        void HideSceneDiagnostics()
+        {
+            foreach (var goal in _goalById.Values)
+                SetRenderersVisible(goal.goalZone, false);
+            SetRendererVisible(dropCatcherRenderer, false);
+            SetRenderersVisible(statusText, false);
+            SetRenderersVisible(contactDriver.statusText, false);
+            foreach (var marker in contactDriver.contactPointMarkers)
+                SetRenderersVisible(marker, false);
+            foreach (var line in contactDriver.contactNormalLines)
+                SetRendererVisible(line, false);
+        }
+
+        GraspGeometryTarget _replayFocus;
+
+        internal void SetInHandFocus(GraspGeometryTarget target)
+        {
+            _replayFocus = target;
+            _presentationDirty = _framingDirty = true;
+        }
+
         void RefreshPresentation()
         {
             if (!_initialized)
                 return;
+            if (externalExperimentControl && _replayFocus &&
+                gameObject.scene == SceneManager.GetActiveScene())
+            {
+                float ratio = experimentCamera ? Mathf.Max(0.5f, experimentCamera.aspect) : 1f;
+                if (!_presentationDirty && !_framingDirty && Mathf.Approximately(_framedAspect, ratio))
+                    return;
+                _presentationDirty = _framingDirty = false;
+                _framedAspect = ratio;
+                var hands = contactDriver.inputRouter.controllerPair;
+                SetRenderersVisible(hands.leftWrist, true);
+                SetRenderersVisible(hands.rightWrist, false);
+                foreach (var item in targets)
+                    SetRenderersVisible(item, item == _replayFocus);
+                HideSceneDiagnostics();
+                FrameWorkArea(_replayFocus.sceneCollider.bounds, new Bounds(), ratio);
+                return;
+            }
             if (!UsesStandalonePresentation)
             {
                 if (_authoredRendering.Count != 0 || _framedCamera)
@@ -1666,15 +1704,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 var manualPair = contactDriver.inputRouter.controllerPair;
                 SetRenderersVisible(manualPair.leftWrist, false);
                 SetRenderersVisible(manualPair.rightWrist, false);
-                foreach (var goal in _goalById.Values)
-                    SetRenderersVisible(goal.goalZone, false);
-                SetRendererVisible(dropCatcherRenderer, false);
-                SetRenderersVisible(statusText, false);
-                SetRenderersVisible(contactDriver.statusText, false);
-                foreach (var marker in contactDriver.contactPointMarkers)
-                    SetRenderersVisible(marker, false);
-                foreach (var line in contactDriver.contactNormalLines)
-                    SetRendererVisible(line, false);
+                HideSceneDiagnostics();
                 if (refit)
                     FrameWorkArea(_manualDesk.WorkArea, new Bounds(Vector3.zero, Vector3.zero), aspect);
                 return;

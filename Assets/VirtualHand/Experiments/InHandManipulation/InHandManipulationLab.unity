@@ -4365,6 +4365,8 @@ MonoBehaviour:
     goalZone: {fileID: 852993657}
   autoRun: 0
   externalExperimentControl: 1
+  experimentCamera: {fileID: 519507747}
+  dropCatcherRenderer: {fileID: 1517878972}
   autoStepIntervalS: 0.12
   replaySourceStepS: 0.016666668
   resetSettleDelayS: 0.05

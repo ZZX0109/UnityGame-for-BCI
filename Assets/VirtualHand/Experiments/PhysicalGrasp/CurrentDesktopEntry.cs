@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -60,6 +61,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     eeg.StopPlayback();
                     ok &= !lab.EegOwnsRightFingers;
                 }
+            }
+            if (active.name == "InHandManipulationLab")
+            {
+                var replay = FindObjectOfType<InHandManipulationLabDriver>();
+                float timeout = Time.realtimeSinceStartup + 42f;
+                while (replay && !replay.AutoComplete && Time.realtimeSinceStartup < timeout &&
+                       !replay.Records.Any(row => row.manipulation_counted))
+                    yield return new WaitForFixedUpdate();
+                ok &= replay && replay.Records.Any(row => row.manipulation_counted);
+                if (replay) replay.StopAutoDemo();
             }
             var folder=Environment.GetEnvironmentVariable("NL_SMOKE_CAMERA");
             if(ok && !string.IsNullOrEmpty(folder))
