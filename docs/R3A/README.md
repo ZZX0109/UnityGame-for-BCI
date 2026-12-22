@@ -1,6 +1,6 @@
 # Neuralife R3 A | 试次回看和单机复现
 
-先打开 `A/results/demo02/index.html`，选 `cup-ok`，观察 780 ms 合手候选在 800 ms 收到同杯的新注视后确认，切到 `cup-switch` 比较 800 ms 换杯时的撤销。
+先看 [阶段状态](STATUS.md)，按 [独立复现](REPRODUCE.md) 生成 `offline/index.html`。本机原始联调记录也可打开 `A/results/demo02/index.html`。选 `cup-ok`，观察 780 ms 合手候选在 800 ms 收到同杯的新注视后确认，切到 `cup-switch` 比较 800 ms 换杯时的撤销。
 
 | 入口 | 能复核的内容 | 数据性质 |
 |---|---|---|
