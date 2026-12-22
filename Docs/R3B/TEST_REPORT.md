@@ -61,3 +61,10 @@ Unity 2022.3.62f3c1 Windows Editor PlayMode。原始失败及本轮输入留在�
 - NL06_MATRIX=nine 单跑 CylinderOriginalNineInputs。原失败输入的前四指每次追加 0.005，固定九次，提前接触也不停止。40/60 两手 4/4 放稳。被动支撑生效后，60 左、右释放后分别 0.094、0.073 mm 一个物理步。持有未检出穿入。原失败和中间滑落记录保留在 meshB、nineD、guardE。
 - 掌内场景 NL_R3_SURVEY 指向空目录，MeshContinuitySurvey 选择以下五项。python Tools/Assessment06/inhand_steps.py <目录> --only SphereTranslation SphereTranslationOutward TrackingLossRecovery SlipDropRecovery WristDrivenNegativeControl。4347 步三角面间隙最小 0.056908 mm，未出现绑定和物权不一致。两方向持续有效记录各 6 条，首次有效记录起的最大相对位移分别 1.148、1.287 mm。保留旧 384.64 mm 大球、预设腕和重力补偿，不能外推至自由小球。
 - 实验切向限位让圆柱平移只有 0.308 mm，球旋转无计分，换指场景存在未建立支撑。实验补丁单独保留，未替换正式路径。旧三角形边界外推已修正，历史有疑问的面距离不能直接充当同算法基线。
+
+## 15:22 补测
+
+- sphereI 五组 4267 步复核未见穿入。tripodK 三指球转 975 步，最小面间隙 0.079766 mm。计分区间相对旋转 7.69°，腕平移 0，60 条稳定记录全部保持三指。此前 tripodH、tripodJ 分别有 244、232 个持有采样接触集合不匹配。
+- presetL 反例 491 步，预设投影到两指约束面，12 次接受、实际位移 5.32 mm，主动计分 0。
+- cylO 原圆柱平移 831 步，最小顶点间隙 0.271216 mm。参考姿态至放稳相对位移 0.533 mm，连续有效区间内 0.398 mm。原 Translation_MultipleShapesAndDirectionsFollowElenaTipCentroid 通过。cylM 两轴方案未通过，未在旋转路径启用。
+- operatorG 七项通过，含笔杆横穿、骰角、已有穿入撤离与空中动作反例。无完整人工翻骰或移笔结论。练习模式 6/6 另计，Python 分析回归 10 项通过。

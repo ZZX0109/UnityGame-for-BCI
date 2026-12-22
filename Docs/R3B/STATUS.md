@@ -29,3 +29,7 @@ python Tools/Assessment06/viewer06.py "$share/B/outbox/B1710-03" "$share/A/outbo
 ```
 
 依赖版本和两份经批准的快照需同时满足。没有快照时只看本机已生成的 Trials.html。原始 EEG、腕点、设备或个人资料不得进入 Git。
+
+## 15:22 本地复测
+
+当前桌面源码 3dbeb2a9，圆柱 30/30 详见 TEST_REPORT.md。球体五组复查 sphereI，三指旋转 tripodK，预设反例 presetL，掌内圆柱平移 cylO，共 8 项 6564 个固定步。球体检查三角面，圆柱检查顶点。另 6 项旧路径有穿入，圆柱两轴旋转、方块旋转、换指、指步、抓型切换。保留 cylM、cylN、tripodH、tripodJ 和 guardE 失败证据。下一步优先处理多指支撑面不可达。未在真人和设备验收，未发布。
