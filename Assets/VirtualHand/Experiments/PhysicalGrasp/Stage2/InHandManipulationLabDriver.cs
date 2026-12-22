@@ -559,17 +559,32 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             {
                 Pose baseline = _referenceValid
                     ? _referenceObjectPalm : ObjectInPalm(palmPose, body.body);
-                _lastRequestedTarget = new Pose(
-                    baseline.position + stage.PresetDeltaPalmM * u,
-                    baseline.rotation);
-                _lastTargetAccepted =
-                    executor.TryUpdateAuthorizedPalmRelativeTarget(
-                        target.objectId, identity, palmPose, _lastRequestedTarget,
-                        timestampS, out PhysicalGraspRefusal presetRefusal,
-                        out _lastTargetClamped);
-                _lastTargetRefusal = _lastTargetAccepted
-                    ? "preset_object_trajectory_excluded_from_active_evidence"
-                    : presetRefusal.ToString();
+                // Constrain the original negative-control command to the intersection
+                // of both pad surfaces. It remains a preset and cannot earn credit.
+                var hand = contactDriver.handSamplers[0];
+                Vector3 command = palmPose.position + palmPose.rotation *
+                    (baseline.position + stage.PresetDeltaPalmM * u);
+                if (!hand.TryReadBakedSkin(out var skin, out var labels) ||
+                    !FitSlideCenter(hand, skin, labels, target.sphereRadiusM + SlideGapM,
+                        out var center, command))
+                {
+                    _lastTargetAccepted = _lastTargetClamped = false;
+                    _lastTargetRefusal = "preset_surface_fit_failed";
+                }
+                else
+                {
+                    _lastRequestedTarget = new Pose(
+                        Quaternion.Inverse(palmPose.rotation) * (center - palmPose.position),
+                        baseline.rotation);
+                    _lastTargetAccepted =
+                        executor.TryUpdateAuthorizedPalmRelativeTarget(
+                            target.objectId, identity, palmPose, _lastRequestedTarget,
+                            timestampS, out PhysicalGraspRefusal presetRefusal,
+                            out _lastTargetClamped);
+                    _lastTargetRefusal = _lastTargetAccepted
+                        ? "preset_object_trajectory_excluded_from_active_evidence"
+                        : presetRefusal.ToString();
+                }
                 _lastActiveMask = ActiveMaskFor(target.objectId);
                 ClearActiveGeometry();
             }
@@ -857,9 +872,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _trackedWrist[1] = _awayTrackedWrist[1];
         }
 
-        // Two-pad spheres use the same surface fit during recovery and
-        // wrist-only checks. The forced object trajectory is a separate fault fixture.
-        bool SurfaceSlide => SelectedScenario == InHandManipulationScenario.SphereRotation ||
+        // Recovery and fault fixtures must also start on the pad surface.
+        bool SurfaceSlide => SelectedScenario == InHandManipulationScenario.PresetTrajectoryNegativeControl ||
+            SelectedScenario == InHandManipulationScenario.SphereRotation ||
             SelectedScenario == InHandManipulationScenario.SphereTranslation ||
             SelectedScenario == InHandManipulationScenario.SphereTranslationOutward ||
             SelectedScenario == InHandManipulationScenario.TrackingLossRecovery ||
@@ -877,7 +892,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         Vector3 _blockedWristTravel;
 
         bool FitSlideCenter(ElenaSkinContactSampler hand, IReadOnlyList<Vector3> skin,
-            IReadOnlyList<int> labels, float radius, out Vector3 center)
+            IReadOnlyList<int> labels, float radius, out Vector3 center, Vector3? preferred = null)
         {
             center = default;
 
@@ -891,7 +906,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 if (labels[i] == 1) { b += skin[i]; countB++; }
             }
             if (countA == 0 || countB == 0) return false;
-            Vector3 seed = (a / countA + b / countB) * 0.5f + n * radius;
+            Vector3 seed = preferred ?? ((a / countA + b / countB) * 0.5f + n * radius);
             center = seed;
             // The centre of a sphere touching two vertices lies on the
             // perpendicular bisector circle. Re-evaluate both support points
