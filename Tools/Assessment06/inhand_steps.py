@@ -35,6 +35,21 @@ def motion(records, scenario):
     return dict(creditedRecords=counted, contiguousPalmMm=translation, contiguousPalmDeg=angle)
 
 
+def check_snapshot(row, records, previous_index):
+    index = int(row["record"])
+    if not 1 <= index <= len(records) or index not in (previous_index, previous_index + 1):
+        raise ValueError("Missing or reordered replay observation")
+    record = records[index - 1]
+    # "bound" is sampled from the executor after the step. Keep it
+    # independent so an actual lag in clearing authority remains measurable.
+    for key, source in (("phase", "phase"), ("object", "object_id"), ("owned", "has_owner"),
+                        ("generation", "binding_generation"), ("active", "active_finger_mask"),
+                        ("requested", "requested_finger_mask")):
+        if row[key] != str(record[source]):
+            raise ValueError(f"Step {row['step']} differs from record {index} in {key}")
+    return index
+
+
 def summarize(path):
     with path.open(encoding="utf-8-sig", newline="") as f:
         rows = list(csv.DictReader(f))
@@ -49,15 +64,19 @@ def summarize(path):
     measured = motion(records, scenario)
     shape = "faceGapMm" if rows[0]["faceGapMm"] else "vertexGapMm"
     values = []
-    switches = breaks = unbound = support_loss = detached = 0
+    switches = breaks = support_loss = detached = 0
     previous = None
     event_steps = {"loss": [], "detach": [], "switch": [], "break": []}
     switching_jump = 0.
+    idx = 0
+    owner_lag = []
+    missing_pads = []
     for row in rows:
-        idx = int(row["record"])
-        if (not 1 <= idx <= len(records) or row["phase"] != records[idx-1]["phase"] or
-                int(row["object"]) != records[idx-1]["object_id"]):
-            raise ValueError(f"{scenario}: step does not match replay")
+        idx = check_snapshot(row, records, idx)
+        if row["owned"] != row["bound"]:
+            owner_lag.append(row["step"])
+        if row["owned"] == "True" and row["active"] != row["requested"]:
+            missing_pads.append(row["step"])
         gap = float(row[shape])
         if not all(math.isfinite(float(row[k])) for k in (shape, "deltaMm", "angleDeg", "time")):
             raise ValueError("Nonfinite measurement")
@@ -80,7 +99,6 @@ def summarize(path):
         if row["detachAboveTable"] == "True":
             event_steps["detach"].append(row["step"] + "/" + row["phase"] + "/" + row["terminal"])
         previous = row
-        unbound += row["owned"] != row["bound"]
         support_loss += row["supportLost"] == "True"
         detached += row["detachAboveTable"] == "True"
     def peak(key):
@@ -92,12 +110,14 @@ def summarize(path):
                 inside=sum(v<0 for v in values), peakMm=round(max(0.,-min(values)),6),
                 deepestStep=rows[values.index(min(values))]["step"] if min(values)<0 else "",
                 jumpMm=distance, jumpStep=at, angleDeg=angle, turnStep=turn,
-                supportLoss=support_loss, ownerBindingMismatch=unbound, detachAbovePlane=detached,
+                supportLoss=support_loss, ownerBindingMismatch=len(owner_lag), detachAbovePlane=detached,
+                firstOwnerMismatch=owner_lag[0] if owner_lag else "",
+                firstMaskMismatch=missing_pads[0] if missing_pads else "",
                 requestedChanges=switches, discontinuous=breaks,
                 minGapMm=min(values), worstSwitchMm=round(switching_jump, 6) if switches else "",
                 **{key+"Steps":"|".join(steps) for key,steps in event_steps.items()},
                 maskChanges=sum(r["maskChange"]=="True" for r in rows),
-                mismatchedWhileOwned=sum(r["owned"]=="True" and r["active"]!=r["requested"] for r in rows))
+                mismatchedWhileOwned=len(missing_pads))
 
 
 if __name__ == "__main__":

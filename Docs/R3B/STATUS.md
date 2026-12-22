@@ -33,3 +33,9 @@ python Tools/Assessment06/viewer06.py "$share/B/outbox/B1710-03" "$share/A/outbo
 ## 15:22 本地复测
 
 当前桌面源码 3dbeb2a9，圆柱 30/30 详见 TEST_REPORT.md。球体五组复查 sphereI，三指旋转 tripodK，预设反例 presetL，掌内圆柱平移 cylO，共 8 项 6564 个固定步。球体检查三角面，圆柱检查顶点。另 6 项旧路径有穿入，圆柱两轴旋转、方块旋转、换指、指步、抓型切换。保留 cylM、cylN、tripodH、tripodJ 和 guardE 失败证据。下一步优先处理多指支撑面不可达。未在真人和设备验收，未发布。
+
+## 16:16 掌内原输入复查
+
+本地 d0d6a653 基线。26 组共 23676 个固定步完成逐行关联校验，另有 Python 11 项通过。旧 SlipDropRecovery 首次物权滞后为第 468 步，共 16 步，sphereI 同输入为 0。脚本现拒绝丢失或倒序的回放记录、错误的物权代次和接触掩码，独立保留执行器滞后用于测量。
+
+CylinderRotationY 同输入 spinP–S 均未满足原 0.02 rad。spinQ 最高 0.01385 rad，顶点未见穿入，但第 805 步起丢失三指支持。spinS 首次不匹配为第 846 步。实验版没有进入默认路径，内部 repair1410/spinS/candidate.patch 留存。下一步在接近阶段检查三指与转轴之间的力臂和可用间隙，避免靠转动后纠偏。原六项仍待修复。

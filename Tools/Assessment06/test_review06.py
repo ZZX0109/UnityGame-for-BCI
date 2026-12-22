@@ -3,7 +3,7 @@ import unittest
 
 from review06 import summarize
 from series06 import verify_baseline
-from inhand_steps import motion
+from inhand_steps import motion, check_snapshot
 
 
 class PalmMotion(unittest.TestCase):
@@ -13,6 +13,19 @@ class PalmMotion(unittest.TestCase):
                     stage_index=1, binding_generation=generation, manipulation_counted=counted,
                     actual_palm_relative_position_m=dict(x=x,y=0,z=0),
                     actual_palm_relative_rotation_xyzw=dict(x=0,y=0,z=0,w=(-1)**i))
+
+    def test_snapshot_join_rejects_stale_contact_without_masking_executor_lag(self):
+        record = dict(phase="hold", object_id=303, has_owner=True, binding_generation=2,
+                      active_finger_mask=7, requested_finger_mask=7)
+        row = dict(step="11", record="2", phase="hold", object="303", owned="True",
+                   bound="False", generation="2", active="7", requested="7")
+        stream = [record] * 4
+        self.assertEqual(check_snapshot(row, stream, 1), 2)
+        self.assertEqual(check_snapshot(row, stream, 2), 2)
+        for change in [dict(record="4"), dict(record="1"), dict(active="3"),
+                       dict(owned="False"), dict(generation="1")]:
+            with self.assertRaises(ValueError):
+                check_snapshot(dict(row, **change), stream, 2)
 
     def test_no_credit_for_rebinding_or_excluded_motion(self):
         r = self.record
