@@ -1,6 +1,10 @@
 """One-way export of simulated Assessment06 sessions. Never infer user scores."""
 import hashlib,json,sys,math
 from pathlib import Path
+if __package__:
+    from . import review06
+else:
+    import review06
 
 NAMES=dict(Reach="reach_start",Contact="first_contact",Hold="stable_grip",Lift="lift",
            Release="release",Placed="placed",Drop="drop",Lost="lost",Stop="stop")
@@ -12,15 +16,25 @@ def publish(paths,out,batch,commit):
     final=out/batch
     require(not final.exists(),'existing batch')
     partial=out/(batch+'.partial')
-    partial.mkdir()
+    require(paths, 'no sessions')
     streams={'events':[],'motion':[]}
     trials=[]
     seen=set()
     for path in paths:
       groups={}
-      for line in (path/'events.ndjson').read_text(encoding='utf-8-sig').splitlines():
+      lines=(path/'events.ndjson').read_text(encoding='utf-8-sig').splitlines()
+      require(lines, 'empty session')
+      review06.summarize(lines)
+      for line in lines:
         record=json.loads(line)
         groups.setdefault(record['trial'],[]).append(record)
+      motion={}
+      track=path/'wrist.ndjson'
+      if track.exists():
+          for line in track.read_text(encoding='utf-8-sig').splitlines():
+              sample=json.loads(line)
+              require(sample['trial'] in groups,'unbound wrist trial')
+              motion.setdefault(sample['trial'],[]).append(sample)
       for number,records in groups.items():
         index=len(trials)
         first=records[0]
@@ -49,26 +63,24 @@ def publish(paths,out,batch,commit):
                        outcome=r['quality'] if r['phase']=='End' else None,reason=r['detail'] if r['phase']=='End' else None)
             streams['events'].append(row)
             count+=1
-        track=path/'wrist.ndjson'
         state={}
-        if track.exists():
-            for line in track.read_text(encoding='utf-8-sig').splitlines():
-                m=json.loads(line)
-                if m['trial']!=number:continue
-                h=m['hand']
-                require(m['session']==first['session'] and h in ('L','R'),'motion binding')
-                k,prior=state.get(h,(0,-1))
-                row=common(m['time'],'wrist'+h,k,h)
-                require(row['t_us']>prior and m['seq']==k,'motion gap')
-                require(not m['valid'] or len(m['p_m'])==3 and all(map(math.isfinite,m['p_m'])),'motion point')
-                row.update(kind='motion',frame='unity_world_lh_y_up_z_forward',point='wrist',step=m['step'],
-                           p_m=m['p_m'] if m['valid'] else None,valid=m['valid'],
-                           reason=None if m['valid'] else 'model_unavailable',position_source='model_fk')
-                streams['motion'].append(row)
-                state[h]=(k+1,row['t_us'])
+        for m in motion.get(number,[]):
+            require(first['time']<=m['time']<=records[-1]['time'],'motion outside trial')
+            h=m['hand']
+            require(m['session']==first['session'] and h in ('L','R'),'motion binding')
+            k,prior=state.get(h,(0,-1))
+            row=common(m['time'],'wrist'+h,k,h)
+            require(row['t_us']>prior and m['seq']==k,'motion gap')
+            require(not m['valid'] or len(m['p_m'])==3 and all(map(math.isfinite,m['p_m'])),'motion point')
+            row.update(kind='motion',frame='unity_world_lh_y_up_z_forward',point='wrist',step=m['step'],
+                       p_m=m['p_m'] if m['valid'] else None,valid=m['valid'],
+                       reason=None if m['valid'] else 'model_unavailable',position_source='model_fk')
+            streams['motion'].append(row)
+            state[h]=(k+1,row['t_us'])
         trials.append(dict(session=batch,trial=trial,task=first['task'],hand=hand,assist=first['assistance'],
             outcome=records[-1]['quality'],motion_samples={h:t[0] for h,t in state.items()},
             sampling='events; model wrist per fixed step when available',missing=['measured_gaze','live_intent','measured_wrist']+([] if state else ['model_wrist'])))
+    partial.mkdir()
     files=[]
     for key,rows in streams.items():
         if not rows:continue

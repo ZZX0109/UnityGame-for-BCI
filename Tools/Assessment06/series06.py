@@ -1,7 +1,10 @@
 """Re-run review06 and compute duration across ownership changes."""
 from pathlib import Path
 import json,csv,sys
-import review06
+if __package__:
+    from . import review06
+else:
+    import review06
 
 def depths(rows,field,who):
     peak=total=longest=span=0.
@@ -25,21 +28,48 @@ def depths(rows,field,who):
     return (peak,longest,total) if valid else (None,None,None)
 
 
-def collect(matrix):
+def stage_counts(items):
+    # Events are independent of the test-runner exit code and final outcome.
+    counts=dict(planned=len(items),started=sum(bool(r.get("folder")) for r in items))
+    for key in ("Acquired","Hold","Lift","Move","Release","Placed"):
+        counts[key]=sum(r.get(key) not in (None,"") for r in items)
+    counts["success"]=sum(r.get("success")=="True" and r.get("Placed") not in (None,"")
+                          and r.get("result")=="Placed" and r.get("quality")=="Pass"
+                          and r.get("observedLift")=="True" and r.get("interrupted")=="False" for r in items)
+    return counts
+
+
+def collect(matrix, matrix30=False):
     root=matrix.parent
     combined=[]
-    for item in csv.DictReader(matrix.open(encoding='utf-8-sig')):
+    with matrix.open(encoding="utf-8-sig") as file:
+        items=list(csv.DictReader(file))
+    if matrix30:
+        expected={(hand,mm,n) for hand in ("Left","Right") for mm in (40,60,80) for n in range(1,6)}
+        keys={(r["hand"],int(r["diameter"]),int(r["repeat"])) for r in items}
+        if len(items)!=30 or keys!=expected:
+            raise ValueError("Incomplete or duplicate CylinderMatrix input")
+    sessions=set()
+    for item in items:
         if not item['folder']:
             combined.append(item); continue
         file=Path(item['folder'])/'events.ndjson'
         text=file.read_text(encoding='utf-8-sig').splitlines()
         report=review06.summarize(iter(text))
+        first=json.loads(text[0])
+        if first["session"] in sessions or first["task"]!="Cylinder" or first["hand"]!=item["hand"]:
+            raise ValueError("Reused or mismatched cylinder session")
+        if matrix30 and (first["lane"]!="Unassisted" or first["assistance"]!="None" or
+                         any(json.loads(line)["phase"]=="PracticeCurl" for line in text)):
+            raise ValueError("Assistance in baseline")
+        sessions.add(first["session"])
         with (root/(file.parent.name+'.json')).open('w') as f:json.dump(report,f,indent=2,allow_nan=False)
-        assert len(report['trials'])==1
+        if len(report['trials'])!=1: raise ValueError('Expected one trial')
         trial=report['trials'][0]
-        assert report['autonomousScore'] is None
-        assert trial['result']==item['result']
+        if report['autonomousScore'] is not None or trial['result']!=item['result']:
+            raise ValueError("Trial result mismatch")
         rows=list(map(json.loads,text))
+        item["quality"]=rows[-1]["quality"]
         for phase in ['Contact','Acquired','Hold','Lift','Move','Release','Placed']:
             item[phase]=next((r['elapsed'] for r in rows if r['phase']==phase),None)
         for kind in ['beforeMm','afterMm']:
@@ -53,15 +83,30 @@ def collect(matrix):
     with (root/'metrics.csv').open('w',newline='') as f:
         w=csv.DictWriter(f,fieldnames=list(dict.fromkeys(k for row in combined for k in row)))
         w.writeheader();w.writerows(combined)
+    summary=[dict(hand="All",diameter="All",**stage_counts(combined))]
     for side in ['Left','Right']:
         for size in [40,60,80]:
             group=[r for r in combined if r['hand']==side and int(r['diameter'])==size]
             if group:
+                summary.append(dict(hand=side,diameter=size,**stage_counts(group)))
                 print(side,size,len(group),[r['result'] for r in group],
                     'planned',len(group),'started',sum(bool(r.get('folder')) for r in group),
-                    'placed',sum(r.get('success')=='True' for r in group),
+                    'stages',stage_counts(group),
                     'peak',max((r['peakMm_afterMm'] for r in group if r.get('peakMm_afterMm') is not None),default=None),
                     'outgoing',[r.get('outgoingPeak') for r in group])
 
 
-if __name__=='__main__':collect(Path(sys.argv[1]))
+    with (root/"stages.csv").open("w",newline="") as f:
+        writer=csv.DictWriter(f, fieldnames=list(summary[0]))
+        writer.writeheader()
+        writer.writerows(summary)
+    print(summary[0])
+
+
+if __name__=='__main__':
+    import argparse
+    parser=argparse.ArgumentParser()
+    parser.add_argument('matrix',type=Path)
+    parser.add_argument('--matrix30',action='store_true',help='Require the full 30-slot unaided design')
+    args=parser.parse_args()
+    collect(args.matrix,args.matrix30)

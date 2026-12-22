@@ -33,9 +33,19 @@ def summarize(lines):
         if len(objects) != len(set(objects)):
             raise ValueError("Duplicate object credit")
         if closed and quality == "Pass":
-            required = {"Touch": ["Reach", "Contact", "Return"], "Blocks": ["Hold", "Move", "Release", "Placed"],
-                        "Cup": ["Hold", "Move", "Release", "Placed"], "Cylinder": ["Hold", "Move", "Release", "Placed"],
-                        "Pour": ["Hold", "Move", "Upright"]}[end["task"]]
+            task = end["task"]
+            transfer = ("Acquired", "Hold", "Lift", "Move", "Release", "Placed")
+            if task in ("Cup", "Cylinder", "Blocks"):
+                if not objects or (task != "Blocks" and len(objects) != 1):
+                    raise ValueError("Missing or repeated placement")
+                for obj in objects:
+                    stages = iter(r["phase"] for r in rows if r["objectId"] == obj)
+                    if not obj or not all(stage in stages for stage in transfer):
+                        raise ValueError("Unsupported object transfer")
+                required = ("Cue", *transfer)
+            else:
+                required = {"Touch": ("Cue", "Reach", "Contact", "Return"),
+                            "Pour": ("Cue", "Hold", "Move", "Upright")}[task]
             events = iter(r["phase"] for r in rows)
             if phases["TrackingLost"] or not all(phase in events for phase in required):
                 raise ValueError("Unsupported success")
