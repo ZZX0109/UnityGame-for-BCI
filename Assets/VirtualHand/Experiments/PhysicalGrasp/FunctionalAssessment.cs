@@ -279,6 +279,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     $"{Math.Max(0,Trial.Limit-(Now-Trial.CueTime)):F1} s   "+(Trial.Touched?"返回起点":"使用左侧面板移腕"));
                 if(kind==FunctionTask.Pour) GUILayout.Label(menu.Status);
                 if(kind==FunctionTask.Cylinder && Trial.Cued && Trial.Lane==TestLane.Practice && !cylinderOwned){
+                    if(props.Count==1 && lab.contactDriver.TryGetManualGraspProximity((FingerContactHand)hand,props[0].Id,out var pads)){
+                        string Gap(int d){
+                            float mm=1000*pads.DistanceM((FingerContactFinger)d);
+                            return float.IsFinite(mm)?mm.ToString("F1"):"—";
+                        }
+                        GUILayout.Label($"未持有 · 间距 mm　拇 {Gap(0)}　食 {Gap(1)}　中 {Gap(2)}");
+                    }
                     if(GUILayout.RepeatButton("练习辅助 · 勾选抓握后按住微合，松开即停")) TryPracticeCurl();
                 }
                 if(kind==FunctionTask.Cylinder && Trial.Cued && cylinderOwned){

@@ -137,15 +137,72 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _suite?.DestroyAll();
             _suite=null;
         }
-        void OnDisable() { if(_suite!=null && lab) lab.UsePresetMode(); }
+        // In this standalone task a falling pen can cross the 1 mm
+        // bottom during one 20 ms tick. Subdivide the same physics time,
+        // never rewind transforms, score the substeps or advance inputs.
+        // Only own the default scene when there is no other scene/stepper.
+        bool stepping;
+        void RestoreStep()
+        {
+            if(stepping && Physics.simulationMode==SimulationMode.Script)
+                Physics.simulationMode=SimulationMode.FixedUpdate;
+            stepping=false;
+        }
+        void FixedUpdate()
+        {
+            RestoreStep();
+            if(_suite==null || Selected!=BilateralTaskId.CapPen || _suite.Pen.Held ||
+               _suite.CapTipDepthM<=0 || Physics.simulationMode!=SimulationMode.FixedUpdate ||
+               UnityEngine.SceneManagement.SceneManager.sceneCount!=1 || gameObject.scene.name!="PhysicalGraspLab")return;
+            // A still kinematic holder can report sleep while its release is pending.
+            // Keep the same integration interval until the tip clears the cap.
+            Vector3 tip=_suite.Pen.Position-_suite.Pen.Rotation*Vector3.up*(_suite.Pen.Size.y*.5f);
+            if((tip-_suite.Cap.Position).sqrMagnitude>.04f*.04f)return;
+            int n=Mathf.CeilToInt(Time.fixedDeltaTime/.00125f);
+            if(n<=1)return;
+            Physics.simulationMode=SimulationMode.Script;
+            stepping=true;
+#if UNITY_EDITOR
+            var start=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
+            try { SimulateInsertion(n); }
+            catch { RestoreStep(); throw; }
+#if UNITY_EDITOR
+            simulateMs=(System.Diagnostics.Stopwatch.GetTimestamp()-start)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+#endif
+        }
+        void SimulateInsertion(int n)
+        {
+            for(int i=0;i<n;i++)
+            {
+                Physics.Simulate(Time.fixedDeltaTime/n);
+#if UNITY_EDITOR
+                if(evidence!=null){
+                    var pen=_suite.Pen;
+                    var cap=_suite.Cap;
+                    Vector3 p=pen.Body.position-pen.Body.rotation*Vector3.up*(pen.Size.y*.5f);
+                    float depth=cap.Size.y*.5f-Vector3.Dot(p-cap.Body.position,cap.Body.rotation*Vector3.up);
+                    deepest=Mathf.Max(deepest,depth);
+                    if(depth>cap.Size.y-.001f)pastFloor++;
+                    samples++;
+                }
+#endif
+            }
+        }
+        void Update()=>RestoreStep();
+        void OnDisable() { RestoreStep(); if(_suite!=null && lab) lab.UsePresetMode(); }
 
 #if UNITY_EDITOR
         System.IO.StreamWriter evidence;
+        float deepest;
+        int samples,pastFloor;
+        double simulateMs;
         void RecordObservation()
         {
             var dir=Environment.GetEnvironmentVariable("NL21_ADL");
             if(string.IsNullOrEmpty(dir))return;
             if(evidence==null){
+                deepest=0;samples=pastFloor=0;simulateMs=0;
                 string file=System.IO.Path.Combine(dir,Selected+"-"+Guid.NewGuid().ToString("N")+".csv");
                 evidence=new System.IO.StreamWriter(file,false);
                 evidence.WriteLine("step,coreMs,fixedSeconds,mode,success,details");
@@ -173,6 +230,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     var delta=Quaternion.Inverse(s.Tray.Rotation)*(s.CupOnTray.Position-s.Tray.Position);
                     details=Format($"{s.TrayCarriedByBothHands},{s.StableSteps},{delta.x},{delta.y},{delta.z},{s.TrayDropped},{s.TrayTiltedSpill}");
                     break;
+            }
+            if(Selected==BilateralTaskId.CapPen)
+            {
+                details+=FormattableString.Invariant($",{samples},{deepest*1000:R},{pastFloor},{simulateMs:F5}");
+                simulateMs=0;
             }
             evidence.WriteLine(Format($"{lab.ManualStep},{lab.LastManualMs},{Time.fixedDeltaTime},{(s.Practice?"practice":"standard")},{HasScored},{details}"));
         }
