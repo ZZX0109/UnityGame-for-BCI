@@ -39,3 +39,7 @@ python Tools/Assessment06/viewer06.py "$share/B/outbox/B1710-03" "$share/A/outbo
 本地 d0d6a653 基线。26 组共 23676 个固定步完成逐行关联校验，另有 Python 11 项通过。旧 SlipDropRecovery 首次物权滞后为第 468 步，共 16 步，sphereI 同输入为 0。脚本现拒绝丢失或倒序的回放记录、错误的物权代次和接触掩码，独立保留执行器滞后用于测量。
 
 CylinderRotationY 同输入 spinP–S 均未满足原 0.02 rad。spinQ 最高 0.01385 rad，顶点未见穿入，但第 805 步起丢失三指支持。spinS 首次不匹配为第 846 步。实验版没有进入默认路径，内部 repair1410/spinS/candidate.patch 留存。下一步在接近阶段检查三指与转轴之间的力臂和可用间隙，避免靠转动后纠偏。原六项仍待修复。
+
+## 18:09 掌内圆柱 Y 轴
+
+本地 5b8c6c28。原旋转、稳定各 60 条记录持续同一物权与三指接触，腕位移 0，最终释放。14 项回放现有 9 项通过对应几何抽查，余下 CylinderRotationX、BoxRotation、FingerTransferRegrasp、FingerGaiting、GraspModeSwitch。X 轴原动作断言通过不代表顶点无穿入。下一项核查 X 轴接近时哪个非目标部位先撞到端面。无新硬件结果，未更新试用包。

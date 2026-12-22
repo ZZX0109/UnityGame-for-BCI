@@ -68,3 +68,9 @@ Unity 2022.3.62f3c1 Windows Editor PlayMode。原始失败及本轮输入留在�
 - presetL 反例 491 步，预设投影到两指约束面，12 次接受、实际位移 5.32 mm，主动计分 0。
 - cylO 原圆柱平移 831 步，最小顶点间隙 0.271216 mm。参考姿态至放稳相对位移 0.533 mm，连续有效区间内 0.398 mm。原 Translation_MultipleShapesAndDirectionsFollowElenaTipCentroid 通过。cylM 两轴方案未通过，未在旋转路径启用。
 - operatorG 七项通过，含笔杆横穿、骰角、已有穿入撤离与空中动作反例。无完整人工翻骰或移笔结论。练习模式 6/6 另计，Python 分析回归 10 项通过。
+
+## 18:09 同输入圆柱 Y 轴补测
+
+原 mesh2 顶点穿入峰值 130.9541 mm。spinS 无穿入但只有 0.01156 rad。spinT 通过原断言，仍有 176 个持有采样接触集合不符，因此新增旋转与稳定期持续三指断言。沿原接触授权路径，使用三指骨端在指定轴法平面上的有符号最小二乘转角，按剩余关节输入分配法向与切向运动，受原限位和接触门槛约束。没有改变任务输入、物权、速度上限和评分阈值。
+
+Unity PlayMode 使用 NL_R3_SURVEY 指向新目录，过滤 MeshContinuitySurvey.*CylinderRotationY、CylinderRotation_TwoAxesAreFingerDrivenInsideWristBound、Translation_MultipleShapesAndDirectionsFollowElenaTipCentroid。用 python Tools/Assessment06/inhand_steps.py <目录> --only CylinderRotationY 复核。内部 repair1410/spinV.xml 三项通过，spinV/targeted.csv 共 1146 步，最小顶点间隙 0.174329 mm，31 条计分记录，峰值 0.026936 rad，持续区间 1.543°。失去支撑仅在第 1128 步主动释放。保留 spinT、spinU 中间证据。限原大圆柱、重力补偿回放及顶点采样，不能据此认定真实自由抓握或整张网格无穿入。
