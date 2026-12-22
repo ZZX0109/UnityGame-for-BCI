@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>运动想象脑电 · 跨人复核</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f7;color:#18344a;font:15px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1220px;margin:auto;padding:30px 24px}h1{font-size:clamp(23px,3vw,34px);line-height:1.3;margin:6px 0}
+h2{font-size:19px;margin:0 0 6px}header{border-top:5px solid #167565;padding-top:16px}
+small{letter-spacing:2px;font-weight:bold;color:#136d60}p{color:#486277;margin:5px 0 14px}
+section{padding:20px;background:white;border:1px solid #d9e3e7;border-radius:10px;margin:14px 0}
+nav{display:flex;gap:7px;flex-wrap:wrap;margin-top:20px}button,select{font:inherit;cursor:pointer;padding:7px 13px;border-radius:6px;color:inherit;background:white;border:1px solid #a9bbc6}
+button[aria-pressed=true]{background:#173b55;color:white}button:hover,select:hover{border-color:#147362}
+.table{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{text-align:right;border-bottom:1px solid #e3eaee;padding:9px 10px}td:first-child,th:first-child{text-align:left}
+th{background:#eff4f6;color:#425b6d;font-size:13px}tr.selected{background:#e1f3ed;color:#105a49;font-weight:bold}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}aside{background:#173b55;color:#ebf5ff;border-radius:8px;padding:17px}
+strong{display:block;font:600 27px/1.55 'Segoe UI',sans-serif;color:white}aside span{font-size:13px;color:#c5e5ea}
+#scope{border-left:4px solid #ac7618;background:#fff7e8;color:#694519;padding:8px 12px;margin:14px 0}
+details{margin-top:15px}summary{cursor:pointer;font-weight:bold}footer{font-size:14px;color:#496578}a{color:#116856}
+@media(max-width:750px){main{padding:15px 9px}.grid{grid-template-columns:1fr;gap:6px}aside,section{padding:12px}button,select{font-size:13px;padding:6px}strong{font-size:22px}}
+</style></head><body><main>
+<header><small>NEURALIFE　/　R3 A　　OFNER 2017 · MI</small><h1>张手、握拳与静息误启动</h1>
+<p>公开历史脑电　·　12 位受试者　·　每人 R01–06 训练，R07–08 选择，R09–10 复测。未连接实时设备。</p></header>
+<nav id="nav"></nav>
+<div id="scope"></div>
+<div class="grid" id="cards"></div>
+<section><h2>连续监测</h2><p id="rest"></p><div class="table" id="streams"></div>
+<details><summary>如何计算连续命中和误启动</summary><p>每 250 ms 计算一次。动作提示后 0.5 到 2.5 秒内若出现过正确方向就记命中，同一段也可能有反向输出。正确新启动要求从非动作进入正确动作。静息误启动只记从非动作进入动作的次数，静息动作时长还包含从前一时段延续的输出。每人静息共 24 秒。</p></details></section>
+<section><h2>有提示的三分类</h2><p id="cueInfo"></p><div class="table" id="cue"></div></section>
+<section><h2>单项算法对照</h2><p>各行统一按 0.60 对最高分设门槛。分数未经概率校准，不同算法的拒判率可能差异很大。方向二选一只在已知有动作时比较张手和握拳得分，不能替代真实三分类。</p>
+<div class="table" id="alg"></div></section>
+<footer>原版使用两秒切空间。上轮按个人验证选择模型并连续确认。本轮比较个人筛选和统一规则，两者均有本人训练数据。免校准模型仅用 S01–04 的训练轮，排除目标人。详细试次见 <a href="trials.csv">分类明细</a> 和 <a href="segments.csv">连续输出</a>。</footer>
+</main><script>
+const D=/*PAYLOAD*/;
+const E=id=>document.getElementById(id);
+const names={original:'原版',previous:'上轮',personal:'本轮 · 个人筛选',pooled:'本轮 · 统一规则',tangent:'两秒切空间',slow:'低频时序 LDA',short:'一秒切空间',multi:'长短窗均分',power:'频带功率 LDA',spatial:'频带协方差',ridge:'时序与功率逻辑回归',direction:'动作检测 + 方向分类',blend:'四模型平均',transfer:'免校准跨人',adapted:'个人与跨人融合',csp:'双频带 CSP',svm:'径向基 SVM',expert:'方向专家',support:'同向支持',short_long:'长短窗 + 同向支持'};
+const opts={unseen:'独立复核 S09–12',history:'原三人 S01、02、04',extra:'新增 S05–08',validation:'开发组 S01–08',total:'全部 12 人'};
+const models=['original','previous','personal','pooled'];
+const pct=(x,n)=>(100*x/n).toFixed(1)+'%';
+function table(id,header,rows){
+ E(id).innerHTML='<table><thead><tr>'+header.split('|').map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(([k,...values])=>'<tr class="'+(k==='pooled'?'selected':'')+'"><td>'+names[k]+'</td>'+values.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+}
+function draw(key){
+ const d=D[key],n=d.n,c=d.cue,s=d.trace;
+ document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===key));
+ E('individual').value=key.startsWith('S')?key:'';
+ const independent=key==='unseen'||(key.startsWith('S')&&Number(key.slice(1))>=9);
+ E('scope').textContent=(independent?'S09–12 在统一规则冻结后才参加复核。':'此组包含参与开发或已知历史结果的数据。')+'下方三项均按原版 → 统一规则显示，绿色行标记候选方案，不代表已通过验收。';
+ const card=(label,a,b,unit)=>'<aside>'+label+'<strong>'+a+' → '+b+'</strong><span>'+unit+'</span></aside>';
+ E('cards').innerHTML=card('张手命中 · 连续',s.original.OPEN_hit,s.pooled.OPEN_hit,'共 '+n*12+' 次')+card('握拳命中 · 连续',s.original.CLOSE_hit,s.pooled.CLOSE_hit,'共 '+n*12+' 次')+card('静息误启动',s.original.entries,s.pooled.entries,'共 '+n*24+' 秒静息');
+ E('rest').textContent='张手、握拳各 '+12*n+' 次。每个动作分别检查，静息看新启动次数和动作持续时间。';
+ table('streams','方案|张手|握拳|正确新启动|出现反向输出|误启动|次/分钟|静息动作秒数',models.concat(['support','short_long','transfer']).map(k=>[k,s[k].OPEN_hit,s[k].CLOSE_hit,s[k].correct_start,s[k].opposite,s[k].entries,(s[k].entries*2.5/n).toFixed(2),s[k].rest_hops/4]));
+ E('cueInfo').textContent='共 '+36*n+' 次，含拒判。三类等量，准确率与平衡准确率相同。互判只计张手和握拳之间的错判。';
+ const row=k=>[k,pct(c[k].correct,36*n),c[k].open_tp,c[k].close_tp,c[k].cross,c[k].rest_active,pct(c[k].rejected,36*n),pct(c[k].direct,24*n),pct(c[k].raw_correct,36*n)];
+ const heads='方法|准确率|张手|握拳|互判|静息判动作|拒判率|方向二选一|不拒判准确率';
+ table('cue',heads,models.map(row));table('alg',heads,Object.keys(c).filter(k=>!models.includes(k)).map(row));
+}
+for(const [k,label] of Object.entries(opts)){let b=document.createElement('button');b.textContent=label;b.dataset.k=k;b.onclick=()=>draw(k);E('nav').appendChild(b)}
+let select=document.createElement('select');select.id='individual';select.setAttribute('aria-label','单人复核');select.add(new Option('查看个人',''));
+for(const k of Object.keys(D).filter(k=>k.startsWith('S')))select.add(new Option(k,k));
+select.onchange=()=>draw(select.value||'unseen');E('nav').appendChild(select);draw('unseen');
+</script></body></html>
