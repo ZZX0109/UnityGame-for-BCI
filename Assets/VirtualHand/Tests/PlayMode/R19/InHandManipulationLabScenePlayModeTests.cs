@@ -189,6 +189,14 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 Assert.That(rotation.Max(value => value.relative_rotation_rad),
                     Is.GreaterThan(0.02f),
                     scenario + " produced no non-trivial palm-relative rotation.");
+                if (scenario == InHandManipulationScenario.CylinderRotationY)
+                {
+                    var hold = driver.Records.Where(row => row.phase.EndsWith("_settle")).ToArray();
+                    Assert.IsNotEmpty(hold);
+                    Assert.True(rotation.Concat(hold).All(row => row.has_owner && row.constraint_active &&
+                        row.active_finger_mask == row.requested_finger_mask),
+                        "Y-axis tripod lost contact during rotation or settling.");
+                }
                 Vector3 expectedAxis = scenario ==
                     InHandManipulationScenario.CylinderRotationX
                         ? Vector3.right : Vector3.up;

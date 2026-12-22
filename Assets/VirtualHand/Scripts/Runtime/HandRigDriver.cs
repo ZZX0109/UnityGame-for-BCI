@@ -527,6 +527,17 @@ namespace Neuralife.VirtualHand
         internal const float DesktopGraspPenetrationToleranceM = 0.00035f;
         internal ElenaSkinContactSampler GraspDeskSampler { get; set; }
         internal GraspGeometryTarget SlidingSurface { get; set; }
+        int _rollingPads;
+        internal int RollingPads
+        {
+            get => _rollingPads;
+            set
+            {
+                if (_rollingPads == value) return;
+                _rollingPads = value;
+                _blockedFingerGeometry = null;
+            }
+        }
         (int Pose, int Surfaces)? _blockedFingerGeometry;
         float[] _blockedFingerControls;
 
@@ -606,8 +617,9 @@ namespace Neuralife.VirtualHand
                 }
                 for (int channel = first; channel < first + 4; channel++)
                     _target[channel] = Mathf.Lerp(_current[channel], requested[channel], safe);
-                if (safe < 1f && SlidingSurface)
-                    SlideAtContact(first, requested, clearance);
+                bool rolling = (RollingPads & (1 << (first/4))) != 0;
+                if (SlidingSurface && (safe < 1f || rolling))
+                    SlideAtContact(first, requested, clearance, rolling);
                 else if (safe < 1f && GraspDeskSampler.GuardCylinderRelease &&
                          requested[first] < _current[first] && requested[first+1] < _current[first+1])
                     OpenAlongFreeJoints(first, requested, clearance);
@@ -649,7 +661,7 @@ namespace Neuralife.VirtualHand
         // Project the residual joint command onto the digit's contact tangent.
         // The gradient comes from the actual skinned distal patch; the final
         // candidate still passes the full hand, table and object sweep.
-        void SlideAtContact(int first, float[] requested, float clearance)
+        void SlideAtContact(int first, float[] requested, float clearance, bool rolling)
         {
             float Gap()
             {
@@ -665,15 +677,25 @@ namespace Neuralife.VirtualHand
                 return gap;
             }
 
+            Vector4 safePose = default;
+            for (int i = 0; i < 4; i++)
+            {
+                safePose[i] = _target[first+i];
+                if (rolling) _target[first+i] = _current[first+i];
+            }
             float gap = Gap();
-            if (!float.IsFinite(gap) || gap > .001f) return;
+            if (!float.IsFinite(gap) || gap > .001f)
+            {
+                for (int i = 0; i < 4; i++) _target[first+i] = safePose[i];
+                return;
+            }
             Vector4 basePose = default, remaining = default, gradient = default;
             for (int i = 0; i < 4; i++)
             {
                 int k = first + i;
                 float x = basePose[i] = _target[k];
                 remaining[i] = requested[k] - x;
-                if (i == 3) continue;
+                if (i == 3 && (!rolling || first != 0)) continue;
                 float h = x < .999f ? .001f : -.001f;
                 _target[k] = x + h;
                 gradient[i] = (Gap() - gap) / h;
@@ -681,24 +703,45 @@ namespace Neuralife.VirtualHand
             }
             // Penalize corrections at the distal hinge. The proximal hinge
             // has the longer lever for accommodating pad pressure.
-            var correction = new Vector4(gradient.x, .5f * gradient.y, .25f * gradient.z, 0f);
+            var correction = new Vector4(gradient.x, .5f * gradient.y, .25f * gradient.z, gradient.w);
             float norm = Vector4.Dot(correction, gradient);
-            if (!float.IsFinite(norm) || norm < 1e-9f) return;
+            if (!float.IsFinite(norm) || norm < 1e-9f)
+            {
+                for (int i = 0; i < 4; i++) _target[first+i] = safePose[i];
+                return;
+            }
             Vector4 step = remaining - correction * (Vector4.Dot(remaining,gradient)/norm);
             step *= Mathf.Min(1f,.025f/Mathf.Max(step.magnitude,1e-6f));
             float floor = SlidingSurface.FingerStopOffsetM - DesktopGraspPenetrationToleranceM;
-            float release = Mathf.Max(0f, floor + .00003f - gap);
+            float release = floor + .00003f - gap;
+            if (!rolling) release = Mathf.Max(0f,release);
             for (int pass = 0; pass < 3; pass++)
             {
                 Vector4 candidate = step + correction * (release/norm);
-                if (candidate.magnitude > .03f || Vector4.Dot(candidate,remaining) <= 0f) break;
+                if (rolling)
+                {
+                    // Reserve normal motion before spending the remaining command
+                    // budget along the tangent. Constrain to mechanically available axes.
+                    var axis = gradient;
+                    for (int k=0;k<4;k++)
+                        if ((basePose[k] <= 0 && axis[k]*release < 0) ||
+                            (basePose[k] >= 1 && axis[k]*release > 0)) axis[k]=0;
+                    var normal = axis * (release/Mathf.Max(axis.sqrMagnitude,1e-9f));
+                    var tangent = remaining - axis * (Vector4.Dot(axis, remaining)/Mathf.Max(axis.sqrMagnitude,1e-9f));
+                    float budget = Mathf.Min(.025f, remaining.magnitude);
+                    normal *= Mathf.Min(1f,budget/Mathf.Max(normal.magnitude,1e-7f));
+                    float free = Mathf.Sqrt(Mathf.Max(0f,budget*budget-normal.sqrMagnitude));
+                    candidate = normal + tangent * (Mathf.Min(1f,free/Mathf.Max(tangent.magnitude,1e-7f))/(1<<pass));
+                    if (Vector4.Dot(candidate,remaining) <= 0f) break;
+                }
+                if (candidate.magnitude > .03f || (!rolling && Vector4.Dot(candidate,remaining) <= 0f)) break;
                 for (int i = 0; i < 4; i++)
                     _target[first+i] = Mathf.Clamp01(basePose[i]+candidate[i]);
                 ApplyPose(_target);
                 if (GraspDeskSampler.FingerLimit(clearance) >= clearance) return;
                 step *= .5f;
             }
-            for (int i = 0; i < 4; i++) _target[first+i] = basePose[i];
+            for (int i = 0; i < 4; i++) _target[first+i] = rolling ? basePose[i] : safePose[i];
         }
 
         bool TestGraspFinger(int first, float[] requested, float amount, float minimumClearance)

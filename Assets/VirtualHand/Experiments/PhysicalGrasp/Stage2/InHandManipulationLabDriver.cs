@@ -361,11 +361,29 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             GUILayout.EndArea();
         }
 
-        bool SurfaceCylinder => SelectedScenario == InHandManipulationScenario.CylinderTranslation;
+        bool SurfaceCylinder => SelectedScenario == InHandManipulationScenario.CylinderTranslation ||
+            SelectedScenario == InHandManipulationScenario.CylinderRotationY;
 
         GraspGeometryTarget _sweptProp;
         float _originalFingerStop;
         Vector3 _referencePadBones;
+        Vector3[] _referenceRotationTips;
+
+        // Least squares rotation around the declared palm axis. Projecting
+        // only the sign of an unconstrained 3-D angle folds tilt into spin.
+        float SignedTipTurn(Vector3 axis)
+        {
+            var centre = TipBoneCentroid();
+            float sine = 0f, cosine = 0f;
+            for (int i = 0; i < _lastActiveTipBonePalm.Length; i++)
+            {
+                var a = Vector3.ProjectOnPlane(_referenceRotationTips[i] - _referencePadBones, axis);
+                var b = Vector3.ProjectOnPlane(_lastActiveTipBonePalm[i] - centre, axis);
+                sine += Vector3.Dot(axis, Vector3.Cross(a, b));
+                cosine += Vector3.Dot(a, b);
+            }
+            return Mathf.Atan2(sine, cosine) * Mathf.Rad2Deg;
+        }
         Vector3 TipBoneCentroid()
         {
             var sum = Vector3.zero;
@@ -382,6 +400,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             {
                 hand.handDriver.GraspDeskSampler = null;
                 hand.handDriver.SlidingSurface = null;
+                hand.handDriver.RollingPads = 0;
             }
             _sweptProp = null;
         }
@@ -641,6 +660,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (stage.Action == StageAction.SlipThresholdFailure &&
                 hasObservation && hasBinding)
                 ApplySlipFailure(body, beforeTarget, palmPose);
+
+            if (SelectedScenario == InHandManipulationScenario.CylinderRotationY)
+                contactDriver.handSamplers[0].handDriver.RollingPads =
+                    hasBinding && (stage.Action == StageAction.ManipulateRotation || stage.Action == StageAction.Settle) ?
+                    ActiveMaskFor(target.objectId) & stage.FingerMask : 0;
 
             bool targetRequestAccepted = _lastTargetAccepted;
             bool targetRequestPreviewClamped = _lastTargetClamped;
@@ -1426,7 +1450,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 }
                 _referenceConstellation = current;
                 _referenceTipRadius = TipRadius();
-                if (SurfaceCylinder) _referencePadBones = TipBoneCentroid();
+                if (SurfaceCylinder)
+                {
+                    _referencePadBones = TipBoneCentroid();
+                    _referenceRotationTips = _lastActiveTipBonePalm;
+                }
                 _referenceObjectPalm = actualObjectPalm;
                 _referenceValid = true;
                 Array.Copy(contactDriver.handSamplers[0].handDriver.LastControls,
@@ -1528,7 +1556,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 if (stage.Action == StageAction.Settle && SelectedScenario == InHandManipulationScenario.SphereRotation)
                     requested.rotation = binding.PalmRelativeRotationXyzw;
             }
-            else if (SurfaceCylinder)
+            else if (SurfaceCylinder && !includeRotation)
             {
                 // The closest skin vertex can change under rolling contact.
                 // Transport along the cap using the same material landmarks
@@ -1556,24 +1584,19 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (includeRotation && TryGetPalmRotationAxisConstraint(
                     SelectedScenario, out Vector3 constrainedAxis))
             {
-                Quaternion fingerDelta = PalmRelativePoseSample.Canonicalize(
-                    current.RotationPalm *
-                    Quaternion.Inverse(_referenceConstellation.RotationPalm));
-                float angleDeg = Quaternion.Angle(Quaternion.identity,
-                    fingerDelta);
-                // The Elena X-tripod constellation is substantially more
-                // sensitive than the Y trajectory. Apply a fixed solver gain
-                // before the existing axis constraint so one accepted sample
-                // cannot rotate the soft joint far enough to shed the tripod.
-                if (SelectedScenario == InHandManipulationScenario.CylinderRotationX)
-                    angleDeg *= 0.15f;
-                float sign = Mathf.Sign(Vector3.Dot(
-                    new Vector3(fingerDelta.x, fingerDelta.y, fingerDelta.z),
-                    constrainedAxis));
-                if (Mathf.Approximately(sign, 0f))
-                    sign = 1f;
+                float turnDeg;
+                if (SurfaceCylinder)
+                    turnDeg = SignedTipTurn(constrainedAxis);
+                else
+                {
+                    // Preserve the original X-tripod response.
+                    Quaternion delta = PalmRelativePoseSample.Canonicalize(
+                        current.RotationPalm * Quaternion.Inverse(_referenceConstellation.RotationPalm));
+                    float sign = Mathf.Sign(Vector3.Dot(new Vector3(delta.x, delta.y, delta.z), constrainedAxis));
+                    turnDeg = sign * Quaternion.Angle(Quaternion.identity, delta) * 0.15f;
+                }
                 requested.rotation = PalmRelativePoseSample.Canonicalize(
-                    Quaternion.AngleAxis(sign * angleDeg, constrainedAxis) *
+                    Quaternion.AngleAxis(turnDeg, constrainedAxis) *
                     _referenceObjectPalm.rotation);
                 // On Y, project the offset onto the same arc as the orientation.
                 // Preserve the X rig's separate angular gain and translation.
@@ -1583,6 +1606,29 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         Quaternion.Inverse(_referenceObjectPalm.rotation);
                     requested.position = current.CentroidPalmM + turn *
                         (_referenceObjectPalm.position - _referenceConstellation.CentroidPalmM);
+                    // Tilting about the centroid can bury the leading pad.
+                    // Leave normal clearance at the nearest measured vertex.
+                    if (!contactDriver.handSamplers[0].TryReadBakedSkin(out var vertices, out _))
+                    {
+                        _lastTargetAccepted = _lastTargetClamped = false;
+                        _lastTargetRefusal = "missing_skin";
+                        return;
+                    }
+                    var proposed = Matrix4x4.TRS(palmPose.position + palmPose.rotation * requested.position,
+                        palmPose.rotation * requested.rotation, Vector3.one);
+                    float clearance = ElenaSkinContactSampler.MeasurePropClearance(target, vertices,
+                        target.transform.localToWorldMatrix * proposed.inverse);
+                    if (!Finite(clearance))
+                    {
+                        _lastTargetAccepted = _lastTargetClamped = false;
+                        _lastTargetRefusal = "invalid_clearance";
+                        return;
+                    }
+                    // Share the existing contact band as the three gaps diverge,
+                    // retaining a positive margin on the leading edge.
+                    float spread = _lastActiveSignedDistances.Max() - _lastActiveSignedDistances.Min();
+                    float reserve = Mathf.Clamp((.001f - spread) * .5f, .00017f, SlideGapM);
+                    requested.position += requested.rotation * Vector3.up * Mathf.Min(0f, clearance - reserve);
                 }
             }
 
