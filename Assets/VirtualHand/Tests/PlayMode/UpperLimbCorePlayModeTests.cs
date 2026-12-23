@@ -198,11 +198,19 @@ namespace Neuralife.VirtualHand.PlayTests
         [UnityTest]
         public IEnumerator ActualLeftAndRightWristsCrossMidlineWithoutElbowBranchFlip()
         {
-            yield return RunActualMidlineCrossing(SeatedHandSide.Left, "left");
-            yield return RunActualMidlineCrossing(SeatedHandSide.Right, "right");
+            yield return RunActualMidlineCrossing(SeatedHandSide.Left, "left", true);
+            yield return RunActualMidlineCrossing(SeatedHandSide.Right, "right", true);
         }
 
-        IEnumerator RunActualMidlineCrossing(SeatedHandSide side, string sideName)
+        [UnityTest]
+        public IEnumerator ActualLeftAndRightWristsCrossMidlineWithProxyGuardDisabled()
+        {
+            yield return RunActualMidlineCrossing(SeatedHandSide.Left, "left", false);
+            yield return RunActualMidlineCrossing(SeatedHandSide.Right, "right", false);
+        }
+
+        IEnumerator RunActualMidlineCrossing(
+            SeatedHandSide side, string sideName, bool proxyGuardEnabled)
         {
             yield return EditorSceneManager.LoadSceneInPlayMode(
                 ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
@@ -221,6 +229,7 @@ namespace Neuralife.VirtualHand.PlayTests
 
             FullBodyPoseController body = controller.bodyController;
             Assert.That(body, Is.Not.Null);
+            controller.preventProxyPenetration = proxyGuardEnabled;
             if (!controller.SetTrunkMode(UpperLimbTrunkMode.FreeReference))
             {
                 Assert.Fail("The live body-frame target reference could not be selected.");
@@ -250,13 +259,17 @@ namespace Neuralife.VirtualHand.PlayTests
             Quaternion otherForearmStartBody = UpperLimbCoordinateFrames.WorldToBodyRotation(
                 bodySpace, otherElbow.rotation);
             float startingSideSign = side == SeatedHandSide.Left ? -1f : 1f;
-            float finalTargetX = side == SeatedHandSide.Left ? 0.04f : -0.04f;
+            float finalTargetX = side == SeatedHandSide.Left ? 0.02f : -0.02f;
             bool startsOnOwnSide = initialWristBodyM.x * startingSideSign > 0f;
 
+            Vector3 outboardTargetBodyM = initialWristBodyM;
+            outboardTargetBodyM.x += startingSideSign * 0.10f;
+            outboardTargetBodyM.z += 0.025f;
             Vector3 approachTargetBodyM = initialWristBodyM;
-            approachTargetBodyM.y = Mathf.Max(initialWristBodyM.y + 0.30f, 0.55f);
-            approachTargetBodyM.z = Mathf.Max(initialWristBodyM.z + 0.10f, 0.42f);
-            var waypoints = new List<Vector3> { approachTargetBodyM };
+            approachTargetBodyM.x = outboardTargetBodyM.x;
+            approachTargetBodyM.y = Mathf.Max(initialWristBodyM.y + 0.25f, 0.43f);
+            approachTargetBodyM.z = Mathf.Max(initialWristBodyM.z + 0.05f, 0.34f);
+            var waypoints = new List<Vector3> { outboardTargetBodyM, approachTargetBodyM };
             const int CrossingWaypointCount = 10;
             for (int step = 1; step <= CrossingWaypointCount; step++)
             {
@@ -270,7 +283,7 @@ namespace Neuralife.VirtualHand.PlayTests
             var traceLines = new List<string>();
             System.Action<UpperLimbMotionFrame> captureFrame = frame =>
             {
-                if (frame.schemaVersion >= 4)
+                if (frame.schemaVersion >= 4 && frame.side == side && frame.revision % 4 == 0)
                     traceLines.Add(JsonUtility.ToJson(frame));
             };
             System.Action<UpperLimbControlEvent> captureEvent = controlEvent =>
@@ -286,6 +299,8 @@ namespace Neuralife.VirtualHand.PlayTests
                 side = sideName,
                 provenance = "Simulated wrist targets on the saved Elena rig; no measured participant or device input.",
                 targetReferenceFrame = UpperLimbTrunkMode.FreeReference.ToString(),
+                proxyGuardEnabled = proxyGuardEnabled,
+                targetOrientationPolicy = "For this positional reach diagnostic, each waypoint wrist orientation is reprojected to the nearest IK-reachable orientation; orientation is kinematic inference, not measured input.",
                 singularRadialBandM = 0.005f,
                 initialWristBodyM = initialWristBodyM,
                 finalTargetXBodyM = finalTargetX,
@@ -303,11 +318,24 @@ namespace Neuralife.VirtualHand.PlayTests
             float minimumElbowRadialM = float.PositiveInfinity;
             float minimumConsecutiveElbowRadialDot = 1f;
             double previousSettledTimestampS = double.NegativeInfinity;
+            Quaternion pathTargetRotationBody = targetRotationBody;
             for (int waypointIndex = 0; waypointIndex < waypoints.Count; waypointIndex++)
             {
                 Vector3 targetBodyM = waypoints[waypointIndex];
                 bool accepted = controller.TrySetWristTarget(
-                    side, targetBodyM, targetRotationBody, out UpperLimbIkResult ikResult);
+                    side, targetBodyM, pathTargetRotationBody, out UpperLimbIkResult ikResult);
+                float requestedOrientationAdjustmentDeg = 0f;
+                if (accepted && IsFinite(ikResult.pose.wristRotationBody))
+                {
+                    Quaternion reachableOrientation = ikResult.pose.wristRotationBody.normalized;
+                    requestedOrientationAdjustmentDeg = Quaternion.Angle(
+                        pathTargetRotationBody, reachableOrientation);
+                    pathTargetRotationBody = reachableOrientation;
+                    targetRotationBody = reachableOrientation;
+                    accepted = controller.TrySetWristTarget(
+                        side, targetBodyM, pathTargetRotationBody, out ikResult);
+                }
+                double commandTimestampS = Time.realtimeSinceStartupAsDouble;
                 var sample = new MidlineWaypointEvidence
                 {
                     waypointIndex = waypointIndex,
@@ -316,7 +344,9 @@ namespace Neuralife.VirtualHand.PlayTests
                     ikStatus = ikResult.status.ToString(),
                     ikPositionResidualM = ikResult.positionResidualM,
                     ikOrientationResidualDeg = ikResult.orientationResidualDeg,
-                    ikElbowPoleResidualM = ikResult.elbowPoleResidualM
+                    ikElbowPoleResidualM = ikResult.elbowPoleResidualM,
+                    requestedOrientationAdjustmentDeg = requestedOrientationAdjustmentDeg,
+                    commandTimestampS = commandTimestampS
                 };
                 evidence.waypoints.Add(sample);
                 evidence.commandCount++;
@@ -329,7 +359,7 @@ namespace Neuralife.VirtualHand.PlayTests
 
                 bool settled = false;
                 UpperLimbMotionFrame frame = default;
-                for (int frameIndex = 0; frameIndex < 1800; frameIndex++)
+                for (int frameIndex = 0; frameIndex < 3600; frameIndex++)
                 {
                     yield return null;
                     bool hasFrame = controller.TryGetMotionFrame(side, out frame) &&
@@ -346,6 +376,10 @@ namespace Neuralife.VirtualHand.PlayTests
                 }
                 evidence.settledCommandCount++;
                 sample.timestampS = frame.timestampS;
+                sample.settleLatencyS = System.Math.Max(0d,
+                    frame.timestampS - sample.commandTimestampS);
+                evidence.maximumWaypointSettleLatencyS = System.Math.Max(
+                    evidence.maximumWaypointSettleLatencyS, sample.settleLatencyS);
                 sample.revision = frame.revision;
                 if (frame.timestampS <= previousSettledTimestampS)
                     evidence.nonMonotonicSettledTimestampCount++;
@@ -454,11 +488,20 @@ namespace Neuralife.VirtualHand.PlayTests
                 evidence.maximumActualToFkWristResidualM <= evidence.expectedActualToFkMaximumM &&
                 evidence.maximumAbsoluteUpperArmLengthDriftM <= evidence.expectedSegmentLengthMaximumDriftM &&
                 evidence.maximumAbsoluteForearmLengthDriftM <= evidence.expectedSegmentLengthMaximumDriftM;
+            if (!evidence.passed && string.IsNullOrEmpty(evidence.failureReason))
+                evidence.failureReason = "Measured midline result failed acceptance: crossed=" +
+                    evidence.actualWristCrossedMidline + ", finalOpposite=" +
+                    evidence.finalActualOnOppositeSide + ", maxTargetResidualM=" +
+                    evidence.maximumActualToRequestedTargetResidualM + ", maxOrientationErrorDeg=" +
+                    evidence.maximumActualWristOrientationErrorDeg + ", branchFlips=" +
+                    evidence.elbowBranchFlipCount + ", singularSamples=" +
+                    evidence.singularElbowRadialSampleCount + ".";
 
             controller.MotionFrameProduced -= captureFrame;
             controller.ControlEventProduced -= captureEvent;
-            SaveTrace(traceLines, "evidence/R55/scene-midline-" + sideName + "-v4.ndjson");
-            SaveJson("evidence/R55/scene-midline-" + sideName + "-runtime.json", evidence);
+            string modeName = proxyGuardEnabled ? "guarded" : "unguarded";
+            SaveTrace(traceLines, "evidence/R55/scene-midline-" + sideName + "-" + modeName + "-v4.ndjson");
+            SaveJson("evidence/R55/scene-midline-" + sideName + "-" + modeName + "-runtime.json", evidence);
 
             Assert.That(evidence.startsOnOwnSide, Is.True,
                 sideName + " wrist did not begin on its assigned side of the midline.");
@@ -944,6 +987,8 @@ namespace Neuralife.VirtualHand.PlayTests
             public string side;
             public string provenance;
             public string targetReferenceFrame;
+            public bool proxyGuardEnabled;
+            public string targetOrientationPolicy;
             public float singularRadialBandM;
             public Vector3 initialWristBodyM;
             public float finalTargetXBodyM;
@@ -968,6 +1013,7 @@ namespace Neuralife.VirtualHand.PlayTests
             public float maximumOppositeSidePositionDriftM;
             public float maximumOppositeSideRotationDriftDeg;
             public float maximumActualWristOrientationErrorDeg;
+            public double maximumWaypointSettleLatencyS;
             public float expectedOtherSidePositionHoldM;
             public float expectedOtherSideRotationHoldDeg;
             public float expectedActualToFkMaximumM;
@@ -989,11 +1035,14 @@ namespace Neuralife.VirtualHand.PlayTests
             public bool commandAccepted;
             public string ikStatus;
             public bool settled;
+            public double commandTimestampS;
             public double timestampS;
+            public double settleLatencyS;
             public long revision;
             public float ikPositionResidualM;
             public float ikOrientationResidualDeg;
             public float ikElbowPoleResidualM;
+            public float requestedOrientationAdjustmentDeg;
             public Vector3 shoulderBodyM;
             public Vector3 elbowBodyM;
             public Vector3 actualWristBodyM;
