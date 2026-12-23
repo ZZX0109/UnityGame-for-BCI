@@ -45,10 +45,12 @@ namespace Neuralife.VirtualHand.EditorTools
             }
             else
             {
-                scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
+                scene = SceneManager.GetSceneByPath(ScenePath);
+                if (!scene.IsValid() || !scene.isLoaded)
+                    scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
             }
 
-            var root = GameObject.Find(RootName);
+            var root = FindRoot(scene, RootName);
             if (root == null)
             {
                 root = new GameObject(RootName);
@@ -102,16 +104,14 @@ namespace Neuralife.VirtualHand.EditorTools
             bridge.RightProfilePath = "Assets/VirtualHand/Resources/Rig/ElenaFF/ElenaNativeRig_R.asset";
 
             // draggable target handles (one per digit, both hands);
-            // r12: sweep the WHOLE loaded scene by name — the r7 save
-            // order left 4 orphaned handles outside the lab root with
-            // broken (null) script components, which a root-only child
-            // sweep never removed and which then masked 4 of the 10
-            // handles from the runtime scene query.
-            foreach (var go in UnityEngine.Object.FindObjectsOfType<GameObject>(true))
-                if (go != null && go.name.StartsWith("Target_"))
-                    UnityEngine.Object.DestroyImmediate(go);
+            // Update the existing objects in place. Replacing the prefab
+            // instances and all ten handles on every build changed every
+            // scene file ID and made review diffs noisy.
             CreateHandles(root.transform, rightLab, rightProvider, "R");
             CreateHandles(root.transform, leftLab, leftProvider, "L");
+            RemoveOrphanHandles(scene, root.transform);
+
+            ConfigureLabCamera(scene);
 
             // r6: per-frame runner + status canvas (recreated when missing
             // after a reopen; the runner self-heals in Awake/OnEnable too).
@@ -140,7 +140,19 @@ namespace Neuralife.VirtualHand.EditorTools
             Transform parent, Vector3 localPosition)
         {
             var existing = parent.Find(name);
-            if (existing != null) UnityEngine.Object.DestroyImmediate(existing.gameObject);
+            if (existing != null)
+            {
+                var source = PrefabUtility.GetCorrespondingObjectFromSource(
+                    existing.gameObject);
+                if (source == prefab)
+                {
+                    existing.localPosition = localPosition;
+                    existing.localRotation = Quaternion.identity;
+                    existing.localScale = Vector3.one;
+                    return existing.gameObject;
+                }
+                UnityEngine.Object.DestroyImmediate(existing.gameObject);
+            }
             var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
             instance.name = name;
             instance.transform.SetParent(parent, false);
@@ -161,25 +173,73 @@ namespace Neuralife.VirtualHand.EditorTools
             string[] digits = { "Thumb", "Index", "Middle", "Ring", "Little" };
             for (int d = 0; d < 5; d++)
             {
-                var handle = new GameObject($"Target_{side}_{digits[d]}");
-                handle.transform.SetParent(root, false);
+                string name = $"Target_{side}_{digits[d]}";
+                var handle = root.Find(name)?.gameObject;
+                if (handle == null)
+                {
+                    handle = new GameObject(name);
+                    handle.transform.SetParent(root, false);
+                }
                 // r12: TipBindPosition lives in the SOLVER's rig-root frame
                 // (frozen at construction) — place the world handle through
                 // the solver frame boundary, at the actual bind-pose tip.
                 handle.transform.position =
                     provider.SolverFrame.TransformPoint(
                         provider.TipBindPosition(d));
-                // r12: the handle is a VISIBLE, draggable scene object — a
-                // small sphere body (captured by GameView renders) plus the
-                // collider OnMouseDrag needs to fire at all.
-                var body = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                body.name = "body";
-                body.transform.SetParent(handle.transform, false);
-                body.transform.localScale = Vector3.one * 0.012f;
-                handle.AddComponent<SphereCollider>().radius = 0.012f;
-                var component = handle.AddComponent<FingertipTargetHandle>();
+                var body = handle.transform.Find("body")?.gameObject;
+                if (body == null)
+                {
+                    body = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    body.name = "body";
+                    body.transform.SetParent(handle.transform, false);
+                }
+                // CreatePrimitive adds a child SphereCollider by default.
+                // Unity routes OnMouseDrag to the object whose Collider was
+                // hit, so that child collider intercepted pointer hits while
+                // the drag handler lived on the parent. Keep only the parent
+                // collider, which is also the collider positioned beside the
+                // true solver target for visibility and finger separation.
+                var bodyCollider = body.GetComponent<SphereCollider>();
+                if (bodyCollider != null)
+                    UnityEngine.Object.DestroyImmediate(bodyCollider);
+                if (handle.GetComponent<SphereCollider>() == null)
+                    handle.AddComponent<SphereCollider>();
+                var component = handle.GetComponent<FingertipTargetHandle>()
+                    ?? handle.AddComponent<FingertipTargetHandle>();
                 component.Side = side;
                 component.Digit = d;
+                component.ConfigureMarker();
+            }
+        }
+
+        static GameObject FindRoot(Scene scene, string name)
+        {
+            foreach (var candidate in scene.GetRootGameObjects())
+                if (candidate.name == name) return candidate;
+            return null;
+        }
+
+        static void RemoveOrphanHandles(Scene scene, Transform root)
+        {
+            foreach (var go in scene.GetRootGameObjects())
+            {
+                if (go == root.gameObject) continue;
+                var descendants = go.GetComponentsInChildren<Transform>(true);
+                foreach (var child in descendants)
+                    if (child != root && child.name.StartsWith("Target_"))
+                        UnityEngine.Object.DestroyImmediate(child.gameObject);
+            }
+        }
+
+        static void ConfigureLabCamera(Scene scene)
+        {
+            foreach (var go in scene.GetRootGameObjects())
+            {
+                if (go.name != "Main Camera") continue;
+                go.transform.position = new Vector3(0f, 1.15f, -1.7f);
+                var camera = go.GetComponent<Camera>();
+                if (camera != null) camera.fieldOfView = 45f;
+                return;
             }
         }
     }

@@ -49,10 +49,47 @@ namespace Neuralife.VirtualHand.Tests
                 foreach (Transform child in root.transform)
                 {
                     var handle = child.GetComponent<FingertipTargetHandle>();
-                    if (handle != null) handles++;
+                    if (handle == null) continue;
+                    handles++;
+
+                    var hitCollider = handle.GetComponent<SphereCollider>();
+                    Assert.That(hitCollider, Is.Not.Null,
+                        child.name + " owns the pointer collider with its drag handler");
+                    Assert.That(handle.GetComponentsInChildren<Collider>(true),
+                        Has.Length.EqualTo(1),
+                        child.name + " has no primitive child collider to intercept OnMouseDrag");
+                    Assert.That(hitCollider.radius,
+                        Is.EqualTo(FingertipTargetHandle.MarkerColliderRadius).Within(0.000001f));
+
+                    Vector3 markerOffset = FingertipTargetHandle.MarkerOffset(
+                        handle.Side, handle.Digit);
+                    Assert.That(Vector3.Distance(hitCollider.center, markerOffset),
+                        Is.LessThan(0.000001f),
+                        child.name + " collider sits on the visible marker");
+                    var body = child.Find("body");
+                    Assert.That(body, Is.Not.Null,
+                        child.name + " has a visible digit marker");
+                    Assert.That(body.GetComponent<Collider>(), Is.Null,
+                        child.name + " visible primitive does not intercept the parent drag script");
+                    Assert.That(Vector3.Distance(body.localPosition, markerOffset),
+                        Is.LessThan(0.000001f));
+                    Assert.That(body.localScale.x,
+                        Is.EqualTo(FingertipTargetHandle.MarkerVisualScale).Within(0.000001f));
                 }
                 Assert.That(handles, Is.EqualTo(10),
                     "10 handles (5 digits x 2 hands)");
+
+                var rightHand = root.transform.Find("Hand_R").gameObject;
+                var rightIndex = root.transform.Find("Target_R_Index").gameObject;
+                var rebuilt = FingertipTargetLabBuilder.Build();
+                Assert.That(rebuilt, Is.SameAs(root),
+                    "building an already loaded lab reuses its scene root");
+                Assert.That(root.transform.Find("Hand_R").gameObject,
+                    Is.SameAs(rightHand),
+                    "a rebuild preserves the hand prefab instance and scene IDs");
+                Assert.That(root.transform.Find("Target_R_Index").gameObject,
+                    Is.SameAs(rightIndex),
+                    "a rebuild preserves target handle objects and scene IDs");
             }
             finally
             {

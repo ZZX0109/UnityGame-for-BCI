@@ -177,6 +177,47 @@ namespace Neuralife.VirtualHand.PlayTests
 
         static float DegBetween(Quaternion a, Quaternion b) => Quaternion.Angle(a, b);
 
+        [UnityTest]
+        public IEnumerator SavedSceneMarkerRayHitsItsHandleBeforeHandGeometry()
+        {
+            yield return RunRoute(2);
+            var handles = SceneHandles();
+            Assert.That(handles, Has.Length.EqualTo(10),
+                "the saved scene provides one handle for every digit on both sides");
+
+            Camera sceneCamera = null;
+            foreach (var root in _labScene.GetRootGameObjects())
+                foreach (var camera in root.GetComponentsInChildren<Camera>(true))
+                    if (camera.gameObject.name == "Main Camera")
+                        sceneCamera = camera;
+            Assert.That(sceneCamera, Is.Not.Null,
+                "the raycast check uses the saved lab camera");
+
+            Physics.SyncTransforms();
+            foreach (var handle in handles)
+            {
+                var collider = handle.GetComponent<SphereCollider>();
+                Assert.That(collider, Is.Not.Null,
+                    handle.name + " owns the collider that receives OnMouseDrag");
+                Assert.That(handle.GetComponentsInChildren<Collider>(true),
+                    Has.Length.EqualTo(1),
+                    handle.name + " has no child primitive collider that can intercept the event");
+
+                Vector3 markerWorld = handle.transform.TransformPoint(collider.center);
+                Vector3 screen = sceneCamera.WorldToScreenPoint(markerWorld);
+                Assert.That(screen.z, Is.GreaterThan(0f),
+                    handle.name + " marker is in front of the saved camera");
+                Ray ray = sceneCamera.ScreenPointToRay(screen);
+                var hits = Physics.RaycastAll(ray, 20f, ~0,
+                    QueryTriggerInteraction.Ignore);
+                Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+                Assert.That(hits.Length, Is.GreaterThan(0),
+                    handle.name + " marker is raycastable");
+                Assert.That(hits[0].collider, Is.EqualTo(collider),
+                    handle.name + " marker ray reaches the drag component before hand geometry or another finger");
+            }
+        }
+
         [Test]
         public void PointerProjection_PreservesGrabOffsetAndTracksScreenDelta()
         {
@@ -227,6 +268,42 @@ namespace Neuralife.VirtualHand.PlayTests
             }
         }
 
+        [Test]
+        public void PointerDown_CapturesOffsetBeforeFirstDragFrame()
+        {
+            var cameraObject = new GameObject("pointer-down test camera");
+            var handleObject = new GameObject("pointer-down test handle");
+            try
+            {
+                var camera = cameraObject.AddComponent<Camera>();
+                cameraObject.transform.position = new Vector3(0f, 0f, -5f);
+                cameraObject.transform.rotation = Quaternion.identity;
+                camera.pixelRect = new Rect(0f, 0f, 1000f, 1000f);
+                var handle = handleObject.AddComponent<FingertipTargetHandle>();
+
+                Vector3 handleStart = new Vector3(0.3f, 0.2f, 0f);
+                Vector3 pointerDown = handleStart + new Vector3(0.12f, -0.08f, 0f);
+                Vector3 pointerMove = pointerDown + new Vector3(0.2f, 0.15f, 0f);
+                handle.transform.position = handleStart;
+
+                Assert.That(BeginDragAtPointer(handle, camera,
+                    camera.WorldToScreenPoint(pointerDown)), Is.True,
+                    "OnMouseDown captures the original pointer-to-handle offset");
+                Vector3 dragged;
+                Assert.That(ProjectDragPosition(handle, camera,
+                    camera.WorldToScreenPoint(pointerMove), out dragged), Is.True);
+                Assert.That(Vector3.Distance(dragged,
+                    handleStart + (pointerMove - pointerDown)),
+                    Is.LessThan(0.00001f),
+                    "the first OnMouseDrag frame follows the movement since pointer-down");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(cameraObject);
+                UnityEngine.Object.DestroyImmediate(handleObject);
+            }
+        }
+
         static bool ProjectDragPosition(FingertipTargetHandle handle,
             Camera camera, Vector3 screenPosition, out Vector3 worldPosition)
         {
@@ -239,6 +316,17 @@ namespace Neuralife.VirtualHand.PlayTests
             bool success = (bool)method.Invoke(handle, arguments);
             worldPosition = (Vector3)arguments[2];
             return success;
+        }
+
+        static bool BeginDragAtPointer(FingertipTargetHandle handle,
+            Camera camera, Vector3 screenPosition)
+        {
+            MethodInfo method = typeof(FingertipTargetHandle).GetMethod(
+                "BeginDrag", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(method, Is.Not.Null,
+                "pointer-down initialization exists for numeric verification");
+            return (bool)method.Invoke(handle,
+                new object[] { camera, screenPosition });
         }
 
         static string CapturePath(string name)
