@@ -113,7 +113,10 @@ namespace Neuralife.VirtualHand.PlayTests
                         $"{side} forearm failed to settle at {requestedPronationDeg}°; current={settled.frame.finalOutputAngles.forearmPronationDeg:F2}°, admission='{controller.LastAdmissionError}'.");
 
                     UpperLimbMotionFrame frame = settled.frame;
-                    Assert.That(frame.schemaVersion, Is.EqualTo(4));
+                    Assert.That(frame.schemaVersion, Is.EqualTo(5));
+                    Assert.That(frame.angleUnit, Is.EqualTo("rad"));
+                    Assert.That(frame.canonicalAngleUnit, Is.EqualTo("rad"));
+                    Assert.That(frame.legacyAngleUnit, Is.EqualTo("deg"));
                     Assert.That(frame.hasKinematicReferencePose, Is.True);
                     Assert.That(frame.isValid, Is.True);
                     Assert.That(frame.hasMeasuredInput, Is.False,

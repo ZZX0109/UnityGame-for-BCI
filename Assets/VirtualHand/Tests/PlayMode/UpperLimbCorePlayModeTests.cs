@@ -34,6 +34,10 @@ namespace Neuralife.VirtualHand.PlayTests
             for (int i = 0; i < 180 && !controller.IsReady; i++)
                 yield return null;
             Assert.That(controller.IsReady, Is.True, controller.LastAdmissionError);
+            Assert.That(controller.preventProxyPenetration, Is.True,
+                "The saved Game04 arm lab must exercise its geometric collision guard.");
+            Assert.That(controller.CollisionGuardUnavailable, Is.False,
+                "The arm lab must have valid collision-proxy settings and bone geometry.");
             FullBodyPoseController body = controller.bodyController;
             Assert.That(body, Is.Not.Null);
 
@@ -47,7 +51,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 traceLines.Add(JsonUtility.ToJson(controlEvent));
             controller.MotionFrameProduced += captureFrame;
             controller.ControlEventProduced += captureEvent;
-            // Record a neutral sample so the trace includes the first command change on both sides.
+            // Record the initial arm pose so the trace includes each command transition.
             yield return null;
 
             Vector3 rightElbowBeforeLeftCommand = UpperLimbCoordinateFrames.WorldToBodyPosition(
@@ -59,10 +63,8 @@ namespace Neuralife.VirtualHand.PlayTests
             Quaternion rightForearmRotationBeforeLeftCommand = UpperLimbCoordinateFrames.WorldToBodyRotation(
                 controller.bodySpace, body.rightElbow.rotation);
             UpperLimbJointAngles leftBeforeLeftCommand = controller.LeftCurrent;
-            UpperLimbJointAngles leftTarget = new UpperLimbJointAngles
-            {
-                shoulderFlexionDeg = 8f
-            };
+            UpperLimbJointAngles leftTarget = controller.LeftCurrent;
+            leftTarget.shoulderFlexionDeg = 8f;
             Assert.That(controller.TrySetJointAngles(SeatedHandSide.Left,
                 leftTarget, out _, out _), Is.True);
 
@@ -74,7 +76,7 @@ namespace Neuralife.VirtualHand.PlayTests
             {
                 yield return null;
                 leftFramePublished = controller.TryGetMotionFrame(SeatedHandSide.Left, out leftFrame) &&
-                    leftFrame.schemaVersion == 4 && leftFrame.hasKinematicReferencePose;
+                    leftFrame.schemaVersion >= 4 && leftFrame.hasKinematicReferencePose;
                 leftArmMoved = leftFramePublished &&
                     !leftFrame.finalOutputAngles.ApproximatelyEquals(leftBeforeLeftCommand, 0.05f);
                 leftSettled = leftFramePublished && IsSettled(leftFrame, leftTarget);
@@ -87,6 +89,9 @@ namespace Neuralife.VirtualHand.PlayTests
                 $"frameOutput={leftFrame.finalOutputAngles.shoulderFlexionDeg:F2}, " +
                 $"target={leftTarget.shoulderFlexionDeg:F2}, collision={leftFrame.collisionStatus}, " +
                 $"guardLimited={controller.CollisionMotionLimited}, error='{controller.LastAdmissionError}'.");
+            Assert.That(leftFrame.hasCollisionEvaluation, Is.True);
+            Assert.That(leftFrame.collisionEvaluationModel,
+                Is.EqualTo(UpperLimbCollisionEvaluator.ModelId));
             Assert.That(Vector3.Distance(rightElbowBeforeLeftCommand,
                 UpperLimbCoordinateFrames.WorldToBodyPosition(controller.bodySpace, body.rightElbow.position)),
                 Is.LessThan(0.0001f), "A left-only command moved the right elbow.");
@@ -127,10 +132,8 @@ namespace Neuralife.VirtualHand.PlayTests
             Quaternion leftForearmRotationBeforeRightCommand = UpperLimbCoordinateFrames.WorldToBodyRotation(
                 controller.bodySpace, body.leftElbow.rotation);
             UpperLimbJointAngles rightBeforeRightCommand = controller.RightCurrent;
-            UpperLimbJointAngles rightTarget = new UpperLimbJointAngles
-            {
-                shoulderFlexionDeg = 8f
-            };
+            UpperLimbJointAngles rightTarget = controller.RightCurrent;
+            rightTarget.shoulderFlexionDeg = 8f;
             Assert.That(controller.TrySetJointAngles(SeatedHandSide.Right,
                 rightTarget, out _, out _), Is.True);
 
@@ -142,7 +145,7 @@ namespace Neuralife.VirtualHand.PlayTests
             {
                 yield return null;
                 rightFramePublished = controller.TryGetMotionFrame(SeatedHandSide.Right, out rightFrame) &&
-                    rightFrame.schemaVersion == 4 && rightFrame.hasKinematicReferencePose;
+                    rightFrame.schemaVersion >= 4 && rightFrame.hasKinematicReferencePose;
                 rightArmMoved = rightFramePublished &&
                     !rightFrame.finalOutputAngles.ApproximatelyEquals(rightBeforeRightCommand, 0.05f);
                 rightSettled = rightFramePublished && IsSettled(rightFrame, rightTarget);
@@ -157,6 +160,9 @@ namespace Neuralife.VirtualHand.PlayTests
                 $"output={rightFrame.finalOutputAngles.shoulderFlexionDeg:F2}, " +
                 $"target={rightTarget.shoulderFlexionDeg:F2}, collision={rightFrame.collisionStatus}, " +
                 $"guardLimited={controller.CollisionMotionLimited}.");
+            Assert.That(rightFrame.hasCollisionEvaluation, Is.True);
+            Assert.That(rightFrame.collisionEvaluationModel,
+                Is.EqualTo(UpperLimbCollisionEvaluator.ModelId));
             Assert.That(Vector3.Distance(leftElbowBeforeRightCommand,
                 UpperLimbCoordinateFrames.WorldToBodyPosition(controller.bodySpace, body.leftElbow.position)),
                 Is.LessThan(0.0001f), "A right-only command moved the left elbow.");
@@ -333,7 +339,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 {
                     yield return null;
                     bool hasFrame = controller.TryGetMotionFrame(side, out frame) &&
-                        frame.schemaVersion == 4 && frame.hasKinematicReferencePose;
+                        frame.schemaVersion >= 4 && frame.hasKinematicReferencePose;
                     settled = hasFrame && IsSettled(frame, ikResult.jointAngles);
                     if (settled) break;
                 }
@@ -582,7 +588,7 @@ namespace Neuralife.VirtualHand.PlayTests
             {
                 yield return null;
                 bool hasFrame = controller.TryGetMotionFrame(SeatedHandSide.Left, out recoveredFrame) &&
-                    recoveredFrame.schemaVersion == 4 && recoveredFrame.hasKinematicReferencePose;
+                    recoveredFrame.schemaVersion >= 4 && recoveredFrame.hasKinematicReferencePose;
                 recoveredAndSettled = hasFrame && IsSettled(recoveredFrame, validTarget);
                 if (recoveredAndSettled) break;
             }
@@ -703,9 +709,9 @@ namespace Neuralife.VirtualHand.PlayTests
             {
                 yield return null;
                 bool hasLeft = controller.TryGetMotionFrame(SeatedHandSide.Left, out leftFrame) &&
-                    leftFrame.schemaVersion == 4 && leftFrame.hasKinematicReferencePose;
+                    leftFrame.schemaVersion >= 4 && leftFrame.hasKinematicReferencePose;
                 bool hasRight = controller.TryGetMotionFrame(SeatedHandSide.Right, out rightFrame) &&
-                    rightFrame.schemaVersion == 4 && rightFrame.hasKinematicReferencePose;
+                    rightFrame.schemaVersion >= 4 && rightFrame.hasKinematicReferencePose;
                 bothSettled = hasLeft && hasRight && IsSettled(leftFrame, leftTarget) &&
                     IsSettled(rightFrame, rightTarget);
                 if (bothSettled) break;

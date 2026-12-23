@@ -3,7 +3,8 @@
   "rootNamespace": "Neuralife.VirtualHand.Experiments.PhysicalGrasp",
   "references": [
     "Neuralife.VirtualHand.Runtime",
-    "Neuralife.VirtualHand.ContactGrasp"
+    "Neuralife.VirtualHand.ContactGrasp",
+    "Neuralife.UpperLimb.Core"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

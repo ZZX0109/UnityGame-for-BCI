@@ -17,6 +17,7 @@
     "com.unity.modules.animation": "1.0.0",
     "com.unity.inputsystem": "1.7.0",
     "com.unity.xr.management": "4.4.1",
-    "com.unity.xr.openxr": "1.11.0"
+    "com.unity.xr.openxr": "1.11.0",
+    "com.neuralife.upper-limb-core": "https://github.com/ZZX0109/UnityGame-for-BCI.git?path=Packages/com.neuralife.upper-limb-core#3066e1d52f2a983b8c293f1adbae4f990add3b85"
   }
 }

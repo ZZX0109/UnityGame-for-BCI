@@ -346,11 +346,11 @@ namespace Neuralife.VirtualHand.UpperLimb
             error = string.Empty;
             UpperLimbMotionFrame frame = JsonUtility.FromJson<UpperLimbMotionFrame>(line);
             if (frame.recordType != "upper_limb_motion_frame" ||
-                (frame.schemaVersion != 2 && frame.schemaVersion != 3 && frame.schemaVersion != 4) ||
+                (frame.schemaVersion != 2 && frame.schemaVersion != 3 && frame.schemaVersion != 4 && frame.schemaVersion != 5) ||
                 (frame.schemaVersion == 2 && (HasClavicleInput(frame.userInputAngles) ||
                     HasClavicleInput(frame.assistanceAngles) ||
                     HasClavicleInput(frame.finalOutputAngles) || HasClavicleInput(frame.jointAngles))) ||
-                (frame.schemaVersion == 4 && (!frame.hasKinematicReferencePose ||
+                (frame.schemaVersion >= 4 && (!frame.hasKinematicReferencePose ||
                     !IsFiniteVector(frame.kinematicShoulderPositionBodyM) ||
                     !IsFiniteVector(frame.kinematicElbowPositionBodyM) ||
                     !IsFiniteVector(frame.kinematicWristPositionBodyM) ||

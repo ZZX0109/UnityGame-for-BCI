@@ -1,23 +1,24 @@
 {
-    "name": "Neuralife.VirtualHand.Runtime",
-    "rootNamespace": "Neuralife.VirtualHand",
-    "references": [
-        "UnityEngine.UI",
-        "Unity.InputSystem"
-    ],
-    "includePlatforms": [],
-    "excludePlatforms": [],
-    "allowUnsafeCode": false,
-    "overrideReferences": false,
-    "precompiledReferences": [],
-    "autoReferenced": true,
-    "defineConstraints": [],
-    "versionDefines": [
-        {
-            "name": "com.unity.inputsystem",
-            "expression": "1.7.0",
-            "define": "VIRTUALHAND_INPUTSYSTEM"
-        }
-    ],
-    "noEngineReferences": false
+  "name": "Neuralife.VirtualHand.Runtime",
+  "rootNamespace": "Neuralife.VirtualHand",
+  "references": [
+    "UnityEngine.UI",
+    "Unity.InputSystem",
+    "Neuralife.UpperLimb.Core"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [
+    {
+      "name": "com.unity.inputsystem",
+      "expression": "1.7.0",
+      "define": "VIRTUALHAND_INPUTSYSTEM"
+    }
+  ],
+  "noEngineReferences": false
 }

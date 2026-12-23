@@ -196,7 +196,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                     leftFrame.recordType == "upper_limb_motion_frame" &&
                     rightFrame.recordType == "upper_limb_motion_frame";
                 smoke.motionFramesAreV4 = leftHasFrame && rightHasFrame &&
-                    leftFrame.schemaVersion == 4 && rightFrame.schemaVersion == 4;
+                    leftFrame.schemaVersion >= 4 && rightFrame.schemaVersion >= 4;
                 smoke.kinematicReferencePoseRecorded = smoke.motionFramesAreV4 &&
                     leftFrame.hasKinematicReferencePose && rightFrame.hasKinematicReferencePose;
                 if (smoke.kinematicReferencePoseRecorded)
