@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using Neuralife.VirtualHand;
+using Neuralife.VirtualHand.Diagnostics;
 using Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab;
 using Neuralife.VirtualHand.Experiments.DexterousInputLab;
 using Neuralife.VirtualHand.Interaction;
@@ -20,6 +22,118 @@ namespace Neuralife.VirtualHand.PlayTests
     {
         public const string ScenePath =
             "Assets/VirtualHand/Experiments/DexterousInputLab/Scenes/DexterousInputLab.unity";
+
+        [Test]
+        [Category("CODEXH12005")]
+        public void StandardTouchTypingFingerAssignmentsCoverAllQwertyLetters()
+        {
+            string[] rows = { "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM" };
+            KeyboardLab.Finger[][] expected =
+            {
+                new[]
+                {
+                    KeyboardLab.Finger.LeftPinky, KeyboardLab.Finger.LeftRing,
+                    KeyboardLab.Finger.LeftMiddle, KeyboardLab.Finger.LeftIndex,
+                    KeyboardLab.Finger.LeftIndex, KeyboardLab.Finger.RightIndex,
+                    KeyboardLab.Finger.RightIndex, KeyboardLab.Finger.RightMiddle,
+                    KeyboardLab.Finger.RightRing, KeyboardLab.Finger.RightPinky,
+                },
+                new[]
+                {
+                    KeyboardLab.Finger.LeftPinky, KeyboardLab.Finger.LeftRing,
+                    KeyboardLab.Finger.LeftMiddle, KeyboardLab.Finger.LeftIndex,
+                    KeyboardLab.Finger.LeftIndex, KeyboardLab.Finger.RightIndex,
+                    KeyboardLab.Finger.RightIndex, KeyboardLab.Finger.RightMiddle,
+                    KeyboardLab.Finger.RightRing,
+                },
+                new[]
+                {
+                    KeyboardLab.Finger.LeftPinky, KeyboardLab.Finger.LeftRing,
+                    KeyboardLab.Finger.LeftMiddle, KeyboardLab.Finger.LeftIndex,
+                    KeyboardLab.Finger.LeftIndex, KeyboardLab.Finger.RightIndex,
+                    KeyboardLab.Finger.RightIndex,
+                },
+            };
+
+            for (int row = 0; row < rows.Length; row++)
+            {
+                Assert.That(expected[row], Has.Length.EqualTo(rows[row].Length));
+                for (int column = 0; column < rows[row].Length; column++)
+                    Assert.That(KeyboardLab.FingerFor(rows[row][column]),
+                        Is.EqualTo(expected[row][column]),
+                        "standard typing assignment for " + rows[row][column]);
+            }
+        }
+
+        [UnityTest]
+        [Category("CODEXH12005")]
+        public IEnumerator StandardTouchTypingRejectsWrongFingerAndRequiresOppositePinkyShift()
+        {
+            EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            for (int i = 0; i < 4; i++) yield return null;
+
+            HostContactBatchRouter router = Object.FindObjectOfType<HostContactBatchRouter>(true);
+            IntegratedDexterousInputLabDriver driver =
+                Object.FindObjectOfType<IntegratedDexterousInputLabDriver>(true);
+            Assert.That(router, Is.Not.Null);
+            Assert.That(driver, Is.Not.Null);
+            Assert.That(driver.softwarePoseSource, Is.Not.Null);
+            Assert.That(driver.keyboard.TouchMode, Is.EqualTo(KeyboardTouchMode.FreeTouch));
+            Assert.That(driver.SetKeyboardTouchMode(KeyboardTouchMode.StandardTouchTyping), Is.True);
+
+            yield return TapKeyboardTarget(driver, router, "A",
+                FingerContactHand.Right, FingerContactFinger.Index);
+            Assert.That(driver.keyboard.Text, Is.Empty,
+                "a wrong spatial finger must not commit a letter in standard typing mode");
+            FingertipTextEvent wrongFinger = driver.keyboard.Trace.Last(x =>
+                x.Target == "A" && x.RefusalReason.StartsWith("standard_touch_wrong_finger"));
+            Assert.That(wrongFinger.Tip.Side, Is.EqualTo(FingertipIdentity.HandSide.Right));
+            Assert.That(wrongFinger.Tip.Finger, Is.EqualTo(FingertipIdentity.Kind.Index));
+            Assert.That(wrongFinger.Accepted, Is.False);
+            Assert.That(wrongFinger.Applied, Is.False);
+
+            yield return TapKeyboardTarget(driver, router, "A",
+                FingerContactHand.Left, FingerContactFinger.Little);
+            Assert.That(driver.keyboard.Text, Is.EqualTo("a"));
+
+            KeyboardTargetDescriptor shiftDescriptor = router.keyboardTargetDescriptors
+                .Single(x => x.Label == "Right Shift");
+            GraspGeometryTarget shiftTarget = router.targets.Single(x => x != null &&
+                x.objectId == shiftDescriptor.ObjectId);
+            Assert.That(shiftTarget.TryProject(shiftTarget.transform.position,
+                out var shiftProjection), Is.True);
+            InteractiveHandPoseController.HandControls right = driver.softwarePoseSource.right;
+            ElenaSkinContactSampler rightSampler = router.handSamplers[(int)FingerContactHand.Right];
+            Vector3 shiftPoint = shiftTarget.transform.position;
+            Vector3 shiftApproach = shiftPoint + shiftProjection.SurfaceNormalWorld * 0.04f;
+            SetFingerPoseAtTarget(right, driver.softwarePoseSource.boardFrame,
+                shiftTarget, FingerContactHand.Right, FingerContactFinger.Little, true);
+            for (int i = 0; i < 4; i++) yield return null;
+            yield return MoveFingerTipToPoint(right, driver.softwarePoseSource.boardFrame,
+                rightSampler, FingerContactFinger.Little, shiftApproach);
+            for (int step = 1; step <= 4; step++)
+                yield return MoveFingerTipToPoint(right, driver.softwarePoseSource.boardFrame,
+                    rightSampler, FingerContactFinger.Little,
+                    Vector3.Lerp(shiftApproach, shiftPoint, step / 4f));
+            for (int i = 0; i < 5; i++) yield return null;
+            Assert.That(driver.keyboard.IsShiftHeld, Is.True,
+                "the right pinky Shift must remain held while the left hand types");
+
+            yield return TapKeyboardTarget(driver, router, "A",
+                FingerContactHand.Left, FingerContactFinger.Little);
+            Assert.That(driver.keyboard.Text, Is.EqualTo("aA"),
+                "uppercase A must accept the opposite-hand right pinky Shift chord");
+            Assert.That(driver.keyboard.Trace.Any(x => x.Target == "A" && x.Applied &&
+                x.Key == 'A' && x.TouchMode == KeyboardTouchMode.StandardTouchTyping.ToString()), Is.True);
+
+            Assert.That(driver.SetKeyboardTouchMode(KeyboardTouchMode.FreeTouch), Is.True);
+            for (int i = 0; i < 8; i++) yield return null;
+            Assert.That(driver.keyboard.ActiveEpisodeCount, Is.Zero,
+                "switching touch modes must drain the old contact episode through Host cancellation");
+            Assert.That(driver.keyboard.IsShiftHeld, Is.False,
+                "mode switching must cancel the prior Shift latch");
+        }
 
         [UnityTest]
         [Category("CODEXH12005")]
@@ -64,17 +178,17 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(Object.FindObjectsOfType<VirtualHandHost>(true).Length, Is.EqualTo(1));
             Assert.That(Object.FindObjectsOfType<HandInputRouter>(true).Length, Is.EqualTo(1));
             Assert.That(Object.FindObjectsOfType<HandRigDriver>(true).Length, Is.EqualTo(2));
-            Assert.That(router.keyboardTargetDescriptors.Length, Is.EqualTo(30));
+            Assert.That(router.keyboardTargetDescriptors.Length, Is.EqualTo(31));
             Assert.That(router.piano.KeyMap.Count, Is.EqualTo(24));
             Renderer[] keyboardModeRenderers = GetModeVisualRenderers(driver.keyboardModeVisualRoots);
             Renderer[] pianoModeRenderers = GetModeVisualRenderers(driver.pianoModeVisualRoots);
             TextMesh keyboardHeader = Object.FindObjectsOfType<TextMesh>(true)
-                .Single(x => x.text.StartsWith("A-Z"));
+                .Single(x => x.text == "QWERTY");
             Renderer keyboardHeaderRenderer = keyboardHeader.GetComponent<Renderer>();
             Assert.That(keyboardModeRenderers.Length, Is.GreaterThan(0));
             Assert.That(pianoModeRenderers.Length, Is.GreaterThan(0));
             Assert.That(keyboardModeRenderers, Does.Contain(keyboardHeaderRenderer),
-                "the standalone keyboard caption must follow keyboard mode visibility");
+                "the compact keyboard caption must follow keyboard mode visibility");
             Assert.That(keyboardModeRenderers.All(x => x.enabled), Is.True);
             Assert.That(pianoModeRenderers.Any(x => x.enabled), Is.False);
 
@@ -110,6 +224,157 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(router.SubmitAttempts, Is.GreaterThan(0));
             Assert.That(router.ActiveObjectByActor.Count, Is.Zero);
             Assert.That(router.keyboard.Text, Is.Empty);
+        }
+
+        [UnityTest]
+        [Category("CODEXH12005")]
+        public IEnumerator KeyboardCapsMatchContactGeometryAndTypingStartsWithoutCalibrationPanels()
+        {
+            EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            for (int i = 0; i < 4; i++) yield return null;
+
+            HostContactBatchRouter router = Object.FindObjectOfType<HostContactBatchRouter>(true);
+            IntegratedDexterousInputLabDriver driver =
+                Object.FindObjectOfType<IntegratedDexterousInputLabDriver>(true);
+            Assert.That(router, Is.Not.Null);
+            Assert.That(driver, Is.Not.Null);
+            Assert.That(driver.softwarePoseSource, Is.Not.Null);
+            Assert.That(driver.softwarePoseSource.showPoseControls, Is.False,
+                "normal typing should not be covered by software calibration sliders");
+            driver.SetCalibrationMode(true);
+            Assert.That(driver.softwarePoseSource.showPoseControls, Is.True);
+            Assert.That(driver.showDiagnostics, Is.True);
+            driver.SetCalibrationMode(false);
+            Assert.That(driver.softwarePoseSource.showPoseControls, Is.False);
+            Assert.That(driver.showDiagnostics, Is.False);
+            driver.softwarePoseSource.BeginNewEpoch();
+            for (int frame = 0; frame < 20; frame++) yield return null;
+
+            MeshRenderer[] bareForearms = Object.FindObjectsOfType<MeshRenderer>(true)
+                .Where(x => x != null && x.name.StartsWith("BareForearmVisual_",
+                    System.StringComparison.Ordinal)).ToArray();
+            Assert.That(bareForearms.Length, Is.EqualTo(2),
+                "both Elena wrists must have a bare forearm visual");
+            Assert.That(bareForearms.All(x => x.enabled && x.GetComponent<MeshFilter>() != null &&
+                x.GetComponent<MeshFilter>().sharedMesh != null && x.GetComponent<Collider>() == null),
+                Is.True, "bare forearms are render-only skin meshes, without contact colliders");
+            FirstPersonWrist[] wrists = Object.FindObjectsOfType<FirstPersonWrist>(true);
+            Assert.That(wrists.Length, Is.EqualTo(2));
+            foreach (MeshRenderer forearm in bareForearms)
+            {
+                FirstPersonWrist wrist = wrists.Single(x => x.visualRoot == forearm.transform.parent);
+                Assert.That(Vector3.Dot(forearm.transform.forward, wrist.transform.forward),
+                    Is.GreaterThan(0.99f), "forearm axis follows its tracked wrist orientation");
+                Assert.That(forearm.bounds.size.magnitude, Is.GreaterThan(0.20f),
+                    "bare forearm must extend visibly beyond the wrist");
+                Debug.Log("[CODEX-H12-005] BareForearm=" + forearm.name +
+                    " wrist=" + wrist.transform.position.ToString("F3") +
+                    " forward=" + forearm.transform.forward.ToString("F2") +
+                    " bounds=" + forearm.bounds.size.ToString("F3"));
+            }
+            Assert.That(Object.FindObjectsOfType<ContinuousArmSleeve>(true), Is.Empty,
+                "the dexterous lab must not render cloth arm sleeves");
+            Renderer[] wovenCuffs = Object.FindObjectsOfType<Transform>(true)
+                .Where(x => x != null && x.name == "Woven wrist cuff")
+                .Select(x => x.GetComponent<Renderer>()).Where(x => x != null).ToArray();
+            Assert.That(wovenCuffs.Length, Is.EqualTo(2));
+            Assert.That(wovenCuffs.Any(x => x.enabled), Is.False,
+                "the imported wrist cuffs must stay hidden in this bare-forearm scene");
+
+            Assert.That(router.keyboardTargetDescriptors.Length, Is.EqualTo(31));
+            Assert.That(router.keyboardTargetDescriptors.Where(x => x.Function == FunctionKey.Shift)
+                .Select(x => x.Label), Is.EquivalentTo(new[] { "Shift", "Right Shift" }));
+            Transform board = router.board;
+            Transform keyVisuals = board.Find("KeyboardKeyVisuals_KeyboardBoardMeshBuilder/Keys");
+            Assert.That(keyVisuals, Is.Not.Null);
+            Assert.That(keyVisuals.childCount, Is.EqualTo(26));
+
+            foreach (KeyboardTargetDescriptor descriptor in router.keyboardTargetDescriptors)
+            {
+                GraspGeometryTarget target = router.targets.Single(x => x != null &&
+                    x.objectId == descriptor.ObjectId);
+                KeyboardVisualKey visual = driver.keyboardVisuals.Single(x =>
+                    x.ObjectId == descriptor.ObjectId);
+                Assert.That(visual.KeyRenderer, Is.Not.Null, descriptor.Label);
+                Assert.That(visual.KeyRenderer.bounds.size.x,
+                    Is.EqualTo(target.boxSizeM.x).Within(0.0001f), descriptor.Label + " width");
+                Assert.That(visual.KeyRenderer.bounds.size.z,
+                    Is.EqualTo(target.boxSizeM.z).Within(0.0001f), descriptor.Label + " depth");
+                if (descriptor.Kind == KeyboardTargetKind.Letter)
+                {
+                    Assert.That(target.boxSizeM.x,
+                        Is.EqualTo(VirtualKeyboardGeometry.KeyExtentUM * 1e-6f).Within(1e-6f));
+                    Assert.That(target.boxSizeM.z,
+                        Is.EqualTo(VirtualKeyboardGeometry.KeyExtentUM * 1e-6f).Within(1e-6f));
+                    Assert.That(visual.KeyRenderer.transform.parent, Is.EqualTo(keyVisuals));
+                }
+            }
+
+            TextMesh[] labels = Object.FindObjectsOfType<TextMesh>(true);
+            Assert.That(labels.Count(x => x.text == "A"), Is.EqualTo(1));
+            Assert.That(labels.Any(x => x.text == "Right Shift"), Is.True);
+            TextMesh letterLabel = labels.Single(x => x.gameObject.name == "KeyLabel_A");
+            Assert.That(letterLabel.characterSize, Is.EqualTo(0.0065f).Within(0.00001f));
+            Assert.That(letterLabel.transform.lossyScale.x, Is.EqualTo(1f).Within(0.0001f),
+                "letter labels must not inherit the 17 mm keycap scale");
+            Renderer letterCap = driver.keyboardVisuals.Single(x => x.ObjectId == 1001).KeyRenderer;
+            Assert.That(letterCap.bounds.max.y,
+                Is.EqualTo(board.position.y).Within(0.0002f),
+                "letter keycaps must sit above the board slab instead of being hidden below it");
+            Assert.That(letterLabel.transform.position.y - letterCap.bounds.max.y,
+                Is.EqualTo(0.0006f).Within(0.0002f),
+                "letter labels must be just above the visible keycap face");
+
+            var tipHeights = new List<string>();
+            var tipHeightChecks = new List<KeyValuePair<string, float>>();
+            foreach (FingerContactHand hand in new[] { FingerContactHand.Left, FingerContactHand.Right })
+            {
+                SeatedHandSide side = hand == FingerContactHand.Left
+                    ? SeatedHandSide.Left : SeatedHandSide.Right;
+                var retargeted = new float[20];
+                bool hasRetargeted = driver.trackedProvider.TryGetRetargetedControls(side, retargeted);
+                InteractiveHandPoseController.HandControls controls = hand == FingerContactHand.Left
+                    ? driver.softwarePoseSource.left : driver.softwarePoseSource.right;
+                Debug.Log("[CODEX-H12-005] HomeRowControls=" + hand +
+                    " sourceSpread=" + string.Join(",", new[] { 1, 2, 3, 4 }.Select(controls.Spread)) +
+                    " mappedSpread=" + (hasRetargeted
+                        ? string.Join(",", new[] { retargeted[7], retargeted[11], retargeted[15], retargeted[19] }
+                            .Select(x => x.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)))
+                        : "unavailable"));
+            }
+            foreach (ElenaSkinContactSampler sampler in router.handSamplers)
+            {
+                foreach (FingerContactFinger finger in System.Enum.GetValues(typeof(FingerContactFinger)))
+                {
+                    if (!sampler.TryGetTipTransform(finger, out Transform tip, out _)) continue;
+                    Vector3 localTip = board.InverseTransformPoint(tip.position);
+                    float height = localTip.y;
+                    bool hasCandidate = VirtualKeyboardGeometry.TryGetCandidate(
+                        localTip.x, localTip.z, localTip.y, out VirtualKeyboardGeometry.Candidate candidate);
+                    string label = sampler.hand + "." + finger;
+                    tipHeightChecks.Add(new KeyValuePair<string, float>(label, height));
+                    tipHeights.Add(label + "=" +
+                        height.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) +
+                        "@u" + localTip.x.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) +
+                        "v" + localTip.z.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) +
+                        (hasCandidate ? ":" + candidate.Key : ":gap"));
+                }
+            }
+            Debug.Log("[CODEX-H12-005] DefaultHomeRowTipHeightsM=" +
+                string.Join(",", tipHeights));
+            foreach (KeyValuePair<string, float> sample in tipHeightChecks)
+                Assert.That(sample.Value, Is.InRange(-0.005f, 0.040f),
+                    sample.Key + " should hover at the home row, height=" + sample.Value);
+
+            string firstPersonScreenshot = SaveCameraEvidence(driver.firstPersonCamera,
+                "r24-keyboard-layout-v25-first-person.png");
+            driver.SetView(false);
+            yield return null;
+            string externalScreenshot = SaveCameraEvidence(driver.externalCamera,
+                "r24-keyboard-layout-v25-external.png");
+            TestContext.Progress.WriteLine("KeyboardLayoutScreenshots=" +
+                firstPersonScreenshot + ";" + externalScreenshot);
         }
 
         [UnityTest]
@@ -574,8 +839,38 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.That(router, Is.Not.Null);
             Assert.That(driver, Is.Not.Null);
             Assert.That(driver.softwarePoseSource, Is.Not.Null);
+            Assert.That(driver.trackedProvider.retargetingMode,
+                Is.EqualTo(HandJointRetargetingMode.IndependentJointAngles),
+                "R24 must exercise the per-joint candidate in the actual scene route");
             ElenaSkinContactSampler sampler = router.handSamplers.Single(x =>
                 x != null && x.hand == FingerContactHand.Right);
+            InteractiveHandPoseController.HandControls controls = driver.softwarePoseSource.right;
+            for (int finger = 0; finger < 5; finger++)
+            {
+                controls.SetCurl(finger, 0f);
+                controls.SetSpread(finger, 0.5f);
+            }
+            driver.softwarePoseSource.BeginNewEpoch();
+            for (int i = 0; i < 5; i++) yield return null;
+            var neutralControls = new float[20];
+            Assert.That(driver.trackedProvider.TryGetRetargetedControls(
+                Neuralife.VirtualHand.SeatedHandSide.Right, neutralControls), Is.True);
+
+            controls.SetJointCurl(1, 1, 0.5f);
+            for (int i = 0; i < 30; i++) yield return null;
+            var pipOnlyControls = new float[20];
+            Assert.That(driver.trackedProvider.TryGetRetargetedControls(
+                Neuralife.VirtualHand.SeatedHandSide.Right, pipOnlyControls), Is.True);
+            Assert.That(Mathf.Abs(pipOnlyControls[4] - neutralControls[4]), Is.LessThan(0.05f),
+                "index MCP should stay at its neutral value");
+            Assert.That(pipOnlyControls[5] - neutralControls[5], Is.GreaterThan(0.30f),
+                "index PIP should flex independently");
+            Assert.That(Mathf.Abs(pipOnlyControls[6] - neutralControls[6]), Is.LessThan(0.05f),
+                "index DIP should stay at its neutral value");
+
+            controls.SetJointCurl(1, 1, 0f);
+            driver.softwarePoseSource.BeginNewEpoch();
+            for (int i = 0; i < 5; i++) yield return null;
 
             var fingers = new[]
             {
@@ -592,8 +887,8 @@ namespace Neuralife.VirtualHand.PlayTests
                 baseline[i] = tip.position;
             }
 
-            driver.softwarePoseSource.right.SetCurl(1, 0.5f);
-            for (int i = 0; i < 5; i++) yield return null;
+            controls.SetCurl(1, 0.5f);
+            for (int i = 0; i < 30; i++) yield return null;
 
             var displacement = new float[fingers.Length];
             for (int i = 0; i < fingers.Length; i++)
@@ -603,22 +898,969 @@ namespace Neuralife.VirtualHand.PlayTests
             }
 
             string displacementSummary = string.Join(", ", fingers.Select((finger, index) =>
-                finger + "=" + displacement[index].ToString("R",
+                finger + "=" + (displacement[index] * 1000f).ToString("F2",
                     System.Globalization.CultureInfo.InvariantCulture)));
-            Debug.Log("[CODEX-H12-005] SceneReplayFingerTipDisplacementsM=" +
+            Debug.Log("[CODEX-H12-005] SceneReplayFingerTipDisplacementsMm=" +
                 displacementSummary);
             Assert.That(displacement[(int)FingerContactFinger.Index], Is.GreaterThan(0.01f),
                 "the scene contact sampler must read the moved right index tip; " + displacementSummary);
             for (int i = 0; i < displacement.Length; i++)
             {
                 if (i == (int)FingerContactFinger.Index) continue;
-                Assert.That(driver.softwarePoseSource.right.Curl(i), Is.Zero,
-                    "the software pose source must leave non-index curl channels unchanged");
-                float allowedCoupledDisplacement = i == (int)FingerContactFinger.Thumb
-                    ? 0.025f : 0.005f;
-                Assert.That(displacement[i], Is.LessThan(allowedCoupledDisplacement),
-                    "the existing native Elena profile has limited palm coupling; unexpected " +
-                    "movement was observed; " + displacementSummary);
+                Assert.That(displacement[i], Is.LessThan(0.005f),
+                    "an isolated index curl must not move an inactive fingertip by 5 mm or more; " +
+                    displacementSummary);
+            }
+        }
+
+        [UnityTest]
+        [Category("CODEXH12005")]
+        public IEnumerator EveryDirectFingerJointAndSpreadMovesOnlyItsOwnSkinTip()
+        {
+            EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            for (int frame = 0; frame < 6; frame++) yield return null;
+
+            HostContactBatchRouter router = Object.FindObjectOfType<HostContactBatchRouter>(true);
+            IntegratedDexterousInputLabDriver driver =
+                Object.FindObjectOfType<IntegratedDexterousInputLabDriver>(true);
+            Assert.That(router, Is.Not.Null);
+            Assert.That(driver, Is.Not.Null);
+            Assert.That(driver.trackedProvider.allowDirectControlPoseFromSource, Is.True,
+                "the R24 software source must drive the existing rig with all 20 independent controls");
+            router.enabled = false;
+
+            var fingers = new[]
+            {
+                FingerContactFinger.Thumb,
+                FingerContactFinger.Index,
+                FingerContactFinger.Middle,
+                FingerContactFinger.Ring,
+                FingerContactFinger.Little,
+            };
+
+            foreach (FingerContactHand hand in new[] { FingerContactHand.Left, FingerContactHand.Right })
+            {
+                SeatedHandSide side = hand == FingerContactHand.Left
+                    ? SeatedHandSide.Left : SeatedHandSide.Right;
+                InteractiveHandPoseController.HandControls controls = hand == FingerContactHand.Left
+                    ? driver.softwarePoseSource.left : driver.softwarePoseSource.right;
+                ElenaSkinContactSampler sampler = router.handSamplers[(int)hand];
+
+                for (int activeFinger = 0; activeFinger < 5; activeFinger++)
+                for (int activeJoint = 0; activeJoint < 4; activeJoint++)
+                {
+                    for (int finger = 0; finger < 5; finger++)
+                    {
+                        for (int joint = 0; joint < 3; joint++)
+                            controls.SetJointCurl(finger, joint, 0f);
+                        controls.SetSpread(finger, 0.5f);
+                    }
+                    controls.SetSpread(0, 0.5f);
+                    driver.softwarePoseSource.BeginNewEpoch();
+                    for (int settle = 0; settle < 5; settle++) yield return null;
+
+                    var baseline = new Vector3[5];
+                    for (int finger = 0; finger < fingers.Length; finger++)
+                    {
+                        Assert.That(sampler.TryGetTipTransform(fingers[finger],
+                            out Transform tip, out _), Is.True);
+                        baseline[finger] = tip.position;
+                    }
+
+                    float expected;
+                    int channel = activeFinger * 4 + activeJoint;
+                    if (activeJoint < 3)
+                    {
+                        expected = 0.5f;
+                        controls.SetJointCurl(activeFinger, activeJoint, expected);
+                    }
+                    else
+                    {
+                        expected = 1f;
+                        controls.SetSpread(activeFinger, expected);
+                    }
+
+                    driver.softwarePoseSource.BeginNewEpoch();
+                    for (int settle = 0; settle < 12; settle++) yield return null;
+
+                    var mapped = new float[20];
+                    Assert.That(driver.trackedProvider.TryGetRetargetedControls(side, mapped), Is.True);
+                    Assert.That(mapped[channel], Is.EqualTo(expected).Within(0.02f),
+                        hand + " direct channel " + channel + " must retain its individual value");
+
+                    var displacement = new float[5];
+                    for (int finger = 0; finger < fingers.Length; finger++)
+                    {
+                        Assert.That(sampler.TryGetTipTransform(fingers[finger],
+                            out Transform tip, out _), Is.True);
+                        displacement[finger] = Vector3.Distance(baseline[finger], tip.position);
+                    }
+
+                    float activeMm = displacement[activeFinger] * 1000f;
+                    string summary = string.Join(",", fingers.Select((finger, index) =>
+                        finger + "=" + (displacement[index] * 1000f).ToString("F2",
+                            System.Globalization.CultureInfo.InvariantCulture)));
+                    Debug.Log("[CODEX-H12-005] DirectControlIsolation=" + hand +
+                        " finger=" + fingers[activeFinger] + " joint=" + activeJoint +
+                        " activeMm=" + activeMm.ToString("F2",
+                            System.Globalization.CultureInfo.InvariantCulture) + " tips=" + summary);
+                    Assert.That(activeMm, Is.GreaterThan(1f),
+                        hand + " control " + channel + " must move its actual Elena fingertip");
+                    for (int finger = 0; finger < fingers.Length; finger++)
+                    {
+                        if (finger == activeFinger) continue;
+                        Assert.That(displacement[finger], Is.LessThan(0.005f),
+                            hand + " " + fingers[activeFinger] + " control must not drag " +
+                            fingers[finger] + " fingertip; " + summary);
+                    }
+                }
+            }
+        }
+
+        [UnityTest]
+        [Category("CODEXH12005")]
+        public IEnumerator SceneSpreadCalibrationSweepRecordsFingerReach()
+        {
+            EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            for (int i = 0; i < 5; i++) yield return null;
+
+            IntegratedDexterousInputLabDriver driver =
+                Object.FindObjectOfType<IntegratedDexterousInputLabDriver>(true);
+            HostContactBatchRouter router = Object.FindObjectOfType<HostContactBatchRouter>(true);
+            Assert.That(driver, Is.Not.Null);
+            Assert.That(router, Is.Not.Null);
+            var labels = new[] { "Index", "Middle", "Ring", "Little" };
+            var fingers = new[]
+            {
+                FingerContactFinger.Index,
+                FingerContactFinger.Middle,
+                FingerContactFinger.Ring,
+                FingerContactFinger.Little,
+            };
+
+            foreach (FingerContactHand hand in new[] { FingerContactHand.Left, FingerContactHand.Right })
+            {
+                InteractiveHandPoseController.HandControls controls = hand == FingerContactHand.Left
+                    ? driver.softwarePoseSource.left : driver.softwarePoseSource.right;
+                ElenaSkinContactSampler sampler = router.handSamplers[(int)hand];
+                for (int i = 1; i <= 4; i++) controls.SetSpread(i, 0.5f);
+                driver.softwarePoseSource.BeginNewEpoch();
+                for (int i = 0; i < 4; i++) yield return null;
+
+                for (int i = 0; i < fingers.Length; i++)
+                {
+                    Assert.That(sampler.TryGetTipTransform(fingers[i], out Transform tip, out _), Is.True);
+                    Vector3 neutral = router.board.InverseTransformPoint(tip.position);
+                    controls.SetSpread((int)fingers[i], 0f);
+                    driver.softwarePoseSource.BeginNewEpoch();
+                    for (int frame = 0; frame < 4; frame++) yield return null;
+                    Assert.That(sampler.TryGetTipTransform(fingers[i], out tip, out _), Is.True);
+                    Vector3 low = router.board.InverseTransformPoint(tip.position);
+
+                    controls.SetSpread((int)fingers[i], 1f);
+                    driver.softwarePoseSource.BeginNewEpoch();
+                    for (int frame = 0; frame < 4; frame++) yield return null;
+                    Assert.That(sampler.TryGetTipTransform(fingers[i], out tip, out _), Is.True);
+                    Vector3 high = router.board.InverseTransformPoint(tip.position);
+                    Debug.Log("[CODEX-H12-005] SpreadSweep=" + hand + "." + labels[i] +
+                        " neutral=" + neutral.x.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) +
+                        "," + neutral.z.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) +
+                        " low=" + low.x.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) +
+                        "," + low.z.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) +
+                        " high=" + high.x.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) +
+                        "," + high.z.ToString("F3", System.Globalization.CultureInfo.InvariantCulture));
+
+                    controls.SetSpread((int)fingers[i], 0.5f);
+                    driver.softwarePoseSource.BeginNewEpoch();
+                    for (int frame = 0; frame < 4; frame++) yield return null;
+                }
+            }
+        }
+
+        [UnityTest]
+        [Category("CODEXH12005")]
+        public IEnumerator SceneFixedWristFingerControlSweepFindsDistinctKeyTargets()
+        {
+            EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            for (int frame = 0; frame < 6; frame++) yield return null;
+
+            IntegratedDexterousInputLabDriver driver =
+                Object.FindObjectOfType<IntegratedDexterousInputLabDriver>(true);
+            HostContactBatchRouter router = Object.FindObjectOfType<HostContactBatchRouter>(true);
+            Assert.That(driver, Is.Not.Null);
+            Assert.That(router, Is.Not.Null);
+
+            // This is an offline calibration diagnostic only. It holds each
+            // wrist fixed throughout each hand's sweep and changes only the
+            // active finger's MCP/PIP/DIP/spread channels. The acceptance test
+            // added after calibration uses the resulting static pose directly.
+            router.enabled = false;
+            foreach (HandRigDriver rig in driver.GetComponentsInChildren<HandRigDriver>(true))
+                rig.maxSpreadDeg = 20f;
+
+            var fingerIndices = new[] { 1, 2, 3, 4 };
+            var targetLettersByHand = new[]
+            {
+                new[] { 'F', 'D', 'S', 'A' },
+                new[] { 'J', 'K', 'L', 'P' },
+            };
+            var searchValues = new[] { 0f, 0.2f, 0.4f, 0.6f, 0.8f, 1f };
+
+            for (int handIndex = 0; handIndex < 2; handIndex++)
+            {
+                FingerContactHand hand = (FingerContactHand)handIndex;
+                SeatedHandSide side = hand == FingerContactHand.Left
+                    ? SeatedHandSide.Left : SeatedHandSide.Right;
+                InteractiveHandPoseController.HandControls controls = hand == FingerContactHand.Left
+                    ? driver.softwarePoseSource.left : driver.softwarePoseSource.right;
+                ElenaSkinContactSampler sampler = router.handSamplers[handIndex];
+                Vector3 fixedWrist = hand == FingerContactHand.Left
+                    ? new Vector3(0.065f, 0.140f, -0.140f)
+                    : new Vector3(0.125f, 0.140f, -0.140f);
+                controls.wristLocalPosition = fixedWrist;
+                controls.wristLocalEuler = new Vector3(25f, 0f, 0f);
+
+                for (int finger = 1; finger <= 4; finger++)
+                {
+                    for (int joint = 0; joint < 3; joint++)
+                        controls.SetJointCurl(finger, joint, 0.2f);
+                    controls.SetSpread(finger, 0.5f);
+                }
+
+                for (int targetIndex = 0; targetIndex < fingerIndices.Length; targetIndex++)
+                {
+                    int finger = fingerIndices[targetIndex];
+                    FingerContactFinger contactFinger = (FingerContactFinger)finger;
+                    char targetLetter = targetLettersByHand[handIndex][targetIndex];
+                    KeyboardTargetDescriptor descriptor = router.keyboardTargetDescriptors
+                        .Single(x => x.Kind == KeyboardTargetKind.Letter && x.Letter == targetLetter);
+                    GraspGeometryTarget target = router.targets.Single(x => x != null &&
+                        x.objectId == descriptor.ObjectId);
+                    Vector3 desired = target.transform.position;
+                    float bestDistance = float.PositiveInfinity;
+                    float[] bestChannels = new float[4];
+                    for (int joint = 0; joint < 3; joint++) bestChannels[joint] = 0.2f;
+                    bestChannels[3] = 0.5f;
+
+                    // Coordinate descent over this finger's four independent
+                    // channels; the wrist and every other finger stay fixed.
+                    for (int pass = 0; pass < 3; pass++)
+                    {
+                        for (int channel = 0; channel < 4; channel++)
+                        {
+                            float channelBest = bestChannels[channel];
+                            float axisBestDistance = bestDistance;
+                            foreach (float value in searchValues)
+                            {
+                                if (channel < 3) controls.SetJointCurl(finger, channel, value);
+                                else controls.SetSpread(finger, value);
+                                driver.softwarePoseSource.BeginNewEpoch();
+                                for (int settle = 0; settle < 3; settle++) yield return null;
+                                Assert.That(sampler.TryGetTipTransform(contactFinger,
+                                    out Transform tip, out _), Is.True);
+                                float distance = Vector3.Distance(tip.position, desired);
+                                if (distance < axisBestDistance)
+                                {
+                                    axisBestDistance = distance;
+                                    channelBest = value;
+                                }
+                            }
+                            bestChannels[channel] = channelBest;
+                            if (channel < 3) controls.SetJointCurl(finger, channel, channelBest);
+                            else controls.SetSpread(finger, channelBest);
+                            bestDistance = axisBestDistance;
+                        }
+                    }
+
+                    driver.softwarePoseSource.BeginNewEpoch();
+                    for (int settle = 0; settle < 4; settle++) yield return null;
+                    Assert.That(sampler.TryGetTipTransform(contactFinger,
+                        out Transform finalTip, out _), Is.True);
+                    bestDistance = Vector3.Distance(finalTip.position, desired);
+                    Debug.Log("[CODEX-H12-005] FixedWristKeySweep=" + hand + "." + contactFinger +
+                        "->" + targetLetter + " wrist=" + fixedWrist.ToString("F3") +
+                        " MCP/PIP/DIP/spread=" + string.Join("/", bestChannels.Select(x =>
+                            x.ToString("F1", System.Globalization.CultureInfo.InvariantCulture))) +
+                        " tip=" + router.board.InverseTransformPoint(finalTip.position).ToString("F3") +
+                        " target=" + router.board.InverseTransformPoint(desired).ToString("F3") +
+                        " errorMm=" + (bestDistance * 1000f).ToString("F1",
+                            System.Globalization.CultureInfo.InvariantCulture));
+                }
+            }
+        }
+
+        [UnityTest]
+        [Category("CODEXH12005")]
+        public IEnumerator SpatialTwoKeySequenceUsesDifferentFingersWithoutWristMotion()
+        {
+            EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            for (int frame = 0; frame < 6; frame++) yield return null;
+
+            IntegratedDexterousInputLabDriver driver =
+                Object.FindObjectOfType<IntegratedDexterousInputLabDriver>(true);
+            HostContactBatchRouter router = Object.FindObjectOfType<HostContactBatchRouter>(true);
+            Assert.That(driver, Is.Not.Null);
+            Assert.That(router, Is.Not.Null);
+            Assert.That(driver.SoftwareReplayContactAuthorized, Is.True,
+                driver.SoftwareReplayContactRefusal);
+            driver.SetMode(DexterousInputLabMode.Keyboard);
+            Assert.That(driver.SetKeyboardTouchMode(KeyboardTouchMode.FreeTouch), Is.True);
+
+            InteractiveHandPoseController.HandControls left = driver.softwarePoseSource.left;
+            InteractiveHandPoseController.HandControls right = driver.softwarePoseSource.right;
+            // Shared calibration for two different home-row targets. The
+            // wrist stays fixed while only each chosen finger's own channels
+            // move through the existing Host contact gate.
+            left.wristLocalPosition = new Vector3(0.073f, 0.132f, -0.148f);
+            left.wristLocalEuler = new Vector3(25f, 0f, 0f);
+            Vector3 fixedLeftWrist = left.wristLocalPosition;
+            Vector3 fixedRightWrist = right.wristLocalPosition;
+            foreach (InteractiveHandPoseController.HandControls controls in new[] { left, right })
+            {
+                for (int finger = 0; finger < 5; finger++)
+                {
+                    for (int joint = 0; joint < 3; joint++)
+                        controls.SetJointCurl(finger, joint, 0f);
+                    controls.SetSpread(finger, 0.5f);
+                }
+            }
+            driver.softwarePoseSource.BeginNewEpoch();
+            for (int frame = 0; frame < 8; frame++) yield return null;
+            Assert.That(driver.keyboard.Text, Is.Empty,
+                "the open-finger ready pose must not type before a fingertip moves");
+
+            // One constant wrist pose, two independently actuated fingertips,
+            // and two different key locations. No target-based IK or wrist
+            // correction runs anywhere in this sequence.
+            left.SetJointCurl((int)FingerContactFinger.Index, 0, 0.2f);
+            left.SetJointCurl((int)FingerContactFinger.Index, 1, 0.2f);
+            left.SetJointCurl((int)FingerContactFinger.Index, 2, 0.1f);
+            left.SetSpread((int)FingerContactFinger.Index, 0.25f);
+            for (int frame = 0; frame < 10; frame++) yield return null;
+            string afterF = driver.keyboard.Text;
+            KeyboardVisualKey fVisual = driver.keyboardVisuals.Single(x => x.ObjectId == 1006);
+            Assert.That(Vector3.Distance(fVisual.KeyRenderer.transform.localPosition,
+                    fVisual.RestLocalPosition + fVisual.LocalPressAxis.normalized *
+                    IntegratedDexterousInputLabDriver.KeyboardVisualPressTravelM),
+                Is.LessThan(0.00001f),
+                "accepted Host hold should visibly depress the matching keycap");
+            router.TryGetContactPreview(FingerContactHand.Left, FingerContactFinger.Index,
+                out string fCandidate, out float fDistance);
+            string fPreview = fCandidate + "@" + fDistance.ToString("F3");
+            left.SetJointCurl((int)FingerContactFinger.Index, 0, 0f);
+            left.SetJointCurl((int)FingerContactFinger.Index, 1, 0f);
+            left.SetJointCurl((int)FingerContactFinger.Index, 2, 0f);
+            left.SetSpread((int)FingerContactFinger.Index, 0.5f);
+            for (int frame = 0; frame < 10; frame++) yield return null;
+            Assert.That(Vector3.Distance(fVisual.KeyRenderer.transform.localPosition,
+                    fVisual.RestLocalPosition), Is.LessThan(0.00001f),
+                "accepted Host release should restore the keycap");
+
+            left.SetJointCurl((int)FingerContactFinger.Middle, 0, 0.1f);
+            left.SetJointCurl((int)FingerContactFinger.Middle, 1, 0.3f);
+            // Independently swept with the index finger open at this fixed
+            // wrist: DIP 0.30 and spread 0.40 put D 1 mm beyond the shared
+            // 5 mm enter threshold without wrist correction.
+            left.SetJointCurl((int)FingerContactFinger.Middle, 2, 0.3f);
+            left.SetSpread((int)FingerContactFinger.Middle, 0.4f);
+            for (int frame = 0; frame < 10; frame++) yield return null;
+            string afterD = driver.keyboard.Text;
+            router.TryGetContactPreview(FingerContactHand.Left, FingerContactFinger.Middle,
+                out string dCandidate, out float dDistance);
+            string dPreview = dCandidate + "@" + dDistance.ToString("F3");
+            left.SetJointCurl((int)FingerContactFinger.Middle, 0, 0f);
+            left.SetJointCurl((int)FingerContactFinger.Middle, 1, 0f);
+            left.SetJointCurl((int)FingerContactFinger.Middle, 2, 0f);
+            left.SetSpread((int)FingerContactFinger.Middle, 0.5f);
+            for (int frame = 0; frame < 10; frame++) yield return null;
+
+            FingertipTextEvent[] downs = driver.keyboard.Trace
+                .Where(x => x.Kind == "Down" && x.Accepted && x.Applied).ToArray();
+            string evidence = "text=" + driver.keyboard.Text +
+                " acceptedDowns=" + driver.keyboard.AcceptedDownCount +
+                " downs=" + string.Join(",", downs.Select(x => x.Tip + "->" + x.Target)) +
+                " afterF=" + afterF + " previewF=" + fPreview + "/" +
+                    fDistance.ToString("F6", System.Globalization.CultureInfo.InvariantCulture) +
+                " afterD=" + afterD + " previewD=" + dPreview + "/" +
+                    dDistance.ToString("F6", System.Globalization.CultureInfo.InvariantCulture) +
+                " routerEnabled=" + router.enabled + " submits=" + router.SubmitAttempts +
+                " hostRefusals=" + router.HostSubmitRefusals +
+                " missingFrames=" + router.MissingFrameCount +
+                " leftFresh=" + driver.inputRouter.IsFreshRoutedSample(SeatedHandSide.Left) +
+                " trace=" + string.Join(",", driver.keyboard.Trace.Select(x =>
+                    x.Kind + ":" + x.Tip + "->" + x.Target + ":" + x.RefusalReason)) +
+                " latestSamples=" + router.ExportDiagnostics();
+            Debug.Log("[CODEX-H12-005] FixedWristTwoKeyInput=" + evidence);
+            Assert.That(left.wristLocalPosition, Is.EqualTo(fixedLeftWrist),
+                "left wrist position must stay fixed for both key touches");
+            Assert.That(right.wristLocalPosition, Is.EqualTo(fixedRightWrist),
+                "right wrist position must stay fixed for both key touches");
+            Assert.That(downs.Length, Is.EqualTo(2), evidence);
+            Assert.That(downs.Select(x => x.Target), Is.EqualTo(new[] { "F", "D" }), evidence);
+            Assert.That(downs.Select(x => x.Tip.Finger),
+                Is.EqualTo(new[] { FingertipIdentity.Kind.Index, FingertipIdentity.Kind.Middle }), evidence);
+            Assert.That(driver.keyboard.Text.ToLowerInvariant(), Is.EqualTo("fd"), evidence);
+            Assert.That(driver.keyboard.ActiveEpisodeCount, Is.Zero,
+                "each physical control motion must release its own episode");
+            Assert.That(driver.keyboard.Trace.Any(x => x.Kind == "Up" && x.Accepted), Is.True,
+                "both typed presses must have an accepted Host release");
+        }
+
+        [UnityTest]
+        [Category("CODEXH12005")]
+        public IEnumerator SceneFixedWristPressDepthSweepFindsIndependentFingerChannels()
+        {
+            EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            for (int frame = 0; frame < 6; frame++) yield return null;
+
+            IntegratedDexterousInputLabDriver driver =
+                Object.FindObjectOfType<IntegratedDexterousInputLabDriver>(true);
+            HostContactBatchRouter router =
+                Object.FindObjectOfType<HostContactBatchRouter>(true);
+            Assert.That(driver, Is.Not.Null);
+            Assert.That(router, Is.Not.Null);
+            router.enabled = false;
+
+            InteractiveHandPoseController.HandControls left = driver.softwarePoseSource.left;
+            left.wristLocalPosition = new Vector3(0.073f, 0.132f, -0.148f);
+            left.wristLocalEuler = new Vector3(25f, 0f, 0f);
+            foreach (InteractiveHandPoseController.HandControls controls in new[]
+                { left, driver.softwarePoseSource.right })
+            {
+                for (int finger = 0; finger < 5; finger++)
+                {
+                    for (int joint = 0; joint < 3; joint++)
+                        controls.SetJointCurl(finger, joint, 0f);
+                    controls.SetSpread(finger, 0.5f);
+                }
+            }
+
+            FingerContactFinger[] activeFingers =
+                { FingerContactFinger.Index, FingerContactFinger.Middle };
+            char[] targetLetters = { 'F', 'D' };
+            float[,] starting =
+            {
+                { 0.2f, 0.2f, 0.1f, 0.25f },
+                { 0.1f, 0.3f, 0.25f, 0.35f },
+            };
+            float[] values = Enumerable.Range(0, 101).Select(x => x * 0.01f).ToArray();
+
+            for (int targetIndex = 0; targetIndex < activeFingers.Length; targetIndex++)
+            {
+                FingerContactFinger finger = activeFingers[targetIndex];
+                int fingerIndex = (int)finger;
+                char target = targetLetters[targetIndex];
+                for (int channel = 0; channel < 4; channel++)
+                {
+                    float initial = starting[targetIndex, channel];
+                    if (channel < 3) left.SetJointCurl(fingerIndex, channel, initial);
+                    else left.SetSpread(fingerIndex, initial);
+                }
+
+                float[] best = new float[4];
+                for (int channel = 0; channel < 4; channel++)
+                    best[channel] = starting[targetIndex, channel];
+                float bestSignedDistance = float.PositiveInfinity;
+                for (int pass = 0; pass < 3; pass++)
+                {
+                    for (int channel = 0; channel < 4; channel++)
+                    {
+                        float axisBest = best[channel];
+                        float axisBestDistance = bestSignedDistance;
+                        foreach (float value in values)
+                        {
+                            if (channel < 3) left.SetJointCurl(fingerIndex, channel, value);
+                            else left.SetSpread(fingerIndex, value);
+                            for (int settle = 0; settle < 3; settle++) yield return null;
+                            if (!router.TryGetContactPreview(FingerContactHand.Left, finger,
+                                    out string selected, out float signedDistance) ||
+                                selected != target.ToString())
+                                continue;
+                            if (signedDistance < axisBestDistance)
+                            {
+                                axisBestDistance = signedDistance;
+                                axisBest = value;
+                            }
+                        }
+                        best[channel] = axisBest;
+                        if (channel < 3) left.SetJointCurl(fingerIndex, channel, axisBest);
+                        else left.SetSpread(fingerIndex, axisBest);
+                        bestSignedDistance = axisBestDistance;
+                    }
+                }
+
+                for (int settle = 0; settle < 4; settle++) yield return null;
+                router.TryGetContactPreview(FingerContactHand.Left, finger,
+                    out string finalTarget, out bestSignedDistance);
+                Debug.Log("[CODEX-H12-005] FixedWristPressDepth=" + finger + "->" + target +
+                    " selected=" + finalTarget + " signedMm=" +
+                    (bestSignedDistance * 1000f).ToString("F2",
+                        System.Globalization.CultureInfo.InvariantCulture) +
+                    " MCP/PIP/DIP/spread=" + string.Join("/", best.Select(x =>
+                        x.ToString("F1", System.Globalization.CultureInfo.InvariantCulture))) +
+                    " wrist=" + left.wristLocalPosition.ToString("F3"));
+                Assert.That(finalTarget, Is.EqualTo(target.ToString()),
+                    finger + " fingertip must stay selected on its intended key");
+                Assert.That(bestSignedDistance, Is.LessThanOrEqualTo(-0.005f),
+                    finger + " fingertip must cross the existing Host enter threshold");
+            }
+        }
+
+        [UnityTest]
+        [Category("CODEXH12005")]
+        public IEnumerator SceneMultiKeyPoseCalibrationKeepsOneSharedWristPose()
+        {
+            EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            for (int frame = 0; frame < 6; frame++) yield return null;
+
+            IntegratedDexterousInputLabDriver driver =
+                Object.FindObjectOfType<IntegratedDexterousInputLabDriver>(true);
+            HostContactBatchRouter router =
+                Object.FindObjectOfType<HostContactBatchRouter>(true);
+            Assert.That(driver, Is.Not.Null);
+            Assert.That(router, Is.Not.Null);
+            router.enabled = false;
+
+            InteractiveHandPoseController.HandControls controls = driver.softwarePoseSource.left;
+            controls.wristLocalPosition = new Vector3(0.065f, 0.132f, -0.140f);
+            controls.wristLocalEuler = new Vector3(25f, 0f, 0f);
+            for (int finger = 0; finger < 5; finger++)
+            {
+                for (int joint = 0; joint < 3; joint++)
+                    controls.SetJointCurl(finger, joint, 0f);
+                controls.SetSpread(finger, 0.5f);
+            }
+            controls.SetJointCurl((int)FingerContactFinger.Index, 0, 0.2f);
+            controls.SetJointCurl((int)FingerContactFinger.Index, 1, 0.2f);
+            controls.SetJointCurl((int)FingerContactFinger.Index, 2, 0.1f);
+            controls.SetSpread((int)FingerContactFinger.Index, 0.2f);
+            controls.SetJointCurl((int)FingerContactFinger.Middle, 0, 0.2f);
+            controls.SetJointCurl((int)FingerContactFinger.Middle, 1, 0.2f);
+            controls.SetJointCurl((int)FingerContactFinger.Middle, 2, 0.3f);
+            controls.SetSpread((int)FingerContactFinger.Middle, 0.4f);
+
+            FingerContactFinger[] activeFingers =
+                { FingerContactFinger.Index, FingerContactFinger.Middle };
+            string[] targetLabels = { "F", "D" };
+            float bestScore = float.PositiveInfinity;
+            for (int frame = 0; frame < 6; frame++) yield return null;
+            bestScore = MultiKeyPreviewScore(router, activeFingers, targetLabels,
+                out float bestIndexDistance, out float bestMiddleDistance);
+
+            // Calibration is deliberately separate from interaction evidence:
+            // one shared wrist is moved as a whole, then each finger's own
+            // joints/spread are optimized. No key-specific wrist correction.
+            for (int pass = 0; pass < 3; pass++)
+            {
+                float positionStep = pass == 0 ? 0.015f : pass == 1 ? 0.0075f : 0.00375f;
+                for (int axis = 0; axis < 3; axis++)
+                {
+                    Vector3 original = controls.wristLocalPosition;
+                    Vector3 chosen = original;
+                    float axisBestScore = bestScore;
+                    for (int offset = -2; offset <= 2; offset++)
+                    {
+                        Vector3 candidate = original;
+                        candidate[axis] += offset * positionStep;
+                        controls.wristLocalPosition = candidate;
+                        for (int settle = 0; settle < 3; settle++) yield return null;
+                        float score = MultiKeyPreviewScore(router, activeFingers, targetLabels,
+                            out _, out _);
+                        if (score < axisBestScore)
+                        {
+                            axisBestScore = score;
+                            chosen = candidate;
+                        }
+                    }
+                    controls.wristLocalPosition = chosen;
+                    bestScore = axisBestScore;
+                }
+
+                float pitchStep = pass == 0 ? 15f : pass == 1 ? 7.5f : 3.75f;
+                float pitch = controls.wristLocalEuler.x;
+                float chosenPitch = pitch;
+                float pitchBestScore = bestScore;
+                for (int offset = -2; offset <= 2; offset++)
+                {
+                    controls.wristLocalEuler = new Vector3(pitch + offset * pitchStep, 0f, 0f);
+                    for (int settle = 0; settle < 3; settle++) yield return null;
+                    float score = MultiKeyPreviewScore(router, activeFingers, targetLabels,
+                        out _, out _);
+                    if (score < pitchBestScore)
+                    {
+                        pitchBestScore = score;
+                        chosenPitch = controls.wristLocalEuler.x;
+                    }
+                }
+                controls.wristLocalEuler = new Vector3(chosenPitch, 0f, 0f);
+                bestScore = pitchBestScore;
+
+                float controlStep = pass == 0 ? 0.2f : pass == 1 ? 0.1f : 0.05f;
+                foreach (FingerContactFinger activeFinger in activeFingers)
+                for (int channel = 0; channel < 4; channel++)
+                {
+                    int finger = (int)activeFinger;
+                    float original = channel < 3
+                        ? controls.JointCurl(finger, channel) : controls.Spread(finger);
+                    float chosen = original;
+                    float axisBestScore = bestScore;
+                    for (int offset = -2; offset <= 2; offset++)
+                    {
+                        float value = Mathf.Clamp01(original + offset * controlStep);
+                        if (channel < 3) controls.SetJointCurl(finger, channel, value);
+                        else controls.SetSpread(finger, value);
+                        for (int settle = 0; settle < 3; settle++) yield return null;
+                        float score = MultiKeyPreviewScore(router, activeFingers, targetLabels,
+                            out _, out _);
+                        if (score < axisBestScore)
+                        {
+                            axisBestScore = score;
+                            chosen = value;
+                        }
+                    }
+                    if (channel < 3) controls.SetJointCurl(finger, channel, chosen);
+                    else controls.SetSpread(finger, chosen);
+                    bestScore = axisBestScore;
+                }
+            }
+
+            for (int frame = 0; frame < 6; frame++) yield return null;
+            bestScore = MultiKeyPreviewScore(router, activeFingers, targetLabels,
+                out bestIndexDistance, out bestMiddleDistance);
+            var contactGeometry = new List<string>();
+            for (int targetIndex = 0; targetIndex < activeFingers.Length; targetIndex++)
+            {
+                KeyboardTargetDescriptor descriptor = router.keyboardTargetDescriptors
+                    .Single(x => x.Kind == KeyboardTargetKind.Letter &&
+                        x.Label == targetLabels[targetIndex]);
+                GraspGeometryTarget target = router.targets.Single(x => x != null &&
+                    x.objectId == descriptor.ObjectId);
+                Assert.That(router.handSamplers[(int)FingerContactHand.Left].TryGetTipTransform(
+                    activeFingers[targetIndex], out Transform tip, out _), Is.True);
+                Vector3 tipLocal = target.transform.InverseTransformPoint(tip.position);
+                target.TryProject(tip.position, out GraspGeometryTarget.Projection projection);
+                ElenaSkinContactSampler.SkinSample skinSample;
+                bool hasSkinSample = router.handSamplers[(int)FingerContactHand.Left]
+                    .TrySampleClosestSurface(activeFingers[targetIndex], target, out skinSample);
+                Vector3 surfaceLocal = hasSkinSample
+                    ? target.transform.InverseTransformPoint(skinSample.HandSurfaceWorldM)
+                    : Vector3.zero;
+                contactGeometry.Add(targetLabels[targetIndex] + " tipLocal=" + tipLocal.ToString("F3") +
+                    " halfBox=" + (target.boxSizeM * 0.5f).ToString("F3") +
+                    " nearestNormal=" + projection.ObjectLocalNormal.ToString("F1") +
+                    " signed=" + projection.SignedDistanceM.ToString("F4") +
+                    " distalSkin=" + (hasSkinSample
+                        ? surfaceLocal.ToString("F3") + "/" +
+                          skinSample.Surface.SignedDistanceM.ToString("F4") +
+                          "#" + skinSample.SourceVertexIndex
+                        : "invalid:" + skinSample.InvalidReason));
+            }
+            Debug.Log("[CODEX-H12-005] MultiKeyFixedWristCalibration=" +
+                "wrist=" + controls.wristLocalPosition.ToString("F3") +
+                " pitch=" + controls.wristLocalEuler.x.ToString("F1") +
+                " index(F)=" + bestIndexDistance.ToString("F3") +
+                " middle(D)=" + bestMiddleDistance.ToString("F3") +
+                " maxSigned=" + Mathf.Max(bestIndexDistance, bestMiddleDistance).ToString("F3") +
+                " jointObjective=" + bestScore.ToString("F3") +
+                " indexChannels=" + string.Join("/", new[] { 4, 5, 6, 7 }.Select(x =>
+                    (x == 7 ? controls.Spread((int)FingerContactFinger.Index) :
+                        controls.JointCurl((int)FingerContactFinger.Index, x - 4)).ToString("F2"))) +
+                " middleChannels=" + string.Join("/", new[] { 8, 9, 10, 11 }.Select(x =>
+                    (x == 11 ? controls.Spread((int)FingerContactFinger.Middle) :
+                        controls.JointCurl((int)FingerContactFinger.Middle, x - 8)).ToString("F2"))) +
+                " geometry=" + string.Join(";", contactGeometry));
+        }
+
+        private static float MultiKeyPreviewScore(
+            HostContactBatchRouter router, FingerContactFinger[] fingers,
+            string[] targetLabels, out float firstDistance, out float secondDistance)
+        {
+            firstDistance = secondDistance = float.PositiveInfinity;
+            if (router == null || fingers == null || targetLabels == null ||
+                fingers.Length != 2 || targetLabels.Length != 2 ||
+                !router.TryGetContactPreview(FingerContactHand.Left, fingers[0],
+                    out string firstTarget, out firstDistance) || firstTarget != targetLabels[0] ||
+                !router.TryGetContactPreview(FingerContactHand.Left, fingers[1],
+                    out string secondTarget, out secondDistance) || secondTarget != targetLabels[1])
+                return float.PositiveInfinity;
+            // Keep improving both independently actuated fingers. Optimizing
+            // only the worse distance lets the other fingertip stop making
+            // progress as soon as it becomes the better one.
+            return Mathf.Max(firstDistance, secondDistance) +
+                0.25f * (firstDistance + secondDistance);
+        }
+
+        [UnityTest]
+        [Category("CODEXH12005")]
+        public IEnumerator IndependentSpreadInputsRetargetToTheirOwnChannels()
+        {
+            EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            for (int frame = 0; frame < 5; frame++) yield return null;
+
+            IntegratedDexterousInputLabDriver driver =
+                Object.FindObjectOfType<IntegratedDexterousInputLabDriver>(true);
+            Assert.That(driver, Is.Not.Null);
+            int[] spreadChannels = { 7, 11, 15, 19 };
+            foreach (FingerContactHand hand in new[] { FingerContactHand.Left, FingerContactHand.Right })
+            {
+                SeatedHandSide side = hand == FingerContactHand.Left
+                    ? SeatedHandSide.Left : SeatedHandSide.Right;
+                InteractiveHandPoseController.HandControls controls = hand == FingerContactHand.Left
+                    ? driver.softwarePoseSource.left : driver.softwarePoseSource.right;
+                foreach (int activeFinger in new[] { 1, 2, 3, 4 })
+                foreach (float value in new[] { 0f, 1f })
+                {
+                    for (int finger = 1; finger <= 4; finger++)
+                        controls.SetSpread(finger, 0.5f);
+                    controls.SetSpread(activeFinger, value);
+                    driver.softwarePoseSource.BeginNewEpoch();
+                    for (int frame = 0; frame < 5; frame++) yield return null;
+
+                    var retargeted = new float[20];
+                    Assert.That(driver.trackedProvider.TryGetRetargetedControls(side, retargeted), Is.True,
+                        hand + " must publish fresh retargeted spread controls");
+                    for (int finger = 1; finger <= 4; finger++)
+                    {
+                        float expected = finger == activeFinger ? value : 0.5f;
+                        Assert.That(retargeted[spreadChannels[finger - 1]],
+                            Is.EqualTo(expected).Within(0.05f),
+                            hand + " spread input " + activeFinger + "=" + value +
+                            " must not leak into finger " + finger);
+                    }
+                    Debug.Log("[CODEX-H12-005] IndependentSpreadMapped=" + hand +
+                        " finger=" + activeFinger + " input=" + value.ToString("F1",
+                            System.Globalization.CultureInfo.InvariantCulture) +
+                        " controls=" + string.Join(",", spreadChannels.Select(index =>
+                            retargeted[index].ToString("F2",
+                                System.Globalization.CultureInfo.InvariantCulture))));
+                }
+            }
+        }
+
+        [UnityTest]
+        [Category("CODEXH12005")]
+        public IEnumerator SceneHomeRowWristSweepReportsBestFixedPose()
+        {
+            EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            for (int i = 0; i < 5; i++) yield return null;
+
+            IntegratedDexterousInputLabDriver driver =
+                Object.FindObjectOfType<IntegratedDexterousInputLabDriver>(true);
+            HostContactBatchRouter router = Object.FindObjectOfType<HostContactBatchRouter>(true);
+            Assert.That(driver, Is.Not.Null);
+            Assert.That(router, Is.Not.Null);
+
+            int[] fingerIndices = { 4, 3, 2, 1 };
+            var fingers = new[]
+            {
+                FingerContactFinger.Little,
+                FingerContactFinger.Ring,
+                FingerContactFinger.Middle,
+                FingerContactFinger.Index,
+            };
+            string[] targets = { "A", "S", "D", "F", "P", "L", "K", "J" };
+            float[] xOffsets = { -0.04f, 0f, 0.04f };
+            float[] zOffsets = { -0.08f, -0.04f, 0f, 0.04f };
+            float[] pitches = { 25f, 55f, 75f, 90f };
+
+            foreach (FingerContactHand hand in new[] { FingerContactHand.Left, FingerContactHand.Right })
+            {
+                InteractiveHandPoseController.HandControls controls = hand == FingerContactHand.Left
+                    ? driver.softwarePoseSource.left : driver.softwarePoseSource.right;
+                ElenaSkinContactSampler sampler = router.handSamplers[(int)hand];
+                Vector3 origin = controls.wristLocalPosition;
+                float bestScore = float.PositiveInfinity;
+                Vector3 bestPosition = origin;
+                float bestPitch = controls.wristLocalEuler.x;
+                string bestDetails = string.Empty;
+
+                foreach (float xOffset in xOffsets)
+                foreach (float zOffset in zOffsets)
+                foreach (float pitch in pitches)
+                {
+                    controls.wristLocalPosition = new Vector3(origin.x + xOffset,
+                        origin.y, origin.z + zOffset);
+                    controls.wristLocalEuler = new Vector3(pitch,
+                        controls.wristLocalEuler.y, controls.wristLocalEuler.z);
+                    driver.softwarePoseSource.BeginNewEpoch();
+                    for (int frame = 0; frame < 4; frame++) yield return null;
+
+                    float score = 0f;
+                    string details = string.Empty;
+                    int letterOffset = hand == FingerContactHand.Left ? 0 : 4;
+                    for (int i = 0; i < fingers.Length; i++)
+                    {
+                        Assert.That(sampler.TryGetTipTransform(fingers[i], out Transform tip, out _), Is.True);
+                        Vector3 local = router.board.InverseTransformPoint(tip.position);
+                        Vector2 target = KeyboardLab.KeyCenterMeters(targets[letterOffset + i][0]);
+                        float dx = local.x - target.x;
+                        float dz = local.z - target.y;
+                        score += dx * dx + dz * dz;
+                        details += (i == 0 ? string.Empty : ";") +
+                            ((FingerContactFinger)fingerIndices[i]) + "=" +
+                            local.x.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + "," +
+                            local.z.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) +
+                            "->" + targets[letterOffset + i] +
+                            "(" + (Mathf.Sqrt(dx * dx + dz * dz) * 1000f).ToString("F1",
+                                System.Globalization.CultureInfo.InvariantCulture) + "mm)";
+                    }
+
+                    if (score < bestScore)
+                    {
+                        bestScore = score;
+                        bestPosition = controls.wristLocalPosition;
+                        bestPitch = pitch;
+                        bestDetails = details;
+                    }
+                }
+
+                controls.wristLocalPosition = bestPosition;
+                controls.wristLocalEuler = new Vector3(bestPitch,
+                    controls.wristLocalEuler.y, controls.wristLocalEuler.z);
+                Debug.Log("[CODEX-H12-005] HomeRowPoseSweep=" + hand +
+                    " wrist=" + bestPosition.ToString("F3") +
+                    " pitch=" + bestPitch.ToString("F0") +
+                    " rms=" + (Mathf.Sqrt(bestScore / fingers.Length) * 1000f).ToString("F1",
+                        System.Globalization.CultureInfo.InvariantCulture) + "mm " + bestDetails);
+            }
+        }
+
+        [UnityTest]
+        [Category("CODEXH12005")]
+        public IEnumerator SceneJointCurlReachSweepRecordsFingerPositions()
+        {
+            EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            for (int i = 0; i < 5; i++) yield return null;
+
+            IntegratedDexterousInputLabDriver driver =
+                Object.FindObjectOfType<IntegratedDexterousInputLabDriver>(true);
+            HostContactBatchRouter router = Object.FindObjectOfType<HostContactBatchRouter>(true);
+            Assert.That(driver, Is.Not.Null);
+            Assert.That(router, Is.Not.Null);
+            float[] values = { 0f, 0.10f, 0.20f, 0.30f, 0.40f };
+            var fingers = new[]
+            {
+                FingerContactFinger.Thumb,
+                FingerContactFinger.Index,
+                FingerContactFinger.Middle,
+                FingerContactFinger.Ring,
+                FingerContactFinger.Little,
+            };
+
+            foreach (FingerContactHand hand in new[] { FingerContactHand.Left, FingerContactHand.Right })
+            {
+                InteractiveHandPoseController.HandControls controls = hand == FingerContactHand.Left
+                    ? driver.softwarePoseSource.left : driver.softwarePoseSource.right;
+                ElenaSkinContactSampler sampler = router.handSamplers[(int)hand];
+                controls.wristLocalPosition = new Vector3(
+                    hand == FingerContactHand.Left ? 0.065f : 0.125f, 0.140f, -0.140f);
+                controls.wristLocalEuler = new Vector3(25f, 0f, 0f);
+                float[] targetSpreads = hand == FingerContactHand.Left
+                    ? new[] { 0f, 0.5f, 0f, 0f } : new[] { 0f, 0.5f, 1f, 0f };
+                for (int finger = 1; finger < 5; finger++)
+                    controls.SetSpread(finger, targetSpreads[finger - 1]);
+
+                foreach (FingerContactFinger finger in fingers)
+                foreach (float value in values)
+                {
+                    int fingerIndex = (int)finger;
+                    for (int other = 0; other < 5; other++)
+                        for (int joint = 0; joint < 3; joint++)
+                            controls.SetJointCurl(other, joint, 0.20f);
+                    for (int joint = 0; joint < 3; joint++)
+                        controls.SetJointCurl(fingerIndex, joint, value);
+                    driver.softwarePoseSource.BeginNewEpoch();
+                    for (int frame = 0; frame < 4; frame++) yield return null;
+
+                    var positions = new string[5];
+                    for (int i = 0; i < fingers.Length; i++)
+                    {
+                        Assert.That(sampler.TryGetTipTransform(fingers[i], out Transform tip, out _), Is.True);
+                        Vector3 local = router.board.InverseTransformPoint(tip.position);
+                        positions[i] = fingers[i] + "=" +
+                            local.x.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + "," +
+                            local.y.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + "," +
+                            local.z.ToString("F3", System.Globalization.CultureInfo.InvariantCulture);
+                    }
+                    Debug.Log("[CODEX-H12-005] JointReach=" + hand + "." + finger +
+                        " curl=" + value.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) +
+                        " " + string.Join(";", positions));
+                }
+            }
+        }
+
+        [UnityTest]
+        [Category("CODEXH12005")]
+        public IEnumerator ScenePinkyJointGridReportsFixedWristHomeKeyReach()
+        {
+            EditorSceneManager.LoadSceneInPlayMode(ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            for (int frame = 0; frame < 5; frame++) yield return null;
+
+            IntegratedDexterousInputLabDriver driver =
+                Object.FindObjectOfType<IntegratedDexterousInputLabDriver>(true);
+            HostContactBatchRouter router = Object.FindObjectOfType<HostContactBatchRouter>(true);
+            Assert.That(driver, Is.Not.Null);
+            Assert.That(router, Is.Not.Null);
+            float[] levels = { 0f, 0.10f, 0.20f, 0.30f, 0.40f };
+            foreach (FingerContactHand hand in new[] { FingerContactHand.Left, FingerContactHand.Right })
+            {
+                SeatedHandSide side = hand == FingerContactHand.Left
+                    ? SeatedHandSide.Left : SeatedHandSide.Right;
+                InteractiveHandPoseController.HandControls controls = hand == FingerContactHand.Left
+                    ? driver.softwarePoseSource.left : driver.softwarePoseSource.right;
+                ElenaSkinContactSampler sampler = router.handSamplers[(int)hand];
+                controls.wristLocalPosition = new Vector3(
+                    hand == FingerContactHand.Left ? 0.070f : 0.118f, 0.140f, -0.140f);
+                controls.wristLocalEuler = new Vector3(25f, 0f, 0f);
+                controls.SetSpread(1, 0f);
+                controls.SetSpread(2, hand == FingerContactHand.Left ? 0.5f : 0f);
+                controls.SetSpread(3, 0f);
+                controls.SetSpread(4, 0f);
+                Vector2 target = KeyboardLab.KeyCenterMeters(
+                    hand == FingerContactHand.Left ? 'A' : 'P');
+                var candidates = new List<KeyValuePair<float, string>>();
+
+                foreach (float mcp in levels)
+                foreach (float pip in levels)
+                foreach (float dip in levels)
+                {
+                    for (int finger = 0; finger < 5; finger++)
+                        for (int joint = 0; joint < 3; joint++)
+                            controls.SetJointCurl(finger, joint, 0.20f);
+                    controls.SetJointCurl(4, 0, mcp);
+                    controls.SetJointCurl(4, 1, pip);
+                    controls.SetJointCurl(4, 2, dip);
+                    driver.softwarePoseSource.BeginNewEpoch();
+                    for (int frame = 0; frame < 3; frame++) yield return null;
+
+                    Assert.That(sampler.TryGetTipTransform(FingerContactFinger.Little,
+                        out Transform tip, out _), Is.True);
+                    Vector3 local = router.board.InverseTransformPoint(tip.position);
+                    float dx = local.x - target.x;
+                    float dz = local.z - target.y;
+                    float dy = local.y - 0.010f;
+                    float score = dx * dx + dz * dz + dy * dy;
+                    candidates.Add(new KeyValuePair<float, string>(score,
+                        "MCP/PIP/DIP=" + mcp.ToString("F2") + "/" + pip.ToString("F2") + "/" +
+                        dip.ToString("F2") + " tip=" + local.ToString("F3") +
+                        " error=" + (Mathf.Sqrt(score) * 1000f).ToString("F1",
+                            System.Globalization.CultureInfo.InvariantCulture) + "mm"));
+                }
+
+                Debug.Log("[CODEX-H12-005] FixedWristPinkyCalibration=" + hand +
+                    " target=" + (hand == FingerContactHand.Left ? "A" : "P") +
+                    " top=" + string.Join(" | ", candidates.OrderBy(x => x.Key)
+                        .Take(8).Select(x => x.Value)));
             }
         }
 
@@ -1485,7 +2727,6 @@ namespace Neuralife.VirtualHand.PlayTests
             {
                 camera.targetTexture = renderTarget;
                 camera.aspect = width / (float)height;
-                camera.fieldOfView = Mathf.Min(previousFieldOfView, 38f);
                 camera.Render();
                 RenderTexture.active = renderTarget;
                 image.ReadPixels(new Rect(0, 0, width, height), 0, 0, false);

@@ -48,6 +48,13 @@ namespace Neuralife.VirtualHand
         [Range(0.016f, 0.5f)]
         public float smoothing = 0.08f;
 
+        [Header("Retargeting")]
+        [Tooltip("Selects the single tracked-joint to 20-control mapping for this provider.")]
+        public HandJointRetargetingMode retargetingMode =
+            HandJointRetargetingMode.LegacyPerFingerCurl;
+        [Tooltip("Allow an explicitly opted-in software source to feed normalized 20-channel rig controls directly.")]
+        public bool allowDirectControlPoseFromSource;
+
         [Header("Calibration")]
         [Tooltip("Offset added to the tracked wrist position (local to the wrist).")]
         public Vector3 wristPositionOffset = Vector3.zero;
@@ -214,7 +221,30 @@ namespace Neuralife.VirtualHand
             var controls = new float[20];
             var fallback = _source == null || !Finite(Stream(side).LastAccepted) ? null
                 : side == SeatedHandSide.Left ? _leftLastControls : _rightLastControls;
-            HandJointRetargeter.FillControls(controls, poses, validity, fallback);
+            ITrackedHandControlPoseSource directControlSource = _source as ITrackedHandControlPoseSource;
+            if (allowDirectControlPoseFromSource && directControlSource != null)
+            {
+                if (!directControlSource.TryGetControlPose(side, controls))
+                {
+                    if (side == SeatedHandSide.Left) _leftControlsValid = false;
+                    else _rightControlsValid = false;
+                    return false;
+                }
+                for (int i = 0; i < controls.Length; i++)
+                {
+                    if (float.IsNaN(controls[i]) || float.IsInfinity(controls[i]) ||
+                        controls[i] < 0f || controls[i] > 1f)
+                    {
+                        if (side == SeatedHandSide.Left) _leftControlsValid = false;
+                        else _rightControlsValid = false;
+                        return false;
+                    }
+                }
+            }
+            else if (retargetingMode == HandJointRetargetingMode.IndependentJointAngles)
+                HandJointRetargeter.FillIndependentControls(controls, poses, validity, fallback);
+            else
+                HandJointRetargeter.FillControls(controls, poses, validity, fallback);
             SetCalibratedPose(side, controls);
 
             var last = side == SeatedHandSide.Left ? _leftLastControls : _rightLastControls;

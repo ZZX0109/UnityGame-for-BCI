@@ -26,6 +26,7 @@ namespace Neuralife.VirtualHand.Editor
         private const int BackspaceObjectId = 1031;
         private const int EnterObjectId = 1032;
         private const int ShiftObjectId = 1033;
+        private const int RightShiftObjectId = 1034;
         private const int FirstPianoObjectId = 2000;
         private const int NeutralObjectId = 2999;
         private const float BoardHeight = 0.79f;
@@ -83,12 +84,12 @@ namespace Neuralife.VirtualHand.Editor
             var boardVisual = new GameObject("KeyboardKeyVisuals_KeyboardBoardMeshBuilder");
             boardVisual.transform.SetParent(boardObject.transform, false);
             boardVisual.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            boardVisual.transform.localPosition = new Vector3(0f, -KeyboardKeyHeight, 0f);
-            boardVisual.transform.localScale = new Vector3(1f, 1f, -1f);
+            boardVisual.transform.localPosition = Vector3.zero;
+            boardVisual.transform.localScale = Vector3.one;
             var meshBuilder = boardVisual.AddComponent<KeyboardBoardMeshBuilder>();
             meshBuilder.keyHeightMeters = KeyboardKeyHeight;
             meshBuilder.boardThicknessMeters = BoardThickness;
-            meshBuilder.keyMaterial = MakeMaterial("KeyboardKeyCaps", new Color(0.74f, 0.79f, 0.83f));
+            meshBuilder.keyMaterial = MakeMaterial("KeyboardKeyCaps", new Color(0.92f, 0.94f, 0.96f));
             meshBuilder.EnsureBuilt();
             var letterVisuals = new Dictionary<char, Renderer>();
             for (int childIndex = boardVisual.transform.childCount - 1; childIndex >= 0; childIndex--)
@@ -100,18 +101,30 @@ namespace Neuralife.VirtualHand.Editor
                     continue;
                 }
                 RemoveColliders(child.gameObject);
-                if (child.name.StartsWith("Key_", StringComparison.Ordinal) && child.name.Length == 5)
+            }
+
+            Transform letterLabelsRoot = new GameObject("KeyboardLetterLabels").transform;
+            letterLabelsRoot.SetParent(boardVisual.transform, false);
+            foreach (char letter in KeyboardLab.ExpectedLetters)
+            {
+                Transform key = meshBuilder.KeysRoot.Find("Key_" + letter);
+                if (key == null)
+                    throw new InvalidOperationException("Keyboard mesh is missing key " + letter + ".");
+                key.localScale = new Vector3(
+                    VirtualKeyboardGeometry.KeyExtentUM * 1e-6f,
+                    VirtualKeyboardGeometry.KeyExtentUM * 1e-6f,
+                    KeyboardKeyHeight);
+                for (int labelIndex = key.childCount - 1; labelIndex >= 0; labelIndex--)
                 {
-                    char letter = child.name[4];
-                    Renderer renderer = child.GetComponent<Renderer>();
-                    if (renderer != null) letterVisuals[letter] = renderer;
-                    AddKeyLabel(child, letter.ToString(), KeyboardKeyHeight);
+                    Transform oldLabel = key.GetChild(labelIndex);
+                    if (oldLabel.name.StartsWith("KeyLabel_", StringComparison.Ordinal))
+                        UnityEngine.Object.DestroyImmediate(oldLabel.gameObject);
                 }
+                Renderer renderer = key.GetComponent<Renderer>();
+                letterVisuals.Add(letter, renderer);
+                AddKeyLabel(letterLabelsRoot, letter.ToString(), key.localPosition);
             }
             UnityEngine.Object.DestroyImmediate(meshBuilder);
-
-            CreateSlab(boardObject.transform);
-            Transform keyboardHeaderVisual = CreateKeyboardBorders(boardObject.transform);
 
             var targets = new List<GraspGeometryTarget>();
             var descriptors = new List<KeyboardTargetDescriptor>();
@@ -127,8 +140,8 @@ namespace Neuralife.VirtualHand.Editor
                     "Keyboard_" + letter, id, "keyboard-letter-" + letter,
                     new Vector3(0.017f, ContactTargetHeight, 0.017f),
                     new Vector3(center.x, -KeyboardKeyHeight * 0.5f, center.y),
-                    new Color(0.78f, 0.82f, 0.86f), letter.ToString(),
-                    out Renderer hitRenderer);
+                    new Color(0.92f, 0.94f, 0.96f), string.Empty,
+                    out _, 0f, false);
                 targets.Add(target);
                 descriptors.Add(new KeyboardTargetDescriptor
                 {
@@ -137,14 +150,17 @@ namespace Neuralife.VirtualHand.Editor
                     Kind = KeyboardTargetKind.Letter,
                     Letter = letter,
                 });
-                if (letterVisuals.TryGetValue(letter, out Renderer letterRenderer))
-                    keyboardVisualFeedback.Add(new KeyboardVisualKey
-                    {
-                        ObjectId = id,
-                        KeyRenderer = letterRenderer,
-                    });
-                else if (hitRenderer != null)
-                    keyboardVisualFeedback.Add(new KeyboardVisualKey { ObjectId = id, KeyRenderer = hitRenderer });
+                if (!letterVisuals.TryGetValue(letter, out Renderer letterRenderer) ||
+                    letterRenderer == null)
+                    throw new InvalidOperationException("Keyboard mesh has no renderer for " + letter + ".");
+                keyboardVisualFeedback.Add(new KeyboardVisualKey
+                {
+                    ObjectId = id,
+                    KeyRenderer = letterRenderer,
+                    IsHomeRow = "ASDFGHJKL".IndexOf(letter) >= 0,
+                    RestLocalPosition = letterRenderer.transform.localPosition,
+                    LocalPressAxis = Vector3.back,
+                });
             }
 
             AddFunctionTarget(targetRoot.transform, targets, descriptors, keyboardVisualFeedback,
@@ -163,7 +179,13 @@ namespace Neuralife.VirtualHand.Editor
                 ShiftObjectId, "Shift", KeyboardTargetKind.Function, FunctionKey.Shift,
                 new Vector3(-0.055f, -KeyboardKeyHeight * 0.5f, 0.080f),
                 new Vector3(0.047f, ContactTargetHeight, 0.018f));
+            AddFunctionTarget(targetRoot.transform, targets, descriptors, keyboardVisualFeedback,
+                RightShiftObjectId, "Right Shift", KeyboardTargetKind.Function, FunctionKey.Shift,
+                new Vector3(0.251f, -KeyboardKeyHeight * 0.5f, 0.080f),
+                new Vector3(0.047f, ContactTargetHeight, 0.018f));
 
+            CreateSlab(boardObject.transform, targets);
+            Transform keyboardHeaderVisual = CreateKeyboardBorders(boardObject.transform, targets);
             var pianoRoot = new GameObject("PianoAnalyticContactTargets");
             pianoRoot.transform.SetParent(root.transform, false);
             pianoRoot.transform.SetPositionAndRotation(
@@ -210,6 +232,8 @@ namespace Neuralife.VirtualHand.Editor
                 InteractionMode.AutomatedAction);
             hands.name = "FirstPersonHands_AuthorizedR20Prefab";
             hands.transform.SetParent(root.transform, false);
+            HideWovenWristCuffs(hands);
+            AddBareForearms(hands);
             VirtualHandHost host = hands.GetComponent<VirtualHandHost>();
             HandInputRouter router = hands.GetComponent<HandInputRouter>();
             XRHandsPoseProvider provider = hands.GetComponent<XRHandsPoseProvider>();
@@ -224,6 +248,13 @@ namespace Neuralife.VirtualHand.Editor
             samplerRoot.transform.SetParent(root.transform, false);
             foreach (HandRigDriver driver in hands.GetComponentsInChildren<HandRigDriver>(true))
             {
+                // The R24 keyboard lab evaluates independently tracked finger
+                // motion. Keep thumb opposition tied to its bind-pose axis so
+                // flexing the index cannot pull the thumb toward its endpoint.
+                driver.useFixedThumbOppositionReference = true;
+                // The previous 10-degree spread range could not put each
+                // finger over its own home-row column in the rendered Elena rig.
+                driver.maxSpreadDeg = 20f;
                 FingerContactHand hand = driver.IsMirrored
                     ? FingerContactHand.Left : FingerContactHand.Right;
                 if (samplers[(int)hand] != null)
@@ -245,10 +276,33 @@ namespace Neuralife.VirtualHand.Editor
             var poseSource = hands.AddComponent<InteractiveHandPoseController>();
             poseSource.poseProvider = provider;
             poseSource.boardFrame = boardObject.transform;
-            poseSource.left.wristLocalPosition = new Vector3(-0.205f, 0.12f, -0.055f);
-            poseSource.right.wristLocalPosition = new Vector3(0.205f, 0.12f, -0.055f);
-            poseSource.left.wristLocalEuler = new Vector3(-15f, 0f, 0f);
-            poseSource.right.wristLocalEuler = new Vector3(-15f, 0f, 0f);
+            // Keep the replay frame's joint-derived spread model calibrated to
+            // the native rig. Its explicit 20-channel pose override below feeds
+            // those same normalized rig channels without round-tripping.
+            poseSource.spreadAngleDegrees = 20f;
+            provider.retargetingMode = HandJointRetargetingMode.IndependentJointAngles;
+            provider.allowDirectControlPoseFromSource = true;
+            // Seed both hands over their home-row spans. The coordinates were
+            // calibrated from the rendered Elena fingertip bones, not the
+            // synthetic input-joint endpoints.
+            poseSource.left.wristLocalPosition = new Vector3(0.065f, 0.141f, -0.140f);
+            poseSource.right.wristLocalPosition = new Vector3(0.125f, 0.141f, -0.140f);
+            poseSource.left.wristLocalEuler = new Vector3(25f, 0f, 0f);
+            poseSource.right.wristLocalEuler = new Vector3(25f, 0f, 0f);
+            for (int finger = 0; finger < 5; finger++)
+            {
+                for (int joint = 0; joint < 3; joint++)
+                {
+                    poseSource.left.SetJointCurl(finger, joint, 0.20f);
+                    poseSource.right.SetJointCurl(finger, joint, 0.20f);
+                }
+            }
+            for (int joint = 0; joint < 3; joint++)
+            {
+                poseSource.left.SetJointCurl(0, joint, 0.60f);
+                poseSource.right.SetJointCurl(0, joint, 0.60f);
+            }
+            poseSource.showPoseControls = false;
 
             var keyboardObject = new GameObject("DexterousInputTextConsumer_H12-022");
             keyboardObject.transform.SetParent(root.transform, false);
@@ -366,12 +420,19 @@ namespace Neuralife.VirtualHand.Editor
                 Kind = kind,
                 Function = function,
             });
-            visuals.Add(new KeyboardVisualKey { ObjectId = objectId, KeyRenderer = renderer });
+            visuals.Add(new KeyboardVisualKey
+            {
+                ObjectId = objectId,
+                KeyRenderer = renderer,
+                RestLocalPosition = renderer.transform.localPosition,
+                LocalPressAxis = Vector3.down,
+            });
         }
 
         private static GraspGeometryTarget CreateTarget(Transform parent, string objectName,
             int objectId, string targetId, Vector3 dimensions, Vector3 localPosition,
-            Color color, string label, out Renderer visualRenderer, float visualOffsetY = 0f)
+            Color color, string label, out Renderer visualRenderer, float visualOffsetY = 0f,
+            bool createVisual = true)
         {
             var root = new GameObject(objectName);
             root.transform.SetParent(parent, false);
@@ -384,6 +445,9 @@ namespace Neuralife.VirtualHand.Editor
             target.shape = GraspGeometryTarget.SurfaceShape.Box;
             target.boxSizeM = dimensions;
 
+            visualRenderer = null;
+            if (!createVisual) return target;
+
             var visual = GameObject.CreatePrimitive(PrimitiveType.Cube);
             visual.name = "Visual";
             UnityEngine.Object.DestroyImmediate(visual.GetComponent<Collider>());
@@ -393,55 +457,95 @@ namespace Neuralife.VirtualHand.Editor
             visual.transform.localScale = new Vector3(dimensions.x, KeyboardKeyHeight, dimensions.z);
             visualRenderer = visual.GetComponent<Renderer>();
             visualRenderer.sharedMaterial = MakeMaterial("Material_" + targetId, color);
-            if (!string.IsNullOrEmpty(label)) AddSurfaceLabel(visual.transform, dimensions, label, color);
+            if (!string.IsNullOrEmpty(label))
+                AddSurfaceLabel(root.transform, dimensions, visualOffsetY, label, color);
             return target;
         }
 
-        private static void AddSurfaceLabel(Transform parent, Vector3 dimensions, string text, Color color)
+        private static void AddSurfaceLabel(Transform parent, Vector3 dimensions,
+            float visualOffsetY, string text, Color color)
         {
             var labelObject = new GameObject("Label_" + text.Replace("#", "Sharp"));
             labelObject.transform.SetParent(parent, false);
-            labelObject.transform.localPosition = new Vector3(0f, dimensions.y * 0.5f + 0.001f, 0f);
+            labelObject.transform.localPosition = new Vector3(0f,
+                visualOffsetY + KeyboardKeyHeight * 0.5f + 0.0006f, 0f);
             labelObject.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            labelObject.transform.localScale = new Vector3(1f, -1f, 1f);
             var label = labelObject.AddComponent<TextMesh>();
             label.text = text;
-            label.fontSize = 42;
-            label.characterSize = Mathf.Clamp(dimensions.x * 0.22f, 0.0015f, 0.010f);
+            label.fontSize = 48;
+            float fitSize = dimensions.x / Mathf.Max(5f, text.Length * 1.35f);
+            label.characterSize = Mathf.Clamp(Mathf.Min(0.006f, fitSize), 0.002f, 0.006f);
             label.anchor = TextAnchor.MiddleCenter;
             label.alignment = TextAlignment.Center;
+            label.fontStyle = FontStyle.Bold;
             label.color = color.maxColorComponent > 0.55f ? Color.black : Color.white;
         }
 
-        private static void AddKeyLabel(Transform key, string text, float keyHeight)
+        private static void AddKeyLabel(Transform labelsRoot, string text,
+            Vector3 keyCenter)
         {
             var labelObject = new GameObject("KeyLabel_" + text);
-            labelObject.transform.SetParent(key, false);
-            labelObject.transform.localPosition = new Vector3(0f, 0f, keyHeight * 0.5f + 0.001f);
-            labelObject.transform.localRotation = Quaternion.identity;
+            labelObject.transform.SetParent(labelsRoot, false);
+            labelObject.transform.localPosition = new Vector3(keyCenter.x, keyCenter.y,
+                -0.0006f);
+            labelObject.transform.localRotation = Quaternion.Euler(180f, 0f, 0f);
+            labelObject.transform.localScale = new Vector3(1f, -1f, 1f);
             var label = labelObject.AddComponent<TextMesh>();
             label.text = text;
-            label.fontSize = 44;
+            label.fontSize = 48;
             label.characterSize = 0.0065f;
             label.anchor = TextAnchor.MiddleCenter;
             label.alignment = TextAlignment.Center;
+            label.fontStyle = FontStyle.Bold;
             label.color = Color.black;
         }
 
-        private static void CreateSlab(Transform board)
+        private static void CreateSlab(Transform board,
+            IReadOnlyList<GraspGeometryTarget> keyboardTargets)
         {
+            GetKeyboardTargetBounds(board, keyboardTargets,
+                out float minX, out float maxX, out float minZ, out float maxZ);
+            const float margin = 0.012f;
             var slab = GameObject.CreatePrimitive(PrimitiveType.Cube);
             slab.name = "LogicalKeyboardBoardSlab";
             UnityEngine.Object.DestroyImmediate(slab.GetComponent<Collider>());
             slab.transform.SetParent(board, false);
-            slab.transform.localPosition = new Vector3(0.113f, -KeyboardKeyHeight - BoardThickness * 0.5f, 0.043f);
-            slab.transform.localScale = new Vector3(0.57f, BoardThickness, 0.31f);
+            slab.transform.localPosition = new Vector3((minX + maxX) * 0.5f,
+                -KeyboardKeyHeight - BoardThickness * 0.5f, (minZ + maxZ) * 0.5f);
+            slab.transform.localScale = new Vector3(maxX - minX + margin * 2f,
+                BoardThickness, maxZ - minZ + margin * 2f);
             slab.GetComponent<Renderer>().sharedMaterial = MakeMaterial("KeyboardBoard", new Color(0.15f, 0.19f, 0.23f));
         }
 
-        private static Transform CreateKeyboardBorders(Transform board)
+        private static void GetKeyboardTargetBounds(Transform board,
+            IReadOnlyList<GraspGeometryTarget> keyboardTargets,
+            out float minX, out float maxX, out float minZ, out float maxZ)
         {
-            return AddWorldLabel(board, "A-Z  ·  Space  ·  Backspace  ·  Enter  ·  Shift",
-                new Vector3(0.113f, 0.004f, -0.015f), 0.007f, new Color(0.07f, 0.12f, 0.17f));
+            minX = float.PositiveInfinity;
+            maxX = float.NegativeInfinity;
+            minZ = float.PositiveInfinity;
+            maxZ = float.NegativeInfinity;
+            for (int i = 0; i < keyboardTargets.Count; i++)
+            {
+                GraspGeometryTarget target = keyboardTargets[i];
+                Vector3 center = board.InverseTransformPoint(target.transform.position);
+                Vector3 half = target.boxSizeM * 0.5f;
+                minX = Mathf.Min(minX, center.x - half.x);
+                maxX = Mathf.Max(maxX, center.x + half.x);
+                minZ = Mathf.Min(minZ, center.z - half.z);
+                maxZ = Mathf.Max(maxZ, center.z + half.z);
+            }
+        }
+
+        private static Transform CreateKeyboardBorders(Transform board,
+            IReadOnlyList<GraspGeometryTarget> keyboardTargets)
+        {
+            GetKeyboardTargetBounds(board, keyboardTargets,
+                out float minX, out float maxX, out float minZ, out _);
+            return AddWorldLabel(board, "QWERTY",
+                new Vector3((minX + maxX) * 0.5f, 0.003f, minZ - 0.010f),
+                0.004f, new Color(0.93f, 0.95f, 0.97f));
         }
 
         private static void AddPianoHeader(Transform pianoRoot, string firstNote,
@@ -519,6 +623,7 @@ namespace Neuralife.VirtualHand.Editor
             label.characterSize = characterSize;
             label.anchor = TextAnchor.MiddleCenter;
             label.alignment = TextAlignment.Center;
+            label.fontStyle = FontStyle.Bold;
             label.color = color;
             return labelObject.transform;
         }
@@ -527,21 +632,160 @@ namespace Neuralife.VirtualHand.Editor
         {
             var first = new GameObject("FirstPersonViewCamera");
             first.transform.SetParent(parent, false);
-            first.transform.position = board.position + new Vector3(0f, 0.50f, -0.64f);
-            first.transform.LookAt(board.position + new Vector3(0f, 0.01f, 0.095f));
+            first.transform.position = board.position + new Vector3(0f, 0.55f, -0.50f);
+            first.transform.LookAt(board.position + new Vector3(0f, 0.005f, 0.040f));
             Camera firstCamera = first.AddComponent<Camera>();
-            firstCamera.fieldOfView = 54f;
+            firstCamera.fieldOfView = 48f;
             firstCamera.nearClipPlane = 0.01f;
 
             var external = new GameObject("ExternalObserverCamera");
             external.transform.SetParent(parent, false);
-            external.transform.position = board.position + new Vector3(0f, 1.08f, -0.92f);
-            external.transform.LookAt(board.position + new Vector3(0f, 0.015f, 0.095f));
+            // Observe the key faces from the far edge so the two hands do not
+            // cover the home-row labels in the default external view.
+            external.transform.position = board.position + new Vector3(0f, 0.78f, 0.28f);
+            external.transform.LookAt(board.position + new Vector3(0f, 0.015f, 0.045f));
             Camera externalCamera = external.AddComponent<Camera>();
-            externalCamera.fieldOfView = 52f;
+            externalCamera.fieldOfView = 48f;
             externalCamera.nearClipPlane = 0.01f;
             externalCamera.enabled = false;
             return new[] { firstCamera, externalCamera };
+        }
+
+        private static void HideWovenWristCuffs(GameObject hands)
+        {
+            if (hands == null) return;
+            int hidden = 0;
+            foreach (Transform child in hands.GetComponentsInChildren<Transform>(true))
+            {
+                if (!string.Equals(child.name, "Woven wrist cuff", StringComparison.Ordinal))
+                    continue;
+                foreach (Renderer renderer in child.GetComponents<Renderer>())
+                    renderer.enabled = false;
+                hidden++;
+            }
+            Debug.Log("[DexterousInputLab] Hidden obstructive wrist cuffs: " + hidden);
+        }
+
+        private static void AddBareForearms(GameObject hands)
+        {
+            FirstPersonWrist[] wrists = hands != null
+                ? hands.GetComponentsInChildren<FirstPersonWrist>(true)
+                : Array.Empty<FirstPersonWrist>();
+            if (wrists.Length != 2)
+                throw new InvalidOperationException(
+                    "The Elena hands prefab must provide exactly two tracked wrists for bare forearms.");
+
+            Mesh forearmMesh = BuildBareForearmMesh();
+            Material skinMaterial = BuildBareForearmMaterial();
+            for (int i = 0; i < wrists.Length; i++)
+            {
+                FirstPersonWrist wrist = wrists[i];
+                if (wrist.visualRoot == null || wrist.visualRoot == wrist.transform ||
+                    !wrist.visualRoot.IsChildOf(wrist.transform))
+                    throw new InvalidOperationException(
+                        "A tracked Elena wrist is missing its authorized hand visual root.");
+
+                var visual = new GameObject("BareForearmVisual_" +
+                    (wrist.transform.name.IndexOf("Left", StringComparison.OrdinalIgnoreCase) >= 0
+                        ? "Left" : "Right"));
+                visual.transform.SetParent(wrist.visualRoot, false);
+                visual.transform.SetPositionAndRotation(wrist.transform.position,
+                    wrist.transform.rotation);
+                // The imported Elena hand prefab is scaled below world scale. Keep
+                // the measured mesh dimensions in metres when it follows that root.
+                Vector3 parentScale = wrist.visualRoot.lossyScale;
+                visual.transform.localScale = new Vector3(
+                    Mathf.Abs(parentScale.x) > 0.0001f ? 1f / parentScale.x : 1f,
+                    Mathf.Abs(parentScale.y) > 0.0001f ? 1f / parentScale.y : 1f,
+                    Mathf.Abs(parentScale.z) > 0.0001f ? 1f / parentScale.z : 1f);
+                var filter = visual.AddComponent<MeshFilter>();
+                filter.sharedMesh = forearmMesh;
+                var renderer = visual.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = skinMaterial;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+            }
+            Debug.Log("[DexterousInputLab] Added two bare Elena forearms; no sleeve renderers are active.");
+        }
+
+        private static Mesh BuildBareForearmMesh()
+        {
+            const int ringCount = 18;
+            const int radialSegments = 24;
+            const float wristOverlapM = 0.020f;
+            const float forearmLengthM = 0.245f;
+            var vertices = new Vector3[ringCount * radialSegments + 2];
+            var uvs = new Vector2[vertices.Length];
+            var triangles = new int[(ringCount - 1) * radialSegments * 6 +
+                radialSegments * 6];
+
+            for (int ring = 0; ring < ringCount; ring++)
+            {
+                float t = ring / (float)(ringCount - 1);
+                float z = Mathf.Lerp(wristOverlapM, -forearmLengthM, t);
+                float radius = Mathf.Lerp(0.035f, 0.047f, t) +
+                    0.002f * Mathf.Sin(Mathf.PI * t);
+                for (int segment = 0; segment < radialSegments; segment++)
+                {
+                    float angle = segment * Mathf.PI * 2f / radialSegments;
+                    int vertex = ring * radialSegments + segment;
+                    vertices[vertex] = new Vector3(
+                        Mathf.Cos(angle) * radius,
+                        Mathf.Sin(angle) * radius * 0.84f,
+                        z);
+                    uvs[vertex] = new Vector2(segment / (float)radialSegments, t);
+                }
+            }
+
+            int triangle = 0;
+            for (int ring = 0; ring < ringCount - 1; ring++)
+            for (int segment = 0; segment < radialSegments; segment++)
+            {
+                int nextSegment = (segment + 1) % radialSegments;
+                int current = ring * radialSegments + segment;
+                int around = ring * radialSegments + nextSegment;
+                int next = (ring + 1) * radialSegments + segment;
+                int nextAround = (ring + 1) * radialSegments + nextSegment;
+                triangles[triangle++] = current;
+                triangles[triangle++] = next;
+                triangles[triangle++] = around;
+                triangles[triangle++] = around;
+                triangles[triangle++] = next;
+                triangles[triangle++] = nextAround;
+            }
+
+            int wristCenter = ringCount * radialSegments;
+            int elbowCenter = wristCenter + 1;
+            vertices[wristCenter] = new Vector3(0f, 0f, wristOverlapM);
+            vertices[elbowCenter] = new Vector3(0f, 0f, -forearmLengthM);
+            uvs[wristCenter] = new Vector2(0.5f, 0f);
+            uvs[elbowCenter] = new Vector2(0.5f, 1f);
+            int wristRing = 0;
+            int elbowRing = (ringCount - 1) * radialSegments;
+            for (int segment = 0; segment < radialSegments; segment++)
+            {
+                int next = (segment + 1) % radialSegments;
+                triangles[triangle++] = wristCenter;
+                triangles[triangle++] = wristRing + segment;
+                triangles[triangle++] = wristRing + next;
+                triangles[triangle++] = elbowCenter;
+                triangles[triangle++] = elbowRing + next;
+                triangles[triangle++] = elbowRing + segment;
+            }
+
+            var mesh = new Mesh { name = "DexterousInputLab_BareForearm" };
+            mesh.vertices = vertices;
+            mesh.uv = uvs;
+            mesh.triangles = triangles;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        private static Material BuildBareForearmMaterial()
+        {
+            return MakeMaterial("DexterousInputLab_BareElenaSkin",
+                new Color(0.73f, 0.49f, 0.37f, 1f));
         }
 
         private static void AddTable(Transform parent)

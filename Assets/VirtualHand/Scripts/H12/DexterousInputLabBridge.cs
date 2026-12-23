@@ -10,6 +10,12 @@ using Neuralife.VirtualHand.Tracking;
 
 namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
 {
+    public enum KeyboardTouchMode
+    {
+        FreeTouch = 0,
+        StandardTouchTyping = 1,
+    }
+
     public enum KeyboardTargetKind
     {
         Letter = 0,
@@ -56,6 +62,7 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
         public Vector3 ContactPoint;
         public double Timestamp;
         public double DurationSeconds;
+        public string TouchMode;
         public string InputSource;
         public string PoseControlSource;
         public string TruthSource;
@@ -103,6 +110,7 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
         private int refusedCount;
         private int acceptedDownCount;
         private string lastRefusal = string.Empty;
+        private KeyboardTouchMode touchMode = KeyboardTouchMode.FreeTouch;
 
         private void Awake()
         {
@@ -130,6 +138,13 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
         }
 
         public IReadOnlyList<FingertipTextEvent> Trace => trace;
+        public KeyboardTouchMode TouchMode => touchMode;
+        public bool SetTouchMode(KeyboardTouchMode mode)
+        {
+            if (!Enum.IsDefined(typeof(KeyboardTouchMode), mode)) return false;
+            touchMode = mode;
+            return true;
+        }
         public IReadOnlyList<FunctionKeyEvent> FunctionEvents
         {
             get { EnsureRuntime(); return functions.Events; }
@@ -274,6 +289,13 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
                     "actor_already_has_live_episode", null, null, context);
                 return;
             }
+            if (touchMode == KeyboardTouchMode.StandardTouchTyping &&
+                !TryGetStandardTouchRefusal(target, tip, out string touchRefusal))
+            {
+                AddTrace(contact, tip, episodeId, target, "Rejected", false, false,
+                    touchRefusal, null, null, context);
+                return;
+            }
 
             string before = sharedText.Text;
             bool accepted = false;
@@ -291,6 +313,12 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
                         break;
                     }
                     output = functions.ApplyChord(declared);
+                    if (touchMode == KeyboardTouchMode.StandardTouchTyping &&
+                        char.IsUpper(output) && !HasOppositePinkyShiftHeld(tip))
+                    {
+                        refusal = "standard_touch_shift_must_be_opposite_hand_pinky";
+                        break;
+                    }
                     accepted = letters.HandleContactDown(episodeId, tip,
                         declared, output, boardPoint);
                     if (!accepted) refusal = "letter_ingress_refused";
@@ -339,6 +367,62 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
             acceptedDownCount++;
             AddTrace(contact, tip, episodeId, target, "Down", true, true,
                 string.Empty, before, sharedText.Text, context, declared, output);
+        }
+
+        private static bool TryGetStandardTouchRefusal(in KeyboardTargetDescriptor target,
+            FingertipIdentity tip, out string refusal)
+        {
+            refusal = string.Empty;
+            if (target.Kind == KeyboardTargetKind.Space)
+            {
+                if (tip.IsThumb) return true;
+                refusal = "standard_touch_wrong_finger_expected_thumb_got_" + tip;
+                return false;
+            }
+
+            if (target.Kind == KeyboardTargetKind.Letter)
+            {
+                char letter = char.ToUpperInvariant(target.Letter);
+                if (letter < 'A' || letter > 'Z') return true;
+                KeyboardLab.Finger expected = KeyboardLab.FingerFor(letter);
+                if (!tip.IsThumb && tip.LetterFinger == expected) return true;
+                refusal = "standard_touch_wrong_finger_expected_" + expected + "_got_" + tip;
+                return false;
+            }
+
+            if (target.Kind != KeyboardTargetKind.Function ||
+                !Enum.IsDefined(typeof(FunctionKey), target.Function))
+                return true;
+
+            if (target.Function == FunctionKey.Shift && tip.Finger == FingertipIdentity.Kind.Pinky)
+                return true;
+            if ((target.Function == FunctionKey.Backspace || target.Function == FunctionKey.Enter) &&
+                tip.Side == FingertipIdentity.HandSide.Right &&
+                tip.Finger == FingertipIdentity.Kind.Pinky)
+                return true;
+
+            if (target.Function == FunctionKey.Shift)
+                refusal = "standard_touch_wrong_finger_expected_pinky_for_shift_got_" + tip;
+            else if (target.Function == FunctionKey.Backspace || target.Function == FunctionKey.Enter)
+                refusal = "standard_touch_wrong_finger_expected_RightPinky_for_" +
+                    target.Function + "_got_" + tip;
+            return refusal.Length == 0;
+        }
+
+        private bool HasOppositePinkyShiftHeld(FingertipIdentity letterTip)
+        {
+            foreach (KeyValuePair<int, ActiveEpisode> entry in activeByActor)
+            {
+                ActiveEpisode active = entry.Value;
+                if (active == null || active.Target.Kind != KeyboardTargetKind.Function ||
+                    active.Target.Function != FunctionKey.Shift)
+                    continue;
+                FingertipIdentity shiftTip = FingertipIdentity.FromChannel(entry.Key);
+                if (shiftTip.Finger == FingertipIdentity.Kind.Pinky &&
+                    shiftTip.Side != letterTip.Side)
+                    return true;
+            }
+            return false;
         }
 
         private void ConsumeTerminal(in FingerContactEvent contact, FingertipIdentity tip,
@@ -419,6 +503,7 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
                 {
                     EpisodeId = functionEvent.EpisodeId,
                     Tip = tip,
+                    TouchMode = touchMode.ToString(),
                     ObjectId = FindObjectId(functionEvent.ActorChannel),
                     Target = functionEvent.Key.ToString(),
                     Kind = functionEvent.Key + ":" + functionEvent.Kind,
@@ -473,6 +558,7 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
                 Key = output,
                 Timestamp = contact.Time,
                 DurationSeconds = duration,
+                TouchMode = touchMode.ToString(),
                 InputSource = Safe(context.InputSource),
                 PoseControlSource = Safe(context.PoseControlSource),
                 TruthSource = contact.TruthSource.ToString(),
@@ -578,6 +664,7 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
             var json = new StringBuilder(4096);
             json.Append("{\"schema\":\"neuralife.dexterous-input/1\"")
                 .Append(",\"metrics_applicable\":").Append(metricsApplicable ? "true" : "false")
+                .Append(",\"touch_mode\":\"").Append(touchMode).Append("\"")
                 .Append(",\"reference_text\":\"").Append(JsonEscape(referenceText)).Append("\"")
                 .Append(",\"final_text\":\"").Append(JsonEscape(finalText)).Append("\"")
                 .Append(",\"elapsed_seconds\":").Append(NumberOrNull(elapsedSeconds))
@@ -617,6 +704,7 @@ namespace Neuralife.VirtualHand.Experiments.DexterousInputLab
                 FingertipTextEvent e = trace[i];
                 if (i > 0) json.Append(',');
                 json.Append("{\"kind\":\"").Append(JsonEscape(e.Kind)).Append("\"")
+                    .Append(",\"touch_mode\":\"").Append(JsonEscape(e.TouchMode)).Append("\"")
                     .Append(",\"episode_id\":").Append(e.EpisodeId)
                     .Append(",\"host_seq\":").Append(e.HostSequence)
                     .Append(",\"hand\":\"").Append(e.Tip.Side)
