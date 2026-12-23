@@ -14,6 +14,19 @@ class PalmMotion(unittest.TestCase):
                     actual_palm_relative_position_m=dict(x=x,y=0,z=0),
                     actual_palm_relative_rotation_xyzw=dict(x=0,y=0,z=0,w=(-1)**i))
 
+    def test_support_plane_is_not_finite_table_contact(self):
+        from inhand_steps import table_contact
+        old = dict(tableGapMm="-2")
+        self.assertEqual(table_contact([old])["tableOverlapSteps"], "")
+        edge = dict(old, tableOverlapMm="0", tablePairIgnored="False")
+        buried = dict(old, tableOverlapMm="1.7", tablePairIgnored="True")
+        self.assertEqual(table_contact([old, edge, buried]), dict(tablePlaneSamples=3,
+                         belowPlaneSteps=3, tablePlaneMinMm=-2, tablePairSamples=2,
+                         tableOverlapSteps=1, tablePeakOverlapMm=1.7, tableIgnoredSteps=1))
+        for bad in (dict(tableOverlapMm="nan"), dict(tablePairIgnored=""), dict(tableOverlapMm="-1")):
+            with self.assertRaises(ValueError):
+                table_contact([{**buried, **bad}])
+
     def test_vertex_region_is_not_triangle_or_requested_contact(self):
         from inhand_steps import vertex_regions
         old = dict(step="1", faceGapMm="-2", vertexGapMm="0", requested="3")

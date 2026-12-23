@@ -949,11 +949,12 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             {
                 var file=System.IO.Path.Combine(output,scenario+".steps.csv");
                 using var writer=new System.IO.StreamWriter(new System.IO.FileStream(file,System.IO.FileMode.CreateNew));
-                writer.WriteLine("step,time,record,phase,object,vertexGapMm,faceGapMm,deltaMm,angleDeg,tableGapMm,owned,bound,generation,requested,active,supportLost,detachAboveTable,maskChange,continuous,terminal,nearestVertex,distalFinger");
+                writer.WriteLine("step,time,record,phase,object,vertexGapMm,faceGapMm,deltaMm,angleDeg,tableGapMm,owned,bound,generation,requested,active,supportLost,detachAboveTable,maskChange,continuous,terminal,nearestVertex,distalFinger,tableOverlapMm,tablePairIgnored");
                 driver.exportRelativePath=System.IO.Path.Combine(output,scenario+".ndjson");
                 driver.SelectScenario((int)scenario);
                 driver.StartAutoDemo();
                 GraspGeometryTarget target=null;
+                PhysicalGraspBody profile=null;
                 Vector3 prior=default;
                 Quaternion turn=default;
                 int id=-1,mask=0,n=0;
@@ -976,7 +977,11 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     stale=0;
                     var row=driver.Records[driver.Records.Count-1];
                     bool same=id==row.object_id;
-                    if(!same) target=driver.physicalLab.targets.Single(t=>t && t.objectId==row.object_id);
+                    if(!same)
+                    {
+                        target=driver.physicalLab.targets.Single(t=>t && t.objectId==row.object_id);
+                        profile=driver.physicalLab.physicalBodies.Single(b=>b && b.objectId==row.object_id);
+                    }
                     if (!captured && (row.has_owner || !row.phase.EndsWith("acquire")))
                     {
                         captured=true;
@@ -1019,7 +1024,31 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                         }
                         face=((Mathf.Sqrt(min)-target.sphereRadiusM)*1000).ToString("F6",System.Globalization.CultureInfo.InvariantCulture);
                     }
+                    // Keep infinite-plane clearance separate from actual shape
+                    // overlap. ComputePenetration queries geometry even for an
+                    // ignored pair, without changing solver state.
                     float dy=float.NaN;
+                    string overlap="", ignored="";
+                    var table=driver.supportSurfaceCollider;
+                    if(table && table.enabled && table.gameObject.activeInHierarchy)
+                    {
+                        float depth=0;
+                        bool anyIgnored=false, observed=false;
+                        foreach(var part in profile.colliders)
+                        {
+                            if(!part || !part.enabled || part.isTrigger || !part.gameObject.activeInHierarchy) continue;
+                            observed=true;
+                            anyIgnored |= Physics.GetIgnoreCollision(part,table);
+                            if(Physics.ComputePenetration(table,table.transform.position,table.transform.rotation,
+                                part,part.transform.position,part.transform.rotation,out _,out float separation))
+                                depth=Mathf.Max(depth,separation);
+                        }
+                        if(observed)
+                        {
+                            overlap=(1000*depth).ToString("F6",System.Globalization.CultureInfo.InvariantCulture);
+                            ignored=anyIgnored.ToString();
+                        }
+                    }
                     if(driver.supportSurfaceCollider)
                     {
                         var up=Quaternion.Inverse(rotation)*Vector3.up;
@@ -1036,7 +1065,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     bool continuous=same && held && supported && generation==row.binding_generation && (mask&row.active_finger_mask)!=0;
                     float delta=same?Vector3.Distance(prior,centre)*1000:0;
                     float angle=same?Quaternion.Angle(turn,rotation):0;
-                    writer.WriteLine(FormattableString.Invariant($"{++n},{Time.fixedTimeAsDouble:R},{row.fixed_step_index},{row.phase},{row.object_id},{vertex*1000:F6},{face},{delta:F6},{angle:F6},{dy:F6},{row.has_owner},{bound},{row.binding_generation},{row.requested_finger_mask},{row.active_finger_mask},{lost},{same && wasBound && !bound && dy>0},{change},{continuous},{row.terminal},{nearest},{labels[nearest]}"));
+                    writer.WriteLine(FormattableString.Invariant($"{++n},{Time.fixedTimeAsDouble:R},{row.fixed_step_index},{row.phase},{row.object_id},{vertex*1000:F6},{face},{delta:F6},{angle:F6},{dy:F6},{row.has_owner},{bound},{row.binding_generation},{row.requested_finger_mask},{row.active_finger_mask},{lost},{same && wasBound && !bound && dy>0},{change},{continuous},{row.terminal},{nearest},{labels[nearest]},{overlap},{ignored}"));
                     wasBound=bound;held=supported;mask=row.active_finger_mask;generation=row.binding_generation;
                     id=row.object_id;prior=centre;turn=rotation;
                 }

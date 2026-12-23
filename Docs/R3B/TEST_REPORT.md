@@ -81,3 +81,16 @@ Unity PlayMode 使用 NL_R3_SURVEY 指向新目录，过滤 MeshContinuitySurvey
 
 - X 轴 1055 步，首次穿入第 266 步顶点 10865，峰值第 294 步顶点 10402 深 117.775 mm。783 步最深顶点均为非指端标签，无法细分掌面或近节。持有期间 440 步接触集合不匹配，计分记录 0。与历史峰值不同，保留各次结果。axisX1/candidate.patch 中的实验性端面约束在相同输入下最小间隙 0.272 mm，未取得物权，未采用。
 - Y 轴 1077 步，最小手物顶点间隙 0.174329 mm，持续旋转 1.543°。按 steps.csv 的 tableGapMm 统计，438 步低于支撑参考面，最深 4.538 mm。ApplyStage2Environment 忽略支撑碰撞，当前回放不能证明桌面支撑有效。负间隙按无限平面测量，尚需核对有限桌面边界。顶点归因不代替三角面检测。
+
+## 2026-12-23 有限桌面验证
+
+基线 ab643934，Unity PlayMode 过滤 MeshContinuitySurvey.*CylinderRotationY，NL_R3_SURVEY 为新目录。执行 python Tools/Assessment06/inhand_steps.py <目录> --only CylinderRotationY。仅做模拟回放。Tools/Assessment06 运行 python -m unittest discover 13 项通过，repair1410/table23.log。新增列独立测量有限桌面的最大碰撞体分离距离和碰撞对忽略状态，历史缺列留空。
+
+| repair1410 目录 | 同一手指输入下的调整 | 连续旋转度数 | 手物顶点穿入峰值 mm | 最低平面间隙 mm |
+|---|---|---:|---:|---:|
+| finiteY | 原始回放加观测 | 1.543 | 0 | -4.538 |
+| tableY1 | 恢复桌面碰撞 | 0.477 | 0.052 | 0.048 |
+| tableY2 | 再偏移接近位置 0.64 倍半径 | 0.733 | 0.207 | -0.005 |
+| tableY3 | 再按最低点限制目标高度 | 0.648 | 0.440 | 0.005 |
+
+finiteY/targeted.csv 共 1015 步，全程忽略桌面碰撞对，ComputePenetration 独立检出 385 步重叠，最大 4.533434 mm。原 axisX2 为双轴连跑，独立运行步数不同，最低平面间隙一致。前三轮实验尚无有限碰撞体读数。tableY2 在旋转中取消后重新取得物权，tableY3 取消。候选均未通过，保留原始轨迹、XML 和 tableY2、tableY3 的 candidate.patch。场景保留原重力补偿，不能外推到真人。

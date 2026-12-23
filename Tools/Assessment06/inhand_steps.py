@@ -80,6 +80,33 @@ def vertex_regions(rows):
     return result
 
 
+def table_contact(rows):
+    """No geometry reading is unknown. A negative plane gap alone is not overlap."""
+    depths = []
+    ignored = 0
+    plane = []
+    for row in rows:
+        gap = float(row.get("tableGapMm", "nan"))
+        if math.isfinite(gap):
+            plane.append(gap)
+        depth = row.get("tableOverlapMm", "")
+        flag = row.get("tablePairIgnored", "")
+        if depth == flag == "":
+            continue
+        mm = float(depth)
+        if flag not in ("True", "False") or not math.isfinite(mm) or mm < 0:
+            raise ValueError("Invalid table overlap or ignored-pair flag")
+        depths.append(mm)
+        ignored += flag == "True"
+    return dict(tablePlaneSamples=len(plane),
+                belowPlaneSteps=sum(g < 0 for g in plane) if plane else "",
+                tablePlaneMinMm=min(plane, default=""),
+                tablePairSamples=len(depths),
+                tableOverlapSteps=sum(d > 0 for d in depths) if depths else "",
+                tablePeakOverlapMm=max(depths, default=""),
+                tableIgnoredSteps=ignored if depths else "")
+
+
 def summarize(path):
     with path.open(encoding="utf-8-sig", newline="") as f:
         rows = list(csv.DictReader(f))
@@ -136,7 +163,7 @@ def summarize(path):
         return round(float(row[key]), 5), int(row["step"])
     distance, at = peak("deltaMm")
     angle, turn = peak("angleDeg")
-    return dict(scenario=scenario, samples=len(rows), method=shape, **measured, **vertex_regions(rows),
+    return dict(scenario=scenario, samples=len(rows), method=shape, **measured, **vertex_regions(rows), **table_contact(rows),
                 inside=sum(v<0 for v in values), peakMm=round(max(0.,-min(values)),6),
                 deepestStep=rows[values.index(min(values))]["step"] if min(values)<0 else "",
                 jumpMm=distance, jumpStep=at, angleDeg=angle, turnStep=turn,
