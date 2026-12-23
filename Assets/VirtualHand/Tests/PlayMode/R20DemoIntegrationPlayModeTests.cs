@@ -12,7 +12,7 @@ using Neuralife.VirtualHand.Interaction.Grasp.Physics;
 namespace Neuralife.VirtualHand.PlayTests
 {
     /// <summary>
-    /// R20 minimum integration checks: the unified hub can enter all four
+    /// R20 minimum integration checks: the unified hub can enter all
     /// modes on the SINGLE production chain, authorized MANUAL input reaches
     /// real Elena bones, replay still completes a physical grasp, and mode
     /// switches leave no stale input / pending target / grant behind.
@@ -53,7 +53,7 @@ namespace Neuralife.VirtualHand.PlayTests
         }
 
         [UnityTest]
-        public IEnumerator HubEntersAllFourModesWithoutSecondProductionChain()
+        public IEnumerator HubEntersAllSelectableModesWithoutSecondProductionChain()
         {
             yield return LoadHub();
             var controller = UnityEngine.Object.FindAnyObjectByType<NeuralifeDemoController>();
