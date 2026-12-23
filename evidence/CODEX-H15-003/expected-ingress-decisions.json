@@ -1,0 +1,166 @@
+{
+  "schema_version": "neuralife.codex-h15-003.expected/2.0.0",
+  "artifact_kind": "EXPECTED_FIXTURE_NOT_EXECUTION_RECEIPT",
+  "baseline": "885f5a78d4a706ed5f7273a0da03e4af5cdc6223",
+  "units": {
+    "controls20": "normalized_0_1",
+    "wrist_position": "metres_tracking_origin",
+    "wrist_rotation": "quaternion_xyzw",
+    "timestamp": "seconds"
+  },
+  "trace_contract": {
+    "schema": "neuralife.authorized-hand-ingress.trace/1.0.0",
+    "one_record_per_output_publication": true,
+    "required_fields": [
+      "hand",
+      "update_tick",
+      "source",
+      "source_id",
+      "authority",
+      "authorized",
+      "active",
+      "pending_epoch",
+      "pending_revision",
+      "routed_epoch",
+      "routed_revision",
+      "timestamp_s",
+      "lane_authorities",
+      "lane_pending_epoch_revision",
+      "lane_routed_epoch_revision",
+      "controls_written",
+      "wrist_routed",
+      "output_epoch",
+      "output_revision",
+      "production_writes",
+      "refusal",
+      "contact_eligible",
+      "measured"
+    ],
+    "lanes": [
+      "MANUAL",
+      "REPLAY",
+      "DEVICE",
+      "INFERENCE",
+      "ASSISTANCE",
+      "FINAL_OUTPUT"
+    ]
+  },
+  "cases": [
+    {
+      "id": "manual_left_and_replay_right",
+      "expected": {
+        "left_source": "manual",
+        "right_source": "replay",
+        "left_authority": 800,
+        "right_authority": 700,
+        "output_provenance": "composed_output",
+        "writes_per_hand_per_update_tick_max": 1,
+        "cross_hand_state": false
+      }
+    },
+    {
+      "id": "same_hand_manual_and_replay_authority",
+      "expected": {
+        "manual_active": true,
+        "replay_active": true,
+        "manual_authority": 800,
+        "replay_authority": 700,
+        "winner": "manual",
+        "replay_requires_larger_epoch_than_manual": false,
+        "manual_loss_fallback": "replay"
+      }
+    },
+    {
+      "id": "pending_identity_does_not_expose_old_route",
+      "expected": {
+        "pending_epoch": 2,
+        "pending_revision": 1,
+        "routed_epoch_before_tick": 0,
+        "routed_revision_before_tick": 0,
+        "composed_controls_before_tick": null,
+        "wrist_before_tick": null
+      }
+    },
+    {
+      "id": "wrist_only_publication",
+      "expected": {
+        "control_writer_delta": 0,
+        "production_writes_delta": 1,
+        "final_output_revision_delta": 1,
+        "wrist_source": "manual",
+        "wrist_input_revision_delta": 1
+      }
+    },
+    {
+      "id": "trusted_device_preemption_and_loss",
+      "expected": {
+        "device_authority": 1000,
+        "device_contact_eligible": true,
+        "forged_device_contact_eligible": false,
+        "contact_after_device_loss": false,
+        "manual_recovery_requires_fresh_epoch": true
+      }
+    },
+    {
+      "id": "duplicate_route_tick",
+      "expected": {
+        "route_owned": false,
+        "additional_left_writes": 0,
+        "additional_right_writes": 0
+      }
+    },
+    {
+      "id": "forged_device",
+      "expected": {
+        "accepted": false,
+        "refusal": "SourceNotPermitted",
+        "contact_eligible": false,
+        "production_writes": 0
+      }
+    },
+    {
+      "id": "inference_or_assistance_on_software_seam",
+      "expected": {
+        "accepted": false,
+        "refusal": "SourceNotPermitted"
+      }
+    },
+    {
+      "id": "non_finite_or_out_of_range_control",
+      "expected": {
+        "accepted": false,
+        "refusal": "InvalidControls"
+      }
+    },
+    {
+      "id": "loss_then_same_epoch",
+      "expected": {
+        "accepted": false,
+        "refusal": "StaleEpoch"
+      }
+    },
+    {
+      "id": "loss_then_fresh_epoch",
+      "expected": {
+        "accepted": true,
+        "composer_history": "reset_from_displayed_pose",
+        "authority_history": "new_epoch"
+      }
+    },
+    {
+      "id": "q_and_negative_q",
+      "expected": {
+        "both_normalized": true,
+        "rotation_angle_difference_deg": 0,
+        "component_sign_matching": false
+      }
+    },
+    {
+      "id": "manual_and_replay_contact_gate",
+      "expected": {
+        "left_contact_frame": false,
+        "right_contact_frame": false
+      }
+    }
+  ]
+}

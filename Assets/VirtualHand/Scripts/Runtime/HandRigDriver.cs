@@ -525,6 +525,20 @@ namespace Neuralife.VirtualHand
             return true;
         }
 
+        /// <summary>
+        /// Initializes the claimed rig even when its visual root is currently
+        /// hidden. The router must retain an authored open-pose baseline and may
+        /// advance an authorized software lane while a seated/mirror display keeps
+        /// that hand inactive. This does not make the visual root visible.
+        /// </summary>
+        internal bool PrepareRoutedControls(HandInputRouter writer)
+        {
+            if (!writer || _controlWriter != writer || !enabled)
+                return false;
+            ApplyProportionsOnce();
+            return HasProfile || CacheBonesCore();
+        }
+
         internal void ReleaseControlWriter(HandInputRouter writer)
         {
             if (_controlWriter == writer) _controlWriter = null;
@@ -532,8 +546,8 @@ namespace Neuralife.VirtualHand
 
         internal bool ApplyRoutedControls(HandInputRouter writer, float[] controls)
         {
-            if (!isActiveAndEnabled || !writer || _controlWriter != writer ||
-                !IsValidControlArray(controls))
+            if (!enabled || !writer || _controlWriter != writer ||
+                !IsValidControlArray(controls) || !PrepareRoutedControls(writer))
                 return false;
             ApplyInstantControls(controls);
             return true;
