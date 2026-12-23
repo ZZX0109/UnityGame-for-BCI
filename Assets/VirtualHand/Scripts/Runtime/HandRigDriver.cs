@@ -732,7 +732,14 @@ namespace Neuralife.VirtualHand
                     normal *= Mathf.Min(1f,budget/Mathf.Max(normal.magnitude,1e-7f));
                     float free = Mathf.Sqrt(Mathf.Max(0f,budget*budget-normal.sqrMagnitude));
                     candidate = normal + tangent * (Mathf.Min(1f,free/Mathf.Max(tangent.magnitude,1e-7f))/(1<<pass));
-                    if (Vector4.Dot(candidate,remaining) <= 0f) break;
+                    if (Vector4.Dot(candidate,remaining) <= 0f)
+                    {
+                        // The moving surface can compress a stationary pad. Reject
+                        // tangential work against the command but relieve pressure
+                        // along the measured outward normal within the same budget.
+                        if (gap >= floor || normal.sqrMagnitude < 1e-12f) break;
+                        candidate = normal * ((floor-gap)/release);
+                    }
                 }
                 if (candidate.magnitude > .03f || (!rolling && Vector4.Dot(candidate,remaining) <= 0f)) break;
                 for (int i = 0; i < 4; i++)

@@ -828,6 +828,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _slipLimitOverridden = false;
         }
 
+        bool IgnoreReplayTable => SelectedScenario != InHandManipulationScenario.CylinderRotationY;
+
         void ApplyStage2Environment()
         {
             foreach (PhysicalGraspBody profile in physicalLab.physicalBodies)
@@ -840,7 +842,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 foreach (Collider bodyCollider in profile.colliders)
                     if (bodyCollider != null)
                         Physics.IgnoreCollision(bodyCollider,
-                            supportSurfaceCollider, true);
+                            supportSurfaceCollider, IgnoreReplayTable);
             }
         }
 
@@ -1156,7 +1158,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             {
                 // Keep the supporting patch on the finite top face when wrist
                 // rotation carries the pads sideways, away from the initial probe.
-                Vector3 lateral = Vector3.ProjectOnPlane(target.transform.position - centroid, Vector3.up);
+                Vector3 patch = target.transform.position;
+                if (SelectedScenario == InHandManipulationScenario.CylinderRotationY)
+                {
+                    // Approach on the descending side of the cap so the rolling
+                    // contact is closer to the supporting rim on the table.
+                    Vector3 radial = Vector3.Cross(Vector3.up, sampler.PalmReference.up);
+                    patch += radial.normalized * (target.cylinderRadiusM * .64f);
+                }
+                Vector3 lateral = Vector3.ProjectOnPlane(patch - centroid, Vector3.up);
                 correction = Vector3.ClampMagnitude(Vector3.up * correction.y +
                     lateral * AcquisitionCorrectionGain, MaxAcquisitionCorrectionM);
             }
@@ -1614,21 +1624,42 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         _lastTargetRefusal = "missing_skin";
                         return;
                     }
-                    var proposed = Matrix4x4.TRS(palmPose.position + palmPose.rotation * requested.position,
-                        palmPose.rotation * requested.rotation, Vector3.one);
-                    float clearance = ElenaSkinContactSampler.MeasurePropClearance(target, vertices,
-                        target.transform.localToWorldMatrix * proposed.inverse);
-                    if (!Finite(clearance))
+                    // Search the bounded arc for a simultaneous fit between the pads
+                    // and the table. Never lift the object into the skin to fix one gap.
+                    float low=0, high=1;
+                    Pose best=actualObjectPalm;
+                    var world=target.transform.localToWorldMatrix;
+                    for(int i=0;i<8;i++)
                     {
-                        _lastTargetAccepted = _lastTargetClamped = false;
-                        _lastTargetRefusal = "invalid_clearance";
-                        return;
+                        float fraction=i==0 ? 1f : (low+high)*.5f;
+                        var rotation=Quaternion.Slerp(actualObjectPalm.rotation,requested.rotation,fraction);
+                        var center=palmPose.position + palmPose.rotation *
+                            Vector3.Lerp(actualObjectPalm.position,requested.position,fraction);
+                        var orientation=palmPose.rotation*rotation;
+                        var axis=orientation*Vector3.up;
+                        float extent=Mathf.Abs(axis.y)*target.cylinderHeightM*.5f+
+                            target.cylinderRadiusM*Vector3.ProjectOnPlane(axis,Vector3.up).magnitude;
+                        if(supportSurfaceCollider)
+                            center.y=Mathf.Max(center.y,supportSurfaceCollider.bounds.max.y+extent+.00005f);
+                        var proposed=Matrix4x4.TRS(center,orientation,Vector3.one);
+                        float clearance=ElenaSkinContactSampler.MeasurePropClearance(target,vertices,
+                            world*proposed.inverse);
+                        if (!Finite(clearance))
+                        {
+                            _lastTargetAccepted = _lastTargetClamped = false;
+                            _lastTargetRefusal = "invalid_clearance";
+                            return;
+                        }
+                        if (clearance < .00017f)
+                        {
+                            high=fraction;
+                            continue;
+                        }
+                        best=new Pose(Quaternion.Inverse(palmPose.rotation)*(center-palmPose.position),rotation);
+                        low=fraction;
+                        if(i==0)break;
                     }
-                    // Share the existing contact band as the three gaps diverge,
-                    // retaining a positive margin on the leading edge.
-                    float spread = _lastActiveSignedDistances.Max() - _lastActiveSignedDistances.Min();
-                    float reserve = Mathf.Clamp((.001f - spread) * .5f, .00017f, SlideGapM);
-                    requested.position += requested.rotation * Vector3.up * Mathf.Min(0f, clearance - reserve);
+                    requested=best;
                 }
             }
 
@@ -1938,7 +1969,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 source_type = SourceType,
                 physics_source = PhysicsSource,
                 gravity_compensated = gravityCompensatedFreeSpace,
-                support_collision_ignored = supportSurfaceCollider != null,
+                support_collision_ignored = supportSurfaceCollider != null && IgnoreReplayTable,
                 coordinate_frame = "WORLD_AND_RIGID_PALM_LOCAL",
                 length_unit = "m",
                 angle_unit = "rad",

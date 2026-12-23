@@ -958,6 +958,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 Vector3 prior=default;
                 Quaternion turn=default;
                 int id=-1,mask=0,n=0;
+                int firstSupportViolation=0;
                 ulong generation=0;
                 bool held=false,wasBound=false, captured=false;
                 int[] faces=null;
@@ -1029,6 +1030,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     // ignored pair, without changing solver state.
                     float dy=float.NaN;
                     string overlap="", ignored="";
+                    bool tableClear=false;
                     var table=driver.supportSurfaceCollider;
                     if(table && table.enabled && table.gameObject.activeInHierarchy)
                     {
@@ -1047,6 +1049,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                         {
                             overlap=(1000*depth).ToString("F6",System.Globalization.CultureInfo.InvariantCulture);
                             ignored=anyIgnored.ToString();
+                            tableClear = !anyIgnored && depth == 0f;
                         }
                     }
                     if(driver.supportSurfaceCollider)
@@ -1059,6 +1062,10 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                         dy=1000*(centre.y-extent-driver.supportSurfaceCollider.bounds.max.y);
                     }
                     bool bound=driver.executor.TryGetBinding(row.object_id,out var binding)&&binding.Valid;
+                    if (scenario == InHandManipulationScenario.CylinderRotationY && firstSupportViolation == 0 &&
+                        (vertex < 0f || !float.IsFinite(dy) || dy < 0f || !tableClear ||
+                         row.support_collision_ignored))
+                        firstSupportViolation = n+1;
                     bool supported=bound && row.has_owner && row.constraint_active && row.active_finger_mask!=0;
                     bool lost=same && held && !supported;
                     bool change=same && mask!=0 && mask!=row.active_finger_mask;
@@ -1070,6 +1077,8 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     id=row.object_id;prior=centre;turn=rotation;
                 }
                 Assert.True(driver.AutoComplete && n>0,scenario.ToString());
+                Assert.AreEqual(0, firstSupportViolation,
+                    "Y cylinder: first step with skin or table intrusion or missing table collisions");
             }
             finally{UnityEngine.Object.Destroy(mesh);}
         }

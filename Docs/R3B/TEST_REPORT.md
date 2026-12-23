@@ -103,3 +103,12 @@ finiteY/targeted.csv 共 1015 步，全程忽略桌面碰撞对，ComputePenetra
 
 - tableY4 恢复碰撞，在端面偏心接近，沿当前至请求位姿搜索同时满足桌面与蒙皮间隙的候选。1019 步桌面最小间隙 0.078619 mm，手物顶点 0.157371 mm，忽略碰撞和重叠均 0 步。31 条计分无冲突，旋转及稳定期三指持续持有，步 1003 主动释放。计分时最大转角 0.012799 rad，低于要求。
 - tableY5 增大偏心和指端预留间隙，1055 步无检出穿入，峰值仅 0.003319 rad，未采用。两组仅为模拟候选，原运行时穿入缺陷仍在。
+
+## 2026-12-23 13:09 Y 轴回放同输入验证
+
+仅 Y 轴在接近阶段将触点移向下行侧，按圆柱半径的 64% 偏心。恢复桌面碰撞，在指端运动给出的目标范围内搜索桌面和皮肤同时允许的位姿。滚动中的指腹受到压缩时，若切向投影违背原指令，仅允许沿实测梯度退让到原间隙下限，沿用关节预算和整手防穿检查。保留原手指序列、腕界限、授权及 0.02 rad 判据。输入为预设，接近路径由求解器调整。
+
+- finiteY 旧版 385 步碰撞体重叠，峰值 4.533434 mm。tableY4 联合约束仅 0.012799 rad。tableY6 改为固定 0.5 mm 滚动间隙仅 0.005120 rad，弃用。tableY7 法向退让后 1019 步无检出穿入，峰值 0.028145 rad。
+- 最终 tableY8.xml 三项通过。Unity 2022.3.62f3c1 PlayMode 过滤 MeshContinuitySurvey.*CylinderRotationY、CylinderRotation_TwoAxesAreFingerDrivenInsideWristBound、Translation_MultipleShapesAndDirectionsFollowElenaTipCentroid。NL_R3_SURVEY 设新目录，复算 python Tools/Assessment06/inhand_steps.py <目录> --only CylinderRotationY。新增 Y 轴逐步断言，记录首个顶点、平面、碰撞体或碰撞禁用异常。
+- repair1410/tableY8/targeted.csv 共 1149 步，最小顶点间距 0.131846 mm，最低桌面间距 0.030771 mm，有限桌面重叠和忽略均 0 步。31 条计分无冲突，峰值 0.028327 rad。旋转和稳定期 120 条记录绑定代次 2、掩码 7、腕平移 0，第 1131 步主动释放。截图为大圆柱端面三指接触，非手持小圆柱。未测整张皮肤三角面，保留重力补偿。X 轴动作断言通过仍不能排除穿入。
+- 另复算 sync-1339/mesh2 与 repair1410/matrixFinal 的 SlipDropRecovery.steps.csv，1051 步中 owned 与 bound 不符由 16 步降到 0。无辅助圆柱矩阵沿用上次模拟结果，本轮未重跑。
