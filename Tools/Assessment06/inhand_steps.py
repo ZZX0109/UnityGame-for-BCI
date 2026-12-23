@@ -107,6 +107,33 @@ def table_contact(rows):
                 tableIgnoredSteps=ignored if depths else "")
 
 
+def credit_conflicts(rows, records):
+    """Track conflicts once per credited replay record, even across multiple ticks."""
+    skin, table, binding, incomplete, ignored = (set() for _ in range(5))
+    first = ""
+    for row in rows:
+        index = int(row["record"])
+        if not records[index-1]["manipulation_counted"]:
+            continue
+        gap = row["faceGapMm"] or row["vertexGapMm"]
+        if float(gap) < 0:
+            skin.add(index)
+        if row["bound"] != "True" or row["active"] != row["requested"] or not int(row["active"]):
+            binding.add(index)
+        if not row.get("tableOverlapMm"):
+            incomplete.add(index)
+        elif float(row["tableOverlapMm"]) > 0:
+            table.add(index)
+        if row.get("tablePairIgnored") == "True":
+            ignored.add(index)
+        if not first and (skin or table or binding):
+            first = row["step"]
+    return dict(creditedWithOverlap=len(skin | table), creditedWithSkinOverlap=len(skin),
+                creditedWithTableOverlap=len(table), creditedWithoutFullSupport=len(binding),
+                creditedMissingTableEvidence=len(incomplete), creditedIgnoringTable=len(ignored),
+                firstConflictStep=first, conflictingCredits=len(skin | table | binding))
+
+
 def summarize(path):
     with path.open(encoding="utf-8-sig", newline="") as f:
         rows = list(csv.DictReader(f))
@@ -164,6 +191,7 @@ def summarize(path):
     distance, at = peak("deltaMm")
     angle, turn = peak("angleDeg")
     return dict(scenario=scenario, samples=len(rows), method=shape, **measured, **vertex_regions(rows), **table_contact(rows),
+                **credit_conflicts(rows, records),
                 inside=sum(v<0 for v in values), peakMm=round(max(0.,-min(values)),6),
                 deepestStep=rows[values.index(min(values))]["step"] if min(values)<0 else "",
                 jumpMm=distance, jumpStep=at, angleDeg=angle, turnStep=turn,

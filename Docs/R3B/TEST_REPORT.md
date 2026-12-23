@@ -94,3 +94,12 @@ Unity PlayMode 使用 NL_R3_SURVEY 指向新目录，过滤 MeshContinuitySurvey
 | tableY3 | 再按最低点限制目标高度 | 0.648 | 0.440 | 0.005 |
 
 finiteY/targeted.csv 共 1015 步，全程忽略桌面碰撞对，ComputePenetration 独立检出 385 步重叠，最大 4.533434 mm。原 axisX2 为双轴连跑，独立运行步数不同，最低平面间隙一致。前三轮实验尚无有限碰撞体读数。tableY2 在旋转中取消后重新取得物权，tableY3 取消。候选均未通过，保留原始轨迹、XML 和 tableY2、tableY3 的 candidate.patch。场景保留原重力补偿，不能外推到真人。
+
+## 2026-12-23 11:09 旋转计分与几何冲突
+
+基线 359e3ff0。每条计分记录检查所覆盖的全部物理步，独立列出网格、桌面、忽略碰撞对及支撑冲突，缺失桌面数据单列。保留原分数。Tools/Assessment06 运行 python -m unittest discover 14 项通过，见 repair1410/credit23.log。原 finiteY 31 条计分记录全部包含桌面重叠，首次为步 631。详见 creditComparison23.csv。
+
+依次在干净基线应用 repair1410/tableY4 或 tableY5 内的 candidate.patch，NL_R3_SURVEY 指向空目录，Unity PlayMode 过滤 MeshContinuitySurvey.*CylinderRotationY，执行 python Tools/Assessment06/inhand_steps.py <目录> --only CylinderRotationY。每个候选的 XML 表示采集完成。回放保留重力补偿，未测试人工抓握。
+
+- tableY4 恢复碰撞，在端面偏心接近，沿当前至请求位姿搜索同时满足桌面与蒙皮间隙的候选。1019 步桌面最小间隙 0.078619 mm，手物顶点 0.157371 mm，忽略碰撞和重叠均 0 步。31 条计分无冲突，旋转及稳定期三指持续持有，步 1003 主动释放。计分时最大转角 0.012799 rad，低于要求。
+- tableY5 增大偏心和指端预留间隙，1055 步无检出穿入，峰值仅 0.003319 rad，未采用。两组仅为模拟候选，原运行时穿入缺陷仍在。

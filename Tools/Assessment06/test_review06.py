@@ -14,6 +14,19 @@ class PalmMotion(unittest.TestCase):
                     actual_palm_relative_position_m=dict(x=x,y=0,z=0),
                     actual_palm_relative_rotation_xyzw=dict(x=0,y=0,z=0,w=(-1)**i))
 
+    def test_credit_conflicts_count_records_once_and_keep_unknowns(self):
+        from inhand_steps import credit_conflicts
+        row = dict(step="1", record="1", faceGapMm="", vertexGapMm="1", bound="True",
+                   active="7", requested="7", tablePairIgnored="True", tableOverlapMm="0")
+        rows = [row, dict(row, step="2", faceGapMm="-1"), dict(row, step="3", tableOverlapMm=".1"),
+                dict(row, step="4", record="2", active="3", tableOverlapMm="", tablePairIgnored=""),
+                dict(row, step="5", record="3", vertexGapMm="-3")]
+        records = [self.record(i, 0, counted=i < 3) for i in range(1, 4)]
+        self.assertEqual(credit_conflicts(rows, records), dict(creditedWithOverlap=1,
+                         creditedWithSkinOverlap=1, creditedWithTableOverlap=1,
+                         creditedWithoutFullSupport=1, creditedMissingTableEvidence=1,
+                         creditedIgnoringTable=1, firstConflictStep="2", conflictingCredits=2))
+
     def test_support_plane_is_not_finite_table_contact(self):
         from inhand_steps import table_contact
         old = dict(tableGapMm="-2")
