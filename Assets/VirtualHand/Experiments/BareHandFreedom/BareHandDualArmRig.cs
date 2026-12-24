@@ -50,6 +50,14 @@ namespace Neuralife.VirtualHand
             HandDisplayContacts.Solve(a, b);
             if (a != null) _left.Apply();
             if (b != null) _right.Apply();
+            // Both forearms must come from this frame's IK, even when the arms cross.
+            if (a != null && b != null && _left.VisiblePalm && _right.VisiblePalm)
+            {
+                bool moveLeft = _left.ProtectFrom(_right);
+                bool moveRight = _right.ProtectFrom(_left);
+                if (moveLeft) _left.Apply();
+                if (moveRight) _right.Apply();
+            }
             MappingMs = (float)((Time.realtimeSinceStartupAsDouble - start) * 1000);
         }
 
@@ -262,6 +270,13 @@ namespace Neuralife.VirtualHand
                     return null;
                 }
                 return _fingers.Contacts;
+            }
+
+            internal bool ProtectFrom(Arm other)
+            {
+                Vector3 wrist = _space.InverseTransformPoint(other._wrist.position);
+                Vector3 elbow = _space.InverseTransformPoint(other._elbow.position);
+                return _fingers.Contacts.ProtectForearm(wrist, elbow);
             }
 
             internal void Apply()

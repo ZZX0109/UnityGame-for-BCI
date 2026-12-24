@@ -91,6 +91,22 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void OppositeForearmDeflectsPalmWithoutChangingRawPoseOrLatching()
+        {
+            var p = Hand(.026f);
+            var h = new HandDisplayContacts();
+            h.Prepare(p,Vector3.up,.062f);
+            Assert.True(h.ProtectForearm(new Vector3(-.05f,0,.043f),new Vector3(.20f,0,.043f)));
+            Assert.Greater(h.WristOffset.y,.01f);
+            Assert.LessOrEqual(h.WristOffset.magnitude,.03201f);
+            Assert.Less(h.After,h.Before);
+            Assert.AreEqual(.026f,p[10].position.y);
+            h.Prepare(p,Vector3.up,.062f);
+            Assert.False(h.ProtectForearm(Vector3.down,Vector3.down+Vector3.right*.24f));
+            Assert.AreEqual(Vector3.zero,h.WristOffset);
+        }
+
+        [Test]
         public void SameHandContactPreservesDirectionsAndAllowsSliding()
         {
             var p = Hand(0);

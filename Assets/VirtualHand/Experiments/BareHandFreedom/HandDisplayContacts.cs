@@ -120,8 +120,47 @@ namespace Neuralife.VirtualHand
             else delta[f] = Vector3.ClampMagnitude(delta[f] + offset, FingerLimit);
         }
 
+        // A tapered arm, separate from the palm capsules. Move the hand coherently
+        // before allowing a small pad correction. Never move the measured joints.
+        internal bool ProtectForearm(Vector3 wrist, Vector3 elbow)
+        {
+            Vector3 axis = elbow - wrist;
+            if (axis.sqrMagnitude < .01f || (BeforeDisplay[0].position-wrist).sqrMagnitude > .36f) return false;
+            Vector3 start = wrist + axis * .08f;
+            Vector3 end = elbow - axis * .04f;
+            Vector3 shift = Vector3.zero;
+            for (int pass = 0; pass < 3; pass++)
+            {
+                float deepest = 0;
+                Vector3 push = Vector3.zero;
+                foreach (var s in segments)
+                {
+                    Vector3 a = s.a + delta[s.finger] + shift;
+                    Vector3 b = s.b + delta[s.finger] + shift;
+                    Vector3 gap = Gap(a,b,start,end);
+                    float t = Mathf.Clamp01(Vector3.Dot((a+b)*.5f-wrist,axis)/axis.sqrMagnitude);
+                    float depth = Mathf.Lerp(.026f,.043f,t) + s.r - gap.magnitude;
+                    if (depth <= 0) continue;
+                    if (pass == 0) Before = Mathf.Max(Before,depth);
+                    if (pass == 2) { After = Mathf.Max(After,depth); continue; }
+                    if (depth <= deepest) continue;
+                    Vector3 fromPalm = Vector3.ProjectOnPlane(segments[16].a-wrist,axis);
+                    if (gap.sqrMagnitude < 1e-10f) gap = fromPalm;
+                    if (gap.sqrMagnitude < 1e-10f) gap = Vector3.ProjectOnPlane(Vector3.up,axis);
+                    if (gap.sqrMagnitude < 1e-10f) gap = Vector3.right;
+                    deepest = depth;
+                    push = gap.normalized * depth;
+                }
+                shift = Vector3.ClampMagnitude(shift + push,.032f);
+            }
+            if (shift.sqrMagnitude < 1e-10f) return false;
+            for (int i=0;i<delta.Length;i++) delta[i] += shift;
+            return true;
+        }
+
         internal void Apply(Pose[] display)
         {
+            Array.Copy(BeforeDisplay,display,Math.Min(display.Length,BeforeDisplay.Length));
             for (int f = 0; f < 5; f++)
             {
                 MaxCorrection = Mathf.Max(MaxCorrection, delta[f].magnitude);

@@ -34,6 +34,7 @@ namespace Neuralife.VirtualHand
         HandView _left;
         HandView _right;
         HandMappingSession _session;
+        Text _upperFrame, _lowerFrame;
         float _nextReadoutAt;
         readonly StringBuilder[] _angleColumns =
             { new StringBuilder(40), new StringBuilder(40), new StringBuilder(40), new StringBuilder(40) };
@@ -71,6 +72,13 @@ namespace Neuralife.VirtualHand
                 using (var intent = activity.Call<AndroidJavaObject>("getIntent"))
                 {
                     bool Flag(string key) => intent.Call<bool>("getBooleanExtra", key, false);
+                    if (Flag("checkScanout"))
+                    {
+                        // One Unity frame ID above and below the centre of each eye.
+                        // Different IDs in screencap indicate a mixed presentation, not a joint jump.
+                        _upperFrame = FrameLabel(.075f);
+                        _lowerFrame = FrameLabel(-.075f);
+                    }
                     _session = new HandMappingSession(dualArms, Application.persistentDataPath,
                         Flag("replayHandContact"), Flag("captureHandContact"), Flag("guidedHandTests"),
                         Flag("showSkeletons"));
@@ -79,8 +87,29 @@ namespace Neuralife.VirtualHand
 #endif
         }
 
+        Text FrameLabel(float y)
+        {
+            var canvas = new GameObject("Scanout probe",typeof(RectTransform),typeof(Canvas)).GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            canvas.worldCamera = Camera.main;
+            var rect = (RectTransform)canvas.transform;
+            rect.SetParent(canvas.worldCamera.transform,false);
+            rect.localPosition = new Vector3(.13f,y,.28f);
+            rect.localScale = Vector3.one * .00022f;
+            var label = new GameObject("Unity frame",typeof(RectTransform),typeof(Text)).GetComponent<Text>();
+            label.rectTransform.SetParent(rect,false);
+            label.rectTransform.sizeDelta = new Vector2(360,90);
+            label.font = trackingStatus.font;
+            label.fontSize = 60;
+            label.alignment = TextAnchor.MiddleCenter;
+            label.color = Color.yellow;
+            label.raycastTarget = false;
+            return label;
+        }
+
         void LateUpdate()
         {
+            if (_upperFrame) _upperFrame.text = _lowerFrame.text = (Time.frameCount % 100000).ToString("D5");
             if (_left == null || _right == null) return;
 
             double now = Time.realtimeSinceStartupAsDouble;

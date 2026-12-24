@@ -313,6 +313,8 @@ namespace Neuralife.VirtualHand.Editor
                 output = Path.GetFullPath("Builds/BareHandFreedom/PICO/" + apkName);
 
             var android = NamedBuildTarget.Android;
+            int previousCode = PlayerSettings.Android.bundleVersionCode;
+            string previousVersion = PlayerSettings.bundleVersion;
             string previousName = PlayerSettings.productName;
             string previousIdentifier = PlayerSettings.GetApplicationIdentifier(android);
             ScriptingImplementation previousBackend = PlayerSettings.GetScriptingBackend(android);
@@ -328,6 +330,11 @@ namespace Neuralife.VirtualHand.Editor
             BuildReport report;
             try
             {
+                if (scenePath == DualArmsScenePath)
+                {
+                    PlayerSettings.Android.bundleVersionCode = 2;
+                    PlayerSettings.bundleVersion = "1.0.1";
+                }
                 PlayerSettings.productName = productName;
                 PlayerSettings.SetApplicationIdentifier(android, packageName);
                 PlayerSettings.SetScriptingBackend(android, ScriptingImplementation.IL2CPP);
@@ -349,6 +356,8 @@ namespace Neuralife.VirtualHand.Editor
             }
             finally
             {
+                PlayerSettings.Android.bundleVersionCode = previousCode;
+                PlayerSettings.bundleVersion = previousVersion;
                 PlayerSettings.productName = previousName;
                 PlayerSettings.SetApplicationIdentifier(android, previousIdentifier);
                 PlayerSettings.SetScriptingBackend(android, previousBackend);
