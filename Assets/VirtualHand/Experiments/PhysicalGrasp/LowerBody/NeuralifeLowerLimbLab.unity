@@ -364,6 +364,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   stageShader: {fileID: 10755, guid: 0000000000000000f000000000000000, type: 0}
+  atlas: {fileID: 6718402973740795520, guid: 680b1a6a97138d04d8ff02a6715b6a57, type: 3}
+  iris: {fileID: 7814404164523738452, guid: 2986dd39267358b4b90a2b76502e68a7, type: 3}
 --- !u!4 &2010628461
 Transform:
   m_ObjectHideFlags: 0

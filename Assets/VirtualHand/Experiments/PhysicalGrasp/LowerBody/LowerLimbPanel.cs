@@ -44,8 +44,41 @@ namespace Neuralife.LowerLimb
         }
         Vector2 Project(Transform t)
         {
-            Vector3 p=view.WorldToScreenPoint(t.position);
+            return Project(t.position);
+        }
+        Vector2 Project(Vector3 point)
+        {
+            Vector3 p=view.WorldToScreenPoint(point);
             return new Vector2(p.x/Scale,(Screen.height-p.y)/Scale);
+        }
+        void Anatomy(int i)
+        {
+            var l=legs[i];
+            var c=i==0?Left:Right;
+            void Axis(Transform joint,Vector3 direction,Color tint){
+                var a=Project(joint);var b=Project(joint.position+direction*.09f);
+                Line(a,b,3,tint);Dot(b,3,tint);
+            }
+            var x=Hex(0xff816a);var y=Hex(0x73efab);var z=Hex(0x70caff);
+            Axis(l.hip,-(l.ThighFrame*Vector3.right),x);
+            Axis(l.hip,l.ThighFrame*l.RestAxis*l.sign,y);Axis(l.hip,Vector3.forward*l.sign,z);
+            Axis(l.knee,l.ThighFrame*Vector3.right,x);
+            Axis(l.ankle,-(l.CalfFrame*Vector3.right),x);Axis(l.ankle,l.FootFrame*Vector3.back*l.sign,z);
+            Axis(l.toe,-(l.FootFrame*Vector3.right),x);
+            soles.Measure(i,out var contact);
+            var point=Project(contact);
+            Dot(point,7,l.floor<-.001f?Color.red:l.floor<.001f?y:Color.gray);
+            var a=Project(l.knee);var b=Project(legs[1-i].knee);
+            float sign=Mathf.Abs(a.x-b.x)<50?(i==0?1:-1):a.x>b.x?1:-1;
+            void Value(Transform joint,string msg,float dy){
+                Vector2 from=Project(joint),to=from+new Vector2(82*sign,dy);
+                float left=to.x+(sign<0?-126:0);
+                Line(from,to,1.5f,Color.white);Box(left,to.y-13,126,26,c);
+                Label(left,to.y-13,126,26,(i==0?"L  ":"R  ")+msg,14,White,true,TextAnchor.MiddleCenter);
+            }
+            Value(l.hip,$"髋 {Vector3.SignedAngle(Vector3.down,l.knee.position-l.hip.position,Vector3.left):F1}°",-36);
+            Value(l.knee,$"膝 {l.KneeFlexion:F1}°",-12);
+            Value(l.ankle,$"足底 {l.floor*1000:F1} mm",-42);
         }
         void Skeleton(int i)
         {
@@ -58,6 +91,7 @@ namespace Neuralife.LowerLimb
                 int joint=axis<3?0:axis==3?1:axis<6?2:3;
                 if(i==selected && j==joint && mode==0)Dot(p[j],3,White);
             }
+            if(display==HumanView.Anatomy){Anatomy(i);return;}
             bool onRight=p[1].x>Project(legs[1-i].knee).x;
             float side=onRight?1:-1;
             Vector2 tag=focus==2?p[2]:p[1];
@@ -89,20 +123,28 @@ namespace Neuralife.LowerLimb
         }
         void OnGUI()
         {
-            if(overlay){
+            if(onHeadset)return;
+            if(overlay||display==HumanView.Anatomy){
                 if(text==null)InitStyles();
                 Skeleton(1-selected);Skeleton(selected);
+                if(display==HumanView.Anatomy){
+                    Line(Project(pelvis),Project(spine),3,White);
+                    if(Avatar)Line(Project(spine),Project(Avatar.head),3,White);
+                    Label(recording?18:Panel+12,8,650,30,"模型参考系   /   红：屈伸   绿：旋转   蓝：侧向   ·   髋为大腿相对垂线夹角",14,White);
+                }
             }
+            if(recording)return;
             if(collapsed){
                 if(GUI.Button(new Rect(12,12,145,28),"显示下肢控制面板"))collapsed=false;
                 return;
             }
-            GUILayout.BeginArea(new Rect(12,12,Mathf.Max(240,Panel-16),Mathf.Min(610,Screen.height-80)),GUI.skin.box);
+            GUILayout.BeginArea(new Rect(12,12,Mathf.Max(240,Panel-16),Screen.height-62),GUI.skin.box);
             GUILayout.BeginHorizontal();
             GUILayout.Label("LL01   /   双侧下肢控制",GUI.skin.box,GUILayout.ExpandWidth(true));
             if(GUILayout.Button("收起面板",GUILayout.Width(86)))collapsed=true;
             GUILayout.EndHorizontal();
             scroll=GUILayout.BeginScrollView(scroll);
+            AppearancePanel();
             int next=GUILayout.Toolbar(mode,Modes);
             if(next!=mode){Switch(next);GUILayout.EndScrollView();GUILayout.EndArea();return;}
             GUILayout.Space(6);
@@ -119,7 +161,7 @@ namespace Neuralife.LowerLimb
             if(mode==0){
                 for(int i=0;i<7;i++){
                     float v=Field(Names[i]+" "+LegChain.Axis[i],Current.angles[i],LegChain.Min[i],LegChain.Max[i],"°",i);
-                    if(!Mathf.Approximately(v,Current.angles[i])){axis=i;demo=false;SetAngle(i,v);}
+                    if(!Mathf.Approximately(v,Current.angles[i])){axis=i;demo=false;motion=0;transition=false;SetAngle(i,v);}
                 }
                 GUILayout.Label($"当前轴   {Names[axis]} {LegChain.Axis[axis]}    {LegChain.Min[axis]}° 至 {LegChain.Max[axis]}°");
                 GUILayout.BeginHorizontal();
@@ -166,6 +208,7 @@ namespace Neuralife.LowerLimb
             }
             GUILayout.Label("右键旋转  ·  滚轮缩放  ·  Tab 骨架");
             if(GUILayout.Button("双腿复位  /  Home"))ResetPose();
+            CalibrationPanel();
             GUILayout.EndScrollView();
             GUILayout.EndArea();
         }

@@ -1,0 +1,1 @@
+[LL01-BENCH] 2022.3.62f3c1 System Product Name (ASUS) NVIDIA GeForce RTX 4060 Direct3D11 screen=1216x880 xr=False active=False device= eye=0x0 frames=360 mean_ms=0.601 median_ms=0.572 p95_ms=0.764 worst_ms=3.033 fps=1663.82
