@@ -9,6 +9,7 @@ namespace Neuralife.Wheelchair
         readonly List<Transform> parts = new List<Transform>();
         readonly Collider[] overlaps = new Collider[1];
         float radius;
+        public IReadOnlyList<Transform> Envelope => parts;
         public string Hit { get; private set; }
 
         // Parts are direct children of the unit-scale drive axle.

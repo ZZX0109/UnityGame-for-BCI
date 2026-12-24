@@ -23,6 +23,7 @@ namespace Neuralife.Wheelchair
         {
             Holding = Ready = false;
             handle.position = axle.TransformPoint(handleRest);
+            Rig.ArticulateStick();
             fingers.SetBlendShapeWeight(0,100);
             hand.position = axle.TransformPoint(handRest);
         }
@@ -48,16 +49,20 @@ namespace Neuralife.Wheelchair
             hand.position = axle.TransformPoint(handRest + new Vector3(push.x,0,push.y)*Travel);
             var displacement = axle.InverseTransformPoint(hand.position)-handRest;
             handle.position = axle.TransformPoint(handleRest+displacement);
+            Rig.ArticulateStick();
             var actual = axle.InverseTransformPoint(handle.position)-handleRest;
             return Vector2.ClampMagnitude(new Vector2(actual.x,actual.z)/Travel,1);
         }
 
-        public SeatedDriver(Transform axle)
+        public OrbitRig Rig { get; }
+
+        public SeatedDriver(Transform axle, WheelchairProfile profile=null)
         {
             this.axle = axle;
-            var chair = Object.Instantiate(Resources.Load<GameObject>("RehabChair"), axle, false);
+            var chair = Object.Instantiate(Resources.Load<GameObject>("Orbit"), axle, false);
             var hands = Object.Instantiate(Resources.Load<GameObject>("ElenaDriveHands"), axle, false);
-            chair.transform.localRotation = Quaternion.Euler(0,180,0) * chair.transform.localRotation;
+            Rig=chair.GetComponent<OrbitRig>();
+            Rig.Bind(axle,profile ?? new WheelchairProfile());
             hands.transform.localRotation = Quaternion.Euler(0,180,0) * hands.transform.localRotation;
             Transform Part(GameObject model,string name)
             {
@@ -65,14 +70,14 @@ namespace Neuralife.Wheelchair
                     if (t.name == name) return t;
                 throw new System.InvalidOperationException("Missing seated rig node "+name);
             }
-            left = Part(chair,"DriveWheel_L");
-            right = Part(chair,"DriveWheel_R");
-            handle = Part(chair,"JoystickHandle");
+            left = Rig.drives[0];
+            right = Rig.drives[1];
+            handle = Rig.handle;
             hand = Part(hands,"Elena_R");
             fingers = hand.GetComponent<SkinnedMeshRenderer>();
             handRest = axle.InverseTransformPoint(hand.position);
             handleRest = axle.InverseTransformPoint(handle.position);
-            gripRest = axle.InverseTransformPoint(Part(chair,"Grip").GetComponent<Renderer>().bounds.center);
+            gripRest = axle.InverseTransformPoint(Rig.grip.position);
             var skin = new Material(Shader.Find("Standard")) {
                 mainTexture = Resources.Load<Texture2D>("ElenaHand_BaseColor")
             };
@@ -94,11 +99,13 @@ namespace Neuralife.Wheelchair
             fingers.SetBlendShapeWeight(0,0);
             var offset = new Vector3(command.x,0,command.y)*Travel;
             handle.position = axle.TransformPoint(handleRest+offset);
+            Rig.ArticulateStick();
             hand.position = axle.TransformPoint(handRest+offset);
         }
 
         public void Roll(Vector2 radians)
         {
+            Rig.RollCasters(radians);
             left.Rotate(axle.right,radians.x*Mathf.Rad2Deg,Space.World);
             right.Rotate(axle.right,radians.y*Mathf.Rad2Deg,Space.World);
         }

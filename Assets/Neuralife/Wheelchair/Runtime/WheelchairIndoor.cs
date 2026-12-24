@@ -17,6 +17,15 @@ namespace Neuralife.Wheelchair
         public readonly ChairCollisionGuard Guard = new ChairCollisionGuard();
         readonly Transform[] jamb = new Transform[2];
         SeatedDriver driver;
+        public OrbitRig Seating => driver.Rig;
+        public enum ViewMode { Driver, Follow, Mechanism }
+        public ViewMode Perspective { get; private set; }
+        public void SetPerspective(ViewMode mode)
+        {
+            if (PicoXR.Requested || AtTable || driver.Holding) return;
+            TopView=false;
+            Perspective=mode;
+        }
         bool mouseHand = true;
         public string InputEvidence { get; private set; } = "Idle";
         public string InputDevice { get; private set; } = "Unknown";
@@ -97,6 +106,7 @@ namespace Neuralife.Wheelchair
             if (AtTable)
             {
                 TopView = false;
+                Perspective=ViewMode.Driver;
                 look = 0;
                 pitch = 28;
                 Cup.Enter(log);
@@ -183,7 +193,7 @@ namespace Neuralife.Wheelchair
             drive = new DifferentialDrive(p);
             Axle = new GameObject("Drive axle").transform;
             Axle.SetParent(transform, false);
-            driver = new SeatedDriver(Axle);
+            driver = new SeatedDriver(Axle,p);
             Box("Floor", new Vector3(1,-.05f,2.5f),new Vector3(6,.1f,8),new Color(.55f,.57f,.57f));
             for (int i=0;i<2;i++)
             {
@@ -457,6 +467,8 @@ namespace Neuralife.Wheelchair
                 look += (k.rightArrowKey.ReadValue()-k.leftArrowKey.ReadValue())*90*Time.deltaTime;
                 pitch = Mathf.Clamp(pitch + (k.downArrowKey.ReadValue()-k.upArrowKey.ReadValue())*70*Time.deltaTime,0,80);
                 if (k.homeKey.wasPressedThisFrame) { look = 0; pitch = 28; }
+                if (k.vKey.wasPressedThisFrame && !AtTable && !driver.Holding)
+                    SetPerspective((ViewMode)(((int)Perspective+1)%3));
                 if (k.gKey.wasPressedThisFrame) observation = (LookSource)(((int)observation+1)%4);
                 if (AtTable)
                 {
@@ -494,6 +506,13 @@ namespace Neuralife.Wheelchair
                 }
                 if (k.tabKey.wasPressedThisFrame) TopView = !TopView;
                 slow = k.leftShiftKey.isPressed;
+                if (Manual && Perspective!=ViewMode.Driver && !TopView)
+                {
+                    stick=Vector2.zero;
+                    confirm=false;
+                    if (drive.Authorized) park=true;
+                    return;
+                }
                 if (Manual)
                 {
                     var mouse = Mouse.current;
@@ -637,9 +656,23 @@ namespace Neuralife.Wheelchair
                 feedback.Display(DriveStatus,slow,Task,doorWidth,hint);
                 return;
             }
+            float fov=Perspective==ViewMode.Driver || TopView ? 88 : 61;
+            if(view.fieldOfView!=fov) view.fieldOfView=fov;
             view.orthographic = TopView;
             view.orthographicSize = 4;
             if (TopView) view.transform.SetPositionAndRotation(new Vector3(.9f,8,2.5f), Quaternion.Euler(90,0,0));
+            else if (Perspective!=ViewMode.Driver)
+            {
+                var target=new Vector3(0,.54f,.12f);
+                var offset=Perspective==ViewMode.Follow ? new Vector3(.49f,.91f,-1.05f) : new Vector3(.86f,.62f,1.04f);
+                var pos=target+Quaternion.Euler(pitch-28,look,0)*offset;
+                var start=Axle.TransformPoint(target);
+                var path=Axle.TransformVector(pos-target);
+                if(Physics.SphereCast(start,.06f,path.normalized,out var wall,path.magnitude,1,QueryTriggerInteraction.Ignore))
+                    pos=target+(pos-target).normalized*Mathf.Max(.1f,wall.distance-.025f);
+                view.transform.localPosition=pos;
+                view.transform.localRotation=Quaternion.LookRotation(target-pos);
+            }
             else
             {
                 view.transform.localPosition = Vector3.up*profile.eyeHeight;
@@ -764,6 +797,39 @@ namespace Neuralife.Wheelchair
             log?.Dispose();
         }
         public void FlushTrial() => log?.Flush();
+        void DrawMechanism()
+        {
+            if (Event.current.type!=EventType.Repaint) return;
+            var tint=GUI.color;
+            void Line(Vector3 a,Vector3 b,float width)
+            {
+                a=view.WorldToScreenPoint(a); b=view.WorldToScreenPoint(b);
+                if (a.z<=0 || b.z<=0) return;
+                Vector2 start=new Vector2(a.x,Screen.height-a.y), delta=new Vector2(b.x-a.x,a.y-b.y);
+                var old=GUI.matrix;
+                GUIUtility.RotateAroundPivot(Mathf.Atan2(delta.y,delta.x)*Mathf.Rad2Deg,start);
+                GUI.DrawTexture(new Rect(start.x,start.y,delta.magnitude,width),Texture2D.whiteTexture);
+                GUI.matrix=old;
+            }
+            GUI.color=new Color(.3f,1,.92f,.45f);
+            foreach(var t in Guard.Envelope)
+            {
+                Vector3 Corner(int i)=>t.TransformPoint(new Vector3((i&1)-.5f,((i>>1)&1)-.5f,((i>>2)&1)-.5f));
+                for (int i=0;i<8;i++) for(int bit=1;bit<8;bit*=2)
+                    if((bit&i)==0) Line(Corner(i),Corner(i|bit),1);
+            }
+            GUI.color=new Color(1,.58f,.13f);
+            void Axis(Transform t,Vector3 v)=>Line(t.position-v,t.position+v,3);
+            foreach(var t in Seating.drives) Axis(t,Axle.right*.115f);
+            foreach(var t in Seating.hinges) Axis(t,Axle.right*.098f);
+            foreach(var t in Seating.swivels) Axis(t,Axle.up*.13f);
+            for(int i=0;i<Seating.rollers.Length;i++)
+                Axis(Seating.rollers[i],Seating.swivels[i].right*.064f);
+            Axis(Seating.handle,Axle.up*.12f);
+            GUI.color=tint;
+            GUI.Box(new Rect(12,165,420,28),$"Cyan: sweep boxes   Orange: axes   Track {profile.track:F2} m");
+        }
+
         void OnGUI()
         {
             if (PicoXR.Requested) return;
@@ -773,7 +839,12 @@ namespace Neuralife.Wheelchair
             if (AtTable) controls = choice.Active ?
                 choice.Prompt + "\nEnter accept candidate   Click choose   C cancel   12 s\n" : Cup.Hint;
             else if (Task.Docked) controls = "C pick and place\n" + controls.Substring(controls.IndexOf('\n')+1);
-            if (!AtTable && Manual && !TopView && Cap.z > 0)
+            if (!AtTable && !TopView && replayState==null)
+            {
+                GUI.Box(new Rect(12,134,420,27),$"V   {Perspective}   /   Arrows orbit   /   M keyboard drive");
+                if (Perspective==ViewMode.Mechanism) DrawMechanism();
+            }
+            if (!AtTable && Manual && Perspective==ViewMode.Driver && !TopView && Cap.z > 0)
             {
                 var point = Cap;
                 var rect = new Rect(point.x-68,Screen.height-point.y-59,136,29);
