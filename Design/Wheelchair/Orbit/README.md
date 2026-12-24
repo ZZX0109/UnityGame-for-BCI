@@ -46,3 +46,7 @@ Unity 车体 LOD0 24,864、LOD1 6,696 三角面，较旧 FBX 30,072 分别下降
 旧版单独工作树 48/48；新分支 EditMode 6/6，PlayMode 50/50（原 48 项及两项新测试），Python unittest 29/29。覆盖门宽通行、窄门拦截和倒退、转向扫掠、停车授权与失焦、握杆、取杯、错垫重抓、连续三杯、日志和回放。最初 `Top` 命名不兼容，修正后仍出现第三垫候选丢失；恢复局部原点并居中接触网格 bounds 后原断言通过。新增测试覆盖两个 LOD 尺寸、材质、脚轮中心、轮转、铰链、杆身和三种桌面视角位置。使用 Unity 批处理 `-runTests -testFilter Neuralife.Wheelchair.Tests -testPlatform PlayMode`，EditMode 同理；`python -B -m unittest discover -s Design/Wheelchair`。桌面手感、PICO 真机安装、双眼画面、帧时间、控制器、眼动和长时性能均未人工验收。
 
 Windows 历史合成试次 `Evidence/Wheelchair/Continuous/Trial` 播放器复算：[运行计数](Evidence/Replay.json)。结果 {'complete': True, 'counts': {'cup-physics.ndjson': 2079, 'drive.csv': 2915, 'events.csv': 78, 'table.ndjson': 2107}}。
+
+离线回放统计 batch_completed=1、batch_cycles=0。回放未计入重新握杆的人工驾驶循环。同一版 PlayMode 的 MultiBatch 合成鼠标试次：batch_completed=1，batch_cycles=1。以上均为软件验证。
+
+PICO：ARM64 APK 已核对版本、签名和 ZIP 完整性。未安装，未真机验证。沿用 `com.neuralife.wheelchair.vr`。SHA-256 `aa230ad82ec44aee13cac03aad3f17fbc2ed757d1f85e761ed22f2ad818d2bdc`。
