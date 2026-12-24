@@ -1,0 +1,9 @@
+{
+  "complete": true,
+  "counts": {
+    "cup-physics.ndjson": 2079,
+    "drive.csv": 2915,
+    "events.csv": 78,
+    "table.ndjson": 2107
+  }
+}
