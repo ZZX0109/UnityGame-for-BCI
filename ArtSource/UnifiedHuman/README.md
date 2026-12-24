@@ -39,3 +39,8 @@
 从工程根执行 `blender -b --factory-startup -P ArtSource/UnifiedHuman/build.py -- <avatar-resources>`；该目录需有 `mpfb2_v2.0.18/mpfb2-2.0.18/src` 与 `system-assets-cc0-fresh-20261120/eyes/low-poly`。Unity 菜单 Neuralife/LL01/Rebuild bound avatars，检查场景 atlas/iris 引用。命令行 `-batchmode -quit -buildTarget Win64 -executeMethod Neuralife.VirtualHand.Editor.UnifiedHumanBuild.Build`，Android 同入口换目标。LL01_OUTPUT 指定输出目录。桌面 `LL01.exe -screen-fullscreen 0 -screen-width 1216 -screen-height 880 -llStudy <新目录>` 运行截图和数值采样。Android 包 com.neuralife.ll01.human1224，Intent 布尔 llBenchmark=true 自动执行步态帧时间采样，默认展示站姿；桌面交互面板不在头显内显示。
 
 Windows 1216×880 D3D11 RTX 4060，桌面 OpenXR 运行时不可用，实际为非 XR。90 帧预热后 360 帧步态，隐藏 UI、关闭垂直同步，Unity 帧间隔均值 0.601 ms、P95 0.764 ms。非 GPU 单独耗时或显示器刷新率。两套体型各 16 组×61 帧。站立、坐姿、抬腿、屈伸膝、踝足活动、深蹲、步行、坐站、IK、比例标定、输入与失效复位的支撑足竖直误差和 IK 误差记录最大 0.001 mm；最大单步大腿转动 5.39°，膝相对旋转与指令差小于 0.2°。强制跖屈反例分别穿入 95.155/87.875 mm；交叉反例触发 30/31 帧预警。限位反例仍允许自由 FK 穿地。坐姿未加座椅支撑物。截图未见明显断肢，极限屈曲软组织、自交、足底平面内漂移、交互手感及长时头显表现需复核；采样统计不等于临床验收。
+
+
+## PICO A8110 · 设备记录
+
+独立包 `com.neuralife.ll01.human1224`，版本 1.0 (1)，ARM64，OpenGLES3 + Linear。SHA-256 `8d60fd9dfa78c48cda3bc432874679884c040d9f002d03314cff37fc0d54feb3`。构建通过；本次未获取有效双眼性能记录。请保持设备唤醒、佩戴并确认应用获得焦点，以 llBenchmark=true 冷启动后读取应用 files/performance.txt；需 active=True 且眼缓冲非零。
