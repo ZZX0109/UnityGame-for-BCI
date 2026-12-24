@@ -27,6 +27,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         readonly ElenaSkinContactSampler.SkinSweep _wristSweep = new ElenaSkinContactSampler.SkinSweep();
         Bounds _graspTable;
         internal bool ProtectCarriedVessels { get; set; }
+        internal System.Func<int,Matrix4x4,bool,bool> CarriedToolClear;
         internal GraspGeometryTarget DeskCylinder { get; set; }
 
         internal static float RimClearance(float centerY,float radius,float height,float upY)
@@ -433,7 +434,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 }
             // A soft joint's requested pose may differ even with an unchanged
             // baked surface. Never reuse a stopped pose across that change.
-            if (_graspArmChecks[index] is GraspArmCheck previous && previous.Geometry == desk &&
+            if (!vessel && CarriedToolClear==null && sampler.ExtraClearance==null && _graspArmChecks[index] is GraspArmCheck previous && previous.Geometry == desk &&
                 previous.LoadCenter.Equals(center) && previous.LoadAxis.Equals(axis) &&
                 previous.OwnedProps == ownedProps && previous.Start.ApproximatelyEquals(start, 0f) &&
                 previous.Requested.ApproximatelyEquals(next, 0f))
@@ -456,6 +457,12 @@ namespace Neuralife.VirtualHand.UpperLimb
             }
 
             _wristSweep.Prepare(vertices);
+            float extraLimit=sampler.ExtraClearance?.Invoke(_wristSweep,Matrix4x4.identity)??0f;
+            // The opposite hand is stationary during this single bounded search.
+            Vector3[] otherSkin=null;
+            if(vessel && !_graspSkin[1-index].TryReadSweepSkin(out otherSkin)){
+                next=start;_carryLimited[index]=true;return;
+            }
             for (int i = 0; i < _graspProps.Length; i++)
             {
                 GraspGeometryTarget prop = _graspProps[i];
@@ -491,6 +498,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             for (int i = 0; i < 10; i++)
                 maxAngle = Mathf.Max(maxAngle, Mathf.Abs(requested.Get(i) - start.Get(i)));
             int samples = Mathf.Max(1, Mathf.CeilToInt(maxAngle / 0.75f));
+            bool firstToolProbe=true;
             float fraction = UpperLimbCollisionMotionGuard.FindMaximumSafeFraction(amount =>
             {
                 if (amount <= 0f) return true;
@@ -500,7 +508,10 @@ namespace Neuralife.VirtualHand.UpperLimb
                 Vector3 position = UpperLimbCoordinateFrames.BodyToWorldPosition(bodySpace, pose.wristPositionBodyM);
                 Quaternion rotation = UpperLimbCoordinateFrames.BodyToWorldRotation(bodySpace, pose.wristRotationBody);
                 var delta = Matrix4x4.TRS(position, rotation, Vector3.one) * fromWorld;
-                if (vessel && !_graspSkin[1-index].ClearsCarriedVessel(vessel, anchorInverse * delta.inverse))
+                bool blocked=ownedProps!=0 && CarriedToolClear!=null && !CarriedToolClear(index,delta,firstToolProbe);
+                firstToolProbe=false;
+                if (blocked || (vessel && !ElenaSkinContactSampler.VesselSweepClear(vessel,otherSkin,anchorInverse*delta.inverse)) ||
+                    (sampler.ExtraClearance!=null && sampler.ExtraClearance(_wristSweep,delta)<extraLimit))
                 {
                     _carryLimited[index] = true;
                     return false;

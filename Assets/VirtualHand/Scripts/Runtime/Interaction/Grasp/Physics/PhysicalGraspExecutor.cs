@@ -252,6 +252,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
             public float AngularErrorDeg;
             public float SlipM;
             public float MaxObservedSlipM;
+            public float DriveMassKg;
             public float AppliedForceLimitN;
             public float AppliedTorqueLimitNm;
             public bool Separated;
@@ -1124,6 +1125,10 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
                         continue;
                     }
 
+                    // A poured or cut load can change during a single grasp. Keep the
+                    // joint's damping in sync without rewriting unchanged drives.
+                    if (!binding.Separated && binding.DriveMassKg != binding.Profile.massKg)
+                        ConfigureDrives(binding);
                     TryCommitPendingRelativeTarget(binding, hostPhysicsStep,
                         fixedDeltaTime);
 
@@ -1562,6 +1567,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
                 ClearDrives(binding.Joint);
                 return;
             }
+            binding.DriveMassKg = binding.Profile.massKg;
             float modeScale = ModeScale(binding.Mode);
             float frictionScale = Mathf.Clamp(
                 (binding.Profile.staticFriction + binding.Profile.dynamicFriction) * 0.5f,

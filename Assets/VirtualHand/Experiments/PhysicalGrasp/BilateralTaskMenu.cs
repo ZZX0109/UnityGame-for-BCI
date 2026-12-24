@@ -27,7 +27,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public string Status => _suite?.StatusLine ?? "";
         internal event Action<BilateralTaskSuite> TaskObserved;
         public BilateralTaskId Selected => _suite?.ActiveTask ?? BilateralTaskId.PourMilk;
-        public bool HasScored=>_suite!=null && (_suite.PourSuccess || _suite.CapSeated ||
+        public bool HasScored=>_suite!=null && (_suite.PourSuccess || _suite.CapRetained ||
             _suite.LidLiftedOff || _suite.TrayDelivered || _suite.SliceThicknessesM.Count>=3);
         public bool HasAnyBinding=>lab && lab.executor && lab.executor.ActiveBindingCount!=0;
         public bool FreeCup { get; private set; }
@@ -76,21 +76,27 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         void OnApplicationFocus(bool focus) { if(!focus) StopIntent(); }
         public bool SelectSource(int index)
         {
-            if(index<0 || index>=SourceNames.Length || HasAnyBinding || (lab && lab.HoiPlayback)) return false;
+            if(index<0 || index>=SourceNames.Length || HasAnyBinding || (lab && (lab.HoiPlayback || lab.TrialRunning || lab.PresetPlaying))) return false;
             source=index;
             if(_suite!=null && !FreeCup) RestartTask();
             return true;
         }
+
         public bool BeginTask(BilateralTaskId id,bool freeCup=false,bool practice=false)
         => BeginAssessmentDesk(id,freeCup,practice,null);
 
         internal bool BeginAssessmentDesk(BilateralTaskId id,bool freeCup,bool practice,Func<BilateralTaskSuite,IEnumerable<BilateralProp>> configure)
         {
-            if(!lab || !deskTable || !Enum.IsDefined(typeof(BilateralTaskId),id)) return false;
+            if(!lab || lab.PresetPlaying || (configure==null && lab.TrialRunning) || !deskTable || !Enum.IsDefined(typeof(BilateralTaskId),id)) return false;
             if(lab.ManualMode) lab.UsePresetMode();
             FreeCup=freeCup;
             _suite=new BilateralTaskSuite(deskTable,Debug.Log) { SimDeltaTime=Time.fixedDeltaTime, Practice=practice, SpillLimitL=Mathf.Max(0,spillLimitMl)/1000f };
+            _suite.BottleDesk=id==BilateralTaskId.UnscrewLid && configure==null && !freeCup;
+            _suite.DirectCutDesk=id==BilateralTaskId.CutPotato && !freeCup && configure==null;
+            if(!freeCup && configure==null && (id==BilateralTaskId.CarryTray || id==BilateralTaskId.CapPen || id==BilateralTaskId.PourMilk && !practice))_suite.HomeProps=id;
+            _suite.SideGripDesk=id==BilateralTaskId.PourMilk && !freeCup && !practice && configure==null;
             _suite.StreamClear=StreamClear;
+
             _suite.BuildAll();
             _suite.SelectTask(freeCup?BilateralTaskId.PourMilk:id);
             if(freeCup) _suite.Jug.Root.SetActive(false);
@@ -103,12 +109,18 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             _error="";
             lab.ManualArms.ProtectCarriedVessels=!freeCup && id==BilateralTaskId.PourMilk;
+            if(_suite.DirectCutDesk)_suite.ProtectBlade(lab);
+            if(_suite.ServingTray){
+                lab.ManualSampler(SeatedHandSide.Left).ExtraClearance=_suite.RailClearance;
+                lab.ManualSampler(SeatedHandSide.Right).ExtraClearance=_suite.RailClearance;
+            }
             applied=null;
             if(!FreeCup) r2.Begin((int)id,source);
             lab.TaskSource=r2.Source;
             lab.TaskCommand=r2.Command;
             lab.IntentControlsFingers=r2.DrivePose;
             if(r2.Enabled && !FreeCup) lab.contactDriver.ManualIntent[1]=false;
+            if(!practice && !freeCup && configure==null && !GetComponent<AdlPresetPlayer>()) gameObject.AddComponent<AdlPresetPlayer>();
             lab.ManualStepCompleted+=Observe;
             lab.ManualStopping+=Clear;
             return true;
@@ -117,6 +129,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public void RestartTask() => BeginTask(Selected,FreeCup,_suite!=null && _suite.Practice);
         void Clear()
         {
+            RestoreStep();
+            if(lab.ManualArms){
+                lab.ManualArms.CarriedToolClear=null;
+                lab.ManualSampler(SeatedHandSide.Left).ExtraClearance=null;
+                lab.ManualSampler(SeatedHandSide.Right).ExtraClearance=null;
+            }
             if(r2.Enabled && !FreeCup && lab.contactDriver) lab.contactDriver.ManualIntent[1]=false;
             lab.TaskSource="MANUAL";
             lab.TaskCommand="";
@@ -151,14 +169,19 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         void FixedUpdate()
         {
             RestoreStep();
-            if(_suite==null || Selected!=BilateralTaskId.CapPen || _suite.Pen.Held ||
+            if(_suite==null || Selected!=BilateralTaskId.CapPen || _suite.Pen.Held || _suite.CapLatched ||
                _suite.CapTipDepthM<=0 || Physics.simulationMode!=SimulationMode.FixedUpdate ||
                UnityEngine.SceneManagement.SceneManager.sceneCount!=1 || gameObject.scene.name!="PhysicalGraspLab")return;
             // A still kinematic holder can report sleep while its release is pending.
             // Keep the same integration interval until the tip clears the cap.
             Vector3 tip=_suite.Pen.Position-_suite.Pen.Rotation*Vector3.up*(_suite.Pen.Size.y*.5f);
             if((tip-_suite.Cap.Position).sqrMagnitude>.04f*.04f)return;
-            int n=Mathf.CeilToInt(Time.fixedDeltaTime/.00125f);
+            var pen=_suite.Pen.Body;var cap=_suite.Cap.Body;
+            if(pen.IsSleeping() && cap.IsSleeping())return;
+            float dt=Time.fixedDeltaTime;
+            float travel=((pen.GetPointVelocity(tip)-cap.GetPointVelocity(tip)).magnitude+
+                Physics.gravity.magnitude*dt)*dt;
+            int n=Mathf.Clamp(Mathf.CeilToInt(travel/.0005f),1,Mathf.CeilToInt(dt/.00125f));
             if(n<=1)return;
             Physics.simulationMode=SimulationMode.Script;
             stepping=true;
@@ -221,7 +244,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     details=Format($"{s.BothSupported},{s.SliceThicknessesM.Count},{local.x},{local.y},{local.z},{s.MeasuredToolGap*1000}");
                     break;
                 case BilateralTaskId.UnscrewLid:
-                    details=Format($"{s.Jar.Position.x},{s.Jar.Position.z},{s.Lid.Held},{s.LidTurnProgress},{s.LidLiftedOff},{(Quaternion.Inverse(s.Jar.Rotation)*(s.Lid.Position-s.Jar.Position)).y-.5f*(s.Lid.Size.y+s.Jar.Size.y)}");
+                    details=Format($"{s.Jar.Position.x},{s.Jar.Position.z},{s.Lid.Held},{s.LidTurnProgress},{s.LidLiftedOff},{(Quaternion.Inverse(s.Jar.Rotation)*(s.Lid.Position-s.Jar.Position)).y-.5f*(s.Lid.Size.y+s.Jar.Size.y)-(s.BottleDesk?.018f:0)}");
                     break;
                 case BilateralTaskId.CapPen:
                     details=Format($"{s.Cap.Held},{s.Pen.Held},{Vector3.Angle(s.Cap.Rotation*Vector3.up,s.Pen.Rotation*Vector3.up)},{s.CapInsertDepthM*1000},{s.InsertionBlocked},{s.CapSeated},{Vector3.ProjectOnPlane(s.Pen.Position-s.Pen.Rotation*Vector3.up*(s.Pen.Size.y*.5f)-s.Cap.Position,s.Cap.Rotation*Vector3.up).magnitude*1000}");
@@ -290,6 +313,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 _stream.numCapVertices=4;
             }
             var ray=_suite.MilkStream.Value;
+            float width=Mathf.Sqrt(_suite.FlowLPerSecond/BilateralTaskSuite.PourFlowRateLPerSecond);
+            _stream.startWidth=.010f*width;
+            _stream.endWidth=.007f*width;
             float length=_suite.StreamToCupM ??
                 (deskTable.Raycast(ray,out var hit,2f) ? hit.distance : 2f);
             _stream.SetPosition(0,ray.origin);
@@ -330,7 +356,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _window=GUILayout.Window(0x6211,_window,DrawMenu,"ADL  |  Desktop  •  Skin / constraint");
         }
         static readonly string[] Labels={"倒奶","切片","拧盖","盖笔帽","端托盘"};
-        static readonly string[] Guides={"左手持续持杯，右手持壶倾倒后回正","左手握蓝色侧柄扶稳，右手抬起再下压，完成三次","左手握绿色侧柄，右手俯视逆时针转盖三圈后上提 40 mm","对准开口再插入 24 mm，保持手指避让","左右两端各自支撑，抬起后运至目标并停稳"};
+        static readonly string[] Guides={"左手持续持杯，右手持壶倾倒后回正","左手扣稳土豆左端，右手握刀柄，从右端切三片","左手扶瓶身，右手逆时针旋盖三圈，上提 40 mm","对准开口再插入 24 mm，保持手指避让","双手捏住左右盘沿，平稳提起并移至目标区"};
         void DrawMenu(int id)
         {
             if(!assessment) assessment=GetComponent<FunctionalAssessment>() ?? gameObject.AddComponent<FunctionalAssessment>();

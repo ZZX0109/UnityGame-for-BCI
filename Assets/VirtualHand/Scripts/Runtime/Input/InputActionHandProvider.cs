@@ -102,7 +102,7 @@ namespace Neuralife.VirtualHand
 
         void Update()
         {
-            if (_asset == null)
+            if (KeyboardHandPoseProvider.TaskMenuOpen || _asset == null)
                 return;
 
             bool blocked = suppressWhileUiFocused && UiHasFocus;

@@ -22,6 +22,8 @@ namespace Neuralife.VirtualHand
     [AddComponentMenu("Neuralife/Virtual Hand/Keyboard Hand Pose Provider")]
     public sealed class KeyboardHandPoseProvider : MonoBehaviour, IHandPoseProvider
     {
+        // Preserve the current pose while the editor's task selector owns input.
+        public static bool TaskMenuOpen { get; set; }
         public string ProviderName => "Keyboard";
         public bool IsActive => isActiveAndEnabled;
         public string SourceCategory => "manual";
@@ -65,6 +67,7 @@ namespace Neuralife.VirtualHand
         void Update()
         {
 #if ENABLE_LEGACY_INPUT_MANAGER
+            if (TaskMenuOpen) return;
             // A focused text field or menu owns the keyboard: fall back to rest
             // instead of letting a held letter key keep posing the hand.
             if (suppressWhileUiFocused && UiHasFocus)

@@ -275,7 +275,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         ulong _executorHostStepSequence;
         double _sourceTimestampS;
         float _nextAutoStepTime;
-        bool _initialized;
+        // Hot reload must not restore this flag without the runtime dictionaries.
+        [NonSerialized] bool _initialized;
         bool _autoComplete;
         bool _manualStepRequested;
         bool _finePinchProfileActive;
@@ -330,6 +331,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             return _manualDesk.SetFingerShape(SeatedHandSide.Right,id,close?(ManualGripPose?)pose:null);
         }
         internal bool HoiPlayback => _recorder && _recorder.Replaying;
+        internal bool AssessmentOpen => TryGetComponent<FunctionalAssessment>(out var a) && a.Open;
+        internal bool TrialRunning => TryGetComponent<FunctionalAssessment>(out var a) && a.TimedTrial;
+        internal bool PresetPlaying => TryGetComponent<AdlPresetPlayer>(out var p) && p.Running;
         internal bool PresetBusy => ActiveTraining || (_recorder && _recorder.Busy) || externalExperimentControl || _manualStepRequested ||
             _stepThroughPhase || (autoRun && !_autoComplete);
         internal bool TryReadRightClearance(out int id, out float clearance)
@@ -500,11 +504,19 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         int giver=-1;
         int transferTarget;
         internal int CaptureTargetIndex=>giver>=0?transferTarget:0;
-        FingerContactHand? transferOwner;
+        bool transferOverlap;
+        int receivingSteps;
+        bool SupportedBy(FingerContactHand hand,int id)
+        {
+            if(!contactDriver.TryGetManualGraspProximity(hand,id,out var sample) ||
+               !string.IsNullOrEmpty(sample.RejectionReason)) return false;
+            int mask=sample.SupportMask & 31;
+            return (mask & (mask-1))!=0;
+        }
         public int TransferCount { get; private set; }
         public bool StartTransferDesk(int target,SeatedHandSide from)
         {
-            if(target<0 || target>=DeskProps.Length || (from!=SeatedHandSide.Left && from!=SeatedHandSide.Right)) return false;
+            if(TrialRunning || PresetPlaying || target<0 || target>=DeskProps.Length || (from!=SeatedHandSide.Left && from!=SeatedHandSide.Right)) return false;
             if(ManualMode) StopManualMode();
             bool left=from==SeatedHandSide.Left;
             // Rebuild the empty trial in the requested orientation, never move a live object.
@@ -537,7 +549,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             foreach (var profile in physicalBodies)
                 profile.gameObject.SetActive(false);
             contactDriver.ManualIntent[0]=contactDriver.ManualIntent[1]=taskBodies==null;
-            transferOwner=null;
+            transferOverlap=false;
+            receivingSteps=0;
             TransferCount=0;
             giver=-1;
             _manualDesk = new ManualGraspDesk(manualArmsPrefab, practiceTable, targets, executor,
@@ -607,11 +620,21 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             RecordBodies(null);
             LastManualBytes=GC.GetAllocatedBytesForCurrentThread()-allocated;
             LastManualMs=(System.Diagnostics.Stopwatch.GetTimestamp()-startTicks)*1000.0/System.Diagnostics.Stopwatch.Frequency;
-            if(giver>=0 && TryGetManualGraspFeedback(_manualDesk.Targets[transferTarget].objectId,out var state))
+            if(giver>=0)
             {
-                if(transferOwner==(FingerContactHand)giver && state.Owner==(FingerContactHand)(1-giver) &&
-                    state.State==ManualGraspState.Lifted) TransferCount++;
-                transferOwner=state.Owner;
+                int id=_manualDesk.Targets[transferTarget].objectId;
+                var receiver=(FingerContactHand)(1-giver);
+                bool lifted=TryGetManualGraspFeedback(id,out var state) && state.State==ManualGraspState.Lifted;
+                if(lifted && state.Owner==(FingerContactHand)giver)
+                {
+                    transferOverlap=SupportedBy((FingerContactHand)giver,id) && SupportedBy(receiver,id);
+                    receivingSteps=0;
+                }
+                else if(transferOverlap && lifted && state.Owner==receiver && SupportedBy(receiver,id))
+                {
+                    if(++receivingSteps>=3) { TransferCount++; transferOverlap=false; }
+                }
+                else transferOverlap=false;
             }
             long beforeObservers=System.Diagnostics.Stopwatch.GetTimestamp();
             ManualStepCompleted?.Invoke(this);
@@ -668,7 +691,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         public void UsePresetMode()
         {
-            if (!ManualMode)
+            if (!ManualMode || TrialRunning || PresetPlaying)
                 return;
             StopManualMode();
             ResetLab();
@@ -764,6 +787,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         public void ResetLab()
         {
+            if(TrialRunning || PresetPlaying) return;
             Initialize();
             if (ManualMode)
             {
@@ -2171,6 +2195,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             const float width = 360f;
             GUILayout.BeginArea(new Rect(12f, 12f, width, Screen.height - 24f));
             GUILayout.BeginVertical(GUI.skin.box);
+            bool previous=GUI.enabled;
+            GUI.enabled=previous && !TrialRunning && !PresetPlaying;
             int mode = GUILayout.Toolbar(ManualMode ? 0 : 1, DeskModes, GUILayout.Height(29f));
             if (mode == 0 && !ManualMode)
                 StartManualMode();
@@ -2184,6 +2210,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     ? "EEG · 单指伸展指令" : "EEG · 右手离线回放");
                 if (showEeg != eeg.enabled) eeg.enabled = showEeg;
             }
+            GUI.enabled=previous;
 
             if (ManualMode)
                 DrawManualDeskControls();
@@ -2287,7 +2314,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             GUI.enabled = previousGui;
             if (GUILayout.Button(ManualSideView ? "切俯视" : "切侧视"))
                 ManualSideView = !ManualSideView;
-            if (GUILayout.Button("复位桌面"))
+            if (!TrialRunning && GUILayout.Button("复位桌面"))
                 ResetLab();
             GUILayout.EndHorizontal();
 

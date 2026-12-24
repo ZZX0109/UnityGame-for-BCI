@@ -281,6 +281,9 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         // These stamps describe geometry only. Input revisions and contact
         // debounce still advance even when the same geometry is read again.
         internal ElenaSkinContactSampler OppositeDeskHand;
+        // Optional non-graspable task geometry (e.g. a blade) limits motion
+        // without becoming a finger support or a grasp candidate.
+        internal Func<SkinSweep,Matrix4x4,float> ExtraClearance;
         int otherStamp = -1;
         // Last three bone segments per finger, metres. The proxy is used only
         // as a motion stop. It can never award support, ownership or a score.
@@ -425,6 +428,8 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             if(!TryReadBakedSkin(out var vertices,out _)) return float.NegativeInfinity;
             _fingerSweep.Prepare(vertices);
             float actual = Mathf.Min(other, _fingerSweep.FingerLimit(_deskTargets, _deskTable, rejectBelow));
+            if(ExtraClearance!=null && actual>=rejectBelow)
+                actual=Mathf.Min(actual,ExtraClearance(_fingerSweep,Matrix4x4.identity)-HandRigDriver.DesktopGraspPenetrationToleranceM);
             if (!DeskLoadExecutor || actual < rejectBelow) return actual;
             // A lagging joint can leave a temporary opening. Keep its own
             // depth budget independent of the instantaneous skin clearance.
@@ -493,12 +498,26 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
 
             internal float Table(Bounds table, Matrix4x4 delta) =>
                 Minimum(null, delta, table.center, table.extents);
+            internal float Box(Matrix4x4 inverse,Vector3 half)=>Minimum(null,inverse,Vector3.zero,half);
+
+            // Extra convex surfaces prevent intrusion without granting a grip.
+            internal bool Enters(Collider hull,Matrix4x4 delta)
+            {
+                var bounds=hull.bounds;
+                if(Minimum(null,delta,bounds.center,bounds.extents)>=0)return false;
+                for(int i=0;i<_points.Count;i++){
+                    var p=delta.MultiplyPoint3x4(_points[i]);
+                    if(bounds.Contains(p) && (hull.ClosestPoint(p)-p).sqrMagnitude<1e-12f)return true;
+                }
+                return false;
+            }
 
             internal float Prop(GraspGeometryTarget prop, Matrix4x4 delta)
             {
                 if (prop.shape == GraspGeometryTarget.SurfaceShape.Plane)
                     return Mathf.Min(0f, MeasurePropClearance(prop, _points, delta));
                 Vector3 half = prop.DimensionsM * .5f;
+                if(prop.SolidProfile!=null)half.y=Mathf.Max(half.y,prop.SolidProfile[prop.SolidProfile.Length-1].x);
                 if (prop.shape == GraspGeometryTarget.SurfaceShape.Box && prop.gripSpacingM > 0)
                     half.y += prop.gripSizeM.y;
                 return Minimum(prop, prop.transform.worldToLocalMatrix * delta, Vector3.zero, half);
@@ -591,10 +610,12 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
 
         // The usual arm sweep moves the skin against the current prop.
         // For a carried vessel, also move the prop against the other skin.
-        internal bool ClearsCarriedVessel(GraspGeometryTarget vessel, Matrix4x4 nextToLocal)
+        internal bool TryReadSweepSkin(out Vector3[] skin)
         {
-            if (!_resolved || !ReadCurrentBakedPose(out _)) return false;
-            return VesselSweepClear(vessel, _snapshotWorldVertices, nextToLocal);
+            skin=null;
+            if(!_resolved || !ReadCurrentBakedPose(out _))return false;
+            skin=_snapshotWorldVertices;
+            return skin!=null && skin.Length>0;
         }
 
         // Reverse the proposed prop motion into the two stationary skin snapshots.
@@ -974,6 +995,16 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             return true;
         }
 
+        internal Mesh BakedSkinMesh => _bakedMesh;
+
+        internal bool TryReadAcceptedSkin(long epoch,long revision,out IReadOnlyList<Vector3> vertices)
+        {
+            vertices=null;
+            if(!EnsureAcceptedSnapshot(epoch,revision,out _))return false;
+            vertices=_snapshotWorldVertices;
+            return vertices!=null && vertices.Count!=0;
+        }
+
         bool EnsureAcceptedSnapshot(long epoch, long revision, out string reason)
         {
             reason = string.Empty;
@@ -1031,6 +1062,8 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
 
         bool BakeWorldSnapshot(out string reason)
         {
+            // Sweep reads share this buffer with keyed contact observations.
+            InvalidateAcceptedSnapshot();
             reason = string.Empty;
             _bakedPoseStamp = -1;
 

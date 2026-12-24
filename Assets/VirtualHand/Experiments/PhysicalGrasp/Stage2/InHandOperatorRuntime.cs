@@ -87,6 +87,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public string LastRefusal { get; private set; } = string.Empty;
         public bool TrainingActive => _held!=null;
         public bool OperatorRunning { get; private set; }
+        readonly SkinVolumeGuard ownerGuard=new SkinVolumeGuard(), otherGuard=new SkinVolumeGuard();
 
         /// <summary>True once the operator has driven at least one
         /// documented key. The success gates stay dormant until then -
@@ -106,6 +107,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             return rotate?(m&(m-1))!=0:m!=0;
         }
         ulong generation;
+        bool needsBaseline;
         float since;
         TrainingProgress progress;
         public bool FirstBandSeen=>progress.First;
@@ -218,20 +220,22 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public bool StartAction(TrainingAction action)
         {
             Initialize();
-            if(!Enum.IsDefined(typeof(TrainingAction),action)) return false;
+            if(physicalLab.AssessmentOpen || physicalLab.PresetPlaying || !Enum.IsDefined(typeof(TrainingAction),action)) return false;
             if(physicalLab.ManualMode) physicalLab.UsePresetMode();
             Action=action;
             _held=action==TrainingAction.DiceFlip?die:pen;
             if(!_held || !_held.body || !_held.TryGetComponent<GraspGeometryTarget>(out var geo) ||
                 !geo.TryValidate(out _) || !physicalLab.DeskTable) return false;
-            activeGeometry=geo;
             Bounds b=physicalLab.DeskTable.bounds;
             _held.gameObject.SetActive(true);
             _held.transform.SetPositionAndRotation(new Vector3(b.center.x+.085f,b.max.y+geo.DimensionsM.y*.5f,b.min.z+(action==TrainingAction.DiceFlip ? .285f : .31f)),Quaternion.identity);
             _held.body.position=_held.transform.position;
             _held.body.rotation=Quaternion.identity;
             if(!physicalLab.StartManualMode(new[]{_held})) { _held.gameObject.SetActive(false); return false; }
-            reference=default;
+            activeGeometry=geo;
+            originalFingerStop=geo.FingerStopOffsetM;
+            geo.FingerStopOffsetM=Mathf.Max(originalFingerStop,HandRigDriver.DesktopGraspPenetrationToleranceM+PadGap);
+            ResetMotionReference();
             lastSet=0;
             pendingGeneration=0;
             TargetUpdates=0;
@@ -242,13 +246,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Phase=OperatorPhase.Ready;
             OperatorRunning=true;
             OperatorActed=false;
-            padMask=0; padPending=false;
             progress=default;
             PipShownOnTop=0;
             AccumulatedFlipDeg=0;
             ActiveMask=0;
             PalmTurn=RelativeSlide=0;
             generation=0;
+            needsBaseline=false;
             side=SeatedHandSide.Right;
             LastRefusal="waiting_for_opposing_contact";
             return true;
@@ -258,10 +262,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             if(physicalLab.ActiveTraining==this) physicalLab.ActiveTraining=null;
             physicalLab.ManualStopping-=Clear;
+            if(activeGeometry)activeGeometry.FingerStopOffsetM=originalFingerStop;
+            activeGeometry=null;
             physicalLab.ManualAnchorsReady-=Drive;
             physicalLab.ManualStepCompleted-=Step;
             if(_held) _held.gameObject.SetActive(false);
             _held=null;
+            ResetMotionReference();
+            pendingGeneration=generation=0;
             OperatorRunning=OperatorActed=false;
             Phase=OperatorPhase.Idle;
         }
@@ -269,7 +277,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public void StopAction() { if(_held && physicalLab) physicalLab.UsePresetMode(); }
         void Update()
         {
-            if(!OperatorRunning) return;
+            if(!OperatorRunning || KeyboardHandPoseProvider.TaskMenuOpen) return;
             bool fine=Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
             foreach(var binding in fingerBindings)
             {
@@ -283,7 +291,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 for(int digit=0;digit<5;digit++)
                 {
                     float direction=(Input.GetKey((KeyCode)((int)KeyCode.Alpha1+digit))?1:0)-
-                        (Input.GetKey((KeyCode)((int)KeyCode.Alpha6+digit))?1:0);
+                        (Input.GetKey(digit==4?KeyCode.Alpha0:(KeyCode)((int)KeyCode.Alpha6+digit))?1:0);
                     if(direction==0) continue;
                     float delta=direction*Mathf.Min(.04f,Time.deltaTime*(fine?.12f:.65f));
                     if(Input.GetKey(KeyCode.LeftControl)) AdjustChannel(digit*4+3,delta);
@@ -344,16 +352,20 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         readonly float[] padPlan=new float[20];
         GraspGeometryTarget activeGeometry;
+        float originalFingerStop;
+        float PadGap=>Action==TrainingAction.DiceFlip?.00055f:.00025f;
         // The operator chooses the axis direction. This only sends hand inputs.
         // Object motion remains a consequence of the live grip and measured tips.
         public bool NudgePads(float direction,bool recruit=false)
         {
-            if(Phase!=OperatorPhase.Holding || !OperatorRunning || !_held ||
+            if(Phase!=OperatorPhase.Holding || !OperatorRunning || !_held || needsBaseline || KeyboardHandPoseProvider.TaskMenuOpen ||
                !(Mathf.Abs(direction)>0 && Mathf.Abs(direction)<=1) ||
                (side==SeatedHandSide.Right && physicalLab.EegOwnsRightFingers)) return false;
             var sampler=physicalLab.ManualSampler(side);
             var hand=side==SeatedHandSide.Left?FingerContactHand.Left:FingerContactHand.Right;
-            if(!contactDriver.TryGetManualGraspProximity(hand,_held.objectId,out var obs) ||
+            if(!executor.TryGetBinding(_held.objectId,out var binding) || !binding.Valid || binding.Separated ||
+                binding.BindingGeneration!=generation || binding.OwnerHand!=hand ||
+                !contactDriver.TryGetManualGraspProximity(hand,_held.objectId,out var obs) ||
                 !StableSupport(obs.SupportMask,false) || obs.RejectionReason.Length!=0) return false;
             var body=_held.body;
             bool planned=false;
@@ -376,7 +388,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     pad=closest[j];
                 var n=pad.Surface.SurfaceNormalWorld;
                 var surface=pad.HandSurfaceWorldM;
-                var correction=-n*Mathf.Clamp(pad.Surface.SignedDistanceM-(Action==TrainingAction.DiceFlip?.00055f:.00025f),-.0006f,recruit?.0012f:.0006f);
+                var correction=-n*Mathf.Clamp(pad.Surface.SignedDistanceM-PadGap,-.0006f,recruit?.0012f:.0006f);
                 Vector3 delta;
                 if(recruit && roll)
                 {
@@ -453,16 +465,24 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         // Use the same physical joint and rate-limited palm-relative command path as
         // the manipulation lab. Contacts authorize the participating digits. Track
         // their fixed bone endpoints so switching nearest skin vertex cannot drive it.
+        void ResetMotionReference()
+        {
+            reference=default;
+            padPending=unloading=false;
+            padMask=0;
+        }
+
         void Drive(PhysicalGraspLabDriver lab)
         {
-            if(!OperatorRunning || !_held || generation==0) return;
+            if(!OperatorRunning || !_held || generation==0 || needsBaseline) return;
+            if(KeyboardHandPoseProvider.TaskMenuOpen){ResetMotionReference();return;}
             int id=_held.objectId;
-            if(!executor.TryGetBinding(id,out var binding) || !binding.Valid ||
+            if(!executor.TryGetBinding(id,out var binding) || !binding.Valid || binding.Separated ||
                generation!=binding.BindingGeneration ||
                !contactDriver.TryGetLatestAuthorizedPalm(binding.OwnerHand,out var identity,out var palm,out var time) ||
                !contactDriver.TryGetManualGraspProximity(binding.OwnerHand,id,out var obs) ||
                obs.SupportMask==0 || obs.RejectionReason.Length!=0)
-            { reference=default; return; }
+            { ResetMotionReference(); return; }
             if(Input.GetKey(KeyCode.N)) NudgePads(-1,true);
             else if(Input.GetKey(KeyCode.M)) NudgePads(1,true);
             else if(Input.GetKey(KeyCode.LeftBracket)!=Input.GetKey(KeyCode.RightBracket))
@@ -474,14 +494,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 if((obs.SupportMask&(1<<digit))==0) continue;
                 var finger=(FingerContactFinger)digit;
                 if(!obs.Sample(digit).Valid || !sampler.TryGetTipTransform(finger,out var tip,out _))
-                { reference=default; return; }
+                { ResetMotionReference(); return; }
                 points.Add(new InHandFingerPoint(finger,tip.position));
             }
             bool rotate=Action==TrainingAction.DiceFlip;
             // The die needs three non-collinear contacts for a rotation. A pinch
             // may keep the joint but never supply an invented twist.
             if(!InHandManipulationMath.TryBuildConstellation(palm,points,rotate,out var now,out var why))
-            { reference=default; LastRefusal=why; return; }
+            { ResetMotionReference(); LastRefusal=why; return; }
             bool advancing=padPending;
             padPending=false;
             float travel=0;
@@ -514,7 +534,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 {
                     if(!executor.TryRebaseAuthorizedPalmRelativeTarget(id,identity,palm,time,out var refusal) ||
                         !executor.TryGetBinding(id,out binding))
-                    { LastRefusal=refusal.ToString(); reference=default; return; }
+                    { LastRefusal=refusal.ToString(); ResetMotionReference(); return; }
                     pendingGeneration=binding.BindingGeneration;
                 }
                 lastSet=obs.SupportMask;
@@ -540,7 +560,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     {
                         if((obs.SupportMask&(1<<j))==0) continue;
                         var patch=obs.Sample(j).Surface;
-                        yieldM+=patch.SurfaceNormalWorld*Mathf.Clamp(patch.SignedDistanceM-.00055f,-.001f,.001f);
+                        yieldM+=patch.SurfaceNormalWorld*Mathf.Clamp(patch.SignedDistanceM-PadGap,-.001f,.001f);
                     }
                     desired.position+=q*Vector3.ClampMagnitude(yieldM*.32f+residual,Mathf.Min(.0004f,Mathf.Abs(travel)*.026f));
                     desired.rotation=Quaternion.AngleAxis(travel*Mathf.Rad2Deg,q*Vector3.left)*desired.rotation;
@@ -554,11 +574,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // Check the requested change before submitting it. The Host still
             // owns contact, binding and release. Neither hand is repositioned.
             var worldGoal=new Pose(palm.position+palm.rotation*desired.position,palm.rotation*desired.rotation);
-            var opposite=lab.ManualSampler(side==SeatedHandSide.Left?SeatedHandSide.Right:SeatedHandSide.Left);
-            if(!opposite || !sampler.TryReadBakedSkin(out var ownerSkin,out _) ||
-               !opposite.TryReadBakedSkin(out var otherSkin,out _) ||
-               !ElenaSkinContactSampler.ClearsInHandMotion(activeGeometry,ownerSkin,worldGoal) ||
-               !ElenaSkinContactSampler.ClearsInHandMotion(activeGeometry,otherSkin,worldGoal))
+            if(!HandsClear(lab,worldGoal,true))
             {
                 LastRefusal="blocked_by_skin_or_missing_snapshot";
                 return;
@@ -568,6 +584,20 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             { LastRefusal=rejected.ToString(); return; }
             LastRefusal=clamped?"relative_step_limited":"";
             TargetUpdates++;
+        }
+
+        bool HandsClear(PhysicalGraspLabDriver lab,Pose pose,bool sweep)
+        {
+            var inverse=Matrix4x4.TRS(pose.position,pose.rotation,Vector3.one).inverse;
+            for(int i=0;i<2;i++){
+                var hand=lab.ManualSampler(i==0?SeatedHandSide.Left:SeatedHandSide.Right);
+                var guard=i==0?ownerGuard:otherGuard;
+                if(!hand || !contactDriver.TryGetLatestAuthorizedPalm((FingerContactHand)i,out var key,out _,out _) ||
+                    !hand.TryReadAcceptedSkin(key.Epoch,key.Revision,out var skin) ||
+                    !guard.Clear(hand,skin,inverse,activeGeometry.shape,activeGeometry.DimensionsM*.5f) ||
+                    (sweep && !ElenaSkinContactSampler.ClearsInHandMotion(activeGeometry,skin,pose)))return false;
+            }
+            return true;
         }
 
         void Step(PhysicalGraspLabDriver lab)
@@ -593,9 +623,31 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 generation=pendingGeneration;
                 pendingGeneration=0;
             }
-            if(generation!=b.BindingGeneration)
+            if(generation==0) since=Time.fixedTime;
+            if(Time.fixedTime-since>maxHoldSeconds){Finish(OperatorPhase.TimedOut,"timeout");return;}
+            ActiveMask=contact.SupportMask;
+            bool rotate=Action==TrainingAction.DiceFlip;
+            bool supported=!b.Separated && StableSupport(ActiveMask,rotate) && string.IsNullOrEmpty(contact.RejectionReason);
+            bool clear=HandsClear(lab,new Pose(body.position,body.rotation),false);
+            if(!clear || b.Separated || ((needsBaseline || generation!=b.BindingGeneration) && !supported)){
+                // Keep the physical binding and its timeout, discard only score and motion history.
+                generation=b.BindingGeneration;
+                Phase=OperatorPhase.Holding;
+                LastRefusal=!clear?"actual_skin_intersection_or_missing_snapshot":b.Separated?"separating":
+                    rotate?"waiting_for_three_finger_support":"waiting_for_opposing_contact";
+                needsBaseline=true;
+                progress=default;
+                ResetMotionReference();
+                pendingGeneration=0;
+                lastSet=TargetUpdates=0;
+                OperatorActed=false;
+                AccumulatedFlipDeg=PalmTurn=RelativeSlide=0;
+                return;
+            }
+            if(needsBaseline || generation!=b.BindingGeneration)
             {
-                reference=default;
+                needsBaseline=false;
+                ResetMotionReference();
                 lastSet=0;
                 pendingGeneration=0;
                 generation=b.BindingGeneration;
@@ -607,18 +659,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 progress=default;
                 OperatorActed=false;
                 TargetUpdates=0;
-                since=Time.fixedTime;
             }
-            if(Time.fixedTime-since>maxHoldSeconds){Finish(OperatorPhase.TimedOut,"timeout");return;}
-            ActiveMask=contact.SupportMask;
             bool ok;
             PalmTurn=Quaternion.Angle(initialPalm,palm.rotation);
             var local=Quaternion.Inverse(palm.rotation)*(body.position-palm.position);
             RelativeSlide=Vector3.Dot(initialLocal-local,initial*Vector3.up);
-            bool rotate=Action==TrainingAction.DiceFlip;
-            bool supported=StableSupport(ActiveMask,rotate) && string.IsNullOrEmpty(contact.RejectionReason);
             bool eligible=OperatorActed && TargetUpdates>0 && supported && feedback.State==ManualGraspState.Lifted;
-            if(!supported && !rotate) progress=default;
+            if(!supported && !rotate){progress=default;return;}
             if(Action==TrainingAction.DiceFlip)
             {
                 AccumulatedFlipDeg=RelativeAngle(initial,palm.rotation,body.rotation);
@@ -641,7 +688,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         }
         void OnGUI()
         {
-            if(!physicalLab || !physicalLab.isActiveAndEnabled || !physicalLab.showOnGui || physicalLab.externalExperimentControl) return;
+            if(!physicalLab || physicalLab.AssessmentOpen || physicalLab.PresetPlaying || !physicalLab.isActiveAndEnabled || !physicalLab.showOnGui || physicalLab.externalExperimentControl) return;
             GUILayout.BeginArea(new Rect(Screen.width-390,Screen.height-205,380,200),GUI.skin.box);
             GUILayout.BeginHorizontal();
             if(GUILayout.Button("Die")) StartAction(TrainingAction.DiceFlip);

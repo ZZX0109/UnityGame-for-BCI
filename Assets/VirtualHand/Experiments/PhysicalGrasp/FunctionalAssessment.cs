@@ -40,11 +40,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         static double Now=>Time.realtimeSinceStartupAsDouble;
         static SeatedHandSide Side(int h)=>h==0?SeatedHandSide.Left:SeatedHandSide.Right;
         bool Running=>Trial!=null&&!Trial.Done;
+        internal bool TimedTrial => Running;
+        internal void ShowJournal() => Open=true;
         public bool StartAttempt(FunctionTask kind,TestLane mode,int side,int index=0,int repeat=0,float reach=.15f)
         {
             lab=GetComponent<PhysicalGraspLabDriver>();
             menu=GetComponent<BilateralTaskMenu>();
-            if((TryGetComponent<PhysicalGraspGaze>(out var monitor)&&monitor.Recording)||!menu||!menu.deskTable||!lab||lab.HoiPlayback||lab.EegOwnsRightFingers||Running||
+            if((TryGetComponent<AdlPresetPlayer>(out var playback)&&playback.Running)||
+                (TryGetComponent<PhysicalGraspGaze>(out var monitor)&&monitor.Recording)||!menu||!menu.deskTable||!lab||lab.HoiPlayback||lab.EegOwnsRightFingers||Running||
                 !Enum.IsDefined(typeof(FunctionTask),kind)||index<0||index>=AssessmentTrial.Slots(kind)||
                 side<0||side>1||!(reach>=.08f&&reach<=.25f)) return false;
             if(kind==FunctionTask.Pour) side=0;
@@ -112,6 +115,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     lab.ManualArms.RelativeGripSide=Side(side);
                     Trial.Event(Now,"ManualFlexionProfile","relative3;cap=0.1;reset=open",601,"Simulation");
                 }
+                else if(mode==TestLane.Unassisted)
+                    Trial.Event(Now,"ManualFlexionProfile","linear;gain=1",601,"Simulation");
             }
             if(kind!=FunctionTask.Touch)
                 foreach(var p in props) lab.SetGripHint(p.Id,kind==FunctionTask.Blocks?ManualGraspDesk.Block36Hint:407);
@@ -271,6 +276,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         }
         public void StopAttempt()
         {
+            if(Running) Trial.End(Now,"Stopped",false);
             if(ownDesk && lab && lab.ManualMode) lab.UsePresetMode();
         }
         void OnDisable()
@@ -295,7 +301,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             int mode=GUILayout.Toolbar(lane,Lanes);
             if(next!=task||hand!=side||mode!=lane){StopAttempt();notice="";slot=retry=0;task=next;hand=side;lane=mode;Trial=null;}
             if ((FunctionTask)task==FunctionTask.Cylinder && (TestLane)lane==TestLane.Unassisted)
-                LinearManualInput=GUILayout.Toggle(LinearManualInput,"原始线性屈指（对照）");
+                LinearManualInput=GUILayout.Toggle(LinearManualInput,"原始线性 ×1（不选：相对屈指 ×3，上限 +0.10）");
             previewMouse=GUILayout.Toggle(previewMouse,"鼠标模拟视线 · 不记录为眼动");
             if(task==0)
             {
@@ -318,8 +324,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 GUILayout.Label(!Trial.Cued?"准备 · 保持起始姿势":Trial.Lost?"失追 · 此次不计有效":
                     $"{Math.Max(0,Trial.Limit-(Now-Trial.CueTime)):F1} s   "+(Trial.Touched?"返回起点":"使用左侧面板移腕"));
                 if(kind==FunctionTask.Pour) GUILayout.Label(menu.Status);
-                if(kind==FunctionTask.Cylinder && Trial.Lane==TestLane.Unassisted && !LinearManualInput)
-                    GUILayout.Label("手动屈指 · 首次定姿，追加弯曲 3 倍响应（最多额外 0.10），伸直复位");
+                if(kind==FunctionTask.Cylinder && Trial.Lane==TestLane.Unassisted)
+                    GUILayout.Label(LinearManualInput?"原始线性屈指 ×1 · 对照":"手动屈指 · 首次定姿，追加弯曲 3 倍响应（最多额外 0.10），伸直复位");
                 if(kind==FunctionTask.Cylinder && Trial.Cued && Trial.Lane==TestLane.Practice && !cylinderOwned){
                     if(props.Count==1 && lab.contactDriver.TryGetManualGraspProximity((FingerContactHand)hand,props[0].Id,out var pads)){
                         string Gap(int d){

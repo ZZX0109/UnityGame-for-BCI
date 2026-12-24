@@ -125,8 +125,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         void LateUpdate()
         {
-            if (Input.GetKeyDown(KeyCode.F8)) { if (Recording) Stop(); else Begin(); }
-            if (Input.GetKeyDown(KeyCode.F9))
+            if(TryGetComponent<AdlPresetPlayer>(out var preset) && preset.Running) return;
+            bool keys=!KeyboardHandPoseProvider.TaskMenuOpen && !lab.TrialRunning;
+            if (keys && Input.GetKeyDown(KeyCode.F8)) { if (Recording) Stop(); else Begin(); }
+            if (keys && Input.GetKeyDown(KeyCode.F9))
             {
                 Stop(); sensor.source=(GazeSource)(((int)sensor.source+1)%3);
             }
@@ -146,7 +148,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             frame=next;
             processing.Process(frame);
-            if(Input.GetKeyDown(KeyCode.F6)) StartLiftTrial();
+            if(keys && Input.GetKeyDown(KeyCode.F6)) StartLiftTrial();
             // Resolve hand events before applying this frame's new fixation.
             if(!frame.Valid || processing.detector.Gap)
             {

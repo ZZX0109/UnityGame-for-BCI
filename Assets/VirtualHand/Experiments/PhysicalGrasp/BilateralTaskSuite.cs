@@ -85,8 +85,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         int _nextId=600;
         bool _lidUnlocked, _capApproach, _transported, _sliceReady;
         int _stable;
-#if UNITY_EDITOR
         internal int StableSteps=>_stable;
+#if UNITY_EDITOR
         internal float? MeasuredToolGap {get;private set;}
 #endif
         float _lastDepth, _previousSliceHeight;
@@ -101,10 +101,38 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             BilateralTaskId.PourMilk;
 
         // ---- task 1: pour milk ----
+        internal bool BottleDesk { get; set; }
+        internal bool DirectCutDesk { get; set; }
+        KitchenCut kitchen;
+        internal void ProtectBlade(PhysicalGraspLabDriver lab)=>kitchen?.Protect(lab);
+        internal bool CapLatched=>capDetent && capDetent.connectedBody==Pen.Body;
+        internal BilateralTaskId? HomeProps;
+        WaterBottleView props;
+        internal bool SideGripDesk { get; set; }
         public BilateralProp Cup;
         public BilateralProp Jug;
         public float MilkInCupL;
         public float MilkSpilledL;
+        public float RemainingMilkL=>Mathf.Max(0,JugCapacityL-MilkInCupL-MilkSpilledL);
+        public float FlowLPerSecond { get; private set; }
+        // The tall desktop vessels have a measured bore. The 500 mL line is
+        // the cup's working limit, not its rim. Density in kg/L.
+        const float MilkDensity=1.03f;
+        static void SetLoad(BilateralProp prop,float kg)
+        {
+            if(prop.Profile.massKg==kg)return;
+            prop.Profile.massKg=prop.Body.mass=kg;
+            prop.Profile.linearDamper=2*Mathf.Sqrt(kg*prop.Profile.linearSpring);
+            float inertia=kg*(1.5f*prop.Size.x*prop.Size.x+prop.Size.y*prop.Size.y)/12;
+            prop.Profile.angularDamper=2*Mathf.Sqrt(inertia*prop.Profile.angularSpring);
+        }
+        void UpdateLiquid()
+        {
+            if(!SideGripDesk)return;
+            SetLoad(Jug,.22f+RemainingMilkL*MilkDensity);
+            SetLoad(Cup,.16f+MilkInCupL*MilkDensity);
+            props?.Levels(MilkInCupL,RemainingMilkL);
+        }
         // The renderer consumes the same emission and mouth intersection
         // as the volume integrator. A miss has no cup endpoint.
         public Ray? MilkStream { get; private set; }
@@ -166,12 +194,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public BilateralProp Jar,JarGrip;
         FixedJoint jarLink;
         HingeJoint _lidThread;
+        GameObject collar;
+        WaterBottleView bottle;
         public BilateralProp Lid;
         public float LidTurnProgress; // cumulative signed turns
         public bool LidLiftedOff;
 
 
         // ---- task 4: cap the pen ----
+        FixedJoint capDetent;
         public BilateralProp Pen;
         public BilateralProp Cap;
         public float CapInsertDepthM;
@@ -240,34 +271,59 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         /// <summary>Builds the five tasks' props on the desk.</summary>
         public void BuildAll()
         {
+            // The tall tumblers are specific to the desktop side-grasp task.
+            // Free cup, practice, assessment and the other desks keep their authored geometry.
             Cup = MakeProp("Bilateral Cup", PrimitiveType.Cylinder,
-                new Vector3(0.075f, 0.05f, 0.075f),
-                DeskPoint(-0.14f, 0.05f, 0.24f),
-                new Color(0.85f, 0.93f, 1f, 0.55f));
+                SideGripDesk ? new Vector3(.09f,.094f,.09f) : new Vector3(.075f,.05f,.075f),
+                SideGripDesk ? DeskPoint(-.11f,.094f,.26f) : DeskPoint(-.14f,.05f,.24f),
+                new Color(.85f,.93f,1f,.55f));
             Jug = MakeProp("Bilateral MilkJug", PrimitiveType.Cylinder,
-                new Vector3(0.09f, 0.0375f, 0.09f),
-                DeskPoint(0.16f, 0.0375f, 0.26f),
-                new Color(0.95f, 0.95f, 0.98f));
+                SideGripDesk ? new Vector3(.09f,.094f,.09f) : new Vector3(.09f,.0375f,.09f),
+                SideGripDesk ? DeskPoint(.11f,.094f,.26f) : DeskPoint(.16f,.0375f,.26f),
+                new Color(.95f,.95f,.98f));
+            if(SideGripDesk){
+                foreach(var vessel in new[]{Jug,Cup}){
+                    // Finite soft drives sized for a full jug under gravity.
+                    vessel.Profile.linearSpring=100000f;
+                    vessel.Profile.angularSpring=110f;
+                    vessel.Profile.maxForceN=60f;
+                    vessel.Profile.maxTorqueNm=2f;
+                }
+            }
             Potato = MakeProp("Bilateral Potato", PrimitiveType.Sphere,
-                Vector3.one * 0.065f,
-                DeskPoint(0.021f, 0.0405f, 0.28f),
+                Vector3.one*(DirectCutDesk?.088f:.065f),
+                DirectCutDesk?DeskPoint(-.07f,.056f,.262f):DeskPoint(0.021f, 0.0405f, 0.28f),
                 new Color(0.76f, 0.55f, 0.25f));
             Board = MakeProp("Bilateral Board", PrimitiveType.Cube,
-                new Vector3(0.22f, 0.008f, 0.14f),
-                DeskPoint(0.021f, 0.004f, 0.28f),
+                DirectCutDesk?new Vector3(.54f,.012f,.40f):new Vector3(0.22f, 0.008f, 0.14f),
+                DirectCutDesk?DeskPoint(0,.006f,.26f):DeskPoint(0.021f, 0.004f, 0.28f),
                 new Color(0.88f, 0.83f, 0.72f));
 
-            Knife = MakeProp("Bilateral Knife", PrimitiveType.Cube,
-                new Vector3(0.16f, 0.03f, 0.012f),
-                DeskPoint(0.118f, 0.015f, 0.18f),
+            Knife = MakeProp("Bilateral Knife", DirectCutDesk?PrimitiveType.Cylinder:PrimitiveType.Cube,
+                DirectCutDesk?new Vector3(.05f,.061f,.05f):new Vector3(0.16f, 0.03f, 0.012f),
+                DirectCutDesk?DeskPoint(.165f,.072f,.195f):DeskPoint(0.118f, 0.015f, 0.18f),
                 new Color(0.82f, 0.84f, 0.88f));
+            if(DirectCutDesk)
+            {
+                Knife.InitialRotation=Quaternion.Euler(0,55,0)*Quaternion.Euler(0,0,80);
+                Knife.Profile.angularSpring=8f;
+                Knife.Profile.angularDamper=.07f;
+                Knife.Profile.maxTorqueNm=.28f;
+                Knife.Root.GetComponent<GraspGeometryTarget>().FingerStopOffsetM=.0005f;
+                Potato.Profile.angularSpring=3f;
+                Potato.Profile.angularDamper=.06f;
+                Potato.Profile.maxTorqueNm=.15f;
+                Potato.Body.angularDrag=.5f;
+                Board.Body.constraints=RigidbodyConstraints.FreezeAll;
+                kitchen=new KitchenCut(Potato,Knife,Board);
+            }
             Jar = MakeProp("Bilateral Jar", PrimitiveType.Cylinder,
-                new Vector3(0.088f, 0.055f, 0.088f),
-                DeskPoint(-0.030f, 0.055f, 0.26f),
+                BottleDesk?new Vector3(.09f,.075f,.09f):new Vector3(0.088f, 0.055f, 0.088f),
+                BottleDesk?DeskPoint(-.03f,.075f,.285f):DeskPoint(-0.030f, 0.055f, 0.26f),
                 new Color(0.55f, 0.75f, 0.6f));
             Lid = MakeProp("Bilateral JarLid", PrimitiveType.Cylinder,
                 new Vector3(0.05f, 0.007f, 0.05f),
-                DeskPoint(-0.030f, 0.117f, 0.26f),
+                BottleDesk?DeskPoint(-.03f,.175f,.285f):DeskPoint(-0.030f, 0.117f, 0.26f),
                 new Color(0.85f, 0.6f, 0.2f));
             Pen = MakeProp("Bilateral Pen", PrimitiveType.Cylinder,
                 new Vector3(0.012f, 0.07f, 0.012f),
@@ -277,26 +333,41 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 new Vector3(0.016f, 0.025f, 0.016f),
                 DeskPoint(-0.115f, 0.025f, 0.295f),
                 new Color(0.15f, 0.15f, 0.55f));
+            if(HomeProps==BilateralTaskId.CapPen){
+                Pen.Initial=DeskPoint(.092f,.006f,.274f);
+                Cap.Initial=DeskPoint(-.092f,.008f,.274f);
+                Pen.InitialRotation=Cap.InitialRotation=Quaternion.AngleAxis(-90,Vector3.forward);
+            }
             Tray = MakeProp("Bilateral Tray", PrimitiveType.Cube,
-                new Vector3(0.26f, 0.012f, 0.18f),
-                DeskPoint(0f, 0.006f, 0.12f),
+                ServingTray?BoardSize:new Vector3(0.26f, 0.012f, 0.18f),
+                ServingTray?DeskPoint(0,.040f,.142f):DeskPoint(0f, 0.006f, 0.12f),
                 new Color(0.65f, 0.5f, 0.35f));
             CupOnTray = MakeProp("Bilateral TrayCup", PrimitiveType.Cylinder,
                 new Vector3(0.06f, 0.045f, 0.06f),
-                DeskPoint(0f, 0.057f, 0.12f),
+                ServingTray?DeskPoint(0,.089f,.142f):DeskPoint(0f, 0.057f, 0.12f),
                 new Color(0.9f, 0.9f, 0.95f));
             // A second, rigidly connected grip keeps the stabilising palm out of the lid's swept volume.
             // Construct last so all existing IDs and old recordings keep their meaning.
             JarGrip=MakeProp("Bilateral JarGrip",PrimitiveType.Cylinder,
                 new Vector3(.088f,.055f,.088f),DeskPoint(-.174f,.055f,.26f),new Color(.32f,.56f,.42f));
+            if(BottleDesk)
+            {
+                bottle=new WaterBottleView(Jar,Lid);
+                Jar.Root.GetComponent<GraspGeometryTarget>().FingerStopOffsetM=.0005f;
+                Jar.Body.angularDrag=.35f;
+            }
+            else
+            {
             jarLink=Jar.Root.AddComponent<FixedJoint>();
             jarLink.connectedBody=JarGrip.Body;
             jarLink.enableCollision=true;
+            }
             // Removable work holder. Its contact authorises the left grip only
             // while the physical link to the actual workpiece remains intact.
             Holder=MakeProp("Bilateral Holder",PrimitiveType.Cylinder,
                 new Vector3(.088f,.055f,.088f),DeskPoint(-.174f,.055f,.26f),new Color(.25f,.53f,.66f));
             Holder.Root.SetActive(false);
+            if(HomeProps.HasValue)props=new WaterBottleView(this,HomeProps.Value);
             TrayTargetCenter = DeskPoint(0f, 0f, 0.30f);
         }
 
@@ -359,11 +430,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             else Part(shape,scale,Vector3.zero,Quaternion.identity);
             if(name=="Bilateral Pen")
             {
-                // Sweep CCD needs a primitive on the moving body. The convex
-                // shaft keeps its flat end. This inscribed sphere touches the
-                // same plane, without enlarging the barrel or the contact area.
+                // Sweep CCD needs a primitive at the leading point of the nib.
                 var tip=root.AddComponent<SphereCollider>();
-                tip.radius=target.cylinderRadiusM*.9f;
+                tip.radius=HomeProps==BilateralTaskId.CapPen?.00045f:target.cylinderRadiusM*.9f;
                 tip.center=Vector3.down*(size.y*.5f-tip.radius);
                 tip.contactOffset=.0005f;
                 colliders.Add(tip);
@@ -374,11 +443,21 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 Part(PrimitiveType.Cube,new Vector3(.057f,.016f,.026f),new Vector3(.0705f,-.037f,0),Quaternion.identity);
             if(name=="Bilateral Tray")
             {
-                target.gripSpacingM=.23f;
-                target.gripSizeM=new Vector3(.030f,.030f,.012f);
-                foreach(int sign in new[]{-1,1})
-                    Part(PrimitiveType.Cube,target.gripSizeM,
-                        new Vector3(sign*target.gripSpacingM*.5f,(size.y+target.gripSizeM.y)*.5f,0),Quaternion.identity);
+                if(ServingTray){
+                    TraySpanM=.406f;
+                    target.gripSpacingM=.415f;
+                    target.gripSizeM=LipSize;
+                    foreach(int sign in new[]{-1,1}){
+                        Part(PrimitiveType.Cube,RailSize,RailAt(sign),Quaternion.identity);
+                        Part(PrimitiveType.Cube,LipSize,LipAt(sign),Quaternion.identity);
+                    }
+                }else{
+                    target.gripSpacingM=.23f;
+                    target.gripSizeM=new Vector3(.030f,.030f,.012f);
+                    foreach(int sign in new[]{-1,1})
+                        Part(PrimitiveType.Cube,target.gripSizeM,
+                            new Vector3(sign*target.gripSpacingM*.5f,(size.y+target.gripSizeM.y)*.5f,0),Quaternion.identity);
+                }
             }
             target.sceneCollider=colliders[0];
             var profile=root.AddComponent<PhysicalGraspBody>();
@@ -396,6 +475,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // rotational drives so the tray does not pitch out of the second grip.
             if(target.gripSpacingM>0)
             {
+                if(ServingTray && name=="Bilateral Tray")
+                {
+                    // 70 g with the cup: keep loaded sag below 0.1 mm at rest.
+                    target.FingerStopOffsetM=HandRigDriver.DesktopGraspPenetrationToleranceM+.00035f;
+                    profile.linearSpring=8000f;
+                    profile.linearDamper=2f*Mathf.Sqrt(.070f*profile.linearSpring);
+                }
                 profile.angularSpring=7f;
                 profile.angularDamper=.08f;
                 profile.maxTorqueNm=.35f;
@@ -431,7 +517,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         /// EditMode teardown requires DestroyImmediate.</summary>
         public void DestroyAll()
         {
-            if (Practice && Holder.Root)
+
+            bottle?.Dispose();
+            props?.Dispose();
+            kitchen?.Dispose();
+            if(collar)UnityEngine.Object.Destroy(collar);
+            if(BottleDesk && JarGrip.Root)UnityEngine.Object.Destroy(JarGrip.Root);
+            if ((Practice || DirectCutDesk) && Holder.Root)
             {
                 if(Application.isPlaying) UnityEngine.Object.Destroy(Holder.Root);
                 else UnityEngine.Object.DestroyImmediate(Holder.Root);
@@ -455,8 +547,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             SetActive(BilateralTaskId.PourMilk, Cup, Jug);
             SetActive(BilateralTaskId.CutPotato, Potato, Knife, Board);
             Holder.ClearOwnership();
-            Holder.Root.SetActive(id==BilateralTaskId.CutPotato && !Practice);
+            Holder.Root.SetActive(id==BilateralTaskId.CutPotato && !Practice && !DirectCutDesk);
             SetActive(BilateralTaskId.UnscrewLid, Jar, Lid, JarGrip);
+            if(BottleDesk) JarGrip.Root.SetActive(false);
             SetActive(BilateralTaskId.CapPen, Pen, Cap);
             SetActive(BilateralTaskId.CarryTray, Tray, CupOnTray);
             ResetTask();
@@ -479,21 +572,35 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             StreamToCupM=null;
             ValidPourSeconds=0;
             CarryBlocked=_gapBlocked=StreamBlocked=PourInterrupted=_toolClear=_liveContacts=false;
+            if(capDetent){
+                capDetent.connectedBody=null;
+                UnityEngine.Object.Destroy(capDetent);
+                capDetent=null;
+            }
             _hasLid=_lidUnlocked=_capApproach=_transported=_sliceReady=_knifeWasOverPotato=false;
             _lastDepth=_previousSliceHeight=0;
             TrayCarriedByBothHands=TrayDelivered=TrayDropped=TrayTiltedSpill=false;
             CapTipDepthM=0;
             CapRetained=InsertionBlocked=LidLiftedOff=CapSeated=PourPausedMidway=PourSuccess=false;
             LidTurnProgress=CapInsertDepthM=MilkInCupL=MilkSpilledL=0;
+            FlowLPerSecond=0;
             SliceThicknessesM.Clear();
+            kitchen?.Reset();
             foreach (var prop in ActiveProps)
             {
                 prop.ClearOwnership();
+                if(HomeProps==BilateralTaskId.CapPen)prop.Body.constraints=RigidbodyConstraints.FreezeAll;
                 prop.Body.isKinematic=false;
                 prop.Body.velocity=prop.Body.angularVelocity=Vector3.zero;
                 prop.Root.transform.SetPositionAndRotation(prop.Initial,prop.InitialRotation);
                 prop.Body.position=prop.Initial;
                 prop.Body.rotation=prop.InitialRotation;
+            }
+            UpdateLiquid();
+            if(collar){
+                var neck=collar.GetComponent<Rigidbody>();
+                neck.position=Jar.Position;neck.rotation=Jar.Rotation;
+                neck.velocity=neck.angularVelocity=Vector3.zero;
             }
             // Match the tracked task: the seated cap can rotate on its own
             // axis but cannot skate across the jar between regrips. Neither
@@ -502,11 +609,23 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             {
                 // Keep the assembly joint on the jar, like the side grip.
                 // The executor rejects pre-existing joints on a grasp target.
-                _lidThread=Jar.Root.AddComponent<HingeJoint>();
+                // Mount both joints on the threaded collar so each grasp surface
+                // accepts only the joint made by its own physical grasp.
+                if(BottleDesk){
+                    if(!collar){
+                        collar=new GameObject("Bottle threaded collar");
+                        collar.transform.SetPositionAndRotation(Jar.Position,Jar.Rotation);
+                        var neck=collar.AddComponent<Rigidbody>();
+                        neck.mass=.012f;neck.solverIterations=20;
+                        neck.inertiaTensor=Vector3.one*.00002f;
+                        collar.AddComponent<FixedJoint>().connectedBody=Jar.Body;
+                    }
+                    _lidThread=collar.AddComponent<HingeJoint>();
+                }else _lidThread=Jar.Root.AddComponent<HingeJoint>();
                 _lidThread.connectedBody=Lid.Body;
                 _lidThread.axis=Vector3.up;
                 _lidThread.autoConfigureConnectedAnchor=false;
-                _lidThread.anchor=Vector3.up*(Jar.Size.y*.5f);
+                _lidThread.anchor=Vector3.up*(Jar.Size.y*.5f+(BottleDesk?.018f:0));
                 _lidThread.connectedAnchor=Vector3.down*(Lid.Size.y*.5f);
                 _lidThread.enableCollision=true;
                 _lidThread.enablePreprocessing=false;
@@ -531,10 +650,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 case BilateralTaskId.CutPotato:
                     yield return Potato; yield return Knife;
                     yield return Board;
-                    if(!Practice) yield return Holder;
+                    if(!Practice && !DirectCutDesk) yield return Holder;
                     break;
                 case BilateralTaskId.UnscrewLid:
-                    yield return Jar; yield return Lid; yield return JarGrip;
+                    yield return Jar; yield return Lid; if(!BottleDesk)yield return JarGrip;
                     break;
                 case BilateralTaskId.CapPen:
                     yield return Pen; yield return Cap;
@@ -550,7 +669,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             foreach(var prop in ActiveProps)
             {
                 prop.ClearOwnership();
-                if(lab.TryGetManualGraspFeedback(prop.Id,out var feedback) && feedback.Owner.HasValue)
+                if(lab.TryGetManualGraspFeedback(prop.Id,out var feedback) && feedback.Owner.HasValue &&
+                    feedback.State!=ManualGraspState.Separating)
                 {
                     if(lab.contactDriver.TryGetManualGraspProximity(feedback.Owner.Value,prop.Id,out var proximity)
                         && string.IsNullOrEmpty(proximity.RejectionReason))
@@ -559,6 +679,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     prop.Holder=feedback.Owner.Value==FingerContactHand.Left?SeatedHandSide.Left:SeatedHandSide.Right;
                 }
             }
+            if(HomeProps==BilateralTaskId.CapPen){
+                if(Pen.Held)Pen.Body.constraints=RigidbodyConstraints.None;
+                if(Cap.Held)Cap.Body.constraints=RigidbodyConstraints.None;
+            }
+            if(kitchen!=null && Knife.Held && Knife.Body.constraints!=RigidbodyConstraints.None)
+                Knife.Body.constraints=RigidbodyConstraints.None;
             CarryBlocked=ActiveTask==BilateralTaskId.PourMilk && lab.ManualArms.CarryLimited;
             if(ActiveTask==BilateralTaskId.PourMilk)
                 ObservePourGaps(
@@ -569,6 +695,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if(ActiveTask==BilateralTaskId.CutPotato)
                 ObserveToolGap(lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,Knife.Id,out var tool)
                     ? tool.MinimumSkinDistanceM : float.NaN);
+            if(kitchen!=null && ActiveTask==BilateralTaskId.CutPotato && Knife.Held)
+            {
+                for(int side=0;side<2;side++){
+                    var sampler=lab.ManualSampler(side==0?SeatedHandSide.Left:SeatedHandSide.Right);
+                    _toolClear &= lab.contactDriver.TryGetLatestAuthorizedPalm((FingerContactHand)side,out var key,out _,out _) &&
+                        kitchen.Clear(sampler,key.Epoch,key.Revision,side);
+                }
+            }
             if(ActiveTask==BilateralTaskId.CapPen)
             {
                 // A valid pinch on the cap does not prove that the shaft can
@@ -589,8 +723,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         internal bool Support(PhysicalGraspLabDriver lab,SeatedHandSide side,out Vector3 point)
         {
             point=default;
-            if(!lab.contactDriver.TryGetManualGraspProximity(side==SeatedHandSide.Left?FingerContactHand.Left:FingerContactHand.Right,Tray.Id,out var obs)
-                || obs.SupportMask==0 || obs.RejectionReason.Length>0) return false;
+            if(!lab.contactDriver.ManualIntent[side==SeatedHandSide.Left?0:1] ||
+                !lab.contactDriver.TryGetManualGraspProximity(side==SeatedHandSide.Left?FingerContactHand.Left:FingerContactHand.Right,Tray.Id,out var obs)
+                || obs.SupportMask==0 || obs.RejectionReason.Length>0 || !(obs.MinimumSkinDistanceM>=-HandRigDriver.DesktopGraspPenetrationToleranceM)) return false;
             int count=0;
             for(int j=0;j<5;j++)
             {
@@ -674,7 +809,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             var normal=Up(Cup);
             float denominator=Vector3.Dot(down,normal);
             float tilt=Vector3.Angle(-down,Up(Jug));
-            bool flowing=Jug.Held && tilt>=PourTiltThresholdDeg;
+            float reserve=RemainingMilkL;
+            float rate=PourFlowRateLPerSecond;
+            if(SideGripDesk){
+                // Smooth ramp at the pour angle; reduce flow as the head falls.
+                float slope=Mathf.InverseLerp(PourTiltThresholdDeg,75f,tilt);
+                rate*=Mathf.Sqrt(slope*reserve/JugCapacityL);
+            }
+            bool flowing=Jug.Held && tilt>=PourTiltThresholdDeg && reserve>0 && rate>0 && down.sqrMagnitude>.99f;
+            FlowLPerSecond=0;
             MilkStream=null;
             StreamToCupM=null;
             // Gravity selects the lowest point on the rim, not the centre
@@ -685,23 +828,35 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             float travel=denominator<-.001f ? -Vector3.Dot(offset,normal)/denominator : -1;
             bool inside=travel>0 && (offset+travel*down).magnitude + StreamRadiusM/(-denominator) < Cup.Size.x*.5f-.003f;
             var ray=new Ray(outlet,down);
-            StreamBlocked=!CarryBlocked && !_gapBlocked && !PourSuccess && flowing && inside &&
+            StreamBlocked=!CarryBlocked && !_gapBlocked && (!PourSuccess || SideGripDesk) && flowing && inside &&
                 StreamClear!=null && !StreamClear(ray,travel);
             if(!Practice && !PourSuccess && (flowing || MilkInCupL>0) && !BothSupported)
                 PourInterrupted=true;
-            if(!PourSuccess && !PourBlocked && flowing)
+            if((!PourSuccess || SideGripDesk) && !PourBlocked && flowing)
             {
-                float amount=Mathf.Clamp(PourFlowRateLPerSecond*Delta(),0,JugCapacityL-MilkInCupL-MilkSpilledL);
+                float dt=Delta();
+                float amount=Mathf.Clamp(rate*dt,0,reserve);
                 float received=inside?Mathf.Min(amount,CupCapacityL-MilkInCupL):0;
                 if(amount>0)
                 {
                     MilkStream=ray;
+                    FlowLPerSecond=amount/dt;
                     if(inside) StreamToCupM=travel;
                 }
                 MilkInCupL+=received;
                 MilkSpilledL+=amount-received;
-                if(BothSupported && amount>0) ValidPourSeconds+=amount/PourFlowRateLPerSecond;
+                if(BothSupported && amount>0) ValidPourSeconds+=amount/rate;
                 PourSuccess=Practice && Mathf.Abs(MilkInCupL-CupCapacityL*TargetFillFraction)<=SuccessHalfWindowL;
+            }
+            if(SideGripDesk){
+                if(MilkInCupL>0 && denominator>-.9999f){
+                    float retained=WaterBottleView.VolumeBelowLip(-denominator,.042f,.185f);
+                    float loss=Mathf.Max(0,MilkInCupL-retained);
+                    MilkInCupL-=loss;MilkSpilledL+=loss;
+                }
+                UpdateLiquid();
+                if(tilt>PourReturnDeg || !PourQuality || Mathf.Abs(MilkInCupL-CupCapacityL*TargetFillFraction)>SuccessHalfWindowL)
+                    PourSuccess=false;
             }
             if(!Practice && !PourSuccess && !PourBlocked && BothSupported && tilt<=PourReturnDeg && PourQuality &&
                 Mathf.Abs(MilkInCupL-CupCapacityL*TargetFillFraction)<=SuccessHalfWindowL)
@@ -723,7 +878,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Quaternion inv=Quaternion.Inverse(Jar.Rotation);
             Quaternion rel=inv*Lid.Rotation;
             Vector3 delta=inv*(Lid.Position-Jar.Position);
-            float rise=delta.y-(Lid.Size.y+Jar.Size.y)*.5f;
+            float rise=delta.y-(Lid.Size.y+Jar.Size.y)*.5f-(BottleDesk?.018f:0);
             bool stabilised=Supported(Lid,SeatedHandSide.Right) &&
                 (Supported(Jar,SeatedHandSide.Left) ||
                  (jarLink && jarLink.connectedBody==JarGrip.Body && Supported(JarGrip,SeatedHandSide.Left)));
@@ -732,7 +887,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             bool seated=coaxial && Mathf.Abs(rise)<.004f;
             if(_lidUnlocked)
             {
-                if(coaxial && rise>=.04f) LidLiftedOff=true;
+                LidLiftedOff=coaxial && rise>=.04f;
             }
             else if(seated && _hasLid)
             {
@@ -740,6 +895,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 float change=Mathf.DeltaAngle(0,2*Mathf.Atan2(dq.y,dq.w)*Mathf.Rad2Deg);
                 if(Mathf.Abs(change)<120) LidTurnProgress=Mathf.Max(0,LidTurnProgress-change/360f);
                 _lidUnlocked=LidTurnProgress>=LidRequiredTurns-.00001f;
+                if(_lidUnlocked)LidTurnProgress=Mathf.Max(LidTurnProgress,LidRequiredTurns);
                 if(_lidUnlocked && _lidThread)
                 {
                     if(Application.isPlaying) UnityEngine.Object.Destroy(_lidThread);
@@ -750,7 +906,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _relativeLid=rel;
             _hasLid=seated;
             StatusLine=$"{LidTurnProgress:F2} / 3 圈  {rise*1000:F1} mm  "+
-                (LidLiftedOff?"完成":!stabilised?"左手握侧柄，右手握盖":!coaxial?"保持同轴":_lidUnlocked?"已解锁，请上提":"俯视逆时针转，可松手换握");
+                (LidLiftedOff?"完成":!stabilised?(BottleDesk?"左手扶瓶，右手握盖":"左手握侧柄，右手握盖"):!coaxial?"保持同轴":_lidUnlocked?"已解锁，请上提":"俯视逆时针转，可松手换握");
         }
 
         void TickCapPen()
@@ -770,11 +926,21 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if(CapInsertDepthM>=CapInsertRequiredM-.000001f) CapSeated=true;
             _lastDepth=depth;
             CapTipDepthM=depth;
-            CapRetained=CapSeated && fits && depth>=CapInsertRequiredM && depth<=Cap.Size.y-.001f;
+            CapRetained=CapSeated && fits && depth>=CapInsertRequiredM && depth<=Cap.Size.y-.001f &&
+                (HomeProps!=BilateralTaskId.CapPen || _capApproach || CapLatched);
+            // A seated snap cap grips the shaft. Preserve the actual insertion
+            // pose, only after independent contact, depth and alignment checks.
+            if(HomeProps==BilateralTaskId.CapPen && !capDetent && CapRetained &&
+                aligned && depth>=.037f){
+                capDetent=Cap.Root.AddComponent<FixedJoint>();
+                capDetent.connectedBody=Pen.Body;
+                capDetent.breakForce=8f;
+                capDetent.breakTorque=.15f;
+            }
             if(CapSeated)
             {
                 string hint=!CapRetained?"当前偏离或退出，重新对准":
-                    Pen.Held?(depth<Cap.Size.y-.004f?"已插入，继续下放至接近帽底":"先松笔，再松帽"):
+                    Pen.Held?(HomeProps==BilateralTaskId.CapPen && !CapLatched?"沿轴推进至 37 mm 锁合":"先松笔，再松帽"):
                     Cap.Held?"松开笔帽":"双手已松开，当前仍套合";
                 StatusLine=$"曾达标 · 当前深度 {depth*1000:F1} mm  {hint}";
                 return;
@@ -782,21 +948,37 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             StatusLine=$"{CapInsertDepthM*1000:F1} / 24 mm  "+(!Pair(Cap,Pen)?"请双手分别持笔与帽":InsertionBlocked?"手指挡住入口":!aligned?"方向或轴线偏离":!_capApproach?"退出至入口重新对准":"已对准，缓慢插入");
         }
 
+        // All desktop CarryTray inputs share the same board and edge profiles.
+        internal bool ServingTray => HomeProps==BilateralTaskId.CarryTray;
+        internal static readonly Vector3 BoardSize=new Vector3(.420f,.008f,.266f);
+        internal static readonly Vector3 RailSize=new Vector3(.420f,.052f,.007f);
+        internal static readonly Vector3 LipSize=new Vector3(.005f,.004f,.266f);
+        internal static Vector3 RailAt(int sign)=>new Vector3(0,-.014f,sign*.1365f);
+        internal static Vector3 LipAt(int sign)=>new Vector3(sign*.2075f,.006f,0);
+        internal float RailClearance(ElenaSkinContactSampler.SkinSweep sweep,Matrix4x4 delta)
+        {
+            var local=Tray.Root.transform.worldToLocalMatrix*delta;
+            return Mathf.Min(sweep.Box(Matrix4x4.Translate(-RailAt(-1))*local,RailSize*.5f),
+                sweep.Box(Matrix4x4.Translate(-RailAt(1))*local,RailSize*.5f));
+        }
         void TickCarryTray()
         {
             var q=Quaternion.Inverse(Tray.Rotation)*(CupOnTray.Position-Up(CupOnTray)*.045f-Tray.Position);
             bool supported=!CupOnTray.Held && Mathf.Abs(q.x)<=.1f && Mathf.Abs(q.z)<=.06f &&
-                Mathf.Abs(q.y-.006f)<.004f && Vector3.Dot(Up(CupOnTray),Up(Tray))>.98f;
+                Mathf.Abs(q.y-Tray.Size.y*.5f)<.004f && Vector3.Dot(Up(CupOnTray),Up(Tray))>.98f;
             if(Vector3.Angle(Up(Tray),-Physics.gravity)>TraySpillTiltDeg) TrayTiltedSpill=true;
-            if(_transported && (!supported || !TrayCarriedByBothHands)) TrayDropped=true;
-            float distance=Vector3.ProjectOnPlane(CupOnTray.Position-TrayTargetCenter,Up(Tray)).magnitude;
-            if(!TrayCarriedByBothHands || !supported) _transported=false;
+            float distance=Vector3.ProjectOnPlane(CupOnTray.Position-TrayTargetCenter,Vector3.up).magnitude;
+            bool placed=ServingTray && TrayDelivered && supported && distance<=TrayTargetRadiusM && Mathf.Abs(Tray.Position.y-Tray.Initial.y)<.003f &&
+                Tray.Body.velocity.sqrMagnitude<.0016f && !TrayTiltedSpill;
+            if(_transported && !placed && (!supported || !TrayCarriedByBothHands)) TrayDropped=true;
+            if((!TrayCarriedByBothHands || !supported)) _transported=false;
             else if(distance>TrayTargetRadiusM && Tray.Position.y>Tray.Initial.y+.008f) _transported=true;
             bool steady=Tray.Body.velocity.magnitude<.02f && CupOnTray.Body.velocity.magnitude<.02f &&
                 Tray.Body.angularVelocity.magnitude<.2f && CupOnTray.Body.angularVelocity.magnitude<.2f;
             if(_transported && steady && !TrayDropped && !TrayTiltedSpill && Tray.Position.y>Tray.Initial.y+.008f && distance<=TrayTargetRadiusM) _stable++;
             else _stable=0;
-            if(_stable>=10) TrayDelivered=true;
+            TrayDelivered=!TrayDropped && !TrayTiltedSpill && supported && distance<=TrayTargetRadiusM &&
+                (_stable>=10 || placed || (TrayDelivered && TrayCarriedByBothHands));
             StatusLine=$"{distance*1000:F0} mm  "+(TrayDelivered?"完成":TrayTiltedSpill?"倾斜超限，请重试":TrayDropped?"失去支撑，请重试":
                 !supported?"请扶稳杯子":!TrayCarriedByBothHands?"两手分别托住两端":!_transported?"从起点提起":"移动至目标区并停稳");
         }
@@ -804,6 +986,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         void TickCutPotato()
         {
             // Virtual scoring volume. No task object is teleported by the scorer.
+            if(kitchen!=null)
+            {
+                StatusLine=kitchen.Tick(BothSupported,SliceThicknessesM);
+                if(Knife.Held && !_toolClear)StatusLine="刀刃与手部间距不足或观测失效 · 停止切割并退刀";
+                return;
+            }
             Vector3 v=Quaternion.Inverse(Board.Rotation)*(Knife.Position-Potato.Position);
             if(!Practice || _liveContacts)
             {

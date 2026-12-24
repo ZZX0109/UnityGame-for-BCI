@@ -86,9 +86,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             public string kind="task",task,status;
             public int step,render,slices;
             public float receivedL,spillL,turns,depthM,capTipDepthM,validPourSeconds,spillLimitL;
+            public float remainingL,flowLPerSecond,jugKg,cupKg;
             public bool practice,bothSupported,pourInterrupted;
             public bool insertionBlocked,pourBlocked,streamBlocked,carryBlocked;
-            public bool paused,poured,unlockedAndLifted,inserted,capRetained,twoSupports,delivered;
+            public bool paused,poured,unlockedAndLifted,inserted,capRetained,capLatched,twoSupports,delivered;
         }
 
         void RecordTask(BilateralTaskSuite s)
@@ -99,8 +100,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 insertionBlocked=s.InsertionBlocked,pourBlocked=s.PourBlocked,streamBlocked=s.StreamBlocked,carryBlocked=s.CarryBlocked,practice=s.Practice,bothSupported=s.BothSupported,
                 validPourSeconds=s.ValidPourSeconds,spillLimitL=s.SpillLimitL,pourInterrupted=s.PourInterrupted,
                 receivedL=s.MilkInCupL,spillL=s.MilkSpilledL,paused=s.PourPausedMidway,poured=s.PourSuccess,
+                remainingL=s.RemainingMilkL,flowLPerSecond=s.FlowLPerSecond,jugKg=s.Jug.Body.mass,cupKg=s.Cup.Body.mass,
                 turns=s.LidTurnProgress,unlockedAndLifted=s.LidLiftedOff,depthM=s.CapInsertDepthM,inserted=s.CapSeated,
-                capTipDepthM=s.CapTipDepthM,capRetained=s.CapRetained,
+                capTipDepthM=s.CapTipDepthM,capRetained=s.CapRetained,capLatched=s.CapLatched,
                 twoSupports=s.TrayCarriedByBothHands,delivered=s.TrayDelivered,slices=s.SliceThicknessesM.Count
             }));
         }
@@ -134,12 +136,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             output=null;
             playback?.Dispose();
             playback=null;
+            HoldReplayInput=false;
             history.Clear();
             if(paused) Time.timeScale=previousSpeed;
             paused=one=false;
         }
 
         public bool Replaying => playback!=null;
+        internal bool HoldReplayInput { get; set; }
         internal bool Busy => Replaying || output!=null || paused;
         public string ReplayEndReason { get; private set; }
         Frame prior;
@@ -182,7 +186,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         }
         internal void Submit()
         {
-            if(playback==null || !lab.ManualContactReady) return;
+            if(playback==null || !lab.ManualContactReady || HoldReplayInput) return;
             while(!playback.EndOfStream)
             {
                 string line=playback.ReadLine();
@@ -321,7 +325,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         void Update()
         {
-            if(!lab.ManualContactReady) return;
+            if(!lab.ManualContactReady || KeyboardHandPoseProvider.TaskMenuOpen || lab.TrialRunning) return;
+            if(TryGetComponent<AdlPresetPlayer>(out var preset) && preset.Running) return;
             if(Input.GetKeyDown(KeyCode.F7)) Overlay=!Overlay;
             if(!lab.EegOwnsRightFingers && Input.GetKeyDown(KeyCode.Pause))
             {

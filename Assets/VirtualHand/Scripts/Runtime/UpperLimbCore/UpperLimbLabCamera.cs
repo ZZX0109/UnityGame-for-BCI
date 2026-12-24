@@ -47,7 +47,7 @@ namespace Neuralife.VirtualHand.UpperLimb
 
         void Update()
         {
-            if (IsFirstPerson || Mouse.current == null)
+            if (KeyboardHandPoseProvider.TaskMenuOpen || IsFirstPerson || Mouse.current == null)
                 return;
 
             if (Mouse.current.rightButton.isPressed)

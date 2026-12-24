@@ -109,15 +109,6 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Root = new GameObject("Manual grasp at the experiment table");
             UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(Root, table.gameObject.scene);
             Root.SetActive(false);
-            // Keep the underside of the hand and the front of the training
-            // objects readable in both the desk camera and contact captures.
-            var fill=new GameObject("Desk diffuse fill").AddComponent<Light>();
-            fill.transform.SetParent(Root.transform,false);
-            fill.type=LightType.Directional;
-            fill.transform.rotation=Quaternion.LookRotation(new Vector3(-.48f,-.24f,-1f));
-            fill.color=new Color(.92f,.96f,1f);
-            fill.intensity=.72f;
-            fill.shadows=LightShadows.None;
             GameObject rig = Object.Instantiate(armsPrefab, Root.transform, false);
             var body = rig.GetComponent<FullBodyPoseController>();
             Transform space = body.bodySpace;
@@ -216,8 +207,19 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 sampler.handDriver.GraspDeskSampler = sampler;
             }
 
-            WorkArea = new Bounds(front + new Vector3(0f, 0.08f, 0.175f),
-                new Vector3(0.63f, 0.28f, 0.36f));
+            var area=new Bounds(front + new Vector3(0f, 0.08f, 0.175f),new Vector3(0.63f, 0.28f, 0.36f));
+            // Include the whole compound prop and the intended carry space once,
+            // without chasing a falling prop or zooming during a grasp.
+            if(taskBodies!=null)foreach(var item in taskBodies){
+                foreach(var col in item.colliders)if(col && col.enabled)area.Encapsulate(col.bounds);
+                var geometry=item.GetComponent<GraspGeometryTarget>();
+                if(geometry && geometry.wallM>0 && geometry.cylinderHeightM>.18f){
+                    area.Encapsulate(front+new Vector3(0,.43f,.45f));
+                }
+                if(geometry && geometry.gripSpacingM>.4f)
+                    area.Encapsulate(new Bounds(front+new Vector3(0,.1f,.21f),new Vector3(.84f,.22f,.49f)));
+            }
+            WorkArea=area;
             Root.SetActive(true);
         }
 

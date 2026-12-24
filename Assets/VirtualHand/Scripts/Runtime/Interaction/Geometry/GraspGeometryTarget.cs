@@ -42,6 +42,8 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         [Tooltip("Metres. Zero is solid. A positive thickness leaves a cavity open at local +Y.")]
         public float wallM;
         internal float FingerStopOffsetM;
+        // Ordered (height, radius) cross-section shared with the solid physics hull.
+        internal Vector2[] SolidProfile { get; set; }
         public Vector2 planeSizeM = new Vector2(0.10f, 0.10f);
 
         [Tooltip("Optional scene collider. Geometry remains analytic and does not create contact authority.")]
@@ -185,7 +187,9 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                     }
                     break;
                 case SurfaceShape.Cylinder:
-                    if (wallM > 0)
+                    if (SolidProfile!=null)
+                        ProjectProfile(local,out closest,out normal,out signedDistance);
+                    else if (wallM > 0)
                         ProjectVessel(local, out closest, out normal, out signedDistance);
                     else ProjectCylinder(local, cylinderRadiusM, cylinderHeightM * 0.5f,
                         out closest, out normal, out signedDistance);
@@ -279,7 +283,33 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         {
             float slack=Mathf.Max(0f,limit)+.000001f;
             float r=cylinderRadiusM+slack;
-            return Mathf.Abs(p.y)>cylinderHeightM*.5f+slack || p.x*p.x+p.z*p.z>r*r;
+            float top=SolidProfile==null?cylinderHeightM*.5f:SolidProfile[SolidProfile.Length-1].x;
+            return p.y>top+slack || p.y< -cylinderHeightM*.5f-slack || p.x*p.x+p.z*p.z>r*r;
+        }
+
+        void ProjectProfile(Vector3 p,out Vector3 closest,out Vector3 normal,out float distance)
+        {
+            float radius=Mathf.Sqrt(p.x*p.x+p.z*p.z);
+            Vector3 radial=radius>Epsilon?new Vector3(p.x/radius,0,p.z/radius):Vector3.right;
+            var point=new Vector2(p.y,radius);
+            var rows=SolidProfile;
+            var a=new Vector2(rows[0].x,0);
+            float best=float.PositiveInfinity;
+            bool inside=false;
+            Vector2 hit=default,face=default;
+            for(int i=0;i<=rows.Length;i++){
+                var b=i==rows.Length?new Vector2(a.x,0):rows[i];
+                var delta=b-a;
+                var q=a+delta*Mathf.Clamp01(Vector2.Dot(point-a,delta)/delta.sqrMagnitude);
+                float d=(q-point).sqrMagnitude;
+                if(d<best){best=d;hit=q;face=new Vector2(-delta.y,delta.x).normalized;}
+                if(delta.x>0 && p.y>=a.x && p.y<=b.x)
+                    inside=radius<=a.y+delta.y*((p.y-a.x)/delta.x);
+                a=b;
+            }
+            closest=Vector3.up*hit.x+radial*hit.y;
+            distance=Mathf.Sqrt(best)*(inside?-1:1);
+            normal=Mathf.Abs(distance)>1e-7f?(p-closest)/distance:Vector3.up*face.x+radial*face.y;
         }
 
         // The symmetry axis is not a wall. Skin samples have zero proxy radius.
