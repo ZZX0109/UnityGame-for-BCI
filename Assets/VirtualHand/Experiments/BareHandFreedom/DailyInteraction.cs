@@ -72,6 +72,7 @@ namespace Neuralife.VirtualHand
             }
 
             rig.Apply(hands[0].frame, hands[1].frame, head);
+            world.Surfaces.Refresh();
             tips.Clear();
             for (int i=0; i<2; ++i)
             {
@@ -115,13 +116,17 @@ namespace Neuralife.VirtualHand
                 }
                 var h = hands[(int)binding.OwnerHand];
                 if (!h.fresh || !world.Tracking[(int)binding.OwnerHand]) continue;
+                // During the Up debounce, keep the last accepted anchor instead
+                // of pulling a released pen/cap along with the departing wrist.
+                if (!h.Supported(id,world)) { h.reference = default; continue; }
                 if (!world.Executor.UpdateAuthorizedAnchor(h.identity, h.palm, h.stamp, out var refusal))
                 {
                     Fault = refusal.ToString();
                     return;
                 }
-                h.DriveFingers(world, binding);
+                if (!world.Tray && !(world.Knife && id == 2)) h.DriveFingers(world, binding);
             }
+            rig.DisplayContacts(world);
         }
 
         internal bool LostBinding()
@@ -130,6 +135,8 @@ namespace Neuralife.VirtualHand
                 if (!world.Executor.TryGetBinding(id, out _)) return true;
             return false;
         }
+
+        internal static bool Opposed(Vector3 a, Vector3 b) => Vector3.Dot(a,b) < -.1f;
 
         sealed class Hand
         {
@@ -146,6 +153,7 @@ namespace Neuralife.VirtualHand
             Pose relative;
             readonly List<Vector3> points = new List<Vector3>();
             readonly List<int> fingers = new List<int>();
+            readonly float[] depths = new float[5];
             readonly List<InHandFingerPoint> constellation = new List<InHandFingerPoint>(5);
             internal readonly FingerContactSample[] best = new FingerContactSample[5];
 
@@ -167,6 +175,12 @@ namespace Neuralife.VirtualHand
                         TruthSource = FingerContactTruthSource.InferredContact };
                 if (valid)
                 {
+                    // The thumb stays on the rail while the other digits roll
+                    // underneath it. Moving the index must not drag the tray.
+                    if (w.Tray) palm = new Pose(tipBones[0].position,Quaternion.identity);
+                    // Evaluate the thumb first. Among equally close skin vertices
+                    // prefer shallow, opposed surface contact in either mesh order.
+                    for (int pass=0; pass<2; pass++)
                     for (int k=0; k<w.Grips.Count; ++k)
                     {
                         var col = w.Grips[k];
@@ -177,18 +191,38 @@ namespace Neuralife.VirtualHand
                         for (int j=0; j<points.Count; ++j)
                         {
                             int finger = fingers[j];
+                            if ((finger==0) != (pass==0)) continue;
                             if (w.Fine[id] && finger > 1) continue;
                             Vector3 p = points[j];
                             if (!bounds.Contains(p)) continue;
                             ref var candidate = ref best[finger];
-                            if (candidate.SignedDistance == 0) continue;
-                            Vector3 q = col.ClosestPoint(p);
-                            float gap = Vector3.Distance(p,q);
-                            if (gap >= candidate.SignedDistance) continue;
+                            if (!w.Surfaces.Grip(col,p,out float gap,out var q,out var normal)) continue;
+                            if (finger!=0 && !(w.Knife && id==1) && (best[0].ObjectId!=id ||
+                                best[0].SignedDistance >= .004f || !Opposed(best[0].Normal,normal))) continue;
+                            float depth = (p-q).sqrMagnitude;
+                            if (gap > candidate.SignedDistance || (gap == candidate.SignedDistance && depth >= depths[finger])) continue;
+                            depths[finger] = depth;
                             candidate.SignedDistance = gap;
                             candidate.Point = q;
-                            candidate.Normal = gap > .00001f ? (p-q)/gap : (p-col.bounds.center).normalized;
+                            candidate.Normal = normal;
                             candidate.ObjectId = id;
+                        }
+                    }
+                    int rail = best[0].ObjectId;
+                    if (w.Tray && rail!=0 && best[0].SignedDistance < .004f &&
+                        w.Executor.TryGetBinding(rail,out var owner) && owner.OwnerHand == skin.hand)
+                    {
+                        for (int j=0;j<points.Count;j++)
+                        {
+                            int finger = fingers[j];
+                            if (finger==0 || best[finger].SignedDistance==0) continue;
+                            if (!w.Surfaces.UnderRail(rail,points[j],out var gap,out var q,out var n) ||
+                                gap>=best[finger].SignedDistance || !Opposed(best[0].Normal,n)) continue;
+                            best[finger].ObjectId = rail;
+                            best[finger].SignedDistance = gap;
+                            best[finger].Point = q;
+                            best[finger].Normal = n;
+                            motion = "under-rail";
                         }
                     }
                 }
@@ -204,6 +238,15 @@ namespace Neuralife.VirtualHand
             }
 
             readonly int[] previous = new int[5];
+
+            internal bool Supported(int id, DailyWorld w)
+            {
+                int count = 0;
+                for (int i=0;i<5;i++)
+                    if (best[i].Valid && best[i].ObjectId == id && best[i].SignedDistance < .004f) count++;
+                return count >= 2 && ((w.Knife && id==1) ||
+                    (best[0].ObjectId == id && best[0].SignedDistance < .004f));
+            }
 
             internal void DriveFingers(DailyWorld w, PhysicalGraspBindingSnapshot b)
             {

@@ -8,13 +8,13 @@ namespace Neuralife.VirtualHand
     internal sealed class PourTask : IDailyTask
     {
         internal const float Initial = 300f, Capacity = 200f, Goal = 120f;
-        const float Rim = .078f, Radius = .031f, Spout = .161f;
+        const float Rim = .188f, Radius = .042f, Spout = .188f;
         internal float Remaining { get; private set; } = Initial;
         internal float Filled { get; private set; }
         internal float Spilled { get; private set; }
         internal float Controlled { get; private set; }
         Rigidbody cup, bottle;
-        Transform milk, jet;
+        Transform milk, jet, source;
         float restTime;
         bool done, returned;
 
@@ -22,36 +22,22 @@ namespace Neuralife.VirtualHand
         {
             var mint = new Color(.07f,.59f,.56f);
             var cream = new Color(.99f,.96f,.83f);
-            var cobalt = new Color(.09f,.33f,.74f);
+
+            w.Vessels = true;
             cup = w.Body(1, "Cup", new Vector3(-.103f,.001f,0), .085f);
             bottle = w.Body(2, "MilkBottle", new Vector3(.103f,.001f,0), .34f);
-            w.Part(cup.transform, PrimitiveType.Cylinder, "Base", Vector3.up * .003f,
-                new Vector3(.074f,.006f,.074f), mint);
-            // A hollow compound cup leaves the same aperture used by the ray.
-            for (int i=0; i<12; ++i)
-            {
-                var yaw = Quaternion.Euler(0,30*i,0);
-                var wall = w.Part(cup.transform, PrimitiveType.Cube, "Wall",
-                    yaw * new Vector3(0,.042f,.034f), new Vector3(.020f,.072f,.006f), mint);
-                wall.transform.localRotation = yaw;
-                var collider = wall.GetComponent<Collider>();
-                collider.contactOffset = .001f;
-                w.Grip(1,collider);
+            foreach(var b in new[]{cup,bottle}){
+                w.Part(b.transform,PrimitiveType.Cylinder,"Base",Vector3.up*.002f,new Vector3(.089f,.004f,.089f),mint);
+                for(int i=0;i<16;i++){
+                    var yaw=Quaternion.Euler(0,22.5f*i,0);
+                    var wall=w.Part(b.transform,PrimitiveType.Cube,"Wall",yaw*new Vector3(0,.096f,.0435f),new Vector3(.0174f,.184f,.003f),mint);
+                    wall.transform.localRotation=yaw;
+                    w.Grip(b==cup?1:2,wall.GetComponent<Collider>());
+                }
+                DailyFinish.For(b.transform).Pour(b==bottle);
             }
-            milk = w.Part(cup.transform, PrimitiveType.Cylinder, "Liquid", Vector3.zero,
-                new Vector3(.062f,.001f,.062f), cream,false).transform;
-            milk.gameObject.SetActive(false);
-            var body = w.Part(bottle.transform, PrimitiveType.Cylinder, "Bottle",
-                Vector3.up*.058f, new Vector3(.07f,.116f,.07f), cream);
-            w.Grip(2,body.GetComponent<Collider>());
-            w.Part(bottle.transform, PrimitiveType.Cylinder,"Label",Vector3.up*.058f,
-                new Vector3(.0708f,.053f,.0708f),cobalt,false);
-            w.Part(bottle.transform, PrimitiveType.Cylinder,"Shoulder",Vector3.up*.12f,
-                new Vector3(.056f,.017f,.056f),cream);
-            w.Part(bottle.transform, PrimitiveType.Cylinder,"Neck",Vector3.up*.144f,
-                new Vector3(.029f,.034f,.029f),cream);
-            w.Part(bottle.transform, PrimitiveType.Cylinder,"Opening",Vector3.up*Spout,
-                new Vector3(.022f,.001f,.022f),cobalt,false);
+            milk=w.Part(cup.transform,PrimitiveType.Cylinder,"Liquid",Vector3.zero,new Vector3(.083f,.001f,.083f),cream,false).transform;
+            source=w.Part(bottle.transform,PrimitiveType.Cylinder,"Milk",Vector3.zero,new Vector3(.083f,.001f,.083f),cream,false).transform;
             jet = w.Part(w.Root, PrimitiveType.Cylinder,"Jet",Vector3.zero,
                 new Vector3(.008f,.001f,.008f),cream,false).transform;
             jet.gameObject.SetActive(false);
@@ -67,7 +53,7 @@ namespace Neuralife.VirtualHand
             if (cosine < .94f) return false;
             distance = Vector3.Dot(spout-center,up)/cosine;
             miss = (spout-Vector3.up*distance-center).magnitude;
-            return distance > 0 && miss <= Radius-.004f;
+            return distance > 0 && miss <= Radius-.010f;
         }
 
         internal float Transfer(float angle, float dt, bool aligned, bool bothHeld, float cupTilt)
@@ -95,7 +81,7 @@ namespace Neuralife.VirtualHand
 
         public TaskResult Tick(DailyWorld w, float dt)
         {
-            var mouth = bottle.position+bottle.transform.up*Spout;
+            var mouth = bottle.position+bottle.transform.up*Spout+Vector3.ProjectOnPlane(Vector3.down,bottle.transform.up).normalized*.042f;
             var center = cup.position+cup.transform.up*Rim;
             float angle = Vector3.Angle(Vector3.up,bottle.transform.up);
             float tilt = Vector3.Angle(Vector3.up,cup.transform.up);
@@ -109,9 +95,13 @@ namespace Neuralife.VirtualHand
                 jet.localScale = new Vector3(.008f,length*.5f,.008f);
             }
             milk.gameObject.SetActive(Filled>0);
-            float h = .070f*Filled/Capacity;
-            milk.localPosition = Vector3.up*(.006f+h*.5f);
-            milk.localScale = new Vector3(.062f,Mathf.Max(.00001f,h*.5f),.062f);
+            source.gameObject.SetActive(Remaining>0);
+            float level=Remaining*.00018f;
+            source.localPosition=Vector3.up*(.004f+level*.5f);
+            source.localScale=new Vector3(.083f,Mathf.Max(.00001f,level*.5f),.083f);
+            float h=Filled*.00018f;
+            milk.localPosition = Vector3.up*(.004f+h*.5f);
+            milk.localScale = new Vector3(.083f,Mathf.Max(.00001f,h*.5f),.083f);
             if (Controlled<Goal || angle>70) returned = false;
             else if (w.BothHeld && angle<15 && tilt<15) returned = true;
             bool resting = returned && !w.Held(1) && !w.Held(2) && angle<15 && tilt<15 &&
@@ -122,10 +112,10 @@ namespace Neuralife.VirtualHand
             if (done) return new TaskResult("complete","倒奶完成",metrics,true);
             if (Controlled + Mathf.Min(Remaining,Capacity-Filled)<Goal)
                 return new TaskResult("retry","可用牛奶不足，请重置任务",metrics);
-            if (returned) return new TaskResult("place","直立放回杯和瓶，松开双手",metrics);
-            if (!w.BothHeld) return new TaskResult("hold","双手分别握住杯子与奶瓶",metrics);
-            if (Controlled>=Goal) return new TaskResult("return","达到目标，回正奶瓶与杯子",metrics);
-            if (!hit) return new TaskResult("align","保持杯子直立，瓶口移至杯口正上方",metrics);
+            if (returned) return new TaskResult("place","直立放回杯和壶，松开双手",metrics);
+            if (!w.BothHeld) return new TaskResult("hold","双手分别握住杯子与奶壶",metrics);
+            if (Controlled>=Goal) return new TaskResult("return","达到目标，回正奶壶与杯子",metrics);
+            if (!hit) return new TaskResult("align","保持杯子直立，壶口移至杯口正上方",metrics);
             return new TaskResult("pour",$"缓慢倾倒   {Controlled:F0} / {Goal:F0} mL",metrics);
         }
     }

@@ -53,6 +53,12 @@ namespace Neuralife.VirtualHand
             MappingMs = (float)((Time.realtimeSinceStartupAsDouble - start) * 1000);
         }
 
+        internal void DisplayContacts(DailyWorld world)
+        {
+            _left.Constrain(world.Surfaces);
+            _right.Constrain(world.Surfaces);
+        }
+
         [Serializable]
         internal sealed class ContactFrame
         {
@@ -206,6 +212,17 @@ namespace Neuralife.VirtualHand
 
                 var hand = wrist.GetComponentInChildren<HandRigDriver>();
                 _palmSkin = hand.GetComponentInChildren<SkinnedMeshRenderer>();
+                // Daily tasks use only the Elena wrist/hand surface. Keep arm skinning,
+                // IK and the forearm wrist binding alive for contact tracking.
+                if (rig.gameObject.scene.name == "DailyTaskLab")
+                {
+                    _upperSkin.forceRenderingOff = true;
+                    var mesh = _forearmSkin.sharedMesh;
+                    var fromBone = mesh.bindposes[0].inverse;
+                    var origin = fromBone.MultiplyPoint3x4(elbow.InverseTransformPoint(wrist.position));
+                    WristEnd.Build(mesh,origin,(fromBone.MultiplyPoint3x4(Vector3.zero)-origin).normalized);
+                    Debug.Log("[Daily] Wrist and hand only: " + _side);
+                }
                 var bones = hand.GetComponentsInChildren<Transform>(true);
                 var palm = BareHandSkin.FindBone(bones, XRHandJointID.Wrist);
                 var middle = BareHandSkin.FindBone(bones, XRHandJointID.MiddleProximal);
@@ -244,6 +261,20 @@ namespace Neuralife.VirtualHand
                     return null;
                 }
                 return _fingers.Contacts;
+            }
+
+            internal void Constrain(DailySurfaces surfaces)
+            {
+                if (!_visible) return;
+                if (!_fingers.Contacts.Constrain(surfaces,_space,_space.InverseTransformPoint(_elbow.position))) return;
+                // Keep the next raw IK solve independent of display-only avoidance.
+                var elbow = _previousElbow;
+                var normal = _bendNormal;
+                float roll = _roll;
+                Apply();
+                _previousElbow = elbow;
+                _bendNormal = normal;
+                _roll = roll;
             }
 
             internal void Apply()

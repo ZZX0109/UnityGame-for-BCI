@@ -35,6 +35,9 @@ namespace Neuralife.VirtualHand
         internal readonly List<int> Ids = new List<int>();
         internal readonly bool[] Fine = new bool[3], ReleasedNormally = new bool[3], Tracking = new bool[2];
         internal PhysicalGraspExecutor Executor;
+        internal readonly DailySurfaces Surfaces = new DailySurfaces();
+        internal bool Tray, Knife, Vessels;
+        internal Collider Table, Deck;
         public Vector3[] Tips { get; internal set; } = Array.Empty<Vector3>();
         public DailyWorld(Transform root) => Root = root;
         public bool Tracked(bool left) => Tracking[left ? 0 : 1];
@@ -100,6 +103,7 @@ namespace Neuralife.VirtualHand
 
         internal void BindPhysics()
         {
+            Surfaces.Build(this);
             var profiles = new PhysicalGraspBody[2];
             for (int id = 1; id <= 2; ++id)
             {
@@ -112,6 +116,15 @@ namespace Neuralife.VirtualHand
                 p.colliders = rb.GetComponentsInChildren<Collider>();
                 p.solverIterations = rb.solverIterations;
                 p.solverVelocityIterations = rb.solverVelocityIterations;
+                // The handles are welded to a single deck. Opposing wrist rolls
+                // must not apply two conflicting rigid orientation targets.
+                if (Tray)
+                {
+                    p.angularSpring = 1.2f;
+                    p.angularDamper = .12f;
+                    p.maxTorqueNm = .55f;
+                    p.linearSpring = 1800f;
+                }
                 p.linearDamper = 2 * Mathf.Sqrt(p.linearSpring * rb.mass);
             }
             var rig = new GameObject("Local grasp constraints");

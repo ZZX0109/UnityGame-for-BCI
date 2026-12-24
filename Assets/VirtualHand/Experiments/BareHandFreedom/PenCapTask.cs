@@ -76,6 +76,7 @@ namespace Neuralife.VirtualHand
                     q * new Vector3(-.012f, .012f, 0), new Vector3(.024f, .004f, .00751f), gold);
                 wall.transform.localRotation = q;
             }
+            DailyFinish.For(pen.transform).Marker(false); DailyFinish.For(cap.transform).Marker(true);
             foreach (var body in new[] { pen, cap })
             {
                 body.solverIterations = 20;

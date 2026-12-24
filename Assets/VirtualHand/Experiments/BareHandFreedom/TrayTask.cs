@@ -15,24 +15,27 @@ namespace Neuralife.VirtualHand
 
         public void Build(DailyWorld w)
         {
+            w.Tray = true;
             trial = new Trial();
             var center = new Vector3(0, HalfHeight + .001f, StartZ);
-            var enamel = new Color(.12f, .32f, .40f);
-            var edge = new Color(.25f, .59f, .64f);
+            var enamel = new Color(.64f,.36f,.18f);
+            var edge = new Color(.34f,.155f,.082f);
             var cream = new Color(.94f, .88f, .74f);
             var target = new Color(.18f, .82f, .56f);
             deck = w.Body(3, "Tray", center, .25f);
-            w.Part(deck.transform, PrimitiveType.Cube, "Deck", Vector3.zero,
-                new Vector3(.278f, 2 * HalfHeight, .158f), enamel);
+            var board=w.Part(deck.transform, PrimitiveType.Cube, "Deck", Vector3.zero,
+                new Vector3(.366f, 2 * HalfHeight, .158f), enamel);
+            w.Deck = board.GetComponent<Collider>();
+            DailyFinish.For(deck.transform).Wood(board.GetComponent<Renderer>());
             for (int i = -1; i <= 1; i += 2)
             {
                 w.Part(deck.transform, PrimitiveType.Cube, "Lip", new Vector3(0, .014f, i * .076f),
-                    new Vector3(.278f, .014f, .006f), edge);
-                w.Part(deck.transform, PrimitiveType.Cube, "Lip", new Vector3(i * .136f, .014f, 0),
+                    new Vector3(.366f, .014f, .006f), edge);
+                w.Part(deck.transform, PrimitiveType.Cube, "Lip", new Vector3(i * .180f, .014f, 0),
                     new Vector3(.006f, .014f, .146f), edge);
                 w.Part(w.Root, PrimitiveType.Cube, "Destination", new Vector3(0, .0006f, GoalZ + .086f*i),
-                    new Vector3(.302f, .001f, .007f), target, false);
-                w.Part(w.Root, PrimitiveType.Cube, "Destination", new Vector3(i * .148f, .0006f, GoalZ),
+                    new Vector3(.424f, .001f, .007f), target, false);
+                w.Part(w.Root, PrimitiveType.Cube, "Destination", new Vector3(i * .212f, .0006f, GoalZ),
                     new Vector3(.007f, .001f, .172f), target, false);
             }
             grip1 = Handle(w, 1, -1, center, edge);
@@ -53,18 +56,10 @@ namespace Neuralife.VirtualHand
 
         Rigidbody Handle(DailyWorld w, int id, int side, Vector3 center, Color edge)
         {
-            float x = .19f * side;
-            foreach (int end in new[] {-1,1})
-            {
-                w.Part(deck.transform, PrimitiveType.Cube, "Post", new Vector3(.132f * side, .028f, end * .058f),
-                    new Vector3(.014f, .056f, .012f), edge);
-                w.Part(deck.transform, PrimitiveType.Cube, "Bridge", new Vector3(.161f * side, .056f, end * .058f),
-                    new Vector3(.072f, .012f, .012f), edge);
-            }
-            var offset = new Vector3(x, .056f, 0);
+            var offset = new Vector3(.197f*side,.015f,0);
             var handle = w.Body(id, side < 0 ? "Left grip" : "Right grip", center + offset, .085f);
             var rail = w.Part(handle.transform, PrimitiveType.Cube, "Grip", Vector3.zero,
-                new Vector3(.031f, .03f, .106f), new Color(.97f, .66f, .22f));
+                new Vector3(.034f,.014f,.148f), edge);
             w.Grip(id, rail.GetComponent<Collider>());
             // R19 reserves the grip-side joint slot for its own authorized hand constraint.
             var weld = deck.gameObject.AddComponent<FixedJoint>();
@@ -135,14 +130,14 @@ namespace Neuralife.VirtualHand
                     switch (Phase)
                     {
                         case Stage.Lift: return "双手同时抬高托盘约 5 厘米";
-                        case Stage.Carry: return "保持水平，移到绿色框上方";
+                        case Stage.Carry: return "双腕同步转动，托平移至绿色框";
                         case Stage.Lower: return "在框内放稳托盘，先别松手";
                         case Stage.Release: return "托盘放稳了，依次松开双手";
                         case Stage.Recover: return "重新握住两侧，回到起点再抬起";
                         case Stage.Unstable: return "托盘倾斜或物品滑动，请回到起点";
                         case Stage.LoadLost: return "物品滑落或翻倒，请重置";
                         case Stage.Complete: return "托盘已放稳，搬运完成";
-                        default: return "在起点双手分别握住两个金色把手";
+                        default: return "双手同时捏住托盘左右薄边";
                     }
                 }
             }

@@ -3,18 +3,19 @@ using UnityEngine;
 
 namespace Neuralife.VirtualHand
 {
-    // A tabletop food press with two guided cross-sections. The same planes
+    // A tabletop kitchen knife with two guided cross-sections. The same planes
     // define the visual seams, mesh end caps, collision hulls and stroke test.
     internal sealed class SliceTask : IDailyTask
     {
         const float BoardTop = .016f;
         static readonly Vector3 BoardCenter = new Vector3(-.05f,BoardTop,0);
-        static readonly Color Gold = new Color(.96f,.62f,.18f);
-        static readonly Color Teal = new Color(.03f,.63f,.65f);
+        static readonly Color Gold = new Color(.75f,.48f,.21f);
+        static readonly Color Teal = new Color(.18f,.085f,.04f);
         static readonly float[] Planes = { .038f, -.012f };
         const float SlotHalfWidth = .005f;
         static readonly Mesh[] Sections = new Mesh[3];
         Rigidbody potato, press;
+        Collider support, baseSection;
         readonly Rigidbody[] pieces = new Rigidbody[2];
         readonly FixedJoint[] joints = new FixedJoint[2];
         readonly GameObject[] guides = new GameObject[2];
@@ -116,10 +117,14 @@ namespace Neuralife.VirtualHand
         {
             var board = w.Part(w.Root,PrimitiveType.Cube,"Board", BoardCenter-Vector3.up*(BoardTop*.5f),
                 new Vector3(.395f,BoardTop,.20f),new Color(.58f,.30f,.17f));
-            board.GetComponent<Collider>().contactOffset = .0006f;
+            DailyFinish.For(board.transform).Wood(board.GetComponent<Renderer>());
+            w.Knife = true;
+            support = board.GetComponent<Collider>();
+            support.contactOffset = .0006f;
             Vector3 origin = BoardCenter+Vector3.up*.032f;
             potato = w.Body(1,"Potato",origin,.104f);
-            w.Grip(1,AddSection(w,potato,2,-.087f,Planes[1]-SlotHalfWidth));
+            baseSection = AddSection(w,potato,2,-.087f,Planes[1]-SlotHalfWidth);
+            w.Grip(1,baseSection);
             for (int i=0; i<2; i++)
             {
                 var piece = pieces[i] = w.Body(3+i,"Slice "+(i+1),origin,.05f);
@@ -131,31 +136,41 @@ namespace Neuralife.VirtualHand
                                                         i==0?.074f:.080f),new Color(1f,.87f,.40f),false);
                 guide.transform.localRotation = Quaternion.Euler(0,0,90);
             }
-            // Feet keep the paddle upright on the table and outside the food.
-            press = w.Body(2,"Food press",new Vector3(.212f,.002f,0),.105f);
-            var handle = w.Part(press.transform, PrimitiveType.Cylinder,"Grip",Vector3.up*.093f,
-                new Vector3(.03f,.14f,.03f),Teal);
-            handle.transform.localRotation = Quaternion.Euler(90,0,0);
+            // The blade lies flat beside the board. Origin is the midpoint of the edge.
+            press=w.Body(2,"Kitchen knife",new Vector3(.260f,.020f,.058f),.145f);
+            press.transform.localRotation=Quaternion.Euler(0,0,90);
+            press.rotation=press.transform.rotation;
+            var handle=w.Part(press.transform,PrimitiveType.Cylinder,"Grip",new Vector3(0,.059f,-.151f),
+                new Vector3(.036f,.133f,.036f),Teal);
+            handle.transform.localRotation=Quaternion.Euler(90,0,0);
             w.Grip(2,handle.GetComponent<Collider>());
-            var edge = w.Part(press.transform, PrimitiveType.Cube,"Press plate",Vector3.up*.042f,
-                new Vector3(.0016f,.084f,.124f),new Color(.56f,.88f,.85f));
+            for(int i=0;i<3;i++){
+                var pin=w.Part(press.transform,PrimitiveType.Cylinder,"Rivet",new Vector3(0,.059f,-.108f-.043f*i),
+                    new Vector3(.006f,.0364f,.006f),new Color(.84f,.70f,.43f),false);
+                pin.transform.localRotation=Quaternion.Euler(0,0,90);
+            }
+            var steel=new Color(.65f,.72f,.78f);
+            var edge=w.Part(press.transform,PrimitiveType.Cube,"Knife blade",Vector3.up*.038f,
+                new Vector3(.002f,.076f,.158f),steel);
             edge.GetComponent<Collider>().contactOffset=.0005f;
-            for (int i=-1;i<=1;i+=2)
-                w.Part(press.transform, PrimitiveType.Cube,"Foot",new Vector3(0,.005f,i*.065f),
-                    new Vector3(.046f,.01f,.01f),Teal).GetComponent<Collider>().contactOffset=.0005f;
+            w.Part(press.transform,PrimitiveType.Cube,"Bevel",Vector3.up*.003f,
+                new Vector3(.0022f,.006f,.158f),Color.white,false);
+            w.Part(press.transform,PrimitiveType.Cube,"Tang",new Vector3(0,.059f,-.082f),
+                new Vector3(.014f,.024f,.017f),steel);
         }
 
         public TaskResult Tick(DailyWorld w, float dt)
         {
             Vector3 p = w.Root.InverseTransformPoint(potato.position)-BoardCenter;
-            bool stable = Mathf.Abs(p.x)<.105f && Mathf.Abs(p.z)<.051f && Mathf.Abs(p.y-.031f)<.008f &&
+            float clearance = baseSection.bounds.min.y - support.bounds.max.y;
+            bool stable = Mathf.Abs(clearance) <= .0015f && Mathf.Abs(p.x)<.105f && Mathf.Abs(p.z)<.051f && Mathf.Abs(p.y-.031f)<.008f &&
                 potato.velocity.magnitude<.07f && potato.angularVelocity.magnitude<.8f &&
                 Vector3.Dot(potato.transform.up,Vector3.up)>.98f;
             bool hazard = false;
             foreach (var tip in w.Tips)
             {
                 var offset = press.transform.InverseTransformPoint(tip);
-                offset.z -= Mathf.Clamp(offset.z,-.062f,.062f);
+                offset.z -= Mathf.Clamp(offset.z,-.079f,.079f);
                 if (offset.sqrMagnitude < .015f*.015f) hazard = true;
             }
             int index = Mathf.Min(cuts,1);
@@ -177,14 +192,14 @@ namespace Neuralife.VirtualHand
                 Mathf.Abs(press.position.y-w.Root.position.y)<.024f;
             rest = placed ? rest+dt : 0;
             done |= rest>.3f;
-            string metrics = FormattableString.Invariant($"cuts={cuts},separated={separated},stable={stable},guard={hazard},guide_x_mm={Planes[index]*1000:F1},offset_mm={local.x*1000:F1},edge_y_mm={local.y*1000:F1},travel_mm={stroke.Travel*1000:F1}");
-            if (done) return new TaskResult("complete","完成两片切分",metrics,true);
-            if (hazard) return new TaskResult("guard","指尖离开压片区，抬起后重试",metrics);
-            if (cuts==2) return new TaskResult("place","把压切器放回桌面并松手",metrics);
-            if (!w.BothHeld) return new TaskResult("hold","一手稳住左端，另一手握住青色手柄",metrics);
+            string metrics = FormattableString.Invariant($"cuts={cuts},separated={separated},stable={stable},clearance_mm={clearance*1000:F1},guard={hazard},guide_x_mm={Planes[index]*1000:F1},offset_mm={local.x*1000:F1},edge_y_mm={local.y*1000:F1},travel_mm={stroke.Travel*1000:F1}");
+            if (done) return new TaskResult("complete","土豆已切成三块",metrics,true);
+            if (hazard) return new TaskResult("guard","指尖离开刀刃，抬起后重试",metrics);
+            if (cuts==2) return new TaskResult("place","把刀放回桌面并松手",metrics);
+            if (!w.BothHeld) return new TaskResult("hold","左手稳住土豆左端，右手握刀柄",metrics);
             if (!stable) return new TaskResult("steady","把土豆平放在板上并保持稳定",metrics);
-            return stroke.Active ? new TaskResult("stroke","沿浅色槽向下压到底",metrics) :
-                new TaskResult("align",$"抬起压切器，对准最右侧浅色槽  {cuts}/2",metrics);
+            return stroke.Active ? new TaskResult("stroke","沿浅色槽向下切到底",metrics) :
+                new TaskResult("align",$"抬起刀，对准最右侧浅色槽  {cuts}/2",metrics);
         }
 
         static void ObjectDestroy(UnityEngine.Object obj)

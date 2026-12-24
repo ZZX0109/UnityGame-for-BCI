@@ -26,7 +26,7 @@ namespace Neuralife.VirtualHand.Editor
             daily.source = original.source;
             daily.arms = original.dualArms;
             daily.view = Camera.main;
-            daily.font = AssetDatabase.LoadAssetAtPath<Font>("Assets/VirtualHand/Experiments/BareHandFreedom/DailySans.otf");
+            daily.font = AssetDatabase.LoadAssetAtPath<Font>("Assets/VirtualHand/Experiments/BareHandFreedom/DailyAdl.ttf");
             if (!daily.font) throw new InvalidOperationException("Missing DailySans");
             UnityEngine.Object.DestroyImmediate(original.trackingStatus.canvas.gameObject);
             UnityEngine.Object.DestroyImmediate(original);
@@ -40,8 +40,8 @@ namespace Neuralife.VirtualHand.Editor
         public static void Build()
         {
             if (!File.Exists(Path)) Generate();
-            BareHandFreedomLabBuilder.BuildPicoScene(Path, "com.neuralife.dailyhands",
-                "Neuralife Daily Hands", "DailyHands.apk");
+            BareHandFreedomLabBuilder.BuildPicoScene(Path, "com.neuralife.dailyhands.adl5",
+                "Neuralife ADL 5", "Neuralife-ADL5.apk");
         }
     }
 }

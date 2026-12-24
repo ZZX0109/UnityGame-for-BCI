@@ -89,10 +89,13 @@ namespace Neuralife.VirtualHand
                     i==(int)activity ? Active : new Color(.12f,.21f,.30f);
             hint.text = error ?? result.hint;
             hint.color = result.success ? Color.cyan : Color.white;
+            string grip = world.Tray ? (world.Held(1) ? "左边已抓取" : "左边未抓取") +
+                (world.Held(2) ? "    右边已抓取" : "    右边未抓取") :
+                world.BothHeld ? "双手已抓取" : world.Held(1)||world.Held(2) ? "单手已抓取" : "未抓取";
             state.text = (offline ? "回放" : "实时") +
                 (world.Tracked(true) ? "    左手已跟踪" : "    等待左手") +
                 (world.Tracked(false) ? "    右手已跟踪" : "    等待右手") +
-                (world.BothHeld ? "    双手已抓取" : world.Held(1)||world.Held(2) ? "    单手已抓取" : "    未抓取") +
+                "    " + grip +
                 (offline ? "" : "    对准按钮停留切换");
         }
     }

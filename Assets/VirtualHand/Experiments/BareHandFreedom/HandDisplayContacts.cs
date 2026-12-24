@@ -20,6 +20,7 @@ namespace Neuralife.VirtualHand
         }
         readonly Capsule[] segments = new Capsule[19];
         readonly Vector3[] delta = new Vector3[6];
+        readonly Pose[] original = new Pose[BareHandJointFrame.JointCount];
         internal Vector3 WristOffset => delta[Palm];
         internal float Before { get; private set; }
         internal float After { get; private set; }
@@ -27,6 +28,7 @@ namespace Neuralife.VirtualHand
         internal void Prepare(Pose[] p, Vector3 dorsal, float width)
         {
             Array.Clear(delta, 0, delta.Length);
+            Array.Copy(p,original,p.Length);
             Before = After = MaxCorrection = 0;
             float scale = Mathf.Clamp(width / .062f, .65f, 1.4f);
             for (int f = 0; f < 5; f++)
@@ -117,8 +119,62 @@ namespace Neuralife.VirtualHand
             else delta[f] = Vector3.ClampMagnitude(delta[f] + offset, FingerLimit);
         }
 
+        // Only called AFTER raw contact sampling, joint ownership and anchor updates.
+        // Move palm and wrist together, then project each finger chain independently.
+        internal bool Constrain(DailySurfaces surfaces, Transform space, Vector3 elbow)
+        {
+            Vector3 wrist = original[0].position;
+            Vector3 palm = space.TransformPoint((segments[15].a+segments[18].b)*.5f);
+            Vector3 axis = (elbow-wrist).normalized;
+            Vector3 shift = Vector3.zero;
+            Vector3 Probe(Vector3 point, float radius) => space.InverseTransformVector(
+                surfaces.Push(space.TransformPoint(point),radius,palm));
+            void Check(ref Vector3 best, Vector3 candidate)
+            {
+                if (candidate.sqrMagnitude > best.sqrMagnitude) best = candidate;
+            }
+            for (int pass=0;pass<3;pass++)
+            {
+                var at = wrist+WristOffset+shift;
+                var push = Probe(at,.023f);
+                Check(ref push,Probe(at+axis*.031f,.024f));
+                Check(ref push,Probe(at+axis*.056f,.018f));
+                for (int i=15;i<19;i++)
+                {
+                    var s = segments[i];
+                    Check(ref push,Probe(s.a+WristOffset+shift,s.r));
+                    Check(ref push,Probe(s.b+WristOffset+shift,s.r));
+                    Check(ref push,Probe((s.a+s.b)*.5f+WristOffset+shift,s.r));
+                }
+                if (push.sqrMagnitude < 1e-10f) break;
+                shift = Vector3.ClampMagnitude(shift+push,.055f);
+            }
+            for (int i=0;i<delta.Length;i++) delta[i] += shift;
+            bool moved = shift.sqrMagnitude > 1e-10f;
+            for (int f=0;f<5;f++)
+            {
+                var start = delta[f];
+                for (int pass=0;pass<3;pass++)
+                {
+                    var push = Vector3.zero;
+                    for (int k=0;k<3;k++)
+                    {
+                        var s = segments[f*3+k];
+                        Check(ref push,Probe(s.a+delta[f],s.r));
+                        Check(ref push,Probe((s.a+s.b)*.5f+delta[f],s.r));
+                        Check(ref push,Probe(s.b+delta[f],s.r));
+                    }
+                    if (push.sqrMagnitude < 1e-10f) break;
+                    delta[f] = start + Vector3.ClampMagnitude(delta[f]-start+push,.022f);
+                }
+                moved |= (delta[f]-start).sqrMagnitude > 1e-10f;
+            }
+            return moved;
+        }
+
         internal void Apply(Pose[] display)
         {
+            Array.Copy(original,display,display.Length);
             for (int f = 0; f < 5; f++)
             {
                 MaxCorrection = Mathf.Max(MaxCorrection, delta[f].magnitude);

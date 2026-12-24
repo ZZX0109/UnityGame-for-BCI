@@ -257,6 +257,9 @@ namespace Neuralife.VirtualHand.Editor
                 output = Path.GetFullPath("Builds/BareHandFreedom/PICO/" + apkName);
 
             var android = NamedBuildTarget.Android;
+            bool daily = scenePath == DailyTaskBuilder.Path;
+            int oldCode = PlayerSettings.Android.bundleVersionCode;
+            string oldVersion = PlayerSettings.bundleVersion;
             string previousName = PlayerSettings.productName;
             string previousIdentifier = PlayerSettings.GetApplicationIdentifier(android);
             ScriptingImplementation previousBackend = PlayerSettings.GetScriptingBackend(android);
@@ -272,6 +275,10 @@ namespace Neuralife.VirtualHand.Editor
             BuildReport report;
             try
             {
+                if (daily) {
+                    PlayerSettings.Android.bundleVersionCode = 3;
+                    PlayerSettings.bundleVersion = "1.0.2";
+                }
                 PlayerSettings.productName = productName;
                 PlayerSettings.SetApplicationIdentifier(android, packageName);
                 PlayerSettings.SetScriptingBackend(android, ScriptingImplementation.IL2CPP);
@@ -281,7 +288,7 @@ namespace Neuralife.VirtualHand.Editor
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
                 PlayerSettings.colorSpace = ColorSpace.Linear;
                 PlayerSettings.SetUseDefaultGraphicsAPIs(target, false);
-                PlayerSettings.SetGraphicsAPIs(target, new[] { GraphicsDeviceType.OpenGLES3 });
+                PlayerSettings.SetGraphicsAPIs(target, new[] { daily ? GraphicsDeviceType.Vulkan : GraphicsDeviceType.OpenGLES3 });
                 EditorUserBuildSettings.buildAppBundle = false;
                 EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
                 report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
@@ -293,6 +300,8 @@ namespace Neuralife.VirtualHand.Editor
             }
             finally
             {
+                PlayerSettings.Android.bundleVersionCode = oldCode;
+                PlayerSettings.bundleVersion = oldVersion;
                 PlayerSettings.productName = previousName;
                 PlayerSettings.SetApplicationIdentifier(android, previousIdentifier);
                 PlayerSettings.SetScriptingBackend(android, previousBackend);

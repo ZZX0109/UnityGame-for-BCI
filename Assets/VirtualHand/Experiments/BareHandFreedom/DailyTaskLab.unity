@@ -7691,7 +7691,7 @@ MonoBehaviour:
   source: {fileID: 1891455628}
   arms: {fileID: 759629647}
   view: {fileID: 197797983}
-  font: {fileID: 12800000, guid: e166a9c282c85d54897489890e75fc3c, type: 3}
+  font: {fileID: 12800000, guid: cb066264b41140b68e35ee018f40309a, type: 3}
   replayPath:
   recordMetrics: 0
 --- !u!1 &1891509791

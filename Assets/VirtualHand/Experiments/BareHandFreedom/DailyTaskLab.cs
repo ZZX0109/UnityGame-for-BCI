@@ -139,8 +139,8 @@ namespace Neuralife.VirtualHand
             table.SetPositionAndRotation(view.transform.position + .395f*forward - .355f*Vector3.up,
                 Quaternion.LookRotation(forward));
             World = new DailyWorld(table);
-            World.Part(table,PrimitiveType.Cube,"Work surface",Vector3.down*.022f,
-                new Vector3(.86f,.044f,.52f),new Color(.28f,.35f,.40f));
+            World.Table = World.Part(table,PrimitiveType.Cube,"Work surface",Vector3.down*.022f,
+                new Vector3(.86f,.044f,.52f),new Color(.28f,.35f,.40f)).GetComponent<Collider>();
             task.Build(World);
             World.BindPhysics();
             Interaction = new DailyInteraction(Host,World,leftSkin,rightSkin);

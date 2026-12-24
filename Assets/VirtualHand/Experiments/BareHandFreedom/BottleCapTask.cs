@@ -44,6 +44,7 @@ namespace Neuralife.VirtualHand
             w.Part(cap.transform, PrimitiveType.Cube, "Top indicator",
                 new Vector3(0, .0252f, -.010f), new Vector3(.005f, .0008f, .023f), Color.white, false);
             capParts = cap.GetComponentsInChildren<Collider>();
+            DailyFinish.For(bottle.transform).Flask(false); DailyFinish.For(cap.transform).Flask(true);
             foreach (var body in new[] { bottle, cap })
             {
                 body.solverIterations = 20;
@@ -150,7 +151,7 @@ namespace Neuralife.VirtualHand
                 AssemblyLink.Remove(link);
                 link = null;
             }
-            string hint = phase == "grip" ? "一手稳住瓶身，另一手握住橙色瓶盖" :
+            string hint = phase == "grip" ? "一手稳住瓶身，另一手握住深色瓶盖" :
                 phase == "stabilize" ? "保持瓶身竖直、稳定，再旋转瓶盖" :
                 phase == "turn" ? "从上方看逆时针转动瓶盖，可松手换握" :
                 phase == "lift" ? "螺纹已脱离，向上提起瓶盖" :
