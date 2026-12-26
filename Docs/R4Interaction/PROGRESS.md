@@ -15,3 +15,7 @@ python Tools/R4Interaction/baseline.py 通过 3 项结构检查，0 失败。O/T
 ## 2026-12-27 01:12:34 · objects · 检查点 b805b15
 
 O 已增加场景副本菜单、同一步接触筛选、单刚体物体、三种布局、手动面板和按需导出。dotnet run --project Tools/R4Interaction/Check.csproj 通过 210 个断言，python Tools/R4Interaction/baseline.py 通过 3 项。首次 C# 9 编译 CS0188 已修复。临时 .NET 兼容编译在补齐缺失的外部 API 替身后 0 错误，3 项旧代码警告。无 Unity 物理运行。T 下一步接夹头实碰，H 待实现。
+
+## 2026-12-27 01:15:19 · tools · 检查点 848f8f0
+
+T 接入夹柄、可动双夹头、限力约束、餐盘和两种行程。dotnet run --project Tools/R4Interaction/Check.csproj 通过 278 个断言。python Tools/R4Interaction/kitchen.py 从两个 Git 版本抽取实际 KitchenCut 判定段，标量输入下刀刃均切 1 次，刀背、失去持柄、悬停均为 0。兼容编译 0 错误。尚未运行碰撞、装盘或实际切片。O 保持已有入口，H 下一步接入。

@@ -91,6 +91,7 @@ partial class Check
     static void Main(string[] args)
     {
         Objects();
+        Tools();
         Console.WriteLine("PASS "+count+" assertions");
     }
 }
