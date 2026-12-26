@@ -166,9 +166,34 @@ class ObjectAudit:
         self.placed = set()
         self.handoffs = 0
         self.expected = None
+        self.acquisitions = []
+        self.totals = dict(wrong=None, extra=None, switches=None)
+        self.summaries = {}
+        self.depths = {}
+
+    def metrics(self, row):
+        obj = row["object_id"]
+        for key, previous in self.totals.items():
+            if key not in row:
+                continue
+            value = row[key]
+            require(type(value) is int and value >= (previous or 0), f"invalid cumulative {key}")
+            self.totals[key] = value
+        if obj == 0 or "peak_m" not in row:
+            return
+        peak, steps = row["peak_m"], row.get("penetration_steps")
+        old_peak, old_steps = self.depths.get(obj, (None, 0))
+        require((peak is None and old_peak is None or finite(peak) and peak >= (old_peak or 0))
+                and type(steps) is int and steps >= old_steps
+                and (steps == 0 or peak is not None and peak > 0), "inconsistent penetration history")
+        self.depths[obj] = (peak, steps)
+        if row["event"] == "reset":
+            self.summaries[obj] = dict(object_id=obj, placed=row.get("placed"), drops=row.get("drops"),
+                    peak_m=peak, penetration_steps=steps if peak is not None else None)
 
     def observe(self, row, tools):
         obj, event, side = row["object_id"], row["event"], row["side"]
+        self.metrics(row)
         person = {"left":1, "right":2, "none":0}[side]
         receiving = self.expected is not None
         if receiving:
@@ -196,6 +221,8 @@ class ObjectAudit:
             require(obj > 0 and obj not in self.grabbed, "duplicate drive")
             if self.strict and obj in self.released and self.released[obj][1] == row["step"]:
                 require(receiving, "unmarked same-step exchange")
+            self.acquisitions.append(dict(step=row["step"], object_id=obj, side=side,
+                                          owner=row.get("owner"), tool_id=row["tool_id"]))
             self.grabbed[obj] = person
             self.released.pop(obj,None)
             self.lifted.discard(obj)
@@ -205,7 +232,8 @@ class ObjectAudit:
             require(row["tool_id"] == tools.tool and (tools.tool == 0 or obj in tools.released),
                     "placement requires an intentional release by the original tool")
             if self.strict:
-                require(person == self.released[obj][0] and row.get("transported") is True,
+                require(person == self.released[obj][0] and self.released[obj][2] is True
+                        and row.get("transported") is True,
                         "invalid placement provenance")
             self.placed.add(obj)
         else:
@@ -217,7 +245,7 @@ class ObjectAudit:
                 return
             del self.grabbed[obj]
             if event == "release":
-                self.released[obj] = (person,row["step"])
+                self.released[obj] = (person,row["step"],row.get("transported"))
                 if self.strict and row["handoff_to"]:
                     self.expected = (row["step"],obj,row["handoff_to"])
 
@@ -303,7 +331,10 @@ def audit(folder):
     require(len(hints.requests) == len(hints.received), "unmatched requests")
     require(start["condition"] != "Off" or not feedback, "silent mode generated feedback")
     status, stop_reason = archive_status(main, feedback, objects, tools)
-    return dict(status=status, stop_reason=stop_reason, last_step=last_step, trial_id=start["trial_id"], build=start.get("build"), source=start["source"],
+    return dict(status=status, stop_reason=stop_reason, last_step=last_step,
+                trial_id=start["trial_id"], build=start.get("build"), source=start["source"],
+                acquisitions=objects.acquisitions, last_totals=objects.totals,
+                object_summaries=list(objects.summaries.values()) if objects.summaries else None,
                 condition=start["condition"], layout=start["layout"], seed=start["seed"], clock=start["clock"],
                 cue_decisions=dict(hints.outputs) if hints.strict else None,
                 placed=sorted(objects.placed), handoffs=objects.handoffs, active_clamp=tools.target, events=dict(counts),

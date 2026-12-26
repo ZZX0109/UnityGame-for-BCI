@@ -59,6 +59,8 @@ def check_handoffs(root):
         giver, recipient = rows[release], rows[release+1]
         require(giver["side"] != recipient["side"] and recipient["event"] == "grab", "bad exchange fixture")
         require(summary["handoffs"] == 1, "missing handoff")
+        require([r["side"] for r in summary["acquisitions"]]==[giver["side"],recipient["side"]],
+                "report lost a handoff actor")
         success = bool(summary["placed"])
         outcomes.add((giver["side"],success))
         if not success:
@@ -98,7 +100,7 @@ def check_archives(root):
     corrupted = [
         (-1,"event_count",0), (-1,"feedback_count",0), (-1,"stop_reason","Paused"),
         (-1,"status","ended"), (-1,"status","snapshot"), (-2,"valid",True),
-        (-3,"placed",True), (-3,"drops",1), (-3,"object_id",101), (-4,"peak_m",-1),
+        (-3,"penetration_steps",2), (-3,"placed",True), (-3,"drops",1), (-3,"object_id",101), (-4,"peak_m",-1),
         (0,"object_count",3), (0,"archive_v",2),
     ]
     for name in ("events","feedback"):
@@ -184,6 +186,13 @@ def main():
         require(len(scored)==4 and {r["condition"] for r in scored}==set(reports), "missing archived condition")
         for final in scored:
             earlier = reports[final["condition"]]
+            stats = {r["object_id"]:r for r in final["object_summaries"]}
+            require(stats[310]["peak_m"]==.001 and stats[310]["penetration_steps"]==3
+                    and stats[310]["drops"]==0 and stats[310]["placed"], "incorrect object summary")
+            require(stats[311]["peak_m"] is None and stats[311]["penetration_steps"] is None
+                    and earlier["object_summaries"] is None, "invented missing measurements")
+            require(final["acquisitions"]==[dict(step=3,object_id=310,side="right",owner=3,tool_id=301)]
+                    and final["last_totals"]==dict(wrong=0,extra=0,switches=0), "missing tool acquisition")
             require(final["status"]=="ended" and earlier["status"]=="unspecified"
                     and final["placed"]==earlier["placed"] and final["rejected"]==earlier["rejected"],
                     "finalizing changed task results")
@@ -202,6 +211,8 @@ def main():
             ("unclamp","tool_id",302), ("unclamp","handle_owner",1),
             ("unclamp","event","lost"), ("unclamp","clamp_owner",310),
             ("placed","valid",False), ("placed","tool_id",302),
+            ("release","transported",False), ("placed","peak_m",.0001),
+            ("placed","penetration_steps",2), ("grab","wrong",1),
         ]
         accepted = []
         for event, key, new in cases:

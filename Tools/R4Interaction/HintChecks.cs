@@ -84,7 +84,7 @@ partial class Check
                 changes.Clear();
                 state.Step(new Observation{Fresh=true,ToolSide=2,Owner=held?3:0,Bound=held,Raised=tick>=5 && held,
                     Transported=tick>=8,Inside=tick>=8,IntendedRelease=tick>=10,
-                    Still=tick>=12,Supported=tick>=12},16,changes.Add);
+                    Depth=tick>=5 && tick<=7?.001f:(float?)null,Still=tick>=12,Supported=tick>=12},16,changes.Add);
                 foreach(string kind in changes)
                 {
                     stream.ObjectEvent(tick,kind,state,2,310,301,0,0,0);
