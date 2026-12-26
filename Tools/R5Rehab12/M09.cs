@@ -20,6 +20,11 @@ static partial class Check
         var fresh=Run(new Home(),"lamp on confirm");
         fresh.Acknowledge(timed.Session,1,0,true,500);
         Is(fresh.Pending && fresh.Executed==0,"new trial rejects stale ACK");
+        var look=new Home();
+        for(int i=0;i<=5;i++)look.Look(2,i*100,true,"OpenXREye");
+        Is(look.Selected==2,"eye preview");
+        look.Step("on",600);look.Look(-1,650,false,"OpenXREye");Run(look,"confirm tick tick");
+        Is(look.Executed==0,"eye loss clears request");
         var z=Run(new Home(),"lamp on");z.Confirm(new Intent("1",8,200,"STOP"));Is(z.Locked,"stop");
     }
 }

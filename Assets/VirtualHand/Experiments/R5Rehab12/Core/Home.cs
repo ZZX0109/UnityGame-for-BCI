@@ -39,6 +39,20 @@ namespace Neuralife.Rehab
             Cancel(Pending);Selected=i;Target=Devices[i].Name;
             Gate.Select(i);State="selected"; Event="preview";Metrics["selectionMs"]=Time;
         }
+        public void Look(int cell,int ms,bool valid,string source)
+        {
+            if(Locked || Done)return;
+            if(ms<Time){Halt("clock");return;}
+            Time=ms;
+            if(Source!=source || !valid || cell<0 || cell>=Devices.Length || Selected>=0 && Selected!=cell)
+            {
+                Cancel(Pending);Source=source;
+                if(!valid || cell<0 || cell>=Devices.Length) {Event="gaze_lost";return;}
+            }
+            if(Pending || Readback || Selected==cell)return;
+            Gate.Feed(cell,ms,true);
+            if(Gate.Candidate==cell)Select(cell);
+        }
         public void Acknowledge(int session,int serial,int device,bool value,int ms)
         {
             if(Locked || Done || !Pending || session!=Session || serial!=Serial || device!=Selected || Desired!=value) return;

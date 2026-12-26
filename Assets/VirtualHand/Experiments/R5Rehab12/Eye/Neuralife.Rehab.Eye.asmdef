@@ -1,0 +1,5 @@
+{
+  "name": "Neuralife.Rehab.Eye",
+  "references": ["Neuralife.Rehab","Neuralife.EyeTracking"],
+  "autoReferenced": false
+}

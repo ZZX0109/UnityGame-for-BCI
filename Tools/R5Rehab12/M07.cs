@@ -3,6 +3,11 @@ static partial class Check
 {
     public static void M07()
     {
+        var clock=new GazeClock();
+        GazeClock.Result Eye(int ms,double stamp)=>clock.Sample("OpenXREye",ms,stamp,true,true);
+        Is(Eye(0,20000)==GazeClock.Result.Reset && Eye(10,20010)==GazeClock.Result.Fresh,"two clocks");
+        Is(Eye(15,20010)==GazeClock.Result.Duplicate && Eye(200,20010)==GazeClock.Result.Reset,"heartbeat");
+        Is(Eye(210,18000)==GazeClock.Result.Reset && Eye(220,double.NaN)==GazeClock.Result.Reset,"bad input time");
         int calls=0;
         foreach(var k in new[]{"hold hold away hold","hold hold hold hold hold hold grid","scan","choose","hold hold hold hold hold hold confirm undo","hold hold hold hold hold hold loss"})
         {

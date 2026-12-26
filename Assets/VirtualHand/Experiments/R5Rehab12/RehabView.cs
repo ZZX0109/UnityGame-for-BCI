@@ -48,6 +48,11 @@ namespace Neuralife.Rehab
             Current.Step(key,Current.Playback?Current.Time+100:Math.Max(Current.Time,Current.ProcessMs.Value));
             Log();
         }
+        public int ElapsedMs=>(int)((Now-began)*1000);
+        public void RecordSample()
+        {
+            Current.Frame=Time.frameCount;Current.ProcessMs=ElapsedMs;Log();
+        }
         void Log()
         {
             last=Current.Event+"  "+Current.Reason;
