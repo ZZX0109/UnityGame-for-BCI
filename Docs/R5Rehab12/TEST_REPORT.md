@@ -1,6 +1,6 @@
 # R5 云端测试报告
 
-代码检验点 `abdafcb`，模型配置补充 `c92a715`。基线 `6ffc1f05`。在 Linux 使用 .NET SDK 8.0.428、Unity 2022.3.62f3c1 托管程序集、Python 3.12、Blender 4.3.2 和 CPython 3.11 的 PyBullet 3.2.7。仅限合成输入、软件回放和独立编译。没有真人、在线解码或硬件回传证据。
+代码检验点 `abdafcb`，模型配置补充 `c92a715`，在干净检出 `2a811c6` 完整复跑。基线 `6ffc1f05`。在 Linux 使用 .NET SDK 8.0.428、Unity 2022.3.62f3c1 托管程序集、Python 3.12、Blender 4.3.2 和 CPython 3.11 的 PyBullet 3.2.7。仅限合成输入、软件回放和独立编译。没有真人、在线解码或硬件回传证据。
 
 ## 实际执行
 

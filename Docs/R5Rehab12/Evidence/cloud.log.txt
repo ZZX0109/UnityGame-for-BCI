@@ -1,11 +1,13 @@
 R5 metadata, file and 96-row inventory checks OK
+  Determining projects to restore...
+  Restored Tools/R5Rehab12/R5.csproj (in 245 ms).
   R5 -> Tools/R5Rehab12/bin/Debug/net8.0/R5.dll
 
 Build succeeded.
     0 Warning(s)
     0 Error(s)
 
-Time Elapsed 00:00:06.89
+Time Elapsed 00:00:07.06
 14 synthetic offline file cases OK
 M02 PASS 73 assertions | demo+fault x3 | returned / loss
 M12 PASS 81 assertions | demo+fault x3 | placed / STOP
@@ -25,17 +27,17 @@ M10 PASS 52 assertions | demo+fault x3 | comparison / missing_channels
 5 XML parser checks OK (no Unity execution)
 ..............
 ----------------------------------------------------------------------
-Ran 14 tests in 0.017s
+Ran 14 tests in 0.044s
 
 OK
 Fixture [{'path': 'events.ndjson', 'bytes': 3294, 'sha256': '5b3963049d8e67228e961aa764e840e5fba64434cad321923b6200b99b40c9b3', 'records': 6}, {'path': 'motion.ndjson', 'bytes': 559, 'sha256': 'c7f503605d396059488fb3474a75b96279d1ee61f1176e8ca0d856ec5e57c8ac', 'records': 1}]
 ..............................
 ----------------------------------------------------------------------
-Ran 30 tests in 0.091s
+Ran 30 tests in 0.110s
 
 OK
 .....................
 ----------------------------------------------------------------------
-Ran 21 tests in 0.067s
+Ran 21 tests in 0.029s
 
 OK
