@@ -69,6 +69,26 @@ namespace Neuralife.R4Interaction.Tests
         }
 
         [TestCase(false)] [TestCase(true)]
+        public void SliderHysteresisKeepsClosedPadsTogether(bool fine)
+        {
+            var jaw=new JawControl();
+            var tool=new ToolSpec(fine);
+            var grip=new HandleGrip(2,21);
+            jaw.Observe(1,grip,true,false);
+            jaw.BeginGesture(2);
+            Assert.True(jaw.TrySet(2,.961f) && jaw.Pinching);
+            Assert.True(jaw.TrySet(2,.95f) && jaw.Pinching);
+            Assert.AreEqual(tool.Min,tool.Travel(tool.Min,jaw.Drive,.02f));
+            Assert.True(jaw.TrySet(2,.90f));
+            Assert.False(jaw.Pinching);
+            Assert.True(jaw.TrySet(2,.96f));
+            Assert.False(jaw.Pinching);
+            Assert.True(jaw.TrySet(2,1f));
+            jaw.Observe(2,grip,true,true);
+            Assert.Zero(jaw.Drive);
+        }
+
+        [TestCase(false)] [TestCase(true)]
         public void PadsMatchPhysicalOpening(bool fine)
         {
             var root=new GameObject();

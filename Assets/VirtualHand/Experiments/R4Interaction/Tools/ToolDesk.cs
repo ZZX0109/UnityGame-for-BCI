@@ -136,7 +136,7 @@ namespace Neuralife.R4Interaction
                     ToolEvent("rejected",0,clamp.Reason,false);
                 lastReason=clamp.Reason;
             }
-            gap=tool.Travel(gap,jawControl.Demand,Time.fixedDeltaTime);
+            gap=tool.Travel(gap,jawControl.Drive,Time.fixedDeltaTime);
             jaws.SetGap(gap);
         }
 
@@ -194,7 +194,10 @@ namespace Neuralife.R4Interaction
             GUILayout.EndHorizontal();
             if(evt.rawType==EventType.MouseUp || evt.rawType==EventType.Ignore) jawControl.EndGesture();
             GUI.enabled=true;
-            if(!enabled)
+            if(enabled)
+                GUILayout.Label(jawControl.Pinching?$"合夹中  ·  拖至 {JawControl.ReleaseAt*100:F0}% 或更低松夹":
+                    $"拖过 {JawControl.CloseAbove*100:F0}% 合夹");
+            else
                 GUILayout.Label(toolSide==0?"握住夹柄后可操作夹口":
                     side!=toolSide?$"切回{holder}操作夹口":"等待持柄稳定");
             GUILayout.Label($"夹头 A  {TipText(pair.Left)}      夹头 B  {TipText(pair.Right)}");

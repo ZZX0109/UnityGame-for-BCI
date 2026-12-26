@@ -41,7 +41,11 @@ namespace Neuralife.R4Interaction
         int lastStep, editing;
         HandleGrip active;
         public float Demand { get; private set; }
-        public bool Pinching => Demand>.96f;
+        // Keep the slider's actual reading separate from the limited pad drive.
+        // A near-closed drag must not spread the pads while the latch is closed.
+        public const float CloseAbove=.96f, ReleaseAt=.90f;
+        public bool Pinching { get; private set; }
+        public float Drive => Pinching?1f:Demand;
 
         public void Reset()
         {
@@ -54,6 +58,7 @@ namespace Neuralife.R4Interaction
             active=default;
             editing=0;
             Demand=0;
+            Pinching=false;
         }
 
         public bool Observe(int step,HandleGrip grip,bool fresh,bool opening)
@@ -82,6 +87,7 @@ namespace Neuralife.R4Interaction
                 return false;
             }
             Demand=value;
+            Pinching=value>(Pinching?ReleaseAt:CloseAbove);
             return true;
         }
     }
