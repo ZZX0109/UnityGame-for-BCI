@@ -39,3 +39,7 @@ MotorSession 分离文件、SDK、只读本机和故障脚本。原历史按钮�
 ## 08 配对验证 · 2026-12-26 16:49:38
 
 辅助对照仅配对完整且逐帧输入一致的两轮离线试次，两个新增匹配与拒配用例使纯 C# 合计 34 项通过。重复替身编译零错误。恢复时对照 LOCAL_VALIDATION.md 执行本地验证。
+
+## 09 交付包 · 2026-12-26 16:54:05
+
+六份文档、相对链接、Unity 新脚本的 meta 及 Git 变更路径已核查。合成及外部输入示例已实际执行。未满两小时，采用逐阶段记录。交付时以 git rev-parse HEAD 和 git ls-remote origin refs/heads/r4/bci-motor-control-lab 核对，后续本地验收从 LOCAL_VALIDATION.md 开始。

@@ -1,0 +1,41 @@
+# 研发交接
+
+开发分支为 `r4/bci-motor-control-lab`，拟审查目标为 `r3/b-hands-1710`。Git 基线 `715605452859f6e0b42edceff029552aadd85297`。交付限独立分支，未创建 PR、未合并、未改动 main 或 Game01–03。
+
+## 建议的 PR 标题与内容
+
+**在 HandSyncLab 接入可验证的 EEG 意图管线、三手控制与实验报告**
+
+- 复用 Ofner 因果预处理、切空间与 M1 基线，隔离 32 路合成模型、61 路历史信号、只读实时源和外部解码。协议使用 `neuralife.motor/1`。
+- 新增中文 BCI 面板。原历史入口保留 Elena 单手行为，另可在三手模式选择 R09 或 R10。SDK 仅处理本地数据。动态建模沿用原有仿真与运动限位。
+- 加入圆柱抓放、注入错判与断流、固定抬腕辅助对照、鼠标代替眼动的预览及 CSV、JSON、HTML。额外的历史分数在校验后写入新包。
+- 验证入口与限制详见 [TEST_REPORT](TEST_REPORT.md)。本地 Editor 和真实设备尚未验收。
+
+## 评审顺序
+
+1. 对照 [ARCHITECTURE](ARCHITECTURE.md) 检查 `sources.py`、`decoder.py`、`protocol.py`，确认无跨域补齐、标注输入或未来采样。
+2. 查看 MotorGate、MotorSession、SdkHistory、HandSyncTrial、HandSyncLab 的停止路径。原始历史早返回和三手路径应能分别运行。
+3. 复查 MotorCapture、MotorReport 的计时、代理几何、误触发分母和空值。按 [本地步骤](LOCAL_VALIDATION.md) 生成两轮辅助对照及一轮故障报告。
+4. 检查大写 `Docs/BCIMotorLab` 与项目原有小写 `docs` 在大小写不敏感的工作站上的显示。只提交本目录的文件。
+
+## 尚未完成的现场验收
+
+- [ ] 指定 Editor 的完整编译、EditMode、PlayMode、Windows Player、中文字体与不同分辨率下的面板。对照原有历史结果、几何接触、释放及低帧率行为。
+- [ ] 经授权的 R09/R10 双轮包和真实 Ofner 记录，核对去重、通道、电极参考、单位、设备时钟、真实信号质量、受试者与数据分组。评估误触发和拒判，不得从合成结果外推。
+- [ ] EEG 场地只读适配器，检查单调时钟映射、积压、接收延迟、掉线、重连、新会话及丢包恢复。独立验证采集到动作的端到端延迟。
+- [ ] ZRH300 压力、五指传感器和执行反馈的独立性，RH5DG2 通道方向、关节量程、触觉映射、实测回读和手侧。当前工程没有这些设备的执行接口。
+- [ ] 眼动设备坐标标定、视线有效性、目标关联、时间同步以及失焦撤销。当前只有鼠标测试入口。
+- [ ] 现场伦理授权、隐私、数据存储与安全审查。若未来有实机项目，需在独立受控环境另行完成硬件联锁、急停和操作者安全验收。本分支始终限虚拟仿真。
+
+## 复核与恢复
+
+```bash
+git fetch origin r4/bci-motor-control-lab
+git switch r4/bci-motor-control-lab
+git rev-parse HEAD
+git log --oneline 71560545..HEAD
+git diff --check 71560545..HEAD
+git diff --stat 71560545..HEAD
+```
+
+本轮各阶段的恢复点见 [PROGRESS](PROGRESS.md)。若要在原行为下对照，可直接点“返回三模型实验台”，也可用独立工作树打开基线。保留本地 Replays、BCILocal 和 persistentDataPath 结果，避免随 PR 发送。

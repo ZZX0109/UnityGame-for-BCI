@@ -1,0 +1,37 @@
+# 自动化验证记录
+
+云端 Linux，2026-12-26 UTC。基线 `715605452859f6e0b42edceff029552aadd85297`。Python 回归对应 `a15d6be` 的 Python 源码。最后一轮纯 C# 测试和兼容编译对应 `8911cc7` 的运行时代码。工程使用 Unity 2022.3.62f3c1，云端无该 Editor。
+
+## 执行结果
+
+| 入口 | 通过 | 跳过 | 说明 |
+| --- | ---: | ---: | --- |
+| pytest 常规与 BCI 套件 | 78 | 0 | 55 个旧用例，23 个新用例。另有 20 个子测试通过，未重复计入 |
+| test_adaptive.py | 14 | 0 | 临时解压 EvidenceR6/recordings.zip |
+| test_carry.py | 20 | 0 | EvidenceR3/motion.csv |
+| test_sequence.py | 33 | 0 | EvidenceR6/sequence.csv |
+| test_dexterity.py | 32 | 0 | EvidenceR6/dexterity.csv |
+| test_strict.py | 12 | 0 | EvidenceR2/ab.csv 加校验过的原版 right.urdf |
+| test_stage_sdk_history.py | 2 | 1 | 临时打包替身。test_locked 需要 Windows 文件共享语义 |
+| **Python 总计** | **191** | **1** | 最终运行零失败 |
+| .NET 独立逻辑 | **34** | 0 | 32 项基础与 2 项辅助配对 |
+| Unity EditMode | 未执行 | — | 新增 MotorGateTests 源码 |
+| Unity PlayMode | 未执行 | — | 新增 MotorLabPlay 源码 |
+
+工具版本为 Python 3.12.14、pytest 9.2.0、NumPy 2.5.5、SciPy 1.18.1、scikit-learn 1.8.0、MNE 1.13.2、pyedflib 0.1.42 和 .NET SDK 8.0.428。pytest 的 anyio 插件产生一条 CallSpec2 弃用警告。
+
+### 可复现步骤
+
+见 [LOCAL_VALIDATION](LOCAL_VALIDATION.md)。直接全库 pytest 会绕开旧脚本的命令行夹具设置。最初的基线收集出现 91 个设置错误、14 项失败，原因是 file、fixture、SOURCE 未赋值。最终使用 `python Tools/BCIMotorLab/regression.py --urdf <已验证的右手URDF>` 运行常规 pytest 及每个依赖参数的旧脚本。严格测试的 URDF 从原 fetch_model.py 固定的公开版本获取，在工程外核对 SHA-256 为 `26b8f5f1584bd626fee00d7420880f00a8348532b0c3278559d8ce61a2096805`，未随代码上传。
+
+历史对账目录在云端缺失。回归入口构建 test_only 的临时打包输入，Unity 入口明确拒绝这类包。夹具曾在最后一次 REST 之后错误追加 OPEN，原时间线校验成功拦截。修正测试输入后复跑通过。没有使用真实人员的 GDF、历史对账结果或在线设备。
+
+### 验证范围
+
+- 使用临时构造的 GDF 2.10、EDF 文件及 CSV、NPZ、JSONL 执行真实解析。用随机信号跑 R01–06 训练接口，改写评估文件全部动作注释，输出保持一致。检验通道顺序、单位码、重复文件、无效采样、断流时刻和采样时钟。
+- 在隔离夹具上执行 M1 及 tangent 的拟合和预测，对比批量与流式窗口的类别和分数，扰动后续样本验证前缀不变。模拟域另测不同分块产生相同输出。无真实分类准确率或临床推论。
+- `python Tools/BCIMotorLab/run_csharp.py` 从已提交的 SDK 包解出 C# 源码，编译 MotorProtocol、MotorSession、SdkHistory、MotorReport 和 LogicTests。Unity JSON 解析以会抛错的接口替身隔离，未调用。验证生成的合成 JSONL 经 Wire 读取、SDK 模拟时间线、缺包、重复、乱序、错误手侧、错误动作、旧会话、手动接管、超时和本机 UDP STOP 优先。用构造的反馈检查计时、拒判去重、独立掉落、缺测、辅助配对与三种文件读回。
+- 另用 C# 9、UnityEngine.Modules 2021.3.33 参考库及 NUnit 3.13.3 对选定 HandSyncLab 源码和新增测试做兼容编译。最终零错误、零警告。临时工程使用 HandInputRouter 空类型、EditorUtility、EditorSceneManager 和 TestTools 的签名替身，且只在临时副本中将旧版库缺少的 Mesh.bindposeCount 换为 bindposes.Length。未编译完整 Unity 工程，未运行 Unity 生命周期、真实相机、接触或界面。
+- 复跑文档合成 20 秒和外部三报文示例，检查序号与 STOP。合成输出 202 包、96 个决策、191 段频谱。这些数字只反映输入时长与协议节拍。
+
+本地仍需验收真实 R09/R10 双轮包、原始 EEG、Editor 测试、Player 构建和性能。测试替身及早期分支报告不可当作本轮真实实验结果。

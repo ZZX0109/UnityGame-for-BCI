@@ -1,0 +1,97 @@
+# 本地验证
+
+在仓库根目录执行。以下以 Windows PowerShell 为例。先按 [README](README.md) 创建 Python 3.12 虚拟环境和本地 `BCILocal` 目录。可用 `git status --short --branch` 检查试次前后的工程变更。
+
+## 一、输入准备
+
+### 合成
+
+```powershell
+$py = ".\.venv\Scripts\python.exe"
+& $py -m Tools.BCIMotorLab synthetic BCILocal/sim.motor.jsonl --seconds 20 --scope
+```
+
+使用 **合成 EEG**。如已有 32 路模拟器 NPZ，可将 `--seconds 20` 换成 `--input BCILocal/signal.npz`。拒绝把模拟器文件交给 Ofner 模型。单独的 events.jsonl 保存真实生成事件，禁止将它当成信号或意图文件。
+
+### 已授权的历史原始 EEG
+
+只在本地使用授权的 Ofner MI 训练文件。按原命名存入单一目录，例如 `motorimagination_subject2_run1.gdf` 至 `motorimagination_subject2_run6.gdf`。评估文件单独放置，建议使用未参与训练的 R09 或 R10。训练和评估不能是同一文件或其复制件。转换格式后的重复内容仍需人工排除。命令不会下载数据或持久化权重。
+
+```powershell
+& $py -m Tools.BCIMotorLab recorded BCILocal/trial.motor.jsonl --train BCILocal/MI --subject 2 --input BCILocal/motorimagination_subject2_run9.gdf --method tangent
+& $py -m Tools.BCIMotorLab recorded BCILocal/base.motor.jsonl --train BCILocal/MI --subject 2 --input BCILocal/motorimagination_subject2_run9.gdf --method M1
+```
+
+Unity 选择 **历史原始 EEG**，加载生成的意图 JSONL。仅在本地允许保留 EEG 时加 `--scope`。不能用异步决策次数计算原始提示试次的准确率。
+
+| 原始格式 | 已支持的布局 |
+| --- | --- |
+| GDF 2.x | Ofner 头部，前 61 路与 EEG 名单严格同序，每秒 512 样本。单位码 0 / 512 单独保持原量纲，4274 / 4275 由 MNE 归一化。 |
+| EDF | 同采样率、已知单位的纯 EEG 通道，无额外混合通道。由 MNE 读为 V。模型入口仍须符合 61 路 512 Hz。 |
+| CSV | UTF-8，第一行为 `time_s,valid,C3,...` 格式，实际通道必须为对应整套有序名单，值为 µV。时间从 0 起，valid 取 0/1。另传 `--hz 512` 或合成域 `--hz 250`。 |
+| NPZ | `signal_uv` 为样本 × 通道，另有 `valid` 一维掩码、`channels` 字符串数组、`sample_rate_hz` 标量。拒绝 pickle。 |
+| 原始 JSONL | 每块含 `schema,synthetic,session_id,sequence,first_sample,sample_rate_hz,channel_names,valid,values_uv`。两个序号从 0 开始，时间优先二维数组。模拟器为 `neuralife.synthetic-eeg/1.0.0` 且 synthetic=true，历史为 `neuralife.raw/1` 且 synthetic=false。 |
+
+禁止对错序、缺失或未知单位的通道做猜测性补齐。失败时核实源文件、参考电极、采样率与单位。训练文件不齐时可先跑合成、预设及外部意图。
+
+### 真实历史预测包
+
+如有 R3 完整对账目录，保留 `run9` 和 `run10`，各含 `reconcile.json`、`unity.jsonl`、`export/provenance.json`、`export/PRED/PourMilk.csv` 及 `experiment/{summary.json,predictions.csv}`。可执行以下命令，输出目录必须尚不存在。
+
+```powershell
+& $py Tools/R2/stage_sdk_history.py BCILocal/verified Replays
+```
+
+也可沿用已核验的旧 Replays 包。Editor 将 `Replays` 放在工程根，Player 放在程序旁。必须同时具备 manifest.json 和 R09、R10 的 CSV、JSON。检查双轮摘要和每轮 18 条决策。任一轮缺失或损坏均停用。使用原面板 **历史 EEG** 确认只有 Elena 运动，再进入 **BCI 运动控制实验台 → 历史预测 R09 / R10** 检查三手。缺失历史包时不要生成仿冒包。
+
+### 外部解码
+
+以下三行仅用于验证接口，保存为 `BCILocal/external.jsonl`。外部算法应每 25–250 ms 给出一个心跳，每条新决策必须标记 decision。需要实际观察握拳时应在 STOP 前持续数秒提供连续心跳和有效 HOLD。
+
+```jsonl
+{"v":"neuralife.motor/1","session":"fixture","origin":"external","side":"right","model":"interface-test","seq":0,"tMs":0,"command":"REST","quality":"ok","decision":false}
+{"v":"neuralife.motor/1","session":"fixture","origin":"external","side":"right","model":"interface-test","seq":1,"tMs":100,"command":"CLOSE","prediction":"CLOSE","score":0.8,"quality":"ok","decision":true}
+{"v":"neuralife.motor/1","session":"fixture","origin":"external","side":"right","model":"interface-test","seq":2,"tMs":200,"command":"STOP","quality":"ok","decision":false}
+```
+
+```powershell
+& $py -m Tools.BCIMotorLab external BCILocal/external.motor.jsonl --input BCILocal/external.jsonl
+```
+
+选择 **外部意图**。可选的评估参考文件必须与输出同目录，名为完整文件名追加 `.targets.csv`，如 `external.motor.jsonl.targets.csv`。每行仅含毫秒和 OPEN / CLOSE / REST，例如 `0,OPEN`。无表头，时间严格递增，目标沿用至下一条。只由报告读取。换用生成标签、真实标注或任务计划时，应在实验记录中另存其来源。
+
+### 实时只读适配
+
+Python 的 `sources.Live` 需要场地提供的只读迭代器，输出 `Block("live", seq, first, hz, names, unit, data, valid, device_ns)`。seq 从 1 起，first 从 0 起，首样本时间须映射到同一主机的 `time.monotonic_ns()`，整块在最近 250 ms 内，推荐每次 64 样本。拒绝积压、未校准或使用 GDF 未定单位的模型。没有现成采集驱动。
+
+选择 **实时只读** 并开始，复制新会话号。适配器应预先就绪，避免切换程序导致 Unity 失焦。调用 `Tools.BCIMotorLab.protocol.publish_live(source, model, session, show_scope=False)`。只向 127.0.0.1:17540 的虚拟实验台发布。不要连接执行设备。每次重新开始都要取新会话号。离开窗口、暂停或断开后验证旧会话无效。
+
+## 二、执行测试
+
+```powershell
+& $py -m pytest -q Tools/BCIMotorLab
+& $py Tools/BCIMotorLab/regression.py --urdf Library/RH5DG2-source/right.urdf
+& $py Tools/BCIMotorLab/run_csharp.py
+```
+
+全套脚本用各自的原始命令行入口运行旧测试。严格审计使用 `G2Sources.json` 钉住的 URDF，可按已有 Tools/InspireG2/fetch_model.py 说明准备到本地缓存。无该文件时脚本明确跳过 12 项。历史打包默认用临时替身，有获准材料时追加 `--history-root BCILocal/verified`。纯 C# 需 .NET 8 和空闲的本机 UDP 17540 端口。先关闭实验台实时监听。
+
+## 三、Unity 本地验收
+
+Unity Hub 加载工程时需能获取 manifest 中的 PICO OpenXR Git 依赖。使用 Test Runner 的 EditMode 和 PlayMode 分别跑 `MotorGateTests` 与 `MotorLabPlay`，然后跑两套 InspireG2 程序集。也可关闭正在使用本工程的 Editor 后执行以下命令，按本地安装修改路径。
+
+```powershell
+$unity = "D:\SoftwareManagement\Unity\2022.3.62f3c1\Editor\Unity.exe"
+foreach ($mode in @("EditMode","PlayMode")) {
+    $assembly = if ($mode -eq "EditMode") { "Neuralife.InspireG2.EditorTests" } else { "Neuralife.InspireG2.PlayModeTests" }
+    $argsLab = @("-batchmode","-projectPath",('"' + $PWD.Path + '"'),"-runTests","-testPlatform",$mode,"-assemblyNames",$assembly,"-testResults","BCILocal/$mode.xml","-logFile","BCILocal/$mode.log")
+    Start-Process -FilePath $unity -ArgumentList $argsLab -Wait
+}
+```
+
+检查 XML 中的实际完成状态、失败和跳过项，同时查看日志。PlayMode 要有图形上下文。不要只根据启动程序返回码判断成功。
+
+- 在 Game 视图核查中文字体、波形与频谱更新、三相机、分数、拒判原因、时间线和导出。无 EEG 数据时不应出现合成占位曲线。
+- 预设、合成、历史及外部来源分别试 0.5×、1×、2×。实时时钟固定 1×。对照停止后的三路空状态、失焦和手动接管。
+- 圆柱试次检查三路 grip、released、dropped、geometry、穿透和实际腕高。即使某一路未抓稳也保留失败记录。辅助对照只接受连续两次完整、同输入且辅助相反的离线试次。
+- 预设故障应计一次错误触发、一次拒判，随后超时。眼动预览不改变模型运动。核对 CSV 每 tick 三行、JSON 末帧无执行向量、HTML 无外部依赖。
