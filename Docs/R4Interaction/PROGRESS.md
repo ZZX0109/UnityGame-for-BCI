@@ -181,3 +181,9 @@ python Tools/R4Interaction/check.py 退出 0，6810 条断言通过，新增 8 �
 
 O 追加反例发现，重复步被拒绝时上一物理步的无主抬升标记仍为真。将抬升、掉落归因、丢失原因的瞬时标记清理提前到旧步判断之前。左右杯 PlayMode 源码补充核验正式结束导出的事件，按物体检查 20 步落稳、释放和第一稳定步，以及最终状态。未改动旧任务。
 python Tools/R4Interaction/check.py 退出 0，6820 条断言通过，421 个异常变体全部拒绝。兼容编译通过。T/H 合成回归通过，34 个 EditMode 和 8 个 PlayMode 为源码计数，未运行。真机用户暂缓。恢复从本提交执行全库 pytest、完整兼容编译和最终检查。
+
+## 2026-12-27 07:12:14 · record repeat-grasp, interleaved settlement and feedback validation · 检查点 734e782
+
+北京时间 06:58:37 恢复，本次连续运行约 13 分钟，未满一小时。已复核独立分支 r4/interaction-tool-haptics、HEAD、工作树、git diff --stat、git diff --check 和远端。最后代码提交 734e782225e5136d45be2ce8152ac8ca612dc1a8，推送前远端为 dc14405，审查基线仍为 6ffc1f0。所有变更限 R4Interaction 三个目录。O 修复已计分物体再次移动或脱落后的当前状态、重放和交接缺测。T 区分不同释放与交错落稳，H 统一显示与观察器并核对提示依据。失败样例、修复和复跑方法见 TEST_REPORT.md 与 HANDOFF.md。
+最终 python Tools/R4Interaction/check.py、python Tools/R4Interaction/baseline.py 退出 0，6 项结构检查、6820 条独立断言、421 个异常变体、4 个新旧切片标量对照均符合预期。python -m pytest -q 退出 0，275 通过、0 失败、0 跳过，另有 181 个子测试通过和 1 条 anyio 弃用警告。dotnet build /workspace/scratch/r4only/R4.csproj --no-restore --no-incremental 退出 0，3 条既有宿主警告、0 错误。
+Unity Editor 缺失，34 个 EditMode 和 8 个 PlayMode 均为源码计数，未执行。连续物理抓取、现场显示、旧场景与性能仍待无设备 Unity 验收。真机按用户要求暂缓。恢复按 HANDOFF.md 核对远端、工作树与间隔，复跑 check.py。下一轮优先核对试次中断与快照中的持有关系、记录能否识别错配的最终状态以及连续失效后的反馈恢复。
