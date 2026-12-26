@@ -13,6 +13,7 @@ namespace Neuralife.Rehab
             ["M07"] = () => new SpeechBoard(),
             ["M04"] = () => new Search(),
             ["M05"] = () => new Matching(),
+            ["M01"] = () => new Pedals(),
         };
         public static string[] Keys(string script) => script.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries);
     }
