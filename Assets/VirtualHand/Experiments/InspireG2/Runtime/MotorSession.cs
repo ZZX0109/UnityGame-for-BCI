@@ -32,7 +32,7 @@ namespace Neuralife.G2
         readonly SdkHistory history;
         UdpClient receiver;
         int next;
-        MotorPacket pending;
+        readonly Queue<MotorPacket> pending = new Queue<MotorPacket>();
 
         public MotorSession(MotorTask task, bool assist, string origin, string path = null, SdkHistory sdk = null)
         {
@@ -61,22 +61,26 @@ namespace Neuralife.G2
 
         void Poll(int ms)
         {
-            while (!Gate.Stopped)
+            // Inspect even the packets after a not-yet-due sample. STOP preempts
+            // every queued confirmation, including an earlier CLOSE in this tick.
+            while (receiver.Available > 0)
             {
-                if (pending == null)
-                {
-                    if (receiver.Available == 0) return;
-                    IPEndPoint endpoint = null;
-                    byte[] data = receiver.Receive(ref endpoint);
-                    pending = Wire.Decode<MotorPacket>(new UTF8Encoding(false, true).GetString(data));
-                    if (pending.session != Gate.Session || pending.tMs > ms + MotorGate.Timeout)
-                    { Gate.Stop("session_or_clock"); return; }
-                }
-                if (pending.tMs > ms && pending.command != "STOP") return;
-                if (ms-pending.tMs > MotorGate.Timeout) { Gate.Stop("late_packet"); return; }
-                Gate.Receive(pending, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-                pending = null;
+                IPEndPoint endpoint = null;
+                var data = receiver.Receive(ref endpoint);
+                var p = Wire.Decode<MotorPacket>(new UTF8Encoding(false, true).GetString(data));
+                if (p.session != Gate.Session || p.origin != "live" || p.side != "right" ||
+                    p.v != MotorPacket.Version || p.tMs > ms + MotorGate.Timeout)
+                { Gate.Stop("session_or_clock"); return; }
+                if (p.command == "STOP") { Gate.Stop(p.reason ?? "live_stop"); return; }
+                if (pending.Count >= 3 || p.seq != (Gate.Last?.seq ?? -1)+1+pending.Count)
+                { Gate.Stop("live_sequence"); return; }
+                pending.Enqueue(p);
             }
+            if (pending.Count==0 || pending.Peek().tMs>ms) return;
+            var due=pending.Dequeue();
+            if (ms-due.tMs > MotorGate.Timeout || pending.Count>0 && pending.Peek().tMs<=ms)
+            { Gate.Stop("late_packet"); return; }
+            Gate.Receive(due, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         }
 
         // Separate evaluation schedule. This string is never read by the motion controller.
@@ -138,7 +142,7 @@ namespace Neuralife.G2
             receiver?.Close();
             receiver = null;
             history?.Dispose();
-            pending = null;
+            pending.Clear();
         }
     }
 }

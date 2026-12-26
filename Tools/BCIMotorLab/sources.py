@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import csv
 import json
 from pathlib import Path
-from typing import Iterable, Protocol
+from typing import Iterator, Protocol
 
 import mne
 import numpy as np
@@ -30,7 +30,7 @@ class Block:
 
 
 class Live(Protocol):
-    def __iter__(self) -> Iterable[Block]: ...
+    def __iter__(self) -> Iterator[Block]: ...
 
 
 def canonical(names):
@@ -45,8 +45,8 @@ def checked(blocks, origin):
     identity = stamp = None
     first = 0
     for seq, b in enumerate(blocks, 1):
-        if (b.origin != origin or b.seq != seq or b.first != first or not 100 <= b.hz <= 4096
-                or int(b.hz) != b.hz or b.unit not in ("uV", "V", "GDF-native")
+        if (type(b.seq) is not int or type(b.first) is not int or b.origin != origin or b.seq != seq or b.first != first or not 100 <= b.hz <= 4096
+                or int(b.hz) != b.hz or b.unit not in ("uV", "V", "GDF:0", "GDF:512")
                 or not 1 <= len(b.names) <= 256 or b.names != canonical(b.names)
                 or not len(b.data) or b.data.shape != (len(b.data), len(b.names))
                 or b.valid.shape != (len(b.data),) or not np.isin(b.valid, (0, 1)).all()):
@@ -55,7 +55,7 @@ def checked(blocks, origin):
         if identity and current != identity:
             raise ValueError("stream changed")
         if origin == "live":
-            if (b.unit == "GDF-native" or type(b.device_ns) is not int or b.device_ns < 0
+            if (b.unit.startswith("GDF:") or type(b.device_ns) is not int or b.device_ns < 0
                     or (stamp is not None and (b.device_ns <= stamp or
                         abs((b.device_ns - anchor) * b.hz / 1e9 - first) > 1))):
                 raise ValueError("unmapped or discontinuous acquisition clock")
@@ -98,7 +98,7 @@ def gdf_signal(raw, path):
         codes = np.frombuffer(f.read(122), dtype="<u2")
     if len(codes) != 61 or len(set(codes)) != 1 or codes[0] not in (0, 512, 4274, 4275):
         raise ValueError("mixed or unsupported GDF physical dimensions")
-    unit = "V" if codes[0] in (4274, 4275) else "GDF-native"
+    unit = "V" if codes[0] in (4274, 4275) else f"GDF:{codes[0]}"
     return raw.get_data(picks=list(range(61))), unit
 
 

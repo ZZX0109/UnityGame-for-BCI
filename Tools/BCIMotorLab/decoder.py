@@ -92,13 +92,13 @@ class Model:
     method: str
     classifier: object
     whitening: np.ndarray | None = None
-    native: bool = False
+    native: str | None = None
 
     def check(self, b):
         synthetic = self.method == "sim32"
         names, hz = (CHANNELS_32, 250) if synthetic else (tuple(EEG), FS)
         if ((b.origin == "synthetic") != synthetic or b.names != names or b.hz != hz
-                or (b.unit == "GDF-native") != self.native):
+                or (b.unit if b.unit.startswith("GDF:") else None) != self.native):
             raise ValueError("incompatible origin, montage, units or sample rate")
 
     def predict(self, window):
@@ -118,7 +118,7 @@ def classifier(x, y):
         C=.1, class_weight="balanced", max_iter=1000, random_state=42)).fit(x, y)
 
 
-def fit_ofner(records, method="tangent", native=False):
+def fit_ofner(records, method="tangent", native=None):
     if set(records) != set(TRAIN):
         raise ValueError("only R01–06 training, all six required")
     if method == "M1":
@@ -159,7 +159,7 @@ def train(root, subject, method, evaluation=None):
             if (len(records[run].trials) != 18 or
                     np.any(np.ptp(x[:, :audit["usable_prefix_samples"]], axis=1) == 0)):
                 raise ValueError("incomplete or flat training run")
-    return fit_ofner(records, method, unit == "GDF-native")
+    return fit_ofner(records, method, unit if unit.startswith("GDF:") else None)
 
 
 def sim_features(window):

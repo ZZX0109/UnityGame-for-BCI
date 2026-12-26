@@ -207,8 +207,11 @@ namespace Neuralife.G2
             Text(230,729,m==null?"—":$"{Trial.TimeS:F3}  /  {m.Duration*.001:F2} s",16,blue,263);
             if(task==MotorTask.Gaze)Text(485,729,"鼠标模拟眼动   ·   中央目标驻留 800 ms + CLOSE，仅预览",16,gold,660);
             else if(m!=null)Text(485,729,$"决策 {Results.Summary.decisions}    拒判 {Results.Summary.rejects}    错误触发 {Results.Summary.falseTriggers?.ToString()??"—"}",16,muted,610);
-            if(Key(1220,726,335,"导出   CSV   /   JSON   /   HTML") && Results!=null)
+            if(Key(1220,726,335,m==null && Results!=null?"导出上次试次":"导出   CSV   /   JSON   /   HTML") && Results!=null)
             {
+                if(m!=null && !m.Gate.Stopped && m.Live)
+                { motorStatus="先停止实时输入再导出本次试次";return; }
+                Playing=false;
                 try
                 {
                     var path=Results.Export(Path.Combine(Application.persistentDataPath,"BCIMotorLab"));

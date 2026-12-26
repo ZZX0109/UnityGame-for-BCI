@@ -82,7 +82,7 @@ namespace Neuralife.G2
             if (raw && (Origin == "synthetic"
                 ? p.hz != 250 || p.channels != 32 || p.model != "sim32" || p.unit != "uV"
                 : p.hz != 512 || p.channels != 61 || !(p.model is "tangent" or "M1") ||
-                  !(p.unit == "uV" || Origin == "recorded" && p.unit == "native")))
+                  !(p.unit == "uV" || Origin == "recorded" && (p.unit=="GDF:0" || p.unit=="GDF:512"))))
                 return Stop("montage");
             if (p.c3 != null || p.cz != null || p.c4 != null || p.power != null)
             {
@@ -98,6 +98,10 @@ namespace Neuralife.G2
             if (!(p.command is "OPEN" or "CLOSE" or "REST" or "HOLD" or "REJECT") ||
                 Last == null && p.command != "REST" || p.command == "HOLD" && ClosingSince < 0)
                 return Stop("invalid_command");
+            if (raw && (p.tMs != p.seq*(Origin=="synthetic"?100:125)
+                || p.decision != (p.seq%2==0 && p.tMs >= (Origin=="synthetic"?1000:2000))
+                || !p.decision && p.command!=Command))
+                return Stop("sample_clock");
             if (raw && p.decision && (!p.score.HasValue || !(p.prediction is "OPEN" or "CLOSE" or "REST")
                 || p.command != (p.score < .6 ? "REJECT" : p.prediction)))
                 return Stop("decoder_contract");

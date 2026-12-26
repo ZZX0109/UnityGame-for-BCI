@@ -205,6 +205,7 @@ namespace Neuralife.G2
                 motorPanel=true;
                 motorReady=false;
                 motorStatus="选择信号来源和实验任务，点击开始";
+                if(Chosen=="preset" && Results==null)PrepareMotor(false);
                 GUI.matrix=matrix;
                 return;
             }

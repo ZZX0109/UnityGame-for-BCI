@@ -113,6 +113,31 @@ class LogicTests
             "null hardware and JSON readback");
         Check(File.ReadLines(Path.Combine(dir,"frames.csv")).Count()==1084 &&
               File.ReadAllText(Path.Combine(dir,"report.html")).Contains("RH5DG2"), "CSV and standalone HTML");
+        using(var live = new MotorSession(MotorTask.Sync,false,"live"))
+        using(var sender = new System.Net.Sockets.UdpClient())
+        {
+            void Send(int seq, string command)
+            {
+                var packet = new MotorPacket {session=live.Id, origin="live", model="M1", unit="uV",
+                    hz=512, channels=61, seq=seq, tMs=seq*125, command=command,
+                    sentMs=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()};
+                var data=System.Text.Encoding.UTF8.GetBytes(Neuralife.Sdk.Wire.Encode(packet));
+                sender.Send(data,data.Length,"127.0.0.1",17540);
+            }
+            Send(0,"REST");live.Step(0);
+            Check(!live.Waiting && !live.Gate.Stopped, "loopback session");
+            Send(1,"REST"); Send(2,"STOP"); live.Step(25);
+            Check(live.Gate.Termination=="live_stop", "STOP preempts queued future sample");
+        }
+        using var evaluation = new MotorSession(MotorTask.Sync,false,"synthetic",args[0]);
+        var blind = new MotorReport(evaluation);
+        evaluation.Step(0);
+        blind.Add(evaluation,new MotorTick{ms=0});
+        Check(blind.Summary.falseTriggers==null && blind.Summary.graspRate[1]==null, "unobserved is not zero");
+        using var injected = new MotorSession(MotorTask.Fault,false,"preset");
+        var negative = new MotorReport(injected);
+        for(int t=0;t<=3275;t+=25){injected.Step(t);negative.Add(injected,new MotorTick{ms=t});}
+        Check(negative.Summary.falseTriggers==1 && negative.Summary.rejects==1, "one error and one rejection, no heartbeat inflation");
         Console.WriteLine(checks+" checks passed");
     }
 }

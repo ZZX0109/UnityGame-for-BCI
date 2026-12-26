@@ -42,7 +42,7 @@ def decode(blocks, origin, model, *, show_scope=False, session=None):
     for b in checked(blocks, origin):
         model.check(b)
         if not seq:
-            unit = "native" if b.unit == "GDF-native" else "uV"
+            unit = b.unit if b.unit.startswith("GDF:") else "uV"
             hz = int(b.hz)
             step = 25 if hz == 250 else 64
             decoder = Decoder(model, hz)
@@ -54,12 +54,19 @@ def decode(blocks, origin, model, *, show_scope=False, session=None):
         pos = 0
         while pos < len(b.data):
             end = min(len(b.data), pos + step-len(pending))
-            x = b.data[pos:end] * (1e6 if b.unit == "V" else 1.)
+            # Ofner fitting uses volts for known physical dimensions. Keep display
+            # scaling separate so the baseline sees exactly the training units.
+            x = np.asarray(b.data[pos:end], dtype=float)
+            if model.method != "sim32" and b.unit == "uV":
+                x = x * 1e-6
+            elif model.method == "sim32" and b.unit == "V":
+                x = x * 1e6
             valid = b.valid[pos:end]
             pos = end
-            if not np.all(valid) or not np.isfinite(x).all():
+            bad = np.flatnonzero(~np.asarray(valid, bool) | ~np.isfinite(x).all(axis=1))
+            if len(bad):
                 command, quality, reason = "STOP", "lost", "invalid_signal"
-                t += 1
+                t = round((count+len(pending)+int(bad[0])+1)*1000/hz)
                 yield packet()
                 return
             pending = np.concatenate((pending, x))
@@ -68,7 +75,12 @@ def decode(blocks, origin, model, *, show_scope=False, session=None):
             samples, pending = pending, pending[:0]
             count += step
             t = round(count*1000/hz)
-            history = np.concatenate((history, samples))[-hz:]
+            if t >= 600000:
+                command, reason, prediction, score = "STOP", "duration", None, None
+                yield packet()
+                return
+            display = samples*1e6 if unit == "uV" and model.method != "sim32" else samples
+            history = np.concatenate((history, display))[-hz:]
             if len(history) == hz and np.any(np.ptp(history, axis=0) == 0):
                 command, quality, reason = "STOP", "lost", "flat_channel"
                 yield packet()
@@ -78,9 +90,9 @@ def decode(blocks, origin, model, *, show_scope=False, session=None):
                 prediction, score = result
                 command = prediction if score >= THRESHOLD else "REJECT"
                 reason = "" if command != "REJECT" else "low_score"
-            yield packet(result is not None, **(scope(samples, history, picks, hz) if show_scope else {}))
+            yield packet(result is not None, **(scope(display, history, picks, hz) if show_scope else {}))
             seq += 1
-    t += 1
+    t = max(t+1, round((count+len(pending))*1000/hz))
     command, reason, prediction, score = "STOP", "end", None, None
     yield packet()
 
@@ -115,7 +127,18 @@ def publish_live(source, model, session, *, show_scope=False, port=17540):
     """Site-supplied read-only Block iterator. Loopback Unity receiver only."""
     if not session:
         raise ValueError("use the fresh Unity session nonce")
+    def fresh():
+        for b in source:
+            # Adapter maps device timestamps to this host's monotonic clock.
+            if not b.hz or type(b.device_ns) is not int:
+                raise ValueError("missing clock")
+            last_ns = b.device_ns + round((len(b.data)-1)*1e9/b.hz)
+            now = time.monotonic_ns()
+            if last_ns > now or now - b.device_ns > 250_000_000:
+                raise ValueError("future or stale live samples")
+            yield b
+
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-        for row in decode(source, "live", model, session=session, show_scope=show_scope):
+        for row in decode(fresh(), "live", model, session=session, show_scope=show_scope):
             row["sentMs"] = time.time_ns()//1_000_000
             sock.sendto(encode(row).encode(), ("127.0.0.1", port))

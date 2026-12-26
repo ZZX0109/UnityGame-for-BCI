@@ -12,7 +12,7 @@ namespace Neuralife.G2
             public string subject,run,origin,source,value_kind,side,timeline_sha256;
             public string schema,build,group,source_sha256;
             public Decision[] decisions;
-            public bool virtual_only;
+            public bool virtual_only,test_only;
             public int trials,heartbeat_ms,display_hold_ms;
         }
         const string Version="hs-replay/1";
@@ -43,7 +43,7 @@ namespace Neuralife.G2
             var bytes=Bytes(Path.Combine(folder,id+".csv"));
             var meta=Bytes(Path.Combine(folder,id+".json"));
             var m=Parse<Metadata>(meta);
-            if(m.schema!=Version||m.build!="b05-v1")throw new InvalidDataException("版本不兼容");
+            if(m.test_only||m.schema!=Version||m.build!="b05-v1")throw new InvalidDataException("版本不兼容");
             if(entry==null||entry.run!=id||m.subject!="S02"||m.run!=(id=="R09"?"9":"10")||
                 m.group!="historical"||m.origin!="public_historical_replay"||m.source!="PRED"||
                 m.value_kind!="estimated"||m.side!="right"||!m.virtual_only||m.trials!=18||
@@ -59,6 +59,8 @@ namespace Neuralife.G2
             for(int i=0;i<18;i++){
                 var d=m.decisions[i];
                 if(d==null||d.seq!=i||d.trial==null||!d.trial.StartsWith("0"+id.Substring(1)+"-",StringComparison.Ordinal)||
+                   (d.has_score && (!(d.score>=0 && d.score<=1) ||
+                    !(d.prediction is "OPEN" or "CLOSE" or "REST") || d.command!=(d.score<.6?"REJECT":d.prediction)))||
                    !trials.Add(d.trial)||d.playback_ms<=last||d.playback_ms%100!=0||
                    d.playback_ms/100+1>=lines.Length||
                    lines[d.playback_ms/100+1]!=$"{d.playback_ms/100},{d.playback_ms},{d.command}")

@@ -66,7 +66,7 @@ def test_real_classifiers_on_random_fixture(method):
     model = fit_ofner(records, method)
     raw = rng.normal(size=(9*FS, 61))
     batch = cut_run(raw.T.copy(), events, 9, {})
-    rows = list(decode(arrays(raw, np.ones(len(raw)), FS, EEG, "recorded", size=73),
+    rows = list(decode(arrays(raw, np.ones(len(raw)), FS, EEG, "recorded", unit="V", size=73),
                        "recorded", model))
     assert rows[16]["tMs"] == 2000 and rows[16]["decision"]
     for i, x in enumerate(batch.windows):
@@ -76,7 +76,7 @@ def test_real_classifiers_on_random_fixture(method):
         assert p["command"] == (label if score >= .6 else "REJECT")
         assert "c3" not in p
     raw[2*FS:] *= 100
-    r = list(decode(arrays(raw, np.ones(len(raw)), FS, EEG, "recorded"), "recorded", model))
+    r = list(decode(arrays(raw, np.ones(len(raw)), FS, EEG, "recorded", unit="V"), "recorded", model))
     assert r[16]["score"] == rows[16]["score"]
 
 
@@ -87,3 +87,26 @@ def test_external(blocks, sim):
                  ("session", "old"), ("score", -1), ("tMs", 9999)]:
         with pytest.raises(ValueError):
             list(external(rows[:2]+[dict(rows[2], **{k: v})]+rows[3:]))
+
+
+def test_live_rejects_stale_acquisition_before_send(monkeypatch):
+    from . import protocol
+    b = next(arrays(np.zeros((64, 61)), np.ones(64), FS, EEG, "live"))
+    monkeypatch.setattr(protocol.time, "monotonic_ns", lambda: 1_000_000_000)
+    for stamp in (0, 900_000_000):
+        with pytest.raises(ValueError, match="future or stale"):
+            protocol.publish_live([replace(b, device_ns=stamp)], Model("M1", None), "fixture")
+
+
+def test_units_and_dropout_clock(blocks, sim):
+    a, b = blocks[:2]
+    valid = b.valid.copy()
+    valid[9] = False
+    output = list(decode([a, replace(b, valid=valid)], "synthetic", sim))
+    assert output[-1]["tMs"] == 140 and output[-1]["command"] == "STOP"
+    raw = next(arrays(np.zeros((64, 61)), np.ones(64), FS, EEG, "recorded", unit="GDF:0"))
+    native = Model("tangent", None, native="GDF:0")
+    native.check(raw)
+    for unit in ("GDF:512", "uV"):
+        with pytest.raises(ValueError):
+            native.check(replace(raw, unit=unit))
