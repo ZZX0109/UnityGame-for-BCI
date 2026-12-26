@@ -48,3 +48,7 @@ H 将双手追踪检查提前到本步任何提示之前，停止后不补发。
 ## 2026-12-27 02:13:00 · reuse current-step samples and profile 12-object selection · 检查点 fa60b55
 
 复用每只手在本物理步采集的候选、持有和反馈数据，按步号隔离，避免过期读取。去除每物体的临时回调和碰撞体 LINQ 枚举，交接时把释放记到原手侧。Tools/R4Interaction/LayoutProbe.cs 在 .NET 8 对同一输入预热 128 步，再测 12 件 × 双手 × 4096 步。用 Git 233cdde 版 ObjectRules.cs 在临时工程复测得到 458752 字节，本次同一 Arbiter.Choose 循环为 0 字节。仅为该线程的托管分配观测，非 Unity 帧耗时。check.py 通过 877 个断言和所有既有结构、记录与切片检查，兼容编译 0 错误。下一步检查导出证据能否拒绝异常装盘。
+
+## 2026-12-27 02:15:11 · reject inconsistent tool results and feedback receipts · 检查点 536af39
+
+事件审计已补工具身份、持柄手侧、夹持与松夹状态、放稳来源、回执有效性与请求强度检查。原审计器在新增反例中接受 11 类错误记录。修复后 python Tools/R4Interaction/check.py 退出 0，4 组对照通过，1 个关节丢失的合成变体保留失败原因且无得分，21 个损坏变体全部拒绝。兼容性核对仍通过，未引入样本数据或覆盖旧任务。接下来复跑全库 Python，更新验收边界并核验远端。

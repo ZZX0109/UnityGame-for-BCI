@@ -34,6 +34,87 @@ def rows(path, feedback):
         yield row
 
 
+def finite(value):
+    return type(value) in (int, float) and math.isfinite(value)
+
+
+class FeedbackAudit:
+    def __init__(self, condition):
+        self.condition = condition
+        self.requests = {}
+        self.received = set()
+
+    def observe(self, row, seen):
+        event = row["event"]
+        require(row["measurement"] is None and row["latency_us"] is None,
+                "unverified force or latency")
+        if event == "observation":
+            proxy = row["proxy"]
+            require((row["valid"] and finite(proxy) and 0 <= proxy <= 1)
+                    or (not row["valid"] and proxy is None), "proxy validity")
+            return
+        ref = row["source_seq"]
+        require(type(ref) is int, "invalid observation reference")
+        anchor = seen.get(ref)
+        require(anchor and anchor["event"] == "observation" and anchor["valid"] and
+                all(anchor[k] == row[k] for k in ("step","object_id","tool_id","side","zone","reason")),
+                "orphan feedback")
+        amplitude = row["amplitude"]
+        require(finite(amplitude) and 0 <= amplitude <= .450001, "intensity")
+        if event == "request":
+            require(self.condition in ("Fake","Unsupported","Controller") and row["valid"],
+                    "request in a silent condition or invalid request")
+            require(ref not in self.requests, "duplicate request")
+            self.requests[ref] = amplitude
+            return
+        require(ref in self.requests and ref not in self.received, "missing request or repeated receipt")
+        require(amplitude == self.requests[ref], "receipt differs from request")
+        require(row["valid"] == (event in {"simulated","driver_ack"}), "receipt validity")
+        require(event == "refused" or self.condition == "Fake" and event == "simulated"
+                or self.condition == "Unsupported" and event == "unsupported"
+                or self.condition == "Controller" and event != "simulated", "receipt contradicts condition")
+        self.received.add(ref)
+
+
+class ToolAudit:
+    def __init__(self):
+        self.tool = self.target = self.holder = 0
+        self.released = set()
+
+    def observe(self, row):
+        obj, event, tool = row["object_id"], row["event"], row["tool_id"]
+        require(tool > 0 and self.tool in (0, tool) and finite(row["gap_mm"]) and row["gap_mm"] >= 0,
+                "tool metadata")
+        self.tool = tool
+        owner = row["handle_owner"]
+        if event in {"clamp","tool_lift","unclamp"}:
+            require(type(owner) is int and owner in (1,2) and row["side"] == ("left" if owner==1 else "right"),
+                    "handle owner and side disagree")
+        if event == "clamp":
+            require(not self.target and obj > 0 and obj == row["left_tip"] == row["right_tip"]
+                    and row["clamp_owner"] == obj, "invalid clamp")
+            self.target, self.holder = obj, owner
+            self.released.discard(obj)
+        elif event == "tool_lift":
+            require(obj == self.target > 0 and owner == self.holder and row["clamp_owner"] == obj,
+                    "lift without an active clamp")
+        elif event in {"unclamp","lost"}:
+            require(obj == self.target > 0 and row["clamp_owner"] == 0, "unmatched detachment")
+            if event == "unclamp":
+                require(owner == self.holder, "handle changed during release")
+                self.released.add(obj)
+            else:
+                require(not row["valid"], "loss marked successful")
+            self.target = self.holder = 0
+        elif event in {"tool_release","tool_grab","reset"}:
+            # The runtime may log the handle change immediately before T.lost.
+            # Any outstanding placement must be disqualified on either edge.
+            self.released.clear()
+            self.holder = 0
+            if event == "reset":
+                self.target = 0
+
+
 def audit(folder):
     main = list(rows(folder/"events.jsonl", False))
     feedback = list(rows(folder/"feedback.jsonl", True))
@@ -45,8 +126,9 @@ def audit(folder):
     dt = start["fixed_dt_s"]
     require(0 < dt < 1 and start["source"] in ("synthetic", "live", "replay"), "clock/source")
     require(start["input"] != "simulated" or start["source"] == "synthetic", "simulated provenance")
-    seen, pending, placed, grabbed, released, lifted = {}, set(), set(), set(), set(), set()
-    clamp, last_step = 0, -1
+    seen, placed, grabbed, released, lifted = {}, set(), set(), set(), set()
+    hints, tools = FeedbackAudit(start["condition"]), ToolAudit()
+    last_step = -1
     counts = Counter()
     for row in sorted(main+feedback, key=lambda r:r["seq"]):
         seq, step, obj, event = row["seq"], row["step"], row["object_id"], row["event"]
@@ -56,37 +138,12 @@ def audit(folder):
         last_step = step
         seen[seq] = row
         counts[row["module"]+"."+event] += 1
+        if event in {"grab","lift","release","placed","clamp","tool_lift","unclamp"}:
+            require(row["valid"], f"invalid success event at {seq}")
         if row["module"] == "H":
-            require(row["measurement"] is None and row["latency_us"] is None, "unverified force or latency")
-            if event == "observation":
-                proxy = row["proxy"]
-                require((row["valid"] and proxy is not None and math.isfinite(proxy) and 0 <= proxy <= 1)
-                        or (not row["valid"] and proxy is None), "proxy validity")
-                continue
-            ref = row["source_seq"]
-            anchor = seen.get(ref)
-            require(anchor and anchor["event"] == "observation" and anchor["valid"] and
-                    all(anchor[k] == row[k] for k in ("step","object_id","tool_id","side","zone","reason")),
-                    "orphan feedback")
-            require(0 <= row["amplitude"] <= .451, "intensity")
-            if event == "request":
-                require(ref not in pending, "duplicate request")
-                pending.add(ref)
-            else:
-                require(ref in pending, "missing request")
-                pending.remove(ref)
-                require(event != "simulated" or start["condition"] == "Fake", "false simulated receipt")
-                require(event != "driver_ack" or start["condition"] == "Controller", "false driver receipt")
+            hints.observe(row, seen)
         elif row["module"] == "T":
-            require(row["tool_id"] > 0 and row["gap_mm"] >= 0, "tool metadata")
-            if event == "clamp":
-                require(not clamp and obj > 0 and obj == row["left_tip"] == row["right_tip"]
-                        and row["clamp_owner"] == obj and row["handle_owner"] in (1,2), "invalid clamp")
-                clamp = obj
-            elif event in {"unclamp", "lost", "reset"}:
-                if event == "unclamp":
-                    require(obj == clamp and clamp > 0 and row["handle_owner"] in (1,2), "invalid unclamp")
-                clamp = 0
+            tools.observe(row)
         elif event == "grab":
             require(obj > 0 and obj not in grabbed, "duplicate drive")
             grabbed.add(obj)
@@ -103,13 +160,15 @@ def audit(folder):
             if event == "release":
                 released.add(obj)
         elif event == "placed":
-            require(obj in released and obj in lifted and obj not in placed and obj != clamp, "invalid score")
+            require(obj in released and obj in lifted and obj not in placed and obj != tools.target, "invalid score")
+            require(row["tool_id"] == tools.tool and (tools.tool == 0 or obj in tools.released),
+                    "placement requires an intentional release by the original tool")
             placed.add(obj)
-    require(not pending, "unmatched requests")
+    require(len(hints.requests) == len(hints.received), "unmatched requests")
     require(start["condition"] != "Off" or not feedback, "silent mode generated feedback")
     return dict(trial_id=start["trial_id"], build=start.get("build"), source=start["source"],
                 condition=start["condition"], layout=start["layout"], seed=start["seed"], clock=start["clock"],
-                placed=sorted(placed), active_clamp=clamp, events=dict(counts),
+                placed=sorted(placed), active_clamp=tools.target, events=dict(counts),
                 rejected=[(r["step"],r.get("reason")) for r in main if not r["valid"]])
 
 
