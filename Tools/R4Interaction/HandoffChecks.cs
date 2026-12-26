@@ -6,6 +6,33 @@ partial class Check
 {
     static void Handoffs(string[] args)
     {
+        foreach(int side in new[]{1,2})
+        {
+            int other=3-side;
+            var hands=new GripTransitions();
+            hands.Add(side,other);
+            Expect(hands.ShouldWithdraw(side,true) && !hands.ShouldWithdraw(other,true),"only giver disarmed");
+            Expect(hands.ShouldWithdraw(other,false),"missing samples disarm even a previous holder");
+            hands.Add(0,side);
+            Expect(!hands.ShouldWithdraw(side,true),"other verified binding retained");
+            var reverse=new GripTransitions();
+            reverse.Add(0,side);
+            reverse.Add(side,other);
+            Expect(!reverse.ShouldWithdraw(side,true),"input withdrawal independent of object order");
+            hands=new GripTransitions();
+            hands.Add(3,0);
+            Expect(!hands.ShouldWithdraw(side,true),"jaw release preserves handle input");
+            hands.Add(0,0,side);
+            Expect(hands.ShouldWithdraw(side,true),"unverified new binding cannot retain input");
+            var gate=new Arbiter();
+            var candidate=new[]{new Evidence{Id=101,Fresh=true,Mask=3}};
+            gate.Choose(1,candidate,0);
+            gate.Choose(2,candidate,0);
+            gate.CancelPending();
+            Expect(gate.Choose(2,candidate,0)==0 && gate.Reason=="stale_step","cancel preserves anti-replay");
+            Expect(gate.Choose(3,candidate,0)==0 && gate.Choose(4,candidate,0)==0
+                && gate.Choose(5,candidate,0)==101,"fresh dwell required after withdrawal");
+        }
         foreach(int giver in new[]{1,2})
         foreach(bool airborne in new[]{false,true})
         {

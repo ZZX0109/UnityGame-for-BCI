@@ -175,8 +175,24 @@ namespace Neuralife.R4Interaction
                     current.ValidSkinClearance;
             }
             ToolStep();
-            foreach(var p in props) ObserveProp(p);
+            var input=new GripTransitions();
+            foreach(var p in props)
+            {
+                int before=p.State.Owner;
+                ObserveProp(p);
+                input.Add(before,p.State.Owner,p.Fresh?0:p.Hand);
+            }
+            for(int h=0;h<2;h++)
+                if(input.ShouldWithdraw(h+1,freshStep[h]==step)) Withdraw(h);
             ReadFeedback();
+        }
+
+        void Withdraw(int h)
+        {
+            host.contactDriver.ManualIntent[h]=false;
+            requested[h]=previous[h]=0;
+            gates[h].CancelPending();
+            if(toolSide==h+1) jawControl.Cancel();
         }
 
         void ObserveProp(DeskProp p)

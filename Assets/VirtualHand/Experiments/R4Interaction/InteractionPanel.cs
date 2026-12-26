@@ -81,7 +81,8 @@ namespace Neuralife.R4Interaction
                 evidence=GUILayout.Toggle(evidence,"显示证据");
                 if(evidence)
                 {
-                    GUILayout.Label($"步 {step}   判据  {refused[hand]}");
+                    string command=host.contactDriver.ManualIntent[hand]?"握住":"松开";
+                    GUILayout.Label($"步 {step}   输入 {command}   判据  {refused[hand]}");
                     foreach(var obj in props)
                     {
                         var s=obj.State;
@@ -109,11 +110,18 @@ namespace Neuralife.R4Interaction
         }
         void Pose(int id,ManualGripPose? pose,bool prepare)
         {
-            if(!host.TrySetManualGripPose(Side,id,pose,prepare)) { status="手形请求被拒绝"; return; }
             bool close=pose.HasValue && !prepare;
-            host.contactDriver.ManualIntent[hand]=close;
-            requested[hand]=close?id:0;
-            if(!close) previous[hand]=0;
+            if(!close) Withdraw(hand);
+            if(close && (step<=0 || freshStep[hand]!=step))
+            {
+                Withdraw(hand);
+                status="追踪恢复后请重新握住";
+                return;
+            }
+            if(!host.TrySetManualGripPose(Side,id,pose,prepare)) { status="手形请求被拒绝"; return; }
+            if(!close) return;
+            host.contactDriver.ManualIntent[hand]=true;
+            requested[hand]=id;
         }
     }
 }

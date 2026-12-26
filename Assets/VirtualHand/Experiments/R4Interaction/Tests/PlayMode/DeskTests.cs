@@ -127,6 +127,30 @@ namespace Neuralife.R4Interaction.Tests
         }
 
         [UnityTest]
+        public IEnumerator MissedLeftSampleDisarmsOnlyLeftInput()
+        {
+            lab.Begin();
+            yield return new WaitForSeconds(1.1f);
+            Assert.True(host.ManualContactReady);
+            var driver=host.contactDriver;
+            var read=driver.ManualCandidateSelector;
+            Assert.IsNotNull(read);
+            driver.ManualIntent[0]=driver.ManualIntent[1]=true;
+            try
+            {
+                // Omit only the left observation. Both wrists remain in the scene.
+                driver.ManualCandidateSelector=(side,tick)=>(int)side==0?0:read(side,tick);
+                yield return new WaitForFixedUpdate();
+                Assert.False(driver.ManualIntent[0]);
+                Assert.True(driver.ManualIntent[1]);
+            }
+            finally { driver.ManualCandidateSelector=read; }
+            for(int i=0;i<4;i++) yield return new WaitForFixedUpdate();
+            Assert.False(driver.ManualIntent[0]);
+            Assert.True(lab.Running);
+        }
+
+        [UnityTest]
         public IEnumerator DisconnectStopsAndDiscardsGrip()
         {
             lab.Begin();

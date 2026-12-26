@@ -92,6 +92,9 @@ namespace Neuralife.R4Interaction
         readonly Dictionary<int,(int step,int count)> history=new Dictionary<int,(int,int)>();
         int lastStep;
         public string Reason { get; private set; }
+        // Discard dwell without rolling back the last accepted step.
+        public void CancelPending() => history.Clear();
+
         public int Choose(int step, IReadOnlyList<Evidence> all, int held)
         {
             if(step<=lastStep)
@@ -136,6 +139,24 @@ namespace Neuralife.R4Interaction
             if (best!=0) Reason="supported";
             return best;
         }
+    }
+
+    // Collect the full step before changing input. Losing a target held by the
+    // jaws (owner 3) never means the operator has let go of the handle.
+    public struct GripTransitions
+    {
+        int ended, held;
+        static int Bit(int hand) => hand==1 ? 1 : hand==2 ? 2 : 0;
+
+        public void Add(int before,int after,int unverifiedHand=0)
+        {
+            if(before!=after) ended|=Bit(before);
+            ended|=Bit(unverifiedHand);
+            held|=Bit(after);
+        }
+
+        public bool ShouldWithdraw(int hand,bool fresh) =>
+            !fresh || (ended & ~held & Bit(hand))!=0;
     }
 
     public struct Observation
