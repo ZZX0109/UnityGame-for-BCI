@@ -102,7 +102,7 @@ namespace Neuralife.R4Interaction
             GUI.enabled=true;
             if(!Running || mode==FeedbackMode.Off) return;
             if(suspended || observer==null) { GUILayout.Label("已停输出  ·  请重新开试次"); return; }
-            GUILayout.Label("提示回执   "+observer.Receipt);
+            GUILayout.Label("最近提示   "+observer.LastHint[hand]+"   /   "+observer.Receipt);
             if(mode==FeedbackMode.Controller && consent && GUILayout.Button("立即停止反馈")) { StopFeedback(); return; }
             for(int z=0;z<(toolId==0?6:8);z++)
             {

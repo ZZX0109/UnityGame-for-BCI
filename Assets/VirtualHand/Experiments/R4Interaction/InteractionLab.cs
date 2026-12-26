@@ -161,7 +161,9 @@ namespace Neuralife.R4Interaction
                     p.Slip=binding.SlipM;
                 }
                 int source=p.Hand!=0?p.Hand:p.State.Owner;
-                p.Fresh=source==0 || source==3 || freshStep[source-1]==step;
+                p.Fresh=source==0 || source==3 || freshStep[source-1]==step &&
+                    lab.contactDriver.TryGetManualGraspProximity((FingerContactHand)(source-1),id,out var current) &&
+                    current.ValidSkinClearance;
             }
             ToolStep();
             foreach(var p in props) ObserveProp(p);
@@ -191,6 +193,11 @@ namespace Neuralife.R4Interaction
             float bottom=p.Profile.colliders.Min(c=>c.bounds.min.y);
             bool inside=flat.magnitude+p.Spec.Width*.5f<=radius;
             bool elevated=bottom>front.y+(toolId!=0?Rim:.005f);
+            if(toolId!=0 && p.Spec.ToolTarget)
+            {
+                if(owner!=0 || !inside || handle.Hand==0 || !toolFresh) p.Plating=false;
+                else if(prior==3) p.Plating=opened && p.Route.Eligible;
+            }
             bool moved=toolId!=0 ? p.Route.Advance(owner==3,elevated,flat.magnitude>radius,inside) :
                 Vector2.Distance(new Vector2(at.x,at.z),new Vector2(p.StartPoint.x,p.StartPoint.z))>.035f;
             bool still=body.velocity.sqrMagnitude<.0004f && body.angularVelocity.sqrMagnitude<.16f;
@@ -202,7 +209,7 @@ namespace Neuralife.R4Interaction
                     (!p.Spec.Wrap || Vector3.Dot(p.transform.up,Vector3.up)>.96f),
                 IntendedRelease=released,Depth=depth};
             if(!observation.Fresh && prior!=0) observation.Bound=false;
-            if(toolId!=0 && p.Spec.ToolTarget && (handle.Hand==0 || !toolFresh))
+            if(toolId!=0 && p.Spec.ToolTarget && !p.Plating)
                 observation.Inside=false;
             if(owner==0 && prior==0 && !p.State.Lifted && elevated && !p.UnownedLift)
             {

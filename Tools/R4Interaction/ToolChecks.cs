@@ -11,6 +11,8 @@ partial class Check
         Expect(!route.Advance(true,true,false,true),"below lip");
         route.Advance(true,true,true,false);
         Expect(route.Advance(true,true,false,true),"clean crossing");
+        Expect(route.Advance(true,false,false,true),"can lower inside plate");
+        Expect(!route.Advance(true,false,true,false) && !route.Eligible,"cannot leave and reenter under rim");
         route.Advance(false,true,false,false);
         Expect(!route.Advance(true,true,false,true),"crossing not inherited");
         foreach(var fine in new[]{false,true})

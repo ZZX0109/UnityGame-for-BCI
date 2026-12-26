@@ -28,11 +28,15 @@ namespace Neuralife.R4Interaction
     public sealed class PlateRoute
     {
         bool armed;
+        public bool Eligible { get; private set; }
         public bool Advance(bool clamped,bool raised,bool outside,bool inside)
         {
-            if(!clamped || !raised) armed=false;
+            if(!clamped) { armed=Eligible=false; return false; }
+            if(!inside) Eligible=false;
+            if(!raised) armed=false;
             else if(outside) armed=true;
-            return armed && inside;
+            if(armed && inside) Eligible=true;
+            return Eligible;
         }
     }
 

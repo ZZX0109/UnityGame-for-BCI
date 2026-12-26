@@ -55,6 +55,7 @@ namespace Neuralife.R4Interaction
         public readonly RecordingFeedbackSink Recorder=new RecordingFeedbackSink();
         public readonly RecordingFeedbackSink Fake=new RecordingFeedbackSink(FeedbackModality.Haptic);
         bool stopped;
+        public readonly string[] LastHint={"—","—"};
         public string Receipt { get; private set; }="silent";
         public HintObserver(Trace trace,FeedbackMode mode,double dt,IPulse pulse=null)
         {
@@ -108,6 +109,7 @@ namespace Neuralife.R4Interaction
         }
         void Emit(int step,PatchSample p,string reason,bool valid)
         {
+            LastHint[p.Side-1]=reason+"  #"+p.Id;
             int source=trace.Event(step,"H","observation",p.Side,p.Id,p.Tool,valid,
                 Trace.Fields("zone",p.Zone,"reason",reason,"gap_m",p.Gap,"slip_m",p.Slip,
                     "proxy",valid?p.Proxy:null,"x",p.X,"y",p.Y,"z",p.Z,"measurement",null,

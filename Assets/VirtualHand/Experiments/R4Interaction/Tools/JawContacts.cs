@@ -43,12 +43,18 @@ namespace Neuralife.R4Interaction
                 arm.localScale=new Vector3(Vector3.Distance(anchor,end),.009f,spec.Thickness);
             }
         }
+        double collisionTime=double.NegativeInfinity;
         public void Clear() { Tips[0]=Tips[1]=default; }
+        public bool Current => System.Math.Abs(Time.fixedTimeAsDouble-collisionTime-Time.fixedDeltaTime)
+                               <Time.fixedDeltaTime*.1;
+
 
         void OnCollisionEnter(Collision hit) => OnCollisionStay(hit);
         void OnCollisionStay(Collision hit)
         {
             if(!hit.rigidbody || !hit.rigidbody.TryGetComponent<DeskProp>(out var item) || !item.Spec.ToolTarget) return;
+            if(collisionTime!=Time.fixedTimeAsDouble) Clear();
+            collisionTime=Time.fixedTimeAsDouble;
             for(int i=0;i<hit.contactCount;i++)
             {
                 var c=hit.GetContact(i);

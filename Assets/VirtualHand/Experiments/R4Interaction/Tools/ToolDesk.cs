@@ -49,7 +49,7 @@ namespace Neuralife.R4Interaction
                     -.028f+i*.071f,.241f+random.Next(-4,5)*.001f,fineTool),root.transform,front,support));
             gap=tool.Max;
             lastLeft=lastRight=lastHolder=tracked=0;
-            demand=0; pair=default; opened=toolFresh=lifted=false;
+            demand=0; pair=new Pair{Gap=gap}; opened=toolFresh=lifted=false;
             lastReason=null;
             clamp.Reset();
         }
@@ -69,7 +69,10 @@ namespace Neuralife.R4Interaction
             if(!handle) return;
             if(handle.Hand!=0) toolSide=handle.Hand;
             toolFresh=handle.Fresh && toolSide!=0 && freshStep[toolSide-1]==step;
-            leftTip=jaws.Tips[0]; rightTip=jaws.Tips[1];
+            // The callback runs before this tick's PhysX integration. Only consume
+            // the most recently completed collision batch, once.
+            leftTip=jaws.Current?jaws.Tips[0]:default;
+            rightTip=jaws.Current?jaws.Tips[1]:default;
             jaws.Clear();
             var target=props.Find(p=>p.Spec.Id==leftTip.Id);
             pair=new Pair{

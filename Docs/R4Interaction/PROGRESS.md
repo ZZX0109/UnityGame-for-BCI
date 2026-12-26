@@ -27,3 +27,7 @@ H 复用 FeedbackDispatcher 和 RecordingFeedbackSink，分开视觉、模拟和
 ## 2026-12-27 01:25:13 · regression · 检查点 7eabc74
 
 O 已补同款杯换手、空挥推碰、失追与计分保护，T 增加连续越沿检查，H 失焦与暂停停止。python Tools/R4Interaction/check.py 通过 6 项结构检查、308 个 C# 断言、4 个合成条件、7 个损坏流反例及 4 组双版本切片判定。python -m pytest -q 通过 275 项，181 个子测试通过，1 个插件弃用警告。新增 EditMode 与 PlayMode 测试，跨程序集 .NET 兼容编译 0 错误，Unity 仍未运行。git diff --check 通过。下一步整理交接，复核启动、停止与事件日志。
+
+## 2026-12-27 01:27:31 · guard rim crossing and discard stale jaw contacts · 检查点 f0e8a52
+
+复查发现夹头批次跨步、已越沿物体出盘后重新计分及柄接触无效的风险。已增加碰撞步新鲜度、丢失支撑保护和独立装盘资格，显示最近提示。python Tools/R4Interaction/check.py 通过 310 个断言、6 项结构检查及所有事件与切片对照。python -m pytest -q 再次通过 275 项，含另列的 181 个子测试，1 警告。兼容编译 0 错误。下一步完成最终核查和验收说明。
