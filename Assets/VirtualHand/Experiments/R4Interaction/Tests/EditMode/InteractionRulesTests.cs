@@ -112,6 +112,23 @@ namespace Neuralife.R4Interaction.Tests
             finally { Object.DestroyImmediate(root); }
         }
 
+        [Test]
+        public void RotatingEraserChangesItsProjectedRimClearance()
+        {
+            var root=new GameObject();
+            try
+            {
+                var target=DeskProp.Make(new Item(310,Form.Eraser,0,0,true),root.transform,Vector3.zero,null);
+                var offset=new Vector2(.0529f,0);
+                Assert.AreEqual(PlateZone.Lip,target.Footprint(offset));
+                target.Body.rotation=Quaternion.Euler(0,90,0);
+                Assert.AreEqual(PlateZone.Inside,target.Footprint(offset));
+                target.Body.rotation=Quaternion.Euler(0,0,45);
+                Assert.AreEqual(PlateZone.Lip,target.Footprint(offset));
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
         [TestCase(false)] [TestCase(true)]
         public void OpeningWithBrokenJointCannotScore(bool fine)
         {

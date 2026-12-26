@@ -28,7 +28,7 @@ namespace Neuralife.R4Interaction
             bool fineTool=layout==4;
             tool=new ToolSpec(fineTool);
             toolId=fineTool?302:301;
-            radius=.071f;
+            radius=PlateGeometry.Inner;
             goal=front+new Vector3(-.158f,0,.225f);
             var plate=new GameObject("装盘区").transform;
             plate.SetParent(root.transform,false);
@@ -38,8 +38,8 @@ namespace Neuralife.R4Interaction
                 Vector3.up*.0025f,porcelain);
             baseY=front.y+.005f;
             for(int k=0;k<32;k++)
-                DeskProp.Part(plate,PrimitiveType.Cube,new Vector3(.0145f,Rim,.004f),
-                    Quaternion.Euler(0,k*11.25f,0)*new Vector3(0,Rim*.5f,.073f),porcelain,k*11.25f);
+                DeskProp.Part(plate,PrimitiveType.Cube,new Vector3(.0145f,Rim,PlateGeometry.Wall),
+                    Quaternion.Euler(0,k*11.25f,0)*new Vector3(0,Rim*.5f,radius+PlateGeometry.Wall*.5f),porcelain,k*11.25f);
             handle=DeskProp.Make(new Item(toolId,Form.Handle,.150f,.125f),root.transform,front,host.DeskTable);
             jaws=handle.gameObject.AddComponent<JawContacts>();
             jaws.Build(tool);
@@ -207,6 +207,13 @@ namespace Neuralife.R4Interaction
             foreach(var p in props)
                 if(p.Spec.ToolTarget)
                     GUILayout.Label($"#{p.Spec.Id} 至夹心偏移 mm  "+((p.Body.position-center)*1000).ToString("F1"));
+            foreach(var p in props)
+                if(p.Spec.Id==clamped || p.Route.CanSettle && !p.State.Scored)
+                {
+                    string phase=p.Route.CanSettle?"等待盘内放稳":p.Route.Eligible?"已越沿，可松夹":
+                        p.Route.OutsideStep.HasValue?"保持高度，移入盘内":"移到盘外，底面抬过盘沿";
+                    GUILayout.Label($"#{p.Spec.Id}  ·  {phase}");
+                }
             GUILayout.Label("盘心 − 夹心 mm   "+((goal-center)*1000).ToString("F1"));
         }
     }

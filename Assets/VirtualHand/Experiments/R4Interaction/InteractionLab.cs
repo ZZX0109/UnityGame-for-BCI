@@ -46,7 +46,7 @@ namespace Neuralife.R4Interaction
         }
         bool evidence=true;
         SeatedHandSide Side => hand==0?SeatedHandSide.Left:SeatedHandSide.Right;
-        const float Rim=.024f;
+        const float Rim=PlateGeometry.Height;
         string Output => Path.Combine(Application.persistentDataPath,"NL-OTH");
 
         void OnEnable()
@@ -215,21 +215,24 @@ namespace Neuralife.R4Interaction
                 }
             Vector3 at=body.position;
             var flat=new Vector2(at.x-goal.x,at.z-goal.z);
-            float bottom=float.PositiveInfinity;
-            foreach(var part in p.Profile.colliders) bottom=Mathf.Min(bottom,part.bounds.min.y);
-            bool inside=flat.magnitude+p.Spec.Width*.5f<=radius;
+            float bottom=p.Bottom;
+            bool inside=toolId==0 && flat.magnitude+p.Spec.Width*.5f<=radius;
             bool elevated=bottom>front.y+(toolId!=0?Rim:.005f);
             bool released=prior==3 ? clamp.Released==id : prior!=0 && !host.contactDriver.ManualIntent[prior-1];
-            bool canSettle=toolId==0 || p.Spec.ToolTarget && p.Route.MaySettle(
-                owner==0 && !p.Bound,inside,prior==3 && released,toolFresh && !pair.HandleOpening?handle.Grip:default);
-            bool moved=toolId!=0 && p.Route.Advance(owner==3,elevated,flat.magnitude>radius,inside);
-            bool still=body.velocity.sqrMagnitude<.0004f && body.angularVelocity.sqrMagnitude<.16f;
+            bool moved=false;
+            if(toolId!=0 && p.Spec.ToolTarget)
+            {
+                p.Route.Observe(step,p.Footprint(flat),elevated,owner==3,owner==0 && !p.Bound,
+                    prior==3 && released,toolFresh && !pair.HandleOpening?handle.Grip:default);
+                inside=p.Route.CanSettle;
+                moved=p.Route.Eligible;
+            }
+            bool still=p.Still;
             var observation=new Observation{
                 X=at.x,Z=at.z,PriorLost=prior>=1 && prior<=2 && freshStep[prior-1]!=step,
                 Owner=owner, ToolSide=toolSide, Bound=p.Bound || owner==3, Fresh=p.Fresh && (prior!=3 || toolFresh),
-                Touch=touch,Moving=!still,Raised=elevated,Transported=moved,Inside=inside && canSettle,
-                Still=still,Supported=p.OnBase && Mathf.Abs(bottom-baseY)<.002f &&
-                    (!p.Spec.Wrap || Vector3.Dot(p.transform.up,Vector3.up)>.96f),
+                Touch=touch,Moving=!still,Raised=elevated,Transported=moved,Inside=inside,
+                Still=still,Supported=p.Supported(bottom,baseY),
                 IntendedRelease=released,Depth=depth};
             if(!observation.Fresh && prior!=0) observation.Bound=false;
             if(owner==0 && prior==0 && !p.State.Lifted && elevated && !p.UnownedLift)

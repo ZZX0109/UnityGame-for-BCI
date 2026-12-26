@@ -4,17 +4,59 @@ partial class Check
 {
     static void Tools()
     {
+        Expect(PlateGeometry.Sphere(.055f,0,.015f)==PlateZone.Inside,"fruit clears inside");
+        Expect(PlateGeometry.Sphere(.057f,0,.015f)==PlateZone.Lip,"fruit touches inside rim");
+        Expect(PlateGeometry.Sphere(.082f,0,.015f)==PlateZone.Lip,"center outside still straddles lip");
+        Expect(PlateGeometry.Sphere(0,.092f,.015f)==PlateZone.Outside,"fruit clears outside");
+        Expect(PlateGeometry.Sphere(float.NaN,0,.015f)==PlateZone.Unknown,"invalid position");
+        PlateZone Flat(float x,float z) => PlateGeometry.Box(x,z,.018f,0,0,0,0,.007f);
+        Expect(Flat(.0529f,0)==PlateZone.Lip,"outer corners extend beyond width-only test");
+        Expect(Flat(0,.060f)==PlateZone.Inside,"length tangent to lip");
+        Expect(Flat(.093f,0)==PlateZone.Lip && Flat(.095f,0)==PlateZone.Outside,"outer box clearance");
+        Expect(PlateGeometry.Box(.052f,0,.012728f,0,.005657f,0,0,.007f)==PlateZone.Inside,"tilt clears lip");
+        Expect(PlateGeometry.Box(.053f,0,.012728f,0,.005657f,0,0,.007f)==PlateZone.Lip,"tilt crosses lip");
+        Expect(PlateGeometry.Box(.1f,0,0,0,float.NaN,0,0,.007f)==PlateZone.Unknown,"invalid box axes");
         var route=new PlateRoute();
-        Expect(!route.Advance(true,true,false,true),"inside pickup cannot cross rim");
-        Expect(!route.Advance(true,true,true,false),"above outside");
-        route.Advance(true,false,false,false);
-        Expect(!route.Advance(true,true,false,true),"below lip");
-        route.Advance(true,true,true,false);
-        Expect(route.Advance(true,true,false,true),"clean crossing");
-        Expect(route.Advance(true,false,false,true),"can lower inside plate");
-        Expect(!route.Advance(true,false,true,false) && !route.Eligible,"cannot leave and reenter under rim");
-        route.Advance(false,true,false,false);
-        Expect(!route.Advance(true,true,false,true),"crossing not inherited");
+        var grip=new HandleGrip(1,32);
+        int step=0;
+        bool At(PlateZone zone,bool raised=true)
+        {
+            route.Observe(++step,zone,raised,true,false,false,grip);
+            return route.Eligible;
+        }
+        Expect(!At(PlateZone.Inside),"inside pickup cannot cross rim");
+        Expect(!At(PlateZone.Outside),"above outside");
+        At(PlateZone.Lip,false);
+        Expect(!At(PlateZone.Inside),"below lip");
+        At(PlateZone.Outside);
+        Expect(At(PlateZone.Inside),"clean crossing");
+        At(PlateZone.Lip);
+        Expect(!At(PlateZone.Inside),"cannot reuse an earlier crossing after drifting over the lip");
+        At(PlateZone.Outside);
+        Expect(At(PlateZone.Inside),"cross again after returning fully outside");
+        Expect(At(PlateZone.Inside,false),"can lower inside plate");
+        Expect(!At(PlateZone.Outside,false) && !route.Eligible,"cannot leave and reenter under rim");
+        route.Observe(++step,PlateZone.Outside,true,false,true,false,grip);
+        Expect(!At(PlateZone.Inside),"crossing not inherited");
+        foreach(string issue in new[]{"missing","duplicate","lost","rebind","handoff","inside_gap","release_gap","settle_gap","roll"})
+        {
+            At(PlateZone.Outside);
+            At(PlateZone.Lip);
+            if(issue=="missing") At(PlateZone.Unknown);
+            if(issue=="duplicate") route.Observe(step,PlateZone.Outside,true,true,false,false,grip);
+            if(issue=="inside_gap") step++;
+            At(PlateZone.Inside);
+            if(issue=="release_gap") step++;
+            var releaseGrip=issue=="lost"?default:issue=="rebind"?new HandleGrip(1,33):
+                issue=="handoff"?new HandleGrip(2,32):grip;
+            route.Observe(++step,PlateZone.Inside,false,false,true,true,releaseGrip);
+            Expect(route.CanSettle==(issue=="settle_gap" || issue=="roll"),"bad release: "+issue);
+            if(issue=="settle_gap") step++;
+            if(issue=="roll") route.Observe(++step,PlateZone.Lip,false,false,true,false,grip);
+            route.Observe(++step,PlateZone.Inside,false,false,true,false,grip);
+            Expect(!route.CanSettle && !route.OutsideStep.HasValue && !route.InsideStep.HasValue,
+                "stale crossing after "+issue);
+        }
         foreach(var fine in new[]{false,true})
         {
             var spec=new ToolSpec(fine);
@@ -120,11 +162,11 @@ partial class Check
                 bool open=clamp.Released==id;
                 Expect(open==(tick==9),"release must be a single event for the correct object");
                 bool inside=tick>=7;
-                bool maySettle=route.MaySettle(!held,inside,open,p.Grip);
                 bool raised=tick>=5 && tick<8;
-                bool crossed=route.Advance(held,raised,!inside,inside);
+                route.Observe(tick+1,inside?PlateZone.Inside:PlateZone.Outside,raised,held,!held,open,p.Grip);
+                if(open) Expect(route.OutsideStep==7 && route.InsideStep==8 && route.CanSettle,"record crossing steps");
                 state.Step(new Observation{Fresh=true,Bound=held,Owner=held?3:0,
-                    Raised=raised,Transported=crossed,IntendedRelease=open,Inside=maySettle,
+                    Raised=raised,Transported=route.Eligible,IntendedRelease=open,Inside=route.CanSettle,
                     Supported=tick>=10,Still=tick>=10},16,events.Add);
                 if(tick<25) Expect(!state.Scored,"premature plate credit");
             }

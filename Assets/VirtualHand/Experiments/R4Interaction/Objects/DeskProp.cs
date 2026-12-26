@@ -21,6 +21,31 @@ namespace Neuralife.R4Interaction
         public readonly Vector3?[] Previous={null,null};
         public Rigidbody Body => Profile.body;
 
+        public float Bottom
+        {
+            get
+            {
+                float bottom=float.PositiveInfinity;
+                foreach(var part in Profile.colliders) bottom=Mathf.Min(bottom,part.bounds.min.y);
+                return bottom;
+            }
+        }
+        public bool Still => Body.velocity.sqrMagnitude<.0004f && Body.angularVelocity.sqrMagnitude<.16f;
+        public bool Supported(float bottom,float baseY) => OnBase && Mathf.Abs(bottom-baseY)<.002f &&
+            (!Spec.Wrap || Vector3.Dot(transform.up,Vector3.up)>.96f);
+
+        public PlateZone Footprint(Vector2 offset)
+        {
+            if(Spec.Shape==Form.Fruit) return PlateGeometry.Sphere(offset.x,offset.y,Spec.Width*.5f);
+            if(Spec.Shape!=Form.Eraser) return PlateZone.Unknown;
+            // The local box and the Rigidbody share their center and axes.
+            var rotation=Body.rotation;
+            var a=rotation*new Vector3(Spec.Width*.5f,0,0);
+            var b=rotation*new Vector3(0,Spec.Height*.5f,0);
+            var c=rotation*new Vector3(0,0,Spec.Depth*.5f);
+            return PlateGeometry.Box(offset.x,offset.y,a.x,a.z,b.x,b.z,c.x,c.z);
+        }
+
         // ContactGrasp fills the same sample buffers for selection, scoring and
         // display. Never read the retained reference for a different physics step.
         readonly Proximity[] patches=new Proximity[2];

@@ -92,31 +92,88 @@ namespace Neuralife.R4Interaction
         }
     }
 
-    // Enter from outside over the lip without dropping below its height.
-    public sealed class PlateRoute
-    {
-        bool armed;
-        public bool Eligible { get; private set; }
-        HandleGrip settlingGrip;
+    public enum PlateZone { Unknown, Outside, Lip, Inside }
 
-        // Evaluate before Advance clears the crossing on release. The original
-        // grip must remain live for the whole settling interval.
-        public bool MaySettle(bool free,bool inside,bool released,HandleGrip grip)
+    public static class PlateGeometry
+    {
+        // The 32 rim boxes reach 75.35 mm at their corners. Use a conservative
+        // outer envelope to start a crossing and the inscribed disk to end it.
+        public const float Inner=.071f, Outer=.076f, Wall=.004f, Height=.024f;
+
+        public static PlateZone Sphere(float x,float z,float radius)
         {
-            if(!free || !inside || !grip.Valid) settlingGrip=default;
-            else if(released && Eligible) settlingGrip=grip;
-            else if(!grip.Matches(settlingGrip)) settlingGrip=default;
-            return settlingGrip.Valid;
+            float d2=x*x+z*z;
+            if(!(d2<float.PositiveInfinity && radius>0 && radius<Inner)) return PlateZone.Unknown;
+            if(d2<=(Inner-radius)*(Inner-radius)) return PlateZone.Inside;
+            return d2>(Outer+radius)*(Outer+radius)?PlateZone.Outside:PlateZone.Lip;
         }
 
-        public bool Advance(bool clamped,bool raised,bool outside,bool inside)
+        // The three local half-axes projected onto the horizontal plane.
+        // All eight corners must fit. A separating plane along the radial
+        // direction proves the entire box is outside, even when tilted.
+        public static PlateZone Box(float x,float z,float ax,float az,float bx,float bz,float cx,float cz)
         {
-            if(!clamped) { armed=Eligible=false; return false; }
-            if(!inside) Eligible=false;
-            if(!raised) armed=false;
-            else if(outside) armed=true;
-            if(armed && inside) Eligible=true;
-            return Eligible;
+            float d2=x*x+z*z;
+            float support=Math.Abs(x*ax+z*az)+Math.Abs(x*bx+z*bz)+Math.Abs(x*cx+z*cz);
+            float size=ax*ax+az*az+bx*bx+bz*bz+cx*cx+cz*cz;
+            if(!(d2<float.PositiveInfinity && size>0 && size<float.PositiveInfinity && support<float.PositiveInfinity))
+                return PlateZone.Unknown;
+            if(d2-support>Outer*Math.Sqrt(d2)) return PlateZone.Outside;
+            for(int i=-1;i<=1;i+=2)
+            for(int j=-1;j<=1;j+=2)
+            for(int k=-1;k<=1;k+=2)
+            {
+                float dx=x+i*ax+j*bx+k*cx, dz=z+i*az+j*bz+k*cz;
+                if(dx*dx+dz*dz>Inner*Inner) return PlateZone.Lip;
+            }
+            return PlateZone.Inside;
+        }
+    }
+
+    // One route per target. Commit the crossing only on a later release by
+    // the same physical grip. A gap in sampling invalidates pending settlement.
+    public sealed class PlateRoute
+    {
+        int lastStep;
+        HandleGrip holder;
+        public int? OutsideStep { get; private set; }
+        public int? InsideStep { get; private set; }
+        public bool Eligible => InsideStep.HasValue && !CanSettle;
+        public bool CanSettle { get; private set; }
+
+        void Clear()
+        {
+            holder=default;
+            OutsideStep=InsideStep=null;
+            CanSettle=false;
+        }
+
+        public void Observe(int step,PlateZone zone,bool raised,bool clamped,bool free,bool released,HandleGrip grip)
+        {
+            bool continuous=step==lastStep+1 && grip.Matches(holder);
+            if(step<=lastStep) { Clear(); return; }
+            lastStep=step;
+            if(!continuous) Clear();
+            if(!grip.Valid || zone==PlateZone.Unknown || clamped && (free || released))
+            {
+                Clear();
+                return;
+            }
+            if(!clamped)
+            {
+                if(free && zone==PlateZone.Inside && (released?Eligible:CanSettle)) CanSettle=true;
+                else Clear();
+                return;
+            }
+            if(CanSettle || Eligible && zone!=PlateZone.Inside) Clear();
+            if(Eligible) return; // Lowering is allowed only after full entry.
+            if(!raised) { Clear(); return; }
+            if(zone==PlateZone.Outside)
+            {
+                holder=grip;
+                OutsideStep=step;
+            }
+            else if(zone==PlateZone.Inside && OutsideStep.HasValue) InsideStep=step;
         }
     }
 

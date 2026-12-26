@@ -232,6 +232,7 @@ namespace Neuralife.R4Interaction
                 // Only a continuous airborne hand-to-hand transfer can carry
                 // earlier motion evidence across the ownership boundary.
                 if(next!=0 && (!handoff || !s.Raised || !trackingLift)) Lifted=Carried=trackingLift=false;
+                if(Owner==3 && (lost || !s.Inside)) Carried=false;
                 Dropped=lost && next==0;
                 if (lost) { lostOwner=Owner; Drops++; }
                 emit(!s.Fresh || s.PriorLost?"lost":lost?"slip":"release");
@@ -247,7 +248,7 @@ namespace Neuralife.R4Interaction
                     if (Owner!=0 && Lifted && s.Raised) emit("lift");
                 }
                 if (!Lifted && s.Raised) { Lifted=true; emit("lift"); }
-                if (next==3 && Lifted && s.Transported) Carried=true;
+                if (next==3) Carried=Lifted && s.Transported;
             }
             // Measure only the uninterrupted airborne portion of a hand carry.
             // Pushing a cup to the goal before lifting it earns no transport.

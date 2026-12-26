@@ -61,6 +61,37 @@ namespace Neuralife.R4Interaction.Tests
         }
 
         [UnityTest]
+        public IEnumerator FallingFruitRequiresActualPlateSupport()
+        {
+            // Independent collision fixture, no simulated hand or forced grab.
+            var root=new GameObject("plate support fixture");
+            try
+            {
+                var center=new Vector3(2,2,2);
+                var plate=DeskProp.Part(root.transform,PrimitiveType.Cylinder,new Vector3(.15f,.005f,.15f),
+                    center+Vector3.up*.0025f,Color.white);
+                var fruit=DeskProp.Make(new Item(310,Form.Fruit,0,0),root.transform,center+Vector3.up*.055f,plate);
+                var outside=DeskProp.Make(new Item(311,Form.Fruit,.115f,0),root.transform,center+Vector3.up*.055f,plate);
+                Assert.False(fruit.OnBase);
+                int stable=0;
+                for(int i=0;i<120 && stable<fruit.Spec.SettleSteps;i++)
+                {
+                    yield return new WaitForFixedUpdate();
+                    var offset=fruit.Body.position-center;
+                    var zone=fruit.Footprint(new Vector2(offset.x,offset.z));
+                    bool supported=fruit.Supported(fruit.Bottom,center.y+.005f);
+                    fruit.State.Step(new Observation{Fresh=true,Inside=zone==PlateZone.Inside,
+                        Supported=supported,Still=fruit.Still},fruit.Spec.SettleSteps,_=>{});
+                    stable=supported && zone==PlateZone.Inside && fruit.Still?stable+1:0;
+                    Assert.False(outside.OnBase);
+                }
+                Assert.AreEqual(fruit.Spec.SettleSteps,stable);
+                Assert.False(fruit.State.Scored);
+            }
+            finally { Object.Destroy(root); }
+        }
+
+        [UnityTest]
         public IEnumerator RealTipContactsRequireBothPads()
         {
             var root=new GameObject("contact fixture");
