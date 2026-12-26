@@ -137,6 +137,7 @@ partial class Check
         }
         Objects();
         RepeatPlacements();
+        Continuity();
         Handoffs(args);
         Archives(args);
         Tools();

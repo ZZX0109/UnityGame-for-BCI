@@ -80,6 +80,26 @@ namespace Neuralife.R4Interaction.Tests
             Assert.True(transfer.Dropped && transfer.Scored && !transfer.Settled);
         }
 
+        [TestCase(true)] [TestCase(false)]
+        public void SettlingCountsDistinctConsecutivePhysicsSteps(bool skip)
+        {
+            var transfer=new Transfer();
+            var s=new Observation{FixedStep=1,Owner=1,Bound=true,Raised=true,Fresh=true};
+            transfer.Step(s,3,_=>{});
+            s.X=.08f; s.FixedStep=2;
+            transfer.Step(s,3,_=>{});
+            s=new Observation{FixedStep=3,Fresh=true,Inside=true,IntendedRelease=true,Still=true,Supported=true};
+            transfer.Step(s,3,_=>{});
+            transfer.Step(s,3,_=>{});
+            Assert.AreEqual(1,transfer.Stable);
+            for(int i=skip?5:4;i<=8;i++)
+            {
+                s.FixedStep=i;
+                transfer.Step(s,3,_=>{});
+            }
+            Assert.AreEqual(!skip,transfer.Scored);
+        }
+
         [Test]
         public void CupHasOneBodyIncludingHandle()
         {

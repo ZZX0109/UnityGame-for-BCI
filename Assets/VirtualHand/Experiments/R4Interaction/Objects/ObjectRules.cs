@@ -186,6 +186,7 @@ namespace Neuralife.R4Interaction
     public struct Observation
     {
         public float X, Z;
+        public int? FixedStep;
         public bool PriorLost, SettlementBlocked;
         public int ToolSide;
         public int Owner; // 0 free, 1 left, 2 right, 3 tool. Derived from verified binding only.
@@ -200,6 +201,8 @@ namespace Neuralife.R4Interaction
         // Credit belongs to the trial. Physical rest belongs to the current release.
         public bool Settled { get; private set; }
         public bool AwaitingRest => awaitRest;
+        public int? ReleaseStep { get; private set; }
+        public int? StableFrom { get; private set; }
         public bool UnownedLift { get; private set; }
         bool raised;
         public float? Peak;
@@ -210,7 +213,7 @@ namespace Neuralife.R4Interaction
         public int LastSide { get; private set; }
         // Only this step's former owner may receive a loss cue. Dropped is the
         // persistent display state of a free object, not an input for new grips.
-        int lostOwner;
+        int lostOwner, lastStep;
         public bool DroppedBy(int side,bool jaw) =>
             lostOwner!=0 && PreviousSide==side && (lostOwner==3)==jaw;
         bool touched, pushed, awaitRest, trackingLift;
@@ -218,6 +221,20 @@ namespace Neuralife.R4Interaction
         const float CarryDistance=.035f;
         public void Step(Observation s, int settle, Action<string> emit)
         {
+            // Legacy callers submit one frame per call. The desktop host supplies
+            // the actual completed step, including any missed observations.
+            int tick=s.FixedStep??(lastStep+1);
+            if(tick<=lastStep) return;
+            bool gap=lastStep!=0 && tick!=lastStep+1;
+            lastStep=tick;
+            if(gap)
+            {
+                PenetratingSteps=Stable=0;
+                StableFrom=ReleaseStep=null;
+                Settled=awaitRest=Carried=trackingLift=false;
+                touched=pushed=false;
+                if(Owner!=0) s.PriorLost=true;
+            }
             bool measured=s.Depth>=0 && s.Depth<float.PositiveInfinity;
             if (measured && (!Peak.HasValue || s.Depth>Peak)) Peak=s.Depth;
             PenetratingSteps=measured && s.Depth>0 ? PenetratingSteps+1 : 0;
@@ -228,6 +245,7 @@ namespace Neuralife.R4Interaction
             if(Settled && (s.Bound || !s.Inside || !s.Supported || !s.Still))
             {
                 Settled=false;
+                StableFrom=null;
                 Stable=0;
             }
             lostOwner=0;
@@ -249,11 +267,18 @@ namespace Neuralife.R4Interaction
                 if (lost) { lostOwner=Owner; Drops++; }
                 emit(!s.Fresh || s.PriorLost?"lost":lost?"slip":"release");
                 awaitRest=!lost && Carried && next==0;
+                ReleaseStep=awaitRest?tick:(int?)null;
+                StableFrom=null;
                 Stable=0;
             }
             if (next!=0)
             {
-                if (Owner==0) { Lifted=Carried=Dropped=awaitRest=false; Stable=0; }
+                if (Owner==0)
+                {
+                    Lifted=Carried=Dropped=awaitRest=false;
+                    StableFrom=ReleaseStep=null;
+                    Stable=0;
+                }
                 if (next!=Owner)
                 {
                     emit("grab");
@@ -281,10 +306,13 @@ namespace Neuralife.R4Interaction
             if (!s.Fresh || s.Bound || !s.Inside || s.SettlementBlocked)
             {
                 awaitRest=false;
+                StableFrom=ReleaseStep=null;
                 Stable=0;
                 return;
             }
             Stable=s.Supported && s.Still ? Stable+1 : 0;
+            if(Stable==0) StableFrom=null;
+            else if(Stable==1) StableFrom=tick;
             if(Stable<settle) return;
             Settled=true;
             awaitRest=false;

@@ -142,6 +142,9 @@ namespace Neuralife.R4Interaction
             return pick;
         }
 
+        bool FreshHand(DeskProp prop,int side) => freshStep[side-1]==step &&
+            prop.TryPatch(side-1,step,out var sample) && sample.ValidSkinClearance;
+
         void Observe(PhysicalGraspLabDriver lab)
         {
             if(!root || trace==null) return;
@@ -170,9 +173,7 @@ namespace Neuralife.R4Interaction
                     p.Slip=binding.SlipM;
                 }
                 int source=p.Hand!=0?p.Hand:p.State.Owner;
-                p.Fresh=source==0 || source==3 || freshStep[source-1]==step &&
-                    p.TryPatch(source-1,step,out var current) &&
-                    current.ValidSkinClearance;
+                p.Fresh=source==0 || source==3 || FreshHand(p,source);
             }
             ToolStep();
             var input=new GripTransitions();
@@ -230,7 +231,8 @@ namespace Neuralife.R4Interaction
             }
             bool still=p.Still;
             var observation=new Observation{
-                X=at.x,Z=at.z,PriorLost=prior>=1 && prior<=2 && freshStep[prior-1]!=step,
+                // A receiver's fresh patch cannot validate the giver's last contact.
+                FixedStep=step,X=at.x,Z=at.z,PriorLost=prior>=1 && prior<=2 && !FreshHand(p,prior),
                 Owner=owner, ToolSide=toolSide, Bound=p.Bound || owner==3, Fresh=p.Fresh && (prior!=3 || toolFresh),
                 Touch=touch,Moving=!still,Raised=elevated,Transported=moved,Inside=inside,
                 Still=still,Supported=p.Supported(bottom,baseY),
