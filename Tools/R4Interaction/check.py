@@ -84,6 +84,46 @@ def check_handoffs(root):
     print("PASS 4 handoff trials, 14 corrupt exchanges rejected")
 
 
+def check_archives(root):
+    snapshots = [audit(p.parent) for p in root.glob("snapshots/*/events.jsonl")]
+    trials = {r["stop_reason"]:r for r in (audit(p.parent) for p in root.glob("*/events.jsonl"))}
+    require(len(trials) == 11 and all(r["last_step"] == 100001 for r in trials.values()), "missing trial")
+    require(len(snapshots) == 2 and all(r["status"] == "snapshot" and r["last_step"] == 5
+            and r["trial_id"] == trials["Manual"]["trial_id"] for r in snapshots), "snapshot provenance")
+    for reason, r in trials.items():
+        interrupted = reason not in ("Manual","Restart")
+        require(r["status"] == ("interrupted" if interrupted else "ended")
+                and r["rejected"] == ([(100001,reason)] if interrupted else []), "stop classification")
+    folder = root/trials["FocusLost"]["trial_id"]
+    corrupted = [
+        (-1,"event_count",0), (-1,"feedback_count",0), (-1,"stop_reason","Paused"),
+        (-1,"status","ended"), (-1,"status","snapshot"), (-2,"valid",True),
+        (-3,"placed",True), (-3,"drops",1), (-3,"object_id",101), (-4,"peak_m",-1),
+        (0,"object_count",3), (0,"archive_v",2),
+    ]
+    for name in ("events","feedback"):
+        path = folder/(name+".jsonl")
+        original = path.read_text()
+        require(bool(original),"empty archive fixture")
+        for case in [None]+(corrupted if name=="events" else []):
+            rows = list(map(json.loads,original.splitlines()))
+            if case:
+                index,key,value = case
+                rows[index][key] = value
+            else:
+                rows.pop()
+            path.write_text("\n".join(map(json.dumps,rows)))
+            try:
+                audit(folder)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError(f"accepted damaged {name}: {case}")
+            finally:
+                path.write_text(original)
+    print(f"PASS 2 snapshots, 11 stop reasons, {len(corrupted)+2} damaged archives rejected")
+
+
 def main():
     subprocess.run([sys.executable, str(HERE/"baseline.py")], cwd=ROOT, check=True)
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
@@ -91,8 +131,17 @@ def main():
         subprocess.run(["dotnet","run","--project",str(HERE/"Check.csproj"),"--",temp,revision],
                        cwd=ROOT, check=True)
         check_handoffs(Path(temp)/"exchange")
+        check_archives(Path(temp)/"archives"/"published")
         reports = {r["condition"]:r for r in (audit(path.parent) for path in Path(temp).glob("*/events.jsonl"))}
         require(set(reports)=={"Off","Fake","Visual","Unsupported"}, "missing comparison")
+        scored = [audit(p.parent) for p in Path(temp).glob("scored/*/events.jsonl")]
+        require(len(scored)==4 and {r["condition"] for r in scored}==set(reports), "missing archived condition")
+        for final in scored:
+            earlier = reports[final["condition"]]
+            require(final["status"]=="ended" and earlier["status"]=="unspecified"
+                    and final["placed"]==earlier["placed"] and final["rejected"]==earlier["rejected"],
+                    "finalizing changed task results")
+        print("PASS 4 scored archives matched their unsealed controls")
         for condition, report in reports.items():
             require(report["placed"]==[310] and report["build"]==revision, "unexpected result")
             print(condition, report["events"])

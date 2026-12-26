@@ -34,9 +34,16 @@ namespace Neuralife.R4Interaction
             GUILayout.BeginHorizontal();
             if(GUILayout.Button(Running?"重置并开始":"开始试次")) Begin();
             if(GUILayout.Button("结束") && Running) StopTrial();
-            if(GUILayout.Button("导出") && trace!=null) Export();
+            GUI.enabled=trace!=null;
+            if(GUILayout.Button("导出快照")) Export(true);
+            GUI.enabled=true;
             GUILayout.EndHorizontal();
             GUILayout.Label(status);
+            if(PendingExports>0)
+            {
+                GUILayout.Label($"尚有 {PendingExports} 份试次只在内存中，请在退出前重试");
+                if(GUILayout.Button("重试导出")) Export();
+            }
             if(Running && host.ManualContactReady)
             {
                 hand=GUILayout.Toolbar(hand,new[]{"左手","右手"});

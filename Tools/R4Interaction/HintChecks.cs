@@ -41,9 +41,10 @@ partial class Check
 
         FeedbackFaults();
         string first=null;
+        foreach(bool archived in new[]{false,true})
         foreach(var mode in new[]{FeedbackMode.Off,FeedbackMode.Visual,FeedbackMode.Fake,FeedbackMode.Unsupported})
         {
-            var stream=new Trace(args.Length>1?args[1]:"test",81,"pair_fixture",mode.ToString(),.02,"fixture");
+            var stream=new Trace(args.Length>1?args[1]:"test",81,"pair_fixture",mode.ToString(),.02,"fixture",archived?3:(int?)null);
             var observer=new HintObserver(stream,mode,.02);
             var state=new Transfer();
             var spec=new ToolSpec(false);
@@ -84,7 +85,16 @@ partial class Check
             Expect(first==output && state.Scored,"feedback must not affect inputs, clamp, motion or score");
             Expect((observer.Fake.Received.Count>0)==(mode==FeedbackMode.Fake),"fake isolation");
             if(mode==FeedbackMode.Unsupported) Expect(observer.Receipts[1]=="unsupported","optical fallback");
-            if(args.Length>0) stream.Export(args[0]);
+            if(archived)
+            {
+                observer.Stop();
+                stream.Event(35,"T","reset",2,0,301,true,Trace.Fields("handle_owner",2,"gap_mm",spec.Max*1000));
+                stream.ObjectSummary(35,301,301,new Transfer());
+                stream.ObjectSummary(35,310,301,state);
+                stream.ObjectSummary(35,311,301,new Transfer());
+                stream.Finish(35,TrialStop.Manual);
+            }
+            if(args.Length>0) stream.Export(archived?System.IO.Path.Combine(args[0],"scored"):args[0]);
         }
     }
 

@@ -13,11 +13,15 @@ namespace Neuralife.R4Interaction
     public sealed partial class InteractionLab : MonoBehaviour
     {
         public string Build;
-        public bool Running => root && host.ManualMode;
+        public bool Running => root && host && host.ManualMode;
         public int Step => host.ManualStep;
         PhysicalGraspLabDriver host;
         GameObject root;
         Trace trace;
+        readonly ExportQueue exports=new ExportQueue();
+        TrialStop stopReason=TrialStop.HostStop;
+        public int PendingExports => exports.Count;
+        public string ActiveTrialId => trace?.Id;
         readonly List<DeskProp> props=new List<DeskProp>();
         readonly List<Evidence> samples=new List<Evidence>(12);
         readonly List<string> transitions=new List<string>(5);
@@ -57,7 +61,7 @@ namespace Neuralife.R4Interaction
 
         public void Begin()
         {
-            StopTrial();
+            End(TrialStop.Restart);
             if(!host.DeskTable) { status="缺少桌面"; return; }
             step=focus=errors=extra=switches=clamped=toolId=toolSide=0;
             for(int h=0;h<2;h++)
@@ -97,11 +101,11 @@ namespace Neuralife.R4Interaction
                     FormattableString.Invariant($"{p.Spec.Id},{p.Spec.Shape},{p.Spec.X:F4},{p.Spec.Z:F4}")));
                 trialDelta=Time.fixedDeltaTime;
                 lastObservation=Time.realtimeSinceStartupAsDouble;
-                trace=new Trace(Build,seed,initial,EffectiveMode.ToString(),trialDelta);
+                trace=new Trace(Build,seed,initial,EffectiveMode.ToString(),trialDelta,objectCount:props.Count);
                 StartFeedback();
                 status="等待手动输入";
             }
-            catch(Exception e) { StopTrial(); status=e.Message; Debug.LogException(e); }
+            catch(Exception e) { End(TrialStop.SetupFailed); status=e.Message; Debug.LogException(e); }
         }
 
         int Choose(FingerContactHand side,int tick)
@@ -237,58 +241,79 @@ namespace Neuralife.R4Interaction
             }
         }
 
-        public void StopTrial()
+        public void StopTrial() => End(TrialStop.Manual);
+        void End(TrialStop reason)
         {
-            if(Running) host.UsePresetMode();
-            if(root) Cleanup();
+            stopReason=reason;
+            try
+            {
+                if(Running && host.contactDriver) host.UsePresetMode();
+                if(root) Cleanup();
+            }
+            finally { stopReason=TrialStop.HostStop; }
         }
         void Cleanup()
         {
             if(!root) return;
-            host.contactDriver.ManualCandidateSelector=null;
-            host.contactDriver.ManualIntent[0]=host.contactDriver.ManualIntent[1]=false;
+            if(host && host.contactDriver)
+            {
+                host.contactDriver.ManualCandidateSelector=null;
+                host.contactDriver.ManualIntent[0]=host.contactDriver.ManualIntent[1]=false;
+            }
             StopFeedback();
             StopTools();
             if(trace!=null)
             {
-                foreach(var p in props)
-                    trace.Event(step,"O","reset",0,p.Spec.Id,toolId,true,Trace.Fields("peak_m",p.State.Peak,
-                        "penetration_steps",p.State.LongestPenetration,"drops",p.State.Drops,"placed",p.State.Scored));
-                Export();
+                foreach(var p in props) trace.ObjectSummary(step,p.Spec.Id,toolId,p.State);
+                trace.Finish(step,stopReason);
+                exports.Add(trace);
                 trace=null;
             }
             root.SetActive(false);
             Destroy(root);
             root=null;
             props.Clear();
+            if(PendingExports>0) Export();
         }
-        void Export()
+        void Export(bool snapshot=false)
         {
-            try { status="已导出  "+trace.Id.Substring(0,8); Debug.Log(trace.Export(Output)); }
-            catch(IOException ex) { status=ex.Message; Debug.LogException(ex); }
-            catch(UnauthorizedAccessException ex) { status=ex.Message; Debug.LogException(ex); }
+            try
+            {
+                if(!snapshot && PendingExports>0)
+                {
+                    int count=PendingExports;
+                    exports.Flush(Output,path=>Debug.Log(path));
+                    status=$"已归档 {count} 份试次";
+                }
+                else if(trace!=null)
+                {
+                    Debug.Log(trace.Snapshot(Output,step));
+                    status=$"已导出快照  ·  步 {step}";
+                }
+            }
+            catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException)
+            {
+                status="导出失败，请检查目录权限和空间后重试";
+                Debug.LogWarning(ex.Message);
+            }
         }
-        void OnApplicationFocus(bool focus) { if(!focus && Running) Suspend(); }
-        void OnApplicationPause(bool pause) { if(pause && Running) Suspend(); }
+        void OnApplicationFocus(bool focus) { if(!focus && Running) End(TrialStop.FocusLost); }
+        void OnApplicationPause(bool pause) { if(pause && Running) End(TrialStop.Paused); }
         void Update()
         {
             if(!Running) return;
-            bool stale=Time.realtimeSinceStartupAsDouble-lastObservation>(host.ManualContactReady?1.5:8);
-            if(stale || !host.contactDriver.isActiveAndEnabled || Time.fixedDeltaTime!=trialDelta || Time.timeScale==0)
-                Suspend();
-        }
-        void Suspend()
-        {
-            trace.Event(step,"O","lost",0,0,toolId,false,Trace.Fields("reason","suspended"));
-            // A paused experiment is ended so neither a held key nor a stale clamp
-            // can resume the previous trial. This lifecycle rule applies in every mode.
-            StopTrial();
+            // A suspended experiment ends here. No held key or clamp resumes on refocus.
+            if(!host.contactDriver || !host.contactDriver.isActiveAndEnabled) End(TrialStop.ContactDisabled);
+            else if(Time.fixedDeltaTime!=trialDelta) End(TrialStop.TimestepChanged);
+            else if(Time.timeScale==0) End(TrialStop.TimeStopped);
+            else if(Time.realtimeSinceStartupAsDouble-lastObservation>(host.ManualContactReady?1.5:8))
+                End(TrialStop.Timeout);
         }
 
         void OnDisable()
         {
+            End(TrialStop.Disabled);
             if(!host) return;
-            StopTrial();
             host.ManualStopping-=Cleanup;
             host.ManualStepCompleted-=Observe;
             host.customDeskPanel=false;

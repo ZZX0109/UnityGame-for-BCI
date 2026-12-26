@@ -118,6 +118,7 @@ partial class Check
     {
         Objects();
         Handoffs(args);
+        Archives(args);
         Tools();
         Feedback(args);
         LayoutProbe();

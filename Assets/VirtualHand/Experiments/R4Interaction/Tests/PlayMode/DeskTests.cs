@@ -93,6 +93,40 @@ namespace Neuralife.R4Interaction.Tests
         }
 
         [UnityTest]
+        public IEnumerator TimeStopArchivesOnceAndRestartUsesNewTrial()
+        {
+            Assert.True(lab.SelectLayout(3,17));
+            lab.Begin();
+            yield return new WaitForSeconds(1.1f);
+            string id=lab.ActiveTrialId;
+            Assert.IsTrue(lab.Running);
+            host.contactDriver.ManualIntent[1]=true;
+            float speed=Time.timeScale;
+            try
+            {
+                Time.timeScale=0;
+                yield return null;
+                yield return null;
+                Assert.IsFalse(lab.Running);
+                Assert.IsFalse(host.contactDriver.ManualIntent[1]);
+                Assert.IsNull(host.contactDriver.ManualCandidateSelector);
+                Assert.Zero(lab.PendingExports);
+                string folder=System.IO.Path.Combine(Application.persistentDataPath,"NL-OTH",id);
+                string[] rows=System.IO.File.ReadAllLines(System.IO.Path.Combine(folder,"events.jsonl"));
+                Assert.True(System.IO.File.Exists(System.IO.Path.Combine(folder,"feedback.jsonl")));
+                Assert.AreEqual(1,rows.Count(r=>r.Contains("\"reason\":\"archive\"")));
+                Assert.True(rows.Last().Contains("\"status\":\"interrupted\""));
+                Assert.True(rows.Last().Contains("\"stop_reason\":\"TimeStopped\""));
+            }
+            finally { Time.timeScale=speed; }
+            lab.Begin();
+            yield return new WaitForSeconds(1.1f);
+            Assert.True(lab.Running && id!=lab.ActiveTrialId);
+            Assert.IsFalse(host.contactDriver.ManualIntent[1]);
+            Assert.Zero(host.executor.ActiveBindingCount);
+        }
+
+        [UnityTest]
         public IEnumerator DisconnectStopsAndDiscardsGrip()
         {
             lab.Begin();

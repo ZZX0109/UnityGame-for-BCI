@@ -181,6 +181,49 @@ class ObjectAudit:
                     self.expected = (row["step"],obj,row["handoff_to"])
 
 
+def archive_status(main, feedback, objects, tools):
+    start, end = main[0], main[-1]
+    if "archive_v" not in start:
+        require(not any(r.get("reason") == "archive" for r in main), "missing archive version")
+        return "unspecified", None
+    require(type(start["archive_v"]) is int and start["archive_v"] == 1 and "ownership_v" in start,
+            "unsupported archive format")
+    require(type(start.get("object_count")) is int and start["object_count"] > 0, "object count")
+    require(end["module"] == "O" and end["event"] == "reset" and end.get("reason") == "archive"
+            and end["object_id"] == end["tool_id"] == 0 and end["side"] == "none" and end["valid"]
+            and end["seq"] == len(main)+len(feedback), "missing final record")
+    for name, stream in (("event_count",main), ("feedback_count",feedback)):
+        require(type(end.get(name)) is int and end[name] == len(stream), f"incorrect {name}")
+    status, reason = end.get("status"), end.get("stop_reason")
+    resets = [r for r in main[1:-1] if r["module"] == "O" and r["event"] == "reset"]
+    stops = [r for r in main if r["module"] == "O" and r["event"] == "lost" and r["object_id"] == 0]
+    if status == "snapshot":
+        require("stop_reason" in end and reason is None and not resets and not stops, "invalid snapshot")
+        return status, reason
+    if status == "ended":
+        require(reason in ("Manual","Restart") and not stops, "unreported interruption")
+    else:
+        require(status == "interrupted" and reason in ("HostStop","Disabled","FocusLost","Paused","Timeout",
+                "ContactDisabled","TimestepChanged","TimeStopped","SetupFailed"), "unrecognized stop")
+        require(len(stops) == 1 and stops[0].get("reason") == reason and not stops[0]["valid"]
+                and stops[0]["side"] == "none", "missing or contradictory interruption")
+    require(not tools.target and not objects.grabbed, "unclosed ownership")
+    ids = {r["object_id"] for r in resets}
+    require(len(ids) == len(resets) == start["object_count"] and 0 not in ids, "missing or duplicate object summary")
+    require(all(r["object_id"] == 0 or r["object_id"] in ids for r in main+feedback), "unknown object")
+    losses = Counter(r["object_id"] for r in main if r["module"] == "O" and r["event"] in ("slip","lost"))
+    for r in resets:
+        obj = r["object_id"]
+        require(r["valid"] and r["side"] == "none" and r.get("placed") is (obj in objects.placed)
+                and type(r.get("drops")) is int and r["drops"] == losses[obj], "inconsistent object summary")
+        require(type(r.get("penetration_steps")) is int and r["penetration_steps"] >= 0
+                and "peak_m" in r and (r["peak_m"] is None or finite(r["peak_m"]) and r["peak_m"] >= 0),
+                "invalid penetration summary")
+    for offset, r in enumerate(reversed(resets + stops), 1):
+        require(r["seq"] == end["seq"]-offset and r["step"] == end["step"], "non-terminal summary")
+    return status, reason
+
+
 def audit(folder):
     main = list(rows(folder/"events.jsonl", False))
     feedback = list(rows(folder/"feedback.jsonl", True))
@@ -217,7 +260,8 @@ def audit(folder):
     require(objects.expected is None, "incomplete exchange")
     require(len(hints.requests) == len(hints.received), "unmatched requests")
     require(start["condition"] != "Off" or not feedback, "silent mode generated feedback")
-    return dict(trial_id=start["trial_id"], build=start.get("build"), source=start["source"],
+    status, stop_reason = archive_status(main, feedback, objects, tools)
+    return dict(status=status, stop_reason=stop_reason, last_step=last_step, trial_id=start["trial_id"], build=start.get("build"), source=start["source"],
                 condition=start["condition"], layout=start["layout"], seed=start["seed"], clock=start["clock"],
                 placed=sorted(objects.placed), handoffs=objects.handoffs, active_clamp=tools.target, events=dict(counts),
                 rejected=[(r["step"],r.get("reason")) for r in main if not r["valid"]])
