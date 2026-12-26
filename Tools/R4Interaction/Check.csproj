@@ -8,5 +8,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(Core)/**/*Rules.cs" />
+    <Compile Include="../../Assets/VirtualHand/Scripts/Runtime/Feedback/FeedbackCommand.cs" />
   </ItemGroup>
 </Project>

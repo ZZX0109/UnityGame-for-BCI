@@ -17,6 +17,7 @@ namespace Neuralife.R4Interaction
         }
         void OnGUI()
         {
+            DrawContactPoints();
             float width=Mathf.Min(Screen.width,322);
             var area=new Rect(10,10,width-12,Screen.height-20);
             var original=GUI.color;

@@ -13,7 +13,7 @@ namespace Neuralife.R4Interaction
         public Vector3 StartPoint;
         public Collider Support;
         public bool OnBase, Bound, Fresh, OutsideRim;
-        public int Hand;
+        public int Hand, LastHand;
         public float? Slip;
         public readonly Vector3?[] Previous={null,null};
         public Rigidbody Body => Profile.body;

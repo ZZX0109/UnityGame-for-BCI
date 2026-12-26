@@ -92,6 +92,7 @@ partial class Check
     {
         Objects();
         Tools();
+        Feedback(args);
         Console.WriteLine("PASS "+count+" assertions");
     }
 }

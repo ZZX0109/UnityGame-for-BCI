@@ -1,0 +1,149 @@
+using UnityEngine;
+using UnityEngine.XR;
+using Neuralife.VirtualHand;
+using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Interaction.Geometry;
+
+namespace Neuralife.R4Interaction
+{
+    public sealed partial class InteractionLab
+    {
+        readonly PatchSample[,] display=new PatchSample[2,8];
+        readonly string[] zones={"拇指","食指","中指","无名指","小指","掌面","夹头 A","夹头 B"};
+        readonly string[] modes={"静默","视觉","模拟","无设备","XR"};
+        FeedbackMode mode;
+        HintObserver observer;
+        bool consent,suspended;
+
+        partial void StartFeedback()
+        {
+            suspended=false;
+            var chosen=mode==FeedbackMode.Controller && !consent?FeedbackMode.Visual:mode;
+            observer=new HintObserver(trace,chosen,Time.fixedDeltaTime,
+                chosen==FeedbackMode.Controller?new ControllerPulse():null);
+            if(chosen==FeedbackMode.Controller) InputDevices.deviceDisconnected+=Disconnect;
+        }
+
+        partial void StopFeedback()
+        {
+            InputDevices.deviceDisconnected-=Disconnect;
+            observer?.Stop();
+            observer=null;
+            consent=false;
+            suspended=true;
+            System.Array.Clear(display,0,display.Length);
+        }
+        void Disconnect(InputDevice device) => StopFeedback();
+        void OnApplicationFocus(bool focus) { if(!focus && Running) Suspend(); }
+        void OnApplicationPause(bool pause) { if(pause && Running) Suspend(); }
+        void Update()
+        {
+            if(Running && Time.timeScale==0) Suspend();
+        }
+        void Suspend()
+        {
+            StopFeedback();
+            // A paused experiment is ended so neither a held key nor a stale clamp
+            // can resume the previous trial. This lifecycle rule applies in every mode.
+            StopTrial();
+        }
+
+        partial void ReadFeedback()
+        {
+            if(mode==FeedbackMode.Off || observer==null) return;
+            System.Array.Clear(display,0,display.Length);
+            for(int h=0;h<2;h++)
+            {
+                int side=h+1;
+                var sampler=host.ManualSampler((SeatedHandSide)side);
+                foreach(var p in props)
+                {
+                    bool ok=host.contactDriver.TryGetManualGraspProximity((FingerContactHand)h,p.Spec.Id,out var close);
+                    for(int zone=0;zone<6;zone++)
+                    {
+                        var s=new PatchSample{Side=side,Id=p.Spec.Id,Tool=toolId,Zone=zone,
+                            Held=p.Hand==side,Dropped=p.State.Dropped && p.LastHand==side,
+                            Slip=p.Hand==side?p.Slip:null};
+                        if(ok && zone<5)
+                        {
+                            var sample=close.Sample(zone);
+                            if(sample.Valid) Locate(ref s,sample.HandSurfaceWorldM,sample.Surface.SignedDistanceM);
+                        }
+                        if(ok && zone==5 && sampler && sampler.TryReadPalmPatch(
+                            p.GetComponent<GraspGeometryTarget>(),out var point,out float gapM)) Locate(ref s,point,gapM);
+                        ReadPatch(s);
+                    }
+                    if(p.Spec.ToolTarget && toolId!=0 && side==toolSide)
+                    {
+                        for(int j=0;j<2;j++)
+                        {
+                            var tip=j==0?leftTip:rightTip;
+                            var s=new PatchSample{Side=side,Id=p.Spec.Id,Tool=toolId,Zone=6+j,
+                                Held=p.Spec.Id==clamped,Dropped=p.State.Dropped};
+                            if(toolFresh && tip.Id==p.Spec.Id)
+                            {
+                                Locate(ref s,tip.World,-tip.Depth);
+                                if(pair.Right==pair.Left) s.Slip=pair.Slip;
+                            }
+                            ReadPatch(s);
+                        }
+                    }
+                }
+            }
+            if(freshStep[0]!=step || freshStep[1]!=step) StopFeedback();
+        }
+
+        static void Locate(ref PatchSample s,Vector3 at,float distance)
+        {
+            s.Gap=distance; s.X=at.x; s.Y=at.y; s.Z=at.z;
+        }
+        void ReadPatch(PatchSample s)
+        {
+            observer.Observe(step,s);
+            var current=display[s.Side-1,s.Zone];
+            if(s.Valid && (!current.Valid || s.Gap<current.Gap)) display[s.Side-1,s.Zone]=s;
+        }
+        partial void FeedbackPanel()
+        {
+            Caption("接触反馈    /    无量纲代理  0 – 1");
+            GUI.enabled=!Running;
+            mode=(FeedbackMode)GUILayout.Toolbar((int)mode,modes);
+            if(mode==FeedbackMode.Controller)
+                consent=GUILayout.Toggle(consent,"允许本次控制器振动 · 非力反馈");
+            else consent=false;
+            if(!Running) condition=(mode==FeedbackMode.Controller && !consent?FeedbackMode.Visual:mode).ToString();
+            GUI.enabled=true;
+            if(!Running || mode==FeedbackMode.Off) return;
+            if(suspended || observer==null) { GUILayout.Label("已停输出  ·  请重新开试次"); return; }
+            GUILayout.Label("提示回执   "+observer.Receipt);
+            if(mode==FeedbackMode.Controller && consent && GUILayout.Button("立即停止反馈")) { StopFeedback(); return; }
+            for(int z=0;z<(toolId==0?6:8);z++)
+            {
+                var s=display[hand,z];
+                bool near=s.Valid && s.Gap<=.001f;
+                bool deep=s.Valid && s.Gap<-.002f;
+                string text=!s.Valid?"无数据":deep?"穿入":s.Dropped?"脱落":!near?"分离":
+                    s.Slip>=.0018f?"滑移":s.Held?"持有":"接触";
+                var color=GUI.contentColor;
+                GUI.contentColor=deep || s.Slip>=.0018f || s.Dropped?new Color(1,.55f,.32f):near?Mint:Color.gray;
+                GUILayout.Label($"{zones[z]}    {text}    "+(s.Valid && !deep?$"{s.Proxy.Value:F2}   #{s.Id}":"—"));
+                GUI.contentColor=color;
+            }
+        }
+
+        void DrawContactPoints()
+        {
+            if(!Running || mode==FeedbackMode.Off || observer==null || !host.experimentCamera) return;
+            var color=GUI.contentColor;
+            for(int z=0;z<8;z++)
+            {
+                var s=display[hand,z];
+                if(!s.Valid || s.Gap>.001f || !s.X.HasValue) continue;
+                var pt=host.experimentCamera.WorldToScreenPoint(new Vector3(s.X.Value,s.Y.Value,s.Z.Value));
+                GUI.contentColor=s.Gap<-.002f?Color.red:Mint;
+                if(pt.z>0) GUI.Label(new Rect(pt.x-16,Screen.height-pt.y-9,110,26),"● "+zones[z]);
+            }
+            GUI.contentColor=color;
+        }
+    }
+}

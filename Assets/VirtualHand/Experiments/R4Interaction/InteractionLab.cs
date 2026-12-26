@@ -144,6 +144,7 @@ namespace Neuralife.R4Interaction
                     binding.OwnerHand==f.Owner.Value && binding.Joint && binding.AnchorBody)
                 {
                     p.Hand=(int)f.Owner.Value+1;
+                    p.LastHand=p.Hand;
                     p.Slip=binding.SlipM;
                 }
                 int source=p.Hand!=0?p.Hand:p.State.Owner;

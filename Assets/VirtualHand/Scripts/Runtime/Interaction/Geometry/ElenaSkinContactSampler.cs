@@ -222,6 +222,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 "ring_03.R_end", "pinky_03.R_end"
             };
             int[] counts = new int[5];
+            _palmPatch = null;
             _fingerByVertex = new int[weights.Length];
             for (int i = 0; i < _fingerByVertex.Length; i++)
             {
@@ -993,6 +994,40 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 if(!((offset-axial*ray.direction).sqrMagnitude>limit)) return false;
             }
             return true;
+        }
+
+        List<int> _palmPatch;
+
+        // Read only after the caller verified a current successful desk sample.
+        // No new bake, input submission or mutation of the contact solver.
+        public bool TryReadPalmPatch(GraspGeometryTarget target, out Vector3 point, out float gap)
+        {
+            point = default;
+            gap = float.PositiveInfinity;
+            if (!_hasAcceptedSnapshot || _snapshotWorldVertices == null || !target ||
+                !skinRenderer || !palmReference || !_resolved) return false;
+            if (_palmPatch == null)
+            {
+                var weights = skinRenderer.sharedMesh.boneWeights;
+                var bones = skinRenderer.bones;
+                _palmPatch = new List<int>();
+                for (int i = 0; i < weights.Length; ++i)
+                {
+                    int b = DominantBoneIndex(weights[i]);
+                    if ((uint)b < bones.Length && bones[b] == palmReference) _palmPatch.Add(i);
+                }
+            }
+            var local = target.transform.worldToLocalMatrix;
+            foreach (int i in _palmPatch)
+            {
+                if (i >= _snapshotWorldVertices.Length) return false;
+                Vector3 v = _snapshotWorldVertices[i];
+                if (!target.TryProjectLocal(local.MultiplyPoint3x4(v), out _, out _, out float distance)
+                    || !IsFinite(distance) || distance >= gap) continue;
+                gap = distance;
+                point = v;
+            }
+            return IsFinite(gap);
         }
 
         internal Mesh BakedSkinMesh => _bakedMesh;

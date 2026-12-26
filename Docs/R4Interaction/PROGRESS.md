@@ -19,3 +19,7 @@ O 已增加场景副本菜单、同一步接触筛选、单刚体物体、三种
 ## 2026-12-27 01:15:19 · tools · 检查点 848f8f0
 
 T 接入夹柄、可动双夹头、限力约束、餐盘和两种行程。dotnet run --project Tools/R4Interaction/Check.csproj 通过 278 个断言。python Tools/R4Interaction/kitchen.py 从两个 Git 版本抽取实际 KitchenCut 判定段，标量输入下刀刃均切 1 次，刀背、失去持柄、悬停均为 0。兼容编译 0 错误。尚未运行碰撞、装盘或实际切片。O 保持已有入口，H 下一步接入。
+
+## 2026-12-27 01:18:27 · feedback · 检查点 2f679e2
+
+H 复用 FeedbackDispatcher 和 RecordingFeedbackSink，分开视觉、模拟和能力受限的显式 XR 请求。掌面只读已烘焙快照，缺失不赋强度。dotnet run --project Tools/R4Interaction/Check.csproj 通过 299 个断言，含 4 条同输入合成条件记录。兼容编译 0 错误，3 项旧代码警告。无控制器测试、无实测力。O/T 待物理回归，接下来补报告校验与 Unity 测试源码。
