@@ -82,7 +82,8 @@ namespace Neuralife.R4Interaction
         public float Gap, RelativeStep;
         public bool Fresh, Blocked;
         // Mask is the host's qualified thumb/opposing digit support, never a pose request.
-        public bool Qualified => Fresh && !Blocked && (Mask&1)!=0 && (Mask&30)!=0 &&
+        public bool ValidIdentityAndMask => Id>0 && (Mask&~31)==0;
+        public bool Qualified => ValidIdentityAndMask && Fresh && !Blocked && (Mask&1)!=0 && (Mask&30)!=0 &&
             Gap>=-.002f && Gap<=.005f && RelativeStep>=0 && RelativeStep<=.004f;
     }
 
@@ -90,6 +91,7 @@ namespace Neuralife.R4Interaction
     public sealed class Arbiter
     {
         readonly Dictionary<int,(int step,int count)> history=new Dictionary<int,(int,int)>();
+        readonly HashSet<int> seen=new HashSet<int>();
         int lastStep;
         public string Reason { get; private set; }
         // Discard dwell without rolling back the last accepted step.
@@ -99,10 +101,32 @@ namespace Neuralife.R4Interaction
         {
             if(step<=lastStep)
             {
+                CancelPending();
                 Reason="stale_step";
                 return 0;
             }
             lastStep=step;
+            // An instance contributes exactly one host aggregate per hand and step.
+            // Validate the whole batch before updating dwell or retaining a grip.
+            seen.Clear();
+            bool duplicate=false;
+            for(int i=0;i<all.Count;i++)
+            {
+                var sample=all[i];
+                if(!sample.ValidIdentityAndMask)
+                {
+                    CancelPending();
+                    Reason="invalid_candidate";
+                    return 0;
+                }
+                if(!seen.Add(sample.Id)) duplicate=true;
+            }
+            if(duplicate)
+            {
+                CancelPending();
+                Reason="duplicate_candidate";
+                return 0;
+            }
             // Only a free hand can accumulate acquisition evidence. A brush
             // during another hold cannot count towards the next object's dwell.
             if(held!=0)

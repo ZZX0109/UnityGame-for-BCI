@@ -129,3 +129,8 @@ python Tools/R4Interaction/check.py 通过 2405 条断言和 185 个异常变体
 北京时间 05:00:11 恢复，本轮约 13 分钟，未满一小时。分支 r4/interaction-tool-haptics，最后代码提交 f620eba68182c9488e592bf65eaa7b478f90afb9。已复核 HEAD、工作树、git diff --stat、git diff --check 与远端。O 处理交接和失追的旧输入、穿入缺测。T 处理左右持柄授权、滑条失效和同时松手松夹，24 组过渡符合预期。H 限制模拟命令缓存、过滤跨手迟到样本。最终长试次复测 4096 组请求与回执完整，观察器内存差 83216 B，主事件相比初版只将 12 个未知持续步数改为 null。所有改动仅在 R4Interaction 内。
 python Tools/R4Interaction/check.py 和单独的 baseline.py 退出 0，6 项结构、2405 条独立断言、185 个损坏反例、4 类切片对照均符合预期。python -m pytest -q 退出 0，275 通过、0 失败、0 跳过，另有 181 个子测试通过，1 条 anyio 弃用警告。dotnet build /workspace/scratch/r4only/R4.csproj --no-restore --no-incremental 退出 0，3 条既有宿主警告。云端没有 Unity Editor，源码预期 21 个 EditMode、7 个 PlayMode，均未运行。实际手动操作、碰撞装盘、旧任务回归和帧性能待桌面验证。全部真机项目用户暂缓。
 恢复按 HANDOFF.md 先核对远端、工作树和空档，复跑 check.py。下一次优先核查多目标争抢、持柄稳定期间夹口滑条抖动和装盘越沿的物理证据。
+
+## 2026-12-27 06:07:10 · reject conflicting object snapshots before scoring contact dwell · 检查点 86b5a25
+
+06:05:36 可核查的恢复点距上次 05:13:16 检查约 52 分钟，空档不补记。独立工作树 r4/interaction-tool-haptics 干净，HEAD 与远端同为 86b5a25733b79a30edc5cb39677d8ed99ad960ba，远端基线仍为 6ffc1f0。已查工作树、diff、失败记录、包和工程版本，未发现适用 AGENTS.md。python Tools/R4Interaction/check.py 起点 2405 条断言和 185 个异常变体通过。
+O 先复现同一步内候选重复且冲突时仍选杯的独立测试失败。注册层已有去重，本次防止异常采样绕过仲裁。整批预检实例编号、五指位和唯一性，重复或倒退步清除累计。两个种子、三种布局、三种遍历顺序覆盖重复、冲突、持有及恢复。复测 check.py 退出 0，6 项结构、2617 条断言和原有日志、切片对照通过，双手 12 物 4096 步预热后仲裁分配 0 B。H 仅回归模拟反馈。Unity 用例新增 2 条源码，编辑器缺失，全部真机按用户要求暂缓。恢复从本提交核对工作树并复跑 check.py，下一步验证 T 夹口临界值和越沿。

@@ -14,6 +14,7 @@ namespace Neuralife.R4Interaction
             "release"=>"已释放", "placed"=>"已放稳", "lost"=>"失去追踪", "slip"=>"滑脱",
             "tracking"=>"追踪中断", "stale_step"=>"采样过期", "dwell"=>"确认接触中",
             "no_support"=>"等待对向支撑", "supported"=>"支撑有效", "lost_support"=>"支撑丢失",
+            "invalid_candidate"=>"候选编号或手指数据无效", "duplicate_candidate"=>"同一步重复上报物体",
             "ambiguous"=>"多个候选等分", "handle_lost"=>"未持柄", "handle_opening"=>"正在松手",
             "grip_changed"=>"持柄已变更", "joint_lost"=>"夹持约束断开", "owned"=>"目标已被占用",
             "no_batch"=>"无本步夹头数据", "no_pair"=>"等待双侧接触", "different_targets"=>"夹头目标不同",

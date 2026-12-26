@@ -19,6 +19,23 @@ namespace Neuralife.R4Interaction.Tests
         }
 
         [TestCase(true)] [TestCase(false)]
+        public void ConflictingCupObservationsRestartDwell(bool reverse)
+        {
+            var valid=new Evidence{Id=101,Mask=31,Fresh=true};
+            var blocked=valid;
+            blocked.Blocked=true;
+            var gate=new Arbiter();
+            var clean=new[]{valid};
+            Assert.Zero(gate.Choose(1,clean,0));
+            Assert.Zero(gate.Choose(2,clean,0));
+            Assert.Zero(gate.Choose(3,reverse?new[]{blocked,valid}:new[]{valid,blocked},0));
+            Assert.AreEqual("duplicate_candidate",gate.Reason);
+            Assert.Zero(gate.Choose(4,clean,0));
+            Assert.Zero(gate.Choose(5,clean,0));
+            Assert.AreEqual(101,gate.Choose(6,clean,0));
+        }
+
+        [TestCase(true)] [TestCase(false)]
         public void ExchangeRequiresContinuousLiftForPlacement(bool airborne)
         {
             var state=new Transfer();

@@ -26,6 +26,7 @@ partial class Check
     }
     static void Objects()
     {
+        Contention();
         var depth=new Transfer();
         foreach(float? reading in new float?[]{null,float.NaN,float.PositiveInfinity,float.NegativeInfinity,-.003f})
         {
