@@ -37,6 +37,36 @@ namespace Neuralife.R4Interaction
             (.002f-Gap.Value)/.004f+(Held?.18f:0)));
     }
 
+    // Display priority only. The observer still evaluates every object independently.
+    public enum PatchStatus
+    {
+        NoData, Separated, Pending, Touch, Released, Held, Stable, Sliding, Drop, Penetrating
+    }
+
+    public struct PatchDisplay
+    {
+        PatchSample best;
+        public PatchStatus Status { get; private set; }
+        public bool Multiple { get; private set; }
+        public PatchSample Sample => Multiple?default:best;
+        public void Include(PatchSample sample,PatchStatus status)
+        {
+            if(status==PatchStatus.NoData || status<Status) return;
+            if(status==Status)
+            {
+                if(sample.Gap==best.Gap || !sample.Valid && !best.Valid)
+                {
+                    if(sample.Id!=best.Id) Multiple=true;
+                    return;
+                }
+                if(!sample.Valid || best.Valid && sample.Gap>best.Gap) return;
+            }
+            best=sample;
+            Status=status;
+            Multiple=false;
+        }
+    }
+
     // Collision samples describe the last completed batch. A different hand or
     // physical joint cannot claim those contacts, even on the same side.
     public struct JawFeedback
@@ -136,14 +166,14 @@ namespace Neuralife.R4Interaction
             pulse?.Stop();
         }
 
-        public void Observe(int step,PatchSample p)
+        public PatchStatus Observe(int step,PatchSample p)
         {
-            if(stopped || mode==FeedbackMode.Off || p.Side<1 || p.Side>2 || p.Id<=0 || p.Zone<0 || p.Zone>7) return;
-            if(!Current(step)) return;
+            if(stopped || mode==FeedbackMode.Off || p.Side<1 || p.Side>2 || p.Id<=0 || p.Zone<0 || p.Zone>7) return PatchStatus.NoData;
+            if(!Current(step)) return PatchStatus.NoData;
             latestStep=step;
             var key=(p.Side,p.Id,p.Zone);
             if(!state.TryGetValue(key,out var h)) state[key]=h=new History();
-            if(step<=h.Last) return;
+            if(step<=h.Last) return PatchStatus.NoData;
             if(step!=h.Last+1) h.ForgetContact();
             h.Last=step;
             h.Tool=p.Tool;
@@ -154,7 +184,7 @@ namespace Neuralife.R4Interaction
                     Emit(step,p,dropped?"drop":"invalid",false);
                 h.Missing=true;
                 h.ForgetContact();
-                return;
+                return p.Valid?PatchStatus.Penetrating:dropped?PatchStatus.Drop:PatchStatus.NoData;
             }
             h.Missing=false;
             if(dropped) Emit(step,p,"drop",true);
@@ -162,7 +192,8 @@ namespace Neuralife.R4Interaction
             bool near=p.Gap<=(h.Contact?.0025f:.001f);
             h.Count=near?h.Count+1:0;
             // Hand opening and later physical separation end the same episode.
-            if(!h.Released && (released || !near && h.Contact))
+            bool ended=!h.Released && (released || !near && h.Contact);
+            if(ended)
             {
                 if(!dropped) Emit(step,p,"release",true);
                 h.Released=true;
@@ -177,6 +208,13 @@ namespace Neuralife.R4Interaction
             bool sliding=h.Held && p.Slip<float.PositiveInfinity && p.Slip>=(h.Slip?.0008f:.0018f);
             if(sliding && !h.Slip) Emit(step,p,"slip",true);
             h.Slip=sliding;
+            if(dropped) return PatchStatus.Drop;
+            if(ended) return PatchStatus.Released;
+            if(!near) return PatchStatus.Separated;
+            if(sliding) return PatchStatus.Sliding;
+            if(h.Stable) return PatchStatus.Stable;
+            if(h.Held) return PatchStatus.Held;
+            return h.Contact?PatchStatus.Touch:PatchStatus.Pending;
         }
         bool Submit(int source,FeedbackCommand command)
         {

@@ -222,6 +222,25 @@ namespace Neuralife.R4Interaction.Tests
             Assert.Zero(input.Demand);
         }
 
+        [TestCase(0)] [TestCase(5)] [TestCase(7)]
+        public void DisplayAndObserverUseTheSameExitThresholds(int zone)
+        {
+            var log=new Trace("edit",17,"display","Visual",.02);
+            var observer=new HintObserver(log,FeedbackMode.Visual,.02);
+            var sample=new PatchSample{Id=101,Side=1,Zone=zone,Held=true,Gap=0};
+            observer.Observe(1,sample);
+            observer.Observe(2,sample);
+            sample.Gap=.002f;
+            observer.Observe(3,sample);
+            Assert.AreEqual(PatchStatus.Stable,observer.Observe(4,sample));
+            sample.Slip=.002f;
+            Assert.AreEqual(PatchStatus.Sliding,observer.Observe(5,sample));
+            sample.Slip=.001f;
+            Assert.AreEqual(PatchStatus.Sliding,observer.Observe(6,sample));
+            sample.Gap=.003f;
+            Assert.AreEqual(PatchStatus.Released,observer.Observe(7,sample));
+        }
+
         [TestCase(1)] [TestCase(2)]
         public void JawContactCannotCrossPhysicalGripChanges(int hand)
         {

@@ -6,7 +6,7 @@ namespace Neuralife.R4Interaction
 {
     public sealed partial class InteractionLab
     {
-        readonly PatchSample[,] display=new PatchSample[2,8];
+        readonly PatchDisplay[,] display=new PatchDisplay[2,8];
         readonly string[] zones={"拇指","食指","中指","无名指","小指","掌面","夹头 A","夹头 B"};
         readonly string[] modes={"静默","视觉","模拟","无设备","XR"};
         FeedbackMode mode;
@@ -89,10 +89,16 @@ namespace Neuralife.R4Interaction
         }
         void ReadPatch(PatchSample s)
         {
-            observer.Observe(step,s);
-            var current=display[s.Side-1,s.Zone];
-            if(s.Valid && (!current.Valid || s.Gap<current.Gap)) display[s.Side-1,s.Zone]=s;
+            display[s.Side-1,s.Zone].Include(s,observer.Observe(step,s));
         }
+        static string ContactLabel(PatchStatus status) => status switch
+        {
+            PatchStatus.Pending=>"确认中", PatchStatus.Touch=>"接触", PatchStatus.Held=>"持有",
+            PatchStatus.Stable=>"稳定", PatchStatus.Sliding=>"滑移", PatchStatus.Drop=>"脱落",
+            PatchStatus.Penetrating=>"穿入", PatchStatus.Separated=>"分离", PatchStatus.Released=>"释放",
+            _=>"无数据"
+        };
+
         string lastHint, translatedHint;
         static string FeedbackStatus(string code)
         {
@@ -132,14 +138,15 @@ namespace Neuralife.R4Interaction
             if(mode==FeedbackMode.Controller && consent && GUILayout.Button("立即停止反馈")) { StopFeedback(); return; }
             for(int z=0;z<(toolId==0?6:8);z++)
             {
-                var s=display[hand,z];
-                bool near=s.Valid && s.Gap<=.001f;
-                bool deep=s.Valid && s.Gap<-.002f;
-                string text=!s.Valid?"无数据":deep?"穿入":s.Dropped?"脱落":!near?"分离":
-                    s.Slip>=.0018f?"滑移":s.Held?"持有":"接触";
+                var patch=display[hand,z];
+                var s=patch.Sample;
+                string text=ContactLabel(patch.Status)+(patch.Multiple?" · 多物":"");
+                string value=s.Proxy.HasValue?$"{s.Proxy.Value:F2}":"—";
+                if(s.Id>0) value+=$"   #{s.Id}";
                 var color=GUI.contentColor;
-                GUI.contentColor=deep || s.Slip>=.0018f || s.Dropped?new Color(1,.55f,.32f):near?Mint:Color.gray;
-                GUILayout.Label($"{zones[z]}    {text}    "+(s.Valid && !deep?$"{s.Proxy.Value:F2}   #{s.Id}":"—"));
+                GUI.contentColor=patch.Status>=PatchStatus.Sliding?new Color(1,.55f,.32f):
+                    patch.Status>=PatchStatus.Pending?Mint:Color.gray;
+                GUILayout.Label($"{zones[z]}    {text}    {value}");
                 GUI.contentColor=color;
             }
         }
@@ -150,10 +157,12 @@ namespace Neuralife.R4Interaction
             var color=GUI.contentColor;
             for(int z=0;z<8;z++)
             {
-                var s=display[hand,z];
-                if(!s.Valid || s.Gap>.001f || !s.X.HasValue) continue;
+                var patch=display[hand,z];
+                var s=patch.Sample;
+                if(!s.Valid || patch.Status<=PatchStatus.Separated || patch.Status==PatchStatus.Released ||
+                    !s.X.HasValue || !s.Y.HasValue || !s.Z.HasValue) continue;
                 var pt=host.experimentCamera.WorldToScreenPoint(new Vector3(s.X.Value,s.Y.Value,s.Z.Value));
-                GUI.contentColor=s.Gap<-.002f?Color.red:Mint;
+                GUI.contentColor=patch.Status>=PatchStatus.Sliding?Color.red:Mint;
                 if(pt.z>0) GUI.Label(new Rect(pt.x-16,Screen.height-pt.y-9,110,26),"● "+zones[z]);
             }
             GUI.contentColor=color;

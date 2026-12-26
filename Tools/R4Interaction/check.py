@@ -162,6 +162,38 @@ def check_archives(root):
     print(f"PASS 2 snapshots, 11 stop reasons, {len(corrupted)+2} damaged archives rejected")
 
 
+def check_contact_evidence(visual):
+    """Preserve proxy consistency while changing the claimed physical reason."""
+    path = visual/"feedback.jsonl"
+    original = path.read_text()
+    rows = list(map(json.loads,original.splitlines()))
+    require([row["reason"] for row in rows]==["first","stable","slip","release"], "contact fixture")
+    cases = [
+        (0, dict(gap_m=.0015,proxy=.125), "first cue outside entry gap"),
+        (1, dict(held=False,proxy=.5), "cue without a held contact"),
+        (1, dict(gap_m=.003,proxy=0), "cue without a held contact"),
+        (2, dict(held=False,proxy=.5), "cue without a held contact"),
+        (2, dict(slip_m=None), "missing slip onset"),
+        (2, dict(slip_m=.001), "missing slip onset"),
+        (2, dict(slip_m=True), "missing slip onset"),
+        (2, dict(rows[1],seq=rows[2]["seq"]), "duplicate zone cue"),
+    ]
+    try:
+        for index, change, expected in cases:
+            data = [r.copy() for r in rows]
+            data[index].update(change)
+            path.write_text("\n".join(map(json.dumps,data)))
+            try:
+                audit(visual)
+            except ValueError as exc:
+                require(str(exc)==expected, f"unexpected rejection {exc}")
+            else:
+                raise AssertionError(f"accepted invalid contact {index} {change}")
+    finally:
+        path.write_text(original)
+    print(f"PASS {len(cases)} invalid contact reasons rejected")
+
+
 def check_cues(root):
     path, = root.glob("*/feedback.jsonl")
     report = audit(path.parent)
@@ -491,6 +523,7 @@ def main():
         for condition, report in reports.items():
             require(report["placed"]==[310] and report["build"]==revision, "unexpected result")
             print(condition, report["events"])
+        check_contact_evidence(Path(temp)/reports["Visual"]["trial_id"])
         fake = Path(temp)/reports["Fake"]["trial_id"]
         scored_fake = next(r for r in scored if r["condition"]=="Fake")
         check_streaming(Path(temp)/"boundaries", fake, Path(temp)/"scored"/scored_fake["trial_id"])

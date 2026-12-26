@@ -50,6 +50,7 @@ class FeedbackAudit:
         self.strict = "feedback_v" in start
         if self.strict:
             require(type(start["feedback_v"]) is int and start["feedback_v"] == 1, "unknown feedback format")
+        self.observed = set()
         self.anchors = {}
         self.requests = {}
         self.received = set()
@@ -62,11 +63,21 @@ class FeedbackAudit:
         require(row.get("algorithm") == "gap-v1" and type(row.get("held")) is bool,
                 "invalid contact model")
         require(reason in ("first","stable","slip","release","drop","invalid"), "unknown cue")
+        key = (row["side"],row["object_id"],row["zone"],reason)
+        require(key not in self.observed, "duplicate zone cue")
+        self.observed.add(key)
         if not row["valid"]:
             require(reason in ("drop","invalid") and (gap is None or finite(gap) and gap <= -.002),
                     "missing contact marked as measured")
             return "no_data"
         require(reason != "invalid" and finite(gap) and gap >= -.002000001, "invalid gap")
+        # Float conversions in the engine can shift the last decimal place.
+        if reason=="first":
+            require(gap<=.001000001, "first cue outside entry gap")
+        if reason in ("slip","stable"):
+            require(row["held"] and gap<=.002500001, "cue without a held contact")
+        if reason=="slip":
+            require(finite(row.get("slip_m")) and row["slip_m"]>=.001799999, "missing slip onset")
         proxy = max(0, min(1, (.002-gap)/.004 + (.18 if row["held"] else 0)))
         require(abs(row["proxy"]-proxy) <= .000002, "proxy disagrees with gap and hold")
         if reason == "release":
@@ -85,6 +96,7 @@ class FeedbackAudit:
         # The cooldown table spans steps, the reference table does not.
         require(not self.strict or self.expected == self.requests.keys(), "missing cue request")
         require(len(self.requests) == len(self.received), "unmatched requests")
+        self.observed.clear()
         self.anchors.clear()
         self.expected.clear()
         self.requests.clear()

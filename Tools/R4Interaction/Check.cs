@@ -142,6 +142,7 @@ partial class Check
         Archives(args);
         Tools();
         Feedback(args);
+        DisplayFeedback();
         JawInput();
         JawLoss(args);
         PlateTrials(args);
