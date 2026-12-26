@@ -34,7 +34,10 @@ namespace Neuralife.G2
     public sealed class MotorSummary
     {
         public string version="neuralife.motor.results/1", session, origin, model, task, termination, targets;
-        public string feedback="virtual", hardwareFeedback;
+        public string feedback="virtual", hardwareFeedback, historyRun, unit;
+        public string pairedSession;
+        public double?[] pairedGraspRate;
+        public int?[] pairedDrops;
         public bool assisted;
         public int? hz, channels, falseTriggers;
         public int decisions, rejects;
@@ -55,7 +58,7 @@ namespace Neuralife.G2
         public MotorReport(MotorSession m)
         {
             Summary.session=m.Id; Summary.origin=m.Gate.Origin; Summary.task=m.Task.ToString();
-            Summary.assisted=m.Assisted;
+            Summary.assisted=m.Assisted; Summary.historyRun=m.HistoryRun;
             if (Summary.origin=="preset") Summary.targets="preset";
         }
 
@@ -139,7 +142,7 @@ namespace Neuralife.G2
         {
             var p=m.Gate.Last;
             var s=Summary;
-            s.model=p?.model; s.hz=p?.hz; s.channels=p?.channels;
+            s.model=p?.model; s.hz=p?.hz; s.channels=p?.channels; s.unit=p?.unit;
             s.termination=m.Gate.Termination;
             while (cues.Count>0 && cues.Peek().ms<=row.ms) target=cues.Dequeue().cmd;
             row.target=m.Target??target;
@@ -176,6 +179,31 @@ namespace Neuralife.G2
                 Events.Add(row);
             previous=row.command;
             Ticks.Add(row);
+        }
+
+        // Compare complete opposite-assistance runs only after matching the entire
+        // input timeline. Never use an observed output to select the other run.
+        public bool PairWith(MotorReport prior)
+        {
+            var a=prior?.Summary;
+            var b=Summary;
+            if (a==null || b.task!="Assistance" || a.task!=b.task || a.assisted==b.assisted ||
+                b.origin=="live" || a.origin!=b.origin || a.historyRun!=b.historyRun ||
+                a.model!=b.model || a.hz!=b.hz || a.channels!=b.channels || a.unit!=b.unit ||
+                a.termination!=b.termination || !(b.termination is "stop" or "file_stop" or "end") ||
+                Ticks.Count==0 || prior.Ticks.Count!=Ticks.Count || Ticks[Ticks.Count-1].command!="STOP" ||
+                !Ticks.Any(t=>t.command=="CLOSE"))return false;
+            for(int i=0;i<Ticks.Count;i++)
+            {
+                var x=prior.Ticks[i]; var y=Ticks[i];
+                if(x.ms!=y.ms || x.seq!=y.seq || x.sourceMs!=y.sourceMs || x.target!=y.target ||
+                   x.prediction!=y.prediction || x.score!=y.score || x.command!=y.command ||
+                   x.decision!=y.decision || x.quality!=y.quality || x.reason!=y.reason)return false;
+            }
+            b.pairedSession=a.session;
+            b.pairedGraspRate=(double?[])a.graspRate.Clone();
+            b.pairedDrops=(int?[])a.drops.Clone();
+            return true;
         }
 
         static string N(object value) => Convert.ToString(value,CultureInfo.InvariantCulture);
@@ -221,7 +249,7 @@ namespace Neuralife.G2
 h2,b{color:#50e1c8}small{color:#93bdd6}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 td,th{border-bottom:1px solid #284453;text-align:left;padding:8px}th{color:#75caff}a{color:#50e1c8}</style>
 <h1>Neuralife　运动控制实验</h1><small>仅右手虚拟仿真　·　无硬件反馈　·　— 表示缺测　·　时间单位 ms</small>");
-            html.Write($"<p>{H(s.session)}　{H(s.task)}　{H(s.origin)} / {H(s.model)}　腕部辅助 {H(s.assisted)}　结束 {H(s.termination)}</p>");
+            html.Write($"<p>{H(s.session)}　{H(s.task)}　{H(s.origin)} {H(s.historyRun??"")} / {H(s.model)}　腕部辅助 {H(s.assisted)}　结束 {H(s.termination)}</p>");
             html.Write($"<p>决策 <b>{s.decisions}</b>　拒判 <b>{s.rejects}</b>　错误触发 <b>{H(s.falseTriggers)}</b>　目标来源 {H(s.targets)}</p>");
             html.Write("<h2>独立模拟反馈</h2><table><tr><th>模型<th>抓握成功 / 请求<th>成功率<th>脱手<th>最大代理穿透 mm");
             for(int i=0;i<3;i++)
@@ -230,10 +258,17 @@ td,th{border-bottom:1px solid #284453;text-align:left;padding:8px}th{color:#75ca
                 html.Write($"<tr><td>{Names[i]}<td>{ratio}<td>{H(s.graspRate[i]?.ToString("P1"))}<td>{H(s.drops[i])}<td>{H(s.peakPenetrationMm[i]?.ToString("F3"))}");
             }
             html.Write("</table><p>成功要求稳定抓持后按指令释放并回到张手区间，全程无脱手和几何失效。未完成请求计入分母。</p>");
-            html.Write("<h2>事件与响应</h2><small>各手列为状态与首次响应 / 完成耗时。偏差为三路归一化闭合度极差。派发为仿真时钟差。</small><table><tr><th>时间<th>目标<th>预测 / 分数<th>执行<th>派发<th>Elena<th>ZRH300<th>RH5DG2<th>偏差<th>原因");
+            if(s.pairedSession!=null)
+            {
+                html.Write($"<h2>同一输入序列的辅助对照</h2><small>配对试次 {H(s.pairedSession)} · 成功率 / 脱手次数</small><table><tr><th>模型<th>上次辅助 {H(!s.assisted)}<th>本次辅助 {H(s.assisted)}");
+                for(int i=0;i<3;i++)
+                    html.Write($"<tr><td>{Names[i]}<td>{H(s.pairedGraspRate[i]?.ToString("P1"))} / {H(s.pairedDrops[i])}<td>{H(s.graspRate[i]?.ToString("P1"))} / {H(s.drops[i])}");
+                html.Write("</table>");
+            }
+            html.Write("<h2>事件与响应</h2><small>各手列为状态与首次响应 / 完成耗时。偏差为三路归一化闭合度极差。派发为仿真时钟差。</small><table><tr><th>时间<th>目标<th>预测 / 分数<th>执行<th>派发<th>抬腕请求 mm<th>Elena<th>ZRH300<th>RH5DG2<th>偏差<th>原因");
             foreach(var r in Events)
             {
-                html.Write($"<tr><td>{r.ms}<td>{H(r.target)}<td>{H(r.prediction)} / {H(r.score?.ToString("F3"))}<td>{H(r.command)}<td>{H(r.dispatchMs)}");
+                html.Write($"<tr><td>{r.ms}<td>{H(r.target)}<td>{H(r.prediction)} / {H(r.score?.ToString("F3"))}<td>{H(r.command)}<td>{H(r.dispatchMs)}<td>{H(r.wristRequestMm)}");
                 for(int i=0;i<3;i++)
                 {
                     var l=r.lanes?[i];

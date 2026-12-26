@@ -9,6 +9,7 @@ namespace Neuralife.G2
     {
         public MotorReport Results { get; private set; }
         string motorFile;
+        MotorReport comparison;
         readonly System.Collections.Generic.Queue<double>[] traces = {
             new System.Collections.Generic.Queue<double>(),new System.Collections.Generic.Queue<double>(),
             new System.Collections.Generic.Queue<double>() };
@@ -16,6 +17,7 @@ namespace Neuralife.G2
         int lastScope;
         partial void BeginMotor(MotorSession motor)
         {
+            comparison=motor.Task==MotorTask.Assistance?Results:null;
             Results=new MotorReport(motor);
             if((motor.Gate.Origin is "recorded" or "external" or "synthetic") && !string.IsNullOrEmpty(motorFile) &&
                 File.Exists(motorFile+".targets.csv"))Results.ReadTargets(motorFile+".targets.csv");
@@ -69,6 +71,11 @@ namespace Neuralife.G2
                 }
             }
             Results.Add(m,tick);
+            if(Trial.Stopped && comparison!=null)
+            {
+                if(Results.PairWith(comparison))motorStatus="已配对相同输入的开关两轮   ·   导出报告查看独立抓握与脱手对照";
+                comparison=null;
+            }
         }
     }
 }

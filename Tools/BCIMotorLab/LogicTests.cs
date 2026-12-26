@@ -138,6 +138,18 @@ class LogicTests
         var negative = new MotorReport(injected);
         for(int t=0;t<=3275;t+=25){injected.Step(t);negative.Add(injected,new MotorTick{ms=t});}
         Check(negative.Summary.falseTriggers==1 && negative.Summary.rejects==1, "one error and one rejection, no heartbeat inflation");
+        MotorReport Pair(bool assist)
+        {
+            using var m=new MotorSession(MotorTask.Assistance,assist,"preset");
+            var log=new MotorReport(m);
+            for(int t=0;t<=9000;t+=25){m.Step(t);log.Add(m,new MotorTick{ms=t});}
+            return log;
+        }
+        var off=Pair(false);
+        var on=Pair(true);
+        Check(on.PairWith(off) && on.Summary.pairedSession==off.Summary.session, "matched wrist assistance pair");
+        off.Ticks[50].command="REST";
+        Check(!Pair(true).PairWith(off), "unmatched input cannot form a pair");
         Console.WriteLine(checks+" checks passed");
     }
 }

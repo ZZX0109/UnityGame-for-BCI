@@ -22,6 +22,7 @@ namespace Neuralife.G2
         public bool Fusion { get; private set; }
         public bool Looking;
         public bool Wrap => Task is MotorTask.Cylinder or MotorTask.Assistance or MotorTask.Gaze;
+        public string HistoryRun => history?.Run;
         public bool Live => Gate.Origin == "live";
         public bool Waiting => Live && Gate.Last == null && !Gate.Stopped;
         public bool Decision { get; private set; }
