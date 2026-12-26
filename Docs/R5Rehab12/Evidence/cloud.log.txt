@@ -1,0 +1,41 @@
+R5 metadata, file and 96-row inventory checks OK
+  R5 -> Tools/R5Rehab12/bin/Debug/net8.0/R5.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:06.89
+14 synthetic offline file cases OK
+M02 PASS 73 assertions | demo+fault x3 | returned / loss
+M12 PASS 81 assertions | demo+fault x3 | placed / STOP
+M08 PASS 81 assertions | demo+fault x3 | stable / cancel
+M07 PASS 70 assertions | demo+fault x3 | display_only / no_confirmation
+M04 PASS 74 assertions | demo+fault x3 | search_ended / fixation_or_mode
+M05 PASS 57 assertions | demo+fault x3 | revealed / loss
+M01 PASS 55 assertions | demo+fault x3 | pedals_complete / loss
+M03 PASS 44 assertions | demo+fault x3 | returned / no_contact
+M06 PASS 90 assertions | demo+fault x3 | returned_with_cup / blocked
+M09 PASS 92 assertions | demo+fault x3 | readback_complete / no_ack
+M11 PASS 64 assertions | demo+fault x3 | supported_release / object_out_of_range
+M10 PASS 52 assertions | demo+fault x3 | comparison / missing_channels
+12 modules 62 scenarios
+62 traces, 21 search records, 8 metric groups
+12 golden traces, paired outcomes and rigid-body input match
+5 XML parser checks OK (no Unity execution)
+..............
+----------------------------------------------------------------------
+Ran 14 tests in 0.017s
+
+OK
+Fixture [{'path': 'events.ndjson', 'bytes': 3294, 'sha256': '5b3963049d8e67228e961aa764e840e5fba64434cad321923b6200b99b40c9b3', 'records': 6}, {'path': 'motion.ndjson', 'bytes': 559, 'sha256': 'c7f503605d396059488fb3474a75b96279d1ee61f1176e8ca0d856ec5e57c8ac', 'records': 1}]
+..............................
+----------------------------------------------------------------------
+Ran 30 tests in 0.091s
+
+OK
+.....................
+----------------------------------------------------------------------
+Ran 21 tests in 0.067s
+
+OK
