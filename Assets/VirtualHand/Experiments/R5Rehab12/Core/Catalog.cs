@@ -10,6 +10,7 @@ namespace Neuralife.Rehab
             ["M02"] = () => new Mirror(),
             ["M12"] = () => new Imagery(),
             ["M08"] = () => new SharedArm(),
+            ["M07"] = () => new SpeechBoard(),
         };
         public static string[] Keys(string script) => script.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries);
     }
