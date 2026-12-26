@@ -33,7 +33,7 @@ namespace Neuralife.R4Interaction
         public float? Gap,Slip,X,Y,Z;
         public bool Held,Dropped;
         public bool Valid => Gap.HasValue && !float.IsNaN(Gap.Value) && !float.IsInfinity(Gap.Value);
-        public float? Proxy => !Valid?null:(float?)Math.Max(0,Math.Min(1,
+        public float? Proxy => !Valid || Gap<-.002f?null:(float?)Math.Max(0,Math.Min(1,
             (.002f-Gap.Value)/.004f+(Held?.18f:0)));
     }
 
@@ -41,8 +41,13 @@ namespace Neuralife.R4Interaction
     {
         sealed class History
         {
-            public bool Contact,Stable,Slip,Missing,Drop;
-            public int Count,StableCount,Last;
+            public bool Contact,Stable,Slip,Missing,Held,Released;
+            public int Count,StableCount,Last,Tool;
+            public void ForgetContact()
+            {
+                Count=StableCount=0;
+                Contact=Stable=Slip=Held=Released=false;
+            }
         }
         readonly Dictionary<(int,int,int),History> state=new Dictionary<(int,int,int),History>();
         readonly Dictionary<(int,int,string),int> recent=new Dictionary<(int,int,string),int>();
@@ -56,7 +61,7 @@ namespace Neuralife.R4Interaction
         public readonly RecordingFeedbackSink Fake=new RecordingFeedbackSink(FeedbackModality.Haptic);
         bool stopped;
         public readonly string[] LastHint={"—","—"};
-        public string Receipt { get; private set; }="silent";
+        public readonly string[] Receipts={"silent","silent"};
         public HintObserver(Trace trace,FeedbackMode mode,double dt,IPulse pulse=null)
         {
             this.trace=trace; this.mode=mode; this.dt=dt; this.pulse=pulse;
@@ -65,8 +70,25 @@ namespace Neuralife.R4Interaction
             if(mode==FeedbackMode.Fake) bus.RegisterSink(Fake);
             else bus.RegisterSink(new NullFeedbackSink());
         }
+        public bool BeginStep(int step,bool leftFresh,bool rightFresh)
+        {
+            if(stopped) return false;
+            if(leftFresh && rightFresh) return true;
+            // Check both streams before processing either hand. Never emit a
+            // command in the last tick merely because its hand was read first.
+            foreach(var entry in state)
+            {
+                var (side,id,zone)=entry.Key;
+                if(!entry.Value.Contact || entry.Value.Released || (side==1?leftFresh:rightFresh)) continue;
+                Emit(step,new PatchSample{Side=side,Id=id,Zone=zone,Tool=entry.Value.Tool},"invalid",false);
+            }
+            Stop();
+            return false;
+        }
+
         public void Stop()
         {
+            if(stopped) return;
             stopped=true;
             state.Clear(); recent.Clear();
             pulse?.Stop();
@@ -74,36 +96,41 @@ namespace Neuralife.R4Interaction
 
         public void Observe(int step,PatchSample p)
         {
-            if(stopped || mode==FeedbackMode.Off || p.Side<1 || p.Side>2 || p.Id<=0) return;
+            if(stopped || mode==FeedbackMode.Off || p.Side<1 || p.Side>2 || p.Id<=0 || p.Zone<0 || p.Zone>7) return;
             var key=(p.Side,p.Id,p.Zone);
             if(!state.TryGetValue(key,out var h)) state[key]=h=new History();
             if(step<=h.Last) return;
-            if(step!=h.Last+1) h.Count=h.StableCount=0;
+            if(step!=h.Last+1) h.ForgetContact();
             h.Last=step;
+            h.Tool=p.Tool;
+            bool dropped=p.Dropped && h.Held;
             if(!p.Valid || p.Gap<-.002f)
             {
-                if(!h.Missing && (h.Contact || p.Gap<-.002f))
-                    Emit(step,p,"invalid",false);
+                if(!h.Missing && (h.Contact && !h.Released || p.Gap<-.002f))
+                    Emit(step,p,dropped?"drop":"invalid",false);
                 h.Missing=true;
-                h.Count=h.StableCount=0;
-                h.Contact=h.Slip=h.Stable=false;
+                h.ForgetContact();
                 return;
             }
             h.Missing=false;
-            if(p.Dropped && !h.Drop) Emit(step,p,"drop",true);
-            h.Drop=p.Dropped;
+            if(dropped) Emit(step,p,"drop",true);
+            bool released=h.Held && !p.Held;
             bool near=p.Gap<=(h.Contact?.0025f:.001f);
             h.Count=near?h.Count+1:0;
-            if(!near && h.Contact)
+            // Hand opening and later physical separation end the same episode.
+            if(!h.Released && (released || !near && h.Contact))
             {
-                Emit(step,p,"release",true);
-                h.Contact=h.Slip=h.Stable=false;
+                if(!dropped) Emit(step,p,"release",true);
+                h.Released=true;
             }
+            if(!near) h.ForgetContact();
             if(!h.Contact && h.Count>=2) { h.Contact=true; Emit(step,p,"first",true); }
-            h.StableCount=h.Contact && p.Held?h.StableCount+1:0;
+            h.Held=h.Contact && p.Held && !p.Dropped;
+            if(h.Held) h.Released=false;
+            h.StableCount=h.Held?h.StableCount+1:0;
             if(h.StableCount==0) h.Stable=false;
             if(h.StableCount>=3 && !h.Stable) { h.Stable=true; Emit(step,p,"stable",true); }
-            bool sliding=h.Contact && p.Held && p.Slip>=(h.Slip?.0008f:.0018f);
+            bool sliding=h.Held && p.Slip<float.PositiveInfinity && p.Slip>=(h.Slip?.0008f:.0018f);
             if(sliding && !h.Slip) Emit(step,p,"slip",true);
             h.Slip=sliding;
         }
@@ -126,10 +153,11 @@ namespace Neuralife.R4Interaction
                 "amplitude",amplitude,"measurement",null,"latency_us",null,"latency_basis","no_sensor_clock");
             trace.Event(step,"H","request",p.Side,p.Id,p.Tool,true,detail);
             var result=bus.Submit(cmd);
-            Receipt=!result.Accepted?"refused":mode==FeedbackMode.Fake?"simulated":
+            string receipt=!result.Accepted?"refused":mode==FeedbackMode.Fake?"simulated":
                 mode==FeedbackMode.Controller && pulse!=null?pulse.Send(p.Side,amplitude):"unsupported";
-            trace.Event(step,"H",Receipt,p.Side,p.Id,p.Tool,
-                Receipt=="simulated" || Receipt=="driver_ack",detail);
+            Receipts[p.Side-1]=receipt;
+            trace.Event(step,"H",receipt,p.Side,p.Id,p.Tool,
+                receipt=="simulated" || receipt=="driver_ack",detail);
         }
     }
 }

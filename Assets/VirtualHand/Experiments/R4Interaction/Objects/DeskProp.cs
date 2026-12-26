@@ -9,6 +9,7 @@ namespace Neuralife.R4Interaction
     {
         public Item Spec;
         public PhysicalGraspBody Profile;
+        public GraspGeometryTarget Geometry { get; private set; }
         public readonly Transfer State=new Transfer();
         public Vector3 StartPoint;
         public Collider Support;
@@ -64,7 +65,7 @@ namespace Neuralife.R4Interaction
             p.Spec=item;
             p.Support=support;
             p.StartPoint=go.transform.position=front+new Vector3(item.X,item.Height*.5f+.0006f,item.Z);
-            var target=go.AddComponent<GraspGeometryTarget>();
+            var target=p.Geometry=go.AddComponent<GraspGeometryTarget>();
             target.objectId=item.Id;
             target.targetId="nl-oth-"+item.Id;
             bool ball=item.Shape==Form.Fruit;

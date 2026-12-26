@@ -2,7 +2,6 @@ using UnityEngine;
 using UnityEngine.XR;
 using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Interaction;
-using Neuralife.VirtualHand.Interaction.Geometry;
 
 namespace Neuralife.R4Interaction
 {
@@ -38,6 +37,11 @@ namespace Neuralife.R4Interaction
         partial void ReadFeedback()
         {
             if(mode==FeedbackMode.Off || observer==null) return;
+            if(!observer.BeginStep(step,freshStep[0]==step,freshStep[1]==step))
+            {
+                StopFeedback();
+                return;
+            }
             System.Array.Clear(display,0,display.Length);
             for(int h=0;h<2;h++)
             {
@@ -57,7 +61,7 @@ namespace Neuralife.R4Interaction
                             if(sample.Valid) Locate(ref s,sample.HandSurfaceWorldM,sample.Surface.SignedDistanceM);
                         }
                         if(ok && zone==5 && sampler && sampler.TryReadPalmPatch(
-                            p.GetComponent<GraspGeometryTarget>(),out var point,out float gapM)) Locate(ref s,point,gapM);
+                            p.Geometry,out var point,out float gapM)) Locate(ref s,point,gapM);
                         ReadPatch(s);
                     }
                     if(p.Spec.ToolTarget && toolId!=0 && side==toolSide)
@@ -77,7 +81,6 @@ namespace Neuralife.R4Interaction
                     }
                 }
             }
-            if(freshStep[0]!=step || freshStep[1]!=step) StopFeedback();
         }
 
         static void Locate(ref PatchSample s,Vector3 at,float distance)
@@ -102,7 +105,7 @@ namespace Neuralife.R4Interaction
             GUI.enabled=true;
             if(!Running || mode==FeedbackMode.Off) return;
             if(suspended || observer==null) { GUILayout.Label("已停输出  ·  请重新开试次"); return; }
-            GUILayout.Label("最近提示   "+observer.LastHint[hand]+"   /   "+observer.Receipt);
+            GUILayout.Label("最近提示   "+observer.LastHint[hand]+"   /   "+observer.Receipts[hand]);
             if(mode==FeedbackMode.Controller && consent && GUILayout.Button("立即停止反馈")) { StopFeedback(); return; }
             for(int z=0;z<(toolId==0?6:8);z++)
             {

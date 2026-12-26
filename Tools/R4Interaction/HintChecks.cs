@@ -39,6 +39,7 @@ partial class Check
         Expect(recorder.Recorder.Received.All(c=>c.DoseNormalized && c.Dose<=.45 && c.DoseUnit==null),"normalized");
         Expect(!new Measurement(MeasureSource.Simulated,"fixture","proxy",true,.5,1).Calibrated,"no calibration spoof");
 
+        FeedbackFaults();
         string first=null;
         foreach(var mode in new[]{FeedbackMode.Off,FeedbackMode.Visual,FeedbackMode.Fake,FeedbackMode.Unsupported})
         {
@@ -78,8 +79,63 @@ partial class Check
             if(first==null) first=output;
             Expect(first==output && state.Scored,"feedback must not affect inputs, clamp, motion or score");
             Expect((observer.Fake.Received.Count>0)==(mode==FeedbackMode.Fake),"fake isolation");
-            if(mode==FeedbackMode.Unsupported) Expect(observer.Receipt=="unsupported","optical fallback");
+            if(mode==FeedbackMode.Unsupported) Expect(observer.Receipts[1]=="unsupported","optical fallback");
             if(args.Length>0) stream.Export(args[0]);
         }
+    }
+
+    static void FeedbackFaults()
+    {
+        var trace=new Trace("test",17,"feedback_faults","Fake",.02,"fixture");
+        var observer=new HintObserver(trace,FeedbackMode.Fake,.02);
+        var left=new PatchSample{Id=101,Zone=0,Side=1,Gap=0,Held=true};
+        var right=left; right.Side=2; right.Zone=1;
+        observer.Observe(1,left);
+        observer.Observe(2,left);
+        Expect(observer.Receipts[0]=="simulated" && observer.Receipts[1]=="silent","no cross-hand receipt");
+        observer.Observe(2,right);
+        observer.Observe(3,right);
+        observer.Observe(3,left);
+        int before=observer.Fake.Received.Count;
+        Expect(!observer.BeginStep(4,true,false),"stop before the other hand's stable cue");
+        observer.Observe(4,left);
+        observer.Observe(4,right);
+        Expect(observer.Fake.Received.Count==before && observer.LastHint[1]=="invalid  #101","no cue at tracking loss");
+        Expect(!observer.BeginStep(5,true,true),"recovery cannot revive stopped observer");
+        observer.Observe(5,left);
+        Expect(observer.Fake.Received.Count==before,"no replay");
+
+        observer=new HintObserver(trace,FeedbackMode.Fake,.02);
+        var jaw=new PatchSample{Id=310,Tool=301,Side=2,Zone=6,Gap=0,Held=true};
+        observer.Observe(6,jaw);
+        observer.Observe(7,jaw);
+        jaw.Gap=null; jaw.Held=false; jaw.Dropped=true;
+        observer.Observe(8,jaw);
+        Expect(observer.LastHint[1]=="drop  #310" && observer.Fake.Received.Count==1,
+            "missing jaw evidence records drop without synthetic intensity");
+        jaw.Gap=.01f;
+        observer.Observe(9,jaw);
+        Expect(observer.Fake.Received.Count==1,"late contact cannot replay drop");
+        jaw.Gap=-.004f;
+        Expect(!jaw.Proxy.HasValue,"no proxy on excessive depth");
+
+        observer=new HintObserver(trace,FeedbackMode.Fake,.02);
+        observer.Observe(10,left);
+        observer.Observe(11,left);
+        left.Slip=float.PositiveInfinity;
+        observer.Observe(12,left);
+        Expect(observer.Fake.Received.Count==1,"infinite slip is not sliding");
+        left.Slip=.003f;
+        observer.Observe(24,left);
+        Expect(observer.Fake.Received.Count==1,"missing step invalidates contact and sliding latch");
+        left.Slip=0;
+        observer.Observe(25,left);
+        Expect(observer.Fake.Received.Count==2,"new two-step contact after gap");
+        left.Held=false;
+        observer.Observe(26,left);
+        int released=trace.Sequence;
+        left.Gap=.005f;
+        observer.Observe(27,left);
+        Expect(observer.LastHint[0]=="release  #101" && trace.Sequence==released,"release emitted once");
     }
 }

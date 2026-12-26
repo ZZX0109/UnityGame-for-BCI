@@ -40,3 +40,7 @@ O 已补同款杯换手、空挥推碰、失追与计分保护，T 增加连续�
 
 北京时间 02:05:08 开始本次小时复查。上次终检为 01:29:56，间隔约 35 分钟，未补记空档。起始分支 r4/interaction-tool-haptics 干净，本地和远端均为 233cdde4f24ff662c495ff6e7d519dda7f116413，桌面基线仍为 6ffc1f05d26bfdbc266b8cc251ba869b9bc15cf5。已查 git status、rev-parse、diff --stat、diff --check、进度和旧失败记录。原 check.py 通过 310 个断言。新增反例先后复现持物期间擦碰提前累计、断夹同帧松夹误判正常释放，原逻辑两次均在对应断言失败。
 O 清除跨持物累计，拒绝重复和倒退步。T 记录真实手侧与物理关节身份，故障优先，松夹只认当步明确释放的目标，落稳全程保持同一柄。握点调整但关节不变时不中断。餐夹和镊子各核对连续两件及落稳中断。python Tools/R4Interaction/check.py 复测退出 0，864 个 C# 断言、6 个结构检查、4 条合成条件、7 个损坏反例和 4 类新旧切片对照通过。临时跨程序集兼容编译退出 0。新增 2 个 EditMode 参数用例未运行，缺少 Unity Editor。真机依用户要求暂缓，未进行设备操作。接下来复查 H 的失追处理、左右手隔离和多物体循环。
+
+## 2026-12-27 02:10:52 · stop feedback before processing a stale hand sample · 检查点 bd4a3c6
+
+H 将双手追踪检查提前到本步任何提示之前，停止后不补发。分手侧记录回执；夹头接触缺失时掉落只记事件、强度为空。新增反例复现张手后再分离会重复发 release，已将同一接触周期的释放去重。补了左右隔离、跳步、无穷滑移、穿入过深和失追后恢复测试。python Tools/R4Interaction/check.py 通过 876 个断言，结构、记录及切片比较均通过；dotnet build /workspace/scratch/r4only/R4.csproj --no-restore 兼容编译退出 0。新增 EditMode 用例待 Unity 桌面环境。无真机操作。下一步检查 12 件布局的重复计算与离线分配。

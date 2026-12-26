@@ -75,6 +75,19 @@ namespace Neuralife.R4Interaction.Tests
         }
 
         [Test]
+        public void TrackingLossCancelsBothSidesBeforeDelivery()
+        {
+            var o=new HintObserver(new Trace("edit",81,"test","Fake",.02),FeedbackMode.Fake,.02);
+            var s=new PatchSample{Side=1,Id=8,Gap=.0002f};
+            Assert.True(o.BeginStep(1,true,true));
+            o.Observe(1,s);
+            Assert.False(o.BeginStep(2,true,false));
+            o.Observe(2,s);
+            Assert.IsEmpty(o.Fake.Received);
+            Assert.False(o.BeginStep(3,true,true));
+        }
+
+        [Test]
         public void NoFeedbackAfterStop()
         {
             var o=new HintObserver(new Trace("edit",81,"test","Fake",.02),FeedbackMode.Fake,.02);
