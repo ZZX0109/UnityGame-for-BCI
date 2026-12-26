@@ -18,6 +18,24 @@ namespace Neuralife.R4Interaction.Tests
             Assert.AreEqual("ambiguous",gate.Reason);
         }
 
+        [TestCase(true)] [TestCase(false)]
+        public void ExchangeRequiresContinuousLiftForPlacement(bool airborne)
+        {
+            var state=new Transfer();
+            var sample=new Observation{Owner=1,Bound=true,Fresh=true,Raised=true};
+            state.Step(sample,2,_=>{});
+            sample.Z=.06f;
+            state.Step(sample,2,_=>{});
+            sample.Owner=2;
+            sample.Raised=airborne;
+            state.Step(sample,2,_=>{});
+            Assert.AreEqual(1,state.PreviousSide);
+            Assert.AreEqual(2,state.LastSide);
+            sample=new Observation{Fresh=true,IntendedRelease=true,Inside=true,Supported=true,Still=true};
+            for(int i=0;i<3;i++) state.Step(sample,2,_=>{});
+            Assert.AreEqual(airborne,state.Scored);
+        }
+
         [Test]
         public void CupHasOneBodyIncludingHandle()
         {

@@ -20,7 +20,7 @@ namespace Neuralife.R4Interaction
             if (!(seconds>0 && seconds<1)) throw new ArgumentOutOfRangeException(nameof(seconds));
             dt=seconds; clock=timer;
             Event(0,"O","reset",0,0,0,true,Fields("build",build,"seed",seed,"layout",layout,
-                "condition",condition,"fixed_dt_s",dt,"input","simulated","reason","start"));
+                "condition",condition,"fixed_dt_s",dt,"input","simulated","reason","start","ownership_v",1));
         }
         public static string Fields(params object[] args)
         {
@@ -55,6 +55,20 @@ namespace Neuralife.R4Interaction
             if(module=="H") feedback.Add(row); else events.Add(row);
             return serial;
         }
+        // Called after Transfer.Step, in the order its transitions were emitted.
+        public void ObjectEvent(int step,string kind,Transfer state,int contactSide,int obj,int tool,
+            int errors,int extra,int switches)
+        {
+            bool leaving=kind=="release" || kind=="lost" || kind=="slip";
+            int side=leaving ? state.PreviousSide :
+                kind=="placed" || kind=="grab" || kind=="lift" ? state.LastSide : contactSide;
+            int destination=kind=="release" && state.Owner!=0 ? state.LastSide : 0;
+            string detail=Fields("owner",leaving?0:state.Owner,"handoff_to",destination,
+                "peak_m",state.Peak,"penetration_steps",state.LongestPenetration,"wrong",errors,
+                "extra",extra,"switches",switches,"drops",state.Drops,"transported",state.Carried);
+            Event(step,"O",kind,side,obj,tool,kind!="lost",detail);
+        }
+
         public string Export(string root)
         {
             string path=Path.Combine(root,id);

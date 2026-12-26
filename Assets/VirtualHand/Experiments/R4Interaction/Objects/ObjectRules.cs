@@ -140,6 +140,9 @@ namespace Neuralife.R4Interaction
 
     public struct Observation
     {
+        public float X, Z;
+        public bool PriorLost;
+        public int ToolSide;
         public int Owner; // 0 free, 1 left, 2 right, 3 tool. Derived from verified binding only.
         public bool Bound, Fresh, Touch, Moving, Raised, Transported, Inside, Supported, Still, IntendedRelease;
         public float? Depth;
@@ -150,23 +153,35 @@ namespace Neuralife.R4Interaction
         public int Owner, Stable, Drops, PenetratingSteps, LongestPenetration;
         public bool Lifted, Carried, Scored, Dropped;
         public float? Peak;
-        bool touched, pushed, awaitRest;
+        // Retain the previous physical side through a release and the entire
+        // settle interval. Later touches do not identify the releasing hand.
+        public int PreviousSide { get; private set; }
+        public int LastSide { get; private set; }
+        bool touched, pushed, awaitRest, trackingLift;
+        float liftX,liftZ;
+        const float CarryDistance=.035f;
         public void Step(Observation s, int settle, Action<string> emit)
         {
             if (s.Depth.HasValue && s.Depth>=0 && (!Peak.HasValue || s.Depth>Peak)) Peak=s.Depth;
             PenetratingSteps=s.Depth>0 ? PenetratingSteps+1 : 0;
             LongestPenetration=Math.Max(LongestPenetration,PenetratingSteps);
-            int next=s.Bound && s.Fresh ? s.Owner : 0;
+            int next=s.Bound && s.Fresh && s.Owner>=1 && s.Owner<=3 ? s.Owner : 0;
+            PreviousSide=LastSide;
+            if(next!=0) LastSide=next==3?s.ToolSide:next;
             if (s.Touch && !touched) emit("touch");
             touched=s.Touch;
             if (Owner==0 && next==0 && touched && s.Moving && !pushed) emit("push");
             pushed=touched && s.Moving;
             if (Owner!=0 && Owner!=next)
             {
-                bool lost=!s.Fresh || (!s.IntendedRelease && next==0);
+                bool handoff=Owner<=2 && next>=1 && next<=2 && !s.PriorLost;
+                bool lost=s.PriorLost || !s.Fresh || (!handoff && (!s.IntendedRelease || next!=0));
+                // Only a continuous airborne hand-to-hand transfer can carry
+                // earlier motion evidence across the ownership boundary.
+                if(next!=0 && (!handoff || !s.Raised || !trackingLift)) Lifted=Carried=trackingLift=false;
                 Dropped=lost;
                 if (lost) Drops++;
-                emit(!s.Fresh?"lost":lost?"slip":"release");
+                emit(!s.Fresh || s.PriorLost?"lost":lost?"slip":"release");
                 awaitRest=!lost && Carried && next==0;
                 Stable=0;
             }
@@ -179,7 +194,21 @@ namespace Neuralife.R4Interaction
                     if (Owner!=0 && Lifted && s.Raised) emit("lift");
                 }
                 if (!Lifted && s.Raised) { Lifted=true; emit("lift"); }
-                if (Lifted && s.Transported) Carried=true;
+                if (next==3 && Lifted && s.Transported) Carried=true;
+            }
+            // Measure only the uninterrupted airborne portion of a hand carry.
+            // Pushing a cup to the goal before lifting it earns no transport.
+            if(next>=1 && next<=2 && !s.Raised && !s.Inside) Carried=false;
+            if(next==0 || next==3 || !s.Raised) trackingLift=false;
+            else if(!trackingLift)
+            {
+                liftX=s.X; liftZ=s.Z;
+                trackingLift=true;
+            }
+            else
+            {
+                float dx=s.X-liftX, dz=s.Z-liftZ;
+                if(dx*dx+dz*dz>CarryDistance*CarryDistance) Carried=true;
             }
             Owner=next;
             if (!awaitRest || Scored) return;

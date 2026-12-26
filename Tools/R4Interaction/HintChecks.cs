@@ -49,6 +49,7 @@ partial class Check
             var spec=new ToolSpec(false);
             var clamp=new Clamp();
             var log=new List<string>();
+            var changes=new List<string>();
             for(int tick=1;tick<=35;tick++)
             {
                 var pair=new Pair{Left=310,Right=310,Gap=spec.Min,Distance=.03f,
@@ -64,12 +65,15 @@ partial class Check
                         "right_tip",pair.Right,"gap_mm",pair.Gap*1000,"handle_owner",2,"clamp_owner",clamp.Target,
                         "reason",clamp.Reason));
                 }
-                state.Step(new Observation{Fresh=true,Owner=held?3:0,Bound=held,Raised=tick>=5 && held,
+                changes.Clear();
+                state.Step(new Observation{Fresh=true,ToolSide=2,Owner=held?3:0,Bound=held,Raised=tick>=5 && held,
                     Transported=tick>=8,Inside=tick>=8,IntendedRelease=tick>=10,
-                    Still=tick>=12,Supported=tick>=12},16,kind=>{
-                    stream.Event(tick,"O",kind,2,310,301,true);
+                    Still=tick>=12,Supported=tick>=12},16,changes.Add);
+                foreach(string kind in changes)
+                {
+                    stream.ObjectEvent(tick,kind,state,2,310,301,0,0,0);
                     log.Add(tick+kind);
-                });
+                }
                 var sample=new PatchSample{Side=2,Id=310,Tool=301,Zone=6,
                     Gap=tick<=10?0f:(float?)null,Held=held,Slip=tick==8?.002f:0};
                 observer.Observe(tick,sample);

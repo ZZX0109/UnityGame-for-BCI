@@ -50,7 +50,9 @@ partial class Check
             var state=new Transfer();
             var sample=new Observation{Fresh=true,Owner=target-100,Bound=true,Touch=true};
             state.Step(sample,20,events.Add);
-            sample.Raised=true; sample.Transported=true; sample.Inside=true;
+            sample.Raised=true;
+            state.Step(sample,20,events.Add);
+            sample.X=.125f; sample.Inside=true;
             state.Step(sample,20,events.Add);
             sample.IntendedRelease=true; sample.Bound=false; sample.Owner=0;
             for(int i=0;i<45;i++) state.Step(sample,20,events.Add);
@@ -99,7 +101,9 @@ partial class Check
         foreach(var reason in new[]{"lost","slip","roll","reset"})
         {
             t=new Transfer();
-            var obs=new Observation{Fresh=true,Bound=true,Owner=1,Raised=true,Transported=true};
+            var obs=new Observation{Fresh=true,Bound=true,Owner=1,Raised=true};
+            t.Step(obs,3,log.Add);
+            obs.Z=.05f;
             t.Step(obs,3,log.Add);
             obs.Bound=false; obs.Owner=0; obs.Inside=true; obs.Supported=obs.Still=true;
             obs.IntendedRelease=reason!="slip"; obs.Fresh=reason!="lost";
@@ -113,6 +117,7 @@ partial class Check
     static void Main(string[] args)
     {
         Objects();
+        Handoffs(args);
         Tools();
         Feedback(args);
         LayoutProbe();

@@ -57,3 +57,8 @@ H 将双手追踪检查提前到本步任何提示之前，停止后不补发。
 
 本次终检距 02:05:08 恢复约 11 分钟。当前分支 r4/interaction-tool-haptics，代码检查点 283df6903701db5e7644a0c4a8e4d4c5ab2b600f。已复核 HEAD、git status --short --branch、git diff --stat、git diff --check，范围限 R4Interaction。python -m pytest -q 退出 0，275 通过、0 失败、0 跳过，另有 181 个子测试通过，1 条 anyio 插件弃用警告。python Tools/R4Interaction/check.py 退出 0，877 个断言、6 项结构检查、4 组同输入对照、1 个已保留失败变体、21 个损坏反例和 4 类切片对照均符合预期。结构检查单独复跑通过。Unity Editor 不可用，源码预期 13 个 EditMode、5 个 PlayMode 用例，未执行。真机按用户要求暂缓，不作本期阻塞。
 恢复先核对本地和远端提交及工作树状态，按 HANDOFF.md 复跑 check.py。下一轮优先核查交接时的事件顺序、重置或中断时记录的完整性，以及可用的桌面仿真证据。
+
+## 2026-12-27 03:07:28 · require airborne carry and verify both sides of a handoff · 检查点 88d4d58
+
+本轮北京时间 03:00:09 恢复，距上次终检约 44 分钟。工作树干净，远端与本地均 88d4d581fba169f10920f99f0f3f0ced1afa1481，基线 r3/b-desktop-1710 为 6ffc1f05d26bfdbc266b8cc251ba869b9bc15cf5。起始自检通过 877 个断言。新增反例先复现低位交接沿用上手搬运证据，以及审计接受删除交接标记的记录。已修复。徒手搬运从离桌开始计水平位移，落区外降低、低位换手或失追会清除旧搬运证据。记录交出侧、接手侧及放稳前的释放侧。旧日志保留旧口径。
+python Tools/R4Interaction/check.py 通过 905 条断言、6 项结构检查，双向高低交接 4 组，拒绝 14 个交接损坏变体和原 21 个反例，4 条件对照、失败保留及切片对照均符合预期。兼容编译退出 0。新增两例 EditMode 源码，Unity 未执行。真机按用户要求暂缓。恢复用 HANDOFF.md 的检查命令，下一步复现导出半写和中断后丢记录。

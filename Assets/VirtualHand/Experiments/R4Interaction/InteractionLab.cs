@@ -203,11 +203,11 @@ namespace Neuralife.R4Interaction
             bool released=prior==3 ? clamp.Released==id : prior!=0 && !host.contactDriver.ManualIntent[prior-1];
             bool canSettle=toolId==0 || p.Spec.ToolTarget && p.Route.MaySettle(
                 owner==0 && !p.Bound,inside,prior==3 && released,toolFresh?handle.Grip:default);
-            bool moved=toolId!=0 ? p.Route.Advance(owner==3,elevated,flat.magnitude>radius,inside) :
-                Vector2.Distance(new Vector2(at.x,at.z),new Vector2(p.StartPoint.x,p.StartPoint.z))>.035f;
+            bool moved=toolId!=0 && p.Route.Advance(owner==3,elevated,flat.magnitude>radius,inside);
             bool still=body.velocity.sqrMagnitude<.0004f && body.angularVelocity.sqrMagnitude<.16f;
             var observation=new Observation{
-                Owner=owner, Bound=p.Bound || owner==3, Fresh=p.Fresh && (prior!=3 || toolFresh),
+                X=at.x,Z=at.z,PriorLost=prior>=1 && prior<=2 && freshStep[prior-1]!=step,
+                Owner=owner, ToolSide=toolSide, Bound=p.Bound || owner==3, Fresh=p.Fresh && (prior!=3 || toolFresh),
                 Touch=touch,Moving=!still,Raised=elevated,Transported=moved,Inside=inside && canSettle,
                 Still=still,Supported=p.OnBase && Mathf.Abs(bottom-baseY)<.002f &&
                     (!p.Spec.Wrap || Vector3.Dot(p.transform.up,Vector3.up)>.96f),
@@ -232,12 +232,7 @@ namespace Neuralife.R4Interaction
                     previous[h]=id;
                 }
                 if(kind=="lift" && owner>0 && owner<3 && requested[owner-1]!=id) extra++;
-                bool leaving=kind=="release" || kind=="slip" || kind=="lost";
-                int eventSide=leaving && (prior==1 || prior==2)?prior:side;
-                string fields=Trace.Fields("owner",leaving?0:owner,"peak_m",p.State.Peak,
-                    "penetration_steps",p.State.LongestPenetration,"wrong",errors,"extra",extra,
-                    "switches",switches,"drops",p.State.Drops,"transported",p.State.Carried);
-                trace.Event(step,"O",kind,eventSide,id,toolId,kind!="lost",fields);
+                trace.ObjectEvent(step,kind,p.State,side,id,toolId,errors,extra,switches);
                 status=$"{p.Spec.Name} #{id}  ·  {kind}";
             }
         }

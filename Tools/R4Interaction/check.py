@@ -46,13 +46,52 @@ def check_failed_trial(folder):
         path.write_text(original)
 
 
+def check_handoffs(root):
+    """Use the C# emitter, including its same-step release/grab order."""
+    outcomes = set()
+    rejected = 0
+    for folder in root.iterdir():
+        summary = audit(folder)
+        path = folder/"events.jsonl"
+        original = path.read_text()
+        rows = list(map(json.loads, original.splitlines()))
+        release = next(i for i, row in enumerate(rows) if row["event"] == "release")
+        giver, recipient = rows[release], rows[release+1]
+        require(giver["side"] != recipient["side"] and recipient["event"] == "grab", "bad exchange fixture")
+        require(summary["handoffs"] == 1, "missing handoff")
+        success = bool(summary["placed"])
+        outcomes.add((giver["side"],success))
+        if not success:
+            continue
+        require(rows[-1]["side"] == recipient["side"], "settlement lost receiver identity")
+        for index, key, bad in [
+            (release, "side", recipient["side"]), (release,"handoff_to",0),
+            (release+1,"owner",0), (release+1,"side",giver["side"]),
+            (release+1,"event","lift"), (-1,"side",giver["side"]), (-1,"transported",False)
+        ]:
+            damaged = [dict(row) for row in rows]
+            damaged[index][key] = bad
+            path.write_text("\n".join(map(json.dumps,damaged)))
+            try:
+                audit(folder)
+            except ValueError:
+                rejected += 1
+            else:
+                raise AssertionError(f"accepted bad exchange {index} {key}")
+            finally:
+                path.write_text(original)
+    require(len(outcomes)==4 and rejected==14,"incomplete exchange coverage")
+    print("PASS 4 handoff trials, 14 corrupt exchanges rejected")
+
+
 def main():
     subprocess.run([sys.executable, str(HERE/"baseline.py")], cwd=ROOT, check=True)
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     with tempfile.TemporaryDirectory() as temp:
         subprocess.run(["dotnet","run","--project",str(HERE/"Check.csproj"),"--",temp,revision],
                        cwd=ROOT, check=True)
-        reports = {r["condition"]:r for r in (audit(path) for path in Path(temp).iterdir())}
+        check_handoffs(Path(temp)/"exchange")
+        reports = {r["condition"]:r for r in (audit(path.parent) for path in Path(temp).glob("*/events.jsonl"))}
         require(set(reports)=={"Off","Fake","Visual","Unsupported"}, "missing comparison")
         for condition, report in reports.items():
             require(report["placed"]==[310] and report["build"]==revision, "unexpected result")

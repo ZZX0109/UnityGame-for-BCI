@@ -12,7 +12,6 @@ namespace Neuralife.R4Interaction
         public PhysicalGraspBody Profile;
         public GraspGeometryTarget Geometry { get; private set; }
         public readonly Transfer State=new Transfer();
-        public Vector3 StartPoint;
         public Collider Support;
         public bool OnBase, Bound, Fresh, UnownedLift;
         public HandleGrip Grip;
@@ -81,7 +80,7 @@ namespace Neuralife.R4Interaction
             var p=go.AddComponent<DeskProp>();
             p.Spec=item;
             p.Support=support;
-            p.StartPoint=go.transform.position=front+new Vector3(item.X,item.Height*.5f+.0006f,item.Z);
+            go.transform.position=front+new Vector3(item.X,item.Height*.5f+.0006f,item.Z);
             var target=p.Geometry=go.AddComponent<GraspGeometryTarget>();
             target.objectId=item.Id;
             target.targetId="nl-oth-"+item.Id;

@@ -115,6 +115,72 @@ class ToolAudit:
                 self.target = 0
 
 
+class ObjectAudit:
+    """Check hand ownership without changing the scoring policy of legacy logs."""
+    def __init__(self, strict):
+        self.strict = strict
+        self.grabbed = {}
+        self.lifted = set()
+        self.released = {}
+        self.placed = set()
+        self.handoffs = 0
+        self.expected = None
+
+    def observe(self, row, tools):
+        obj, event, side = row["object_id"], row["event"], row["side"]
+        person = {"left":1, "right":2, "none":0}[side]
+        receiving = self.expected is not None
+        if receiving:
+            require(event == "grab" and (row["step"],obj,person) == self.expected,
+                    "missing same-step handoff or wrong recipient")
+            self.expected = None
+            self.handoffs += 1
+        if event == "reset":
+            self.grabbed.pop(obj,None)
+            return
+        if event == "lost" and obj == 0:
+            return
+        if event not in {"grab","lift","release","lost","slip","placed"}:
+            return
+        if self.strict:
+            require(person != 0, "missing hand attribution")
+            owner = (3 if tools.target == obj else person) if event in {"grab","lift"} else 0
+            require(type(row.get("owner")) is int and row["owner"] == owner, "owner disagrees with event")
+            if owner == 3:
+                require(person == tools.holder, "tool target credited to wrong hand")
+            require(type(row.get("handoff_to")) is int and
+                    (row["handoff_to"] == 0 or event == "release" and row["handoff_to"] == 3-person),
+                    "invalid handoff destination")
+        if event == "grab":
+            require(obj > 0 and obj not in self.grabbed, "duplicate drive")
+            if self.strict and obj in self.released and self.released[obj][1] == row["step"]:
+                require(receiving, "unmarked same-step exchange")
+            self.grabbed[obj] = person
+            self.released.pop(obj,None)
+            self.lifted.discard(obj)
+        elif event == "placed":
+            require(obj in self.released and obj in self.lifted and obj not in self.placed and
+                    obj != tools.target, "invalid score")
+            require(row["tool_id"] == tools.tool and (tools.tool == 0 or obj in tools.released),
+                    "placement requires an intentional release by the original tool")
+            if self.strict:
+                require(person == self.released[obj][0] and row.get("transported") is True,
+                        "invalid placement provenance")
+            self.placed.add(obj)
+        else:
+            require(obj in self.grabbed, "unowned motion")
+            if self.strict:
+                require(self.grabbed[obj] == person, "activity on the wrong hand")
+            if event == "lift":
+                self.lifted.add(obj)
+                return
+            del self.grabbed[obj]
+            if event == "release":
+                self.released[obj] = (person,row["step"])
+                if self.strict and row["handoff_to"]:
+                    self.expected = (row["step"],obj,row["handoff_to"])
+
+
 def audit(folder):
     main = list(rows(folder/"events.jsonl", False))
     feedback = list(rows(folder/"feedback.jsonl", True))
@@ -126,7 +192,9 @@ def audit(folder):
     dt = start["fixed_dt_s"]
     require(0 < dt < 1 and start["source"] in ("synthetic", "live", "replay"), "clock/source")
     require(start["input"] != "simulated" or start["source"] == "synthetic", "simulated provenance")
-    seen, placed, grabbed, released, lifted = {}, set(), set(), set(), set()
+    require(start.get("ownership_v", 1) == 1, "unknown ownership format")
+    objects = ObjectAudit("ownership_v" in start)
+    seen = {}
     hints, tools = FeedbackAudit(start["condition"]), ToolAudit()
     last_step = -1
     counts = Counter()
@@ -144,31 +212,14 @@ def audit(folder):
             hints.observe(row, seen)
         elif row["module"] == "T":
             tools.observe(row)
-        elif event == "grab":
-            require(obj > 0 and obj not in grabbed, "duplicate drive")
-            grabbed.add(obj)
-            released.discard(obj)
-            lifted.discard(obj)
-        elif event == "lift":
-            require(obj in grabbed, "unowned lift")
-            lifted.add(obj)
-        elif event in {"release","lost","slip"}:
-            if event == "lost" and obj == 0:
-                continue
-            require(obj in grabbed, "unowned release")
-            grabbed.remove(obj)
-            if event == "release":
-                released.add(obj)
-        elif event == "placed":
-            require(obj in released and obj in lifted and obj not in placed and obj != tools.target, "invalid score")
-            require(row["tool_id"] == tools.tool and (tools.tool == 0 or obj in tools.released),
-                    "placement requires an intentional release by the original tool")
-            placed.add(obj)
+        else:
+            objects.observe(row, tools)
+    require(objects.expected is None, "incomplete exchange")
     require(len(hints.requests) == len(hints.received), "unmatched requests")
     require(start["condition"] != "Off" or not feedback, "silent mode generated feedback")
     return dict(trial_id=start["trial_id"], build=start.get("build"), source=start["source"],
                 condition=start["condition"], layout=start["layout"], seed=start["seed"], clock=start["clock"],
-                placed=sorted(placed), active_clamp=tools.target, events=dict(counts),
+                placed=sorted(objects.placed), handoffs=objects.handoffs, active_clamp=tools.target, events=dict(counts),
                 rejected=[(r["step"],r.get("reason")) for r in main if not r["valid"]])
 
 
