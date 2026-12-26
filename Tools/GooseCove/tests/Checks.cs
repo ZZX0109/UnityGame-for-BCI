@@ -10,6 +10,48 @@ class Checks
         if (!condition) throw new Exception(note);
     }
 
+    // Per type: 0, 1 or 2 in the tray, or 3 for an already cleared group.
+    // Cover each reachable count vector in one canonical order, not every permutation.
+    static int VerifyHintRecovery()
+    {
+        var session = new GooseSession();
+        int checkedStates = 0;
+        for (int pattern = 0; pattern < 1 << (2 * GooseRound.TypeCount); pattern++)
+        {
+            int slots = 0;
+            for (int i = 0; i < GooseRound.TypeCount; i++)
+                slots += ((pattern >> (2 * i)) & 3) % GooseRound.Copies;
+            if (slots > GooseRound.Capacity) continue;
+            session.Reset(GooseInput.Mouse, .025f);
+            long seq = 1;
+            // Clear completed triples first, so the construction never overfills the tray.
+            for (int pass = 0; pass < 2; pass++)
+            for (int type = 0; type < GooseRound.TypeCount; type++)
+            {
+                int count = (pattern >> (2 * type)) & 3;
+                if ((count == GooseRound.Copies) != (pass == 0)) continue;
+                for (int j = 0; j < count; j++)
+                    Require(session.Tap(session.Epoch, seq++, GooseRound.Copies * type + j)
+                        != GooseResult.Rejected, "cannot build tray " + pattern);
+            }
+            Require(session.Board.SlotCount == slots, "tray count " + pattern);
+            // Allow a full tray to back out, but fail if the hint undoes its own progress.
+            for (int step = 0; !session.Board.Won && step < 30; step++)
+            {
+                int id = session.Hint();
+                if (id < 0)
+                    Require(session.Undo() >= 0, "missing hint or undo " + pattern);
+                else
+                    Require(session.Tap(session.Epoch, seq++, id) != GooseResult.Rejected,
+                        "unavailable hint " + pattern);
+            }
+            Require(session.Board.Won && session.Board.SlotCount == 0, "hint loop " + pattern);
+            checkedStates++;
+        }
+        Require(checkedStates == 3787, "unexpected tray coverage");
+        return checkedStates;
+    }
+
     static void Main(string[] args)
     {
         var board = new GooseRound();
@@ -70,6 +112,7 @@ class Checks
             Require(s.Release(e, 4, 0, 0, .12, true, true, true) == GooseResult.Rejected, "duplicate release");
             Require(s.Board.SlotCount == (n == 0 ? 1 : 0) && s.Held < 0, "end");
         }
-        Console.WriteLine(steps + " shared steps, 128 seeds, 15 transfer cases passed");
+        Console.WriteLine(steps + " shared steps, 128 seeds, 15 transfer cases, " +
+            VerifyHintRecovery() + " tray count configurations passed");
     }
 }
