@@ -64,23 +64,40 @@ namespace Neuralife.R4Interaction
         readonly TraceBuffer events=new TraceBuffer(), feedback=new TraceBuffer();
         StringBuilder rowBuilder=new StringBuilder(512);
         int last, serial;
-        readonly bool managed, plate;
+        readonly bool managed, plate, recordRest;
         public bool Finished { get; private set; }
         public string Id => id;
         public int Sequence => serial;
         public int LastStep => last;
-        public Trace(string build, int seed, string layout, string condition, double seconds, string timer="fixed",int? objectCount=null,int jawTool=0)
+        public Trace(string build, int seed, string layout, string condition, double seconds, string timer="fixed",int? objectCount=null,int jawTool=0,
+            IReadOnlyList<Item> items=null)
         {
             if (!(seconds>0 && seconds<1)) throw new ArgumentOutOfRangeException(nameof(seconds));
             if(objectCount<1) throw new ArgumentOutOfRangeException(nameof(objectCount));
             dt=seconds; clockField=Fields("clock",timer);
             managed=objectCount.HasValue;
             plate=jawTool>0;
+            recordRest=items!=null;
+            if(recordRest && (!managed || items.Count!=objectCount)) throw new ArgumentException("roster count");
             Event(0,"O","reset",0,0,0,true,Fields("build",build,"seed",seed,"layout",layout,
                 "condition",condition,"fixed_dt_s",dt,"input","simulated","reason","start","ownership_v",1,"feedback_v",1)+
                 (plate?Fields("jaw_v",1,"jaw_tool",jawTool,"plate_v",1):"")+
-                (managed?Fields("archive_v",1,"object_count",objectCount):""));
+                (managed?Fields("archive_v",1,"object_count",objectCount):"")+
+                (recordRest?RestRules(items):""));
         }
+        static string RestRules(IReadOnlyList<Item> items)
+        {
+            var data=new StringBuilder(Fields("settle_v",1)).Append(",\"settle_rules\":[");
+            for(int i=0;i<items.Count;i++)
+            {
+                if(i!=0) data.Append(',');
+                var item=items[i];
+                data.Append("{\"id\":").Append(item.Id)
+                    .Append(Fields("form",item.Shape.ToString(),"steps",item.SettleSteps)).Append('}');
+            }
+            return data.Append(']').ToString();
+        }
+
         static void Quote(StringBuilder text,string s)
         {
             if(s==null) { text.Append("null"); return; }
@@ -148,10 +165,15 @@ namespace Neuralife.R4Interaction
             string detail=Fields("owner",leaving?0:state.Owner,"handoff_to",destination,
                 "peak_m",state.Peak,"penetration_steps",state.MeasuredPenetrationSteps,"wrong",errors,
                 "extra",extra,"switches",switches,"drops",state.Drops,"transported",state.Carried);
+            if(kind=="lost" || kind=="slip") detail+=Fields("reason",state.LossReason);
             if(plate && kind=="release" && route!=null)
                 detail+=Fields("outside_step",route.CanSettle?route.OutsideStep:null,
                     "inside_step",route.CanSettle?route.InsideStep:null);
-            if(plate && kind=="placed") detail+=Fields("stable_steps",state.Stable);
+            if(kind=="placed")
+            {
+                if(recordRest || plate) detail+=Fields("stable_steps",state.Stable);
+                if(recordRest) detail+=Fields("release_step",state.ReleaseStep,"stable_from_step",state.StableFrom);
+            }
             Event(step,"O",kind,side,obj,tool,kind!="lost",detail);
         }
 
@@ -165,7 +187,8 @@ namespace Neuralife.R4Interaction
         public void ObjectSummary(int step,int obj,int tool,Transfer state)
         {
             Event(step,"O","reset",0,obj,tool,true,Fields("peak_m",state.Peak,
-                "penetration_steps",state.MeasuredPenetrationSteps,"drops",state.Drops,"placed",state.Scored));
+                "penetration_steps",state.MeasuredPenetrationSteps,"drops",state.Drops,"placed",state.Scored)+
+                (recordRest?Fields("placement_current",state.Settled):""));
         }
 
         string Footer(string status,string reason) => Fields("reason","archive","status",status,

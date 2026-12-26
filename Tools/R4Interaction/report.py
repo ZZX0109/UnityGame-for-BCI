@@ -322,8 +322,10 @@ class PlateAudit:
 
 class ObjectAudit:
     """Check hand ownership without changing the scoring policy of legacy logs."""
-    def __init__(self, strict):
-        self.strict = strict
+    def __init__(self, start):
+        self.strict = "ownership_v" in start
+        self.rules = self.rest_rules(start)
+        self.placements = [] if self.rules is not None else None
         self.grabbed = {}
         self.lifted = set()
         self.released = {}
@@ -334,6 +336,52 @@ class ObjectAudit:
         self.totals = dict(wrong=None, extra=None, switches=None)
         self.summaries = {}
         self.depths = {}
+
+    @staticmethod
+    def rest_rules(start):
+        require(("settle_v" in start) == ("settle_rules" in start), "incomplete settling metadata")
+        if "settle_v" not in start:
+            return None
+        rules = start["settle_rules"]
+        require(type(start["settle_v"]) is int and start["settle_v"]==1 and "archive_v" in start
+                and isinstance(rules,list) and len(rules)==start.get("object_count"), "settling metadata")
+        result = {}
+        for item in rules:
+            require(isinstance(item,dict), "invalid settling rule")
+            obj, form, steps = item.get("id"), item.get("form"), item.get("steps")
+            require(type(obj) is int and obj>0 and obj not in result
+                    and form in ("Cup","Block","Fruit","Eraser","Handle") and type(steps) is int
+                    and steps==(20 if form=="Cup" else 16), "invalid settling rule")
+            result[obj] = steps
+        return result
+
+    def check_rest(self, row):
+        obj, event = row["object_id"], row["event"]
+        if self.rules is None:
+            require(not any(k in row for k in ("placement_current","release_step","stable_from_step")),
+                    "unversioned settling evidence")
+            return
+        if not obj:
+            return
+        require(obj in self.rules, "object missing from settling rules")
+        needed = self.rules[obj]
+        if event=="placed":
+            first, release, count = row.get("stable_from_step"), row.get("release_step"), row.get("stable_steps")
+            require(obj in self.released and type(release) is int and release==self.released[obj][1]
+                    and type(first) is int and release<=first and type(count) is int
+                    and count==needed and row["step"]-first+1==count, "settling chronology")
+            self.placements.append(dict(object_id=obj, side=row["side"], release_step=release,
+                    stable_from_step=first, placed_step=row["step"], stable_steps=count))
+        elif event=="reset":
+            current = row.get("placement_current")
+            require(type(current) is bool, "missing current placement status")
+            if current:
+                require(obj in self.placed and obj not in self.grabbed and obj in self.released
+                        and self.released[obj][2] is True and obj in self.lifted
+                        and row["step"]-self.released[obj][1]+1>=needed,
+                        "current placement without a completed release")
+            require(obj in self.summaries, "missing settling summary")
+            self.summaries[obj]["placement_current"] = current
 
     def metrics(self, row):
         obj = row["object_id"]
@@ -365,6 +413,7 @@ class ObjectAudit:
     def observe(self, row, tools):
         obj, event, side = row["object_id"], row["event"], row["side"]
         self.metrics(row)
+        self.check_rest(row)
         person = {"left":1, "right":2, "none":0}[side]
         receiving = self.expected is not None
         if receiving:
@@ -515,7 +564,7 @@ def audit_streams(main, feedback):
     require(finite(dt) and 0 < dt < 1 and start["source"] in ("synthetic", "live", "replay"), "clock/source")
     require(start["input"] != "simulated" or start["source"] == "synthetic", "simulated provenance")
     require(start.get("ownership_v", 1) == 1, "unknown ownership format")
-    objects = ObjectAudit("ownership_v" in start)
+    objects = ObjectAudit(start)
     archive = ArchiveAudit(start)
     hints, tools = FeedbackAudit(start), ToolAudit()
     require(("jaw_v" in start) == ("jaw_tool" in start), "missing jaw metadata")
@@ -548,7 +597,8 @@ def audit_streams(main, feedback):
         if plate:
             plate.observe(row)
         else:
-            require(not any(k in row for k in ("outside_step","inside_step","stable_steps")),
+            require("outside_step" not in row and "inside_step" not in row and
+                    ("stable_steps" not in row or objects.rules is not None and row["module"]=="O" and event=="placed"),
                     "unversioned plate evidence")
     if plate:
         plate.finish()
@@ -564,7 +614,7 @@ def audit_streams(main, feedback):
                 object_summaries=list(objects.summaries.values()) if objects.summaries else None,
                 condition=start["condition"], layout=start["layout"], seed=start["seed"], clock=start["clock"],
                 cue_decisions=dict(hints.outputs) if hints.strict else None,
-                plate_routes=plate.routes if plate else None,
+                placements=objects.placements, plate_routes=plate.routes if plate else None,
                 placed=sorted(objects.placed), handoffs=objects.handoffs, active_clamp=tools.target, events=dict(counts),
                 rejected=archive.rejected)
 

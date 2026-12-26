@@ -204,6 +204,7 @@ namespace Neuralife.R4Interaction
         public int? ReleaseStep { get; private set; }
         public int? StableFrom { get; private set; }
         public bool UnownedLift { get; private set; }
+        public string LossReason { get; private set; }
         bool raised;
         public float? Peak;
         public int? MeasuredPenetrationSteps => Peak.HasValue?LongestPenetration:(int?)null;
@@ -249,6 +250,7 @@ namespace Neuralife.R4Interaction
                 Stable=0;
             }
             lostOwner=0;
+            LossReason=null;
             PreviousSide=LastSide;
             if(next!=0) LastSide=next==3?s.ToolSide:next;
             if (s.Touch && !touched) emit("touch");
@@ -264,7 +266,13 @@ namespace Neuralife.R4Interaction
                 if(next!=0 && (!handoff || !s.Raised || !trackingLift)) Lifted=Carried=trackingLift=false;
                 if(Owner==3 && (lost || !s.Inside || s.SettlementBlocked)) Carried=false;
                 Dropped=lost && next==0;
-                if (lost) { lostOwner=Owner; Drops++; }
+                if (lost)
+                {
+                    lostOwner=Owner;
+                    Drops++;
+                    LossReason=gap?"sample_gap":s.PriorLost?"prior_contact_invalid":
+                        !s.Fresh?"tracking":"unexpected_release";
+                }
                 emit(!s.Fresh || s.PriorLost?"lost":lost?"slip":"release");
                 awaitRest=!lost && Carried && next==0;
                 ReleaseStep=awaitRest?tick:(int?)null;

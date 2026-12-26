@@ -101,7 +101,8 @@ namespace Neuralife.R4Interaction
                     FormattableString.Invariant($"{p.Spec.Id},{p.Spec.Shape},{p.Spec.X:F4},{p.Spec.Z:F4}")));
                 trialDelta=Time.fixedDeltaTime;
                 lastObservation=Time.realtimeSinceStartupAsDouble;
-                trace=new Trace(Build,seed,initial,EffectiveMode.ToString(),trialDelta,objectCount:props.Count,jawTool:toolId);
+                trace=new Trace(Build,seed,initial,EffectiveMode.ToString(),trialDelta,objectCount:props.Count,
+                    jawTool:toolId,items:props.Select(p=>p.Spec).ToArray());
                 StartFeedback();
                 status="等待手动输入";
             }

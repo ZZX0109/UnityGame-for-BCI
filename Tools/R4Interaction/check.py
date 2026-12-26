@@ -207,6 +207,81 @@ def check_cues(root):
     print(f"PASS cue decisions and legacy fallback, {len(cases)+1} invalid cues rejected")
 
 
+def check_settling(root):
+    """Re-grasps invalidate a release, even if its former target scores on a later attempt."""
+    seen, rejected = set(), 0
+    for path in root.glob("*/events.jsonl"):
+        result = audit(path.parent)
+        scenario = result["layout"]
+        original = path.read_text()
+        rows = list(map(json.loads,original.splitlines()))
+        tool = rows[0].get("jaw_tool",0)
+        side = result["acquisitions"][0]["side"]
+        seen.add((scenario,tool,side))
+        summary = {r["object_id"]:r for r in result["object_summaries"]}
+        order = [(r["object_id"],r["release_step"],r["stable_from_step"],r["placed_step"])
+                 for r in result["placements"]]
+        if scenario=="lost_giver":
+            require(not order and result["handoffs"]==0 and summary[101]["drops"]==1 and
+                    result["rejected"]==[(3,"prior_contact_invalid")], "missing giver classified as exchange")
+        elif scenario=="airborne":
+            require(order==[(101,4,7,26)] and result["handoffs"]==1 and
+                    result["placements"][0]["side"]!=side, "interrupted cup settling credited early")
+        elif scenario=="overlap":
+            require(order==[(311,16,16,31),(310,8,20,35)] and
+                    [r["placed_step"] for r in result["plate_routes"]]==[35,31], "mixed overlapping releases")
+        elif scenario=="retry":
+            require(order==[(310,16,16,31)] and
+                    [r["placed_step"] for r in result["plate_routes"]]==[None,31], "stale first release")
+        else:
+            lost = scenario=="lost_after_score"
+            require(order==[(310,8,8,23)] and summary[310]["drops"]==int(lost) and
+                    summary[310]["placement_current"] is not lost, "cumulative credit confused with current rest")
+            if not lost:
+                require([r["placed_step"] for r in result["plate_routes"]]==[23,None], "double score")
+        require(result["placed"]==sorted(r[0] for r in order), "inconsistent placements")
+        # Mutations keep the other records and global sequence intact.
+        changes = [("version",None), ("roster",None), ("policy",None), ("summary",None)]
+        if order:
+            changes += [("release_step",8 if scenario=="retry" else 1),
+                        ("stable_from_step",None), ("stable_steps",True), ("immediate",None)]
+        try:
+            for field,value in changes:
+                data = json.loads(json.dumps(rows))
+                if field=="version":
+                    del data[0]["settle_v"]
+                elif field=="roster":
+                    data[0]["settle_rules"][1]["id"] = data[0]["settle_rules"][0]["id"]
+                elif field=="policy":
+                    data[0]["settle_rules"][1]["steps"] = 1
+                elif field=="summary":
+                    row = next(r for r in data if r["event"]=="reset" and r["object_id"]==(310 if tool else 101))
+                    if scenario in ("lost_after_score","lost_giver"):
+                        row["placement_current"] = True
+                    else:
+                        del row["placement_current"]
+                else:
+                    row = next(r for r in data if r["event"]=="placed")
+                    if field=="immediate":
+                        row.update(step=row["release_step"],t_us=row["release_step"]*20000)
+                    else:
+                        row[field] = value
+                path.write_text("\n".join(map(json.dumps,data)))
+                try:
+                    audit(path.parent)
+                except ValueError:
+                    rejected += 1
+                else:
+                    raise AssertionError(f"accepted {scenario} mutation {field}")
+        finally:
+            path.write_text(original)
+    expected = {(name,tool,side) for name in ("overlap","retry","after_score","lost_after_score")
+                for tool in (301,302) for side in ("left","right")}
+    expected.update((name,0,side) for name in ("airborne","lost_giver") for side in ("left","right"))
+    require(seen==expected and rejected==152, "settling matrix incomplete")
+    print(f"PASS {len(seen)} release histories and {rejected} rejected settling mutations")
+
+
 def check_plates(root):
     """Reconcile two pickups on a continuous grip under all four offline cue modes."""
     controls, trials, rejected = {}, set(), 0
@@ -275,7 +350,7 @@ def check_plates(root):
                       for r in main]
             path.write_text("\n".join(map(json.dumps,legacy)))
             old = audit(folder)
-            require(old["plate_routes"] is None and old["placed"]==report["placed"], "legacy route changed")
+            require(old["plate_routes"] is None and old["placements"] is None and old["placed"]==report["placed"], "legacy route changed")
         finally:
             path.write_text(original)
     expected = {(side,tool,layout,mode) for side in ("left","right") for tool in (301,302)
@@ -392,6 +467,7 @@ def main():
         check_buffers(Path(temp))
         check_jaw_loss(Path(temp)/"jaw")
         check_plates(Path(temp)/"plates")
+        check_settling(Path(temp)/"settling")
         check_handoffs(Path(temp)/"exchange")
         check_cues(Path(temp)/"decisions")
         check_archives(Path(temp)/"archives"/"published")
