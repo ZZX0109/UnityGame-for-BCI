@@ -1,0 +1,121 @@
+"""Versioned intent stream. Scope data is opt-in and stays on the local computer."""
+import json
+import socket
+import time
+import uuid
+
+import numpy as np
+
+from .decoder import Decoder, THRESHOLD
+from .sources import checked
+
+VERSION = "neuralife.motor/1"
+COMMANDS = ("OPEN", "CLOSE", "REST", "HOLD", "REJECT", "STOP")
+
+
+def scope(samples, history, picks, hz):
+    out = {key: samples[:, i].round(6).tolist() for key, i in zip(("c3", "c4", "cz"), picks)}
+    if len(history) >= hz:
+        x = history[-hz:, picks]
+        # Mean one-sided power density of three derivations, 1 Hz bins.
+        w = np.hanning(hz)
+        y = np.fft.rfft((x-x.mean(0))*w[:, None], axis=0)
+        psd = 2*np.mean(abs(y)**2, axis=1)/(hz*(w@w))
+        out["power"] = psd[1:41].tolist()
+    return out
+
+
+def decode(blocks, origin, model, *, show_scope=False, session=None):
+    if origin not in ("synthetic", "recorded", "live"):
+        raise ValueError("unknown sample source")
+    session = session or uuid.uuid4().hex
+    seq, t, count = 0, 0, 0
+    command, prediction, score, reason = "REST", None, None, "warmup"
+    quality = "ok"
+
+    def packet(decision=False, **extra):
+        return dict(v=VERSION, session=session, origin=origin, side="right", model=model.method,
+                    hz=int(b.hz), channels=len(b.names), unit=unit, seq=seq, tMs=t,
+                    decision=decision, command=command, prediction=prediction,
+                    quality=quality, reason=reason, score=score, **extra)
+
+    for b in checked(blocks, origin):
+        model.check(b)
+        if not seq:
+            unit = "native" if b.unit == "GDF-native" else "uV"
+            hz = int(b.hz)
+            step = 25 if hz == 250 else 64
+            decoder = Decoder(model, hz)
+            picks = [b.names.index(n) for n in ("C3", "C4", "Cz")]
+            pending = np.empty((0, len(b.names)))
+            history = pending
+            yield packet()
+            seq += 1
+        pos = 0
+        while pos < len(b.data):
+            end = min(len(b.data), pos + step-len(pending))
+            x = b.data[pos:end] * (1e6 if b.unit == "V" else 1.)
+            valid = b.valid[pos:end]
+            pos = end
+            if not np.all(valid) or not np.isfinite(x).all():
+                command, quality, reason = "STOP", "lost", "invalid_signal"
+                t += 1
+                yield packet()
+                return
+            pending = np.concatenate((pending, x))
+            if len(pending) != step:
+                continue
+            samples, pending = pending, pending[:0]
+            count += step
+            t = round(count*1000/hz)
+            history = np.concatenate((history, samples))[-hz:]
+            if len(history) == hz and np.any(np.ptp(history, axis=0) == 0):
+                command, quality, reason = "STOP", "lost", "flat_channel"
+                yield packet()
+                return
+            result = decoder.feed(samples, seq % 2 == 0)
+            if result:
+                prediction, score = result
+                command = prediction if score >= THRESHOLD else "REJECT"
+                reason = "" if command != "REJECT" else "low_score"
+            yield packet(result is not None, **(scope(samples, history, picks, hz) if show_scope else {}))
+            seq += 1
+    t += 1
+    command, reason, prediction, score = "STOP", "end", None, None
+    yield packet()
+
+
+def external(rows):
+    """Validate external decoder output. No target/annotation to command conversion."""
+    last, closed, done, identity = -1, False, False, None
+    for i, p in enumerate(rows):
+        current = (p["session"], p["model"])
+        cmd, score = p["command"], p.get("score")
+        t = p["tMs"]
+        if (p["origin"] != "external" or p["v"] != VERSION or p["side"] != "right"
+                or not all(current) or identity not in (None, current) or p["seq"] != i
+                or type(t) is not int or not last < t <= last+250 or t > 600000 or done
+                or (i == 0 and (cmd != "REST" or t != 0)) or cmd not in COMMANDS
+                or p["quality"] != "ok" or type(p["decision"]) is not bool
+                or (score is not None and not 0 <= score <= 1)
+                or (cmd == "HOLD" and not closed)
+                or any(k in p for k in ("actual", "target", "truth", "label", "joints"))):
+            raise ValueError("invalid external intent")
+        identity, closed, done, last = current, cmd in ("CLOSE", "HOLD"), cmd == "STOP", t
+        yield p
+    if not done:
+        raise ValueError("missing STOP")
+
+
+def encode(row):
+    return json.dumps(row, allow_nan=False, separators=(",", ":"))
+
+
+def publish_live(source, model, session, *, show_scope=False, port=17540):
+    """Site-supplied read-only Block iterator. Loopback Unity receiver only."""
+    if not session:
+        raise ValueError("use the fresh Unity session nonce")
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        for row in decode(source, "live", model, session=session, show_scope=show_scope):
+            row["sentMs"] = time.time_ns()//1_000_000
+            sock.sendto(encode(row).encode(), ("127.0.0.1", port))
