@@ -116,6 +116,11 @@ partial class Check
     }
     static void Main(string[] args)
     {
+        if(args.Length>0 && args[0]=="--trace-probe")
+        {
+            TraceProbe(32768,args.Length>1?args[1]:null);
+            return;
+        }
         Objects();
         Handoffs(args);
         Archives(args);
@@ -123,6 +128,7 @@ partial class Check
         Feedback(args);
         JawLoss(args);
         LayoutProbe();
+        if(args.Length>0) TraceProbe(512,System.IO.Path.Combine(args[0],"contact-probe"));
         Console.WriteLine("PASS "+count+" assertions");
     }
 }

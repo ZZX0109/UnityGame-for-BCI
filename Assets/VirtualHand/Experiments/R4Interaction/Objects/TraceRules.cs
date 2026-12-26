@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Linq;
 using System.Text;
 
 namespace Neuralife.R4Interaction
@@ -13,12 +12,57 @@ namespace Neuralife.R4Interaction
         ContactDisabled, TimestepChanged, TimeStopped, SetupFailed
     }
 
+    // Append complete UTF-8 lines without retaining a managed string per event.
+    // A snapshot writes the same chunks and a private footer, leaving this buffer intact.
+    sealed class TraceBuffer
+    {
+        sealed class Chunk
+        {
+            public readonly byte[] Data;
+            public int Used;
+            public Chunk(int size) { Data=new byte[size]; }
+        }
+
+        static readonly Encoding Utf8=new UTF8Encoding(false,true);
+        static readonly byte[] Newline=Utf8.GetBytes(Environment.NewLine);
+        readonly List<Chunk> chunks=new List<Chunk>();
+        Chunk current;
+        public int Count { get; private set; }
+
+        public void Add(string row)
+        {
+            int bytes=checked(Utf8.GetByteCount(row)+Newline.Length);
+            if(current==null || current.Data.Length-current.Used<bytes)
+            {
+                current=new Chunk(Math.Max(current==null?2048:16384,bytes));
+                chunks.Add(current);
+            }
+            current.Used+=Utf8.GetBytes(row,0,row.Length,current.Data,current.Used);
+            Newline.CopyTo(current.Data,current.Used);
+            current.Used+=Newline.Length;
+            Count++;
+        }
+
+        public void Write(string path,string footer=null)
+        {
+            using(var file=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+            {
+                foreach(var chunk in chunks) file.Write(chunk.Data,0,chunk.Used);
+                if(footer==null) return;
+                var bytes=Utf8.GetBytes(footer);
+                file.Write(bytes,0,bytes.Length);
+                file.Write(Newline,0,Newline.Length);
+            }
+        }
+    }
+
     // All keys are constants. Serialize in the same culture on desktop and in batch tests.
     public sealed class Trace
     {
-        readonly string id=Guid.NewGuid().ToString("N"), clock;
+        readonly string id=Guid.NewGuid().ToString("N"), clockField;
         readonly double dt;
-        readonly List<string> events=new List<string>(), feedback=new List<string>();
+        readonly TraceBuffer events=new TraceBuffer(), feedback=new TraceBuffer();
+        StringBuilder rowBuilder=new StringBuilder(512);
         int last, serial;
         readonly bool managed;
         public bool Finished { get; private set; }
@@ -28,12 +72,22 @@ namespace Neuralife.R4Interaction
         {
             if (!(seconds>0 && seconds<1)) throw new ArgumentOutOfRangeException(nameof(seconds));
             if(objectCount<1) throw new ArgumentOutOfRangeException(nameof(objectCount));
-            dt=seconds; clock=timer;
+            dt=seconds; clockField=Fields("clock",timer);
             managed=objectCount.HasValue;
             Event(0,"O","reset",0,0,0,true,Fields("build",build,"seed",seed,"layout",layout,
                 "condition",condition,"fixed_dt_s",dt,"input","simulated","reason","start","ownership_v",1,"feedback_v",1)+
                 (jawTool>0?Fields("jaw_v",1,"jaw_tool",jawTool):"")+
                 (managed?Fields("archive_v",1,"object_count",objectCount):""));
+        }
+        static void Quote(StringBuilder text,string s)
+        {
+            if(s==null) { text.Append("null"); return; }
+            text.Append('"');
+            foreach(char c in s)
+                if(c=='"' || c=='\\') text.Append('\\').Append(c);
+                else if(c<' ') text.Append("\\u").Append(((int)c).ToString("x4"));
+                else text.Append(c);
+            text.Append('"');
         }
         public static string Fields(params object[] args)
         {
@@ -42,16 +96,9 @@ namespace Neuralife.R4Interaction
             {
                 text.Append(",\"").Append(args[i]).Append("\":");
                 object value=args[i+1];
-                if(value==null || value is float f && (float.IsInfinity(f)||float.IsNaN(f))) text.Append("null");
-                else if(value is string s)
-                {
-                    text.Append('"');
-                    foreach(char c in s)
-                        if(c=='"' || c=='\\') text.Append('\\').Append(c);
-                        else if(c<' ') text.Append("\\u").Append(((int)c).ToString("x4"));
-                        else text.Append(c);
-                    text.Append('"');
-                }
+                if(value==null || value is float f && (float.IsInfinity(f)||float.IsNaN(f)) ||
+                   value is double x && (double.IsInfinity(x)||double.IsNaN(x))) text.Append("null");
+                else if(value is string s) Quote(text,s);
                 else if(value is double d) text.Append(d.ToString("R",CultureInfo.InvariantCulture));
                 else if(value is bool b) text.Append(b?"true":"false");
                 else text.Append(Convert.ToString(value,CultureInfo.InvariantCulture));
@@ -62,18 +109,31 @@ namespace Neuralife.R4Interaction
         {
             if(Finished) throw new InvalidOperationException("trial already ended");
             string row=Row(step,module,kind,side,obj,tool,valid,extra);
-            last=step;
             if(module=="H") feedback.Add(row); else events.Add(row);
+            last=step;
             return ++serial;
         }
 
         string Row(int step,string module,string kind,int side,int obj,int tool,bool valid,string extra)
         {
             if(step<last) throw new ArgumentException("step went backwards");
-            return "{\"schema\":\"nl-lab/1\""+Fields("module",module,"trial_id",id,"seq",serial+1,
-                "step",step,"t_us",(long)Math.Round(step*dt*1000000),"clock",clock,"side",
-                side==1?"left":side==2?"right":"none","event",kind,"object_id",obj,"tool_id",tool,
-                "source","synthetic","valid",valid,"assisted",false)+extra+"}";
+            // The fixed envelope is reused on the main thread. Keep the event order
+            // and escaping identical to Fields, including externally supplied metadata.
+            var text=rowBuilder.Clear();
+            text.Append("{\"schema\":\"nl-lab/1\",\"module\":");
+            Quote(text,module);
+            text.Append(",\"trial_id\":\"").Append(id).Append("\",\"seq\":").Append(serial+1)
+                .Append(",\"step\":").Append(step).Append(",\"t_us\":").Append((long)Math.Round(step*dt*1000000))
+                .Append(clockField).Append(",\"side\":\"").Append(side==1?"left":side==2?"right":"none")
+                .Append("\",\"event\":");
+            Quote(text,kind);
+            text.Append(",\"object_id\":").Append(obj.ToString(CultureInfo.InvariantCulture))
+                .Append(",\"tool_id\":").Append(tool.ToString(CultureInfo.InvariantCulture))
+                .Append(",\"source\":\"synthetic\",\"valid\":").Append(valid?"true":"false")
+                .Append(",\"assisted\":false").Append(extra).Append('}');
+            string row=text.ToString();
+            if(text.Capacity>8192) rowBuilder=new StringBuilder(512);
+            return row;
         }
         // Called after Transfer.Step, in the order its transitions were emitted.
         public void ObjectEvent(int step,string kind,Transfer state,int contactSide,int obj,int tool,
@@ -120,16 +180,16 @@ namespace Neuralife.R4Interaction
             // The footer belongs only to this copy. It consumes no live sequence number.
             string footer=Row(step,"O","reset",0,0,0,true,Footer("snapshot",null));
             return Publish(Path.Combine(root,"snapshots"),id+"-"+serial+"-"+Guid.NewGuid().ToString("N"),
-                events.Append(footer));
+                footer);
         }
 
         public string Export(string root)
         {
             if(managed && !Finished) throw new InvalidOperationException("use Snapshot during a trial");
-            return Publish(root,id,events);
+            return Publish(root,id);
         }
 
-        string Publish(string root,string name,IEnumerable<string> rows)
+        string Publish(string root,string name,string footer=null)
         {
             string path=Path.Combine(root,name);
             if(Directory.Exists(path) || File.Exists(path)) throw new IOException("Existing trial: "+path);
@@ -137,8 +197,8 @@ namespace Neuralife.R4Interaction
             Directory.CreateDirectory(staging);
             try
             {
-                File.WriteAllLines(Path.Combine(staging,"events.jsonl"),rows);
-                File.WriteAllLines(Path.Combine(staging,"feedback.jsonl"),feedback);
+                events.Write(Path.Combine(staging,"events.jsonl"),footer);
+                feedback.Write(Path.Combine(staging,"feedback.jsonl"));
                 Directory.Move(staging,path);
                 return path;
             }

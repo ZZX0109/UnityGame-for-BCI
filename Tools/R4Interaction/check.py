@@ -86,6 +86,21 @@ def check_handoffs(root):
     print("PASS 4 handoff trials, 14 corrupt exchanges rejected")
 
 
+def check_buffers(root):
+    path, = root.glob("contact-probe/*/events.jsonl")
+    report = audit(path.parent)
+    require(report["status"]=="ended" and report["layout"]=="12 件 · 双手"
+            and len(report["object_summaries"])==12 and report["last_step"]==512
+            and report["events"]=={"O.reset":14,"O.touch":64,"H.observation":128}
+            and report["cue_decisions"]=={"silent":64,"visual":64}, "chunked trial mismatch")
+    path, = root.glob("archives/utf8/*/events.jsonl")
+    report = audit(path.parent)
+    require(report["build"]=="界"*9000+'🖐\n"\\' and report["rejected"]==[(1,"test")], "UTF-8 truncation")
+    row = json.loads(path.read_text(encoding="utf-8").splitlines()[1])
+    require(row["missing"] is None and row["unavailable"] is None, "non-finite value recorded")
+    print("PASS chunked trace, long multilingual metadata and missing values")
+
+
 def check_archives(root):
     snapshots = [audit(p.parent) for p in root.glob("snapshots/*/events.jsonl")]
     trials = {r["stop_reason"]:r for r in (audit(p.parent) for p in root.glob("*/events.jsonl"))}
@@ -223,6 +238,7 @@ def main():
     with tempfile.TemporaryDirectory() as temp:
         subprocess.run(["dotnet","run","--project",str(HERE/"Check.csproj"),"--",temp,revision],
                        cwd=ROOT, check=True)
+        check_buffers(Path(temp))
         check_jaw_loss(Path(temp)/"jaw")
         check_handoffs(Path(temp)/"exchange")
         check_cues(Path(temp)/"decisions")
