@@ -149,3 +149,9 @@ python Tools/R4Interaction/check.py 退出 0，2840 条断言、185 个异常变
 
 复现旧审计缺口。把合成的第一件 T.tool_lift 改成 tip_contact 后仍返回 [310, 311]。新夹具试次声明 plate_v=1。O.release 保留盘外和入盘步，O.placed 写入落稳计数。报告逐步核对夹取、抬升、松夹与同一步 O 事件、原手、目标、越沿先后和最早落稳时间。无越沿的正常松夹保留为空。改版前 32 份临时合成记录可读且 plate_routes 为 null。
 python Tools/R4Interaction/check.py 退出 0，4632 条独立断言，32 个双目标合成试次。左右手和两工具各测正常装盘、第二件仅从盘沿开始，两情形各对照四种反馈。O/T 记录一致。每次静默无 H 记录，视觉 12 次观测，模拟和无设备各 12 次观测、4 次请求及 4 个对应回执。新增 76 个损坏变体全部拒绝，累计 261 个。未做场景物理试验，硬件用户暂缓。恢复从本提交复跑 check.py、baseline.py、全库 Python 与工程外兼容编译。
+
+## 2026-12-27 06:16:42 · document dual-target controls and offline regression evidence · 检查点 7690b2a
+
+06 点复查，距可核查的 06:05:36 恢复点约 11 分钟，未满一小时。开发分支 r4/interaction-tool-haptics，最后代码提交 7690b2af09194ea162f30a7e7030fdc9869ebccb。已核对 git status、HEAD、工作树、git diff --stat、git diff --check 与远端，推送前远端仍在 86b5a25，基线 6ffc1f0 未变。本轮改动限 R4Interaction 三个目录。
+O 增加整批冲突拒绝和恢复。T 增加模拟滑条滞回、目标投影和连续越沿判断。H 四条件双目标试次的 O/T 记录一致，诊断回执按模式核对。确认所有修改前反例及修复见 TEST_REPORT.md。python Tools/R4Interaction/check.py、单独的 baseline.py 均退出 0。6 项结构、4632 条独立 C# 断言、32 个双目标合成试次、261 个异常变体和 4 组切片对照符合预期。python -m pytest -q 退出 0，275 通过、0 失败、0 跳过，181 个子测试通过，1 条 anyio 弃用警告。dotnet build /workspace/scratch/r4only/R4.csproj --no-restore --no-incremental 兼容编译退出 0，0 错误、3 条宿主既有警告。
+云端仍缺 Unity Editor，26 个 EditMode、8 个 PlayMode 为源码预期，均未执行。手动双杯、连续装盘、反馈视觉、真实碰撞与旧任务场景待无设备桌面复验。全部真机项目用户暂缓。下一次按 HANDOFF.md 核对分支、远端、空档、工作树及失败日志，复跑 check.py。优先核查夹取后重新抓取同一实例、两件交错落稳时的记录和桌面交接边界。
