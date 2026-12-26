@@ -15,6 +15,7 @@ namespace Neuralife.Rehab
             ["M05"] = () => new Matching(),
             ["M01"] = () => new Pedals(),
             ["M03"] = () => new Reach(),
+            ["M06"] = () => new Navigation(),
         };
         public static string[] Keys(string script) => script.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries);
     }
