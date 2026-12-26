@@ -64,7 +64,7 @@ namespace Neuralife.R4Interaction
         readonly TraceBuffer events=new TraceBuffer(), feedback=new TraceBuffer();
         StringBuilder rowBuilder=new StringBuilder(512);
         int last, serial;
-        readonly bool managed;
+        readonly bool managed, plate;
         public bool Finished { get; private set; }
         public string Id => id;
         public int Sequence => serial;
@@ -75,9 +75,10 @@ namespace Neuralife.R4Interaction
             if(objectCount<1) throw new ArgumentOutOfRangeException(nameof(objectCount));
             dt=seconds; clockField=Fields("clock",timer);
             managed=objectCount.HasValue;
+            plate=jawTool>0;
             Event(0,"O","reset",0,0,0,true,Fields("build",build,"seed",seed,"layout",layout,
                 "condition",condition,"fixed_dt_s",dt,"input","simulated","reason","start","ownership_v",1,"feedback_v",1)+
-                (jawTool>0?Fields("jaw_v",1,"jaw_tool",jawTool):"")+
+                (plate?Fields("jaw_v",1,"jaw_tool",jawTool,"plate_v",1):"")+
                 (managed?Fields("archive_v",1,"object_count",objectCount):""));
         }
         static void Quote(StringBuilder text,string s)
@@ -138,7 +139,7 @@ namespace Neuralife.R4Interaction
         }
         // Called after Transfer.Step, in the order its transitions were emitted.
         public void ObjectEvent(int step,string kind,Transfer state,int contactSide,int obj,int tool,
-            int errors,int extra,int switches)
+            int errors,int extra,int switches,PlateRoute route=null)
         {
             bool leaving=kind=="release" || kind=="lost" || kind=="slip";
             int side=leaving ? state.PreviousSide :
@@ -147,6 +148,10 @@ namespace Neuralife.R4Interaction
             string detail=Fields("owner",leaving?0:state.Owner,"handoff_to",destination,
                 "peak_m",state.Peak,"penetration_steps",state.MeasuredPenetrationSteps,"wrong",errors,
                 "extra",extra,"switches",switches,"drops",state.Drops,"transported",state.Carried);
+            if(plate && kind=="release" && route!=null)
+                detail+=Fields("outside_step",route.CanSettle?route.OutsideStep:null,
+                    "inside_step",route.CanSettle?route.InsideStep:null);
+            if(plate && kind=="placed") detail+=Fields("stable_steps",state.Stable);
             Event(step,"O",kind,side,obj,tool,kind!="lost",detail);
         }
 

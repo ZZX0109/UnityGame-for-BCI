@@ -18,6 +18,7 @@ partial class Check
             var input=new JawControl();
             var route=new JawFeedback();
             var target=new Transfer();
+            var plate=new PlateRoute();
             var changes=new List<string>();
             var grip=new HandleGrip(side,42);
             var pair=new Pair{HasTipBatch=true,Grip=grip,Left=310,Right=310,Gap=spec.Min,Distance=spec.Span,
@@ -59,7 +60,7 @@ partial class Check
                 bool clamped=clamp.Target==310;
                 target.Step(new Observation{Fresh=true,Bound=clamped,Owner=clamped?3:0,ToolSide=pair.Grip.Side,
                     IntendedRelease=clamp.Released==310},16,changes.Add);
-                foreach(var kind in changes) log.ObjectEvent(tick,kind,target,pair.Grip.Side,310,tool,0,0,0);
+                foreach(var kind in changes) log.ObjectEvent(tick,kind,target,pair.Grip.Side,310,tool,0,0,0,plate);
                 route.Begin(tick,pair.Grip,pair.Fresh && !pair.HandleOpening);
                 for(int hand=1;hand<=2;hand++)
                 for(int zone=6;zone<=7;zone++)

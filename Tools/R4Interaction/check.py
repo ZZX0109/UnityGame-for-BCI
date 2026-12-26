@@ -207,6 +207,83 @@ def check_cues(root):
     print(f"PASS cue decisions and legacy fallback, {len(cases)+1} invalid cues rejected")
 
 
+def check_plates(root):
+    """Reconcile two pickups on a continuous grip under all four offline cue modes."""
+    controls, trials, rejected = {}, set(), 0
+    cues = {
+        "Off": {}, "Visual": {"H.observation":12},
+        "Fake": {"H.observation":12, "H.request":4, "H.simulated":4},
+        "Unsupported": {"H.observation":12, "H.request":4, "H.unsupported":4},
+    }
+    for path in root.glob("*/events.jsonl"):
+        folder = path.parent
+        report = audit(folder)
+        original = path.read_text()
+        main = list(map(json.loads, original.splitlines()))
+        routes = report["plate_routes"]
+        require(routes and len(routes) == 2, "missing plate routes")
+        side, tool = routes[0]["side"], main[0]["jaw_tool"]
+        mode, layout = report["condition"], report["layout"]
+        actual = {k:v for k,v in report["events"].items() if k.startswith("H.")}
+        require(actual == cues.get(mode), "unexpected two-pick feedback counts")
+        key = side, tool, layout
+        require(key+(mode,) not in trials, "duplicate two-pick trial")
+        trials.add(key+(mode,))
+        normalized = [{k:v for k,v in r.items() if k not in ("seq","trial_id","condition","feedback_count")}
+                      for r in main]
+        require(normalized == controls.setdefault(key, normalized), "feedback changed a plate transition")
+        require(report["placed"] == ([310,311] if layout=="clear" else [310]), "lip credited as plate")
+        for index, route in enumerate(routes):
+            shift = index*28
+            ok = index==0 or layout=="clear"
+            require(route == dict(object_id=310+index, tool_id=tool, side=side, clamp_step=4+shift,
+                    lift_step=5+shift, outside_step=5+shift if ok else None, inside_step=8+shift if ok else None,
+                    release_step=10+shift, placed_step=26+shift if ok else None), "unexpected plate chronology")
+        if mode!="Off" or layout!="clear":
+            continue
+        cases = [
+            (0,"reset","plate_v",2), (0,"reset","plate_v","omit"),
+            (310,"tool_lift","event","tip_contact"), (310,"tool_lift","left_tip",311),
+            (310,"lift","event","push"), (310,"lift","tool_id",999),
+            (310,"unclamp","right_tip",311), (310,"unclamp","slip_m",.0031),
+            (310,"release","outside_step","omit"), (310,"release","outside_step",True),
+            (310,"release","inside_step",5), (310,"release","inside_step",10),
+            (310,"release","inside_step",None), (310,"release","transported",False),
+            (311,"release","outside_step",5), (311,"release","inside_step",8),
+            (310,"placed","step",24), (310,"placed","stable_steps",15),
+            (311,"placed","stable_steps","omit"),
+        ]
+        try:
+            for obj,event,key,value in cases:
+                data = [r.copy() for r in main]
+                row = next(r for r in data if r["object_id"]==obj and r["event"]==event)
+                if value=="omit":
+                    del row[key]
+                else:
+                    row[key] = value
+                    if key=="step":
+                        row["t_us"] = value*20000
+                path.write_text("\n".join(map(json.dumps,data)))
+                try:
+                    audit(folder)
+                except ValueError:
+                    rejected += 1
+                else:
+                    raise AssertionError(f"accepted invalid plate evidence: {obj} {event} {key}")
+            # Pre-versioned trials remain readable without reconstructing their path.
+            legacy = [{k:v for k,v in r.items() if k not in ("plate_v","outside_step","inside_step","stable_steps")}
+                      for r in main]
+            path.write_text("\n".join(map(json.dumps,legacy)))
+            old = audit(folder)
+            require(old["plate_routes"] is None and old["placed"]==report["placed"], "legacy route changed")
+        finally:
+            path.write_text(original)
+    expected = {(side,tool,layout,mode) for side in ("left","right") for tool in (301,302)
+                for layout in ("clear","lip") for mode in ("Off","Visual","Fake","Unsupported")}
+    require(trials==expected and rejected==76, "plate matrix incomplete")
+    print(f"PASS {len(trials)} two-pick plate trials, {rejected} corrupt routes rejected")
+
+
 def check_jaw_loss(root):
     trials, accepted, rejected = set(), [], 0
     for path in root.glob("*/events.jsonl"):
@@ -314,6 +391,7 @@ def main():
                        cwd=ROOT, check=True)
         check_buffers(Path(temp))
         check_jaw_loss(Path(temp)/"jaw")
+        check_plates(Path(temp)/"plates")
         check_handoffs(Path(temp)/"exchange")
         check_cues(Path(temp)/"decisions")
         check_archives(Path(temp)/"archives"/"published")

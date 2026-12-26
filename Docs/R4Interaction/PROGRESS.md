@@ -144,3 +144,8 @@ python Tools/R4Interaction/check.py 退出 0，2801 条断言通过，24 组过�
 
 T 新反例在修改前失败，已入盘的目标高位退回盘沿后仅需稍向内移动就能重新获得装盘资格。改为整颗青果或橡皮投影完全在盘外并抬过 24 mm 后开始，整个投影进入内圈才可降低，退到盘沿需重新从盘外越沿。内半径 71 mm，外侧按 32 段盘壁的角点取保守包络 76 mm，橡皮按刚体姿态投影八角。重用原有速度、支撑和 16 步落稳条件。重复、缺步、原柄失效、落稳前滚出都清理资格。同步显示越沿状态。O 取消过期的工具搬运标记，H 仅回归。
 python Tools/R4Interaction/check.py 退出 0，2840 条断言、185 个异常变体和旧切片标量对照通过。dotnet build /workspace/scratch/r4only/R4.csproj --no-restore 兼容编译通过。新增旋转橡皮 EditMode 和自由落果盘底接触 PlayMode 源码，Unity 未运行。物理操作、容差和手感待桌面验证，真机用户暂缓。恢复从本提交复跑 check.py，下一步闭合事件报告的越沿证据。
+
+## 2026-12-27 06:14:55 · audit paired rim crossings and settle timing across feedback conditions · 检查点 65f25a0
+
+复现旧审计缺口。把合成的第一件 T.tool_lift 改成 tip_contact 后仍返回 [310, 311]。新夹具试次声明 plate_v=1。O.release 保留盘外和入盘步，O.placed 写入落稳计数。报告逐步核对夹取、抬升、松夹与同一步 O 事件、原手、目标、越沿先后和最早落稳时间。无越沿的正常松夹保留为空。改版前 32 份临时合成记录可读且 plate_routes 为 null。
+python Tools/R4Interaction/check.py 退出 0，4632 条独立断言，32 个双目标合成试次。左右手和两工具各测正常装盘、第二件仅从盘沿开始，两情形各对照四种反馈。O/T 记录一致。每次静默无 H 记录，视觉 12 次观测，模拟和无设备各 12 次观测、4 次请求及 4 个对应回执。新增 76 个损坏变体全部拒绝，累计 261 个。未做场景物理试验，硬件用户暂缓。恢复从本提交复跑 check.py、baseline.py、全库 Python 与工程外兼容编译。

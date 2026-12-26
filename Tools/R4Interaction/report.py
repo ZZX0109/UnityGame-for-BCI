@@ -246,6 +246,80 @@ class JawAudit:
         require(self.invalidated is None and self.pending is None, "missing loss evidence")
 
 
+class PlateAudit:
+    """Reconcile completed jaw transitions with object events from the same fixed step."""
+    pairs = {"clamp":"grab", "tool_lift":"lift", "unclamp":"release"}
+
+    def __init__(self, start):
+        require(type(start["plate_v"]) is int and start["plate_v"] == 1
+                and "jaw_v" in start and "ownership_v" in start, "plate metadata")
+        self.tool = start["jaw_tool"]
+        self.clamp_step = self.lift_step = None
+        self.pending = []
+        self.waiting = {}
+        self.routes = []
+
+    def observe(self, row):
+        step, obj, event = row["step"], row["object_id"], row["event"]
+        if self.pending:
+            require(step == self.pending[0][0], "missing same-step plate evidence")
+        if row["module"] == "T":
+            if event in ("tool_release","tool_grab","reset"):
+                self.waiting.clear()
+            if event not in self.pairs:
+                return
+            require(row.get("tip_batch") is True and row["left_tip"] == row["right_tip"] == obj
+                    and finite(row.get("slip_m")) and 0 <= row["slip_m"] <= .003,
+                    "missing or conflicting plate contacts")
+            if event == "clamp":
+                self.clamp_step, self.lift_step = step, None
+            if event == "tool_lift":
+                require(self.lift_step is None, "duplicate tool lift")
+                self.lift_step = step
+            self.pending.append((step, obj, row["side"], self.pairs[event]))
+            return
+        if row["module"] != "O":
+            return
+        if event == "grab":
+            self.waiting.pop(obj, None)
+        if event == "placed":
+            route = self.waiting.pop(obj, None)
+            require(route is not None and route["side"] == row["side"] and row["tool_id"] == self.tool,
+                    "placement without a continuous rim crossing")
+            # A supported release can itself be the first stable observation.
+            require(type(row.get("stable_steps")) is int and row["stable_steps"] == 16
+                    and step - route["release_step"] + 1 >= row["stable_steps"], "premature plate credit")
+            route["placed_step"] = step
+            return
+        if event not in ("grab","lift","release"):
+            return
+        matched = bool(self.pending) and self.pending[0][1] == obj
+        if not matched:
+            require(row.get("owner") != 3 and "outside_step" not in row and "inside_step" not in row,
+                    "orphan plate transition")
+            return
+        require(self.pending.pop(0) == (step, obj, row["side"], event) and row["tool_id"] == self.tool,
+                "plate transition mismatch")
+        if event != "release":
+            return
+        require("outside_step" in row and "inside_step" in row and not row["handoff_to"], "missing rim evidence")
+        outside, inside = row["outside_step"], row["inside_step"]
+        crossing = outside is not None or inside is not None
+        require(row.get("transported") is crossing, "transport disagrees with rim evidence")
+        if crossing:
+            require(type(outside) is int and type(inside) is int and self.lift_step is not None
+                    and self.clamp_step <= self.lift_step <= outside < inside < step, "invalid rim chronology")
+        route = dict(object_id=obj, tool_id=self.tool, side=row["side"], clamp_step=self.clamp_step,
+                     lift_step=self.lift_step, outside_step=outside, inside_step=inside,
+                     release_step=step, placed_step=None)
+        self.routes.append(route)
+        if crossing:
+            self.waiting[obj] = route
+
+    def finish(self):
+        require(not self.pending, "incomplete plate evidence")
+
+
 class ObjectAudit:
     """Check hand ownership without changing the scoring policy of legacy logs."""
     def __init__(self, strict):
@@ -446,6 +520,7 @@ def audit_streams(main, feedback):
     hints, tools = FeedbackAudit(start), ToolAudit()
     require(("jaw_v" in start) == ("jaw_tool" in start), "missing jaw metadata")
     jaws = JawAudit(start) if "jaw_v" in start else None
+    plate = PlateAudit(start) if "plate_v" in start else None
     last_step = -1
     counts = Counter()
     # rows() verifies each input independently. Merge needs just one lookahead per file.
@@ -470,6 +545,13 @@ def audit_streams(main, feedback):
             objects.observe(row, tools)
         if jaws:
             jaws.observe(row)
+        if plate:
+            plate.observe(row)
+        else:
+            require(not any(k in row for k in ("outside_step","inside_step","stable_steps")),
+                    "unversioned plate evidence")
+    if plate:
+        plate.finish()
     if jaws:
         jaws.finish()
     require(objects.expected is None, "incomplete exchange")
@@ -482,6 +564,7 @@ def audit_streams(main, feedback):
                 object_summaries=list(objects.summaries.values()) if objects.summaries else None,
                 condition=start["condition"], layout=start["layout"], seed=start["seed"], clock=start["clock"],
                 cue_decisions=dict(hints.outputs) if hints.strict else None,
+                plate_routes=plate.routes if plate else None,
                 placed=sorted(objects.placed), handoffs=objects.handoffs, active_clamp=tools.target, events=dict(counts),
                 rejected=archive.rejected)
 
