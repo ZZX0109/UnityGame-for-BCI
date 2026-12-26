@@ -9,7 +9,7 @@ class Read
     static void Main(string[] args)
     {
         var rows=MotorGate.Read(args[1],args[0]);
-        var lab=new Imagery(rows[0].session,args[0]=="synthetic"?"synthetic.motor":args[0]){Assist=.5};
+        var lab=new Imagery(rows[0].session,args[0]=="synthetic"?"synthetic.motor":args[0]){Assist=.5,Playback=true};
         foreach(var tick in rows.GroupBy(p=>(p.tMs+24)/25))
         {
             lab.Frame=tick.Key; lab.Time=lab.Frame*25;

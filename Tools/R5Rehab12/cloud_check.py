@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 from local_validation import parse_results
+import test_readers
 
 T=Path(__file__).resolve().parent
 ROOT=T.parents[1]
@@ -66,6 +67,7 @@ def main():
     metadata()
     run('dotnet','build',T,'-p:UseSharedCompilation=false',*(['--no-restore'] if a.no_restore else []))
     exe=['dotnet',T/'bin/Debug/net8.0/R5.dll']
+    test_readers.main(exe)
     with tempfile.TemporaryDirectory() as folder:
         tmp=Path(folder)
         run(*exe,'test','all',tmp)
