@@ -19,6 +19,9 @@
 
 ### 新记录的兼容性
 
+- 餐夹或镊子试次在首行增加 `jaw_v=1` 和 `jaw_tool`。在当前步放下或交接夹柄时，T.tool_release 的 side 属于原持柄方，handle_owner 是本步实际手侧，可为另一侧或 0。T.lost 按原夹持方核对同一步目标的 O.slip 或 O.lost。夹头脱落提示只在之前观察到持有时产生，理由字段为 drop，事件类型为 H.observation。换手或关节改变当步不允许继续输出有效夹头接触。旧记录缺少版本字段时不补写夹具身份。
+- TraceBuffer 维护独立的 UTF-8 事件流。只在快照或结束导出时写文件，分块不截断超长行。报告器逐行核查两份日志，按全局序号交错处理，每步核销请求和回执后释放引用。跨步冷却、逐物汇总、抓取与拒绝列表继续保留。
+
 - `ownership_v=1` 对 O 的持有者和手侧做一致性检查。同一步换手时原侧先 release，owner 为 0，handoff_to 指向接手侧，再由接手侧 grab。最后一次主动释放和 placed 都须有 transported 证据。接手时低于离桌阈值或上一手失追不能继承旧证据。末次释放侧保留到放稳结束。
 - `feedback_v=1` 在 H.observation 增加 held 和 output。按 gap-v1 复算无量纲代理和提示强度，检查 180 ms 冷却与请求对应。output 可为 no_data、silent、visual、cooldown 或 request。实际回执另列。旧记录不追补决策。
 - `archive_v=1` 在开始行声明物体数。正式结束前按物体写 O.reset 汇总，中断另写试次级 O.lost。最后一行 O.reset 的 reason 为 archive，含结束状态、原因和两份文件的行数。快照仅在导出副本附加末行，不改变运行中 seq，不带结束汇总。不同副本分别审计，不能拼接。报告检查行数、顺序和记录间一致性，不能证明文件来源真实性。

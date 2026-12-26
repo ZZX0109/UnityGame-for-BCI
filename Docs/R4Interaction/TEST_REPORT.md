@@ -1,6 +1,6 @@
 # NL-OTH 验证记录
 
-北京时间 2026-12-27。复测对应代码 `72760f21d6a933ae864efec69bf95c3cab7c3283`。基线 `6ffc1f05d26bfdbc266b8cc251ba869b9bc15cf5`。下表区分规则验证和 Unity 实测。
+北京时间 2026-12-27。复测对应代码 `a7cd223823831c06748ed3f371d605b9fe356a08`。基线 `6ffc1f05d26bfdbc266b8cc251ba869b9bc15cf5`。下表区分规则验证和 Unity 实测。
 
 ## 已执行
 
@@ -8,14 +8,51 @@
 | --- | --- | --- |
 | 单命令自检 | `python Tools/R4Interaction/check.py` | 退出 0。以下结构、C#、事件和切片比较均由此调用 |
 | 宿主与资产 | `python Tools/R4Interaction/baseline.py` | 6 项通过。检查单步顺序、物权与约束、场景引用、模块隔离、meta 和基线文件 |
-| 纯 C# 规则 | `check.py` 调用 `dotnet run --project Tools/R4Interaction/Check.csproj`，传入临时目录和 HEAD | 946 个断言通过。直接编译运行时的 *Rules.cs 与原 FeedbackCommand.cs |
-| 事件审计 | 合成试次与损坏流 | 4 组条件前后对照、4 组交接、11 种结束原因、2 份快照和反馈策略检查通过。保留 1 个预期失败变体，拒绝 66 个损坏变体。未将文档示例计为试次 |
+| 纯 C# 规则 | `check.py` 调用 `dotnet run --project Tools/R4Interaction/Check.csproj`，传入临时目录和 HEAD | 1724 个断言通过。直接编译运行时的 *Rules.cs 与原 FeedbackCommand.cs |
+| 事件审计 | 合成试次与损坏流 | 4 组条件前后对照、4 组交接、20 组夹具过渡、11 种结束原因、2 份快照和反馈策略检查通过。保留 1 个预期失败变体，拒绝 141 个损坏变体。未将文档示例计为试次 |
 | 原切片条件 | `python Tools/R4Interaction/kitchen.py` | 4 组标量输入下，新旧版本均符合预期 |
-| 仓库 Python | `python -m pytest -q` | 退出 0。275 项通过，0 失败，0 跳过。181 个子测试另列。一次 anyio 插件的 pytest 弃用警告。复跑耗时 26.80 秒 |
-| 临时兼容编译 | `dotnet build /workspace/scratch/r4only/R4.csproj --no-restore` | 退出 0，增量编译 0 错误。宿主全编译另见 3 个既有警告 |
+| 仓库 Python | `python -m pytest -q` | 退出 0。275 项通过，0 失败，0 跳过。181 个子测试另列。一次 anyio 插件的 pytest 弃用警告。复跑耗时 30.16 秒 |
+| 临时兼容编译 | `dotnet build /workspace/scratch/r4only/R4.csproj --no-restore --no-incremental` | 退出 0，0 错误。宿主保留 3 个既有警告，涉及 GraspLabGeometry、HandInputRouter、HandTrackingFrameContract |
 | 变更检查 | `git diff --check` | 通过。原场景和 GUID、BilateralTaskSuite、KitchenCut、SkinVolumeGuard、AssessmentTransfer、ManualGraspDesk 与基线一致 |
 
 环境为 Linux，Python 3.12、.NET SDK 8.0.428，C# 9。首次规则编译遇到 CS0188，已更正只读结构体初始化顺序。临时兼容编译使用 UnityEngine 2021.3.33 参考 DLL、NUnit，与宿主分程序集编译，跳过无关依赖。缺少的 UnityEditor、TestTools、部分输入、眼动、UI、TransformPoints 及 simulationMode 等由工程外的临时替身或宿主临时副本适配。没有将替身提交到项目。此检查只提供语法与部分接口证据，不能验证 Unity 2022 包解析、序列化、程序集导入、执行顺序或物理效果。
+
+## 04:00 小时复查
+
+### 夹具脱落和交接
+
+开始时本地和远端均为 `c32554b`，原有自检的 946 条断言通过。新增反例复现接手方继承脱落状态，旧报告也接受 52 个错手或错工具变体。修复后用实际 Clamp、Transfer、JawFeedback、HintObserver 和 Trace 类处理合成接触，生成餐夹和镊子分别由左右手持有的 20 组记录。每组两侧夹头均须有观测，未连接设备。
+
+| 第 7 步的变化 | 预期及实测 |
+| --- | --- |
+| 换手、同手更换关节、放下夹柄 | 原侧收到缺测脱落，接手侧不继承上一批夹头接触。没有模拟请求 |
+| 目标约束断开，原持柄和两夹头距离仍有效 | 记一次掉落，两个分区观测经冷却合为一次模拟请求 |
+| 正常松夹留柄 | 记录释放，无掉落，无新增模拟请求 |
+
+上述各组未执行越沿，均不得计分。新增异常覆盖 52 个错侧或错工具记录、16 个滑脱改成主动释放的记录和 7 个流边界错误。原 66 个反例继续通过。测试中的脱落与握持变化均为注入的合成状态，仍需 Unity 验证实际关节失效、碰撞批次和手动操作时序。
+
+### 长试次记录与读取
+
+在相同 Linux 环境用 .NET 8 Release 运行 `Tools/R4Interaction/TraceProbe.cs`。先预热 256 步，再执行 32768 步，每步读取 12 件 × 2 手 × 6 区的合成距离，每手每 16 步接触一次再离开，视觉反馈，固定步长 20 ms。使用 `GC.GetTotalMemory(true)` 前后差估算仍由记录持有的托管内存，使用 `GC.GetAllocatedBytesForCurrentThread()` 差值测累计分配。数据不含落盘阶段。两版均使用相同探针，分别运行三次，三次读数一致。
+
+| 指标 | 原 Trace，ed18c92 | 分块缓存，9ca0d95 后 | 降幅 |
+| --- | ---: | ---: | ---: |
+| 保留托管内存 | 10,146,912 B | 4,973,168 B | 50.99% |
+| 线程累计分配 | 47,736,144 B | 29,536,304 B | 38.13% |
+
+两版均导出主事件 4110 行、反馈 8192 行。仅替换随机 trial_id 后，两个文件分别逐字节一致。最终代码再跑一次得到相同读数与内容。超长中文、补充平面字符、转义、Unicode 分隔符、空反馈和快照另行复测。
+
+在同一份 12302 行记录上，对比 `9ca0d95` 和 `a7cd223` 的 Python 报告。在同一解释器中各运行三次，每次先回收，再用 tracemalloc 包围 audit 调用，序列化输出在测量外进行。旧峰值 32,227,631 至 32,227,961 B，新峰值 77,795 至 97,744 B。命令行单次复核为 80,536 B。两版报告各字段相等。上述合成序列只有接触与分离，没有大批抓取和拒绝。实际报告会保留抓取明细、拒绝列表及逐物汇总，所需内存随内容变化。
+
+以下命令在仓库外的临时目录生成长试次并核查报告。省略最后的输出目录可只运行探针。
+
+```bash
+out="$(mktemp -d)"
+dotnet run --project Tools/R4Interaction/Check.csproj -c Release -- --trace-probe "$out"
+python Tools/R4Interaction/report.py --profile "$out"/*
+```
+
+这些数字只描述独立合成试次的记录和读取，未测 Unity 帧率、物理性能、进程总内存或硬件延迟。分块缓存依旧随事件数增长。已有未导出记录时请在结束场景前确认写盘状态。
 
 ## 03:00 小时复查
 
@@ -71,7 +108,7 @@
 
 | 范围 | 本地验收重点 |
 | --- | --- |
-| 新 EditMode | 源码预期 16 个用例（含参数化），核对实际发现数、杯柄刚体、夹头行程、故障优先级、失追停止、低位交接和缺测回执 |
+| 新 EditMode | 源码预期 18 个用例（含参数化），核对实际发现数、杯柄刚体、夹头行程、故障优先级、失追停止、低位交接、夹头换手隔离和缺测回执 |
 | 新 PlayMode | 源码预期 6 个用例，含左右杯、夹头实碰、断连、全部布局复开、时间停止归档和重开清空输入。另需手动连续夹两件越沿装盘、镊子和失焦 |
 | 倒奶 | 重新播放 AdlPresetChecks.B1_Pour，核对有效倒入和溢出 |
 | 切土豆 | C_Cut、BilateralTaskSuiteTests，核查刀背、手部保护和实际切片 |
