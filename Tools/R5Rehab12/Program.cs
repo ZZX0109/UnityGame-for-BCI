@@ -64,6 +64,7 @@ static partial class Check
     }
     static void Main(string[] args)
     {
+        if(args.Length>0 && args[0]=="pairs") {Pairs();return;}
         if(args.Length>0 && args[0]=="test")
         {
             foreach(var id in Catalog.All.Keys.Where(x=>args.Length<2 || args[1]=="all" || x==args[1])) Test(id,args.ElementAtOrDefault(2));

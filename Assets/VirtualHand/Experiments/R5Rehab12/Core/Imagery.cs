@@ -51,7 +51,7 @@ namespace Neuralife.Rehab
             if(p.Session!=Session || p.Seq!=Sequence || (Last<0 && (p.Ms!=0 || p.Command!="REST"))
                 || p.Ms<=Last || (Last>=0 && p.Ms-Last>250) || appliedMs<p.Ms || appliedMs-p.Ms>250)
             { Halt("identity_or_clock");return; }
-            int dt=Last<0?0:p.Ms-Last;
+            int previous=Last, actionsBefore=Actions;
             Last=p.Ms; Sequence++;
             var phase=p.Ms-warmup;
             State=phase<Boundaries[0]?"prepare":phase<Boundaries[1]?"cue":phase<Boundaries[2]?"imagery":
@@ -83,7 +83,11 @@ namespace Neuralife.Rehab
                     else if(Holding) { Holding=false; Placed=true; Event="placed"; }
                 }
             }
-            if(State=="rest") RestMs+=dt;
+            if(State=="rest")
+            {
+                RestMs+=Math.Max(0,p.Ms-Math.Max(previous,warmup+Boundaries[3]));
+                if(Actions>actionsBefore && p.Command=="CLOSE") FalseStarts++;
+            }
             Metrics["acceptedActions"]=Actions; Metrics["rejectRate"]=Ratio(Rejects,Decisions);
             Metrics["restStartsPerMin"]=Ratio(60000.0*FalseStarts,RestMs);
             Metrics["placed"]=Placed?1:0;
