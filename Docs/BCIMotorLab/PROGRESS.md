@@ -1,0 +1,13 @@
+# 研发记录
+
+时间为云端 UTC。按阶段写入进度，持续运行跨两小时再补记。恢复时切到 `r4/bci-motor-control-lab`，用 `git log --oneline 71560545..HEAD` 对照本文件和工作树。只在本分支继续。
+
+## 01 工程核对
+2026-12-26 16:28:38 · 初始工作树干净，远端基线 715605452859f6e0b42edceff029552aadd85297。六个分支均可读，未发现项目 AGENTS.md。新分支从此 SHA 创建。
+
+- `r3/b-hands-1710` 的 HandSyncTrial 在 History 路径提前返回，HandSyncLab 又仅渲染相机 0。原入口及 R2 结果保留。共 13 个原 Python 测试文件，InspireG2 已有两套 Unity 测试程序集。
+- `r3/b-eeg-1710` aa6f04bc 有 signal_connector、mi_validation、ofner、ofner_gdf、r2_stream。采用异步采样时钟，保留 M1 基线。预定动作与真实预测分离。
+- `codex/eeg-signal-simulator` 883b2378 的合成器为 32 路 250 Hz，不能补成 Ofner 61 路 512 Hz。限定为合成域。
+- `r3/a-analysis-20261221-1709` 05d69211 的 R3A/fusion.py 提供眼动驻留、新鲜度和仅预览约束。
+- `sdk04` 01cc9e92 的本地 SDK 已随工程打包。复用 Wire 和 LocalLab。检查 `r3/b-glove-1710` d75ab368 的 GloveIntentGate，保留本工程已有的只读手套帧、显示绑定及 R2GloveBench，避免引入训练控制器或设备依赖。
+- Unity 2022.3.62f3c1，Test Framework 1.1.33，SDK 1.0.0 和 glTFast 6.13.1 本地包，PICO OpenXR 为固定 Git 依赖。云端无 Editor，另配 Python 3.12 虚拟环境和 .NET 8 作独立验证。下一步实现信号接口。
