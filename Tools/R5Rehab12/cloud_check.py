@@ -9,6 +9,7 @@ import sys
 import tempfile
 from local_validation import parse_results
 import test_readers
+import summarize
 
 T=Path(__file__).resolve().parent
 ROOT=T.parents[1]
@@ -77,6 +78,9 @@ def main():
         for command,expected in [('paths',T/'Physics/paths-fixed.csv'),('pairs',D/'paired.csv')]:
             result=subprocess.check_output([*exe,command],cwd=ROOT,text=True)
             check(result==expected.read_text(),command+' mismatch')
+        summarize.generate(tmp/"Evidence")
+        for report in (tmp/"Evidence").iterdir():
+            check(report.read_text()==(D/"Evidence"/report.name).read_text(),report.name+" mismatch")
         samples=tmp/'scenarios.json'
         with samples.open('wb') as out:
             run(*exe,'scenarios',stdout=out)

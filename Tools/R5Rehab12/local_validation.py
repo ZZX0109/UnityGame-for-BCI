@@ -25,6 +25,7 @@ def main():
     ap.add_argument('output',type=Path,help='new external directory for XML, logs and optional player')
     ap.add_argument('--module',choices=[f'M{i:02d}' for i in range(1,13)],default='M02')
     ap.add_argument('--build',choices=['Win64','Android'])
+    ap.add_argument("--nographics",action="store_true",help="headless checks only, no graphics acceptance")
     ap.add_argument('--legacy',action='store_true',help='also run the two original VirtualHand assemblies')
     args=ap.parse_args()
     output=args.output.resolve()
@@ -41,7 +42,7 @@ def main():
     output.mkdir(parents=True)
     summary={'commit':git('rev-parse','HEAD'),'editor':VERSION,'runs':[],'device':'not_run'}
     def run(label,flags,xml=None):
-        cmd=[editor,'-batchmode','-projectPath',ROOT,'-logFile',output/(label+'.log'),*flags]
+        cmd=[editor,'-batchmode',*(['-nographics'] if args.nographics else []),'-projectPath',ROOT,'-logFile',output/(label+'.log'),*flags]
         env=dict(os.environ,R5_OUT=str(output/'Player'),R5_MODULE=args.module)
         rc=subprocess.run(cmd,env=env).returncode
         status={'run':label,'exit':rc,'ok':rc==0}

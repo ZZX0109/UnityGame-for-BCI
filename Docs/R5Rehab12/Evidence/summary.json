@@ -1,0 +1,106 @@
+{
+  "M02/direct": {
+    "started": 20,
+    "valid": 20,
+    "meanMirrorErrorMm": 13.50000055
+  },
+  "M02/mirror": {
+    "started": 20,
+    "valid": 20,
+    "meanMirrorErrorMm": 0.0
+  },
+  "M12/off": {
+    "started": 20,
+    "valid": 20,
+    "success": 7,
+    "failedIds": [
+      "S03",
+      "S04",
+      "S05",
+      "S07",
+      "S08",
+      "S09",
+      "S11",
+      "S12",
+      "S15",
+      "S16",
+      "S17",
+      "S19",
+      "S20"
+    ],
+    "restMs": 4000,
+    "falseStarts": 0,
+    "startsPerMinute": 0.0,
+    "clinicalAccuracy": null,
+    "displayLatencyMs": null
+  },
+  "M12/fixed": {
+    "started": 20,
+    "valid": 20,
+    "success": 15,
+    "failedIds": [
+      "S04",
+      "S05",
+      "S11",
+      "S16",
+      "S20"
+    ],
+    "restMs": 4000,
+    "falseStarts": 0,
+    "startsPerMinute": 0.0,
+    "clinicalAccuracy": null,
+    "displayLatencyMs": null
+  },
+  "M08/manual": {
+    "started": 20,
+    "valid": 20,
+    "success": 7,
+    "failedIds": [
+      "S03",
+      "S04",
+      "S05",
+      "S07",
+      "S08",
+      "S09",
+      "S11",
+      "S12",
+      "S15",
+      "S16",
+      "S17",
+      "S19",
+      "S20"
+    ],
+    "wrong": 0,
+    "collisions": 0
+  },
+  "M08/fixed": {
+    "started": 20,
+    "valid": 20,
+    "success": 13,
+    "failedIds": [
+      "S04",
+      "S05",
+      "S07",
+      "S09",
+      "S11",
+      "S16",
+      "S20"
+    ],
+    "wrong": 0,
+    "collisions": 0
+  },
+  "M08/adaptive": {
+    "started": 20,
+    "valid": 20,
+    "success": 20,
+    "failedIds": [],
+    "wrong": 0,
+    "collisions": 0
+  },
+  "M05/valid_examples": {
+    "n": 4,
+    "medianMm": 5.000003,
+    "madMm": 5.000003,
+    "trackingErrorMm": null
+  }
+}
