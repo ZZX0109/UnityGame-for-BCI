@@ -12,6 +12,11 @@ namespace Neuralife.Rehab.Editor
             if (EditorApplication.isPlayingOrWillChangePlaymode ||
                 !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
+            var camera=new GameObject("R5 Camera").AddComponent<Camera>();
+            camera.clearFlags=CameraClearFlags.SolidColor;
+            camera.backgroundColor=new Color(.035f,.086f,.133f);
+            camera.cullingMask=0;
+            camera.gameObject.AddComponent<AudioListener>();
             var runner=new GameObject("Rehab • "+id).AddComponent<RehabView>();
             runner.module=id;
             EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());

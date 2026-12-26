@@ -1,5 +1,5 @@
 using System;
-using System.Collections.Generic;
+using System.Threading;
 using static Neuralife.Rehab.Canvas;
 
 namespace Neuralife.Rehab
@@ -22,7 +22,8 @@ namespace Neuralife.Rehab
         public override string Controls=>"lamp=灯|curtain=窗帘|tv=电视|scan=扫描|dwell=驻留|on=开|off=关|confirm=确认|intent=意图|cancel=取消|tick=等待|fault=故障|offline=离线|recover=重连|finish=结束";
         public override string Demo=>"lamp on confirm tick curtain on confirm tick tick tick tv on confirm tick tick finish";
         public override string Fault=>"lamp on confirm offline tick finish";
-        public int Session=1,Serial,Executed,Selected=-1,Issued=-1;
+        static int nextSession;
+        public int Session=Interlocked.Increment(ref nextSession),Serial,Executed,Selected=-1,Issued=-1;
         public bool Pending,Desired,Armed,Readback;
         public Home() {Condition="in_process";}
         void Cancel(bool unknown)
@@ -52,21 +53,22 @@ namespace Neuralife.Rehab
             if(Locked || Done)return;
             if(p.Command=="STOP") {Halt("STOP");return;}
             if(p.Session!=Session.ToString() || !p.Accepted || p.Ms>Time || Time-p.Ms>250 ||
-                p.Ms<Metrics.GetValueOrDefault("selectionMs",-1) || p.Seq<=lastIntent ||
+                p.Ms<=armedMs || p.Seq<=lastIntent ||
                 (p.Command=="CLOSE")!=Desired) {Reject("intent");return;}
             lastIntent=p.Seq; Issue();
         }
-        int lastIntent=-1;
+        int lastIntent=-1,armedMs;
         void Issue()
         {
             if(Pending || Selected<0 || !Armed || !Devices[Selected].Available || Gate.Consume()!=Selected)
             {Reject("confirmation_required");return;}
             Pending=true;Armed=false;Issued=Time;Serial++;State="request";Event="request";
-            Metrics["commandId"]=Serial;Metrics["deviceSession"]=Session;Metrics["desired"]=Desired?1:0;
+            Metrics["commandId"]=Serial;Metrics["desired"]=Desired?1:0;
         }
         protected override void Act(string key)
         {
-            if(key=="recover") {Cancel(Pending);Session++;foreach(var d in Devices)d.Available=true;return;}
+            if(Pending && Time-Issued>800) {Cancel(true);Reject("timeout");return;}
+            if(key=="recover") {Cancel(Pending);Session=Interlocked.Increment(ref nextSession);lastIntent=-1;foreach(var d in Devices)d.Available=true;return;}
             if(key=="cancel" || key=="away") {Cancel(Pending);return;}
             if(key=="lamp" || key=="curtain" || key=="tv" || key=="scan")
             {Select(key=="scan"?(Selected+1)%3:key=="lamp"?0:key=="tv"?2:1);return;}
@@ -86,7 +88,7 @@ namespace Neuralife.Rehab
             if(key=="intent") {Confirm(new Intent(Session.ToString(),lastIntent+1,Time,Desired?"CLOSE":"OPEN"));return;}
             if(!Pending && (key=="on" || key=="off"))
             {
-                Desired=key=="on"; Armed=true;Readback=false;Gate.Select(Selected);
+                Desired=key=="on"; Armed=true;armedMs=Time;Readback=false;Gate.Select(Selected);
                 State="armed";Event="explicit_value";
             }
         }

@@ -20,6 +20,8 @@ namespace Neuralife.Rehab
         public string Source = "synthetic", Prediction;
         public double? Assist;
         public int Time, Frame;
+        public int? ProcessMs;
+        public bool Playback;
         public bool Locked, Done, Missing;
         public readonly Dictionary<string,double?> Metrics = new Dictionary<string,double?>();
         public void Step(string key, int ms)
@@ -56,7 +58,7 @@ namespace Neuralife.Rehab
             void Field(string k,string v) => s.Append(',').Append(Q(k)).Append(':').Append(v);
             Field("session", Q(session)); Field("trial", Num(trial)); Field("module", Q(Id));
             Field("condition", Q(Condition)); Field("source", Q(Source)); Field("sampleMs", Num(Time));
-            Field("frame", Num(Frame)); Field("valid", Missing ? "false":"true"); Field("target",Q(Target));
+            Field("frame", Num(Frame)); Field("processedMs",Num(ProcessMs)); Field("playback",Playback?"true":"false"); Field("valid", Missing ? "false":"true"); Field("target",Q(Target));
             Field("prediction",Q(Prediction)); Field("assist",Num(Assist)); Field("state",Q(State));
             Field("event",Q(Event)); Field("reason",Q(Reason)); Field("complete",Done?"true":"false");
             Field("metrics", "{"+string.Join(",", Metrics.OrderBy(m=>m.Key,StringComparer.Ordinal)

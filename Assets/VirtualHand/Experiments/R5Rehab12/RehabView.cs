@@ -23,7 +23,7 @@ namespace Neuralife.Rehab
             session=Guid.NewGuid().ToString("N");
             file=Path.Combine(Application.persistentDataPath,"R5-"+session+".jsonl");
             font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei","Noto Sans CJK SC","PingFang SC","Droid Sans Fallback"},22);
-            if (!font) font=Resources.Load<Font>("Fonts/NotoSansCJK_Subset");
+            if (!font) font=Resources.Load<Font>("Fonts/RehabUiSC");
             circle=new Texture2D(64,64);
             for(int i=0;i<64;i++) for(int j=0;j<64;j++)
                 circle.SetPixel(i,j,new Color(1,1,1,Mathf.Clamp01(32-Vector2.Distance(new Vector2(i,j),new Vector2(31.5f,31.5f)))));
@@ -44,7 +44,8 @@ namespace Neuralife.Rehab
         {
             if(Current==null || Current.Done || Current.Locked) return;
             Current.Frame=Time.frameCount;
-            Current.Step(key,Math.Max(Current.Time,(int)((Now-began)*1000)));
+            Current.ProcessMs=(int)((Now-began)*1000);
+            Current.Step(key,Current.Playback?Current.Time+100:Math.Max(Current.Time,Current.ProcessMs.Value));
             Log();
         }
         void Log()
@@ -59,11 +60,11 @@ namespace Neuralife.Rehab
         }
         void Play(bool example)
         {
-            ResetTrial(); playlist=Catalog.Keys(example?Current.Demo:Current.Fault); cursor=0; due=Now;
+            ResetTrial(); Current.Playback=true; playlist=Catalog.Keys(example?Current.Demo:Current.Fault); cursor=0; due=Now;
         }
         void OnApplicationFocus(bool focus) { if (!focus && Current!=null) Send("loss"); }
         void OnDisable() { if(Current!=null) Send("exit"); }
-        void OnDestroy() { if(circle) Destroy(circle); }
+        void OnDestroy() { if(circle) Destroy(circle); ReleaseDevice(); }
         void Update()
         {
             if(Current==null || Current.Locked || Current.Done) return;
@@ -72,9 +73,9 @@ namespace Neuralife.Rehab
             {
                 string next=playlist[cursor++];
                 if(cursor>=playlist.Length) playlist=null;
-                due=Now+.45; Send(next); return;
+                due=Now+(Current.Condition=="slow" || Current.Condition=="replay"?.95:.45); Send(next); return;
             }
-            if(playlist==null) AdapterTick();
+            if(playlist==null && !Current.Playback) AdapterTick();
         }
         static Color ColorOf(string hex) => ColorUtility.TryParseHtmlString("#"+hex,out var color)?color:Color.white;
         static void RectFill(Rect rect,string color,Texture2D tex=null)
