@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>W02 手追踪回放</title>
+<style>
+*{box-sizing:border-box}body{background:#ecf2f3;color:#163649;font:15px/1.55 system-ui,sans-serif;margin:0}
+main{max-width:1200px;margin:auto;padding:22px}header,nav,.key,.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header,.row{justify-content:space-between}b{font-weight:650}h1{font-size:25px;margin:6px 0 12px}
+#origin{background:#e3eeef;color:#1a6870;padding:5px 10px;border:1px solid #92b9ba;border-radius:6px}
+section,aside{background:white;border:1px solid #d3e2e3;border-radius:12px;padding:16px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;margin-top:16px}
+nav{padding:10px 12px;background:#fff;border:1px solid #d3e2e3;border-radius:10px}
+button,select{font:inherit;cursor:pointer;padding:6px 12px;border:1px solid #a5bcc3;background:white;color:#163649;border-radius:6px}
+button:hover,select:hover{background:#e2f3f2}button:disabled{opacity:.4;cursor:default}#nextAlert{background:#185772;color:#fff}
+input{accent-color:#04786f;vertical-align:middle}input[type=range]{flex:1;min-width:100px}
+.key{font-size:14px;gap:8px;margin-bottom:8px}.key label{white-space:nowrap}.key span{font-weight:700}
+#state{margin:7px 0 0;font-size:14px;color:#9d5110}canvas{display:block;width:100%;background:#0d2738;border-radius:8px}
+#hands>div{margin-bottom:16px}h2{margin:0 0 6px;font-size:17px;border-bottom:1px solid #deeaed;padding-bottom:6px}
+.row{font-size:14px;padding:2px 0;color:#516875}.row b{color:#14394c;font-variant-numeric:tabular-nums}
+.tiny,p{font-size:13px;color:#56707d;margin:10px 0 0}#joint{width:100%;padding:5px}
+@media(max-width:880px){.grid{grid-template-columns:1fr}main{padding:10px}.key{font-size:13px}section,aside{padding:10px}}
+</style>
+<main>
+<header><h1>W02　手追踪回放</h1><b id="origin"></b></header>
+<nav><button id="prev">← 上帧</button><b id="frame"></b><input id="seek" aria-label="按记录移动" type="range" min="0" value="0">
+<button id="next">下帧 →</button><button id="nextAlert">跳到异常</button><button id="save">保存画面</button></nav>
+<div class="grid"><section>
+<div class="key" id="legend"><select id="plane" aria-label="观察平面"><option>XY</option><option>XZ</option><option>ZY</option></select></div>
+<canvas id="plot" width="1440" height="900"></canvas>
+<div id="state"></div>
+<p>← / → 逐条查看。线条为关节连接，点为关节。手腕处彩色短线为追踪旋转轴。无效关节省略，掌面以追踪骨架着色。切换投影核对深度。</p>
+</section>
+<aside><div id="hands"></div><select id="joint" aria-label="关节编号"></select>
+<p id="first"></p><p>帧龄按记录的时钟差计算。序号重复或原点变化是排查线索。显示代理深度包含同手接触，不代表网格穿入或真实受力。</p></aside></div>
+<p>本地离线页面含匿名姿态轨迹。截图与原始记录遵循相同的保存限制。帧号为显示记录编号，不能直接当作物理步号。</p>
+</main>
+<script>
+"use strict";
+const data=/*DATA*/null;
+if(!data)document.querySelector("main").textContent="请用 hand_debugger.py 生成离线页面";
+else{
+const el=id=>document.getElementById(id), plot=el("plot"), ctx=plot.getContext("2d");
+const layers={tracked:["原始","#65e6cf"],preDisplay:["显示前","#f3b34c"],corrected:["修正后","#fa88a8"],model:["模型","#b0bfff"]};
+const sides={Left:"左手",Right:"右手"}, keys=Object.keys(layers), frames=data.frames;
+const chains=[[0,1],[0,2,3,4,5],...[6,11,16,21].map(n=>[0,n,n+1,n+2,n+3,n+4])];
+const seek=el("seek");seek.max=frames.length-1;
+el("origin").textContent=data.synthetic?"合成示例 · 无设备输入":"离线记录 · 来源需复核";
+el("first").textContent=data.firstAlert===null?"未记录异常标志":"首次提示在第 "+data.firstAlert+" 帧";
+for(const key of keys){
+  const [name,color]=layers[key];
+  el("legend").insertAdjacentHTML("beforeend",'<label><input type="checkbox" id="'+key+'" checked><span style="color:'+color+'">●</span> '+name+'</label>');
+  el(key).onchange=draw;
+}
+const names=["腕","掌",...["拇","食","中","无名","小"].flatMap((n,i)=>Array.from({length:i?5:4},(_,j)=>n+((!i&&j===3)||j===4?"指尖":"指 "+(j+1))))];
+names.forEach((s,i)=>el("joint").add(new Option("关节 "+i+"　"+s,i)));el("joint").value=10;
+el("joint").onchange=draw;el("plane").onchange=draw;
+const ranges=Array.from({length:3},()=>[Infinity,-Infinity]);
+for(const f of frames)for(const h of Object.values(f.hands))for(const layer of Object.values(h.layers))for(const p of layer)if(p)p.forEach((v,i)=>{
+  ranges[i][0]=Math.min(ranges[i][0],v);ranges[i][1]=Math.max(ranges[i][1],v);
+});
+function draw(){
+ const i=+seek.value, f=frames[i], j=+el("joint").value;
+ const [x,y]=[...el("plane").value].map(k=>"XYZ".indexOf(k));
+ const center=axis=>Number.isFinite(ranges[axis][0])?(ranges[axis][0]+ranges[axis][1])/2:0;
+ const scale=Math.min(1240/Math.max(220,ranges[x][1]-ranges[x][0]),690/Math.max(140,ranges[y][1]-ranges[y][0]));
+ const xy=p=>[720+(p[x]-center(x))*scale,450-(p[y]-center(y))*scale];
+ const path=(pts,color,width,fill=false)=>{
+   ctx.strokeStyle=ctx.fillStyle=color;ctx.lineWidth=width;ctx.beginPath();
+   pts.forEach((p,n)=>{if(!p)return;const a=xy(p);if(!n||!pts[n-1])ctx.moveTo(...a);else ctx.lineTo(...a)});
+   if(fill)ctx.fill();else ctx.stroke();
+ };
+ ctx.fillStyle="#0d2738";ctx.fillRect(0,0,1440,900);
+ ctx.strokeStyle="#213f4f";ctx.lineWidth=1;ctx.beginPath();
+ for(let n=0;n<1440;n+=72){ctx.moveTo(n,0);ctx.lineTo(n,900);ctx.moveTo(0,n);ctx.lineTo(1440,n)}ctx.stroke();
+ ctx.font="26px sans-serif";ctx.fillStyle="#e5f0ef";
+ const title="帧 "+f.frame+"  /  "+el("plane").value+"   "+(data.synthetic?"合成示例":"离线记录");
+ ctx.fillText(title,26,43);ctx.fillRect(28,854,20*scale,4);ctx.fillText("20 mm",37+20*scale,864);
+ ctx.font="22px sans-serif";keys.forEach((k,n)=>{if(el(k).checked){ctx.fillStyle=layers[k][1];ctx.fillText(layers[k][0],900+n*130,43)}});
+ el("frame").textContent="帧 "+f.frame+" · "+(i+1)+"/"+frames.length;
+ el("state").textContent=f.alerts.join("　")||"当前记录无时序或可见性告警";
+ el("hands").replaceChildren();
+ for(const [side,label] of Object.entries(sides)){
+   const h=f.hands[side], div=document.createElement("div");
+   div.innerHTML="<h2>"+label+"</h2>";el("hands").append(div);
+   if(!h){div.append("缺记录");continue}
+   const raw=h.layers.tracked,palm=[0,6,11,16,21].map(k=>raw[k]);
+   if(el("tracked").checked&&palm.every(Boolean))path(palm,"#65e6cf28",1,true);
+   for(const key of keys){
+     if(!el(key).checked)continue;
+     const points=h.layers[key],color=layers[key][1];
+     chains.forEach(chain=>path(chain.map(n=>points[n]),color,3));
+     ctx.fillStyle=color;
+     points.forEach((p,n)=>{if(p){ctx.beginPath();ctx.arc(...xy(p),n===j?11:5,0,Math.PI*2);ctx.fill()}});
+   }
+   if(raw[0]&&el("tracked").checked){
+     if(h.axes)h.axes.forEach((a,n)=>path([raw[0],a.map((v,i)=>raw[0][i]+v*15)],["#fd6960","#6cfca4","#4fbaff"][n],5));
+     const [u,v]=xy(raw[0]);ctx.fillStyle="#fff";ctx.fillText(label,u+16,v+28);
+   }
+   const show=x=>x==null?"—":x, sum=data.summary[side];
+   const rows=[["输入序号 / 帧龄 ms",h.seq+" / "+show(h.age)],["有效关节 / 模型",h.count+" / 26 · "+(h.visible?"可见":"隐藏")],
+    ["腕位置差 mm",show(h.wristError)],["所选关节修正 mm",show(h.correction[j])],
+    ["显示代理深度 前 / 后 mm",show(h.depth[0])+" / "+show(h.depth[1])],
+    ["全段修正后 P95 mm",show(sum.afterP95Mm)+"  (n="+sum.usableDepths+")"]];
+   rows.forEach(([name,value])=>div.insertAdjacentHTML("beforeend",'<div class="row">'+name+'<b>'+value+'</b></div>'));
+ }
+ el("prev").disabled=i===0;el("next").disabled=i===frames.length-1;el("nextAlert").disabled=data.firstAlert===null;
+}
+seek.oninput=draw;
+function move(n){seek.value=n;draw()}
+el("prev").onclick=()=>move(+seek.value-1);el("next").onclick=()=>move(+seek.value+1);
+el("nextAlert").onclick=()=>{for(let n=1;n<=frames.length;n++){const i=(+seek.value+n)%frames.length;if(frames[i].alerts.length){move(i);break}}};
+document.addEventListener("keydown",e=>{
+ if(e.target.tagName==="SELECT")return;
+ if(e.key==="ArrowRight"||e.key==="ArrowLeft"){e.preventDefault();move(+seek.value+(e.key==="ArrowLeft"?-1:1))}
+});
+el("save").onclick=()=>{const a=document.createElement("a");a.download="W02-"+frames[+seek.value].frame+".png";a.href=plot.toDataURL();a.click()};
+draw();
+}
+</script></html>

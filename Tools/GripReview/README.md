@@ -48,3 +48,18 @@ python3 -B w02.py cup cup-log.ndjson
 | objectTableProbe | W02 默认不提供物体到桌面真实距离。支持单独测量后追加匿名 grip-table-probe/1 行，含 attempt、mode、id、step、epoch、valid、gapMm、可选 physicsDt。没有该来源时输出 null。 |
 
 穿入的工作定义为有符号间隙小于负的 penetrationToleranceMm。报告可测数、超限数、比例、首次超限步、超限深度最近秩 P95 和最长连续超限毫秒数。标定前请将零容差仅作探索用途。
+
+## 手追踪调试器
+
+```sh
+python3 -B hand_debugger.py --demo --output synthetic-hands.html
+python3 -B hand_debugger.py --input contact-check-local.ndjson --output local-hands.html
+```
+
+在本地浏览器打开生成的 HTML。支持左右键逐帧、异常跳转、XY / XZ / ZY 投影、关节选择、图层开关和保存画面。若环境禁用本地 HTML，请在获准的本地预览环境打开。页面不加载外部库，不传输数据。建议仅导出短片段，所有帧都驻留内存。
+
+格式对照 [ContactFrame](../../Assets/VirtualHand/Experiments/BareHandFreedom/BareHandDualArmRig.cs#L503-L549)。同一文件须为同一来源、构建、会话、试次与时基。tracked、preDisplay、corrected、model 分开投影。隐藏帧仅保留有效的原始追踪。无效关节与隐藏模型的代理深度不进入统计。手腕坐标轴来自追踪旋转，腕位置差为模型相对追踪腕距离。显示前后位移仅表示可视修正。帧龄按 time 减 receivedTime，150 ms 标记来自 BareHandTrackingSource，区别于训练物理步的 45 ms 规则。穿入统计需结合 w02.py 输出，两者的代理定义及时间单位不同。
+
+合成演示应在 103 帧提示左手关节缺测，105 帧输入停更，108 帧右手模型隐藏，110 帧原点矩阵变化。两手各 12 条记录，各 11 条可测深度。画面不含设备编号、文件名或会话名。姿态轨迹本身仍属于敏感数据，请只用正式获准的脱敏记录。
+
+[真机回归模板](device-check.md) 包含设备登记、双侧校准、对照动作和误解除标注步骤。软件工具和合成用例不覆盖 Unity 编辑器、PICO 部署、实测抓取效果或患者使用。
