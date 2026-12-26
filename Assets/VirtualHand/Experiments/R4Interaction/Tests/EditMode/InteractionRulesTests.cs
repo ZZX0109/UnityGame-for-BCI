@@ -106,6 +106,22 @@ namespace Neuralife.R4Interaction.Tests
         }
 
         [Test]
+        public void NoReceiptReuseAfterMissingContact()
+        {
+            var o=new HintObserver(new Trace("edit",81,"test","Fake",.02),FeedbackMode.Fake,.02);
+            var s=new PatchSample{Side=2,Id=8,Gap=0,Held=true};
+            o.Observe(1,s);
+            o.Observe(2,s);
+            Assert.AreEqual("simulated",o.Receipts[1]);
+            s.Gap=null;
+            s.Dropped=true;
+            o.Observe(3,s);
+            Assert.AreEqual("no_data",o.Receipts[1]);
+            Assert.AreEqual("silent",o.Receipts[0]);
+            Assert.AreEqual(1,o.Fake.Received.Count);
+        }
+
+        [Test]
         public void NoFeedbackAfterStop()
         {
             var o=new HintObserver(new Trace("edit",81,"test","Fake",.02),FeedbackMode.Fake,.02);

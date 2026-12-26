@@ -28,10 +28,12 @@ partial class Check
         Expect(recorder.Fake.Received.Count==5 && recorder.Fake.Received.Last().BodyTarget=="right-hand","side");
         s.Zone=1; recorder.Observe(57,s); recorder.Observe(58,s);
         Expect(recorder.Fake.Received.Count==5,"per object cooldown");
+        Expect(recorder.Receipts[1]=="cooldown","cooldown must not show an earlier simulated receipt");
         s.Id++; recorder.Observe(59,s); recorder.Observe(60,s);
         Expect(recorder.Fake.Received.Count==6,"object isolation");
         s.Gap=null; recorder.Observe(61,s);
         Expect(s.Proxy==null && recorder.Fake.Received.Count==6,"missing");
+        Expect(recorder.Receipts[1]=="no_data","missing sample cannot inherit a receipt");
         recorder.Stop();
         s.Gap=0;
         recorder.Observe(90,s); recorder.Observe(91,s);
@@ -40,6 +42,19 @@ partial class Check
         Expect(!new Measurement(MeasureSource.Simulated,"fixture","proxy",true,.5,1).Calibrated,"no calibration spoof");
 
         FeedbackFaults();
+        if(args.Length>0)
+        {
+            var cueLog=new Trace(args.Length>1?args[1]:"test",17,"cue_fixture","Fake",.02,"fixture");
+            var cues=new HintObserver(cueLog,FeedbackMode.Fake,.02);
+            var patch=new PatchSample{Side=1,Id=101,Gap=0,Held=true};
+            for(int tick=1;tick<=2;tick++)
+                for(int zone=0;zone<2;zone++) { patch.Zone=zone; cues.Observe(tick,patch); }
+            patch.Gap=null; patch.Held=false; patch.Dropped=true;
+            cues.Observe(3,patch);
+            patch.Zone=0; patch.Gap=.006f; patch.Dropped=false;
+            cues.Observe(3,patch);
+            cueLog.Export(System.IO.Path.Combine(args[0],"decisions"));
+        }
         string first=null;
         foreach(bool archived in new[]{false,true})
         foreach(var mode in new[]{FeedbackMode.Off,FeedbackMode.Visual,FeedbackMode.Fake,FeedbackMode.Unsupported})
@@ -78,13 +93,17 @@ partial class Check
                 var sample=new PatchSample{Side=2,Id=310,Tool=301,Zone=6,
                     Gap=tick<=10?0f:(float?)null,Held=held,Slip=tick==8?.002f:0};
                 observer.Observe(tick,sample);
+                if(tick==8 && mode==FeedbackMode.Unsupported)
+                    Expect(observer.Receipts[1]=="unsupported","optical fallback");
+                if(tick==8 && mode==FeedbackMode.Visual)
+                    Expect(observer.Receipts[1]=="visual","visual cue has no command");
                 log.Add($"{tick}/{pair.Pinching}/{pair.Gap}/{state.Owner}/{state.Scored}");
             }
             string output=string.Join(",",log);
             if(first==null) first=output;
             Expect(first==output && state.Scored,"feedback must not affect inputs, clamp, motion or score");
             Expect((observer.Fake.Received.Count>0)==(mode==FeedbackMode.Fake),"fake isolation");
-            if(mode==FeedbackMode.Unsupported) Expect(observer.Receipts[1]=="unsupported","optical fallback");
+            Expect(observer.Receipts[1]=="silent","release and off do not show an earlier receipt");
             if(archived)
             {
                 observer.Stop();
@@ -125,6 +144,7 @@ partial class Check
         observer.Observe(7,jaw);
         jaw.Gap=null; jaw.Held=false; jaw.Dropped=true;
         observer.Observe(8,jaw);
+        Expect(observer.Receipts[1]=="no_data","unknown drop is never simulated");
         Expect(observer.LastHint[1]=="drop  #310" && observer.Fake.Received.Count==1,
             "missing jaw evidence records drop without synthetic intensity");
         jaw.Gap=.01f;

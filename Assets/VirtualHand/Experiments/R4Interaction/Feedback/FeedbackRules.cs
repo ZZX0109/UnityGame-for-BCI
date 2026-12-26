@@ -136,14 +136,19 @@ namespace Neuralife.R4Interaction
         }
         void Emit(int step,PatchSample p,string reason,bool valid)
         {
+            var key=(p.Side,p.Id,reason);
+            string output=!valid?"no_data":reason=="release"?"silent":
+                mode==FeedbackMode.Visual?"visual":
+                recent.TryGetValue(key,out int then) && (step-then)*dt<.18?"cooldown":"request";
             LastHint[p.Side-1]=reason+"  #"+p.Id;
+            // A suppressed or invalid cue must never inherit another cue's receipt.
+            Receipts[p.Side-1]=output;
             int source=trace.Event(step,"H","observation",p.Side,p.Id,p.Tool,valid,
-                Trace.Fields("zone",p.Zone,"reason",reason,"gap_m",p.Gap,"slip_m",p.Slip,
+                Trace.Fields("zone",p.Zone,"reason",reason,"output",output,"held",p.Held,
+                    "gap_m",p.Gap,"slip_m",p.Slip,
                     "proxy",valid?p.Proxy:null,"x",p.X,"y",p.Y,"z",p.Z,"measurement",null,
                     "algorithm","gap-v1","latency_us",null,"latency_basis","no_sensor_clock"));
-            if(!valid || reason=="release" || mode==FeedbackMode.Visual) return;
-            var key=(p.Side,p.Id,reason);
-            if(recent.TryGetValue(key,out int then) && (step-then)*dt<.18) return;
+            if(output!="request") return;
             recent[key]=step;
             float amplitude=Math.Min(.45f,.08f+.37f*p.Proxy.Value);
             clock.Advance(step*dt);

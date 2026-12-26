@@ -92,6 +92,23 @@ namespace Neuralife.R4Interaction
             var current=display[s.Side-1,s.Zone];
             if(s.Valid && (!current.Valid || s.Gap<current.Gap)) display[s.Side-1,s.Zone]=s;
         }
+        string lastHint, translatedHint;
+        static string FeedbackStatus(string code)
+        {
+            switch(code)
+            {
+                case "no_data": return "数据无效，未发提示";
+                case "silent": return "静默";
+                case "visual": return "仅视觉";
+                case "cooldown": return "冷却中";
+                case "unsupported": return "不支持";
+                case "simulated": return "模拟接收";
+                case "refused": return "已拒绝";
+                case "driver_ack": return "驱动接受";
+                case "driver_refused": return "驱动拒绝";
+                default: return "—";
+            }
+        }
         partial void FeedbackPanel()
         {
             Caption("接触反馈    /    无量纲代理  0 – 1");
@@ -104,7 +121,13 @@ namespace Neuralife.R4Interaction
             GUI.enabled=true;
             if(!Running || mode==FeedbackMode.Off) return;
             if(suspended || observer==null) { GUILayout.Label("已停输出  ·  请重新开试次"); return; }
-            GUILayout.Label("最近提示   "+observer.LastHint[hand]+"   /   "+observer.Receipts[hand]);
+            if(lastHint!=observer.LastHint[hand])
+            {
+                lastHint=observer.LastHint[hand];
+                translatedHint=lastHint.Replace("first","首次接触").Replace("stable","稳定")
+                    .Replace("slip","滑移").Replace("drop","脱落").Replace("invalid","失效").Replace("release","释放");
+            }
+            GUILayout.Label("最近提示   "+translatedHint+"   /   "+FeedbackStatus(observer.Receipts[hand]));
             if(mode==FeedbackMode.Controller && consent && GUILayout.Button("立即停止反馈")) { StopFeedback(); return; }
             for(int z=0;z<(toolId==0?6:8);z++)
             {

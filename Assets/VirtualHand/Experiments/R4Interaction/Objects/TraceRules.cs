@@ -31,7 +31,7 @@ namespace Neuralife.R4Interaction
             dt=seconds; clock=timer;
             managed=objectCount.HasValue;
             Event(0,"O","reset",0,0,0,true,Fields("build",build,"seed",seed,"layout",layout,
-                "condition",condition,"fixed_dt_s",dt,"input","simulated","reason","start","ownership_v",1)+
+                "condition",condition,"fixed_dt_s",dt,"input","simulated","reason","start","ownership_v",1,"feedback_v",1)+
                 (managed?Fields("archive_v",1,"object_count",objectCount):""));
         }
         public static string Fields(params object[] args)

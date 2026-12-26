@@ -124,6 +124,51 @@ def check_archives(root):
     print(f"PASS 2 snapshots, 11 stop reasons, {len(corrupted)+2} damaged archives rejected")
 
 
+def check_cues(root):
+    path, = root.glob("*/feedback.jsonl")
+    report = audit(path.parent)
+    require(report["cue_decisions"] == {"request":1,"cooldown":1,"no_data":1,"silent":1},
+            "feedback did not distinguish suppressed cues")
+    original = path.read_text()
+    rows = list(map(json.loads,original.splitlines()))
+    require([r["event"] for r in rows] == ["observation","request","simulated"]+["observation"]*3,
+            "unexpected cue fixture")
+    cases = [
+        (0,"algorithm","unknown"), (0,"held",False), (0,"gap_m",.0005), (0,"proxy",.4),
+        (0,"zone",8), (0,"latency_basis","measured"), (3,"output","request"),
+        (4,"proxy",.2), (4,"output","request"), (5,"output","cooldown"), (5,"side","none"),
+    ]
+    for case in cases + [None]:
+        damaged = [r.copy() for r in rows]
+        if case:
+            i,k,v = case
+            damaged[i][k] = v
+        else:
+            # Even when request and receipt agree, both may contradict the contact.
+            damaged[1]["amplitude"] = damaged[2]["amplitude"] = .12
+        path.write_text("\n".join(map(json.dumps,damaged)))
+        try:
+            audit(path.parent)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"accepted invalid cue {case}")
+        finally:
+            path.write_text(original)
+    # Pre-versioned logs do not have enough information for a decision breakdown.
+    start_path = path.parent/"events.jsonl"
+    start = json.loads(start_path.read_text())
+    for key in ("feedback_v","ownership_v"):
+        del start[key]
+    start_path.write_text(json.dumps(start))
+    for r in rows:
+        for key in ("held","output"):
+            r.pop(key,None)
+    path.write_text("\n".join(map(json.dumps,rows)))
+    require(audit(path.parent)["cue_decisions"] is None, "invented decisions on a legacy trial")
+    print(f"PASS cue decisions and legacy fallback, {len(cases)+1} invalid cues rejected")
+
+
 def main():
     subprocess.run([sys.executable, str(HERE/"baseline.py")], cwd=ROOT, check=True)
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
@@ -131,6 +176,7 @@ def main():
         subprocess.run(["dotnet","run","--project",str(HERE/"Check.csproj"),"--",temp,revision],
                        cwd=ROOT, check=True)
         check_handoffs(Path(temp)/"exchange")
+        check_cues(Path(temp)/"decisions")
         check_archives(Path(temp)/"archives"/"published")
         reports = {r["condition"]:r for r in (audit(path.parent) for path in Path(temp).glob("*/events.jsonl"))}
         require(set(reports)=={"Off","Fake","Visual","Unsupported"}, "missing comparison")

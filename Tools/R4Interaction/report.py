@@ -39,19 +39,57 @@ def finite(value):
 
 
 class FeedbackAudit:
-    def __init__(self, condition):
-        self.condition = condition
+    def __init__(self, start):
+        self.condition = start["condition"]
+        self.dt = start["fixed_dt_s"]
+        self.strict = "feedback_v" in start
+        if self.strict:
+            require(type(start["feedback_v"]) is int and start["feedback_v"] == 1, "unknown feedback format")
         self.requests = {}
         self.received = set()
+        self.expected = set()
+        self.recent = {}
+        self.outputs = Counter()
+
+    def decision(self, row):
+        reason, gap = row["reason"], row["gap_m"]
+        require(row.get("algorithm") == "gap-v1" and type(row.get("held")) is bool,
+                "invalid contact model")
+        require(reason in ("first","stable","slip","release","drop","invalid"), "unknown cue")
+        if not row["valid"]:
+            require(reason in ("drop","invalid") and (gap is None or finite(gap) and gap <= -.002),
+                    "missing contact marked as measured")
+            return "no_data"
+        require(reason != "invalid" and finite(gap) and gap >= -.002000001, "invalid gap")
+        proxy = max(0, min(1, (.002-gap)/.004 + (.18 if row["held"] else 0)))
+        require(abs(row["proxy"]-proxy) <= .000002, "proxy disagrees with gap and hold")
+        if reason == "release":
+            return "silent"
+        if self.condition == "Visual":
+            return "visual"
+        key = (row["side"],row["object_id"],reason)
+        if key in self.recent and (row["step"]-self.recent[key])*self.dt < .18:
+            return "cooldown"
+        self.recent[key] = row["step"]
+        self.expected.add(row["seq"])
+        return "request"
 
     def observe(self, row, seen):
         event = row["event"]
         require(row["measurement"] is None and row["latency_us"] is None,
                 "unverified force or latency")
+        if self.strict:
+            require(row["side"] in ("left","right") and row["object_id"] > 0
+                    and type(row.get("zone")) is int and 0 <= row["zone"] <= 7
+                    and row.get("latency_basis") == "no_sensor_clock", "invalid feedback target or clock")
         if event == "observation":
             proxy = row["proxy"]
             require((row["valid"] and finite(proxy) and 0 <= proxy <= 1)
                     or (not row["valid"] and proxy is None), "proxy validity")
+            if self.strict:
+                output = self.decision(row)
+                require(row.get("output") == output, "cue output disagrees with observation")
+                self.outputs[output] += 1
             return
         ref = row["source_seq"]
         require(type(ref) is int, "invalid observation reference")
@@ -64,6 +102,9 @@ class FeedbackAudit:
         if event == "request":
             require(self.condition in ("Fake","Unsupported","Controller") and row["valid"],
                     "request in a silent condition or invalid request")
+            if self.strict:
+                require(ref in self.expected and abs(amplitude-min(.45,.08+.37*anchor["proxy"])) <= .000002,
+                        "unexpected request or intensity")
             require(ref not in self.requests, "duplicate request")
             self.requests[ref] = amplitude
             return
@@ -238,7 +279,7 @@ def audit(folder):
     require(start.get("ownership_v", 1) == 1, "unknown ownership format")
     objects = ObjectAudit("ownership_v" in start)
     seen = {}
-    hints, tools = FeedbackAudit(start["condition"]), ToolAudit()
+    hints, tools = FeedbackAudit(start), ToolAudit()
     last_step = -1
     counts = Counter()
     for row in sorted(main+feedback, key=lambda r:r["seq"]):
@@ -258,11 +299,13 @@ def audit(folder):
         else:
             objects.observe(row, tools)
     require(objects.expected is None, "incomplete exchange")
+    require(not hints.strict or hints.expected == hints.requests.keys(), "missing cue request")
     require(len(hints.requests) == len(hints.received), "unmatched requests")
     require(start["condition"] != "Off" or not feedback, "silent mode generated feedback")
     status, stop_reason = archive_status(main, feedback, objects, tools)
     return dict(status=status, stop_reason=stop_reason, last_step=last_step, trial_id=start["trial_id"], build=start.get("build"), source=start["source"],
                 condition=start["condition"], layout=start["layout"], seed=start["seed"], clock=start["clock"],
+                cue_decisions=dict(hints.outputs) if hints.strict else None,
                 placed=sorted(objects.placed), handoffs=objects.handoffs, active_clamp=tools.target, events=dict(counts),
                 rejected=[(r["step"],r.get("reason")) for r in main if not r["valid"]])
 
