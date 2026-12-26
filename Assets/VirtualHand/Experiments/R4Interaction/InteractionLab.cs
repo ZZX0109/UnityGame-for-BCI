@@ -252,7 +252,7 @@ namespace Neuralife.R4Interaction
                 }
                 if(kind=="lift" && owner>0 && owner<3 && requested[owner-1]!=id) extra++;
                 trace.ObjectEvent(step,kind,p.State,side,id,toolId,errors,extra,switches);
-                status=$"{p.Spec.Name} #{id}  ·  {kind}";
+                status=$"{p.Spec.Name} #{id}  ·  {Describe(kind)}";
             }
         }
 

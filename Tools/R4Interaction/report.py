@@ -144,6 +144,12 @@ class ToolAudit:
         require(tool > 0 and self.tool in (0, tool) and finite(row["gap_mm"]) and row["gap_mm"] >= 0,
                 "tool metadata")
         self.tool = tool
+        if "tip_batch" in row:
+            require(type(row["tip_batch"]) is bool and type(row.get("left_tip")) is int
+                    and type(row.get("right_tip")) is int, "invalid tip sample")
+            if not row["tip_batch"]:
+                require(row["left_tip"] == row["right_tip"] == 0 and
+                        event not in {"clamp","tool_lift","unclamp"}, "stale jaw contacts")
         owner = row["handle_owner"]
         if event in {"clamp","tool_lift","unclamp"}:
             require(type(owner) is int and owner in (1,2) and row["side"] == ("left" if owner==1 else "right"),
@@ -265,11 +271,18 @@ class ObjectAudit:
             self.totals[key] = value
         if obj == 0 or "peak_m" not in row:
             return
-        peak, steps = row["peak_m"], row.get("penetration_steps")
-        old_peak, old_steps = self.depths.get(obj, (None, 0))
-        require((peak is None and old_peak is None or finite(peak) and peak >= (old_peak or 0))
-                and type(steps) is int and steps >= old_steps
-                and (steps == 0 or peak is not None and peak > 0), "inconsistent penetration history")
+        require("penetration_steps" in row, "missing penetration duration")
+        peak, steps = row["peak_m"], row["penetration_steps"]
+        old_peak, old_steps = self.depths.get(obj, (None, None))
+        if peak is None:
+            # Older writers used 0 for the counter before any valid measurement.
+            require(old_peak is None and (steps is None or type(steps) is int and steps == 0),
+                    "duration without a depth measurement")
+            steps = None
+        else:
+            require(finite(peak) and peak >= (old_peak or 0) and type(steps) is int
+                    and steps >= (old_steps or 0) and (steps == 0) == (peak == 0),
+                    "inconsistent penetration history")
         self.depths[obj] = (peak, steps)
         if row["event"] == "reset":
             self.summaries[obj] = dict(object_id=obj, placed=row.get("placed"), drops=row.get("drops"),
@@ -406,9 +419,8 @@ class ArchiveAudit:
             obj = r["object_id"]
             require(r["valid"] and r["side"] == "none" and r.get("placed") is (obj in objects.placed)
                     and type(r.get("drops")) is int and r["drops"] == self.losses[obj], "inconsistent object summary")
-            require(type(r.get("penetration_steps")) is int and r["penetration_steps"] >= 0
-                    and "peak_m" in r and (r["peak_m"] is None or finite(r["peak_m"]) and r["peak_m"] >= 0),
-                    "invalid penetration summary")
+            # ObjectAudit.metrics already checked this pair against earlier observations.
+            require("peak_m" in r and "penetration_steps" in r, "missing penetration summary")
         for offset, r in enumerate(reversed(resets + stops), 1):
             require(r["seq"] == end["seq"]-offset and r["step"] == end["step"], "non-terminal summary")
         return status, reason

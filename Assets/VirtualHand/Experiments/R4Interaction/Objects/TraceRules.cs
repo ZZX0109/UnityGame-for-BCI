@@ -145,14 +145,14 @@ namespace Neuralife.R4Interaction
                 kind=="placed" || kind=="grab" || kind=="lift" ? state.LastSide : contactSide;
             int destination=kind=="release" && state.Owner!=0 ? state.LastSide : 0;
             string detail=Fields("owner",leaving?0:state.Owner,"handoff_to",destination,
-                "peak_m",state.Peak,"penetration_steps",state.LongestPenetration,"wrong",errors,
+                "peak_m",state.Peak,"penetration_steps",state.MeasuredPenetrationSteps,"wrong",errors,
                 "extra",extra,"switches",switches,"drops",state.Drops,"transported",state.Carried);
             Event(step,"O",kind,side,obj,tool,kind!="lost",detail);
         }
 
         public void ToolEvent(int step,string kind,int side,int obj,int tool,bool valid,Pair pair,int clamped,string reason)
         {
-            Event(step,"T",kind,side,obj,tool,valid,Fields("left_tip",pair.Left,"right_tip",pair.Right,
+            Event(step,"T",kind,side,obj,tool,valid,Fields("tip_batch",pair.HasTipBatch,"left_tip",pair.Left,"right_tip",pair.Right,
                 "gap_mm",pair.Gap*1000,"handle_owner",pair.Grip.Side,"handle_opening",pair.HandleOpening,"clamp_owner",clamped,"reason",reason,
                 "slip_m",pair.Left>0 && pair.Left==pair.Right?(float?)pair.Slip:null));
         }
@@ -160,7 +160,7 @@ namespace Neuralife.R4Interaction
         public void ObjectSummary(int step,int obj,int tool,Transfer state)
         {
             Event(step,"O","reset",0,obj,tool,true,Fields("peak_m",state.Peak,
-                "penetration_steps",state.LongestPenetration,"drops",state.Drops,"placed",state.Scored));
+                "penetration_steps",state.MeasuredPenetrationSteps,"drops",state.Drops,"placed",state.Scored));
         }
 
         string Footer(string status,string reason) => Fields("reason","archive","status",status,

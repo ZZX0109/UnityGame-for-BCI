@@ -80,7 +80,7 @@ partial class Check
             var changes=new List<string>();
             for(int tick=1;tick<=35;tick++)
             {
-                var pair=new Pair{Left=310,Right=310,Gap=spec.Min,Distance=.03f,
+                var pair=new Pair{HasTipBatch=true,Left=310,Right=310,Gap=spec.Min,Distance=.03f,
                     Grip=new HandleGrip(2,17),Fresh=true,Pinching=tick<10,LeftDot=1,RightDot=1};
                 int old=clamp.Target;
                 clamp.Tick(pair,spec);

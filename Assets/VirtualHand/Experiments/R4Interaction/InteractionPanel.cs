@@ -8,6 +8,20 @@ namespace Neuralife.R4Interaction
         Vector2 scroll;
         bool fine;
         static readonly Color Mint=new Color(.41f,.94f,.83f);
+        static string Describe(string code) => code switch
+        {
+            "grab"=>"已握住", "touch"=>"触碰", "push"=>"推动", "lift"=>"已抬升",
+            "release"=>"已释放", "placed"=>"已放稳", "lost"=>"失去追踪", "slip"=>"滑脱",
+            "tracking"=>"追踪中断", "stale_step"=>"采样过期", "dwell"=>"确认接触中",
+            "no_support"=>"等待对向支撑", "supported"=>"支撑有效", "lost_support"=>"支撑丢失",
+            "ambiguous"=>"多个候选等分", "handle_lost"=>"未持柄", "handle_opening"=>"正在松手",
+            "grip_changed"=>"持柄已变更", "joint_lost"=>"夹持约束断开", "owned"=>"目标已被占用",
+            "no_batch"=>"无本步夹头数据", "no_pair"=>"等待双侧接触", "different_targets"=>"夹头目标不同",
+            "wrong_face"=>"工作面方向不符", "spacing"=>"间距不符", "penetration"=>"穿入过深",
+            "open"=>"松夹", "rearm"=>"请重新松夹", "stable"=>"夹持稳定", "reset"=>"已重置",
+            _=>"—"
+        };
+
         void Caption(string value)
         {
             var former=GUI.contentColor;
@@ -82,14 +96,14 @@ namespace Neuralife.R4Interaction
                 if(evidence)
                 {
                     string command=host.contactDriver.ManualIntent[hand]?"握住":"松开";
-                    GUILayout.Label($"步 {step}   输入 {command}   判据  {refused[hand]}");
+                    GUILayout.Label($"步 {step}   输入 {command}   判据  {Describe(refused[hand])}");
                     foreach(var obj in props)
                     {
                         var s=obj.State;
                         string state=s.Owner!=0?(s.Carried?"搬运":s.Lifted?"抬升":"持有"):
                             s.Scored?"已放稳":s.Dropped?"脱落":"自由";
-                        string peak=s.Peak.HasValue?(s.Peak.Value*1000).ToString("F2"):"—";
-                        GUILayout.Label($"#{obj.Spec.Id} {state}  峰值 {peak} mm / {s.LongestPenetration} 步");
+                        string depth=s.Peak.HasValue?$"{s.Peak.Value*1000:F2} mm / {s.LongestPenetration} 步":"—";
+                        GUILayout.Label($"#{obj.Spec.Id} {state}  穿入峰值 {depth}");
                     }
                 }
             }

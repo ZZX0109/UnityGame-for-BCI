@@ -119,6 +119,20 @@ def check_archives(root):
         require(r["status"] == ("interrupted" if interrupted else "ended")
                 and r["rejected"] == ([(100001,reason)] if interrupted else []), "stop classification")
     folder = root/trials["FocusLost"]["trial_id"]
+    path = folder/"events.jsonl"
+    original = path.read_text()
+    old = list(map(json.loads,original.splitlines()))
+    require(old[-3]["peak_m"] is None and old[-3]["penetration_steps"] is None,
+            "raw export fabricated penetration duration")
+    old[-3]["penetration_steps"] = 0
+    try:
+        path.write_text("\n".join(map(json.dumps,old)))
+        require(audit(folder)["object_summaries"][-1]["penetration_steps"] is None, "legacy unknown became zero")
+        old[-3]["peak_m"] = 0
+        path.write_text("\n".join(map(json.dumps,old)))
+        require(audit(folder)["object_summaries"][-1]["penetration_steps"] == 0, "measured zero became unknown")
+    finally:
+        path.write_text(original)
     corrupted = [
         (-1,"event_count",0), (-1,"feedback_count",0), (-1,"stop_reason","Paused"),
         (-1,"status","ended"), (-1,"status","snapshot"), (-2,"valid",True),
@@ -211,6 +225,20 @@ def check_jaw_loss(root):
         require(len(cues)==2 and {r["zone"] for r in cues}=={6,7}, "missing jaw zones")
         require(all(r["side"]==side and r["reason"]==("release" if scenario=="open" else "drop")
                     for r in cues), "jaw loss attributed to wrong hand")
+        require(clamp["tip_batch"] is True,"missing clamp evidence")
+        original = path.read_text()
+        try:
+            damaged = [dict(r,tip_batch=False) if r["event"]=="clamp" else r for r in main]
+            path.write_text("\n".join(map(json.dumps,damaged)))
+            try:
+                audit(folder)
+            except ValueError as exc:
+                require("stale jaw contacts" in str(exc),"unexpected stale jaw rejection")
+                rejected += 1
+            else:
+                accepted.append((scenario,"clamp","tip_batch"))
+        finally:
+            path.write_text(original)
         if scenario=="open":
             continue
         cases = [(path,main,"lost","side",opposite),
@@ -239,7 +267,7 @@ def check_jaw_loss(root):
             finally:
                 file.write_text(original)
     require(not accepted, f"accepted {len(accepted)} corrupt jaw records, e.g. {accepted[:4]}")
-    require(len(trials)==24 and rejected==88, "jaw matrix incomplete")
+    require(len(trials)==24 and rejected==112, "jaw matrix incomplete")
     print(f"PASS {len(trials)} jaw transitions and {rejected} rejected cross-stream mismatches")
 
 

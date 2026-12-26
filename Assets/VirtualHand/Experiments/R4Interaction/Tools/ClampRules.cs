@@ -119,7 +119,7 @@ namespace Neuralife.R4Interaction
         public int Left,Right;
         public float Gap,Distance,LeftDot,RightDot,Slip,Penetration;
         public HandleGrip Grip;
-        public bool Fresh,Reserved,Pinching,Broken,HandleOpening;
+        public bool Fresh,Reserved,Pinching,Broken,HandleOpening,HasTipBatch;
     }
 
     public sealed class Clamp
@@ -182,6 +182,7 @@ namespace Neuralife.R4Interaction
 
         string ContactFailure(Pair p, ToolSpec s)
         {
+            if(!p.HasTipBatch) return "no_batch";
             if(p.Left<=0 || p.Right<=0) return "no_pair";
             if(p.Left!=p.Right || Target!=0 && p.Left!=Target) return "different_targets";
             if(!(p.LeftDot>=.75f && p.RightDot>=.75f)) return "wrong_face";

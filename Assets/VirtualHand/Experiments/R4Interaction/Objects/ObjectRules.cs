@@ -174,6 +174,7 @@ namespace Neuralife.R4Interaction
         public int Owner, Stable, Drops, PenetratingSteps, LongestPenetration;
         public bool Lifted, Carried, Scored, Dropped;
         public float? Peak;
+        public int? MeasuredPenetrationSteps => Peak.HasValue?LongestPenetration:(int?)null;
         // Retain the previous physical side through a release and the entire
         // settle interval. Later touches do not identify the releasing hand.
         public int PreviousSide { get; private set; }
@@ -188,8 +189,9 @@ namespace Neuralife.R4Interaction
         const float CarryDistance=.035f;
         public void Step(Observation s, int settle, Action<string> emit)
         {
-            if (s.Depth.HasValue && s.Depth>=0 && (!Peak.HasValue || s.Depth>Peak)) Peak=s.Depth;
-            PenetratingSteps=s.Depth>0 ? PenetratingSteps+1 : 0;
+            bool measured=s.Depth>=0 && s.Depth<float.PositiveInfinity;
+            if (measured && (!Peak.HasValue || s.Depth>Peak)) Peak=s.Depth;
+            PenetratingSteps=measured && s.Depth>0 ? PenetratingSteps+1 : 0;
             LongestPenetration=Math.Max(LongestPenetration,PenetratingSteps);
             int next=s.Bound && s.Fresh && s.Owner>=1 && s.Owner<=3 ? s.Owner : 0;
             lostOwner=0;

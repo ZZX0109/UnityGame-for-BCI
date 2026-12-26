@@ -20,7 +20,7 @@ partial class Check
             var target=new Transfer();
             var changes=new List<string>();
             var grip=new HandleGrip(side,42);
-            var pair=new Pair{Grip=grip,Left=310,Right=310,Gap=spec.Min,Distance=spec.Span,
+            var pair=new Pair{HasTipBatch=true,Grip=grip,Left=310,Right=310,Gap=spec.Min,Distance=spec.Span,
                 LeftDot=1,RightDot=1,Fresh=true};
             bool changed=scenario=="switch" || scenario=="rebind" || scenario=="abandon";
             int before=0;

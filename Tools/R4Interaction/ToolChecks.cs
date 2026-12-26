@@ -22,7 +22,7 @@ partial class Check
             for(int i=0;i<200;i++) gap=spec.Travel(gap,1,.02f);
             Expect(gap==spec.Min && (fine?gap<.015f:gap>.029f),"stroke");
             var clamp=new Clamp();
-            Pair sample=new Pair{Fresh=true,Grip=new HandleGrip(2,17),Pinching=true,Gap=gap,Distance=spec.Span,
+            Pair sample=new Pair{HasTipBatch=true,Fresh=true,Grip=new HandleGrip(2,17),Pinching=true,Gap=gap,Distance=spec.Span,
                 Left=311,Right=311,LeftDot=1,RightDot=1};
             void Refuse(Pair p,string message)
             {
@@ -39,7 +39,8 @@ partial class Check
                     Expect(clamp.Target==(j==2?sample.Left:0),"paired dwell");
                 }
             }
-            var x=sample; x.Left=x.Right=0; Refuse(x,"empty / handle only");
+            var x=sample; x.HasTipBatch=false; Refuse(x,"stale tip IDs without a current collision batch");
+            x=sample; x.Left=x.Right=0; Refuse(x,"empty / handle only");
             x=sample; x.Left=0; Refuse(x,"one jaw");
             x=sample; x.Left=310; Refuse(x,"different targets");
             x=sample; x.Reserved=true; Refuse(x,"hand owns target");
@@ -66,7 +67,7 @@ partial class Check
             Refuse(sample,"opening a hand must discard pending closure");
             Acquire(); x=sample; x.Broken=true; x.Pinching=false; clamp.Tick(x,spec);
             Expect(clamp.Target==0 && clamp.Reason=="joint_lost","joint failure must override simultaneous opening");
-            foreach(string failure in new[]{"grip_changed","handle_lost","tracking","owned","no_pair","different_targets","slip","penetration"})
+            foreach(string failure in new[]{"grip_changed","handle_lost","tracking","owned","no_batch","no_pair","different_targets","slip","penetration"})
             {
                 Acquire();
                 x=sample;
@@ -77,6 +78,7 @@ partial class Check
                     case "handle_lost": x.Grip=default; break;
                     case "tracking": x.Fresh=false; break;
                     case "owned": x.Reserved=true; break;
+                    case "no_batch": x.HasTipBatch=false; break;
                     case "no_pair": x.Left=0; break;
                     case "different_targets": x.Left=x.Right=311; break;
                     case "slip": x.Slip=.004f; break;

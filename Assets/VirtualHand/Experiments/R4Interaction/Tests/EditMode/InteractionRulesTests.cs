@@ -80,7 +80,7 @@ namespace Neuralife.R4Interaction.Tests
         {
             var clamp=new Clamp();
             var spec=new ToolSpec(fine);
-            var p=new Pair{Grip=new HandleGrip(1,19),Fresh=true,Pinching=true,Gap=spec.Min,
+            var p=new Pair{HasTipBatch=true,Grip=new HandleGrip(1,19),Fresh=true,Pinching=true,Gap=spec.Min,
                 Distance=spec.Span,Left=310,Right=310,LeftDot=1,RightDot=1};
             for(int i=0;i<3;i++) clamp.Tick(p,spec);
             Assert.AreEqual(310,clamp.Target);

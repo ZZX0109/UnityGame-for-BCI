@@ -26,6 +26,14 @@ partial class Check
     }
     static void Objects()
     {
+        var depth=new Transfer();
+        foreach(float? reading in new float?[]{null,float.NaN,float.PositiveInfinity,float.NegativeInfinity,-.003f})
+        {
+            depth.Step(new Observation{Depth=reading},2,_=>{});
+            Expect(depth.Peak==null && depth.MeasuredPenetrationSteps==null,"unknown penetration must remain absent");
+        }
+        depth.Step(new Observation{Depth=0},2,_=>{});
+        Expect(depth.Peak==0 && depth.MeasuredPenetrationSteps==0,"verified clearance must preserve measured zero");
         var cup=Item.Layout(2,17)[0];
         Expect(!cup.AllowsGrip(3) && cup.AllowsGrip(15),"wrap policy");
         Expect(!new Item(1,Form.Eraser,0,0,true).AllowsGrip(31),"instrument-only small target");

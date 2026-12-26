@@ -72,14 +72,16 @@ namespace Neuralife.R4Interaction
             if(handle.Grip.Valid && !opening && !authorized) toolFresh=false;
             // The callback runs before this tick's PhysX integration. Only consume
             // the most recently completed collision batch, once.
-            leftTip=jaws.Current?jaws.Tips[0]:default;
-            rightTip=jaws.Current?jaws.Tips[1]:default;
+            bool hasBatch=jaws.Current;
+            leftTip=hasBatch?jaws.Tips[0]:default;
+            rightTip=hasBatch?jaws.Tips[1]:default;
             jaws.Clear();
             DeskProp target=null;
             if(leftTip.Id>0)
                 foreach(var prop in props)
                     if(prop.Spec.Id==leftTip.Id) { target=prop; break; }
             pair=new Pair{
+                HasTipBatch=hasBatch,
                 Left=leftTip.Id,Right=rightTip.Id,LeftDot=leftTip.Dot,RightDot=rightTip.Dot,
                 Distance=Vector3.Dot(rightTip.World-leftTip.World,handle.transform.forward),
                 Gap=gap,Penetration=Mathf.Max(leftTip.Depth,rightTip.Depth),
@@ -171,6 +173,8 @@ namespace Neuralife.R4Interaction
             handle=null; jaws=null;
         }
 
+        string TipText(int id) => !pair.HasTipBatch?"—":id<0?"冲突":id==0?"未匹配":$"#{id}";
+
         partial void ToolPanel()
         {
             if(!handle) return;
@@ -193,7 +197,9 @@ namespace Neuralife.R4Interaction
             if(!enabled)
                 GUILayout.Label(toolSide==0?"握住夹柄后可操作夹口":
                     side!=toolSide?$"切回{holder}操作夹口":"等待持柄稳定");
-            GUILayout.Label($"夹头 {pair.Left} / {pair.Right}   夹持 {clamped}   {clamp.Reason}");
+            GUILayout.Label($"夹头 A  {TipText(pair.Left)}      夹头 B  {TipText(pair.Right)}");
+            string target=clamped>0?$"#{clamped}":"无";
+            GUILayout.Label($"夹持  {target}    {Describe(clamp.Reason)}");
             var center=handle.transform.TransformPoint(-tool.Reach,tool.OffsetY,0);
             foreach(var p in props)
                 if(p.Spec.ToolTarget)
