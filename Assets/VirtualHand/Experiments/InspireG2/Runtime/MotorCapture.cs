@@ -19,7 +19,7 @@ namespace Neuralife.G2
             Results=new MotorReport(motor);
             if((motor.Gate.Origin is "recorded" or "external" or "synthetic") && !string.IsNullOrEmpty(motorFile) &&
                 File.Exists(motorFile+".targets.csv"))Results.ReadTargets(motorFile+".targets.csv");
-            lastScope=-1; spectrum=null;
+            lastScope=drawnSeq=-1; spectrum=null;looking=false;
             foreach(var q in traces)q.Clear();
         }
 

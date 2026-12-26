@@ -94,6 +94,7 @@ namespace Neuralife.G2
         void OnDestroy()
         {
             EndRecord();Trial?.Motor?.Dispose();view?.Dispose();
+            if(scopeImage)Destroy(scopeImage);
             Trial?.History?.Dispose();bare?.Dispose();wearer?.Dispose();
             foreach(var rt in targets)if(rt)Destroy(rt);
             if(material)Destroy(material);

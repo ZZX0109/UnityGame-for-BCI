@@ -182,16 +182,32 @@ namespace Neuralife.G2
         {
             if(label==null)
             {
-                font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei UI","Microsoft YaHei","Arial"},18);
+                font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC","Arial"},18);
                 label=new GUIStyle(GUI.skin.label){font=font,alignment=TextAnchor.MiddleLeft,wordWrap=false};
                 button=new GUIStyle(label){alignment=TextAnchor.MiddleCenter,fontSize=16};
                 button.normal.textColor=button.hover.textColor=button.active.textColor=Color.white;
+            }
+            if(motorPanel)
+            {
+                DrawMotorPanel();
+                return;
             }
             float scale=Mathf.Min(Screen.width/1280f,Screen.height/800f);
             var matrix=GUI.matrix;
             GUI.matrix=Matrix4x4.TRS(new Vector2((Screen.width-1280*scale)*.5f,(Screen.height-800*scale)*.5f),
                 Quaternion.identity,Vector3.one*scale);
             Text(32,16,"NEURALIFE    /    三模型同步实验台",25,Color.white,650);
+            if(Key(475,15,233,"BCI 运动控制实验台",true))
+            {
+                Playing=false;
+                AbortHistory("switch");
+                EndRecord();
+                motorPanel=true;
+                motorReady=false;
+                motorStatus="选择信号来源和实验任务，点击开始";
+                GUI.matrix=matrix;
+                return;
+            }
             Text(757,16,"R3 B    ·    右手    /    40 Hz    ·    离线仿真    ·    实体控制关闭",17,cyan,515);
             for(int i=0;i<labels.Length;i++)
                 if(Key(32+i*145,67,135,labels[i],i==(int)Trial.Clip)){Restart((SyncClip)i);Playing=true;}
