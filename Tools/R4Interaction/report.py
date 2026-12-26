@@ -1,8 +1,12 @@
 """Audit a single NL-OTH trial from disk. No recovery by reordering an individual stream."""
 import argparse
 from collections import Counter
+from contextlib import closing
+from heapq import merge
+from itertools import chain
 import json
 import math
+import sys
 from pathlib import Path
 
 EVENTS = {
@@ -19,19 +23,20 @@ def require(condition, message):
 
 def rows(path, feedback):
     previous = 0
-    for line_no, text in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
-        where = f"{path.name} line {line_no}"
-        row = json.loads(text, parse_constant=lambda x: require(False, f"{where} {x}"))
-        require(row["schema"] == "nl-lab/1" and row["module"] in EVENTS, where)
-        require((row["module"] == "H") == feedback, where + " wrong stream")
-        require(row["event"] in EVENTS[row["module"]], where + " unknown event")
-        for key in ("seq", "step", "t_us", "object_id", "tool_id"):
-            require(type(row[key]) is int and row[key] >= 0, f"{where} {key}")
-        require(row["seq"] > previous, where + " duplicate / reordered")
-        previous = row["seq"]
-        require(row["side"] in {"left", "right", "none"}, where + " side")
-        require(type(row["valid"]) is bool and type(row["assisted"]) is bool, where + " flags")
-        yield row
+    with path.open(encoding="utf-8-sig") as source:
+        for line_no, text in enumerate(source, 1):
+            where = f"{path.name} line {line_no}"
+            row = json.loads(text, parse_constant=lambda x: require(False, f"{where} {x}"))
+            require(row["schema"] == "nl-lab/1" and row["module"] in EVENTS, where)
+            require((row["module"] == "H") == feedback, where + " wrong stream")
+            require(row["event"] in EVENTS[row["module"]], where + " unknown event")
+            for key in ("seq", "step", "t_us", "object_id", "tool_id"):
+                require(type(row[key]) is int and row[key] >= 0, f"{where} {key}")
+            require(row["seq"] > previous, where + " duplicate / reordered")
+            previous = row["seq"]
+            require(row["side"] in {"left", "right", "none"}, where + " side")
+            require(type(row["valid"]) is bool and type(row["assisted"]) is bool, where + " flags")
+            yield row
 
 
 def finite(value):
@@ -45,6 +50,7 @@ class FeedbackAudit:
         self.strict = "feedback_v" in start
         if self.strict:
             require(type(start["feedback_v"]) is int and start["feedback_v"] == 1, "unknown feedback format")
+        self.anchors = {}
         self.requests = {}
         self.received = set()
         self.expected = set()
@@ -74,7 +80,17 @@ class FeedbackAudit:
         self.expected.add(row["seq"])
         return "request"
 
-    def observe(self, row, seen):
+    def finish_step(self):
+        # Every request and receipt references an observation in this physics step.
+        # The cooldown table spans steps, the reference table does not.
+        require(not self.strict or self.expected == self.requests.keys(), "missing cue request")
+        require(len(self.requests) == len(self.received), "unmatched requests")
+        self.anchors.clear()
+        self.expected.clear()
+        self.requests.clear()
+        self.received.clear()
+
+    def observe(self, row):
         event = row["event"]
         require(row["measurement"] is None and row["latency_us"] is None,
                 "unverified force or latency")
@@ -83,6 +99,7 @@ class FeedbackAudit:
                     and type(row.get("zone")) is int and 0 <= row["zone"] <= 7
                     and row.get("latency_basis") == "no_sensor_clock", "invalid feedback target or clock")
         if event == "observation":
+            self.anchors[row["seq"]] = row
             proxy = row["proxy"]
             require((row["valid"] and finite(proxy) and 0 <= proxy <= 1)
                     or (not row["valid"] and proxy is None), "proxy validity")
@@ -93,7 +110,7 @@ class FeedbackAudit:
             return
         ref = row["source_seq"]
         require(type(ref) is int, "invalid observation reference")
-        anchor = seen.get(ref)
+        anchor = self.anchors.get(ref)
         require(anchor and anchor["event"] == "observation" and anchor["valid"] and
                 all(anchor[k] == row[k] for k in ("step","object_id","tool_id","side","zone","reason")),
                 "orphan feedback")
@@ -311,80 +328,124 @@ class ObjectAudit:
                     self.expected = (row["step"],obj,row["handoff_to"])
 
 
-def archive_status(main, feedback, objects, tools):
-    start, end = main[0], main[-1]
-    if "archive_v" not in start:
-        require(not any(r.get("reason") == "archive" for r in main), "missing archive version")
-        return "unspecified", None
-    require(type(start["archive_v"]) is int and start["archive_v"] == 1 and "ownership_v" in start,
-            "unsupported archive format")
-    require(type(start.get("object_count")) is int and start["object_count"] > 0, "object count")
-    require(end["module"] == "O" and end["event"] == "reset" and end.get("reason") == "archive"
-            and end["object_id"] == end["tool_id"] == 0 and end["side"] == "none" and end["valid"]
-            and end["seq"] == len(main)+len(feedback), "missing final record")
-    for name, stream in (("event_count",main), ("feedback_count",feedback)):
-        require(type(end.get(name)) is int and end[name] == len(stream), f"incorrect {name}")
-    status, reason = end.get("status"), end.get("stop_reason")
-    resets = [r for r in main[1:-1] if r["module"] == "O" and r["event"] == "reset"]
-    stops = [r for r in main if r["module"] == "O" and r["event"] == "lost" and r["object_id"] == 0]
-    if status == "snapshot":
-        require("stop_reason" in end and reason is None and not resets and not stops, "invalid snapshot")
+class ArchiveAudit:
+    """Keep end-of-trial evidence and counters, not the full history of both files."""
+    def __init__(self, start):
+        self.managed = "archive_v" in start
+        self.expected = start.get("object_count")
+        if self.managed:
+            require(type(start["archive_v"]) is int and start["archive_v"] == 1 and "ownership_v" in start,
+                    "unsupported archive format")
+            require(type(self.expected) is int and self.expected > 0, "object count")
+        self.end = None
+        self.event_count = self.feedback_count = 0
+        self.rejected = []
+        self.resets, self.stops = [], []
+        self.ids = set()
+        self.losses = Counter()
+
+    def observe(self, row):
+        require(self.end is None, "records after archive footer")
+        obj = row["object_id"]
+        if obj:
+            self.ids.add(obj)
+        if row["module"] == "H":
+            self.feedback_count += 1
+            return
+        self.event_count += 1
+        if not row["valid"]:
+            self.rejected.append((row["step"],row.get("reason")))
+        if row.get("reason") == "archive":
+            require(self.managed, "missing archive version")
+            self.end = row
+            return
+        if not self.managed or row["module"] != "O" or row["seq"] == 1:
+            return
+        if row["event"] == "reset":
+            require(obj and len(self.resets) < self.expected, "unexpected object summary")
+            self.resets.append(row)
+        if row["event"] in ("slip","lost"):
+            if obj:
+                self.losses[obj] += 1
+            elif row["event"] == "lost":
+                require(not self.stops, "duplicate interruption")
+                self.stops.append(row)
+
+    def finish(self, objects, tools):
+        if not self.managed:
+            return "unspecified", None
+        end = self.end
+        require(end and end["module"] == "O" and end["event"] == "reset"
+                and end["object_id"] == end["tool_id"] == 0 and end["side"] == "none" and end["valid"]
+                and end["seq"] == self.event_count+self.feedback_count, "missing final record")
+        for name, count in (("event_count",self.event_count), ("feedback_count",self.feedback_count)):
+            require(type(end.get(name)) is int and end[name] == count, f"incorrect {name}")
+        status, reason = end.get("status"), end.get("stop_reason")
+        resets, stops = self.resets, self.stops
+        if status == "snapshot":
+            require("stop_reason" in end and reason is None and not resets and not stops, "invalid snapshot")
+            return status, reason
+        if status == "ended":
+            require(reason in ("Manual","Restart") and not stops, "unreported interruption")
+        else:
+            require(status == "interrupted" and reason in ("HostStop","Disabled","FocusLost","Paused","Timeout",
+                    "ContactDisabled","TimestepChanged","TimeStopped","SetupFailed"), "unrecognized stop")
+            require(len(stops) == 1 and stops[0].get("reason") == reason and not stops[0]["valid"]
+                    and stops[0]["side"] == "none", "missing or contradictory interruption")
+        require(not tools.target and not objects.grabbed, "unclosed ownership")
+        ids = {r["object_id"] for r in resets}
+        require(len(ids) == len(resets) == self.expected and 0 not in ids, "missing or duplicate object summary")
+        require(self.ids <= ids, "unknown object")
+        for r in resets:
+            obj = r["object_id"]
+            require(r["valid"] and r["side"] == "none" and r.get("placed") is (obj in objects.placed)
+                    and type(r.get("drops")) is int and r["drops"] == self.losses[obj], "inconsistent object summary")
+            require(type(r.get("penetration_steps")) is int and r["penetration_steps"] >= 0
+                    and "peak_m" in r and (r["peak_m"] is None or finite(r["peak_m"]) and r["peak_m"] >= 0),
+                    "invalid penetration summary")
+        for offset, r in enumerate(reversed(resets + stops), 1):
+            require(r["seq"] == end["seq"]-offset and r["step"] == end["step"], "non-terminal summary")
         return status, reason
-    if status == "ended":
-        require(reason in ("Manual","Restart") and not stops, "unreported interruption")
-    else:
-        require(status == "interrupted" and reason in ("HostStop","Disabled","FocusLost","Paused","Timeout",
-                "ContactDisabled","TimestepChanged","TimeStopped","SetupFailed"), "unrecognized stop")
-        require(len(stops) == 1 and stops[0].get("reason") == reason and not stops[0]["valid"]
-                and stops[0]["side"] == "none", "missing or contradictory interruption")
-    require(not tools.target and not objects.grabbed, "unclosed ownership")
-    ids = {r["object_id"] for r in resets}
-    require(len(ids) == len(resets) == start["object_count"] and 0 not in ids, "missing or duplicate object summary")
-    require(all(r["object_id"] == 0 or r["object_id"] in ids for r in main+feedback), "unknown object")
-    losses = Counter(r["object_id"] for r in main if r["module"] == "O" and r["event"] in ("slip","lost"))
-    for r in resets:
-        obj = r["object_id"]
-        require(r["valid"] and r["side"] == "none" and r.get("placed") is (obj in objects.placed)
-                and type(r.get("drops")) is int and r["drops"] == losses[obj], "inconsistent object summary")
-        require(type(r.get("penetration_steps")) is int and r["penetration_steps"] >= 0
-                and "peak_m" in r and (r["peak_m"] is None or finite(r["peak_m"]) and r["peak_m"] >= 0),
-                "invalid penetration summary")
-    for offset, r in enumerate(reversed(resets + stops), 1):
-        require(r["seq"] == end["seq"]-offset and r["step"] == end["step"], "non-terminal summary")
-    return status, reason
 
 
 def audit(folder):
-    main = list(rows(folder/"events.jsonl", False))
-    feedback = list(rows(folder/"feedback.jsonl", True))
-    require(bool(main), "empty trial")
-    start = main[0]
+    with closing(rows(folder/"events.jsonl", False)) as main, closing(rows(folder/"feedback.jsonl", True)) as feedback:
+        return audit_streams(main, feedback)
+
+
+def audit_streams(main, feedback):
+    start = next(main, None)
+    require(start and start["seq"] == 1 and start["module"] == "O", "missing initial event")
     require(start["event"] == "reset" and start["reason"] == "start" and start["step"] == 0, "missing start")
     require(start["trial_id"] and start["layout"] and start["condition"] and type(start["seed"]) is int,
             "incomplete trial metadata")
     dt = start["fixed_dt_s"]
-    require(0 < dt < 1 and start["source"] in ("synthetic", "live", "replay"), "clock/source")
+    require(finite(dt) and 0 < dt < 1 and start["source"] in ("synthetic", "live", "replay"), "clock/source")
     require(start["input"] != "simulated" or start["source"] == "synthetic", "simulated provenance")
     require(start.get("ownership_v", 1) == 1, "unknown ownership format")
     objects = ObjectAudit("ownership_v" in start)
-    seen = {}
+    archive = ArchiveAudit(start)
     hints, tools = FeedbackAudit(start), ToolAudit()
     require(("jaw_v" in start) == ("jaw_tool" in start), "missing jaw metadata")
     jaws = JawAudit(start) if "jaw_v" in start else None
     last_step = -1
     counts = Counter()
-    for row in sorted(main+feedback, key=lambda r:r["seq"]):
-        seq, step, obj, event = row["seq"], row["step"], row["object_id"], row["event"]
-        require(seq == len(seen)+1 and step >= last_step, f"gap or reversal at {seq}")
+    # rows() verifies each input independently. Merge needs just one lookahead per file.
+    combined = merge(chain((start,),main), feedback, key=lambda r:r["seq"])
+    for expected, row in enumerate(combined, 1):
+        seq, step, event = row["seq"], row["step"], row["event"]
+        require(seq == expected and step >= last_step, f"gap or reversal at {seq}")
         require(all(row[k] == start[k] for k in ("trial_id","clock","source")), "mixed trial")
         require(abs(row["t_us"]-round(dt*step*1e6)) <= 1, f"time mismatch at {seq}")
+        if step != last_step:
+            hints.finish_step()
         last_step = step
-        seen[seq] = row
+        archive.observe(row)
         counts[row["module"]+"."+event] += 1
         if event in {"grab","lift","release","placed","clamp","tool_lift","unclamp"}:
             require(row["valid"], f"invalid success event at {seq}")
         if row["module"] == "H":
-            hints.observe(row, seen)
+            hints.observe(row)
         elif row["module"] == "T":
             tools.observe(row)
         else:
@@ -394,10 +455,9 @@ def audit(folder):
     if jaws:
         jaws.finish()
     require(objects.expected is None, "incomplete exchange")
-    require(not hints.strict or hints.expected == hints.requests.keys(), "missing cue request")
-    require(len(hints.requests) == len(hints.received), "unmatched requests")
-    require(start["condition"] != "Off" or not feedback, "silent mode generated feedback")
-    status, stop_reason = archive_status(main, feedback, objects, tools)
+    hints.finish_step()
+    require(start["condition"] != "Off" or not archive.feedback_count, "silent mode generated feedback")
+    status, stop_reason = archive.finish(objects, tools)
     return dict(status=status, stop_reason=stop_reason, last_step=last_step,
                 trial_id=start["trial_id"], build=start.get("build"), source=start["source"],
                 acquisitions=objects.acquisitions, last_totals=objects.totals,
@@ -405,11 +465,22 @@ def audit(folder):
                 condition=start["condition"], layout=start["layout"], seed=start["seed"], clock=start["clock"],
                 cue_decisions=dict(hints.outputs) if hints.strict else None,
                 placed=sorted(objects.placed), handoffs=objects.handoffs, active_clamp=tools.target, events=dict(counts),
-                rejected=[(r["step"],r.get("reason")) for r in main if not r["valid"]])
+                rejected=archive.rejected)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
+    parser.add_argument("--profile", action="store_true", help="Print peak Python audit allocation to stderr")
     args = parser.parse_args()
-    print(json.dumps(audit(args.folder), ensure_ascii=False, indent=2))
+    if args.profile:
+        import tracemalloc
+        tracemalloc.start()
+    try:
+        result = audit(args.folder)
+    except (OSError, KeyError, ValueError, TypeError, OverflowError) as exc:
+        parser.error(f"cannot audit trial: {exc}")
+    if args.profile:
+        print(f"Audit peak traced bytes: {tracemalloc.get_traced_memory()[1]}",file=sys.stderr)
+        tracemalloc.stop()
+    print(json.dumps(result, ensure_ascii=False, indent=2))

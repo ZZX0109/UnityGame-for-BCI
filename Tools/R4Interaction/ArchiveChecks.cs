@@ -20,7 +20,7 @@ partial class Check
         Expect(failed && File.ReadAllText(first)=="keep","must never overwrite existing evidence on export failure");
 
         // A single line larger than a standard chunk, including multi-byte text.
-        string wide=new string('界',9000)+"🖐\n\"\\";
+        string wide=new string('界',9000)+"🖐\u2028\u0085\u2029\n\"\\";
         var unicode=new Trace(wide,17,"双杯","Off",.02,"fixture",1);
         unicode.Event(1,"O","rejected",1,101,0,false,
             Trace.Fields("reason","test","missing",double.NaN,"unavailable",double.PositiveInfinity));

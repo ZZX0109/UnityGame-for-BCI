@@ -95,8 +95,8 @@ def check_buffers(root):
             and report["cue_decisions"]=={"silent":64,"visual":64}, "chunked trial mismatch")
     path, = root.glob("archives/utf8/*/events.jsonl")
     report = audit(path.parent)
-    require(report["build"]=="界"*9000+'🖐\n"\\' and report["rejected"]==[(1,"test")], "UTF-8 truncation")
-    row = json.loads(path.read_text(encoding="utf-8").splitlines()[1])
+    require(report["build"]=="界"*9000+'🖐\u2028\u0085\u2029\n"\\' and report["rejected"]==[(1,"test")], "UTF-8 truncation")
+    row = json.loads(path.read_text(encoding="utf-8").split("\n")[1])
     require(row["missing"] is None and row["unavailable"] is None, "non-finite value recorded")
     print("PASS chunked trace, long multilingual metadata and missing values")
 
@@ -232,6 +232,41 @@ def check_jaw_loss(root):
     print(f"PASS {len(trials)} jaw transitions and {rejected} rejected cross-stream mismatches")
 
 
+def check_streaming(folder, fake, scored):
+    """Each invalid version has its own file pair. Never edit the original controls."""
+    folder.mkdir()
+    def read_pair(parent):
+        return [list(map(json.loads,(parent/name).read_text(encoding="utf-8").splitlines()))
+                for name in ("events.jsonl","feedback.jsonl")]
+
+    def verify(events, feedback, reason):
+        for name, stream in (("events",events),("feedback",feedback)):
+            (folder/(name+".jsonl")).write_text("\n".join(map(json.dumps,stream)),encoding="utf-8")
+        try:
+            audit(folder)
+        except ValueError as ex:
+            require(reason in str(ex), f"wrong rejection: {reason} vs {ex}")
+            return
+        raise AssertionError(f"accepted stream error {reason}")
+
+    main, hints = read_pair(fake)
+    first, request, reply = hints[:3]
+    require([r["seq"] for r in (first,request,reply)]==[2,3,4],"unexpected cue ordering")
+    # These two prefixes have no serial gaps. An incomplete last step still fails.
+    verify(main[:1], [first], "missing cue request")
+    verify(main[:1], [first,request], "unmatched requests")
+    late = dict(reply,step=reply["step"]+1,t_us=reply["t_us"]+20000)
+    verify(main[:1], [first,request,late], "unmatched requests")
+    verify(main[:1], [first,request,reply,reply], "duplicate / reordered")
+    verify(main[:1], [first,reply], "gap or reversal")
+    verify([dict(main[0],seq=2)], [dict(first,seq=1)], "missing initial event")
+    events, feedback = read_pair(scored)
+    footer = events[-1]
+    extra = dict(feedback[0],seq=footer["seq"]+1,step=footer["step"],t_us=footer["t_us"])
+    verify(events,feedback+[extra],"records after archive footer")
+    print("PASS 7 invalid stream boundaries rejected for the expected reasons")
+
+
 def main():
     subprocess.run([sys.executable, str(HERE/"baseline.py")], cwd=ROOT, check=True)
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
@@ -264,6 +299,8 @@ def main():
             require(report["placed"]==[310] and report["build"]==revision, "unexpected result")
             print(condition, report["events"])
         fake = Path(temp)/reports["Fake"]["trial_id"]
+        scored_fake = next(r for r in scored if r["condition"]=="Fake")
+        check_streaming(Path(temp)/"boundaries", fake, Path(temp)/"scored"/scored_fake["trial_id"])
         cases = [
             ("placed","seq",1), ("placed","t_us",0), ("placed","trial_id","mix"),
             ("simulated","source_seq",-1), ("simulated","measurement",2),
