@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>肘部负载 · Biomechanics Lab</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif;background:#eef3f4;color:#182e3e;margin:0}
+main{max-width:1110px;margin:auto;padding:28px}header,.row,.heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header{border-bottom:2px solid #193d53;padding-bottom:14px;font-size:13px}header strong{letter-spacing:2px;color:#06736a}
+h1{font-size:32px;margin:21px 0 0}h2{font-size:17px;margin:0 0 10px}p{margin:6px 0 16px}.muted,small{color:#4b6575}
+.panel{background:white;padding:20px 24px;border:1px solid #d6e2e5;border-radius:12px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.grid>*{min-width:0}svg{width:100%;display:block}text{font:13px system-ui,sans-serif;fill:#385766}
+output{font-size:17px;font-weight:bold;color:#006e64}input[type=range]{width:100%;accent-color:#06736a;cursor:pointer}
+select,button{font:inherit;background:white;padding:6px 10px;border:1px solid #99b1ba;border-radius:6px}
+button{cursor:pointer;color:#075b56}button:hover{background:#e2f2f0}
+.stat{font-variant-numeric:tabular-nums;flex:1;min-width:115px}.stat strong{display:block;font-size:24px;color:#075f56}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+td,th{text-align:right;border-bottom:1px solid #dce5e8;padding:6px 3px}td:first-child,th:first-child{text-align:left}
+td:first-child{font-weight:600}.warning{background:#fff3dc;border-left:4px solid #c57a17;padding:10px 14px;font-size:14px}
+[hidden]{display:none!important}.scroll{overflow:auto}.small{font-size:13px}.nobottom{margin-bottom:0}
+@media(max-width:800px){.grid{grid-template-columns:1fr;gap:0}main{padding:14px}.panel{padding:14px}h1{font-size:26px}.stat strong{font-size:20px}}
+</style>
+<main>
+<header><strong>NEURALIFE　 /　 BIOMECHANICS LAB</strong><span id="origin"></span></header>
+<h1>固定肩位下的肘部负载</h1>
+<p class="muted">切换姿态，比较外力与重力对肘部的影响。所有力矩均为准静态模型计算值，正方向为屈肘。</p>
+<div class="panel">
+<div class="row"><label for="position" id="picker">姿态</label><select id="condition" aria-label="支撑位置">
+<option value="0">无支撑</option><option value="1">近端 · 40% 前臂长</option><option value="2" selected>远端 · 80% 前臂长</option></select>
+<output for="position" id="frame"></output></div>
+<input type="range" id="position" step="1" min="0">
+<div class="row">
+<div class="stat">屈肘角 °<strong id="theta"></strong></div>
+<div class="stat">腕部前伸 mm<strong id="reach"></strong></div>
+<div class="stat">抗重力 N·m<strong id="gravity"></strong></div>
+<div class="stat">外力矩 N·m<strong id="external"></strong></div>
+<div class="stat">所需净力矩 N·m<strong id="torque"></strong></div>
+</div>
+</div>
+<div class="grid">
+<div class="panel"><h2>关节与载荷</h2><svg id="skeleton" viewBox="0 0 440 287" aria-label="肘部姿态和外力图"></svg>
+<p id="caption" class="small muted nobottom"></p></div>
+<div class="panel"><h2>简化肌肉肌腱路径</h2><div class="scroll">
+<table><thead><tr><th>路径</th><th>长度 mm</th><th>力臂 mm</th><th>模型力 N</th><th>力矩 N·m</th></tr></thead><tbody id="muscles"></tbody></table></div>
+<p class="small" id="residual"></p><div class="small muted">最小化肌力占假设容量的比例平方和。分配结果仅为一种数学解，不可用来估算个人出力。</div></div>
+</div>
+<div class="panel" id="sensitivity"><h2>支点移至远端后，所需力矩的绝对值怎样变化？</h2>
+<p id="uncertainty"></p><div class="small muted">固定 90°，对质量、前臂质心、肌肉力臂、容量和支撑位置取 64 组参数组合。负值表示远端需要的净力矩绝对值更小。该区间为设定条件下的范围。</div></div>
+<div class="panel" id="sim" hidden><h2>MuJoCo 独立校核</h2><p id="error"></p>
+<svg id="plot" viewBox="0 0 840 150" aria-label="角度响应曲线"></svg>
+<h2>双指夹持圆柱 · 三档摩擦</h2><div class="scroll">
+<table><thead><tr><th>摩擦系数</th><th>双指接触 s</th><th>抬升 ≥25 mm</th><th>静持最大滑移 mm</th><th>释放前掉落</th></tr></thead><tbody id="pinch"></tbody></table></div>
+<p class="small muted nobottom">三次仿真使用同一输入。未达到抬升高度时不判断抬升后掉落。结果不可替代实际头显或 Unity 数据。</p></div>
+<p class="warning">本工具只读取离线数据，不连接设备。假设上臂竖直、腕部固定且全部受力都在屈伸平面内。不能用于诊断、确定握力或控制设备。</p>
+</main>
+<script type="application/json" id="data">__LAB_DATA__</script>
+<script>
+const $=id=>document.getElementById(id), data=JSON.parse($('data').textContent);
+const demo=data.origin==='demo', fixed=(v,n=2)=>Number.isFinite(v)?v.toFixed(n):'—';
+const txt=(id,value)=>$(id).textContent=value, slider=$('position');
+const cell=(target,values)=>{
+ const row=$(target).insertRow();
+ values.forEach(v=>row.insertCell().textContent=v);
+};
+txt('origin',data.model+'　·　'+(demo?'合成参数扫描':'Unity 轨迹投影'));
+slider.max=demo?data.rows.length/3-1:data.rows.length-1;
+slider.value=demo?18:0;
+$('condition').hidden=$('sensitivity').hidden=!demo;
+if(demo){
+ const states={near:'各组近端较低',far:'各组远端较低',unstable_or_tied:'可能反转或相同，无法稳定排序',unbalanced:'有配置超过假定肌力上限，不作推荐'};
+ txt('uncertainty','远端减近端的变化范围为 '+data.delta_range_nm.map(v=>fixed(v,3)).join(' 至 ')+' N·m。'+states[data.lower_absolute_demand]+'。');
+}
+const reasons={segment_start:'分段首帧',segment_boundary:'分段切换',time_gap:'时间断点',moving:'关节移动',
+ invalid_pose:'无效姿态',stale:'过期输入',shoulder_out_of_plane:'肩位超限',dynamic:'动态段',unknown_load:'外力未知'};
+function update(){
+ const idx=Number(slider.value)+(demo?Number($('condition').value)*(Number(slider.max)+1):0);
+ const r=data.rows[idx], q=r.elbow_rad, L=data.arm.length_m, R=L+data.arm.hand_com_offset_m;
+ txt('picker',demo?'手持 '+fixed(data.payload_kg)+' kg　支撑 '+fixed(r.forces[1].fy_n,1)+' N':(r.side===1?'左':'右')+'侧　'+fixed(r.timestamp_s,3)+' s　'+(r.assisted?'有辅助':'无辅助标记'));
+ txt('frame',demo?'屈伸扫描 · 5° 步进':'记录 '+(idx+1)+' / '+data.rows.length);
+ txt('theta',fixed(q*180/Math.PI,1));txt('reach',fixed(r.wrist_xy_m[0]*1000,1));
+ txt('gravity',fixed(r.gravity_nm,3));txt('external',fixed(r.external_nm,3));txt('torque',fixed(r.required_nm,3));
+ const scale=109/R,point=d=>[152+scale*d*Math.sin(q),141+scale*d*Math.cos(q)];
+ const line=(a,b,c,w,extra='')=>'<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" '+extra+'/>';
+ const label=(p,t)=>'<text x="'+p[0]+'" y="'+p[1]+'">'+t+'</text>';
+ const wrist=point(L),hand=point(R),base=point(0);
+ let svg='<defs><marker id="end" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6" fill="#c0721d"/></marker></defs>';
+ svg+=line([152,20],[152,267],'#c9d7dd',1)+line([33,141],[390,141],'#c9d7dd',1)+label([392,145],'前');
+ svg+=line([152,45],base,'#244962',18)+line(base,wrist,'#0c8376',15)+line(wrist,hand,'#7bb9ad',14);
+ svg+=label([85,49],'固定肩位')+label([113,146],'肘')+label([wrist[0]+41,wrist[1]-12],'腕');
+ for(const pt of [base,wrist])svg+='<circle cx="'+pt[0]+'" cy="'+pt[1]+'" r="6" fill="#fff" stroke="#143d53" stroke-width="2"/>';
+ if(r.forces)for(const f of r.forces){
+  const p=point(f.along_m),n=Math.hypot(f.fx_n,f.fy_n);
+  if(n>0)svg+=line(p,[p[0]+24*f.fx_n/n,p[1]-24*f.fy_n/n],'#c0721d',2.2,'marker-end="url(#end)"');
+ }
+ $('skeleton').innerHTML=svg;
+ txt('caption',r.forces===null?'缺少外力信息，仅显示姿态。':'箭头为外力方向，长度固定。'+(r.forces.map(f=>fixed(f.along_m*1000,0)+' mm 处 ('+fixed(f.fx_n,1)+', '+fixed(f.fy_n,1)+') N').join('，')||'明确空载')+'。');
+ $('muscles').replaceChildren();
+ if(r.allocation?.balanced){
+  for(const m of r.allocation.paths)cell('muscles',[m.name,fixed(m.length_m*1000,1),fixed(m.moment_arm_m*1000,1),fixed(m.model_force_n,1),fixed(m.torque_nm,3)]);
+  txt('residual','力矩平衡残差 '+Math.abs(r.allocation.residual_nm).toExponential(2)+' N·m');
+ }else txt('residual',r.excluded.length?'已排除 · '+r.excluded.map(k=>reasons[k]).join('、'):'假设容量不足，隐藏分配结果。');
+}
+if(data.simulation){
+ const sim=data.simulation,p=sim.pd;
+ $('sim').hidden=false;
+ txt('error','v'+sim.version+'　18 组静力算例最大差值 '+sim.error.toExponential(2)+' N·m。PD 超调 '+fixed(p.overshoot_deg)+'°，稳定时间 '+fixed(p.settling_s,3)+' s。');
+ const coords=p.samples_t_q_error.map(([t,q])=>[48+t*375,128-q*65].join(',')).join(' ');
+ $('plot').innerHTML='<path d="M48 128H798 M48 20H798" stroke="#bfccd0" stroke-dasharray="5 4"/><polyline fill="none" stroke="#00756c" stroke-width="3" points="'+coords+'"/><text x="8" y="25">95°</text><text x="18" y="132">0°</text><text x="46" y="148">0 s</text><text x="773" y="148">2 s</text>';
+ for(const a of sim.pinch)cell('pinch',[a.friction,fixed(a.first_dual_contact_s,3),a.raised_25mm?'是':'否',fixed(a.peak_hold_slip_m*1000),!a.raised_25mm?'—':a.drop_before_release?'是':'否']);
+}
+slider.oninput=$('condition').onchange=update;update();
+</script>
+</html>
