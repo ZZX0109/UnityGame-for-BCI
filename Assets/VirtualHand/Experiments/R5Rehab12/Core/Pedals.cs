@@ -33,6 +33,7 @@ namespace Neuralife.Rehab
         public int Hits,Errors,Required=2,Expected,Attempts;
         public bool HasToe, Replay;
         int blocked,first=-1,downMask,replayStart;
+        public double TileCenter, TileHalfWidth=.09;
         double neutralPitch,neutralRoll,pitch,roll;
         public Pedals() {Target="left"; Condition="alternate"; Metrics["toeDeg"]=null; }
         public void Angle(int side,double pitchDeg,double rollDeg,bool measured,double? toe=null)
@@ -70,6 +71,7 @@ namespace Neuralife.Rehab
                 Attempts++;
                 Metrics["stanceMs"]=Front[i].Duration;
                 Metrics["slipMm"]=Front[i].Slip*1000;
+                if(Math.Abs(Front[i].StartX-TileCenter)>TileHalfWidth) { Errors++; Reject("off_tile"); continue; }
                 if((blocked&(1<<i))!=0 || i!=Expected || edges[i]=="brush" || Front[i].Slip>.025)
                 {Errors++;Reject(blocked!=0?"simultaneous":edges[i]=="brush"?"brush":"wrong_or_slip");continue;}
                 Hits++;Event=Replay?"replay_contact":"pedal_hit";

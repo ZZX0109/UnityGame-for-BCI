@@ -13,7 +13,7 @@ class Read
         foreach(var tick in rows.GroupBy(p=>(p.tMs+24)/25))
         {
             lab.Frame=tick.Key; lab.Time=lab.Frame*25;
-            lab.Tick(lab.Time,tick.Select(p=>new Intent(p.session,p.seq,p.tMs,p.command,p.decision)).ToArray());
+            lab.Tick(lab.Time,tick.Select(p=>new Intent(p.session,p.seq,p.tMs,p.command,p.decision,p.prediction)).ToArray());
             Console.WriteLine(lab.Json("offline",1));
             if(lab.Locked || lab.Done) break;
         }

@@ -7,11 +7,11 @@ namespace Neuralife.Rehab
     // A decision after the source gate, never an EEG decoder or a raw packet receiver.
     public readonly struct Intent
     {
-        public readonly string Session, Command;
+        public readonly string Session, Command, Prediction;
         public readonly int Seq, Ms;
         public readonly bool Decision;
-        public Intent(string session,int seq,int ms,string command,bool decision=true)
-        {Session=session; Seq=seq; Ms=ms; Command=command; Decision=decision;}
+        public Intent(string session,int seq,int ms,string command,bool decision=true,string prediction=null)
+        {Session=session; Seq=seq; Ms=ms; Command=command; Decision=decision; Prediction=prediction??command;}
         public bool Accepted => Decision && (Command=="CLOSE" || Command=="OPEN");
     }
 
@@ -57,10 +57,10 @@ namespace Neuralife.Rehab
             var phase=p.Ms-warmup;
             State=phase<Boundaries[0]?"prepare":phase<Boundaries[1]?"cue":phase<Boundaries[2]?"imagery":
                 phase<Boundaries[3]?"feedback":"rest";
-            Metrics["cueShownFrame"]=State=="cue"?Frame:(double?)null;
+            if(State=="cue" && !Metrics.ContainsKey("cueShownFrame")) Metrics["cueShownFrame"]=Frame;
             Metrics["decisionMs"]=p.Decision?p.Ms:(double?)null;
             Metrics["appliedMs"]=appliedMs;
-            Prediction=p.Decision?p.Command:null;
+            Prediction=p.Decision?p.Prediction:null;
             if(p.Decision) Decisions++;
             Metrics["adopted"]=0;
             Event="no_action";

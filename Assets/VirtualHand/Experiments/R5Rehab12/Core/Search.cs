@@ -24,10 +24,10 @@ namespace Neuralife.Rehab
         public double Head,Eye;
         public bool Drift;
         public Item Current=>Index>=0 && Index<Items.Length?Items[Index]:null;
-        public Search(int seed=0)
+        public Search(int seed=0, bool maskOuterPair=false)
         {
             int sign=(seed&1)==0?1:-1;
-            Items=new[]{-20,20,32,-32}.Select((a,i)=>new Item{Id="T"+i,Body=a*sign}).ToArray();
+            Items=new[]{-20,20,32,-32}.Select((a,i)=>new Item{Id="T"+i,Body=a*sign,Occluded=maskOuterPair && Math.Abs(a)==32}).ToArray();
             Condition="desk/no_cue/reach";
         }
         public void Sample(double head,double eye,bool valid,int ms)

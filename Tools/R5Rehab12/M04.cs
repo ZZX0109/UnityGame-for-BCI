@@ -9,6 +9,8 @@ static partial class Check
             Is(n.Metrics["leftOpportunities"]==2 && n.Metrics["rightOpportunities"]==2,"balance");
             Is(n.Metrics["leftMinusRight"]==(dir=="left"?-1:dir=="right"?1:0),dir);
         }
+        var mask=Run(new Search(0,true),"show left skip right skip right skip left skip");
+        Is(mask.Metrics["leftOpportunities"]==1 && mask.Metrics["rightOpportunities"]==1,"matched occlusions");
         var b=Run(new Search(),"flip cue show head");
         Is(b.Current.Body==20 && b.Current.Screen==-45 && b.Current.Fix<0 && b.Hints==1,"frame boundary");
         foreach(var path in new[]{"show head","show cover left","show drift left","show"})

@@ -108,6 +108,23 @@ namespace Neuralife.Rehab
             }
             Event="configured";
         }
+        static void Symbol(Canvas c,int id,double x,double y,string tint)
+        {
+            switch(id)
+            {
+                case 0: c.Box(x-7,y-7,5,15,tint);c.Box(x+2,y-7,5,15,tint);break;
+                case 1: c.Line(x+8,y+5,x+8,y-5,tint);c.Line(x+8,y-5,x-7,y-5,tint);
+                    c.Line(x-7,y-5,x-2,y+1,tint);c.Line(x-7,y-5,x-2,y-10,tint);break;
+                case 2: c.Line(x-8,y,x-2,y+6,tint);c.Line(x-2,y+6,x+8,y-7,tint);break;
+                case 3: c.Line(x-7,y-7,x+7,y+7,tint);c.Line(x+7,y-7,x-7,y+7,tint);break;
+                case 4: c.Dot(x,y+3,6,tint);c.Line(x,y-6,x,y+2,tint);break;
+                case 5: c.Line(x+8,y,x-7,y,tint);c.Line(x-7,y,x,y-6,tint);c.Line(x-7,y,x,y+6,tint);break;
+                case 6: c.Line(x,y-7,x,y+1,tint);c.Dot(x,y+8,2,tint);break;
+                case 7: c.Dot(x-6,y-5,2,tint);c.Dot(x+6,y-5,2,tint);
+                    c.Line(x-6,y+2,x,y+6,tint);c.Line(x,y+6,x+6,y+2,tint);break;
+                default: c.Line(x-8,y,x+8,y,tint);c.Line(x,y-8,x,y+8,tint);break;
+            }
+        }
         public override void Draw(Canvas c)
         {
             int w=768/Size,h=324/Size;
@@ -117,7 +134,7 @@ namespace Neuralife.Rehab
                 var color=i==Selected || i==Gate.Candidate?Mint:i==Scan || i==Gate.Cell?Blue:Ink;
                 c.Box(x,y,w-6,h-6,color);
                 c.Label(x+14,y+h/2-Font/2-4,Phrases[i],color==Ink?White:Ink,Font);
-                if(Icons) c.Dot(x+w-26,y+17,7,i%2==0?Gold:Red);
+                if(Icons) Symbol(c,i,x+w-26,y+17,color==Ink?Gold:Ink);
                 if(i==Gate.Cell) c.Box(x,y+h-12,(w-6)*Gate.Progress,6,Gold);
             }
             if(Selected>=0) c.Label(22,346,Phrases[Selected],Mint,52);

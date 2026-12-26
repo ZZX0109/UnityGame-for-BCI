@@ -20,6 +20,9 @@ static partial class Check
         {
             var a=Run(new Imagery(),"rest");a.Tick(p.Ms,p);Is(a.Locked && a.Actions==0,"bad stream");
         }
+        var refused=Run(new Imagery(),"rest rest rest");
+        refused.Tick(300,new Intent("fixture",3,300,"REJECT",true,"CLOSE"));
+        Is(refused.Prediction=="CLOSE" && refused.Actions==0,"preserve rejected prediction");
         var stale=Run(new Imagery(),"rest");stale.Tick(401,new Intent("fixture",1,100,"CLOSE"));Is(stale.Locked,"stale");
         var b=Run(new Imagery(),"rest rest rest reject beat rest rest rest rest rest rest");
         Is(b.Rejects==1 && b.Actions==0 && b.Metrics["restStartsPerMin"]==0,"reject and rest");
