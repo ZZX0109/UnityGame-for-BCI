@@ -224,6 +224,10 @@ namespace Neuralife.R4Interaction
         {
             // Legacy callers submit one frame per call. The desktop host supplies
             // the actual completed step, including any missed observations.
+            // Rejected samples must not replay one-step edges from the last frame.
+            UnownedLift=false;
+            lostOwner=0;
+            LossReason=null;
             int tick=s.FixedStep??(lastStep+1);
             if(tick<=lastStep) return;
             bool gap=lastStep!=0 && tick!=lastStep+1;
@@ -249,8 +253,6 @@ namespace Neuralife.R4Interaction
                 StableFrom=null;
                 Stable=0;
             }
-            lostOwner=0;
-            LossReason=null;
             PreviousSide=LastSide;
             if(next!=0) LastSide=next==3?s.ToolSide:next;
             if (s.Touch && !touched) emit("touch");

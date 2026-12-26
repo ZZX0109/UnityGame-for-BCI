@@ -26,6 +26,11 @@ partial class Check
                 Observe(2,moved);
                 Expect(state.Carried,"carry before interruption");
             }
+            var rise=new Observation{Raised=true,Fresh=true};
+            Observe(1,rise);
+            Expect(state.UnownedLift,"initial loose lift");
+            Observe(1,rise);
+            Expect(!state.UnownedLift,"duplicate loose lift flag");
             Start();
             Observe(3,rest);
             Observe(3,rest);
@@ -47,6 +52,12 @@ partial class Check
             Observe(5,rest); Observe(6,rest); Observe(7,rest);
             Expect(!state.Scored,"release relied on an interrupted carry");
 
+            Start();
+            Observe(3,new Observation{Fresh=true});
+            Expect(state.DroppedBy(giver,false),"drop observation");
+            Observe(2,hold);
+            Expect(!state.DroppedBy(giver,false) && state.Drops==1 && state.Owner==0,
+                "old sample must not replay the drop");
             foreach(string reason in new[]{"giver_missing","gap","verified"})
             {
                 Start();

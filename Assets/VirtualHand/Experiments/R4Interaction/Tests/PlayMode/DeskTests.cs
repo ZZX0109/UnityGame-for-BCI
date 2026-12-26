@@ -204,6 +204,14 @@ namespace Neuralife.R4Interaction.Tests
         [UnityTest,Timeout(150000)]
         public IEnumerator RightCup() => Cup(SeatedHandSide.Right,102);
 
+        [System.Serializable]
+        public struct PlacingRow
+        {
+            public string @event;
+            public int settle_v, object_id, step, release_step, stable_from_step, stable_steps;
+            public bool placement_current;
+        }
+
         // Follow the same public IK and intent path as the panel. No pose writes.
         IEnumerator Cup(SeatedHandSide side,int id)
         {
@@ -235,9 +243,27 @@ namespace Neuralife.R4Interaction.Tests
             Assert.True(host.TrySetManualGripPose(side,id,null));
             host.contactDriver.ManualIntent[(int)side-1]=false;
             yield return new WaitForSeconds(2);
-            Assert.True(cup.State.Scored);
+            Assert.True(cup.State.Scored && cup.State.Settled);
             Assert.IsFalse(other.State.Scored);
             Assert.AreEqual(0,host.executor.ActiveBindingCount);
+            Assert.AreEqual(cup.Spec.SettleSteps,cup.State.Stable);
+            Assert.True(cup.State.ReleaseStep.HasValue && cup.State.StableFrom.HasValue);
+            int released=cup.State.ReleaseStep.Value, first=cup.State.StableFrom.Value;
+            Assert.GreaterOrEqual(first,released);
+
+            string trial=lab.ActiveTrialId;
+            lab.StopTrial();
+            Assert.Zero(lab.PendingExports);
+            var file=System.IO.Path.Combine(Application.persistentDataPath,"NL-OTH",trial,"events.jsonl");
+            var rows=System.IO.File.ReadAllLines(file).Select(JsonUtility.FromJson<PlacingRow>).ToArray();
+            Assert.AreEqual(1,rows[0].settle_v);
+            var placed=rows.Single(r=>r.@event=="placed");
+            Assert.AreEqual(id,placed.object_id);
+            Assert.AreEqual(20,placed.stable_steps);
+            Assert.AreEqual(first+placed.stable_steps-1,placed.step);
+            Assert.AreEqual(released,placed.release_step);
+            Assert.AreEqual(first,placed.stable_from_step);
+            Assert.AreEqual(id,rows.Single(r=>r.placement_current).object_id);
         }
 
         IEnumerator Shift(SeatedHandSide side,Vector3 total)
