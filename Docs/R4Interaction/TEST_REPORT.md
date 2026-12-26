@@ -1,6 +1,6 @@
 # NL-OTH 验证记录
 
-北京时间 2026-12-27。复测对应代码 `a7cd223823831c06748ed3f371d605b9fe356a08`。基线 `6ffc1f05d26bfdbc266b8cc251ba869b9bc15cf5`。下表区分规则验证和 Unity 实测。
+北京时间 2026-12-27。复测对应代码 `f620eba68182c9488e592bf65eaa7b478f90afb9`。基线 `6ffc1f05d26bfdbc266b8cc251ba869b9bc15cf5`。下表区分规则验证和 Unity 实测。
 
 ## 已执行
 
@@ -8,14 +8,47 @@
 | --- | --- | --- |
 | 单命令自检 | `python Tools/R4Interaction/check.py` | 退出 0。以下结构、C#、事件和切片比较均由此调用 |
 | 宿主与资产 | `python Tools/R4Interaction/baseline.py` | 6 项通过。检查单步顺序、物权与约束、场景引用、模块隔离、meta 和基线文件 |
-| 纯 C# 规则 | `check.py` 调用 `dotnet run --project Tools/R4Interaction/Check.csproj`，传入临时目录和 HEAD | 1724 个断言通过。直接编译运行时的 *Rules.cs 与原 FeedbackCommand.cs |
-| 事件审计 | 合成试次与损坏流 | 4 组条件前后对照、4 组交接、20 组夹具过渡、11 种结束原因、2 份快照和反馈策略检查通过。保留 1 个预期失败变体，拒绝 141 个损坏变体。未将文档示例计为试次 |
+| 纯 C# 规则 | `check.py` 调用 `dotnet run --project Tools/R4Interaction/Check.csproj`，传入临时目录和 HEAD | 2405 个断言通过。直接编译运行时的 *Rules.cs 与原 FeedbackCommand.cs |
+| 事件审计 | 合成试次与损坏流 | 4 组条件前后对照、4 组交接、24 组夹具过渡、11 种结束原因、2 份快照和反馈策略检查通过。保留 1 个预期失败变体，拒绝 185 个损坏变体。未将文档示例计为试次 |
 | 原切片条件 | `python Tools/R4Interaction/kitchen.py` | 4 组标量输入下，新旧版本均符合预期 |
-| 仓库 Python | `python -m pytest -q` | 退出 0。275 项通过，0 失败，0 跳过。181 个子测试另列。一次 anyio 插件的 pytest 弃用警告。复跑耗时 30.16 秒 |
+| 仓库 Python | `python -m pytest -q` | 退出 0。275 项通过，0 失败，0 跳过。181 个子测试另列。一次 anyio 插件的 pytest 弃用警告。复跑耗时 23.79 秒 |
 | 临时兼容编译 | `dotnet build /workspace/scratch/r4only/R4.csproj --no-restore --no-incremental` | 退出 0，0 错误。宿主保留 3 个既有警告，涉及 GraspLabGeometry、HandInputRouter、HandTrackingFrameContract |
 | 变更检查 | `git diff --check` | 通过。原场景和 GUID、BilateralTaskSuite、KitchenCut、SkinVolumeGuard、AssessmentTransfer、ManualGraspDesk 与基线一致 |
 
 环境为 Linux，Python 3.12、.NET SDK 8.0.428，C# 9。首次规则编译遇到 CS0188，已更正只读结构体初始化顺序。临时兼容编译使用 UnityEngine 2021.3.33 参考 DLL、NUnit，与宿主分程序集编译，跳过无关依赖。缺少的 UnityEditor、TestTools、部分输入、眼动、UI、TransformPoints 及 simulationMode 等由工程外的临时替身或宿主临时副本适配。没有将替身提交到项目。此检查只提供语法与部分接口证据，不能验证 Unity 2022 包解析、序列化、程序集导入、执行顺序或物理效果。
+
+## 05:00 小时复查
+
+起始提交 `0a3d7ee` 的离线检查通过 1724 条断言。以下是本次新增的证据，均来自独立规则或临时合成日志。Unity 面板点击与物理关节时序尚未实测。
+
+| 项目 | 复现与结果 |
+| --- | --- |
+| 操作手与持柄手 | 原代码只检查有人持柄。新测试验证左右手只有持柄侧可以改变夹口，另一侧选择不松夹。换手、同手更换关节、失追、重复步、倒退步、漏步、取消和试次重开都会使旧拖动失效 |
+| 同时松手与松夹 | 新反例在修改前失败。现有持柄约束尚未消失时，主动张手优先取消夹持。餐夹和镊子分别左右手各 6 种过渡共 24 组，均未出现错误装盘。正常松夹仍保留手柄 |
+| 交接与重抓 | 按完整物理步汇总后清除交出方旧请求。另测遍历顺序、另一有效绑定、候选重计、重复步及夹头释放。PlayMode 新增单侧漏采恢复用例，尚未运行 |
+| 反馈顺序 | 先将左手样本推进至第 21 步，再向另一手注入第 5、6 步，原版抛出 step went backwards。现在忽略迟到样本，同一当前步仍允许双手更新。倒退的整帧停用观察器 |
+| 缺失测量 | 无当步夹头数据不允许用旧编号夹持。无有效深度时原始记录的峰值和持续步数均为空。实测零深度保留零步，旧版空峰值、零步可读。负值和非有限深度不累加 |
+| 报告负例 | 112 个夹具跨流异常、14 个交接异常、12 个反馈异常、15 个归档异常、7 个流边界异常、25 个其他事件异常，共 185 个均被拒绝 |
+
+### 模拟反馈的诊断缓存
+
+`TraceProbe.cs` 使用同一组合成接触输入，12 件、双手各 6 区、固定步长 20 ms，先预热 256 步，再运行 32768 步。使用 Fake 接收器。保留同一条 Trace，比较观察器尚在使用与离开作用域后的 `GC.GetTotalMemory(true)` 差值。此估算包括观察器的接触状态、去重、接收器和命令对象。完整证据流另计。使用 .NET 8 Release，各运行三次。
+
+| 指标 | 原反馈逻辑 230734d | 新反馈逻辑 cd47242 |
+| --- | ---: | ---: |
+| 各接收器保留命令 | 4096 | 256 |
+| 观察器托管内存差值 | 1,052,304 B | 83,216 B |
+| 已记录请求及模拟回执 | 各 4096 | 各 4096 |
+
+三次读数分别一致，观察器差值下降约 92.09%。仅限本次输入，不能据此推算整场 Unity 内存降幅。此次优化前后主事件 4110 行、反馈 16384 行，统一随机 trial_id 后逐字节相同。随后在 `f620eba` 复测，观察器仍为 83,216 B，反馈内容未变，主事件仅 12 行缺测汇总的 penetration_steps 从 0 改为 null，报告字段一致。默认自检另以 4096 步验证两个调度批次，确认保留最新 256 条诊断对象、全部 512 个请求与回执和跨批次冷却。
+
+```bash
+out="$(mktemp -d)"
+dotnet run --project Tools/R4Interaction/Check.csproj -c Release -- --feedback-probe "$out"
+python Tools/R4Interaction/report.py "$out"/*
+```
+
+命令省略输出目录时只打印测量值。临时试次以 offline-probe 标记合成来源，不能当作实操样本。较早的视觉对照见下节。
 
 ## 04:00 小时复查
 
@@ -108,8 +141,8 @@ python Tools/R4Interaction/report.py --profile "$out"/*
 
 | 范围 | 本地验收重点 |
 | --- | --- |
-| 新 EditMode | 源码预期 18 个用例（含参数化），核对实际发现数、杯柄刚体、夹头行程、故障优先级、失追停止、低位交接、夹头换手隔离和缺测回执 |
-| 新 PlayMode | 源码预期 6 个用例，含左右杯、夹头实碰、断连、全部布局复开、时间停止归档和重开清空输入。另需手动连续夹两件越沿装盘、镊子和失焦 |
+| 新 EditMode | 源码预期 21 个用例（含参数化），核对实际发现数、杯柄刚体、夹头行程、故障优先级、失追停止、低位交接、夹头换手隔离、持柄侧操作、迟到样本和缺测回执 |
+| 新 PlayMode | 源码预期 7 个用例，含单侧漏采恢复、左右杯、夹头实碰、断连、全部布局复开、时间停止归档和重开清空输入。另需手动连续夹两件越沿装盘、镊子和失焦 |
 | 倒奶 | 重新播放 AdlPresetChecks.B1_Pour，核对有效倒入和溢出 |
 | 切土豆 | C_Cut、BilateralTaskSuiteTests，核查刀背、手部保护和实际切片 |
 | 拧瓶盖 | A1_Lid 与原评分记录 |

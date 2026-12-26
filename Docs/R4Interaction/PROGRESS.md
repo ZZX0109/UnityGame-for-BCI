@@ -123,3 +123,9 @@ dotnet run --project Tools/R4Interaction/Check.csproj -c Release -- --feedback-p
 
 面板增加中文夹具状态、拒绝原因和手侧输入说明，区分无本步数据、接触冲突和未匹配。夹持、工具抬升、正常松夹均须有当前碰撞批次。日志保留 tip_batch 标记，缺少有效深度时峰值和最长穿入步数同为 null，实际测量到零仍为 0。报告兼容旧记录中缺测的零步占位。非有限深度不计为穿入。
 python Tools/R4Interaction/check.py 通过 2405 条断言和 185 个异常变体，其中新增 24 组将夹取批次改成过期的记录。兼容编译 0 错误，UI 仍待 Unity 桌面验证。真机按用户要求暂缓。下一步按当前 SHA 运行全库 pytest、完整兼容编译和长试次，更新文档。
+
+## 2026-12-27 05:13:16 · record hand control, feedback retention and offline validation evidence · 检查点 f620eba
+
+北京时间 05:00:11 恢复，本轮约 13 分钟，未满一小时。分支 r4/interaction-tool-haptics，最后代码提交 f620eba68182c9488e592bf65eaa7b478f90afb9。已复核 HEAD、工作树、git diff --stat、git diff --check 与远端。O 处理交接和失追的旧输入、穿入缺测。T 处理左右持柄授权、滑条失效和同时松手松夹，24 组过渡符合预期。H 限制模拟命令缓存、过滤跨手迟到样本。最终长试次复测 4096 组请求与回执完整，观察器内存差 83216 B，主事件相比初版只将 12 个未知持续步数改为 null。所有改动仅在 R4Interaction 内。
+python Tools/R4Interaction/check.py 和单独的 baseline.py 退出 0，6 项结构、2405 条独立断言、185 个损坏反例、4 类切片对照均符合预期。python -m pytest -q 退出 0，275 通过、0 失败、0 跳过，另有 181 个子测试通过，1 条 anyio 弃用警告。dotnet build /workspace/scratch/r4only/R4.csproj --no-restore --no-incremental 退出 0，3 条既有宿主警告。云端没有 Unity Editor，源码预期 21 个 EditMode、7 个 PlayMode，均未运行。实际手动操作、碰撞装盘、旧任务回归和帧性能待桌面验证。全部真机项目用户暂缓。
+恢复按 HANDOFF.md 先核对远端、工作树和空档，复跑 check.py。下一次优先核查多目标争抢、持柄稳定期间夹口滑条抖动和装盘越沿的物理证据。
