@@ -1,0 +1,28 @@
+{
+  "schema": "grip-review/1",
+  "reference": "4b69a062b0a34c90993c6962a20e9cfa52281031",
+  "scenes": {
+    "training": {
+      "schema": "tracked-training/1",
+      "recoveryMs": 65,
+      "staleMs": 45,
+      "driftMm": 25,
+      "penetrationToleranceMm": 0
+    },
+    "cup": {
+      "schema": "cup-motion/1",
+      "enterMm": 0.8,
+      "exitMm": 2.5,
+      "confirmationSamples": 2,
+      "liftMm": 10,
+      "travelMm": 50
+    }
+  },
+  "guards": {
+    "negativeFalseAcquisitions": 0,
+    "releaseTimeouts": 0,
+    "allowableLatencyIncreaseMs": 50,
+    "minTrackedFraction": 0.95,
+    "targetRelativeReduction": 0.30
+  }
+}

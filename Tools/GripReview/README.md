@@ -26,3 +26,25 @@ python3 -B grip_review.py synthetic.ndjson --out review-baseline
 ### 追查解除
 
 先核对缺步、epoch 变化、stale 和 trackedLeft/Right。再看指对、实体穿越、支撑与 anchorDriftMm。opened、tracking_lost、crossed_solid、opposition_lost、support_timeout、host_unconfirmed、spring_drift 均为程序记录。首次解除只表示在当前片段内第一次观察到该事件。要区分主动松手、意外与未知，需独立标注。
+
+## 场景、版本与输入质量
+
+```sh
+python3 -B w02.py manifest
+python3 -B w02.py training synthetic.ndjson --output review-baseline/audit.json
+# 本地单杯日志需单独读取
+python3 -B w02.py cup cup-log.ndjson
+```
+
+一次一个场次。审计文件新增时用 `--output`，省略时写标准输出。manifest 扫描当前 Git HEAD、ProjectSettings、Unity 包及 W02 日志标识。未关联部署包时 installedBuild 和 picoFirmware 保持 null。配置见 w02.json，可用 `--config` 传入有版本记录的副本。scenes 为指定源码的参考判据，guards 为评审前先冻结的候选目标。程序仅显示目标，不会给出合格结论或改动游戏参数。独立录像标注可复用 [R2 验证脚本](../R2/validate_labels.py)，需另外安装 NumPy，先核对字段及试次。
+
+| 输出 | 解释与边界 |
+| --- | --- |
+| cup / motion | 复算 [单杯分类](../../Assets/VirtualHand/Experiments/BareHandFreedom/BareHandContactCheck.cs#L306-L318)。owner 为空直接 free。持有且杯底至少抬高 10 mm 记 lifted，水平至少 50 mm 再记 transported。以米为输入。ownerPinchMask 只核对当步是否存在拇食指两个掩码位。几何单测只复验进入候选，完整接触状态机与防重抓要跑 Unity 测试。 |
+| training / objects | 按物体检查新增持有、交接、恢复及解除。PairBits 是 01、02、03、04、12、13、14、23、24、34 的十位指对掩码。support 为主手五指掩码。只有支持位包含整对且有确认位才标 confirmed_pair。跨 epoch、缺步及首步不推断新增持有。切勿把同一物理步不同物体的时长相加。 |
+| hands | 各手按记录内的 physicsDt 计算有效时长占比及最长观测中断。任何步缺少有效时长则相应统计为 null，缺步不插值。失追、过期、时钟倒退、未来时刻、代次变化步无效。相邻步复用序号单列，复用一次不代表失追。callbackAgeP95Ms 用 observedAt 减 dynamicAt，只反映回调至观察的延时。 |
+| handPropProxy | 对每只手使用有效物理步的 leftGapMm / rightGapMm。9999、过期、失追、明确 fresh=false 排除。负间隙是点或代理与物体接触，可能是正常加载。不能直接解释成网格穿入。 |
+| handHandTipProxy | bare-check/2 有效 FixedUpdate 行的 crossGap 从米转毫米，-1 未测排除。同一步保留最小间隙。无时间步长时不报告持续时间。覆盖范围限于指尖。 |
+| objectTableProbe | W02 默认不提供物体到桌面真实距离。支持单独测量后追加匿名 grip-table-probe/1 行，含 attempt、mode、id、step、epoch、valid、gapMm、可选 physicsDt。没有该来源时输出 null。 |
+
+穿入的工作定义为有符号间隙小于负的 penetrationToleranceMm。报告可测数、超限数、比例、首次超限步、超限深度最近秩 P95 和最长连续超限毫秒数。标定前请将零容差仅作探索用途。
