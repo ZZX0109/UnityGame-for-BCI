@@ -6,6 +6,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="Motor/**/*.cs" />
     <Compile Include="../../Assets/VirtualHand/Experiments/R5Rehab12/Core/**/*.cs" />
   </ItemGroup>
 </Project>
