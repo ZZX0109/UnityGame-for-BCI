@@ -29,6 +29,13 @@ class Checks
             steps++;
         }
         var s = new GooseSession();
+        s.Reset(GooseInput.Mouse, .025f);
+        long ticket = 0;
+        foreach (var id in new [] { 0, 1, 3, 6, 9, 12 }) s.Tap(s.Epoch, ++ticket, id);
+        Require(s.Hint() == 2, "choose pair before last singleton");
+        s.Reset(GooseInput.Mouse, .025f);
+        foreach (var id in new [] { 0, 3, 6, 9, 12, 15 }) s.Tap(s.Epoch, ++ticket, id);
+        Require(s.Hint() == -1 && s.Undo() == 15 && s.Hint() >= 0, "recover six singles");
         for (int seed = 0; seed < 128; seed++)
         {
             int[] ids = GooseSession.Layout(seed);

@@ -23,6 +23,15 @@ export class Round {
   return {index,removed}
  }
  undo(){return this.slots.pop()}
- hint(){let i=this.slots.at(-1);if(i==null)i=this.deck.findIndex((_,j)=>this.free(j))
+ hint(){
+   if(this.full||this.win)return []
+   const seen=new Set()
+   let i=this.slots.at(-1)
+   for(const id of this.slots){
+     if(seen.has(this.deck[id])){i=id;break}
+     seen.add(this.deck[id])
+   }
+   if(seen.size===6)return []
+   if(i==null)i=this.deck.findIndex((_,j)=>this.free(j))
    return this.deck.map((t,j)=>t===this.deck[i]&&this.free(j)?j:-1).filter(j=>j>=0)}
 }

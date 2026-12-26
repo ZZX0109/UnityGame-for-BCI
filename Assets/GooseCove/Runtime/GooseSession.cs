@@ -42,6 +42,15 @@ namespace GooseCove.Sorting
         {
             if (Held >= 0 || Board.Full || Board.Won) return -1;
             int target = GooseRound.TypeOf(Board.Slot(Board.SlotCount - 1));
+            int seen = 0;
+            for (int i = 0; i < Board.SlotCount; i++)
+            {
+                int type = GooseRound.TypeOf(Board.Slot(i));
+                if ((seen & (1 << type)) != 0) { target = type; break; }
+                seen |= 1 << type;
+            }
+            // With six distinct singles, any next choice would fill the tray.
+            if (seen == (1 << GooseRound.TypeCount) - 1) return -1;
             for (int id = 0; id < GooseRound.Size; id++)
                 if (Board.CanTake(id) && (target < 0 || GooseRound.TypeOf(id) == target))
                 {
@@ -145,7 +154,7 @@ namespace GooseCove.Sorting
             Lifted = Entered = false;
         }
 
-        // All objects are simultaneously accessible. Hint always completes a pending triple.
+        // All objects are simultaneously accessible, with three of each kind.
         public static int[] Layout(int seed)
         {
             var rng = new Random(seed);
