@@ -11,3 +11,7 @@
 ## 2026-12-27 01:03:29 · baseline · 检查点 6ffc1f0
 
 python Tools/R4Interaction/baseline.py 通过 3 项结构检查，0 失败。O/T/H 均处于宿主核查阶段。接下来验证候选顺序与稳定结算。
+
+## 2026-12-27 01:12:34 · objects · 检查点 b805b15
+
+O 已增加场景副本菜单、同一步接触筛选、单刚体物体、三种布局、手动面板和按需导出。dotnet run --project Tools/R4Interaction/Check.csproj 通过 210 个断言，python Tools/R4Interaction/baseline.py 通过 3 项。首次 C# 9 编译 CS0188 已修复。临时 .NET 兼容编译在补齐缺失的外部 API 替身后 0 错误，3 项旧代码警告。无 Unity 物理运行。T 下一步接夹头实碰，H 待实现。

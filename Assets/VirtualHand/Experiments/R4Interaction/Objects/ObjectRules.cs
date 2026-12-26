@@ -1,0 +1,156 @@
+using System;
+using System.Collections.Generic;
+
+namespace Neuralife.R4Interaction
+{
+    public enum Form { Cup, Block, Fruit, Eraser, Handle }
+
+    public readonly struct Item
+    {
+        public readonly int Id, Hint, SettleSteps;
+        public readonly string Name;
+        public readonly Form Shape;
+        public readonly float X, Z, Width, Height, Depth, Mass, Friction;
+        public bool Wrap => Shape == Form.Cup;
+        public bool ToolTarget => Shape == Form.Fruit || Shape == Form.Eraser;
+        public Item(int id, Form shape, float x, float z)
+        {
+            Id=id; Shape=shape; X=x; Z=z;
+            // SI units. The grip volume is the primary shape. Accessories share its rigidbody.
+            switch (shape)
+            {
+                case Form.Cup:
+                    Name="陶杯"; Width=Depth=.080f; Height=.1375f; Mass=.075f; Hint=407; break;
+                case Form.Fruit:
+                    Name="青果"; Width=Height=Depth=.030f; Mass=.014f; Hint=404; break;
+                case Form.Handle:
+                    Name="夹柄"; Width=.114f; Height=.042f; Depth=.039f; Mass=.060f; Hint=406; break;
+                case Form.Eraser:
+                    Name="橡皮"; Width=.036f; Height=.016f; Depth=.014f; Mass=.006f; Hint=-36; break;
+                default:
+                    Name="积木"; Width=Height=Depth=.036f; Mass=.025f; Hint=-36; break;
+            }
+            Friction=shape==Form.Fruit || shape==Form.Eraser ? .8f : .64f;
+            SettleSteps=shape==Form.Cup ? 20 : 16;
+        }
+
+        public static Item[] Layout(int count, int seed)
+        {
+            if (count!=2 && count!=6 && count!=12) throw new ArgumentOutOfRangeException(nameof(count));
+            var items=new Item[count];
+            var r=new Random(seed);
+            for (int i=0;i<count;i++)
+            {
+                float jitter=(r.Next(11)-5)*.001f;
+                if (i<2) items[i]=new Item(101+i,Form.Cup,i==0?-.105f:.105f,.14f+jitter);
+                else items[i]=new Item(101+i,(Form)(1+(i-2)%3),((i-2)%5-2)*.101f+jitter,
+                    .264f+(i-2)/5*.11f);
+            }
+            return items;
+        }
+    }
+
+    public sealed class Registry
+    {
+        readonly HashSet<int> ids=new HashSet<int>();
+        readonly HashSet<object> bodies=new HashSet<object>(), parts=new HashSet<object>();
+        public void Add(int id, object body, params object[] colliders)
+        {
+            var set=new HashSet<object>(colliders);
+            if (id<=0 || body==null || ids.Contains(id) || bodies.Contains(body) ||
+                set.Count==0 || set.Count!=colliders.Length || set.Contains(null) || parts.Overlaps(set))
+                throw new ArgumentException("Invalid or duplicate instance, rigidbody or collider");
+            ids.Add(id); bodies.Add(body); parts.UnionWith(set);
+        }
+    }
+
+    public struct Evidence
+    {
+        public int Id, Mask;
+        public float Gap, RelativeStep;
+        public bool Fresh, Blocked;
+        // Mask is the host's qualified thumb/opposing digit support, never a pose request.
+        public bool Qualified => Fresh && !Blocked && (Mask&1)!=0 && (Mask&30)!=0 &&
+            Gap>=-.002f && Gap<=.005f && RelativeStep>=0 && RelativeStep<=.004f;
+    }
+
+    // One instance per hand. A stale or missing observation cannot advance dwell.
+    public sealed class Arbiter
+    {
+        readonly Dictionary<int,(int step,int count)> history=new Dictionary<int,(int,int)>();
+        public string Reason { get; private set; }
+        public int Choose(int step, IReadOnlyList<Evidence> all, int held)
+        {
+            int best=0, top=int.MinValue;
+            bool tie=false;
+            Reason="no_support";
+            foreach(var e in all)
+            {
+                history.TryGetValue(e.Id,out var prior);
+                int dwell=e.Qualified ? (prior.step==step-1?prior.count:0)+1 : 0;
+                history[e.Id]=(step,dwell);
+                if (held!=0 && e.Id!=held) continue;
+                if (!e.Qualified) continue;
+                if (held!=0) { best=held; continue; }
+                if (dwell<3) { Reason="dwell"; continue; }
+                int fingers=0;
+                for(int m=e.Mask&31;m!=0;m&=m-1) fingers++;
+                int score=100*fingers+Math.Min(10,dwell) -
+                    (int)Math.Round(2000*(Math.Abs(e.Gap)+e.RelativeStep));
+                if (score==top) tie=true;
+                if (score>top) { best=e.Id; top=score; tie=false; }
+            }
+            if (tie) { Reason="ambiguous"; return 0; }
+            if (best!=0) Reason="supported";
+            else if (held!=0) Reason="lost_support";
+            return best;
+        }
+    }
+
+    public struct Observation
+    {
+        public int Owner; // 0 free, 1 left, 2 right, 3 tool. Derived from verified binding only.
+        public bool Bound, Fresh, Touch, Moving, Raised, Transported, Inside, Supported, Still, IntendedRelease;
+        public float? Depth;
+    }
+
+    public sealed class Transfer
+    {
+        public int Owner, Stable, Drops, PenetratingSteps, LongestPenetration;
+        public bool Lifted, Carried, Scored, Dropped;
+        public float? Peak;
+        bool touched, pushed, awaitRest;
+        public void Step(Observation s, int settle, Action<string> emit)
+        {
+            if (s.Depth.HasValue && s.Depth>=0 && (!Peak.HasValue || s.Depth>Peak)) Peak=s.Depth;
+            PenetratingSteps=s.Depth>0 ? PenetratingSteps+1 : 0;
+            LongestPenetration=Math.Max(LongestPenetration,PenetratingSteps);
+            int next=s.Bound && s.Fresh ? s.Owner : 0;
+            if (s.Touch && !touched) emit("touch");
+            touched=s.Touch;
+            if (Owner==0 && next==0 && touched && s.Moving && !pushed) emit("push");
+            pushed=touched && s.Moving;
+            if (Owner!=0 && Owner!=next)
+            {
+                bool lost=!s.Fresh || (!s.IntendedRelease && next==0);
+                Dropped=lost;
+                if (lost) Drops++;
+                emit(!s.Fresh?"lost":lost?"slip":"release");
+                awaitRest=!lost && Carried && next==0;
+                Stable=0;
+            }
+            if (next!=0)
+            {
+                if (Owner==0) { Lifted=Carried=Dropped=awaitRest=false; Stable=0; }
+                if (next!=Owner) emit("grab");
+                if (!Lifted && s.Raised) { Lifted=true; emit("lift"); }
+                if (Lifted && s.Transported) Carried=true;
+            }
+            Owner=next;
+            if (!awaitRest || Scored) return;
+            if (!s.Fresh || s.Bound || !s.Inside) { awaitRest=false; Stable=0; return; }
+            Stable=s.Supported && s.Still ? Stable+1 : 0;
+            if (Stable>=settle) { Scored=true; emit("placed"); }
+        }
+    }
+}

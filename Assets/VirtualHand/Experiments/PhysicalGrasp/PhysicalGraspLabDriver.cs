@@ -495,7 +495,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public event Action<PhysicalGraspLabDriver> ManualStepCompleted;
         public event Action ManualStopping;
         public Collider DeskTable => practiceTable;
-        internal void SetGripHint(int id,int reference) => _manualDesk.GripHints[id]=reference;
+        [NonSerialized] public bool customDeskPanel;
+        public void SetGripHint(int id,int reference) => _manualDesk.GripHints[id]=reference;
         public int ManualStep => _scenarioFixedStep;
         public Transform ManualWrist(SeatedHandSide side) => _manualDesk?.Wrists[side==SeatedHandSide.Left?0:1];
         public ElenaSkinContactSampler ManualSampler(SeatedHandSide side) => _manualDesk?.Samplers[side==SeatedHandSide.Left?0:1];
@@ -2109,6 +2110,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         void OnGUI()
         {
+            if (customDeskPanel) return;
             if (!UsesStandalonePresentation || !_initialized)
                 return;
 

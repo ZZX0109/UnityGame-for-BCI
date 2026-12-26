@@ -693,18 +693,24 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
             return context.Valid;
         }
 
+        // Optional manual desk policy, evaluated only after all current samples exist.
+        // A policy may narrow the host's support masks but never create contacts.
+        public Func<FingerContactHand,int,int> ManualCandidateSelector;
+
         public readonly struct ManualGraspProximity
         {
             public bool ValidSkinClearance => ManualSkinRefusal(true,MinimumSkinDistanceM).Length==0;
-            readonly ElenaSkinContactSampler.SkinSample[] _samples;
+            internal readonly ElenaSkinContactSampler.SkinSample[] _samples;
+            internal readonly float OtherSkin;
             public readonly float MinimumSkinDistanceM;
             public readonly int SupportMask;
             public readonly string RejectionReason;
 
             internal ManualGraspProximity(ElenaSkinContactSampler.SkinSample[] samples,
-                float minimumSkinDistanceM, int supportMask, string rejectionReason)
+                float minimumSkinDistanceM, int supportMask, string rejectionReason, float otherSkin)
             {
                 _samples = samples;
+                OtherSkin = otherSkin;
                 MinimumSkinDistanceM = minimumSkinDistanceM;
                 SupportMask = supportMask;
                 RejectionReason = rejectionReason;
@@ -934,7 +940,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                     ObserveSurface(i,target,samples,hand,epoch,revision,timestamp,mask,rejection);
                 if (!ManualIntent[(int)hand]) { mask=0; rejection="grip_input_open"; }
                 if (sampled)
-                    _manualProximity[(int)hand, i] = new ManualGraspProximity(samples, closest, mask, rejection);
+                    _manualProximity[(int)hand, i] = new ManualGraspProximity(samples, closest, mask, rejection, otherSkin);
                 float distance = float.PositiveInfinity;
                 if (sampled)
                 {
@@ -953,6 +959,25 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp
                 bestDistance = distance;
                 selectedSupportMask = mask;
                 selectedOwned = owned;
+            }
+
+            if (ManualCandidateSelector != null)
+            {
+                int choice = ManualCandidateSelector(hand, _manualFixedStep);
+                selectedSupportMask = 0;
+                selectedRejection = "manual_policy_refused";
+                for (int i = 0; i < _manualGraspTargets.Length; ++i)
+                {
+                    if (_manualGraspTargets[i].objectId != choice ||
+                        !(_manualProximity[(int)hand, i] is ManualGraspProximity p)) continue;
+                    selected = _manualGraspTargets[i];
+                    selectedSamples = p._samples;
+                    selectedSkin = p.MinimumSkinDistanceM;
+                    selectedOtherSkin = p.OtherSkin;
+                    selectedSupportMask = p.SupportMask;
+                    selectedRejection = p.RejectionReason;
+                    break;
+                }
             }
 
             if (selectedSamples == null)

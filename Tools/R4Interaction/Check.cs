@@ -1,0 +1,96 @@
+using System;
+using System.Linq;
+using System.Collections.Generic;
+using Neuralife.R4Interaction;
+
+partial class Check
+{
+    static int count;
+    static void Expect(bool ok, string name)
+    {
+        if (!ok) throw new Exception(name);
+        count++;
+    }
+    static void Refuses(Action action)
+    {
+        try { action(); }
+        catch(ArgumentException) { count++; return; }
+        throw new Exception("duplicate registration accepted");
+    }
+    static int Pick(Evidence[] samples,int held=0)
+    {
+        var gate=new Arbiter();
+        for (int step=1;step<=2;step++)
+            Expect(gate.Choose(step,samples,held)==(held==0?0:held),"premature acquisition");
+        return gate.Choose(3,samples,held);
+    }
+    static void Objects()
+    {
+        var reg=new Registry();
+        var rb=new object();
+        reg.Add(1,rb,"cup","handle");
+        Refuses(()=>reg.Add(1,new object(),"b"));
+        Refuses(()=>reg.Add(2,rb,"b"));
+        Refuses(()=>reg.Add(2,new object(),"handle"));
+        Refuses(()=>reg.Add(2,new object(),"a","a"));
+        foreach(int seed in new[]{17,81})
+        foreach(int size in new[]{2,6,12})
+        foreach(int target in new[]{101,102})
+        {
+            var layout=Item.Layout(size,seed);
+            var samples=layout.Select(x=>new Evidence{Id=x.Id,Fresh=true,Mask=x.Id==target?31:3}).ToArray();
+            var r=new Random(seed);
+            foreach(var order in new[]{samples,samples.Reverse().ToArray(),samples.OrderBy(_=>r.Next()).ToArray()})
+                Expect(Pick(order)==target,"selection must be invariant");
+            Expect(Pick(samples,target==101?102:101)!=target,"brush switch");
+            var events=new List<string>();
+            var state=new Transfer();
+            var sample=new Observation{Fresh=true,Owner=target-100,Bound=true,Touch=true};
+            state.Step(sample,20,events.Add);
+            sample.Raised=true; sample.Transported=true; sample.Inside=true;
+            state.Step(sample,20,events.Add);
+            sample.IntendedRelease=true; sample.Bound=false; sample.Owner=0;
+            for(int i=0;i<45;i++) state.Step(sample,20,events.Add);
+            Expect(!state.Scored,"air release");
+            sample.Still=sample.Supported=true;
+            for(int i=0;i<19;i++) state.Step(sample,20,events.Add);
+            Expect(!state.Scored,"early settle");
+            sample.Still=false;
+            state.Step(sample,20,events.Add);
+            sample.Still=true;
+            for(int i=0;i<40;i++) state.Step(sample,20,events.Add);
+            Expect(string.Join(",",events)=="touch,grab,lift,release,placed","placement sequence");
+        }
+        var e=new Evidence{Id=8,Mask=3,Fresh=true};
+        var other=e; other.Id=1;
+        Expect(Pick(new[]{e,other})==0,"equal support");
+        Expect(Pick(Array.Empty<Evidence>())==0,"empty");
+        e.Mask=2; Expect(Pick(new[]{e})==0,"one-sided");
+        e.Mask=3; e.Gap=-.0021f; Expect(Pick(new[]{e})==0,"deep");
+        e.Gap=0; e.Fresh=false; Expect(Pick(new[]{e})==0,"stale");
+        e.Fresh=true; e.RelativeStep=.01f; Expect(Pick(new[]{e})==0,"slip");
+        e.RelativeStep=0; e.Blocked=true; Expect(Pick(new[]{e})==0,"tool owned");
+        var log=new List<string>();
+        var t=new Transfer();
+        t.Step(new Observation{Touch=true,Moving=true},3,log.Add);
+        Expect(log.SequenceEqual(new[]{"touch","push"}),"push");
+        foreach(var reason in new[]{"lost","slip","roll","reset"})
+        {
+            t=new Transfer();
+            var obs=new Observation{Fresh=true,Bound=true,Owner=1,Raised=true,Transported=true};
+            t.Step(obs,3,log.Add);
+            obs.Bound=false; obs.Owner=0; obs.Inside=true; obs.Supported=obs.Still=true;
+            obs.IntendedRelease=reason!="slip"; obs.Fresh=reason!="lost";
+            t.Step(obs,3,log.Add);
+            if(reason=="reset") t=new Transfer();
+            if(reason=="roll") { obs.Inside=false; t.Step(obs,3,log.Add); obs.Inside=true; }
+            for(int i=0;i<6;i++) t.Step(obs,3,log.Add);
+            Expect(!t.Scored,reason);
+        }
+    }
+    static void Main(string[] args)
+    {
+        Objects();
+        Console.WriteLine("PASS "+count+" assertions");
+    }
+}

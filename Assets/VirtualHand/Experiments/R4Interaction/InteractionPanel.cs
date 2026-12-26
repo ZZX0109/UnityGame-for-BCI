@@ -1,0 +1,111 @@
+using UnityEngine;
+using Neuralife.VirtualHand.Experiments.PhysicalGrasp;
+
+namespace Neuralife.R4Interaction
+{
+    public sealed partial class InteractionLab
+    {
+        Vector2 scroll;
+        bool fine;
+        static readonly Color Mint=new Color(.41f,.94f,.83f);
+        void Caption(string value)
+        {
+            var former=GUI.contentColor;
+            GUI.contentColor=Mint;
+            GUILayout.Label(value,GUI.skin.box,GUILayout.ExpandWidth(true));
+            GUI.contentColor=former;
+        }
+        void OnGUI()
+        {
+            float width=Mathf.Min(Screen.width,322);
+            var area=new Rect(10,10,width-12,Screen.height-20);
+            var original=GUI.color;
+            GUI.color=new Color(.035f,.084f,.137f,.97f);
+            GUI.DrawTexture(area,Texture2D.whiteTexture);
+            GUI.color=original;
+            GUILayout.BeginArea(area);
+            scroll=GUILayout.BeginScrollView(scroll);
+            Caption("NEURALIFE    /    桌面交互    ·    模拟");
+            GUI.enabled=!Running;
+            layout=GUILayout.Toolbar(layout,layouts);
+            seed=GUILayout.Toolbar(seed==17?0:1,new[]{"种子 17","种子 81"})==0?17:81;
+            GUI.enabled=true;
+            GUILayout.BeginHorizontal();
+            if(GUILayout.Button(Running?"重置并开始":"开始试次")) Begin();
+            if(GUILayout.Button("结束") && Running) StopTrial();
+            if(GUILayout.Button("导出") && trace!=null) Export();
+            GUILayout.EndHorizontal();
+            GUILayout.Label(status);
+            if(Running && host.ManualContactReady)
+            {
+                hand=GUILayout.Toolbar(hand,new[]{"左手","右手"});
+                GUILayout.BeginHorizontal();
+                if(GUILayout.Button("‹")) focus=(focus+props.Count-1)%props.Count;
+                var p=props[focus];
+                var item=p.Spec;
+                GUILayout.Label($"姿势参考   {item.Name} #{item.Id}");
+                if(GUILayout.Button("›")) focus=(focus+1)%props.Count;
+                GUILayout.EndHorizontal();
+                var pose=item.Wrap?ManualGripPose.Wrap:ManualGripPose.Pinch;
+                if(host.TryGetManualPropAim(Side,item.Id,pose,out var aim))
+                {
+                    GUILayout.Label("腕偏移 mm  "+(aim*1000).ToString("F1"));
+                    if(GUILayout.RepeatButton("按住靠近参考位  ·  只移动手腕") && Event.current.type==EventType.Repaint)
+                        Nudge(Vector3.ClampMagnitude(aim,Time.unscaledDeltaTime*.095f));
+                }
+                fine=GUILayout.Toggle(fine,"精调  ·  低速");
+                GUILayout.BeginHorizontal();
+                Move("左",Vector3.left); Move("右",Vector3.right);
+                Move("上",Vector3.up); Move("下",Vector3.down);
+                Move("远",Vector3.forward); Move("近",Vector3.back);
+                GUILayout.EndHorizontal();
+                GUILayout.BeginHorizontal();
+                if(GUILayout.Button("转 −2°")) host.TryYawManualWrist(Side,-2);
+                if(GUILayout.Button("转 +2°")) host.TryYawManualWrist(Side,2);
+                if(GUILayout.Button("预形")) Pose(item.Id,pose,true);
+                if(GUILayout.Button("握住")) Pose(item.Id,pose,false);
+                if(GUILayout.Button("松手")) Pose(item.Id,null,false);
+                GUILayout.EndHorizontal();
+                ToolPanel();
+                int n=0;
+                foreach(var obj in props) if(obj.State.Scored) n++;
+                Caption($"落稳 {n}    误抓 {errors}    额外抬升 {extra}    换物 {switches}");
+                evidence=GUILayout.Toggle(evidence,"显示证据");
+                if(evidence)
+                {
+                    GUILayout.Label($"步 {step}   判据  {refused[hand]}");
+                    foreach(var obj in props)
+                    {
+                        var s=obj.State;
+                        string state=s.Owner!=0?(s.Carried?"搬运":s.Lifted?"抬升":"持有"):
+                            s.Scored?"已放稳":s.Dropped?"脱落":"自由";
+                        string peak=s.Peak.HasValue?(s.Peak.Value*1000).ToString("F2"):"—";
+                        GUILayout.Label($"#{obj.Spec.Id} {state}  峰值 {peak} mm / {s.LongestPenetration} 步");
+                    }
+                }
+            }
+            FeedbackPanel();
+            GUILayout.EndScrollView();
+            GUILayout.EndArea();
+        }
+
+        void Move(string title,Vector3 direction)
+        {
+            if(GUILayout.RepeatButton(title) && Event.current.type==EventType.Repaint)
+                Nudge(direction*(fine?.009f:.055f)*Time.unscaledDeltaTime);
+        }
+        void Nudge(Vector3 delta)
+        {
+            if(!host.TryNudgeManualWrist(Side,Vector3.ClampMagnitude(delta,.003f)))
+                status="手腕受限，请微调";
+        }
+        void Pose(int id,ManualGripPose? pose,bool prepare)
+        {
+            if(!host.TrySetManualGripPose(Side,id,pose,prepare)) { status="手形请求被拒绝"; return; }
+            bool close=pose.HasValue && !prepare;
+            host.contactDriver.ManualIntent[hand]=close;
+            requested[hand]=close?id:0;
+            if(!close) previous[hand]=0;
+        }
+    }
+}

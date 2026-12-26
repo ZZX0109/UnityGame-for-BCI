@@ -1,0 +1,112 @@
+using System.Collections.Generic;
+using UnityEngine;
+using Neuralife.VirtualHand.Interaction.Geometry;
+using Neuralife.VirtualHand.Interaction.Grasp.Physics;
+
+namespace Neuralife.R4Interaction
+{
+    public sealed class DeskProp : MonoBehaviour
+    {
+        public Item Spec;
+        public PhysicalGraspBody Profile;
+        public readonly Transfer State=new Transfer();
+        public Vector3 StartPoint;
+        public Collider Support;
+        public bool OnBase, Bound, Fresh, OutsideRim;
+        public int Hand;
+        public float? Slip;
+        public readonly Vector3?[] Previous={null,null};
+        public Rigidbody Body => Profile.body;
+
+        // A sleeping body does not receive Stay. Keep support until Exit, with a
+        // separate height and velocity check at scoring time.
+        void OnCollisionEnter(Collision other) => OnCollisionStay(other);
+        void OnCollisionExit(Collision other) { if(other.collider==Support) OnBase=false; }
+        void OnCollisionStay(Collision other)
+        {
+            if(other.collider!=Support) return;
+            OnBase=false;
+            for(int i=0;i<other.contactCount;i++)
+                if(other.GetContact(i).normal.y>.65f) OnBase=true;
+        }
+
+        public static Collider Part(Transform root,PrimitiveType type,Vector3 size,Vector3 at,Color tint,float yaw=0)
+        {
+            var go=GameObject.CreatePrimitive(type);
+            go.transform.SetParent(root,false);
+            go.transform.localPosition=at;
+            go.transform.localRotation=Quaternion.Euler(0,yaw,0);
+            go.transform.localScale=type==PrimitiveType.Cylinder?Vector3.Scale(size,new Vector3(1,.5f,1)):size;
+            var colors=new MaterialPropertyBlock();
+            colors.SetColor("_Color",tint);
+            colors.SetColor("_BaseColor",tint);
+            go.GetComponent<Renderer>().SetPropertyBlock(colors);
+            var c=go.GetComponent<Collider>();
+            if(type==PrimitiveType.Cylinder)
+            {
+                DestroyImmediate(c);
+                var disk=go.AddComponent<MeshCollider>();
+                disk.sharedMesh=go.GetComponent<MeshFilter>().sharedMesh;
+                disk.convex=true;
+                c=disk;
+            }
+            c.contactOffset=.0005f;
+            return c;
+        }
+
+        public static DeskProp Make(Item item,Transform parent,Vector3 front,Collider support)
+        {
+            var go=new GameObject(item.Name+" #"+item.Id);
+            go.transform.SetParent(parent,false);
+            var p=go.AddComponent<DeskProp>();
+            p.Spec=item;
+            p.Support=support;
+            p.StartPoint=go.transform.position=front+new Vector3(item.X,item.Height*.5f+.0006f,item.Z);
+            var target=go.AddComponent<GraspGeometryTarget>();
+            target.objectId=item.Id;
+            target.targetId="nl-oth-"+item.Id;
+            bool ball=item.Shape==Form.Fruit;
+            target.shape=item.Wrap?GraspGeometryTarget.SurfaceShape.Cylinder:
+                ball?GraspGeometryTarget.SurfaceShape.Sphere:GraspGeometryTarget.SurfaceShape.Box;
+            target.boxSizeM=new Vector3(item.Width,item.Height,item.Depth);
+            target.cylinderRadiusM=target.sphereRadiusM=item.Width*.5f;
+            target.cylinderHeightM=item.Height;
+            var parts=new List<Collider>();
+            if(item.Wrap)
+            {
+                var glaze=new Color(.28f,.73f,.83f);
+                target.wallM=.003f;
+                parts.Add(Part(go.transform,PrimitiveType.Cylinder,new Vector3(.08f,.003f,.08f),
+                    Vector3.down*((item.Height-.003f)*.5f),glaze));
+                for(int i=0;i<24;i++)
+                {
+                    float yaw=i*15;
+                    parts.Add(Part(go.transform,PrimitiveType.Cube,new Vector3(.01055f,item.Height-.003f,.003f),
+                        Quaternion.Euler(0,yaw,0)*new Vector3(0,.0015f,.0385f),glaze,yaw));
+                }
+                foreach(float y in new[]{-.028f,.028f})
+                    parts.Add(Part(go.transform,PrimitiveType.Cube,new Vector3(.028f,.007f,.009f),
+                        new Vector3(.052f,y,0),glaze));
+                parts.Add(Part(go.transform,PrimitiveType.Cube,new Vector3(.007f,.06f,.009f),
+                    new Vector3(.065f,0,0),glaze));
+            }
+            else parts.Add(Part(go.transform,ball?PrimitiveType.Sphere:PrimitiveType.Cube,target.boxSizeM,
+                Vector3.zero,ball?new Color(.63f,.85f,.19f):item.Shape==Form.Handle?
+                    new Color(.15f,.41f,.49f):new Color(1,.61f,.28f)));
+            target.sceneCollider=parts[0];
+            var profile=p.Profile=go.AddComponent<PhysicalGraspBody>();
+            profile.objectId=item.Id;
+            profile.body=go.AddComponent<Rigidbody>();
+            profile.massKg=profile.body.mass=item.Mass;
+            profile.staticFriction=item.Friction;
+            profile.dynamicFriction=item.Friction*.8f;
+            profile.colliders=parts.ToArray();
+            profile.linearSpring=10000;
+            profile.linearDamper=2*Mathf.Sqrt(item.Mass*profile.linearSpring);
+            profile.angularSpring=9; profile.angularDamper=.09f;
+            profile.maxForceN=12; profile.maxTorqueNm=.35f; profile.maxSlipM=.012f;
+            profile.body.angularDrag=ball?3f:.2f;
+            return p;
+        }
+    }
+}
