@@ -52,3 +52,8 @@ H 将双手追踪检查提前到本步任何提示之前，停止后不补发。
 ## 2026-12-27 02:15:11 · reject inconsistent tool results and feedback receipts · 检查点 536af39
 
 事件审计已补工具身份、持柄手侧、夹持与松夹状态、放稳来源、回执有效性与请求强度检查。原审计器在新增反例中接受 11 类错误记录。修复后 python Tools/R4Interaction/check.py 退出 0，4 组对照通过，1 个关节丢失的合成变体保留失败原因且无得分，21 个损坏变体全部拒绝。兼容性核对仍通过，未引入样本数据或覆盖旧任务。接下来复跑全库 Python，更新验收边界并核验远端。
+
+## 2026-12-27 02:16:23 · record hourly verification and deferred hardware scope · 检查点 283df69
+
+本次终检距 02:05:08 恢复约 11 分钟。当前分支 r4/interaction-tool-haptics，代码检查点 283df6903701db5e7644a0c4a8e4d4c5ab2b600f。已复核 HEAD、git status --short --branch、git diff --stat、git diff --check，范围限 R4Interaction。python -m pytest -q 退出 0，275 通过、0 失败、0 跳过，另有 181 个子测试通过，1 条 anyio 插件弃用警告。python Tools/R4Interaction/check.py 退出 0，877 个断言、6 项结构检查、4 组同输入对照、1 个已保留失败变体、21 个损坏反例和 4 类切片对照均符合预期。结构检查单独复跑通过。Unity Editor 不可用，源码预期 13 个 EditMode、5 个 PlayMode 用例，未执行。真机按用户要求暂缓，不作本期阻塞。
+恢复先核对本地和远端提交及工作树状态，按 HANDOFF.md 复跑 check.py。下一轮优先核查交接时的事件顺序、重置或中断时记录的完整性，以及可用的桌面仿真证据。
