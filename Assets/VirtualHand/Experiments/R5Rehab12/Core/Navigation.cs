@@ -47,7 +47,8 @@ namespace Neuralife.Rehab
         }
         public void Configure(string mode)
         {
-            Condition=mode;Closed=mode=="detour"; Target="shelf";
+            if(Locked || Done)return;
+            Condition=mode;Closed=mode=="detour"; Target=mode=="recall"?null:"shelf";
             Shortest=2*Distance(0,3);
             if(!Finite(Shortest) || P.Distinct().Count()!=P.Length)
             {Metrics["pathRatio"]=null;Halt("invalid_map");return;}
@@ -94,12 +95,12 @@ namespace Neuralife.Rehab
             double X(int i)=>300+P[i].X*104;
             double Y(int i)=>220-P[i].Y*72;
             foreach(var e in edges)c.Line(X(e.a),Y(e.a),X(e.b),Y(e.b),Open(e)?Ink:Red,12);
-            for(int i=0;i<P.Length;i++)c.Dot(X(i),Y(i),17,i==0?Mint:i==3?Gold:Blue);
+            for(int i=0;i<P.Length;i++)c.Dot(X(i),Y(i),17,i==0?Mint:i==3 && Condition!="recall"?Gold:Blue);
             for(int i=1;i<Trail.Count;i++) c.Line(X(Trail[i-1]),Y(Trail[i-1]),X(Trail[i]),Y(Trail[i]),Mint,4);
             if(!Done && !Locked && Condition!="recall" && (Condition=="guide" || Event=="hint") && Node!=(Carry?0:3))
                 c.Line(X(Node),Y(Node),X(Best()),Y(Best()),Gold,7);
             c.Dot(X(Node),Y(Node),10,White);
-            c.Label(28,18,"起点  ·  绿     货架  ·  黄     "+Num(Travel)+" m    "+(Paused?"暂停":""));
+            c.Label(28,18,(Condition=="recall"?"无提示    ":"起点  ·  绿     货架  ·  黄     ")+Num(Travel)+" m    "+(Paused?"暂停":""));
         }
     }
 }

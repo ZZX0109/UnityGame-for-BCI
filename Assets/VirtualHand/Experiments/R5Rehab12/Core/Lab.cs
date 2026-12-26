@@ -15,6 +15,7 @@ namespace Neuralife.Rehab
         public abstract string Demo { get; }
         public virtual string Fault => Demo.Split(' ')[0] + " loss";
         public abstract void Draw(Canvas c);
+        protected virtual bool InternalKey(string key) => false;
         protected abstract void Act(string key);
         public string State = "ready", Event = "ready", Reason, Target, Condition = "default";
         public string Source = "synthetic", Prediction;
@@ -36,6 +37,8 @@ namespace Neuralife.Rehab
                 return;
             }
             Time = ms;
+            if (string.IsNullOrEmpty(key) || !Controls.Split('|').Any(x=>x.StartsWith(key+"=",StringComparison.Ordinal))
+                && !InternalKey(key)) { Reject("unknown_input"); return; }
             Act(key);
         }
         public virtual void Halt(string reason)

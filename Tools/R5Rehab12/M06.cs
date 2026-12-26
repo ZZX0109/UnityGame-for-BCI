@@ -19,5 +19,6 @@ static partial class Check
         var t=new Navigation();t.P[3]=t.P[0];t.Configure("guide");Is(t.Locked,"overlap");
         Is(Run(new Navigation(),"north east east wrong").WrongItems==1,"selection");
         Is(Run(new Navigation(),"recall hint").Event=="hidden","no cue");
+        Is(Run(new Navigation(),"recall north foo").Node==1,"unknown input");
     }
 }

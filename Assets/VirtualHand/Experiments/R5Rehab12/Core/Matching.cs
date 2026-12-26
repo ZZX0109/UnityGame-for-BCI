@@ -10,12 +10,12 @@ namespace Neuralife.Rehab
     {
         public override string Id=>"M05";
         public override string Title=>"隐藏手与位置再现";
-        public override string Controls=>"same=同侧|mirror=双侧|show=参考|hide=隐藏|match=匹配|x=右移|y=上移|turn=旋转|confirm=确认|reveal=揭示|offset=偏移|delay=延迟|gain=幅度|off=还原";
+        public override string Controls=>"same=同侧|mirror=双侧|show=参考|hide=隐藏|match=匹配|sample=采样|x=右移|y=上移|turn=旋转|confirm=确认|reveal=揭示|offset=偏移|delay=延迟|gain=幅度|off=还原";
         public override string Demo=>"mirror show hide match x confirm reveal";
         public override string Fault=>"show hide loss confirm";
         public Pose Reference=new Pose(new Vector3(-.18f,.17f,.2f),Quaternion.Identity);
         public Pose Raw,Display;
-        public bool Bilateral,Hidden;
+        public bool Bilateral,Hidden,Sampled;
         public string Factor="off";
         readonly Queue<(int ms,Pose pose)> past=new Queue<(int,Pose)>();
         public Pose Expected=>Bilateral?Reference.Reflect():Reference;
@@ -29,6 +29,7 @@ namespace Neuralife.Rehab
             if(Locked || Done || State=="confirmed") return;
             if(!valid || !(p.P.Length()<=.8) || !(Math.Abs(p.Q.LengthSquared()-1)<.001) || ms<Time)
             { Missing=true; Halt("out_of_tracking");return; }
+            if(State=="matching") Sampled=true;
             Time=ms; Raw=p; Display=p;
             past.Enqueue((ms,p));
             while(past.Count>1 && past.Peek().ms<ms-200) past.Dequeue();
@@ -45,7 +46,7 @@ namespace Neuralife.Rehab
             if(key=="off" || key=="offset" || key=="delay" || key=="gain")
             {
                 if(key!="off" && (State!="ready" || Source!="synthetic")) {Reject("simulation_only");return;}
-                Factor=key; Display=Raw;past.Clear();Metrics["displayErrorMm"]=0; Event="display_reset";
+                Factor=key; Display=Raw;Metrics["displayX"]=Raw.P.X;past.Clear();Metrics["displayErrorMm"]=0; Event="display_reset";
             }
             if(State=="ready")
             {
@@ -58,11 +59,12 @@ namespace Neuralife.Rehab
             }
             else if(key=="hide" && State=="reference") {Hidden=true;State="hidden";Event="hidden";}
             else if(key=="match" && State=="hidden")
-            { State="matching"; Track(Expected,Time,true);Event="matching"; }
+            { State="matching"; Raw=new Pose(new Vector3(Bilateral?.18f:-.18f,.17f,.2f),Quaternion.Identity);Event="matching"; }
             else if(State=="matching")
             {
                 if(key=="confirm")
                 {
+                    if(!Sampled) { Reject("sample_required");return; }
                     Vector3 e=(Raw.P-Expected.P)*1000;
                     Metrics["dxMm"]=e.X; Metrics["dyMm"]=e.Y; Metrics["dzMm"]=e.Z;
                     Metrics["errorMm"]=e.Length(); Metrics["errorDeg"]=Pose.Angle(Raw.Q,Expected.Q);

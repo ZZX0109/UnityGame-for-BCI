@@ -35,9 +35,10 @@ namespace Neuralife.Rehab
         bool confirmed, opened, turned, released, contact;
         float weight=.5f, curl;
         int unexpected;
-        Vector3 Start => new Vector3(.18f*Side+Plane,0,.1f);
+        Vector3 Start => new Vector3(Width*.5f*Side+Plane,0,.1f);
         Vector3 Cup => Start + new Vector3(0,0,.24f);
-        public Mirror() { Calibrate(new Vector3(-.18f,0,.1f),new Vector3(.18f,0,.1f)); Condition="direct"; }
+        public Mirror() : this(new Vector3(-.18f,0,.1f),new Vector3(.18f,0,.1f)) {}
+        public Mirror(Vector3 left,Vector3 right) { Calibrate(left,right); Condition="direct"; }
         public void Calibrate(Vector3 left,Vector3 right)
         {
             if (Locked || Done) return;
@@ -50,7 +51,7 @@ namespace Neuralife.Rehab
         {
             Target=Side<0?"left":"right";
             Raw=Display=new Pose(Start,Quaternion.Identity); Other=Raw.Reflect(Plane);
-            Holding=confirmed=opened=turned=contact=released=false; curl=0; State="neutral";
+            Holding=confirmed=opened=turned=contact=released=false; Assist=0; curl=0; State="neutral";
         }
         // Convert an observed source-local bone into the destination bind frame, then limit.
         public static Quaternion Bone(Quaternion source,Quaternion sourceBind,Quaternion targetBind,bool thumb)
@@ -79,13 +80,14 @@ namespace Neuralife.Rehab
             Metrics["displayX"]=Display.P.X; Metrics["displayZ"]=Display.P.Z;
             bool hit=Vector3.Distance(Display.P,Cup)<=.037f;
             if (!contact && hit) { if (!turned) unexpected++; Event="cup_contact"; }
+            if (Holding && !hit) { Halt("contact_lost");return; }
             contact=hit; Metrics["unexpected"]=unexpected;
             if (Condition=="intent" && !confirmed) { Reject("confirm_required");return; }
             if (!Holding && !contact && curl<.15f) opened=true;
             if (opened && Pose.Angle(Quaternion.Identity, Display.Q)>55) turned=true;
-            if (contact && turned && curl>.75f && !Holding) { Holding=true; State="grasp"; Event="grip_contact"; }
+            if (contact && turned && curl>.75f && !Holding) { Holding=true; released=false; State="grasp"; Event="grip_contact"; }
             if (Holding && contact && curl<.2f) { Holding=false; released=true; State="release"; Event="released"; }
-            if (released && Vector3.Distance(Display.P,Start)<.02f) Finish("returned");
+            if (released && !Holding && Vector3.Distance(Display.P,Start)<.02f) Finish("returned");
         }
         public override void Halt(string why) { Holding=confirmed=false; base.Halt(why); }
         protected override void Act(string key)

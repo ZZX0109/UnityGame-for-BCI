@@ -28,25 +28,32 @@ namespace Neuralife.Rehab
         public readonly List<Vector3> Trace=new List<Vector3>();
         public Vector3 Goal,Wrist;
         public bool Hint=true,Partial,Contact,Lifted;
-        int samples,missing,started;
+        int samples,missing,started,pauseAt=-1,paused;
         public Reach() {Calibrate(origin,home);SetGoal("mid",.3f,0); }
         public void Calibrate(Pose chest,Vector3 wrist)
-        { origin=chest;Wrist=home=wrist;Trace.Clear();Trace.Add(home);Contact=Lifted=false; }
+        { if(Locked || Done)return; origin=chest;Wrist=home=wrist;Trace.Clear();Trace.Add(home);Contact=Lifted=false; }
         public void SetGoal(string id,float depth,float lateral)
         {
+            if(Locked || Done)return;
             Goal=home+Vector3.Transform(new Vector3(lateral,0,depth),origin.Q);
             Target=id;State="outbound";started=Time;
         }
         public void Observe(Pose? chest,Quaternion? pelvis,Vector3? shoulder,Vector3? wrist,Vector3 head,int ms)
         {
             if(Locked || Done)return;
+            if(ms<Time){Halt("clock");return;}
             samples++;Time=ms;
             if(!wrist.HasValue || !Finite(wrist.Value.Length()))
             {
+                if(pauseAt<0)pauseAt=ms;
+                Missing=true;Lifted=false;
+                foreach(var field in new[]{"headWristMm","chestPelvisDeg","shoulderMm","trunkMm","rotationMm","relativeWristMm","residualMm","endpointMm"})
+                    Metrics[field]=null;
                 missing++;Metrics["missingFraction"]=Ratio(missing,samples);State="paused";
                 Contact=false;Event="missing";return;
             }
-            if(State=="paused") State="outbound";
+            Missing=false;
+            if(pauseAt>=0) { paused+=ms-pauseAt;pauseAt=-1;State="outbound"; }
             Wrist=wrist.Value;Trace.Add(Wrist);
             Metrics["missingFraction"]=Ratio(missing,samples);
             Metrics["headWristMm"]=1000*Vector3.Distance(Wrist,head);
@@ -72,7 +79,7 @@ namespace Neuralife.Rehab
         protected override void Act(string key)
         {
             if(key=="hint") {Hint=!Hint;return;}
-            if(key=="partial") {Partial=true;Condition="head_hand";return;}
+            if(key=="partial") {Partial=true;Condition="head_hand";Observe(null,null,null,Wrist,Vector3.UnitY*.3f,Time);return;}
             if(key=="near" || key=="mid" || key=="left" || key=="right")
             {
                 if(Trace.Count>1) {Reject("reset_first");return;}
@@ -82,7 +89,7 @@ namespace Neuralife.Rehab
             if(key=="home")
             {
                 if(!Lifted || State!="return") {Reject("lift_first");return;}
-                Trace.Add(Wrist=home); Metrics["durationMs"]=Time-started;Finish("returned");return;
+                Trace.Add(Wrist=home); Metrics["durationMs"]=Time-started-paused;Finish("returned");return;
             }
             var body=origin;
             if(key=="lean")body.P+=(Goal-home)*.6f;

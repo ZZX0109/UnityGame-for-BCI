@@ -19,5 +19,8 @@ static partial class Check
         Is(Run(new Search(),"mode show left").Current.Complete,"look only");
         Is(Run(new Search(),"mode mode show left confirm").Current.Complete,"confirm");
         Is(!Run(new Search(),"show left").Current.Complete,"separate reach");
+        var fresh=Run(new Search(),"show left touch show");
+        Is(fresh.Metrics["firstFixMs"]==null && fresh.Metrics["bodyDeg"]==null,"new item");
+        Is(Run(new Search(),"show drift left").Missing,"exclude invalid");
     }
 }

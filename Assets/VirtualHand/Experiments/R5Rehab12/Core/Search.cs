@@ -34,9 +34,11 @@ namespace Neuralife.Rehab
         {
             if(Locked || Done || Current==null) return;
             var t=Current;
-            Time=ms;Head=head;Eye=eye; t.Screen=t.Body-head;
+            if(ms<Time){Halt("clock");return;}
+            Missing=false;Time=ms;Head=head;Eye=eye; t.Screen=t.Body-head;
             if(!valid || !Finite(head+eye) || Drift)
             {
+                Missing=true; Metrics["headDeg"]=Metrics["eyeDeg"]=Metrics["screenDeg"]=null;
                 if(t.Visible==0)t.Status=Drift?"calibration":"invalid";
                 Event="excluded";Report();return;
             }
@@ -87,6 +89,8 @@ namespace Neuralife.Rehab
             {
                 if(key=="show" && Current!=null && !Current.Complete) {Reject("finish_or_skip");return;}
                 if(++Index==Items.Length) { Finish("search_ended"); Report();return; }
+                Missing=false;
+                foreach(var k in new[]{"firstFixMs","fixToTouchMs","screenDeg","bodyDeg","headDeg","eyeDeg","hintMs"}) Metrics[k]=null;
                 Target=Current.Id; Current.Start=Time;Current.Screen=Current.Body-Head; Current.Status="unsampled";
                 State="presented";Event="present";
                 if(Cue>0) {Metrics["hintMs"]=Time;Metrics["hints"]=++Hints;Event=Cue==1?"edge":"audio";}
@@ -102,7 +106,7 @@ namespace Neuralife.Rehab
                 Sample(Head,eye,true,Time);return;
             }
             if(key!="touch" && key!="confirm") return;
-            if(Current.Fix<0 || Current.Occluded || Drift || (Mode==2)!=(key=="touch"))
+            if(Missing || Current.Fix<0 || Current.Occluded || Drift || (Mode==2)!=(key=="touch"))
             {Reject("fixation_or_mode");return;}
             Complete(key=="touch");
         }

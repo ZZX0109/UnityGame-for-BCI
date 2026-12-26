@@ -20,5 +20,7 @@ static partial class Check
         Is(Run(new TerminalHand(),"bionic pinch").Reason=="unsupported","model limits");
         Is(Run(new TerminalHand(),"close hold lift open").Reason=="drop","support");
         Is(!Run(new TerminalHand(),"close lift place open").Done,"stabilize first");
+        var late=new TerminalHand();late.Activation(.4,100,110,"synthetic");late.Activation(.5,98,120,"synthetic");
+        Is(late.Locked,"reordered EMG");
     }
 }

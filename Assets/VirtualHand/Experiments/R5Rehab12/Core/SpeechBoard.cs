@@ -33,6 +33,7 @@ namespace Neuralife.Rehab
             else away=-1;
             if(id!=used && ms-since>=EnterMs) Candidate=id;
         }
+        public bool Fresh(int ms)=>last>=0 && ms>=last && ms-last<=MaxGap;
         public int Consume()
         {
             if(Candidate<0) return -1;
@@ -66,7 +67,8 @@ namespace Neuralife.Rehab
         {
             if(Done || Locked) return;
             if(source!=Source) { Clear();Source=source; }
-            Time=ms; samples++; if(!valid) invalid++;
+            if(ms<Time){Clear();Reject("clock");return;}
+            Time=ms; samples++; Missing=!valid; if(!valid) invalid++;
             Metrics["invalidFraction"]=Ratio(invalid,samples);
             Gate.Feed(cell,ms,valid && cell>=0 && cell<Size*Size);
             if(!valid) {Clear();Event="invalid";return;}
@@ -95,7 +97,7 @@ namespace Neuralife.Rehab
                 case "hold":case "away":Gaze(key=="hold"?0:-1,Time,true,"synthetic");return;
                 case "mouse":Clear();Source="mouse";break;
                 case "confirm":
-                    if(Selected>=0 || Gate.Candidate<0) {Reject("no_candidate");return;}
+                    if(Selected>=0 || Gate.Candidate<0 || Source!="switch" && !Gate.Fresh(Time)) {Reject("no_candidate");return;}
                     Selected=Gate.Consume();State="confirmed";Metrics["confirmMs"]=Time;break;
                 case "speak":
                     if(Selected<0 || State!="confirmed") {Reject("no_confirmation");return;}

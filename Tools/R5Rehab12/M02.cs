@@ -26,5 +26,9 @@ static partial class Check
         }
         Is(!Run(new Mirror(),"open roll close open back").Done,"no contact");
         Is(!Run(new Mirror(),"intent open roll reach close open back").Done,"unconfirmed");
+        Is(!Run(new Mirror(),"open roll reach close back open reach back").Done,"lost contact");
+        Is(!Run(new Mirror(),"open roll reach close open close back").Done,"re-grip cannot reuse release");
+        var calibrated=new Mirror(new Vector3(-.15f,0,0),new Vector3(.25f,0,0));
+        Is(!calibrated.Locked && Near(calibrated.Plane,.05),"custom calibration");
     }
 }

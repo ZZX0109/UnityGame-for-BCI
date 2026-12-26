@@ -45,6 +45,7 @@ namespace Neuralife.Rehab
         // (J^T J + lambda^2 I)^-1 J^T error. Bound each update and validate the swept path.
         public string Solve(Vector2 goal)
         {
+            if(Locked || Done)return "stopped";
             if(!Finite(goal.Length()) || Vector2.Distance(goal,Base)>.56f) return "unreachable";
             if(Math.Abs(Math.Sin(Q.Y))<.0001) return "singular";
             for(int k=0;k<96;k++)

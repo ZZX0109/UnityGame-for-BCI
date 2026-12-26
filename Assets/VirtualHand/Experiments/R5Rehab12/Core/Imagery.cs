@@ -48,6 +48,7 @@ namespace Neuralife.Rehab
             if(packets.Any(p=>p.Command=="STOP")) { Halt("STOP"); return; }
             if(packets.Length!=1) { Halt("ambiguous_tick");return; }
             var p=packets[0];
+            if(p.Command is not ("REST" or "OPEN" or "CLOSE" or "REJECT" or "HOLD")) {Halt("unknown_command");return;}
             if(p.Session!=Session || p.Seq!=Sequence || (Last<0 && (p.Ms!=0 || p.Command!="REST"))
                 || p.Ms<=Last || (Last>=0 && p.Ms-Last>250) || appliedMs<p.Ms || appliedMs-p.Ms>250)
             { Halt("identity_or_clock");return; }
@@ -66,7 +67,7 @@ namespace Neuralife.Rehab
                 Aperture=p.Ms>=300 && p.Ms<600?.04:.095;
                 Event="observation";
             }
-            else if(p.Command=="REJECT" && p.Decision) { Rejects++;Reject("decoder"); }
+            else if(p.Command=="REJECT" && p.Decision) { Rejects++;if(Holding) {Halt("rejected_during_grip");return;}Reject("decoder"); }
             else if(Condition=="feedback" && (State=="imagery" || State=="feedback") && p.Accepted)
             {
                 bool closing=p.Command=="CLOSE";
@@ -77,7 +78,7 @@ namespace Neuralife.Rehab
                     Aperture=closing?.06:.095;
                     if(closing)
                     {
-                        Holding=Math.Abs(Offset)*(1-Assist.Value)<=.01;
+                        Placed=false; Holding=Math.Abs(Offset)*(1-Assist.Value)<=.01;
                         if(Holding) Event="cylinder_contact";else Reason="miss";
                     }
                     else if(Holding) { Holding=false; Placed=true; Event="placed"; }
@@ -94,10 +95,11 @@ namespace Neuralife.Rehab
             if(phase>=Boundaries[4])
             {
                 if(Condition!="feedback") Finish("condition_ended");
-                else if(Placed) Finish("placed");
+                else if(Placed && !Holding && Aperture>.08) Finish("placed");
                 else Halt("no_placement");
             }
         }
+        protected override bool InternalKey(string key)=>key=="conflict";
         protected override void Act(string key)
         {
             if(key=="cancel") { Halt("cancel");return; }

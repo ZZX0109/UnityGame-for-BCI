@@ -65,6 +65,7 @@ namespace Neuralife.Rehab
             Pending=true;Armed=false;Issued=Time;Serial++;State="request";Event="request";
             Metrics["commandId"]=Serial;Metrics["desired"]=Desired?1:0;
         }
+        protected override bool InternalKey(string key)=>key=="away";
         protected override void Act(string key)
         {
             if(Pending && Time-Issued>800) {Cancel(true);Reject("timeout");return;}

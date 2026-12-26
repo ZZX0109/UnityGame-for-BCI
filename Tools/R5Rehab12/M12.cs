@@ -25,5 +25,9 @@ static partial class Check
         Is(b.Rejects==1 && b.Actions==0 && b.Metrics["restStartsPerMin"]==0,"reject and rest");
         Is(Run(new Imagery(),new Imagery().Fault+" close").Actions==0,"same frame stop");
         Is(!Run(new Imagery(),new Imagery().Demo.Replace("assist ","")).Placed,"unassisted miss");
+        Is(!Run(new Imagery(),"feedback assist rest rest rest close beat open close beat rest rest rest").Done,"must finish open");
+        Is(Run(new Imagery(),"feedback assist rest rest rest close reject open").Locked,"reject holding");
+        var bad=Run(new Imagery(),"rest");bad.Tick(100,new Intent("fixture",1,100,"invalid"));
+        Is(bad.Locked,"unknown packet");
     }
 }

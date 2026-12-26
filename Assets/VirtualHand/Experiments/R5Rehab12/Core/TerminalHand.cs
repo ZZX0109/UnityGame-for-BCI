@@ -26,7 +26,7 @@ namespace Neuralife.Rehab
         public double Width=.04,Aperture=.098,Offset=.004,Dead=.08,On=.6,Off=.38,Scale=1;
         public bool Contact,Stable,Airborne,OnPad,Active;
         public double[] Joints;
-        int closedAt;
+        int closedAt,lastSample=-1;
         public TerminalHand()
         {
             Condition=Current.Name;Target="narrow";Assist=0;Map(1);Metrics["ownership"]=null;
@@ -60,9 +60,9 @@ namespace Neuralife.Rehab
         public void Activation(double? value,int sample,int applied,string source)
         {
             if(Locked || Done)return;
-            if(!value.HasValue || !Finite(value.Value) || !Finite(Scale) || Scale<=0 || sample>applied || applied-sample>250)
+            if(applied<Time || sample<=lastSample || !value.HasValue || !Finite(value.Value) || !Finite(Scale) || Scale<=0 || sample>applied || applied-sample>250)
             {Missing=true;Halt("missing_activation");return;}
-            Source=source;Time=applied;
+            lastSample=sample;Source=source;Time=applied;
             double a=Clamp((Math.Abs(value.Value)/Scale-Dead)/(1-Dead));
             Active=Active?a>Off:a>=On;
             Metrics["delayMs"]=applied-sample;Metrics["activation"]=a;Map(Active?1-a:1);
@@ -83,7 +83,7 @@ namespace Neuralife.Rehab
                 return;
             }
             if(key=="pinch" && Model!=0) {Reject("unsupported");return;}
-            if(key=="open" || key=="close" || key=="pinch") {Map(key=="open"?1:0);return;}
+            if(key=="open" || key=="close" || key=="pinch") {Source="synthetic"; Metrics["activation"]=Metrics["delayMs"]=null;Map(key=="open"?1:0);return;}
             if(key=="emg") {Activation(.91,Time-20,Time,"synthetic_emg");return;}
             if(key=="hold" && Contact && Time-closedAt>=90)
             { Stable=true;State="stable";Event="stable";Metrics["holdMs"]=Time-closedAt;return; }

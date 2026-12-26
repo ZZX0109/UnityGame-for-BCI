@@ -71,7 +71,7 @@ namespace Neuralife.Rehab
             if(mask==0) blocked=0;
             Metrics["hitRate"]=Replay?null:Ratio(Hits,Attempts);Metrics["errors"]=Errors;
             if(!Done)State=mask==0?"swing":"stance";
-            if(mask!=0) Event=mask==3?"both":mask==1?a:b;
+            if(!Done && mask!=0) Event=mask==3?"both":mask==1?a:b;
         }
         public override void Halt(string reason)
         { foreach(var c in Front)c.Reset();foreach(var c in Heel)c.Reset();base.Halt(reason); }

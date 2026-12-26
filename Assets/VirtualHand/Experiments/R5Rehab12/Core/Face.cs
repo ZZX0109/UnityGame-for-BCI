@@ -24,11 +24,13 @@ namespace Neuralife.Rehab
         public static Vector3 Local(Vector3 point,Pose head)=>Vector3.Transform(point-head.P,Quaternion.Inverse(head.Q));
         public void Calibrate(Vector3[] points,Pose head,float span)
         {
+            if(Locked || Done)return;
             if(points==null || points.Length!=5 || !(span>.01 && span<.6)) {Halt("calibration");return;}
             neutral=points.Select(p=>Local(p,head)).ToArray();size=span;Event="calibrated";
         }
         public void Track(Vector3?[] points,Pose head,double confidence,int ms)
         {
+            if(Locked || Done)return;
             if(neutral==null || points==null || points.Length!=5) {Halt("channels");return;}
             var a=new double?[5];
             for(int i=0;i<5;i++)
@@ -42,6 +44,7 @@ namespace Neuralife.Rehab
         public void Feed(int ms,params double?[] values)
         {
             if(Frozen || Locked || Done)return;
+            if(ms<Time){Halt("clock");return;}
             if(values.Length!=5 || values.Any(v=>v.HasValue && !(v>=0 && v<=1))) {Halt("invalid_weights");return;}
             Time=ms; Array.Copy(values,Values,5);
             total+=5;observed+=values.Count(v=>v.HasValue);
@@ -84,8 +87,9 @@ namespace Neuralife.Rehab
             c.Label(415,55,"左侧   /   右侧   ·   解剖坐标",White);
             for(int i=1;i<Curve.Count;i++)
             {
-                var a=Curve[i-1];var b=Curve[i];double step=328.0/Math.Max(1,Curve.Count-1);
-                double x=416+(i-1)*step;
+                var a=Curve[i-1];var b=Curve[i];
+                double scale=328.0/Math.Max(1,Curve[Curve.Count-1].time-Curve[0].time);
+                double x=416+(a.time-Curve[0].time)*scale,step=(b.time-a.time)*scale;
                 if(a.left.HasValue && b.left.HasValue)c.Line(x,192-85*a.left.Value,x+step,192-85*b.left.Value,Mint);
                 if(a.right.HasValue && b.right.HasValue)c.Line(x,307-85*a.right.Value,x+step,307-85*b.right.Value,Blue);
                 c.Box(x,330,step,7,b.left.HasValue && b.right.HasValue?Mint:Red);

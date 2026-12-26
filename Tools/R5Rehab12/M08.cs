@@ -20,5 +20,8 @@ static partial class Check
         Is(Run(new SharedArm(),"a confirm next next next loss").Holding,"loss support");
         Is(Run(new SharedArm(),"unstable "+new SharedArm().Demo).Reason=="unstable","unstable");
         Is(!Run(new SharedArm{Bias=.022f},"manual "+new SharedArm().Demo).Done,"misalignment");
+        var stopped=Run(new SharedArm(),"a confirm stop");
+        var q=stopped.Q;
+        Is(stopped.Solve(SharedArm.Bin)=="stopped" && stopped.Q==q,"locked solver");
     }
 }

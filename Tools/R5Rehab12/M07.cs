@@ -25,5 +25,6 @@ static partial class Check
         Is(board.Gate.Consume()==0,"dwell");
         for(int t=2000;t<2900;t+=100) board.Gaze(0,t,true,"eye");
         Is(board.Gate.Consume()==-1,"long hold");
+        Is(Run(new SpeechBoard(),"hold hold hold hold hold hold font font confirm speak").Selected<0,"stale fixation");
     }
 }

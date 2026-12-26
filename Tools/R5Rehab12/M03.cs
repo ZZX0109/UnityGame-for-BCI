@@ -17,5 +17,9 @@ static partial class Check
         var d=Reach.Decompose(p,t,Vector3.UnitY,Vector3.UnitY+Vector3.UnitX);
         Is(d.Relative.Length()<.0001 && d.Translation.X==1,"translation only");
         a.GraspEvent("wrong",false);Is(!a.Contact,"wrong cup");
+        Is(!Run(new Reach(),"bogus touch lift home").Done,"unknown must not move");
+        var missing=Run(new Reach(),"mid reach missing");
+        Is(missing.Missing && missing.Metrics["endpointMm"]==null,"clear stale wrist");
+        Is(Run(new Reach(),"lean partial").Metrics["trunkMm"]==null,"clear stale chest");
     }
 }
