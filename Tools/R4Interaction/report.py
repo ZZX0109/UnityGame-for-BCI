@@ -205,6 +205,12 @@ class JawAudit:
                         "jaw contact without a continuous grip")
             return
         require(row["tool_id"] == self.tool, "wrong tool")
+        opening = row.get("handle_opening",False)
+        require(type(opening) is bool, "invalid hand opening flag")
+        if opening:
+            require(event not in ("clamp","unclamp","tool_lift"), "opening hand cannot drive jaws")
+        if event == "lost" and row.get("reason") == "handle_opening":
+            require(opening, "missing opening evidence")
         if event == "tool_grab":
             require(self.grip == "none" and side in ("left","right") and
                     row["handle_owner"] == (1 if side=="left" else 2), "invalid handle acquisition")

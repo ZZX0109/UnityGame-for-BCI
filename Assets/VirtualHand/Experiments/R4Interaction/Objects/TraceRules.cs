@@ -152,7 +152,7 @@ namespace Neuralife.R4Interaction
         public void ToolEvent(int step,string kind,int side,int obj,int tool,bool valid,Pair pair,int clamped,string reason)
         {
             Event(step,"T",kind,side,obj,tool,valid,Fields("left_tip",pair.Left,"right_tip",pair.Right,
-                "gap_mm",pair.Gap*1000,"handle_owner",pair.Grip.Side,"clamp_owner",clamped,"reason",reason,
+                "gap_mm",pair.Gap*1000,"handle_owner",pair.Grip.Side,"handle_opening",pair.HandleOpening,"clamp_owner",clamped,"reason",reason,
                 "slip_m",pair.Left>0 && pair.Left==pair.Right?(float?)pair.Slip:null));
         }
 

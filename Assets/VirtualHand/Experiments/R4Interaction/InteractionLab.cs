@@ -205,7 +205,7 @@ namespace Neuralife.R4Interaction
             bool elevated=bottom>front.y+(toolId!=0?Rim:.005f);
             bool released=prior==3 ? clamp.Released==id : prior!=0 && !host.contactDriver.ManualIntent[prior-1];
             bool canSettle=toolId==0 || p.Spec.ToolTarget && p.Route.MaySettle(
-                owner==0 && !p.Bound,inside,prior==3 && released,toolFresh?handle.Grip:default);
+                owner==0 && !p.Bound,inside,prior==3 && released,toolFresh && !pair.HandleOpening?handle.Grip:default);
             bool moved=toolId!=0 && p.Route.Advance(owner==3,elevated,flat.magnitude>radius,inside);
             bool still=body.velocity.sqrMagnitude<.0004f && body.angularVelocity.sqrMagnitude<.16f;
             var observation=new Observation{

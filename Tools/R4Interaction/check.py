@@ -211,8 +211,12 @@ def check_jaw_loss(root):
         if scenario!="broken":
             require(all(r["output"]=="no_data" and r["proxy"] is None for r in cues),
                     "contact claimed after grip interruption")
-            cases += [(path,main,"tool_release","side",opposite),
-                      (hint_path,hints,"observation","side",opposite),
+            if scenario=="hand_open":
+                require(report["rejected"]==[(7,"handle_opening")],"opening must cancel plate credit")
+                cases.append((path,main,"lost","handle_opening",False))
+            else:
+                cases.append((path,main,"tool_release","side",opposite))
+            cases += [(hint_path,hints,"observation","side",opposite),
                       (hint_path,hints,"observation","tool_id",999)]
         for file, stream, event, key, bad in cases:
             original = file.read_text()
@@ -228,7 +232,7 @@ def check_jaw_loss(root):
             finally:
                 file.write_text(original)
     require(not accepted, f"accepted {len(accepted)} corrupt jaw records, e.g. {accepted[:4]}")
-    require(len(trials)==20 and rejected==68, "jaw matrix incomplete")
+    require(len(trials)==24 and rejected==88, "jaw matrix incomplete")
     print(f"PASS {len(trials)} jaw transitions and {rejected} rejected cross-stream mismatches")
 
 

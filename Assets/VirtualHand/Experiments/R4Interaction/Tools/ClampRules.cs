@@ -34,6 +34,58 @@ namespace Neuralife.R4Interaction
         public bool Matches(HandleGrip other) => Side==other.Side && Joint==other.Joint;
     }
 
+    // A mouse gesture belongs to the physical grip that accepted its press.
+    // Changing the viewed hand ends editing without opening a held target.
+    public sealed class JawControl
+    {
+        int lastStep, editing;
+        HandleGrip active;
+        public float Demand { get; private set; }
+        public bool Pinching => Demand>.96f;
+
+        public void Reset()
+        {
+            lastStep=0;
+            Cancel();
+        }
+
+        public void Cancel()
+        {
+            active=default;
+            editing=0;
+            Demand=0;
+        }
+
+        public bool Observe(int step,HandleGrip grip,bool fresh,bool opening)
+        {
+            bool continuous=step>0 && step==lastStep+1;
+            if(step>lastStep) lastStep=step;
+            if(!continuous || !fresh || opening || !grip.Valid)
+            {
+                Cancel();
+                return false;
+            }
+            if(!active.Matches(grip)) Cancel();
+            active=grip;
+            return true;
+        }
+
+        public bool CanEdit(int side) => active.Valid && active.Side==side;
+        public void BeginGesture(int side) => editing=CanEdit(side)?side:0;
+        public void EndGesture() => editing=0;
+
+        public bool TrySet(int side,float value)
+        {
+            if(editing!=side || !CanEdit(side) || !(value>=0 && value<=1))
+            {
+                EndGesture();
+                return false;
+            }
+            Demand=value;
+            return true;
+        }
+    }
+
     // Enter from outside over the lip without dropping below its height.
     public sealed class PlateRoute
     {
@@ -67,7 +119,7 @@ namespace Neuralife.R4Interaction
         public int Left,Right;
         public float Gap,Distance,LeftDot,RightDot,Slip,Penetration;
         public HandleGrip Grip;
-        public bool Fresh,Reserved,Pinching,Broken;
+        public bool Fresh,Reserved,Pinching,Broken,HandleOpening;
     }
 
     public sealed class Clamp
@@ -79,6 +131,7 @@ namespace Neuralife.R4Interaction
         int candidate;
         HandleGrip holder;
         bool interlocked;
+        public bool AwaitingOpen => interlocked;
         public void Reset()
         {
             Released=Target=Dwell=candidate=0;
@@ -96,12 +149,13 @@ namespace Neuralife.R4Interaction
                 !p.Grip.Valid?"handle_lost":
                 candidate!=0 && !p.Grip.Matches(holder)?"grip_changed":
                 p.Broken?"joint_lost":
+                p.HandleOpening?"handle_opening":
                 p.Reserved?"owned":null;
             if(problem==null && (Target!=0 || p.Pinching))
                 problem=ContactFailure(p,s);
             if(problem!=null)
             {
-                if(Target!=0 || !p.Grip.Valid || !p.Fresh || problem=="grip_changed") interlocked=true;
+                if(Target!=0 || !p.Grip.Valid || !p.Fresh || p.HandleOpening || problem=="grip_changed") interlocked=true;
                 Clear(problem);
                 return;
             }

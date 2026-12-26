@@ -44,7 +44,7 @@ namespace Neuralife.R4Interaction
                 return;
             }
             System.Array.Clear(display,0,display.Length);
-            if(handle) jawFeedback.Begin(step,handle.Grip,toolFresh);
+            if(handle) jawFeedback.Begin(step,handle.Grip,toolFresh && !pair.HandleOpening);
             for(int h=0;h<2;h++)
             {
                 int side=h+1;

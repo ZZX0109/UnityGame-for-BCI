@@ -103,3 +103,8 @@ check.py 退出 0，1724 条断言、共 141 个损坏变体通过，包括截�
 
 北京时间 04:02:12 开始，本轮约 11 分钟，尚未满一小时。分支 r4/interaction-tool-haptics，最后代码提交 a7cd223823831c06748ed3f371d605b9fe356a08。终检已核对状态、HEAD、git diff --stat、git diff --check、远端和变更范围，仅涉及 R4Interaction。O 修正新持有方继承脱落状态，复查双向交接和 12 件模拟记录。T 核查双手双工具、换柄、失柄、断夹和正常松夹。H 修正接触归属，验证缺测无提示及跨流证据。自检和单独运行 baseline.py 均退出 0，6 项结构、1724 条断言、141 个异常反例、4 类新旧切片输入均符合预期。最终代码复跑长试次，除 trial_id 外 12302 行与旧版逐字节相同。
 python -m pytest -q 退出 0，275 通过、0 失败、0 跳过，另有 181 个子测试通过和 1 条 anyio 弃用警告。dotnet build /workspace/scratch/r4only/R4.csproj --no-restore --no-incremental 退出 0，3 条既有宿主警告。Unity Editor 仍不可用，源码预期 18 个 EditMode、6 个 PlayMode 未执行。实际碰撞、连续两件装盘和旧任务场景回归未测。真机按用户要求暂缓。恢复先核对远端与本地状态，按 HANDOFF.md 运行 check.py。下一轮可检查握柄与夹口操作手侧、交接时的输入清除及长试次模拟反馈接收器内存增长。
+
+## 2026-12-27 05:04:05 · bind jaw edits to the holding hand and prioritize hand release · 检查点 0a3d7ee
+
+北京时间 05:00:11 恢复，距上次终检约 46 分钟。远端和本地均为 0a3d7eee1ba60f48bc7a853983db6cf6c69ee747，工作树干净，r3/b-desktop-1710 仍为 6ffc1f05d26bfdbc266b8cc251ba869b9bc15cf5。起始自检 1724 条断言通过。代码复查发现未持柄侧可以操作夹口，新增反例复现同时松手、松夹时误判正常松夹。已限制夹口操作到实际持柄手，切换观察手侧不改变现有夹持。拖动因换手、关节更换、失追、步号异常或重置中断后须重新按下。松手优先于松夹，落稳期主动松手即取消装盘资格。
+python Tools/R4Interaction/check.py 退出 0，2062 条断言、24 组左右手双工具过渡、88 组夹具异常记录和原有其他检查均符合预期。临时兼容编译 0 错误。新增 2 例 EditMode 源码，Unity 未运行，真机用户暂缓。恢复按 HANDOFF.md 复测，下一步检查交接后原手的握持输入和模拟反馈缓存。

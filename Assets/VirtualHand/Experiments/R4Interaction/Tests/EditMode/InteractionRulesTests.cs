@@ -106,6 +106,22 @@ namespace Neuralife.R4Interaction.Tests
         }
 
         [TestCase(1)] [TestCase(2)]
+        public void ToolSliderRequiresOwnerAndNewPressAfterRebind(int side)
+        {
+            var input=new JawControl();
+            input.Observe(1,new HandleGrip(side,30),true,false);
+            input.BeginGesture(side);
+            Assert.True(input.TrySet(side,1));
+            input.BeginGesture(3-side);
+            Assert.False(input.TrySet(3-side,0));
+            Assert.True(input.Pinching);
+            input.BeginGesture(side);
+            input.Observe(2,new HandleGrip(side,31),true,false);
+            Assert.False(input.TrySet(side,1));
+            Assert.Zero(input.Demand);
+        }
+
+        [TestCase(1)] [TestCase(2)]
         public void JawContactCannotCrossPhysicalGripChanges(int hand)
         {
             var route=new JawFeedback();

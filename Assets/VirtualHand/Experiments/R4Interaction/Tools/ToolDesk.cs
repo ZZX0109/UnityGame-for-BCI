@@ -9,7 +9,8 @@ namespace Neuralife.R4Interaction
         JawContacts jaws;
         ToolSpec tool;
         ConfigurableJoint tether;
-        float gap,demand;
+        readonly JawControl jawControl=new JawControl();
+        float gap;
         int lastLeft,lastRight,tracked;
         HandleGrip lastGrip;
         bool lifted;
@@ -51,7 +52,7 @@ namespace Neuralife.R4Interaction
             gap=tool.Max;
             lastLeft=lastRight=tracked=0;
             lastGrip=default;
-            demand=0; pair=new Pair{Gap=gap}; toolFresh=lifted=false;
+            jawControl.Reset(); pair=new Pair{Gap=gap}; toolFresh=lifted=false;
             lastReason=null;
             clamp.Reset();
         }
@@ -66,6 +67,9 @@ namespace Neuralife.R4Interaction
             toolSide=handle.Hand;
             int trackingSide=toolSide!=0 ? toolSide : lastGrip.Side;
             toolFresh=handle.Fresh && (trackingSide==0 || freshStep[trackingSide-1]==step);
+            bool opening=toolSide!=0 && !host.contactDriver.ManualIntent[toolSide-1];
+            bool authorized=jawControl.Observe(step,handle.Grip,toolFresh,opening);
+            if(handle.Grip.Valid && !opening && !authorized) toolFresh=false;
             // The callback runs before this tick's PhysX integration. Only consume
             // the most recently completed collision batch, once.
             leftTip=jaws.Current?jaws.Tips[0]:default;
@@ -80,7 +84,7 @@ namespace Neuralife.R4Interaction
                 Distance=Vector3.Dot(rightTip.World-leftTip.World,handle.transform.forward),
                 Gap=gap,Penetration=Mathf.Max(leftTip.Depth,rightTip.Depth),
                 Grip=handle.Grip,Fresh=toolFresh,Reserved=target && target.Bound,
-                Pinching=demand>.96f,Broken=clamped!=0 && !tether};
+                Pinching=jawControl.Pinching,HandleOpening=opening,Broken=clamped!=0 && !tether};
             if(target)
             {
                 var local=handle.transform.InverseTransformPoint(target.Body.position);
@@ -95,8 +99,6 @@ namespace Neuralife.R4Interaction
                 if(lastGrip.Valid) ToolEvent("tool_release",0,"release",true,lastGrip.Side);
                 if(pair.Grip.Valid) ToolEvent("tool_grab",0,"grip");
                 lastGrip=pair.Grip;
-                demand=0;
-                pair.Pinching=false;
             }
             if(pair.Left!=lastLeft || pair.Right!=lastRight)
             {
@@ -104,13 +106,13 @@ namespace Neuralife.R4Interaction
                 lastLeft=pair.Left; lastRight=pair.Right;
             }
             clamp.Tick(pair,tool);
+            if(clamp.AwaitingOpen) jawControl.Cancel();
             if(clamped!=0 && clamp.Target==0)
             {
                 int old=clamped;
                 Detach();
                 bool opened=clamp.Released==old;
                 ToolEvent(opened?"unclamp":"lost",old,clamp.Reason,opened,priorGrip.Side);
-                if(!opened) demand=0;
             }
             if(clamp.Target!=0 && clamped==0)
             {
@@ -125,7 +127,6 @@ namespace Neuralife.R4Interaction
                 lifted=true;
                 ToolEvent("tool_lift",clamped,"above_rim");
             }
-            if(!toolFresh || handle.Hand==0) demand=0;
             if(lastReason!=clamp.Reason)
             {
                 if(clamp.Reason=="open" && handle.Hand!=0) ToolEvent("tool_open",0,"slider");
@@ -133,7 +134,7 @@ namespace Neuralife.R4Interaction
                     ToolEvent("rejected",0,clamp.Reason,false);
                 lastReason=clamp.Reason;
             }
-            gap=tool.Travel(gap,demand,Time.fixedDeltaTime);
+            gap=tool.Travel(gap,jawControl.Demand,Time.fixedDeltaTime);
             jaws.SetGap(gap);
         }
 
@@ -163,7 +164,7 @@ namespace Neuralife.R4Interaction
         {
             if(!handle) return;
             Detach();
-            demand=0;
+            jawControl.Reset();
             clamp.Reset();
             jaws.Clear();
             if(trace!=null) ToolEvent("reset",0,"reset");
@@ -173,14 +174,25 @@ namespace Neuralife.R4Interaction
         partial void ToolPanel()
         {
             if(!handle) return;
-            Caption($"夹口 {gap*1000:F1} mm   ·   模拟捏合");
-            GUI.enabled=handle.Hand!=0 && toolFresh;
-            demand=GUILayout.HorizontalSlider(demand,0,1);
+            int side=hand+1;
+            string holder=toolSide==1?"左手":toolSide==2?"右手":"未持柄";
+            Caption($"夹口 {gap*1000:F1} mm   ·   模拟捏合   ·   {holder}");
+            bool enabled=jawControl.CanEdit(side) && host.contactDriver.ManualIntent[hand];
+            if(!enabled) jawControl.EndGesture();
+            var evt=Event.current;
+            if(evt.type==EventType.MouseDown && evt.button==0 && enabled) jawControl.BeginGesture(side);
+            GUI.enabled=enabled;
+            float next=GUILayout.HorizontalSlider(jawControl.Demand,0,1);
+            if(next!=jawControl.Demand) jawControl.TrySet(side,next);
             GUILayout.BeginHorizontal();
-            if(GUILayout.Button("松夹留柄")) demand=0;
-            if(GUILayout.Button("合夹")) demand=1;
+            if(GUILayout.Button("松夹留柄")) jawControl.TrySet(side,0);
+            if(GUILayout.Button("合夹")) jawControl.TrySet(side,1);
             GUILayout.EndHorizontal();
+            if(evt.rawType==EventType.MouseUp || evt.rawType==EventType.Ignore) jawControl.EndGesture();
             GUI.enabled=true;
+            if(!enabled)
+                GUILayout.Label(toolSide==0?"握住夹柄后可操作夹口":
+                    side!=toolSide?$"切回{holder}操作夹口":"等待持柄稳定");
             GUILayout.Label($"夹头 {pair.Left} / {pair.Right}   夹持 {clamped}   {clamp.Reason}");
             var center=handle.transform.TransformPoint(-tool.Reach,tool.OffsetY,0);
             foreach(var p in props)

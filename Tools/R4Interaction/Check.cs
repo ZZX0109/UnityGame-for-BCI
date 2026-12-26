@@ -126,6 +126,7 @@ partial class Check
         Archives(args);
         Tools();
         Feedback(args);
+        JawInput();
         JawLoss(args);
         LayoutProbe();
         if(args.Length>0) TraceProbe(512,System.IO.Path.Combine(args[0],"contact-probe"));

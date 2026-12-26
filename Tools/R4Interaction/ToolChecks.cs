@@ -59,6 +59,11 @@ partial class Check
             Expect(clamp.Target==0 && clamp.Reason=="tracking","lost");
             Acquire(); x=sample; x.Broken=true; clamp.Tick(x,spec);
             Expect(clamp.Target==0 && clamp.Reason=="joint_lost","joint failure");
+            Acquire(); x=sample; x.HandleOpening=true; x.Pinching=false;
+            clamp.Tick(x,spec);
+            Expect(clamp.Target==0 && clamp.Released==0 && clamp.Reason=="handle_opening",
+                "opening the hand must override simultaneous jaw release");
+            Refuse(sample,"opening a hand must discard pending closure");
             Acquire(); x=sample; x.Broken=true; x.Pinching=false; clamp.Tick(x,spec);
             Expect(clamp.Target==0 && clamp.Reason=="joint_lost","joint failure must override simultaneous opening");
             foreach(string failure in new[]{"grip_changed","handle_lost","tracking","owned","no_pair","different_targets","slip","penetration"})
