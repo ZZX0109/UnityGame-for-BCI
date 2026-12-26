@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Neuralife R5 · 交互实验回放</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#102d3c;background:#f4f6f8;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+button,select{font:inherit;color:inherit;cursor:pointer;border:1px solid #cad5de;background:white;border-radius:9px;padding:8px 14px;min-height:41px}
+button:hover,select:hover{border-color:#087464}button[aria-pressed=true],.primary{background:#00695c;color:white;border-color:#00695c}
+button:focus-visible,select:focus-visible{outline:3px solid #efad53}button:disabled{opacity:.5;cursor:default}
+main,header>div{max-width:1300px;margin:auto;padding:0 28px}header{background:#103040;color:white;margin-bottom:28px}
+header>div,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header>div{padding-block:17px}header strong{font-size:20px;letter-spacing:.04em}header span{color:#afe7da}
+h1{font-size:clamp(22px,2.3vw,32px);margin:0}small,.muted{color:#526977}small{font-size:14px}
+nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:18px 0 26px}
+nav button{text-align:left;font-size:14px;line-height:1.5;padding:9px 12px}nav b{display:block;font:600 12px/1.8 monospace;opacity:.8}
+.layout{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(262px,1fr);gap:18px;margin:16px 0}
+section,aside,details{background:white;border:1px solid #dce4e9;border-radius:16px;overflow:hidden}
+canvas{width:100%;display:block;background:#112639}.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:16px}
+#time{min-width:80px;text-align:center;font:15px monospace}#line{width:100%;margin:8px 0;accent-color:#007462}
+#trace{padding:0 16px 16px;display:flex;flex-wrap:wrap;gap:6px}#trace button{font-size:13px;padding:4px 8px;min-height:32px}
+aside{padding:20px}h2{margin:0 0 10px;font-size:18px}#event{font-size:19px;overflow-wrap:anywhere;margin:6px 0 14px;color:#00695c;font-weight:650}
+#event.bad{color:#a53d23}dl{margin:0}dl div{border-top:1px solid #e5ecf0;padding:6px 0;display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+dt{color:#526977;overflow-wrap:anywhere}dd{margin:0;font:14px monospace;text-align:right;overflow-wrap:anywhere}
+#metrics{max-height:308px;overflow:auto;margin-top:16px}#metrics div{font-size:13px}
+details{margin:12px 0;padding:16px 20px}summary{cursor:pointer;font-weight:650;font-size:17px}
+table{width:100%;border-collapse:collapse;margin:8px 0}th,td{text-align:left;padding:7px;border-bottom:1px solid #e5ecf0}
+.meter{display:block;height:8px;background:#e0eeee;border-radius:4px}.meter i{display:block;height:100%;background:#0b8a76;border-radius:4px}
+footer{padding:14px 0 36px;font-size:13px;color:#536977}
+@media(max-width:980px){nav{grid-template-columns:repeat(4,minmax(0,1fr))}.layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){main,header>div{padding-inline:12px}nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}nav button{font-size:12px;padding:6px 8px}
+.bar{gap:5px;padding:9px}.bar button,.bar select{padding:6px 10px;font-size:14px}#time{min-width:42px;font-size:13px}table{font-size:12px}details{padding:12px}.row{gap:6px}}
+</style>
+<header><div><strong>Neuralife　/　R5</strong><span>云端合成回放　·　仅供工程验证</span></div></header>
+<main>
+<div class="row"><h1>交互实验回放</h1><small id="total"></small></div>
+<nav aria-label="模块"></nav>
+<div class="row"><h2 id="title"></h2><select id="case" aria-label="选择回放条件"></select></div>
+<div class="layout"><section>
+<canvas width="1600" height="880" aria-label="当前帧的二维投影"></canvas>
+<div class="bar"><button id="go" class="primary">播放</button><button id="prev">上一步</button><button id="next">下一步</button>
+<select id="speed" aria-label="回放速度"><option value="1200">慢放</option><option value="600" selected>常速</option><option value="300">快放</option></select>
+<span id="time"></span><input id="line" type="range" min="0" value="0" aria-label="定位步骤"></div>
+<div id="trace"></div></section>
+<aside><h2>当前事件</h2><div id="event" aria-live="polite"></div><dl id="fields"></dl><dl id="metrics"></dl></aside></div>
+<details open><summary>同输入配对实验</summary>
+<p class="muted">20 组合成偏移。前 4 组用于开发，后 16 组单独留出。各策略使用相同输入，单列遇到失败的样本编号。M02 的误差以镜像目标为参照。</p>
+<table><thead><tr><th>模块与条件</th><th>全组</th><th>留出组</th><th style="width:22%">完成比例</th></tr></thead><tbody id="pairs"></tbody></table>
+<p class="muted" id="misses"></p></details>
+<details><summary>独立刚体复测</summary><p id="physics"></p><p>夹爪两侧接触同一目标后使用有限力约束，放下后检查末段 500 毫秒的支撑与稳定。PyBullet 使用 2 毫秒物理步长，轨迹由 C# 求解器以 20 毫秒间隔导出。</p></details>
+<footer>报告展示 C# 逻辑输出的离散步骤，播放速度仅影响查看节奏。无效或未记录的数值显示为长划线。无真实脑电、患者或设备输入。Unity 场景、PICO 和现场结果均待验证。</footer>
+</main>
+<script>
+const labs=__SCENARIOS__,pairs=__PAIRS__,physical=__PHYSICS__;
+const $=id=>document.getElementById(id),el=tag=>document.createElement(tag),ctx=document.querySelector('canvas').getContext('2d');
+let active=0,example=0,index=0,timer=null;
+const frames=()=>labs[active].examples[example].frames;
+const captions=['镜像双手','运动想象','机械臂','交流板','空间搜索','位置匹配','坐姿踩踏','躯干伸手','路线记忆','虚拟家居','末端迁移','面部反馈'];
+$('total').textContent=labs.length+' 个模块　/　'+labs.reduce((n,m)=>n+m.examples.length,0)+' 组回放';
+function mark(m){
+ const {Type:t,X:x,Y:y,W:w,H:h,Size:s}=m;
+ ctx.fillStyle=ctx.strokeStyle='#'+m.Tint;ctx.beginPath();
+ if(t==='line'){ctx.lineCap='round';ctx.lineWidth=s;ctx.moveTo(x,y);ctx.lineTo(w,h);ctx.stroke()}
+ if(t==='box')ctx.fillRect(x,y,w,h);
+ if(t==='dot'){ctx.arc(x,y,w,0,2*Math.PI);ctx.fill()}
+ if(t==='text'){ctx.textBaseline='top';ctx.font='500 '+s+'px system-ui,sans-serif';ctx.fillText(m.Text,x,y,795-x)}
+}
+function dl(id,rows){
+ $(id).replaceChildren();
+ for(const [k,v] of rows){let box=el('div'),a=el('dt'),b=el('dd');a.textContent=k;b.textContent=v??'—';box.append(a,b);$(id).append(box)}
+}
+function stop(){clearTimeout(timer);timer=null;$('go').textContent='播放'}
+function draw(){
+ let f=frames()[index],d=f.data;
+ ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,800,440);f.marks.forEach(mark);
+ $('event').className=d.reason?'bad':'';$('event').textContent=f.action+' · '+(d.reason||d.event);
+ dl('fields',[['逻辑时间',d.sampleMs+' ms'],['条件',d.condition],['输入',d.source],['目标',d.target],['状态',d.state],['采样',d.valid?'有效':'缺测'],['辅助',d.assist]]);
+ dl('metrics',Object.entries(d.metrics));$('line').value=index;$('time').textContent=(index+1)+' / '+frames().length;
+ $('prev').disabled=index===0;$('next').disabled=index===frames().length-1;
+ Array.from($('trace').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===index));
+}
+function seek(i){stop();index=i;draw()}
+function loadCase(n){
+ example=n;$('case').value=n;$('trace').replaceChildren();$('line').max=frames().length-1;
+ frames().forEach((f,i)=>{let b=el('button');b.textContent=f.action;b.onclick=()=>seek(i);$('trace').append(b)});seek(0);
+}
+function select(n){
+ active=n;let lab=labs[n];$('title').textContent=lab.id+'　'+lab.title;
+ Array.from(document.querySelector('nav').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===n));
+ $('case').replaceChildren();lab.examples.forEach((e,i)=>$('case').add(new Option(e.label,i)));loadCase(0)
+}
+labs.forEach((m,i)=>{let b=el('button'),code=el('b');code.textContent=m.id;b.append(code,captions[i]);b.onclick=()=>select(i);document.querySelector('nav').append(b)});
+function tick(){if(index<frames().length-1){index++;draw()}if(index===frames().length-1)stop();else timer=setTimeout(tick,+$('speed').value)}
+$('go').onclick=()=>{if(timer!==null){stop();return}if(index===frames().length-1){index=0;draw()}$('go').textContent='暂停';timer=setTimeout(tick,+$('speed').value)};
+$('case').onchange=e=>loadCase(+e.target.value);$('line').oninput=e=>seek(+e.target.value);
+$('prev').onclick=()=>seek(index-1);$('next').onclick=()=>seek(index+1);
+for(let p of pairs){let tr=el('tr');for(let v of [p.name,p.total,p.holdout]){let td=el('td');td.textContent=v;tr.append(td)}
+ let td=el('td');if(p.percent===null)td.textContent='平均误差';else{let bar=el('span'),value=el('i');bar.className='meter';value.style.width=p.percent+'%';bar.append(value);td.append(bar)}tr.append(td);$('pairs').append(tr)}
+$('misses').textContent=pairs.filter(p=>p.failures.length).map(p=>p.name+' 未完成 '+p.failures.join('、')).join('。');
+$('physics').textContent=physical;select(0);
+</script>
+</html>

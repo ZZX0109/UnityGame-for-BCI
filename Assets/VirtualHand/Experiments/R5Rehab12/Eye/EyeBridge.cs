@@ -17,7 +17,7 @@ namespace Neuralife.Rehab
             if(!view || view.Current==null || view.Current.Done || view.Current.Locked || view.Current.Playback)return;
             var lab=view.Current;
             if(lab!=previous) {previous=lab;clock=new GazeClock();}
-            if(!sensor || !sensor.isActiveAndEnabled || !projection || !body)
+            if(!sensor || !sensor.view || !sensor.isActiveAndEnabled || !projection || !body)
             {view.Send("loss");return;}
             GazeFrame f=sensor.Sample();
             string source=f.Source.ToString();

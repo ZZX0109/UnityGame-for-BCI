@@ -65,6 +65,7 @@ static partial class Check
     }
     static void Main(string[] args)
     {
+        if(args.Length>0 && args[0]=="scenarios") {Scenarios();return;}
         if(args.Length>0 && args[0]=="paths")
         {
             Console.WriteLine("trial,phase,tMs,x,y,grip");
