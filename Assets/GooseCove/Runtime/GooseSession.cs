@@ -147,6 +147,13 @@ namespace GooseCove.Sorting
             Clear();
         }
 
+        public void Invalidate()
+        {
+            Cancel();
+            Epoch++;
+            previous = 0;
+        }
+
         void Clear()
         {
             Held = Hand = -1;

@@ -43,10 +43,10 @@ def unpack_glb(path):
         shade = .66 + .34 * max(0., .83*ny + .40*nz - .38*nx)
         color = [round(255 * (min(1., c*shade)**(1/2.2))) for c in rgb]
         # +Z in the web viewer points at its camera. Mirror to Unity's -Z.
-        # This reflection also changes CCW to Unity's clockwise front face.
+        # The reflection reverses the mesh winding, corrected below.
         result += struct.pack("<hhhBBB", *(round(v * 30000) for v in (x, y, -z)), *color)
-    for i, in indices:
-        result += struct.pack("<H", i)
+    for i in range(0, len(indices), 3):
+        result += struct.pack("<HHH", indices[i][0], indices[i+2][0], indices[i+1][0])
     return result
 
 
@@ -57,11 +57,18 @@ def validate(raw):
         size, count = struct.unpack_from("<HH", raw, offset)
         offset += 4
         assert 0 < size < 10000 and count and count % 3 == 0
-        heights = [struct.unpack_from("<h", raw, offset + i*9+2)[0] for i in range(size)]
+        vertices = [struct.unpack_from("<hhh", raw, offset + i*9) for i in range(size)]
+        heights = [vertex[1] for vertex in vertices]
         assert min(heights) == 0 and 24000 < max(heights) < 30000
         offset += size * 9
         indices = struct.unpack_from(f"<{count}H", raw, offset)
         assert max(indices) < size
+        volume = 0
+        for i in range(0, count, 3):
+            a, b, c = (vertices[j] for j in indices[i:i+3])
+            volume += (a[0]*(b[1]*c[2]-b[2]*c[1]) + a[1]*(b[2]*c[0]-b[0]*c[2])
+                       + a[2]*(b[0]*c[1]-b[1]*c[0]))
+        assert volume > 0, f"{name} faces point inward"
         offset += count * 2
         print(name, size, "vertices,", count // 3, "triangles")
     assert offset == len(raw)
