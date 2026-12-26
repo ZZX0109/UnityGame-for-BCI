@@ -37,3 +37,8 @@ ArtSource/Avatar/generated/*/INCIDENT_*/
 
 # Local per-run histories with provenance
 /Replays/
+# Local BCI sources, private scope traces, and untracked experiment exports
+*.gdf
+*.npz
+*.motor.jsonl
+/BCILocal/

@@ -11,3 +11,7 @@
 - `r3/a-analysis-20261221-1709` 05d69211 的 R3A/fusion.py 提供眼动驻留、新鲜度和仅预览约束。
 - `sdk04` 01cc9e92 的本地 SDK 已随工程打包。复用 Wire 和 LocalLab。检查 `r3/b-glove-1710` d75ab368 的 GloveIntentGate，保留本工程已有的只读手套帧、显示绑定及 R2GloveBench，避免引入训练控制器或设备依赖。
 - Unity 2022.3.62f3c1，Test Framework 1.1.33，SDK 1.0.0 和 glTFast 6.13.1 本地包，PICO OpenXR 为固定 Git 依赖。云端无 Editor，另配 Python 3.12 虚拟环境和 .NET 8 作独立验证。下一步实现信号接口。
+
+## 02 输入层 · 2026-12-26 16:30:53
+
+重用合成器、Ofner 格式与训练窗口。CSV、NPZ、JSONL、EDF 及只读输入校验测试 11 项通过。未取得本地授权 GDF。下一步接入解码器和意图协议。
