@@ -68,6 +68,7 @@ namespace Neuralife.R4Interaction
         public bool Finished { get; private set; }
         public string Id => id;
         public int Sequence => serial;
+        public int LastStep => last;
         public Trace(string build, int seed, string layout, string condition, double seconds, string timer="fixed",int? objectCount=null,int jawTool=0)
         {
             if (!(seconds>0 && seconds<1)) throw new ArgumentOutOfRangeException(nameof(seconds));

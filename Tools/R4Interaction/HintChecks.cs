@@ -42,6 +42,18 @@ partial class Check
         Expect(!new Measurement(MeasureSource.Simulated,"fixture","proxy",true,.5,1).Calibrated,"no calibration spoof");
 
         FeedbackFaults();
+        FeedbackWindow();
+        var ordered=new HintObserver(new Trace("test",17,"delayed","Fake",.02),FeedbackMode.Fake,.02);
+        var delayed=new PatchSample{Id=101,Side=1,Gap=0};
+        ordered.Observe(20,delayed);
+        ordered.Observe(21,delayed);
+        delayed.Side=2;
+        ordered.Observe(5,delayed);
+        ordered.Observe(6,delayed);
+        Expect(ordered.Fake.Received.Count==1,"an old second-hand stream cannot emit");
+        ordered.Observe(21,delayed);
+        ordered.Observe(22,delayed);
+        Expect(ordered.Fake.Received.Count==2,"concurrent hands may share a current step");
         if(args.Length>0)
         {
             var cueLog=new Trace(args.Length>1?args[1]:"test",17,"cue_fixture","Fake",.02,"fixture");
@@ -114,6 +126,48 @@ partial class Check
                 stream.Finish(35,TrialStop.Manual);
             }
             if(args.Length>0) stream.Export(archived?System.IO.Path.Combine(args[0],"scored"):args[0]);
+        }
+    }
+
+    static void FeedbackWindow()
+    {
+        foreach(var mode in new[]{FeedbackMode.Fake,FeedbackMode.Unsupported})
+        {
+            var trace=new Trace("test",17,"window",mode.ToString(),.02,"fixture",1);
+            var observer=new HintObserver(trace,mode,.02);
+            var sample=new PatchSample{Side=1,Id=101,Zone=0,Gap=0};
+            for(int i=0;i<HintObserver.HistoryLimit;i++)
+            {
+                observer.Observe(12*i+1,sample);
+                observer.Observe(12*i+2,sample);
+            }
+            int t=12*(HintObserver.HistoryLimit-1)+2;
+            Expect(observer.AcceptedCount==HintObserver.HistoryLimit,"warm feedback history");
+            string oldest=observer.Recorder.Received[0].CommandId;
+            var other=sample; other.Side=2;
+            observer.Observe(t+1,other);
+            observer.Observe(t+2,other);
+            Expect(observer.AcceptedCount==HintObserver.HistoryLimit+1 &&
+                observer.Recorder.Received.Count==HintObserver.HistoryLimit &&
+                observer.Recorder.Received[0].CommandId!=oldest,"rotate the oldest accepted command");
+            Expect(observer.Fake.Received.Count==(mode==FeedbackMode.Fake?HintObserver.HistoryLimit:0),
+                "no simulated receipt in unsupported mode");
+            sample.Zone=1;
+            observer.Observe(t+3,sample);
+            observer.Observe(t+4,sample);
+            Expect(observer.Receipts[0]=="cooldown" && observer.AcceptedCount==HintObserver.HistoryLimit+1,
+                "batch boundary cannot reset the per-hand cooldown");
+            int before=trace.Sequence;
+            sample.Zone=2;
+            observer.Observe(1,sample);
+            observer.Observe(2,sample);
+            Expect(trace.Sequence==before,"no replay after rotating the dispatcher");
+            Expect(!observer.BeginStep(t,true,true) && !observer.BeginStep(t+5,true,true),
+                "a reversed frame stops the observer");
+            trace.ObjectSummary(t+5,101,0,new Transfer());
+            trace.Finish(t+5,TrialStop.Manual);
+            var closed=new HintObserver(trace,mode,.02);
+            Expect(!closed.BeginStep(t+6,true,true),"never reopen archived feedback");
         }
     }
 

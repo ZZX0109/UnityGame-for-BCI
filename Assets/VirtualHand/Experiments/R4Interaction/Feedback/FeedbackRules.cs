@@ -80,7 +80,11 @@ namespace Neuralife.R4Interaction
         readonly Dictionary<(int,int,int),History> state=new Dictionary<(int,int,int),History>();
         readonly Dictionary<(int,int,string),int> recent=new Dictionary<(int,int,string),int>();
         readonly ManualHandClock clock=new ManualHandClock("fixed");
-        readonly FeedbackDispatcher bus;
+        // Full evidence lives in Trace. Keep just a recent diagnostic window here.
+        public const int HistoryLimit=256;
+        public int AcceptedCount { get; private set; }
+        FeedbackDispatcher bus;
+        int lastSource, batchSize, latestStep;
         readonly Trace trace;
         readonly IPulse pulse;
         readonly double dt;
@@ -93,14 +97,23 @@ namespace Neuralife.R4Interaction
         public HintObserver(Trace trace,FeedbackMode mode,double dt,IPulse pulse=null)
         {
             this.trace=trace; this.mode=mode; this.dt=dt; this.pulse=pulse;
+            StartBatch();
+        }
+        void StartBatch()
+        {
+            batchSize=0;
             bus=new FeedbackDispatcher(clock);
             bus.RegisterSink(Recorder);
             if(mode==FeedbackMode.Fake) bus.RegisterSink(Fake);
             else bus.RegisterSink(new NullFeedbackSink());
         }
+        bool Current(int step) => !trace.Finished && step>0 && step>=latestStep && step>=trace.LastStep;
+
         public bool BeginStep(int step,bool leftFresh,bool rightFresh)
         {
             if(stopped) return false;
+            if(!Current(step)) { Stop(); return false; }
+            latestStep=step;
             if(leftFresh && rightFresh) return true;
             // Check both streams before processing either hand. Never emit a
             // command in the last tick merely because its hand was read first.
@@ -119,12 +132,15 @@ namespace Neuralife.R4Interaction
             if(stopped) return;
             stopped=true;
             state.Clear(); recent.Clear();
+            bus=null;
             pulse?.Stop();
         }
 
         public void Observe(int step,PatchSample p)
         {
             if(stopped || mode==FeedbackMode.Off || p.Side<1 || p.Side>2 || p.Id<=0 || p.Zone<0 || p.Zone>7) return;
+            if(!Current(step)) return;
+            latestStep=step;
             var key=(p.Side,p.Id,p.Zone);
             if(!state.TryGetValue(key,out var h)) state[key]=h=new History();
             if(step<=h.Last) return;
@@ -162,6 +178,22 @@ namespace Neuralife.R4Interaction
             if(sliding && !h.Slip) Emit(step,p,"slip",true);
             h.Slip=sliding;
         }
+        bool Submit(int source,FeedbackCommand command)
+        {
+            // This private dispatcher only receives commands built from this trial's
+            // strictly increasing observation sequence. Keep the watermark across
+            // batches so an old ID can never be admitted after rotation.
+            if(source<=lastSource) return false;
+            lastSource=source;
+            if(batchSize==HistoryLimit) StartBatch();
+            batchSize++;
+            if(!bus.Submit(command).Accepted) return false;
+            AcceptedCount++;
+            if(Recorder.Received.Count>HistoryLimit) Recorder.Received.RemoveAt(0);
+            if(Fake.Received.Count>HistoryLimit) Fake.Received.RemoveAt(0);
+            return true;
+        }
+
         void Emit(int step,PatchSample p,string reason,bool valid)
         {
             var key=(p.Side,p.Id,reason);
@@ -185,8 +217,7 @@ namespace Neuralife.R4Interaction
             string detail=Trace.Fields("source_seq",source,"zone",p.Zone,"reason",reason,
                 "amplitude",amplitude,"measurement",null,"latency_us",null,"latency_basis","no_sensor_clock");
             trace.Event(step,"H","request",p.Side,p.Id,p.Tool,true,detail);
-            var result=bus.Submit(cmd);
-            string receipt=!result.Accepted?"refused":mode==FeedbackMode.Fake?"simulated":
+            string receipt=!Submit(source,cmd)?"refused":mode==FeedbackMode.Fake?"simulated":
                 mode==FeedbackMode.Controller && pulse!=null?pulse.Send(p.Side,amplitude):"unsupported";
             Receipts[p.Side-1]=receipt;
             trace.Event(step,"H",receipt,p.Side,p.Id,p.Tool,

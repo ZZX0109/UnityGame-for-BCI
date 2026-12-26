@@ -116,6 +116,11 @@ partial class Check
     }
     static void Main(string[] args)
     {
+        if(args.Length>0 && args[0]=="--feedback-probe")
+        {
+            FeedbackProbe(32768,args.Length>1?args[1]:null);
+            return;
+        }
         if(args.Length>0 && args[0]=="--trace-probe")
         {
             TraceProbe(32768,args.Length>1?args[1]:null);
@@ -129,7 +134,11 @@ partial class Check
         JawInput();
         JawLoss(args);
         LayoutProbe();
-        if(args.Length>0) TraceProbe(512,System.IO.Path.Combine(args[0],"contact-probe"));
+        if(args.Length>0)
+        {
+            TraceProbe(512,System.IO.Path.Combine(args[0],"contact-probe"));
+            FeedbackProbe(4096,System.IO.Path.Combine(args[0],"feedback-probe"));
+        }
         Console.WriteLine("PASS "+count+" assertions");
     }
 }

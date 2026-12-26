@@ -158,6 +158,23 @@ namespace Neuralife.R4Interaction.Tests
         }
 
         [Test]
+        public void DelayedOtherHandCannotRewindFeedback()
+        {
+            var log=new Trace("edit",17,"test","Fake",.02);
+            var observer=new HintObserver(log,FeedbackMode.Fake,.02);
+            var patch=new PatchSample{Side=1,Id=101,Gap=0};
+            observer.Observe(20,patch);
+            observer.Observe(21,patch);
+            patch.Side=2;
+            observer.Observe(5,patch);
+            observer.Observe(6,patch);
+            Assert.AreEqual(1,observer.AcceptedCount);
+            observer.Observe(21,patch);
+            observer.Observe(22,patch);
+            Assert.AreEqual(2,observer.AcceptedCount);
+        }
+
+        [Test]
         public void NoFeedbackAfterStop()
         {
             var o=new HintObserver(new Trace("edit",81,"test","Fake",.02),FeedbackMode.Fake,.02);

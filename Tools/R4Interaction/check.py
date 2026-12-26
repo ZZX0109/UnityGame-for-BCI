@@ -93,6 +93,13 @@ def check_buffers(root):
             and len(report["object_summaries"])==12 and report["last_step"]==512
             and report["events"]=={"O.reset":14,"O.touch":64,"H.observation":128}
             and report["cue_decisions"]=={"silent":64,"visual":64}, "chunked trial mismatch")
+    simulated, = root.glob("feedback-probe/*/events.jsonl")
+    result = audit(simulated.parent)
+    require(result["status"]=="ended" and result["last_step"]==4096 and result["condition"]=="Fake"
+            and result["events"]=={"O.reset":14,"O.touch":512,"H.observation":1024,
+                                   "H.request":512,"H.simulated":512}
+            and result["cue_decisions"]=={"silent":512,"request":512},"feedback lost at batch boundary")
+    print("PASS 512 requests and receipts retained across simulated feedback batches")
     path, = root.glob("archives/utf8/*/events.jsonl")
     report = audit(path.parent)
     require(report["build"]=="界"*9000+'🖐\u2028\u0085\u2029\n"\\' and report["rejected"]==[(1,"test")], "UTF-8 truncation")
