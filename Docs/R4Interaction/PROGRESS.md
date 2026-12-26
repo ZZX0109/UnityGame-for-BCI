@@ -77,3 +77,9 @@ check.py 通过 946 个断言，新增 12 类异常全部拒绝，包括请求�
 
 报告增加实际抓取的步号、实例、手侧、持有关系和工具，以及最近记录的累计误抓、额外抬升、换物数和逐物汇总。记录缺失时返回 null。复测合成 1 mm 穿入连续 3 步、无观测物体和放稳前释放证据。发现释放时未确认搬运仍可由损坏的放稳行声称成功，现同时核验两行。拒绝累计值和峰值倒退。
 check.py 退出 0，946 条断言通过，交接 14、反馈 12、归档 15、其他事件流 25 个反例全部拒绝。Unity 桌面仿真未执行，真机暂缓。下一步按当前 HEAD 跑全库 pytest、自检和兼容编译，更新 TEST_REPORT.md。
+
+## 2026-12-27 03:17:13 · document desktop recovery, audit results and outstanding Unity checks · 检查点 72760f2
+
+北京时间 03:00:09 开始的本次复查历时约 17 分钟，未跨满一小时。分支 r4/interaction-tool-haptics，代码检查点 72760f21d6a933ae864efec69bf95c3cab7c3283。终检前已核对 git status --short --branch、git rev-parse HEAD、git diff --stat、git diff --check 和远端，基线未变。本轮仅修改 R4Interaction 源码、工具、测试与文档。
+O 完成双向交接和连续离桌搬运核验。T 复测餐夹、镊子、松夹留柄、连续两件的合成规则和 4 类新旧切片条件。H 复测 4 种离线条件、提示归属、强度和缺测。python Tools/R4Interaction/check.py 退出 0，946 条断言、6 项结构、66 个损坏反例和失败保留通过。python Tools/R4Interaction/baseline.py 单独复跑通过。python -m pytest -q 退出 0，275 通过、0 失败、0 跳过，另 181 个子测试通过，1 条 anyio 弃用警告。兼容编译退出 0，不能替代 Unity 2022 验证。
+Unity Editor 不可用，源码预期 16 个 EditMode、6 个 PlayMode 均未执行，桌面碰撞、连续装盘、旧任务回归和场景性能仍待验证。全部真机项目用户暂缓。恢复按 HANDOFF.md 先核对远端和本地、复跑 check.py。下一轮优先核查实际工具脱落时的手侧和接触反馈、12 件长试次的记录开销与可用桌面证据。
