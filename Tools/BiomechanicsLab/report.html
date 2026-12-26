@@ -75,7 +75,7 @@ const reasons={segment_start:'分段首帧',segment_boundary:'分段切换',time
 function update(){
  const idx=Number(slider.value)+(demo?Number($('condition').value)*(Number(slider.max)+1):0);
  const r=data.rows[idx], q=r.elbow_rad, L=data.arm.length_m, R=L+data.arm.hand_com_offset_m;
- txt('picker',demo?'手持 '+fixed(data.payload_kg)+' kg　支撑 '+fixed(r.forces[1].fy_n,1)+' N':(r.side===1?'左':'右')+'侧　'+fixed(r.timestamp_s,3)+' s　'+(r.assisted?'有辅助':'无辅助标记'));
+ txt('picker',demo?'手持 '+fixed(data.payload_kg)+' kg　支撑 '+fixed(r.forces[1].fy_n,1)+' N':(r.side===1?'左':'右')+'侧　'+fixed(r.timestamp_s,3)+' s　'+(r.assisted?'有辅助':'无辅助标记')+'　载荷来源 '+(r.load_origin||'未知'));
  txt('frame',demo?'屈伸扫描 · 5° 步进':'记录 '+(idx+1)+' / '+data.rows.length);
  txt('theta',fixed(q*180/Math.PI,1));txt('reach',fixed(r.wrist_xy_m[0]*1000,1));
  txt('gravity',fixed(r.gravity_nm,3));txt('external',fixed(r.external_nm,3));txt('torque',fixed(r.required_nm,3));

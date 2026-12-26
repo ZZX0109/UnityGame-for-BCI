@@ -1,0 +1,6 @@
+# Local session inputs / derived output. Do not commit recordings or reports.
+*.ndjson
+*.json
+*/index.html
+*/pinch_*.xml
+*/hinge.xml

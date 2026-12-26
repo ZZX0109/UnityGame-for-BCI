@@ -41,7 +41,8 @@ def trial(entry, root):
         ch = r["channels"]
         if not ("reference" in ch and "emg" in ch):
             continue
-        if ch["reference"]["independent"] is not True:
+        if (ch["reference"]["independent"] is not True or
+                ch["reference"]["instrument"] == r["force_instrument"]):
             raise ValueError("reference must be independently recorded")
         usable.append((features(r), number(ch["reference"]["torque_nm"], "reference")))
     if not usable:

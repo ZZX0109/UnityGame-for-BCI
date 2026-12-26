@@ -26,6 +26,14 @@ def records(path):
             yield obj
 
 
+def checksum(path):
+    h = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for block in iter(lambda: stream.read(65536), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
 def integer(row, key):
     value = row[key]
     if type(value) is not int or value < 0:
@@ -106,7 +114,7 @@ def analyze(path, loads_path, arm):
     raw = Path(path)
     if raw.name.endswith(".partial"):
         raise ValueError("use a finalized trace")
-    digest = hashlib.sha256(raw.read_bytes()).hexdigest()
+    digest = checksum(raw)
     loads = load_index(loads_path, digest)
     rows, prev = [], {}
     for row in records(raw):
@@ -135,7 +143,7 @@ def analyze(path, loads_path, arm):
         prev[side] = epoch, revision, stamp, q, row["sourceId"]
         if row["isValid"] is not True or row["hasPose"] is not True:
             reason.append("invalid_pose")
-        if row["inputFrameStatus"] == 2:
+        if integer(row, "inputFrameStatus") not in (0, 1):
             reason.append("stale")
         if shoulder > MAX_SHOULDER:
             reason.append("shoulder_out_of_plane")
@@ -146,10 +154,13 @@ def analyze(path, loads_path, arm):
             reason.append("unknown_load")
         else:
             demand = arm.demand(q, item["forces"])
+        if type(row["hasAssistance"]) is not bool:
+            raise ValueError("ambiguous assistance flag")
         result = dict(side=side, epoch=epoch, revision=revision, timestamp_s=stamp,
                       elbow_rad=q, wrist_xy_m=arm.fk(q), source=row["sourceId"],
                       provenance=row["provenance"], assisted=row["hasAssistance"],
                       load_origin=item.get("origin"), forces=item.get("forces"),
+                      force_instrument=item.get("force_instrument"),
                       channels=channels, excluded=reason, required_nm=None,
                       allocation=None)
         if not reason:
