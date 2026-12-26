@@ -1,0 +1,33 @@
+{
+  "blender": "4.3.2",
+  "channels": {
+    "BrowLeft": {
+      "max_mm": 14.19,
+      "moved_vertices": 211
+    },
+    "BrowRight": {
+      "max_mm": 14.19,
+      "moved_vertices": 211
+    },
+    "JawOpen": {
+      "max_mm": 22.153,
+      "moved_vertices": 1049
+    },
+    "SmileLeft": {
+      "max_mm": 13.273,
+      "moved_vertices": 519
+    },
+    "SmileRight": {
+      "max_mm": 13.273,
+      "moved_vertices": 519
+    }
+  },
+  "fbx_round_trip": true,
+  "fbx_tolerance_m": 1e-06,
+  "preview_rendered": true,
+  "source": "procedural",
+  "tested_corners": 32,
+  "tested_interior_poses": 9,
+  "triangles": 14724,
+  "vertices": 7434
+}

@@ -18,6 +18,7 @@ namespace Neuralife.Rehab
             ["M06"] = () => new Navigation(),
             ["M09"] = () => new Home(),
             ["M11"] = () => new TerminalHand(),
+            ["M10"] = () => new Face(),
         };
         public static string[] Keys(string script) => script.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries);
     }
