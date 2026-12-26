@@ -88,6 +88,31 @@ class LogicTests
         Check(history.Gate.Command=="HOLD" && history.Gate.ClosingSince==100, "SDK handoff");
         history.Step(300);
         Check(history.Gate.Stopped && history.Gate.ClosingSince<0, "SDK stop");
+        using var scripted = new MotorSession(MotorTask.Cylinder,true,"preset");
+        var report = new MotorReport(scripted);
+        for(int t=0;t<=9000;t+=25)
+        {
+            scripted.Step(t);
+            var tick = new MotorTick{ms=t};
+            if(!scripted.Gate.Stopped)
+                tick.lanes=Enumerable.Range(0,3).Select(i=>new MotorLane{
+                    closure=t>=1300 && t<6800 ? 1 : 0,
+                    state="test", geometry=true, grip=t>=1400 && t<6450,
+                    dropped=i==1 && t>=5000, released=t==6450, penetrationMm=.01
+                }).ToArray();
+            report.Add(scripted,tick);
+        }
+        Check(report.Summary.graspRate.SequenceEqual(new double?[]{1,0,1}) &&
+              report.Summary.drops[1]==1 && report.Summary.falseTriggers==0, "independent grip and drop accounting");
+        Check(report.Ticks[52].lanes[0].responseMs==100 &&
+              report.Ticks[56].lanes[0].completeMs==200, "response versus completion");
+        var dir=report.Export(Path.GetDirectoryName(args[0]));
+        using var json=System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(dir,"results.json")));
+        Check(json.RootElement.GetProperty("summary").GetProperty("hardwareFeedback").ValueKind==
+            System.Text.Json.JsonValueKind.Null && json.RootElement.GetProperty("frames").GetArrayLength()==361,
+            "null hardware and JSON readback");
+        Check(File.ReadLines(Path.Combine(dir,"frames.csv")).Count()==1084 &&
+              File.ReadAllText(Path.Combine(dir,"report.html")).Contains("RH5DG2"), "CSV and standalone HTML");
         Console.WriteLine(checks+" checks passed");
     }
 }

@@ -18,7 +18,7 @@ def main():
             for member in sdk:
                 if member.name.startswith('package/Runtime/') and member.name.endswith('.cs'):
                     (d/Path(member.name).name).write_bytes(sdk.extractfile(member).read())
-        for f in ('MotorProtocol.cs', 'MotorSession.cs', 'SdkHistory.cs'):
+        for f in ('MotorProtocol.cs', 'MotorSession.cs', 'SdkHistory.cs', 'MotorReport.cs'):
             shutil.copy(RUNTIME/f, d)
         shutil.copy(HERE/'LogicTests.cs', d)
         (d/'Check.csproj').write_text("""<Project Sdk="Microsoft.NET.Sdk">
