@@ -24,11 +24,33 @@ namespace Neuralife.R4Interaction
         }
     }
 
+    // Use the actual physical joint. A palm rebase may advance the logical
+    // binding generation while keeping the same hand and the same joint.
+    public readonly struct HandleGrip
+    {
+        public readonly int Side, Joint;
+        public HandleGrip(int side,int joint) { Side=side; Joint=joint; }
+        public bool Valid => (Side==1 || Side==2) && Joint!=0;
+        public bool Matches(HandleGrip other) => Side==other.Side && Joint==other.Joint;
+    }
+
     // Enter from outside over the lip without dropping below its height.
     public sealed class PlateRoute
     {
         bool armed;
         public bool Eligible { get; private set; }
+        HandleGrip settlingGrip;
+
+        // Evaluate before Advance clears the crossing on release. The original
+        // grip must remain live for the whole settling interval.
+        public bool MaySettle(bool free,bool inside,bool released,HandleGrip grip)
+        {
+            if(!free || !inside || !grip.Valid) settlingGrip=default;
+            else if(released && Eligible) settlingGrip=grip;
+            else if(!grip.Matches(settlingGrip)) settlingGrip=default;
+            return settlingGrip.Valid;
+        }
+
         public bool Advance(bool clamped,bool raised,bool outside,bool inside)
         {
             if(!clamped) { armed=Eligible=false; return false; }
@@ -44,49 +66,76 @@ namespace Neuralife.R4Interaction
     {
         public int Left,Right;
         public float Gap,Distance,LeftDot,RightDot,Slip,Penetration;
-        public bool HandHeld,Fresh,Reserved,Pinching,Broken;
+        public HandleGrip Grip;
+        public bool Fresh,Reserved,Pinching,Broken;
     }
 
     public sealed class Clamp
     {
         public int Target { get; private set; }
+        public int Released { get; private set; }
         public int Dwell { get; private set; }
         public string Reason { get; private set; }="open";
         int candidate;
+        HandleGrip holder;
         bool interlocked;
         public void Reset()
         {
-            Target=Dwell=candidate=0;
+            Released=Target=Dwell=candidate=0;
+            holder=default;
             Reason="reset";
             interlocked=true;
         }
         public void Tick(Pair p, ToolSpec s)
         {
-            if(!p.Pinching) interlocked=false;
+            Released=0;
+            // User input describes the desired gap. Judge the completed physics
+            // batch first, even if opening and a failure arrive in the same tick.
             string problem=
                 !p.Fresh?"tracking":
-                !p.HandHeld?"handle_lost":
-                !p.Pinching?"open":
-                interlocked?"rearm":
+                !p.Grip.Valid?"handle_lost":
+                candidate!=0 && !p.Grip.Matches(holder)?"grip_changed":
                 p.Broken?"joint_lost":
-                p.Reserved?"owned":
-                p.Left<=0 || p.Right<=0?"no_pair":
-                p.Left!=p.Right || Target!=0 && p.Left!=Target?"different_targets":
-                !(p.LeftDot>=.75f && p.RightDot>=.75f)?"wrong_face":
-                !(p.Gap>=s.Min-.0001f && p.Gap<=s.Span+.0012f &&
-                  p.Distance>=p.Gap-.002f && p.Distance<=p.Gap+.002f)?"spacing":
-                !(p.Penetration>=0 && p.Penetration<=.002f)?"penetration":
-                !(p.Slip>=0 && p.Slip<=.003f)?"slip":null;
+                p.Reserved?"owned":null;
+            if(problem==null && (Target!=0 || p.Pinching))
+                problem=ContactFailure(p,s);
             if(problem!=null)
             {
-                if((Target!=0 || !p.HandHeld || !p.Fresh) && p.Pinching) interlocked=true;
-                Target=Dwell=candidate=0;
-                Reason=problem;
+                if(Target!=0 || !p.Grip.Valid || !p.Fresh || problem=="grip_changed") interlocked=true;
+                Clear(problem);
                 return;
             }
+            if(!p.Pinching)
+            {
+                interlocked=false;
+                Released=Target;
+                Clear("open");
+                return;
+            }
+            if(interlocked) { Clear("rearm"); return; }
+            holder=p.Grip;
             if(p.Left!=candidate) { candidate=p.Left; Dwell=0; }
             if(++Dwell>=3) Target=candidate;
             Reason=Target==0?"dwell":"stable";
+        }
+
+        void Clear(string reason)
+        {
+            Target=Dwell=candidate=0;
+            holder=default;
+            Reason=reason;
+        }
+
+        string ContactFailure(Pair p, ToolSpec s)
+        {
+            if(p.Left<=0 || p.Right<=0) return "no_pair";
+            if(p.Left!=p.Right || Target!=0 && p.Left!=Target) return "different_targets";
+            if(!(p.LeftDot>=.75f && p.RightDot>=.75f)) return "wrong_face";
+            if(!(p.Gap>=s.Min-.0001f && p.Gap<=s.Span+.0012f &&
+                 p.Distance>=p.Gap-.002f && p.Distance<=p.Gap+.002f)) return "spacing";
+            if(!(p.Penetration>=0 && p.Penetration<=.002f)) return "penetration";
+            if(!(p.Slip>=0 && p.Slip<=.003f)) return "slip";
+            return null;
         }
     }
 }

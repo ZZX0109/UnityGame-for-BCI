@@ -78,6 +78,15 @@ partial class Check
         gate.Choose(1,new[]{e},0);
         gate.Choose(2,new[]{e},0);
         Expect(gate.Choose(4,new[]{e},0)==0,"missing step resets dwell");
+        var brush=new Arbiter();
+        for(int step=1;step<=4;step++)
+            Expect(brush.Choose(step,new[]{e,other},e.Id)==e.Id,"keep the current owner");
+        Expect(brush.Choose(5,new[]{other},0)==0,"brush must not preload next acquisition");
+        Expect(brush.Choose(6,new[]{other},0)==0,"fresh dwell after brush");
+        Expect(brush.Choose(7,new[]{other},0)==other.Id,"new acquisition after release");
+        Expect(brush.Choose(7,new[]{other},0)==0 && brush.Reason=="stale_step","duplicate sample");
+        Expect(brush.Choose(6,new[]{other},0)==0,"old sample");
+        Expect(brush.Choose(8,new[]{other},e.Id)==0 && brush.Reason=="lost_support","no fallback");
         var log=new List<string>();
         var exchange=new Transfer();
         exchange.Step(new Observation{Bound=true,Fresh=true,Owner=1},10,log.Add);

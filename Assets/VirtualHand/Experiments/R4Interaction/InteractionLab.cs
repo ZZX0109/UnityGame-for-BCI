@@ -148,7 +148,7 @@ namespace Neuralife.R4Interaction
             foreach(var p in props)
             {
                 int id=p.Spec.Id;
-                p.Hand=0; p.Slip=null;
+                p.Hand=0; p.Slip=null; p.Grip=default;
                 p.Bound=lab.contactDriver.ActiveGraspHost.TryGetGraspOwner(id,out _) ||
                     lab.executor.TryGetBinding(id,out var any) && any.Valid;
                 if(lab.TryGetManualGraspFeedback(id,out var f) && f.Owner.HasValue &&
@@ -157,6 +157,7 @@ namespace Neuralife.R4Interaction
                     binding.OwnerHand==f.Owner.Value && binding.Joint && binding.AnchorBody)
                 {
                     p.Hand=(int)f.Owner.Value+1;
+                    p.Grip=new HandleGrip(p.Hand,binding.Joint.GetInstanceID());
                     p.LastHand=p.Hand;
                     p.Slip=binding.SlipM;
                 }
@@ -193,24 +194,19 @@ namespace Neuralife.R4Interaction
             float bottom=p.Profile.colliders.Min(c=>c.bounds.min.y);
             bool inside=flat.magnitude+p.Spec.Width*.5f<=radius;
             bool elevated=bottom>front.y+(toolId!=0?Rim:.005f);
-            if(toolId!=0 && p.Spec.ToolTarget)
-            {
-                if(owner!=0 || !inside || handle.Hand==0 || !toolFresh) p.Plating=false;
-                else if(prior==3) p.Plating=opened && p.Route.Eligible;
-            }
+            bool released=prior==3 ? clamp.Released==id : prior!=0 && !host.contactDriver.ManualIntent[prior-1];
+            bool canSettle=toolId==0 || p.Spec.ToolTarget && p.Route.MaySettle(
+                owner==0 && !p.Bound,inside,prior==3 && released,toolFresh?handle.Grip:default);
             bool moved=toolId!=0 ? p.Route.Advance(owner==3,elevated,flat.magnitude>radius,inside) :
                 Vector2.Distance(new Vector2(at.x,at.z),new Vector2(p.StartPoint.x,p.StartPoint.z))>.035f;
             bool still=body.velocity.sqrMagnitude<.0004f && body.angularVelocity.sqrMagnitude<.16f;
-            bool released=prior==3 ? opened : prior!=0 && !host.contactDriver.ManualIntent[prior-1];
             var observation=new Observation{
                 Owner=owner, Bound=p.Bound || owner==3, Fresh=p.Fresh && (prior!=3 || toolFresh),
-                Touch=touch,Moving=!still,Raised=elevated,Transported=moved,Inside=inside,
+                Touch=touch,Moving=!still,Raised=elevated,Transported=moved,Inside=inside && canSettle,
                 Still=still,Supported=p.OnBase && Mathf.Abs(bottom-baseY)<.002f &&
                     (!p.Spec.Wrap || Vector3.Dot(p.transform.up,Vector3.up)>.96f),
                 IntendedRelease=released,Depth=depth};
             if(!observation.Fresh && prior!=0) observation.Bound=false;
-            if(toolId!=0 && p.Spec.ToolTarget && !p.Plating)
-                observation.Inside=false;
             if(owner==0 && prior==0 && !p.State.Lifted && elevated && !p.UnownedLift)
             {
                 extra++;
@@ -293,7 +289,7 @@ namespace Neuralife.R4Interaction
             host.customDeskPanel=false;
         }
 
-        bool opened,toolFresh;
+        bool toolFresh;
         partial void Configure();
         partial void BuildTools();
         partial void ToolStep();

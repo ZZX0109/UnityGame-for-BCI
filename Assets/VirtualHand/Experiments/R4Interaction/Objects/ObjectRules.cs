@@ -90,20 +90,40 @@ namespace Neuralife.R4Interaction
     public sealed class Arbiter
     {
         readonly Dictionary<int,(int step,int count)> history=new Dictionary<int,(int,int)>();
+        int lastStep;
         public string Reason { get; private set; }
         public int Choose(int step, IReadOnlyList<Evidence> all, int held)
         {
+            if(step<=lastStep)
+            {
+                Reason="stale_step";
+                return 0;
+            }
+            lastStep=step;
+            // Only a free hand can accumulate acquisition evidence. A brush
+            // during another hold cannot count towards the next object's dwell.
+            if(held!=0)
+            {
+                history.Clear();
+                for(int i=0;i<all.Count;i++)
+                    if(all[i].Id==held && all[i].Qualified)
+                    {
+                        Reason="supported";
+                        return held;
+                    }
+                Reason="lost_support";
+                return 0;
+            }
             int best=0, top=int.MinValue;
             bool tie=false;
             Reason="no_support";
-            foreach(var e in all)
+            for(int i=0;i<all.Count;i++)
             {
+                var e=all[i];
                 history.TryGetValue(e.Id,out var prior);
                 int dwell=e.Qualified ? (prior.step==step-1?prior.count:0)+1 : 0;
                 history[e.Id]=(step,dwell);
-                if (held!=0 && e.Id!=held) continue;
                 if (!e.Qualified) continue;
-                if (held!=0) { best=held; continue; }
                 if (dwell<3) { Reason="dwell"; continue; }
                 int fingers=0;
                 for(int m=e.Mask&31;m!=0;m&=m-1) fingers++;
@@ -114,7 +134,6 @@ namespace Neuralife.R4Interaction
             }
             if (tie) { Reason="ambiguous"; return 0; }
             if (best!=0) Reason="supported";
-            else if (held!=0) Reason="lost_support";
             return best;
         }
     }

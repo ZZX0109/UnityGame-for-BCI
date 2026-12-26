@@ -35,3 +35,8 @@ O 已补同款杯换手、空挥推碰、失追与计分保护，T 增加连续�
 ## 2026-12-27 01:29:56 · document local acceptance and recovery · 检查点 3ebeca0
 
 本轮终检，启动约 29 分钟。工作树 /workspace/NL-OTH，分支 r4/interaction-tool-haptics，代码检查点 3ebeca01f097072f60e654ab05cf622c163690f6。已执行 git status --short --branch、git rev-parse HEAD、git diff --stat、git diff --check 及全基线差异检查。仅余本次新增验收文档待提交。远端桌面基线仍为 6ffc1f05d26bfdbc266b8cc251ba869b9bc15cf5。python Tools/R4Interaction/check.py 复跑退出 0，6 项结构检查、310 个断言、4 条合成试次、7 条损坏反例、4 类双版本切片对照通过，0 失败、0 跳过。O/T/H 代码与测试源码已交付。Unity、实际手动试次、原五任务物理回归、交接、掌内、VR、控制器和 Win64 待本地验收。未满一小时，未补造巡检。已登记逐小时任务，计划 02:01 起复查。恢复先核验 HEAD、工作树和远端，按 HANDOFF.md 恢复工具链。下一次优先审查夹持清理、接触可视化和 12 件布局性能，检查新证据并复测。
+
+## 2026-12-27 02:08:43 · require fresh acquisition and an uninterrupted grip for plate credit · 检查点 233cdde
+
+北京时间 02:05:08 开始本次小时复查。上次终检为 01:29:56，间隔约 35 分钟，未补记空档。起始分支 r4/interaction-tool-haptics 干净，本地和远端均为 233cdde4f24ff662c495ff6e7d519dda7f116413，桌面基线仍为 6ffc1f05d26bfdbc266b8cc251ba869b9bc15cf5。已查 git status、rev-parse、diff --stat、diff --check、进度和旧失败记录。原 check.py 通过 310 个断言。新增反例先后复现持物期间擦碰提前累计、断夹同帧松夹误判正常释放，原逻辑两次均在对应断言失败。
+O 清除跨持物累计，拒绝重复和倒退步。T 记录真实手侧与物理关节身份，故障优先，松夹只认当步明确释放的目标，落稳全程保持同一柄。握点调整但关节不变时不中断。餐夹和镊子各核对连续两件及落稳中断。python Tools/R4Interaction/check.py 复测退出 0，864 个 C# 断言、6 个结构检查、4 条合成条件、7 个损坏反例和 4 类新旧切片对照通过。临时跨程序集兼容编译退出 0。新增 2 个 EditMode 参数用例未运行，缺少 Unity Editor。真机依用户要求暂缓，未进行设备操作。接下来复查 H 的失追处理、左右手隔离和多物体循环。

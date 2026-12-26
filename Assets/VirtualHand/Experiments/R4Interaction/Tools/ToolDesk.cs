@@ -10,7 +10,8 @@ namespace Neuralife.R4Interaction
         ToolSpec tool;
         ConfigurableJoint tether;
         float gap,demand;
-        int lastLeft,lastRight,lastHolder,tracked;
+        int lastLeft,lastRight,tracked;
+        HandleGrip lastGrip;
         bool lifted;
         string lastReason;
         Vector3 relative,locked;
@@ -48,8 +49,9 @@ namespace Neuralife.R4Interaction
                 props.Add(DeskProp.Make(new Item(310+i,fineTool?Form.Eraser:Form.Fruit,
                     -.028f+i*.071f,.241f+random.Next(-4,5)*.001f,fineTool),root.transform,front,support));
             gap=tool.Max;
-            lastLeft=lastRight=lastHolder=tracked=0;
-            demand=0; pair=new Pair{Gap=gap}; opened=toolFresh=lifted=false;
+            lastLeft=lastRight=tracked=0;
+            lastGrip=default;
+            demand=0; pair=new Pair{Gap=gap}; toolFresh=lifted=false;
             lastReason=null;
             clamp.Reset();
         }
@@ -60,9 +62,9 @@ namespace Neuralife.R4Interaction
                 "handle_owner",handle.Hand,"clamp_owner",clamped,"reason",reason,
                 "slip_m",pair.Left>0 && pair.Left==pair.Right?(float?)pair.Slip:null);
         }
-        void ToolEvent(string name,int id,string reason,bool valid=true)
+        void ToolEvent(string name,int id,string reason,bool valid=true,int side=0)
         {
-            trace.Event(step,"T",name,toolSide,id,toolId,valid,Details(reason));
+            trace.Event(step,"T",name,side==0?toolSide:side,id,toolId,valid,Details(reason));
         }
         partial void ToolStep()
         {
@@ -79,7 +81,7 @@ namespace Neuralife.R4Interaction
                 Left=leftTip.Id,Right=rightTip.Id,LeftDot=leftTip.Dot,RightDot=rightTip.Dot,
                 Distance=Vector3.Dot(rightTip.World-leftTip.World,handle.transform.forward),
                 Gap=gap,Penetration=Mathf.Max(leftTip.Depth,rightTip.Depth),
-                HandHeld=handle.Hand!=0,Fresh=toolFresh,Reserved=target && target.Bound,
+                Grip=handle.Grip,Fresh=toolFresh,Reserved=target && target.Bound,
                 Pinching=demand>.96f,Broken=clamped!=0 && !tether};
             if(target)
             {
@@ -89,11 +91,12 @@ namespace Neuralife.R4Interaction
                 relative=local;
             }
             tracked=leftTip.Id;
-            if(lastHolder!=handle.Hand)
+            var priorGrip=lastGrip;
+            if(!lastGrip.Matches(pair.Grip))
             {
-                if(lastHolder!=0) ToolEvent("tool_release",0,"release");
-                if(handle.Hand!=0) ToolEvent("tool_grab",0,"grip");
-                lastHolder=handle.Hand;
+                if(lastGrip.Valid) ToolEvent("tool_release",0,"release",true,lastGrip.Side);
+                if(pair.Grip.Valid) ToolEvent("tool_grab",0,"grip");
+                lastGrip=pair.Grip;
                 demand=0;
                 pair.Pinching=false;
             }
@@ -103,12 +106,12 @@ namespace Neuralife.R4Interaction
                 lastLeft=pair.Left; lastRight=pair.Right;
             }
             clamp.Tick(pair,tool);
-            opened=clamp.Reason=="open";
             if(clamped!=0 && clamp.Target==0)
             {
                 int old=clamped;
                 Detach();
-                ToolEvent(opened?"unclamp":"lost",old,clamp.Reason,opened);
+                bool opened=clamp.Released==old;
+                ToolEvent(opened?"unclamp":"lost",old,clamp.Reason,opened,priorGrip.Side);
                 if(!opened) demand=0;
             }
             if(clamp.Target!=0 && clamped==0)
@@ -127,7 +130,7 @@ namespace Neuralife.R4Interaction
             if(!toolFresh || handle.Hand==0) demand=0;
             if(lastReason!=clamp.Reason)
             {
-                if(opened && handle.Hand!=0) ToolEvent("tool_open",0,"slider");
+                if(clamp.Reason=="open" && handle.Hand!=0) ToolEvent("tool_open",0,"slider");
                 else if(pair.Pinching && clamped==0 && clamp.Reason!="dwell")
                     ToolEvent("rejected",0,clamp.Reason,false);
                 lastReason=clamp.Reason;
