@@ -115,6 +115,7 @@ partial class Check
         Objects();
         Tools();
         Feedback(args);
+        LayoutProbe();
         Console.WriteLine("PASS "+count+" assertions");
     }
 }

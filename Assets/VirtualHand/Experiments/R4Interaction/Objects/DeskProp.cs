@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Proximity = Neuralife.VirtualHand.Experiments.ContactGrasp.ContactGraspLabDriver.ManualGraspProximity;
 using Neuralife.VirtualHand.Interaction.Geometry;
 using Neuralife.VirtualHand.Interaction.Grasp.Physics;
 
@@ -20,6 +21,22 @@ namespace Neuralife.R4Interaction
         public float? Slip;
         public readonly Vector3?[] Previous={null,null};
         public Rigidbody Body => Profile.body;
+
+        // ContactGrasp fills the same sample buffers for selection, scoring and
+        // display. Never read the retained reference for a different physics step.
+        readonly Proximity[] patches=new Proximity[2];
+        readonly int[] patchStep=new int[2];
+        internal void Remember(int hand,int tick,Proximity sample)
+        {
+            patches[hand]=sample;
+            patchStep[hand]=tick;
+        }
+        internal bool TryPatch(int hand,int tick,out Proximity sample)
+        {
+            bool current=tick>0 && patchStep[hand]==tick;
+            sample=current?patches[hand]:default;
+            return current;
+        }
 
         // A sleeping body does not receive Stay. Keep support until Exit, with a
         // separate height and velocity check at scoring time.

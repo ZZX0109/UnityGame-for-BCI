@@ -76,7 +76,10 @@ namespace Neuralife.R4Interaction
             leftTip=jaws.Current?jaws.Tips[0]:default;
             rightTip=jaws.Current?jaws.Tips[1]:default;
             jaws.Clear();
-            var target=props.Find(p=>p.Spec.Id==leftTip.Id);
+            DeskProp target=null;
+            if(leftTip.Id>0)
+                foreach(var prop in props)
+                    if(prop.Spec.Id==leftTip.Id) { target=prop; break; }
             pair=new Pair{
                 Left=leftTip.Id,Right=rightTip.Id,LeftDot=leftTip.Dot,RightDot=rightTip.Dot,
                 Distance=Vector3.Dot(rightTip.World-leftTip.World,handle.transform.forward),

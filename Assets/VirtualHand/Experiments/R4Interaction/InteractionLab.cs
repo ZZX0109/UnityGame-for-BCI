@@ -19,7 +19,9 @@ namespace Neuralife.R4Interaction
         GameObject root;
         Trace trace;
         readonly List<DeskProp> props=new List<DeskProp>();
-        readonly List<Evidence> samples=new List<Evidence>();
+        readonly List<Evidence> samples=new List<Evidence>(12);
+        readonly List<string> transitions=new List<string>(5);
+        Action<string> collectTransition;
         readonly Arbiter[] gates=new Arbiter[2];
         readonly int[] freshStep=new int[2], requested=new int[2], previous=new int[2];
         readonly string[] refused=new string[2];
@@ -45,6 +47,7 @@ namespace Neuralife.R4Interaction
 
         void OnEnable()
         {
+            collectTransition=transitions.Add;
             host=GetComponent<PhysicalGraspLabDriver>();
             host.customDeskPanel=true;
             host.ManualStopping+=Cleanup;
@@ -105,6 +108,7 @@ namespace Neuralife.R4Interaction
         {
             int h=(int)side, held=0;
             bool continuous=freshStep[h]==tick-1;
+            var wrist=host.ManualWrist((SeatedHandSide)(h+1)).position;
             samples.Clear();
             freshStep[h]=tick;
             foreach(var p in props)
@@ -115,7 +119,8 @@ namespace Neuralife.R4Interaction
                 var e=new Evidence{Id=id,Blocked=id==clamped};
                 if(host.contactDriver.TryGetManualGraspProximity(side,id,out var s))
                 {
-                    var local=p.transform.InverseTransformPoint(host.ManualWrist((SeatedHandSide)(h+1)).position);
+                    p.Remember(h,tick,s);
+                    var local=p.transform.InverseTransformPoint(wrist);
                     e.RelativeStep=p.Previous[h].HasValue && continuous ?
                         Vector3.Distance(p.Previous[h].Value,local):float.PositiveInfinity;
                     p.Previous[h]=local;
@@ -163,7 +168,7 @@ namespace Neuralife.R4Interaction
                 }
                 int source=p.Hand!=0?p.Hand:p.State.Owner;
                 p.Fresh=source==0 || source==3 || freshStep[source-1]==step &&
-                    lab.contactDriver.TryGetManualGraspProximity((FingerContactHand)(source-1),id,out var current) &&
+                    p.TryPatch(source-1,step,out var current) &&
                     current.ValidSkinClearance;
             }
             ToolStep();
@@ -175,13 +180,13 @@ namespace Neuralife.R4Interaction
         {
             var body=p.Body;
             int id=p.Spec.Id, prior=p.State.Owner;
-            int owner=id==clamped?3:p.Hand;
+            int owner=id==clamped?3:p.Fresh?p.Hand:0;
             int side=owner==0?prior:owner;
             if(side==3) side=toolSide;
             float? depth=null;
             bool touch=false;
             for(int h=0;h<2;h++)
-                if(host.contactDriver.TryGetManualGraspProximity((FingerContactHand)h,id,out var s))
+                if(p.TryPatch(h,step,out var s))
                 {
                     float d=s.MinimumSkinDistanceM;
                     if(float.IsNaN(d)||float.IsInfinity(d)) continue;
@@ -191,7 +196,8 @@ namespace Neuralife.R4Interaction
                 }
             Vector3 at=body.position;
             var flat=new Vector2(at.x-goal.x,at.z-goal.z);
-            float bottom=p.Profile.colliders.Min(c=>c.bounds.min.y);
+            float bottom=float.PositiveInfinity;
+            foreach(var part in p.Profile.colliders) bottom=Mathf.Min(bottom,part.bounds.min.y);
             bool inside=flat.magnitude+p.Spec.Width*.5f<=radius;
             bool elevated=bottom>front.y+(toolId!=0?Rim:.005f);
             bool released=prior==3 ? clamp.Released==id : prior!=0 && !host.contactDriver.ManualIntent[prior-1];
@@ -214,7 +220,9 @@ namespace Neuralife.R4Interaction
                     Trace.Fields("reason","unowned_lift","extra",extra));
             }
             p.UnownedLift=elevated;
-            p.State.Step(observation,p.Spec.SettleSteps,kind=>
+            transitions.Clear();
+            p.State.Step(observation,p.Spec.SettleSteps,collectTransition);
+            foreach(string kind in transitions)
             {
                 if(kind=="grab" && owner>0 && owner<3)
                 {
@@ -224,12 +232,14 @@ namespace Neuralife.R4Interaction
                     previous[h]=id;
                 }
                 if(kind=="lift" && owner>0 && owner<3 && requested[owner-1]!=id) extra++;
-                string fields=Trace.Fields("owner",owner,"peak_m",p.State.Peak,
+                bool leaving=kind=="release" || kind=="slip" || kind=="lost";
+                int eventSide=leaving && (prior==1 || prior==2)?prior:side;
+                string fields=Trace.Fields("owner",leaving?0:owner,"peak_m",p.State.Peak,
                     "penetration_steps",p.State.LongestPenetration,"wrong",errors,"extra",extra,
                     "switches",switches,"drops",p.State.Drops,"transported",p.State.Carried);
-                trace.Event(step,"O",kind,side,id,toolId,kind!="lost",fields);
+                trace.Event(step,"O",kind,eventSide,id,toolId,kind!="lost",fields);
                 status=$"{p.Spec.Name} #{id}  ·  {kind}";
-            });
+            }
         }
 
         public void StopTrial()

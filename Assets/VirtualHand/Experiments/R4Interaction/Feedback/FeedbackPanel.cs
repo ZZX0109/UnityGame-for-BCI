@@ -1,7 +1,6 @@
 using UnityEngine;
 using UnityEngine.XR;
 using Neuralife.VirtualHand;
-using Neuralife.VirtualHand.Interaction;
 
 namespace Neuralife.R4Interaction
 {
@@ -49,12 +48,12 @@ namespace Neuralife.R4Interaction
                 var sampler=host.ManualSampler((SeatedHandSide)side);
                 foreach(var p in props)
                 {
-                    bool ok=host.contactDriver.TryGetManualGraspProximity((FingerContactHand)h,p.Spec.Id,out var close);
+                    bool ok=p.TryPatch(h,step,out var close);
                     for(int zone=0;zone<6;zone++)
                     {
                         var s=new PatchSample{Side=side,Id=p.Spec.Id,Tool=toolId,Zone=zone,
-                            Held=p.Hand==side,Dropped=p.State.Dropped && p.LastHand==side,
-                            Slip=p.Hand==side?p.Slip:null};
+                            Held=p.Hand==side && p.Fresh,Dropped=p.State.Dropped && p.LastHand==side,
+                            Slip=p.Hand==side && p.Fresh?p.Slip:null};
                         if(ok && zone<5)
                         {
                             var sample=close.Sample(zone);

@@ -44,3 +44,7 @@ O 清除跨持物累计，拒绝重复和倒退步。T 记录真实手侧与物�
 ## 2026-12-27 02:10:52 · stop feedback before processing a stale hand sample · 检查点 bd4a3c6
 
 H 将双手追踪检查提前到本步任何提示之前，停止后不补发。分手侧记录回执；夹头接触缺失时掉落只记事件、强度为空。新增反例复现张手后再分离会重复发 release，已将同一接触周期的释放去重。补了左右隔离、跳步、无穷滑移、穿入过深和失追后恢复测试。python Tools/R4Interaction/check.py 通过 876 个断言，结构、记录及切片比较均通过；dotnet build /workspace/scratch/r4only/R4.csproj --no-restore 兼容编译退出 0。新增 EditMode 用例待 Unity 桌面环境。无真机操作。下一步检查 12 件布局的重复计算与离线分配。
+
+## 2026-12-27 02:13:00 · reuse current-step samples and profile 12-object selection · 检查点 fa60b55
+
+复用每只手在本物理步采集的候选、持有和反馈数据，按步号隔离，避免过期读取。去除每物体的临时回调和碰撞体 LINQ 枚举，交接时把释放记到原手侧。Tools/R4Interaction/LayoutProbe.cs 在 .NET 8 对同一输入预热 128 步，再测 12 件 × 双手 × 4096 步。用 Git 233cdde 版 ObjectRules.cs 在临时工程复测得到 458752 字节，本次同一 Arbiter.Choose 循环为 0 字节。仅为该线程的托管分配观测，非 Unity 帧耗时。check.py 通过 877 个断言和所有既有结构、记录与切片检查，兼容编译 0 错误。下一步检查导出证据能否拒绝异常装盘。
