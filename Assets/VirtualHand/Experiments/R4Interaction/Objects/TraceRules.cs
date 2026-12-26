@@ -24,7 +24,7 @@ namespace Neuralife.R4Interaction
         public bool Finished { get; private set; }
         public string Id => id;
         public int Sequence => serial;
-        public Trace(string build, int seed, string layout, string condition, double seconds, string timer="fixed",int? objectCount=null)
+        public Trace(string build, int seed, string layout, string condition, double seconds, string timer="fixed",int? objectCount=null,int jawTool=0)
         {
             if (!(seconds>0 && seconds<1)) throw new ArgumentOutOfRangeException(nameof(seconds));
             if(objectCount<1) throw new ArgumentOutOfRangeException(nameof(objectCount));
@@ -32,6 +32,7 @@ namespace Neuralife.R4Interaction
             managed=objectCount.HasValue;
             Event(0,"O","reset",0,0,0,true,Fields("build",build,"seed",seed,"layout",layout,
                 "condition",condition,"fixed_dt_s",dt,"input","simulated","reason","start","ownership_v",1,"feedback_v",1)+
+                (jawTool>0?Fields("jaw_v",1,"jaw_tool",jawTool):"")+
                 (managed?Fields("archive_v",1,"object_count",objectCount):""));
         }
         public static string Fields(params object[] args)
@@ -86,6 +87,13 @@ namespace Neuralife.R4Interaction
                 "peak_m",state.Peak,"penetration_steps",state.LongestPenetration,"wrong",errors,
                 "extra",extra,"switches",switches,"drops",state.Drops,"transported",state.Carried);
             Event(step,"O",kind,side,obj,tool,kind!="lost",detail);
+        }
+
+        public void ToolEvent(int step,string kind,int side,int obj,int tool,bool valid,Pair pair,int clamped,string reason)
+        {
+            Event(step,"T",kind,side,obj,tool,valid,Fields("left_tip",pair.Left,"right_tip",pair.Right,
+                "gap_mm",pair.Gap*1000,"handle_owner",pair.Grip.Side,"clamp_owner",clamped,"reason",reason,
+                "slip_m",pair.Left>0 && pair.Left==pair.Right?(float?)pair.Slip:null));
         }
 
         public void ObjectSummary(int step,int obj,int tool,Transfer state)

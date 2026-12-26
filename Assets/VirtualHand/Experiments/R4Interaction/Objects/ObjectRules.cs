@@ -157,6 +157,11 @@ namespace Neuralife.R4Interaction
         // settle interval. Later touches do not identify the releasing hand.
         public int PreviousSide { get; private set; }
         public int LastSide { get; private set; }
+        // Only this step's former owner may receive a loss cue. Dropped is the
+        // persistent display state of a free object, not an input for new grips.
+        int lostOwner;
+        public bool DroppedBy(int side,bool jaw) =>
+            lostOwner!=0 && PreviousSide==side && (lostOwner==3)==jaw;
         bool touched, pushed, awaitRest, trackingLift;
         float liftX,liftZ;
         const float CarryDistance=.035f;
@@ -166,6 +171,7 @@ namespace Neuralife.R4Interaction
             PenetratingSteps=s.Depth>0 ? PenetratingSteps+1 : 0;
             LongestPenetration=Math.Max(LongestPenetration,PenetratingSteps);
             int next=s.Bound && s.Fresh && s.Owner>=1 && s.Owner<=3 ? s.Owner : 0;
+            lostOwner=0;
             PreviousSide=LastSide;
             if(next!=0) LastSide=next==3?s.ToolSide:next;
             if (s.Touch && !touched) emit("touch");
@@ -179,8 +185,8 @@ namespace Neuralife.R4Interaction
                 // Only a continuous airborne hand-to-hand transfer can carry
                 // earlier motion evidence across the ownership boundary.
                 if(next!=0 && (!handoff || !s.Raised || !trackingLift)) Lifted=Carried=trackingLift=false;
-                Dropped=lost;
-                if (lost) Drops++;
+                Dropped=lost && next==0;
+                if (lost) { lostOwner=Owner; Drops++; }
                 emit(!s.Fresh || s.PriorLost?"lost":lost?"slip":"release");
                 awaitRest=!lost && Carried && next==0;
                 Stable=0;

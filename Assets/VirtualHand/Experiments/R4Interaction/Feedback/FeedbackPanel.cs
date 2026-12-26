@@ -11,12 +11,14 @@ namespace Neuralife.R4Interaction
         readonly string[] modes={"静默","视觉","模拟","无设备","XR"};
         FeedbackMode mode;
         HintObserver observer;
+        JawFeedback jawFeedback;
         bool consent,suspended;
         FeedbackMode EffectiveMode => mode==FeedbackMode.Controller && !consent?FeedbackMode.Visual:mode;
 
         partial void StartFeedback()
         {
             suspended=false;
+            jawFeedback=default;
             var chosen=EffectiveMode;
             observer=new HintObserver(trace,chosen,Time.fixedDeltaTime,
                 chosen==FeedbackMode.Controller?new ControllerPulse():null);
@@ -42,6 +44,7 @@ namespace Neuralife.R4Interaction
                 return;
             }
             System.Array.Clear(display,0,display.Length);
+            if(handle) jawFeedback.Begin(step,handle.Grip,toolFresh);
             for(int h=0;h<2;h++)
             {
                 int side=h+1;
@@ -52,7 +55,7 @@ namespace Neuralife.R4Interaction
                     for(int zone=0;zone<6;zone++)
                     {
                         var s=new PatchSample{Side=side,Id=p.Spec.Id,Tool=toolId,Zone=zone,
-                            Held=p.Hand==side && p.Fresh,Dropped=p.State.Dropped && p.LastHand==side,
+                            Held=p.Hand==side && p.Fresh,Dropped=p.State.DroppedBy(side,false),
                             Slip=p.Hand==side && p.Fresh?p.Slip:null};
                         if(ok && zone<5)
                         {
@@ -63,18 +66,16 @@ namespace Neuralife.R4Interaction
                             p.Geometry,out var point,out float gapM)) Locate(ref s,point,gapM);
                         ReadPatch(s);
                     }
-                    if(p.Spec.ToolTarget && toolId!=0 && side==toolSide)
+                    // Update both histories. On a handoff the former owner gets
+                    // the loss without a proxy, the new owner starts from rest.
+                    if(p.Spec.ToolTarget && handle)
                     {
                         for(int j=0;j<2;j++)
                         {
                             var tip=j==0?leftTip:rightTip;
-                            var s=new PatchSample{Side=side,Id=p.Spec.Id,Tool=toolId,Zone=6+j,
-                                Held=p.Spec.Id==clamped,Dropped=p.State.Dropped};
-                            if(toolFresh && tip.Id==p.Spec.Id)
-                            {
-                                Locate(ref s,tip.World,-tip.Depth);
-                                if(pair.Right==pair.Left) s.Slip=pair.Slip;
-                            }
+                            var s=jawFeedback.Sample(side,p.Spec.Id,toolId,6+j,p.State,tip.Id,tip.Depth,
+                                pair.Right==pair.Left?pair.Slip:(float?)null);
+                            if(s.Valid) Locate(ref s,tip.World,s.Gap.Value);
                             ReadPatch(s);
                         }
                     }

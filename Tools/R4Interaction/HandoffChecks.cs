@@ -73,6 +73,7 @@ partial class Check
         tool.Step(new Observation{Fresh=true,Bound=true,Owner=2,ToolSide=2,IntendedRelease=true},3,transitions.Add);
         Expect(string.Join(",",transitions)=="slip,grab" && tool.Drops==1 && !tool.Carried,
             "lost tool target is not a handoff");
+        Expect(!tool.Dropped,"a new holder must not inherit a dropped tool target");
         Expect(tool.PreviousSide==1 && tool.LastSide==2,"lost tool target retains original side");
     }
 }

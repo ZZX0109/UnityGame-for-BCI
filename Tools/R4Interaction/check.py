@@ -171,12 +171,59 @@ def check_cues(root):
     print(f"PASS cue decisions and legacy fallback, {len(cases)+1} invalid cues rejected")
 
 
+def check_jaw_loss(root):
+    trials, accepted, rejected = set(), [], 0
+    for path in root.glob("*/events.jsonl"):
+        folder = path.parent
+        report = audit(folder)
+        scenario = report["layout"].removeprefix("jaw-")
+        main = list(map(json.loads,path.read_text().splitlines()))
+        hint_path = folder/"feedback.jsonl"
+        hints = list(map(json.loads,hint_path.read_text().splitlines()))
+        clamp = next(r for r in main if r["event"]=="clamp")
+        tool, side = clamp["tool_id"], clamp["side"]
+        opposite = "right" if side=="left" else "left"
+        trials.add((scenario,tool,side))
+        require(not report["placed"] and not report["active_clamp"], "unclosed jaw target")
+        cues = [r for r in hints if r["step"]==7 and r["event"]=="observation"]
+        require(len(cues)==2 and {r["zone"] for r in cues}=={6,7}, "missing jaw zones")
+        require(all(r["side"]==side and r["reason"]==("release" if scenario=="open" else "drop")
+                    for r in cues), "jaw loss attributed to wrong hand")
+        if scenario=="open":
+            continue
+        cases = [(path,main,"lost","side",opposite),
+                 (path,main,"slip","event","release")]
+        if scenario!="broken":
+            require(all(r["output"]=="no_data" and r["proxy"] is None for r in cues),
+                    "contact claimed after grip interruption")
+            cases += [(path,main,"tool_release","side",opposite),
+                      (hint_path,hints,"observation","side",opposite),
+                      (hint_path,hints,"observation","tool_id",999)]
+        for file, stream, event, key, bad in cases:
+            original = file.read_text()
+            rows = [dict(r) for r in stream]
+            next(r for r in rows if r["step"]==7 and r["event"]==event)[key] = bad
+            file.write_text("\n".join(map(json.dumps,rows)))
+            try:
+                audit(folder)
+            except ValueError:
+                rejected += 1
+            else:
+                accepted.append((scenario,event,key))
+            finally:
+                file.write_text(original)
+    require(not accepted, f"accepted {len(accepted)} corrupt jaw records, e.g. {accepted[:4]}")
+    require(len(trials)==20 and rejected==68, "jaw matrix incomplete")
+    print(f"PASS {len(trials)} jaw transitions and {rejected} rejected cross-stream mismatches")
+
+
 def main():
     subprocess.run([sys.executable, str(HERE/"baseline.py")], cwd=ROOT, check=True)
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     with tempfile.TemporaryDirectory() as temp:
         subprocess.run(["dotnet","run","--project",str(HERE/"Check.csproj"),"--",temp,revision],
                        cwd=ROOT, check=True)
+        check_jaw_loss(Path(temp)/"jaw")
         check_handoffs(Path(temp)/"exchange")
         check_cues(Path(temp)/"decisions")
         check_archives(Path(temp)/"archives"/"published")

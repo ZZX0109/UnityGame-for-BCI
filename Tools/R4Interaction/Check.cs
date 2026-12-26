@@ -121,6 +121,7 @@ partial class Check
         Archives(args);
         Tools();
         Feedback(args);
+        JawLoss(args);
         LayoutProbe();
         Console.WriteLine("PASS "+count+" assertions");
     }

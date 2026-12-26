@@ -16,7 +16,7 @@ namespace Neuralife.R4Interaction
         public bool OnBase, Bound, Fresh, UnownedLift;
         public HandleGrip Grip;
         public readonly PlateRoute Route=new PlateRoute();
-        public int Hand, LastHand;
+        public int Hand;
         public float? Slip;
         public readonly Vector3?[] Previous={null,null};
         public Rigidbody Body => Profile.body;

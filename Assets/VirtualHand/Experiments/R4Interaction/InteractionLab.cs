@@ -101,7 +101,7 @@ namespace Neuralife.R4Interaction
                     FormattableString.Invariant($"{p.Spec.Id},{p.Spec.Shape},{p.Spec.X:F4},{p.Spec.Z:F4}")));
                 trialDelta=Time.fixedDeltaTime;
                 lastObservation=Time.realtimeSinceStartupAsDouble;
-                trace=new Trace(Build,seed,initial,EffectiveMode.ToString(),trialDelta,objectCount:props.Count);
+                trace=new Trace(Build,seed,initial,EffectiveMode.ToString(),trialDelta,objectCount:props.Count,jawTool:toolId);
                 StartFeedback();
                 status="等待手动输入";
             }
@@ -167,7 +167,6 @@ namespace Neuralife.R4Interaction
                 {
                     p.Hand=(int)f.Owner.Value+1;
                     p.Grip=new HandleGrip(p.Hand,binding.Joint.GetInstanceID());
-                    p.LastHand=p.Hand;
                     p.Slip=binding.SlipM;
                 }
                 int source=p.Hand!=0?p.Hand:p.State.Owner;

@@ -37,6 +37,34 @@ namespace Neuralife.R4Interaction
             (.002f-Gap.Value)/.004f+(Held?.18f:0)));
     }
 
+    // Collision samples describe the last completed batch. A different hand or
+    // physical joint cannot claim those contacts, even on the same side.
+    public struct JawFeedback
+    {
+        int lastStep, side;
+        HandleGrip previous;
+
+        public void Begin(int step,HandleGrip grip,bool fresh)
+        {
+            if(step<=lastStep) { side=0; previous=default; return; }
+            side=fresh && grip.Valid && step==lastStep+1 && grip.Matches(previous) ? grip.Side : 0;
+            previous=fresh?grip:default;
+            lastStep=step;
+        }
+
+        public PatchSample Sample(int hand,int id,int tool,int zone,Transfer state,int tipId,float depth,float? slip)
+        {
+            var sample=new PatchSample{Side=hand,Id=id,Tool=tool,Zone=zone,Dropped=state.DroppedBy(hand,true)};
+            if(side==hand && id==tipId && depth>=0 && depth<float.PositiveInfinity)
+            {
+                sample.Held=state.Owner==3 && state.LastSide==hand;
+                sample.Gap=-depth;
+                sample.Slip=slip;
+            }
+            return sample;
+        }
+    }
+
     public sealed class HintObserver
     {
         sealed class History

@@ -156,6 +156,67 @@ class ToolAudit:
                 self.target = 0
 
 
+class JawAudit:
+    """Keep the clamp's original side through handle release, reassignment and loss."""
+    def __init__(self, start):
+        require(type(start["jaw_v"]) is int and start["jaw_v"] == 1
+                and type(start.get("jaw_tool")) is int and start["jaw_tool"] > 0, "jaw metadata")
+        self.tool = start["jaw_tool"]
+        self.grip = self.holder = "none"
+        self.change_step = self.invalidated = self.loss = self.pending = None
+
+    def observe(self, row):
+        module, event, step = row["module"], row["event"], row["step"]
+        obj, side = row["object_id"], row["side"]
+        if self.pending:
+            require(self.pending[0] == step, "tool loss without same-step object loss")
+        if self.invalidated is not None:
+            require(step == self.invalidated, "handle changed without releasing target")
+        if module == "O":
+            if self.pending and obj == self.pending[1] and event in ("slip","lost"):
+                require((step,obj,side) == self.pending and row["tool_id"] == self.tool, "wrong loss actor")
+                self.pending = None
+            return
+        if module == "H":
+            if event != "observation" or row["zone"] < 6:
+                return
+            require(row["tool_id"] == self.tool, "foreign jaw")
+            if row["reason"] == "drop":
+                require(self.loss == (step,obj,side) and self.pending is None, "orphan jaw drop")
+            if row["valid"]:
+                require(side == self.grip and side != "none" and self.change_step != step,
+                        "jaw contact without a continuous grip")
+            return
+        require(row["tool_id"] == self.tool, "wrong tool")
+        if event == "tool_grab":
+            require(self.grip == "none" and side in ("left","right") and
+                    row["handle_owner"] == (1 if side=="left" else 2), "invalid handle acquisition")
+            self.grip = side
+            self.change_step = step
+        elif event == "tool_release":
+            require(self.grip == side != "none", "handle released by wrong hand")
+            self.grip = "none"
+            self.change_step = step
+            if self.holder != "none":
+                self.invalidated = step
+        elif event in ("clamp","tool_lift","unclamp"):
+            require(side == self.grip != "none" and self.invalidated is None, "stale grip")
+            if event == "clamp":
+                self.holder = side
+            elif event == "unclamp":
+                self.holder = "none"
+        elif event == "lost":
+            require(side == self.holder != "none", "tool loss credited to wrong hand")
+            self.pending = self.loss = (step,obj,side)
+            self.holder = "none"
+            self.invalidated = None
+        elif event == "reset":
+            self.grip = self.holder = "none"
+
+    def finish(self):
+        require(self.invalidated is None and self.pending is None, "missing loss evidence")
+
+
 class ObjectAudit:
     """Check hand ownership without changing the scoring policy of legacy logs."""
     def __init__(self, strict):
@@ -308,6 +369,8 @@ def audit(folder):
     objects = ObjectAudit("ownership_v" in start)
     seen = {}
     hints, tools = FeedbackAudit(start), ToolAudit()
+    require(("jaw_v" in start) == ("jaw_tool" in start), "missing jaw metadata")
+    jaws = JawAudit(start) if "jaw_v" in start else None
     last_step = -1
     counts = Counter()
     for row in sorted(main+feedback, key=lambda r:r["seq"]):
@@ -326,6 +389,10 @@ def audit(folder):
             tools.observe(row)
         else:
             objects.observe(row, tools)
+        if jaws:
+            jaws.observe(row)
+    if jaws:
+        jaws.finish()
     require(objects.expected is None, "incomplete exchange")
     require(not hints.strict or hints.expected == hints.requests.keys(), "missing cue request")
     require(len(hints.requests) == len(hints.received), "unmatched requests")

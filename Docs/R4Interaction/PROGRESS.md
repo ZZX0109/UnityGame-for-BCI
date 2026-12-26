@@ -83,3 +83,8 @@ check.py 退出 0，946 条断言通过，交接 14、反馈 12、归档 15、�
 北京时间 03:00:09 开始的本次复查历时约 17 分钟，未跨满一小时。分支 r4/interaction-tool-haptics，代码检查点 72760f21d6a933ae864efec69bf95c3cab7c3283。终检前已核对 git status --short --branch、git rev-parse HEAD、git diff --stat、git diff --check 和远端，基线未变。本轮仅修改 R4Interaction 源码、工具、测试与文档。
 O 完成双向交接和连续离桌搬运核验。T 复测餐夹、镊子、松夹留柄、连续两件的合成规则和 4 类新旧切片条件。H 复测 4 种离线条件、提示归属、强度和缺测。python Tools/R4Interaction/check.py 退出 0，946 条断言、6 项结构、66 个损坏反例和失败保留通过。python Tools/R4Interaction/baseline.py 单独复跑通过。python -m pytest -q 退出 0，275 通过、0 失败、0 跳过，另 181 个子测试通过，1 条 anyio 弃用警告。兼容编译退出 0，不能替代 Unity 2022 验证。
 Unity Editor 不可用，源码预期 16 个 EditMode、6 个 PlayMode 均未执行，桌面碰撞、连续装盘、旧任务回归和场景性能仍待验证。全部真机项目用户暂缓。恢复按 HANDOFF.md 先核对远端和本地、复跑 check.py。下一轮优先核查实际工具脱落时的手侧和接触反馈、12 件长试次的记录开销与可用桌面证据。
+
+## 2026-12-27 04:06:50 · isolate jaw contacts across grip changes and reconcile loss evidence · 检查点 c32554b
+
+北京时间 04:02:12 恢复，距 03:17:13 终检约 45 分钟。开始时远端、本地均为 c32554bcb1e37077d7ceedb42b54662b4a2dbeca，工作树干净，r3/b-desktop-1710 基线仍为 6ffc1f05d26bfdbc266b8cc251ba869b9bc15cf5。起始自检 946 条断言通过。复查发现工具脱落后接手方继承掉落标志，原报告还接受 52 条把夹具脱落手侧、反馈工具等改错的变体。已把本步丢失方与物体持续状态分开。夹头读数须连续两步同手、同关节。换手、丢柄时原侧只保留缺测脱落，不向接手方传递旧接触。新增 jaw_v=1 在报告中关联工具、物体和反馈，原格式保持可读。
+python Tools/R4Interaction/check.py 退出 0，1723 条断言、左右手和两种工具共 20 组夹头过渡，拒绝上述 52 组和另 16 组伪造的正常释放。原有 66 组异常、失败样本和 4 类切片对照均符合预期。临时兼容编译退出 0，新增两例 EditMode 源码，未运行 Unity。真机用户暂缓。恢复先按 HANDOFF.md 核对状态并复跑自检，下一步测量 12 件布局的长试次记录开销。

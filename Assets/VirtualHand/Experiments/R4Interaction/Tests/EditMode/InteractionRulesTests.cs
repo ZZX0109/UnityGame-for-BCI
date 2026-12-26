@@ -105,6 +105,26 @@ namespace Neuralife.R4Interaction.Tests
             Assert.False(o.BeginStep(3,true,true));
         }
 
+        [TestCase(1)] [TestCase(2)]
+        public void JawContactCannotCrossPhysicalGripChanges(int hand)
+        {
+            var route=new JawFeedback();
+            var state=new Transfer();
+            var grip=new HandleGrip(hand,41);
+            route.Begin(1,grip,true);
+            route.Begin(2,grip,true);
+            state.Step(new Observation{Owner=3,Bound=true,Fresh=true,ToolSide=hand},16,_=>{});
+            Assert.True(route.Sample(hand,310,301,6,state,310,0,0).Held);
+            route.Begin(3,new HandleGrip(3-hand,42),true);
+            state.Step(new Observation{Fresh=true},16,_=>{});
+            var former=route.Sample(hand,310,301,6,state,310,0,0);
+            var next=route.Sample(3-hand,310,301,6,state,310,0,0);
+            Assert.True(former.Dropped && !former.Proxy.HasValue);
+            Assert.False(next.Dropped || next.Valid);
+            route.Begin(4,new HandleGrip(3-hand,43),true);
+            Assert.False(route.Sample(3-hand,310,301,6,state,310,0,0).Valid);
+        }
+
         [Test]
         public void NoReceiptReuseAfterMissingContact()
         {

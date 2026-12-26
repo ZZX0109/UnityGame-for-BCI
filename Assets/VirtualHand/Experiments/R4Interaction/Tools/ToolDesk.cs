@@ -56,21 +56,16 @@ namespace Neuralife.R4Interaction
             clamp.Reset();
         }
 
-        string Details(string reason)
-        {
-            return Trace.Fields("left_tip",pair.Left,"right_tip",pair.Right,"gap_mm",pair.Gap*1000,
-                "handle_owner",handle.Hand,"clamp_owner",clamped,"reason",reason,
-                "slip_m",pair.Left>0 && pair.Left==pair.Right?(float?)pair.Slip:null);
-        }
         void ToolEvent(string name,int id,string reason,bool valid=true,int side=0)
         {
-            trace.Event(step,"T",name,side==0?toolSide:side,id,toolId,valid,Details(reason));
+            trace.ToolEvent(step,name,side==0?toolSide:side,id,toolId,valid,pair,clamped,reason);
         }
         partial void ToolStep()
         {
             if(!handle) return;
-            if(handle.Hand!=0) toolSide=handle.Hand;
-            toolFresh=handle.Fresh && toolSide!=0 && freshStep[toolSide-1]==step;
+            toolSide=handle.Hand;
+            int trackingSide=toolSide!=0 ? toolSide : lastGrip.Side;
+            toolFresh=handle.Fresh && (trackingSide==0 || freshStep[trackingSide-1]==step);
             // The callback runs before this tick's PhysX integration. Only consume
             // the most recently completed collision batch, once.
             leftTip=jaws.Current?jaws.Tips[0]:default;
