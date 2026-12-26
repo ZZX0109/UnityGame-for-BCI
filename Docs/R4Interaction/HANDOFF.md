@@ -1,0 +1,39 @@
+# NL-OTH 交接
+
+开发分支 `r4/interaction-tool-haptics`。PR 目标 `r3/b-desktop-1710`。审查基线 `6ffc1f05d26bfdbc266b8cc251ba869b9bc15cf5`。建议标题 **[NL-OTH] 通用抓放、工具装盘与触觉反馈**。尚未创建或合并 PR。上一项脑电工作保留在单独工作树。没有改动主分支、Game01–03、EEG、共享控制、下肢、眼动或轮椅模块。
+
+## 结构和兼容性
+
+- 新代码集中在 `Assets/VirtualHand/Experiments/R4Interaction`。Editor 菜单生成场景副本。场景内 InteractionLab 依赖现有 PhysicalGraspLabDriver。运行时不新建第二个 FixedUpdate，不调用 Physics.Simulate。物体、工具和反馈共享同一手动步。
+- ContactGraspLabDriver 增加可空 ManualCandidateSelector 和完整候选的只读采样信息。采集所有物体后才调用，沿用本步宿主支持掩码。选不出时拒绝，不补造接触。退出清空委托，原业务保持原决策。PhysicalGraspLabDriver 仅开放已有手形参考设置与默认关闭的自定义面板开关。ElenaSkinContactSampler 增加按主权重检索掌骨顶点的只读方法，复用已授权姿态的烘焙顶点。没有对应顶点时显示未知。
+- Objects/ObjectRules.cs 保存物体参数、注册和转移判据。Item 的主形状为可抓区，杯柄为附属物理碰撞面。一般物体只允许单个持有者，交接和旧托盘的双持规则保留在原协调器。杯子要求拇指与至少三根对侧手指，捏取要求拇指和食指。接触掩码来自原宿主。获取前需连续 3 步、每步相对移动不超过 4 mm、无超过 2 mm 的穿入。支持指数量优先，合格持续时间、间隙和相对位移参与比较，等分拒绝。抬升和搬运后解除有效持有，在区域内受支撑、低线速与低角速连续 16 或 20 步才计一次。
+- Tools/ToolDesk.cs 的握柄权来自同一宿主。夹头只读取刚完成的物理碰撞批次，要求同一物体、两个内侧面、法向投影至少 0.75、接触点间隔与开口一致、相对滑移不超过 3 mm、连续 3 步。工具占用期间拒绝手的新增绑定，已有手部物权或约束也阻止夹取。连接点取两真实接触点的中点。ConfigurableJoint 的三轴弹簧驱动力各限 1.6 N，断开上限 2.5 N。数值是仿真参数，无实体设备含义。目标不换父节点、不瞬移。失柄、失追、松夹和重置撤销驱动。餐盘有独立盘底和物理盘沿。
+- Feedback/FeedbackRules.cs 仅接收值拷贝。gap-v1 的无量纲代理为 `clamp01((0.002-gap_m)/0.004 + (held ? 0.18 : 0))`。进入 1 mm，退出 2.5 mm，首次接触 2 步，稳定 3 步，滑移进入 1.8 mm、退出 0.8 mm。手侧、对象、分区独立记忆，同一手侧、对象、原因冷却 180 ms。无数据或过深时不发提示。Recorder 与 Fake 复用已有 FeedbackDispatcher、FeedbackCommand、RecordingFeedbackSink 和 NullFeedbackSink。
+- ControllerPulse 仅在用户启用时检查 XR Controller、有效设备、支持 impulse 和通道数，通过通道 0 尝试不超过 0.45 的归一化幅值、35 ms 提示，硬件侧每手最短间隔 120 ms。回执只代表 SendHapticImpulse 返回。断连、停止或失效不重放。Measurement 与 IMeasurementReader 仅定义只读接口，区分模拟和仪器、传感器标识、单位、校准和时间。模拟值不能标校准。尚无测量提供者。禁止将振动或接触代理解释为实际压力、阻力或康复效果。
+
+## 记录口径
+
+同一试次两份 JSONL 按全局 seq 关联，单独文件的序号可跳跃，合并必须连续。会话头为 O.reset，包含构建、布局、初始 X/Z、种子、条件和步长。桌面手动操作归 synthetic，运行时钟 fixed，离线试验时钟 fixture。t_us 是试次开始后的固定步换算时间。改变条件或步长需开新试次。O 的 owner 取值 0 自由、1 左、2 右、3 工具。O.lift 后的 transported 表示已搬运。另记误抓、意外抬升、换物、脱落、穿入峰值和最长连续穿入步数。T 单列柄、夹头、实际间距、目标与原因，夹头 0 表示无匹配对象，−1 表示冲突。H 使用独立 feedback.jsonl，以 trial_id、step 和 source_seq 引用本步 H.observation，保留分区、接触点和触发原因。0–4 为拇指至小指，5 为掌面，6–7 为夹头。请求、模拟接收、不支持、驱动接受与拒绝分别记录。无真实传感器时 measurement 与 latency_us 均为 null。记录在内存中累积，导出或正常结束时写盘，长试次请阶段导出。崩溃前未导出的内容可能丢失。
+
+## 本地恢复和验收
+
+```bash
+git fetch origin r4/interaction-tool-haptics r3/b-desktop-1710
+git worktree add --detach ../NL-OTH-review origin/r4/interaction-tool-haptics
+cd ../NL-OTH-review
+git rev-parse HEAD
+git diff --check 6ffc1f05d26bfdbc266b8cc251ba869b9bc15cf5 HEAD
+python Tools/R4Interaction/check.py
+python -m pytest -q
+```
+
+先只读核对本地未推送的 NLObjectLab / NLToolLab，避免覆盖。按 [README](README.md) 打开场景。用 Unity Test Runner 或关闭编辑器后运行下面命令。UNITY 指向指定版本编辑器。每次保存独立 XML 和日志，确认测试数大于零，检查失败和跳过。全量回归时移除 testFilter，分别在基线和开发提交上运行，保留原有测试的场景与材料。
+
+```bash
+"$UNITY" -batchmode -projectPath "$PWD" -runTests -testPlatform EditMode -testFilter Neuralife.R4Interaction.Tests -testResults "$PWD/../oth-edit.xml" -logFile "$PWD/../oth-edit.log"
+"$UNITY" -batchmode -projectPath "$PWD" -runTests -testPlatform PlayMode -testFilter Neuralife.R4Interaction.Tests -testResults "$PWD/../oth-play.xml" -logFile "$PWD/../oth-play.log"
+```
+
+优先实测左右杯抓取姿态、夹头连续碰撞、低速滑移、松夹留柄和二次装盘。两颗同类物体、两个种子均保留失败样本。检查 12 件布局下掌面读取和记录的帧耗时。在未取得实测前，不宣称操作成功率或实机支持。旧五项、双手交接、掌内操作和 PICO 待验收清单详见 [TEST_REPORT](TEST_REPORT.md)。Win64 打包和操作截图留给具备 Unity 的本地环境。
+
+回退时结束试次并打开原 PhysicalGraspLab.unity。整体验证可直接使用独立基线工作树，不覆盖当前修改。若已在集成分支应用这些提交，先以 Git 日志核对范围，按反序撤销 NL-OTH 的提交，保留其他人改动。无需强推或改写历史。

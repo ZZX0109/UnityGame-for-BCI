@@ -31,3 +31,7 @@ O 已补同款杯换手、空挥推碰、失追与计分保护，T 增加连续�
 ## 2026-12-27 01:27:31 · guard rim crossing and discard stale jaw contacts · 检查点 f0e8a52
 
 复查发现夹头批次跨步、已越沿物体出盘后重新计分及柄接触无效的风险。已增加碰撞步新鲜度、丢失支撑保护和独立装盘资格，显示最近提示。python Tools/R4Interaction/check.py 通过 310 个断言、6 项结构检查及所有事件与切片对照。python -m pytest -q 再次通过 275 项，含另列的 181 个子测试，1 警告。兼容编译 0 错误。下一步完成最终核查和验收说明。
+
+## 2026-12-27 01:29:56 · document local acceptance and recovery · 检查点 3ebeca0
+
+本轮终检，启动约 29 分钟。工作树 /workspace/NL-OTH，分支 r4/interaction-tool-haptics，代码检查点 3ebeca01f097072f60e654ab05cf622c163690f6。已执行 git status --short --branch、git rev-parse HEAD、git diff --stat、git diff --check 及全基线差异检查。仅余本次新增验收文档待提交。远端桌面基线仍为 6ffc1f05d26bfdbc266b8cc251ba869b9bc15cf5。python Tools/R4Interaction/check.py 复跑退出 0，6 项结构检查、310 个断言、4 条合成试次、7 条损坏反例、4 类双版本切片对照通过，0 失败、0 跳过。O/T/H 代码与测试源码已交付。Unity、实际手动试次、原五任务物理回归、交接、掌内、VR、控制器和 Win64 待本地验收。未满一小时，未补造巡检。已登记逐小时任务，计划 02:01 起复查。恢复先核验 HEAD、工作树和远端，按 HANDOFF.md 恢复工具链。下一次优先审查夹持清理、接触可视化和 12 件布局性能，检查新证据并复测。
