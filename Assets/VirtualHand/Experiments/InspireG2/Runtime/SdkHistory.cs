@@ -18,7 +18,7 @@ namespace Neuralife.G2
         const string Version="hs-replay/1";
         [Serializable] sealed class Index { public string schema; public Entry[] runs; }
         [Serializable] sealed class Entry { public string run,csv,metadata,source; }
-        [Serializable] sealed class Decision { public int seq,playback_ms; public string trial,command; }
+        [Serializable] sealed class Decision { public int seq,playback_ms; public string trial,command,prediction; public double score; public bool has_score; }
         static byte[] Bytes(string path)
         {
             if(!File.Exists(path))throw new InvalidDataException("缺文件 "+Path.GetFileName(path));
@@ -65,7 +65,7 @@ namespace Neuralife.G2
                     throw new InvalidDataException("决策时间线异常");
                 last=d.playback_ms;
             }
-            try{return new SdkHistory(csv,id);}
+            try{return new SdkHistory(csv,id){decisions=m.decisions};}
             catch(InvalidDataException ex){throw new InvalidDataException("时间线异常 "+ex.Message);}
         }
         public static SdkHistory Read(string file,string run)
@@ -88,6 +88,10 @@ namespace Neuralife.G2
             }catch{selected?.Dispose();throw;}
         }
         readonly LocalLab lab;
+        Decision[] decisions;
+        public bool IsDecision {get;private set;}
+        public double? Score {get;private set;}
+        public string Prediction {get;private set;}
         double clock;
         public string Command {get; private set;}="REST";
         public string Termination {get; private set;}
@@ -123,6 +127,12 @@ namespace Neuralife.G2
             if(f.command=="HOLD" && StartMs<0){Cancel("orphan_hold");return;}
             if(f.command=="CLOSE" && StartMs<0)StartMs=SampleMs;
             if(f.command!="CLOSE" && f.command!="HOLD")StartMs=-1;
+            var d=Array.Find(decisions??Array.Empty<Decision>(),x=>x.playback_ms==SampleMs);
+            IsDecision=d!=null || decisions==null && f.command!=Command && f.command!="HOLD";
+            if(IsDecision){
+                Score=d?.has_score==true?(double?)d.score:null;
+                Prediction=d?.prediction??(f.command=="REJECT"?null:f.command);
+            }else if(f.command=="REST" && Command!="REST"){Score=null;Prediction=null;}
             Command=f.command;
             if(Command=="STOP")Termination="file_stop";
         }

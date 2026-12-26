@@ -1,0 +1,144 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using Neuralife.Sdk;
+
+namespace Neuralife.G2
+{
+    public enum MotorTask { Intent, Sync, Cylinder, Fault, Assistance, Gaze }
+
+    // The only sockets here receive versioned data from localhost. No hardware client.
+    public sealed class MotorSession : IDisposable
+    {
+        public readonly MotorTask Task;
+        public readonly bool Assisted;
+        public readonly MotorGate Gate;
+        public readonly string Id = Guid.NewGuid().ToString("N");
+        public readonly int Duration;
+        public readonly GazePreview Gaze = new GazePreview();
+        public bool Fusion { get; private set; }
+        public bool Looking;
+        public bool Wrap => Task is MotorTask.Cylinder or MotorTask.Assistance or MotorTask.Gaze;
+        public bool Live => Gate.Origin == "live";
+        public bool Waiting => Live && Gate.Last == null && !Gate.Stopped;
+        public bool Decision { get; private set; }
+        public string Target { get; private set; }
+        public int AppliedMs { get; private set; }
+        public int? DelayMs => Gate.Last == null ? null : AppliedMs-Gate.Last.tMs;
+        readonly List<MotorPacket> rows;
+        readonly SdkHistory history;
+        UdpClient receiver;
+        int next;
+        MotorPacket pending;
+
+        public MotorSession(MotorTask task, bool assist, string origin, string path = null, SdkHistory sdk = null)
+        {
+            Task = task;
+            Assisted = assist && Wrap;
+            if (task == MotorTask.Fault && origin != "preset")
+                throw new InvalidDataException("fault_requires_preset");
+            if (origin == "history")
+            {
+                history = sdk ?? throw new InvalidDataException("missing_sdk_history");
+                Duration = history.EndMs;
+            }
+            else if (origin == "preset") Duration = task == MotorTask.Fault ? 3300 : 9000;
+            else if (origin == "live")
+            {
+                Duration = 600000;
+                receiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, 17540));
+            }
+            else
+            {
+                rows = MotorGate.Read(path, origin);
+                Duration = rows[rows.Count-1].tMs;
+            }
+            Gate = new MotorGate(rows?[0].session ?? Id, origin);
+        }
+
+        void Poll(int ms)
+        {
+            while (!Gate.Stopped)
+            {
+                if (pending == null)
+                {
+                    if (receiver.Available == 0) return;
+                    IPEndPoint endpoint = null;
+                    byte[] data = receiver.Receive(ref endpoint);
+                    pending = Wire.Decode<MotorPacket>(new UTF8Encoding(false, true).GetString(data));
+                    if (pending.session != Gate.Session || pending.tMs > ms + MotorGate.Timeout)
+                    { Gate.Stop("session_or_clock"); return; }
+                }
+                if (pending.tMs > ms && pending.command != "STOP") return;
+                if (ms-pending.tMs > MotorGate.Timeout) { Gate.Stop("late_packet"); return; }
+                Gate.Receive(pending, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                pending = null;
+            }
+        }
+
+        // Separate evaluation schedule. This string is never read by the motion controller.
+        string Cue(int ms) => Task == MotorTask.Fault ? "OPEN" :
+            ms < 500 ? "REST" : ms < 1200 ? "OPEN" : ms < 6400 ? "CLOSE" : ms < 8200 ? "OPEN" : "REST";
+
+        void Script(int ms)
+        {
+            Target = Cue(ms);
+            if (ms % 100 != 0 || Task == MotorTask.Fault && ms >= 3100) return;
+            bool fault = Task == MotorTask.Fault;
+            string command = fault ? (ms < 500 ? "REST" : ms < 1500 ? "CLOSE" :
+                ms < 2100 ? "REJECT" : "OPEN") :
+                ms < 500 ? "REST" : ms < 1200 ? "OPEN" : ms == 1200 ? "CLOSE" :
+                ms < 6400 ? "HOLD" : ms < 8200 ? "OPEN" : ms < Duration ? "REST" : "STOP";
+            Gate.Receive(new MotorPacket { session=Id, origin="preset", model=fault?"fault":"script",
+                tMs=ms, seq=ms/100, command=command, decision=command != Gate.Command && command != "HOLD",
+                reason=command=="REJECT"?"injected_reject":null });
+        }
+
+        void History(int ms)
+        {
+            history.Pump(ms*.001);
+            if (history.Termination != null) { Gate.Stop(history.Termination); return; }
+            if (history.Sequence == Gate.Last?.seq) return;
+            Gate.Receive(new MotorPacket { session=Id, origin="history", model=history.Profile=="PRED"?"tangent":"fixture",
+                seq=history.Sequence, tMs=history.SampleMs, command=history.Command, hz=512, channels=61,
+                decision=history.IsDecision, score=history.Score, prediction=history.Prediction,
+                reason=history.Command=="REJECT"?"below_threshold":null });
+        }
+
+        public void Step(int ms)
+        {
+            Decision = false;
+            var previous = Gate.Last;
+            if (!Gate.Stopped)
+            {
+                if (Live) Poll(ms);
+                else if (history != null) History(ms);
+                else if (rows == null) Script(ms);
+                else while (next < rows.Count && rows[next].tMs <= ms && !Gate.Stopped)
+                    Gate.Receive(rows[next++]);
+                if (!Waiting) Gate.CheckClock(ms);
+                if (ms >= Duration && !Gate.Stopped) Gate.Stop("duration");
+            }
+            if (Gate.Last != previous)
+            {
+                AppliedMs = ms;
+                Decision = Gate.Last.decision && !Gate.Stopped;
+            }
+            Fusion = Task == MotorTask.Gaze && Gaze.Update(ms, Looking,
+                Decision && Gate.Command == "CLOSE", Gate.Stopped);
+            if (Gate.Stopped) Dispose();
+        }
+
+        public void Dispose()
+        {
+            Gate.Stop("disposed");
+            receiver?.Close();
+            receiver = null;
+            history?.Dispose();
+            pending = null;
+        }
+    }
+}

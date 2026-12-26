@@ -19,3 +19,7 @@
 ## 03 解码与传输 · 2026-12-26 16:33:02
 
 实现 M1 与 tangent 的训练和因果解码、合成域独立分类、本机 UDP 只读接口及 JSONL。19 项 Python 测试通过，含随机信号上分窗与原批处理的一致性，未用真实数据推断效果。恢复时运行 python -m pytest -q Tools/BCIMotorLab，再接入三手控制。
+
+## 04 三手控制 · 2026-12-26 16:37:57
+
+MotorSession 分离文件、SDK、只读本机和故障脚本。原历史按钮未改。复用 25 ms 时钟、三段姿态解算及独立接触反馈。python Tools/BCIMotorLab/run_csharp.py 完成 24 个检查。Unity 参考库兼容性编译完成，尚需 Editor。下一步开发数据记录和独立面板。

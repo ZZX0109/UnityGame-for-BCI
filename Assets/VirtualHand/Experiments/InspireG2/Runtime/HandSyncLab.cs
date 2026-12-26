@@ -43,6 +43,9 @@ namespace Neuralife.G2
         public HandSyncTrial Trial {get;private set;}
         public SyncFrame Row {get;private set;}
         public bool Playing=true;
+        public float MotorSpeed { get; private set; } = 1;
+        partial void BeginMotor(MotorSession motor);
+        partial void ObserveMotor();
         public HandRigDriver Bare=>bare.driver;
         public HandRigDriver Worn=>wearer.driver;
         public SkinnedMeshRenderer Garment=>wearer.garment.GetComponent<SkinnedMeshRenderer>();
@@ -58,7 +61,7 @@ namespace Neuralife.G2
         const int MaxTake=40*120;
         readonly System.Collections.Generic.List<float[]> take=new System.Collections.Generic.List<float[]>();
         public bool Reviewing {get;private set;}
-        public int LastFrame=>Trial.History!=null?(Trial.History.EndMs+24)/25:Trial.Clip==SyncClip.Free?(Reviewing?take.Count-1:MaxTake-1):
+        public int LastFrame=>Trial.Motor!=null?(Trial.Motor.Duration+24)/25:Trial.History!=null?(Trial.History.EndMs+24)/25:Trial.Clip==SyncClip.Free?(Reviewing?take.Count-1:MaxTake-1):
             Trial.Clip==SyncClip.Replay?54:Trial.Clip==SyncClip.Fault?96:HandSyncTrial.Frames-1;
         double elapsed;
         string archivePath;
@@ -90,15 +93,16 @@ namespace Neuralife.G2
         }
         void OnDestroy()
         {
-            EndRecord();view?.Dispose();
+            EndRecord();Trial?.Motor?.Dispose();view?.Dispose();
             Trial?.History?.Dispose();bare?.Dispose();wearer?.Dispose();
             foreach(var rt in targets)if(rt)Destroy(rt);
             if(material)Destroy(material);
         }
         public int WrapMode=2;
         public float InitialOffset,InitialYaw;
-        public void Restart(SyncClip clip,string file=null,bool review=false,SdkHistory sdk=null)
+        public void Restart(SyncClip clip,string file=null,bool review=false,SdkHistory sdk=null,MotorSession motor=null)
         {
+            if(Trial?.Motor!=null) StopMotor("switch");
             if(Trial?.History!=null){
                 if(!Trial.Stopped)AbortHistory("switch");
                 Trial.History.Dispose();
@@ -117,7 +121,8 @@ namespace Neuralife.G2
                 replay.Begin(-1,0,file);
             }
             archivePath=file;
-            Trial=new HandSyncTrial(model,bare.driver,clip,replay,sdk);
+            Trial=new HandSyncTrial(model,bare.driver,clip,replay,sdk,motor);
+            if(motor!=null){Trial.WrapMode=2;BeginMotor(motor);}
             if(clip==SyncClip.Cylinder){
                 Trial.Config.wrapOffset=InitialOffset; Trial.Config.wrapYaw=InitialYaw;
                 Trial.WrapMode=WrapMode;
@@ -129,13 +134,29 @@ namespace Neuralife.G2
         public void Seek(int frame)
         {
             Playing=false;
-            if(Trial.History!=null)return;
+            if(Trial.History!=null || Trial.Motor!=null)return;
             if(Trial.Clip==SyncClip.Free && !Reviewing)return;
             if(Trial.Clip==SyncClip.Free)frame=Mathf.Clamp(frame,0,LastFrame);
             if(frame<Trial.Index)Restart(Trial.Clip,archivePath,Reviewing);
             while(Trial.Index<frame && !Trial.Stopped)Advance();
         }
         public void Advance()
+        {
+            if(Trial.Motor==null){AdvanceCore();return;}
+            if(Trial.Stopped)return;
+            try
+            {
+                AdvanceCore();
+                ObserveMotor();
+            }
+            catch(Exception ex)
+            {
+                StopMotor("simulation_error");
+                Debug.LogException(ex);
+            }
+        }
+
+        void AdvanceCore()
         {
             if(Trial.Stopped)return;
             var t=Trial;
@@ -149,6 +170,16 @@ namespace Neuralife.G2
             Row=new SyncFrame{trial=t.Clip.ToString(),build=revision+"-S21",seq=t.Index,t_ms=t.Index*25,
                 intent=t.Command,quality=t.Issue??"OK",source=t.Source,
                 origin=Reviewing || t.Clip==SyncClip.Replay?"offline_replay":"synthetic"};
+            if(t.Motor!=null)
+            {
+                var m=t.Motor;
+                Row.session=m.Id;Row.trial=m.Task.ToString();Row.origin=m.Gate.Origin;
+                Row.source=m.Gate.Last?.model;Row.nature="simulated_response";
+                Row.assist=m.Assisted?"fixed_wrist":"off";
+                Row.wristSource=m.Assisted?"support_gated_80mm":"stationary";
+                Row.termination=m.Gate.Termination;
+                if(!active){bare.Reset();wearer.Reset();}
+            }
             if(t.History!=null)
             {
                 var h=t.History;
@@ -217,6 +248,24 @@ namespace Neuralife.G2
         void Update()
         {
             if(!Playing || Trial.Stopped)return;
+            if(Trial.Motor!=null)
+            {
+                if(Time.unscaledDeltaTime>.25f){StopMotor("timeout");return;}
+                if(Trial.Motor.Waiting)
+                {
+                    try { Trial.Motor.Step(0); }
+                    catch(Exception) { StopMotor("invalid_live"); }
+                    if(Trial.Motor.Gate.Stopped)StopMotor(Trial.Motor.Gate.Termination);
+                    return;
+                }
+                elapsed+=Time.unscaledDeltaTime*(Trial.Motor.Live?1:MotorSpeed);
+                while(elapsed>=HandSyncTrial.Dt && !Trial.Stopped)
+                {
+                    elapsed-=HandSyncTrial.Dt;
+                    Advance();
+                }
+                return;
+            }
             if(Trial.History!=null && Time.unscaledDeltaTime>.25f){AbortHistory("timeout");return;}
             elapsed+=Math.Min(.15,Time.unscaledDeltaTime);
             while(elapsed>=HandSyncTrial.Dt && !Trial.Stopped)
@@ -228,8 +277,21 @@ namespace Neuralife.G2
             }
         }
         void LateUpdate(){if(redraw)RenderViews();}
+        public void StopMotor(string reason)
+        {
+            if(Trial?.Motor==null || Trial.Stopped)return;
+            Playing=false;
+            Trial.Halt(reason);
+            bare.Reset();wearer.Reset();
+            Row=new SyncFrame{session=Trial.Motor.Id,trial=Trial.Motor.Task.ToString(),
+                seq=Trial.Index+1,t_ms=(Trial.Index+1)*25,intent="STOP",termination=reason,
+                origin=Trial.Motor.Gate.Origin,nature="simulated_response",source=Trial.Motor.Gate.Last?.model,
+                quality=reason,assist=Trial.Motor.Assisted?"fixed_wrist":"off"};
+            ObserveMotor();
+        }
         public void AbortHistory(string reason)
         {
+            StopMotor(reason);
             Playing=false;
             if(Trial?.History==null || Trial.Stopped)return;
             Trial.History.Cancel(reason);
@@ -237,6 +299,6 @@ namespace Neuralife.G2
         }
         void OnApplicationFocus(bool focus){if(!focus)AbortHistory("focus");}
         void OnApplicationPause(bool paused){if(paused)AbortHistory("pause");}
-        void OnDisable(){if(Trial?.History!=null)AbortHistory("disabled");}
+        void OnDisable(){if(Trial?.History!=null || Trial?.Motor!=null)AbortHistory("disabled");}
     }
 }

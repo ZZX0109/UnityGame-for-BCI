@@ -54,6 +54,8 @@ def prepare(base, n):
               and abs(ack['score']-score) < 1e-6 and ack['session'] == proof['session']
               and ack['seq'] == i+1 and ack['accepted'] is True and ack['source'] == 'PRED'
               and ack['side'] == 'right' and ack['origin'] == 'historical', 'Stale receipt or decision')
+        # Enrich newly staged bundles only after reconciliation. Old bundles remain readable.
+        d.update(prediction=row["prediction"], score=score, has_score=True)
         events[t] = command
     check(proof['rejections'] == list(events.values()).count('REJECT'), 'Rejection count')
     times = range(0, 1000 + delta + 3001, 100)

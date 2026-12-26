@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace Neuralife.G2
 {
-    public enum SyncClip { Open, Fist, Pinch, Cylinder, Fault, Replay, Free }
+    public enum SyncClip { Open, Fist, Pinch, Cylinder, Fault, Replay, Free, Motor }
 
     // A single tick drives all models. No clock interpolation and no device transport.
     public sealed class HandSyncTrial
@@ -23,13 +23,15 @@ namespace Neuralife.G2
         readonly R2Replay replay;
         readonly float[] open,fist,pinch,wrap;
         public readonly SdkHistory History;
+        public readonly MotorSession Motor;
+        float motorLevel, motorPhase=31;
         public int WrapMode;
         public int Index {get;private set;}=-1;
         public double TimeS=>Index*Dt;
         public bool Stopped {get;private set;}
         public string Command {get;private set;}
         public string Issue {get;private set;}
-        public string Source=>History?.Profile??replay?.Source??(Clip==SyncClip.Free?"MANUAL":Clip==SyncClip.Fault?"FAULT":"SIM");
+        public string Source=>Motor?.Gate.Origin??History?.Profile??replay?.Source??(Clip==SyncClip.Free?"MANUAL":Clip==SyncClip.Fault?"FAULT":"SIM");
         public float[] Elena {get;private set;}
         public float[] Worn {get;private set;}
         public Target Target {get;private set;}
@@ -39,14 +41,17 @@ namespace Neuralife.G2
         public GloveFrame Glove {get;private set;}
         public float[] Followers=>Model.nodes.Where(n=>n.follower).Select(n=>n.Read(Actual.q)).ToArray();
 
-        public HandSyncTrial(Mechanism model,HandRigDriver hand,SyncClip clip,R2Replay archive=null,SdkHistory history=null)
+        public HandSyncTrial(Mechanism model,HandRigDriver hand,SyncClip clip,R2Replay archive=null,SdkHistory history=null,MotorSession motor=null)
         {
             if(hand.IsMirrored || clip==SyncClip.Replay && history==null && (archive==null || !archive.Enabled))
                 throw new ArgumentException("Right simulated rig / selected R2 archive required");
+            if((clip==SyncClip.Motor)!=(motor!=null) || motor!=null && (history!=null || archive!=null))
+                throw new ArgumentException("Select one input mode");
+            Motor=motor;
             History=history; Model=model; Clip=clip; replay=archive;
             Robot=new Bench(model); Kinematics=new FK(model); retarget=new Retarget(model);
             open=PoseLibrary.OpenPose(hand); fist=PoseLibrary.FistPose(hand); pinch=PoseLibrary.PinchPose(hand);
-            Config=clip==SyncClip.Cylinder || History!=null ? new Setup{movable=true,wrap=true,fixture=Fixture.Cylinder,
+            Config=clip==SyncClip.Cylinder || History!=null || Motor?.Wrap==true ? new Setup{movable=true,wrap=true,fixture=Fixture.Cylinder,
                 diameter=.038f,thickness=.100f,mass=.060f,friction=.85f} : new Setup();
             if(Config.wrap && History==null) wrap=GraspPose.Wrap(model,Config);
         }
@@ -113,6 +118,23 @@ namespace Neuralife.G2
             Elena[2]=Mathf.Clamp01((fold-77)/26);
         }
 
+        internal bool Halt(string reason)
+        {
+            Stopped=true;
+            Command="STOP";
+            Issue=reason;
+            if(Motor!=null)
+            {
+                Motor.Gate.Stop(reason);
+                Motor.Dispose();
+                Elena=Worn=null;
+                Config.handGoal=Vector3.zero;
+                Config.request="Release";
+            }
+            glove.Disconnect();Glove=null;Actual=null;Target=null;Bend=null;
+            return false;
+        }
+
         public bool Step(float[] manual=null)
         {
             if(Stopped)return false;
@@ -148,19 +170,36 @@ namespace Neuralife.G2
                 if(age>=0)Oppose(32+age);
                 if(Command!="STOP")return true;
             }
+            if(Motor!=null)
+            {
+                int ms=Index*25;
+                Motor.Step(ms);
+                Command=Motor.Gate.Command;
+                Issue=Motor.Gate.Termination;
+                bool close=Motor.Gate.ClosingSince>=0;
+                motorLevel=Mathf.MoveTowards(motorLevel,close?1:0,1f/32);
+                motorPhase=Mathf.MoveTowards(motorPhase,close?103:31,1);
+                level=motorLevel;
+                if(Config.wrap)
+                {
+                    int age=ms-Motor.Gate.ClosingSince;
+                    Config.request=close?"Wrap":"Release";
+                    // Assistance is a fixed excursion. Actual rise still requires solver support.
+                    Config.handGoal=Motor.Assisted && close && age>=2000 && age<4100
+                        ? .08f*Vector3.forward : Vector3.zero;
+                }
+            }
             if(Clip==SyncClip.Free)Command="POSE";
             if(Command=="STOP")
             {
-                Stopped=true;
-                glove.Disconnect();Glove=null;Actual=null;Target=null;Bend=null;
-                return false;
+                return Halt(Issue);
             }
-            if(Command=="REJECT"||Command=="REST")level=0;
+            if(Motor==null && (Command=="REJECT"||Command=="REST"))level=0;
             float[] values=Enumerable.Repeat(level,5).ToArray();
             if(Clip==SyncClip.Free && !HandRigDriver.IsValidControlArray(manual))
                 throw new ArgumentException("20 finite controls in [0,1]");
             Elena=Clip==SyncClip.Free?(float[])manual.Clone():Pose(open,Clip==SyncClip.Pinch?pinch:fist,values);
-            if(Config.wrap)
+            if(Config.wrap && Motor==null)
             {
                 // Abduct the native thumb around the end cap before closing.
                 Elena[3]=.5f-.40f*Mathf.Clamp01((Mathf.Min(Index,326-Index)-31)/24f);
@@ -169,6 +208,7 @@ namespace Neuralife.G2
                 Config.handGoal=(Index>=112 && Index<196?.08f*Vector3.forward:Vector3.zero)+
                     (Index>=152?.10f*Vector3.up:Vector3.zero);
             }
+            if(Motor!=null && Config.wrap)Elena[3]=.5f-.4f*Mathf.Clamp01((motorPhase-31)/24);
             var q=Clip==SyncClip.Pinch ? Inputs.Pinch(1).Select(v=>v*level).ToArray() :
                 Drive(Model,Elena,wrap);
             Target=retarget.Map(new Sample{side="Right",frame=Index,time=t,source="MANUAL",manual=q,
@@ -181,7 +221,8 @@ namespace Neuralife.G2
                 step.handGoal=Vector3.zero;
             }
             Actual=Robot.Tick(Target,t,step);
-            robotStarted|=Robot.Motion?.grip==true;
+            if(Motor==null)robotStarted|=Robot.Motion?.grip==true;
+            else robotStarted=Robot.Motion?.grip==true;
             if(!Actual.valid || !Model.Legal(Actual.q))throw new InvalidOperationException("Invalid simulator state");
             Kinematics.Set(Actual.q);
             // The glove has no opposition channel. Reject pinch instead of closing all digits.
@@ -193,6 +234,7 @@ namespace Neuralife.G2
             Bend=glove.Tick(t,bendMode,Clip==SyncClip.Fault && Index==72?27:31,true,values);
             glove.TryReadFrame(SeatedHandSide.Right,t,out var frame);
             Glove=frame; Issue=Bend.fault;
+            if(Motor!=null && (frame==null || Issue!=null))return Halt(Issue??"missing_glove");
             if(Config.wrap && WrapMode<2)
             {
                 // Native CMC leads MCP and IP to clear the rim. Reverse that
@@ -206,7 +248,7 @@ namespace Neuralife.G2
             if(Config.wrap && WrapMode>=2)
             {
                 // Clear the end cap with opposition first. Fold MCP before IP.
-                float tick=Mathf.Min(Index,350-Index);
+                float tick=Motor!=null?motorPhase:Mathf.Min(Index,350-Index);
                 Oppose(tick);
                 if(Worn!=null&&WrapMode>=3) {
                     // Assistance is an explicitly separate virtual pre-shape.
