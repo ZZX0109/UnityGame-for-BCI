@@ -27,9 +27,17 @@ namespace Neuralife.R4Interaction
         float radius, baseY;
         string[] layouts={"双杯","6 件","12 件"};
         string status="请选择布局并开始";
-        string condition="Off";
         int layout, seed=17, hand=1, focus, step, errors, extra, switches;
         int clamped, toolId, toolSide;
+        double lastObservation;
+        float trialDelta;
+        public bool SelectLayout(int index,int randomSeed)
+        {
+            if(Running || index<0 || index>=layouts.Length || (randomSeed!=17 && randomSeed!=81)) return false;
+            layout=index;
+            seed=randomSeed;
+            return true;
+        }
         bool evidence=true;
         SeatedHandSide Side => hand==0?SeatedHandSide.Left:SeatedHandSide.Right;
         const float Rim=.024f;
@@ -84,7 +92,9 @@ namespace Neuralife.R4Interaction
                 host.contactDriver.ManualCandidateSelector=Choose;
                 string initial=layouts[layout]+" "+string.Join("|",props.Select(p=>
                     FormattableString.Invariant($"{p.Spec.Id},{p.Spec.Shape},{p.Spec.X:F4},{p.Spec.Z:F4}")));
-                trace=new Trace(Build,seed,initial,condition,Time.fixedDeltaTime);
+                trialDelta=Time.fixedDeltaTime;
+                lastObservation=Time.realtimeSinceStartupAsDouble;
+                trace=new Trace(Build,seed,initial,EffectiveMode.ToString(),trialDelta);
                 StartFeedback();
                 status="等待手动输入";
             }
@@ -94,6 +104,7 @@ namespace Neuralife.R4Interaction
         int Choose(FingerContactHand side,int tick)
         {
             int h=(int)side, held=0;
+            bool continuous=freshStep[h]==tick-1;
             samples.Clear();
             freshStep[h]=tick;
             foreach(var p in props)
@@ -105,11 +116,12 @@ namespace Neuralife.R4Interaction
                 if(host.contactDriver.TryGetManualGraspProximity(side,id,out var s))
                 {
                     var local=p.transform.InverseTransformPoint(host.ManualWrist((SeatedHandSide)(h+1)).position);
-                    e.RelativeStep=p.Previous[h].HasValue && freshStep[h]==step+1 ?
+                    e.RelativeStep=p.Previous[h].HasValue && continuous ?
                         Vector3.Distance(p.Previous[h].Value,local):float.PositiveInfinity;
                     p.Previous[h]=local;
                     e.Fresh=s.ValidSkinClearance;
                     e.Mask=s.SupportMask;
+                    if(held!=id && !p.Spec.AllowsGrip(e.Mask)) e.Blocked=true;
                     e.Gap=s.MinimumSkinDistanceM;
                 }
                 else p.Previous[h]=null;
@@ -124,6 +136,7 @@ namespace Neuralife.R4Interaction
         void Observe(PhysicalGraspLabDriver lab)
         {
             if(!root || trace==null) return;
+            lastObservation=Time.realtimeSinceStartupAsDouble;
             step=lab.ManualStep;
             for(int h=0;h<2;h++)
             {
@@ -178,8 +191,7 @@ namespace Neuralife.R4Interaction
             float bottom=p.Profile.colliders.Min(c=>c.bounds.min.y);
             bool inside=flat.magnitude+p.Spec.Width*.5f<=radius;
             bool elevated=bottom>front.y+(toolId!=0?Rim:.005f);
-            if(owner==3 && elevated && flat.magnitude>radius) p.OutsideRim=true;
-            bool moved=toolId!=0 ? owner==3 && p.OutsideRim && elevated && inside :
+            bool moved=toolId!=0 ? p.Route.Advance(owner==3,elevated,flat.magnitude>radius,inside) :
                 Vector2.Distance(new Vector2(at.x,at.z),new Vector2(p.StartPoint.x,p.StartPoint.z))>.035f;
             bool still=body.velocity.sqrMagnitude<.0004f && body.angularVelocity.sqrMagnitude<.16f;
             bool released=prior==3 ? opened : prior!=0 && !host.contactDriver.ManualIntent[prior-1];
@@ -190,7 +202,15 @@ namespace Neuralife.R4Interaction
                     (!p.Spec.Wrap || Vector3.Dot(p.transform.up,Vector3.up)>.96f),
                 IntendedRelease=released,Depth=depth};
             if(!observation.Fresh && prior!=0) observation.Bound=false;
-            if(owner!=3) p.OutsideRim=false;
+            if(toolId!=0 && p.Spec.ToolTarget && (handle.Hand==0 || !toolFresh))
+                observation.Inside=false;
+            if(owner==0 && prior==0 && !p.State.Lifted && elevated && !p.UnownedLift)
+            {
+                extra++;
+                trace.Event(step,"O","rejected",side,id,toolId,false,
+                    Trace.Fields("reason","unowned_lift","extra",extra));
+            }
+            p.UnownedLift=elevated;
             p.State.Step(observation,p.Spec.SettleSteps,kind=>
             {
                 if(kind=="grab" && owner>0 && owner<3)
@@ -218,6 +238,7 @@ namespace Neuralife.R4Interaction
         {
             if(!root) return;
             host.contactDriver.ManualCandidateSelector=null;
+            host.contactDriver.ManualIntent[0]=host.contactDriver.ManualIntent[1]=false;
             StopFeedback();
             StopTools();
             if(trace!=null)
@@ -239,6 +260,23 @@ namespace Neuralife.R4Interaction
             catch(IOException ex) { status=ex.Message; Debug.LogException(ex); }
             catch(UnauthorizedAccessException ex) { status=ex.Message; Debug.LogException(ex); }
         }
+        void OnApplicationFocus(bool focus) { if(!focus && Running) Suspend(); }
+        void OnApplicationPause(bool pause) { if(pause && Running) Suspend(); }
+        void Update()
+        {
+            if(!Running) return;
+            bool stale=Time.realtimeSinceStartupAsDouble-lastObservation>(host.ManualContactReady?1.5:8);
+            if(stale || !host.contactDriver.isActiveAndEnabled || Time.fixedDeltaTime!=trialDelta || Time.timeScale==0)
+                Suspend();
+        }
+        void Suspend()
+        {
+            trace.Event(step,"O","lost",0,0,toolId,false,Trace.Fields("reason","suspended"));
+            // A paused experiment is ended so neither a held key nor a stale clamp
+            // can resume the previous trial. This lifecycle rule applies in every mode.
+            StopTrial();
+        }
+
         void OnDisable()
         {
             if(!host) return;

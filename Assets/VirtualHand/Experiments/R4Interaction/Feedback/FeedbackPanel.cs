@@ -14,11 +14,12 @@ namespace Neuralife.R4Interaction
         FeedbackMode mode;
         HintObserver observer;
         bool consent,suspended;
+        FeedbackMode EffectiveMode => mode==FeedbackMode.Controller && !consent?FeedbackMode.Visual:mode;
 
         partial void StartFeedback()
         {
             suspended=false;
-            var chosen=mode==FeedbackMode.Controller && !consent?FeedbackMode.Visual:mode;
+            var chosen=EffectiveMode;
             observer=new HintObserver(trace,chosen,Time.fixedDeltaTime,
                 chosen==FeedbackMode.Controller?new ControllerPulse():null);
             if(chosen==FeedbackMode.Controller) InputDevices.deviceDisconnected+=Disconnect;
@@ -34,20 +35,6 @@ namespace Neuralife.R4Interaction
             System.Array.Clear(display,0,display.Length);
         }
         void Disconnect(InputDevice device) => StopFeedback();
-        void OnApplicationFocus(bool focus) { if(!focus && Running) Suspend(); }
-        void OnApplicationPause(bool pause) { if(pause && Running) Suspend(); }
-        void Update()
-        {
-            if(Running && Time.timeScale==0) Suspend();
-        }
-        void Suspend()
-        {
-            StopFeedback();
-            // A paused experiment is ended so neither a held key nor a stale clamp
-            // can resume the previous trial. This lifecycle rule applies in every mode.
-            StopTrial();
-        }
-
         partial void ReadFeedback()
         {
             if(mode==FeedbackMode.Off || observer==null) return;
@@ -111,7 +98,7 @@ namespace Neuralife.R4Interaction
             if(mode==FeedbackMode.Controller)
                 consent=GUILayout.Toggle(consent,"允许本次控制器振动 · 非力反馈");
             else consent=false;
-            if(!Running) condition=(mode==FeedbackMode.Controller && !consent?FeedbackMode.Visual:mode).ToString();
+
             GUI.enabled=true;
             if(!Running || mode==FeedbackMode.Off) return;
             if(suspended || observer==null) { GUILayout.Label("已停输出  ·  请重新开试次"); return; }

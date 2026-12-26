@@ -26,6 +26,9 @@ partial class Check
     }
     static void Objects()
     {
+        var cup=Item.Layout(2,17)[0];
+        Expect(!cup.AllowsGrip(3) && cup.AllowsGrip(15),"wrap policy");
+        Expect(!new Item(1,Form.Eraser,0,0,true).AllowsGrip(31),"instrument-only small target");
         var reg=new Registry();
         var rb=new object();
         reg.Add(1,rb,"cup","handle");
@@ -70,7 +73,17 @@ partial class Check
         e.Gap=0; e.Fresh=false; Expect(Pick(new[]{e})==0,"stale");
         e.Fresh=true; e.RelativeStep=.01f; Expect(Pick(new[]{e})==0,"slip");
         e.RelativeStep=0; e.Blocked=true; Expect(Pick(new[]{e})==0,"tool owned");
+        var gate=new Arbiter();
+        e.Blocked=false;
+        gate.Choose(1,new[]{e},0);
+        gate.Choose(2,new[]{e},0);
+        Expect(gate.Choose(4,new[]{e},0)==0,"missing step resets dwell");
         var log=new List<string>();
+        var exchange=new Transfer();
+        exchange.Step(new Observation{Bound=true,Fresh=true,Owner=1},10,log.Add);
+        exchange.Step(new Observation{Bound=true,Fresh=true,Owner=2},10,log.Add);
+        Expect(exchange.Owner==2 && exchange.Drops==0 && string.Join("/",log)=="grab/release/grab","handoff");
+        log.Clear();
         var t=new Transfer();
         t.Step(new Observation{Touch=true,Moving=true},3,log.Add);
         Expect(log.SequenceEqual(new[]{"touch","push"}),"push");

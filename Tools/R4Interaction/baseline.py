@@ -1,6 +1,8 @@
 """Structural preflight for the host, not a Unity physics test."""
 from pathlib import Path
 import unittest
+import subprocess
+import re
 
 ROOT = Path(__file__).resolve().parents[2]
 LAB = ROOT / "Assets/VirtualHand/Experiments/PhysicalGrasp"
@@ -23,6 +25,35 @@ class Host(unittest.TestCase):
         scene = (LAB / "PhysicalGraspLab.unity").read_text(encoding="utf-8")
         for name in ("manualArmsPrefab", "practiceTable", "manualCylinderHull"):
             self.assertRegex(scene, name+r": \{fileID: -?[1-9]")
+
+
+    def test_isolation(self):
+        lab = LAB.parent / "R4Interaction"
+        code = "\n".join(p.read_text(encoding="utf-8") for p in lab.rglob("*.cs") if "Tests" not in p.parts)
+        for forbidden in ("void FixedUpdate(", "Physics.Simulate(", "executor.PhysicsStep(",
+                          "target.transform.SetParent(", "target.Body.position="):
+            self.assertNotIn(forbidden, code)
+        contact = (LAB.parent/"ContactGrasp/ContactGraspLabDriver.cs").read_text(encoding="utf-8")
+        self.assertIn("if (ManualCandidateSelector != null)", contact)
+
+    def test_asset_identity(self):
+        lab = LAB.parent / "R4Interaction"
+        guids = set()
+        for asset in [lab,*lab.rglob("*")]:
+            if asset.suffix not in ("",".cs",".asmdef"):
+                continue
+            meta = Path(str(asset)+".meta").read_text()
+            guid = re.search(r"guid: ([a-f0-9]{32})", meta)[1]
+            self.assertNotIn(guid, guids)
+            guids.add(guid)
+
+    def test_original_scores_unchanged(self):
+        base = "6ffc1f05d26bfdbc266b8cc251ba869b9bc15cf5"
+        for file in ("BilateralTaskSuite.cs","KitchenCut.cs","SkinVolumeGuard.cs","AssessmentTransfer.cs",
+                     "ManualGraspDesk.cs","PhysicalGraspLab.unity","PhysicalGraspLab.unity.meta"):
+            original = subprocess.check_output(["git","show",base+":"+(LAB/file).relative_to(ROOT).as_posix()],
+                                               cwd=ROOT)
+            self.assertEqual((LAB/file).read_bytes().replace(b"\r\n", b"\n"),original.replace(b"\r\n", b"\n"),file)
 
 
 if __name__ == "__main__":

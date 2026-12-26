@@ -1,0 +1,165 @@
+#if UNITY_EDITOR
+using System.Collections;
+using System.Linq;
+using NUnit.Framework;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using Neuralife.VirtualHand;
+using Neuralife.VirtualHand.Experiments.PhysicalGrasp;
+
+namespace Neuralife.R4Interaction.Tests
+{
+    public class DeskTests
+    {
+        const string Path="Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity";
+        PhysicalGraspLabDriver host;
+        InteractionLab lab;
+
+        [UnitySetUp]
+        public IEnumerator Setup()
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode(Path,new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            host=Object.FindObjectOfType<PhysicalGraspLabDriver>();
+            Assert.IsNull(host.contactDriver.ManualCandidateSelector);
+            var old=host.GetComponent<BilateralTaskMenu>();
+            if(old) old.enabled=false;
+            lab=host.gameObject.AddComponent<InteractionLab>();
+            lab.Build="playmode-fixture";
+        }
+
+        [UnityTearDown]
+        public IEnumerator End()
+        {
+            if(lab) lab.StopTrial();
+            yield return null;
+        }
+
+        [UnityTest,Timeout(120000)]
+        public IEnumerator HostRemainsSingleAndReleasesEveryLayout()
+        {
+            foreach(int seed in new[]{17,81})
+            for(int i=0;i<5;i++)
+            {
+                Assert.IsTrue(lab.SelectLayout(i,seed));
+                lab.Begin();
+                yield return new WaitForSeconds(1.1f);
+                Assert.True(host.ManualContactReady);
+                Assert.AreEqual(new[]{2,6,12,3,3}[i],host.ManualTargets.Count);
+                Assert.AreEqual(0,host.executor.ActiveBindingCount);
+                int step=lab.Step;
+                yield return new WaitForFixedUpdate();
+                Assert.AreEqual(step+1,lab.Step);
+                lab.StopTrial();
+                yield return null;
+                Assert.IsNull(host.contactDriver.ManualCandidateSelector);
+                Assert.AreEqual(0,Object.FindObjectsOfType<JawContacts>().Length);
+                Assert.AreEqual(0,Object.FindObjectsOfType<DeskProp>().Length);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator RealTipContactsRequireBothPads()
+        {
+            var root=new GameObject("contact fixture");
+            try
+            {
+                var spec=new ToolSpec(false);
+                var location=new Vector3(2,2,2);
+                var tool=DeskProp.Make(new Item(301,Form.Handle,0,0),root.transform,location,null);
+                tool.Body.isKinematic=true;
+                var jaws=tool.gameObject.AddComponent<JawContacts>();
+                jaws.Build(spec);
+                var fruit=DeskProp.Make(new Item(310,Form.Fruit,-spec.Reach,0),root.transform,location,null);
+                fruit.Body.useGravity=false;
+                fruit.Body.sleepThreshold=0;
+                yield return new WaitForFixedUpdate();
+                yield return new WaitForFixedUpdate();
+                Assert.Zero(jaws.Tips[0].Id);
+                Assert.Zero(jaws.Tips[1].Id);
+                jaws.SetGap(spec.Min);
+                Physics.SyncTransforms();
+                for(int n=0;n<4;n++) yield return new WaitForFixedUpdate();
+                foreach(var tip in jaws.Tips)
+                {
+                    Assert.AreEqual(fruit.Spec.Id,tip.Id);
+                    Assert.Greater(tip.Dot,.75f);
+                    Assert.LessOrEqual(tip.Depth,.002f);
+                }
+            }
+            finally { Object.Destroy(root); }
+        }
+
+        [UnityTest]
+        public IEnumerator DisconnectStopsAndDiscardsGrip()
+        {
+            lab.Begin();
+            yield return new WaitForSeconds(1.1f);
+            Assert.IsTrue(lab.Running);
+            host.contactDriver.ManualIntent[1]=true;
+            host.contactDriver.enabled=false;
+            yield return null;
+            yield return null;
+            Assert.IsFalse(lab.Running);
+            Assert.IsFalse(host.contactDriver.ManualIntent[1]);
+            host.contactDriver.enabled=true;
+            lab.Begin();
+            yield return new WaitForSeconds(1.1f);
+            Assert.AreEqual(0,host.executor.ActiveBindingCount);
+        }
+
+        [UnityTest,Timeout(150000)]
+        public IEnumerator LeftCup() => Cup(SeatedHandSide.Left,101);
+        [UnityTest,Timeout(150000)]
+        public IEnumerator RightCup() => Cup(SeatedHandSide.Right,102);
+
+        // Follow the same public IK and intent path as the panel. No pose writes.
+        IEnumerator Cup(SeatedHandSide side,int id)
+        {
+            lab.Begin();
+            yield return new WaitForSeconds(1.1f);
+            var all=Object.FindObjectsOfType<DeskProp>();
+            var cup=all.Single(p=>p.Spec.Id==id);
+            var other=all.Single(p=>p.Spec.Id!=id);
+            Assert.True(host.TrySetManualGripPose(side,id,null));
+            for(int pass=0;pass<3;pass++)
+            foreach(var axis in new[]{Vector3.forward,Vector3.right,Vector3.up})
+            for(int i=0;i<28;i++)
+            {
+                Assert.True(host.TryGetManualPropAim(side,id,ManualGripPose.Wrap,out var error));
+                float d=Vector3.Dot(error,axis);
+                if(Mathf.Abs(d)<.0004f) break;
+                Assert.True(host.TryNudgeManualWrist(side,axis*Mathf.Clamp(d,-.012f,.012f)));
+                yield return new WaitForSeconds(.22f);
+            }
+            Assert.True(host.TrySetManualGripPose(side,id,ManualGripPose.Wrap));
+            host.contactDriver.ManualIntent[(int)side-1]=true;
+            yield return new WaitForSeconds(1);
+            Assert.AreEqual((int)side,cup.Hand);
+            Assert.IsFalse(other.Bound);
+            yield return Shift(side,Vector3.up*.03f);
+            Assert.IsTrue(cup.State.Lifted);
+            yield return Shift(side,Vector3.left*cup.Spec.X);
+            yield return Shift(side,Vector3.down*.027f);
+            Assert.True(host.TrySetManualGripPose(side,id,null));
+            host.contactDriver.ManualIntent[(int)side-1]=false;
+            yield return new WaitForSeconds(2);
+            Assert.True(cup.State.Scored);
+            Assert.IsFalse(other.State.Scored);
+            Assert.AreEqual(0,host.executor.ActiveBindingCount);
+        }
+
+        IEnumerator Shift(SeatedHandSide side,Vector3 total)
+        {
+            int n=Mathf.CeilToInt(total.magnitude/.006f);
+            for(int k=0;k<n;k++)
+            {
+                Assert.True(host.TryNudgeManualWrist(side,total/n));
+                yield return new WaitForSeconds(.25f);
+            }
+        }
+    }
+}
+#endif

@@ -46,7 +46,7 @@ namespace Neuralife.R4Interaction
             var random=new System.Random(seed);
             for(int i=0;i<2;i++)
                 props.Add(DeskProp.Make(new Item(310+i,fineTool?Form.Eraser:Form.Fruit,
-                    -.028f+i*.071f,.241f+random.Next(-4,5)*.001f),root.transform,front,support));
+                    -.028f+i*.071f,.241f+random.Next(-4,5)*.001f,fineTool),root.transform,front,support));
             gap=tool.Max;
             lastLeft=lastRight=lastHolder=tracked=0;
             demand=0; pair=default; opened=toolFresh=lifted=false;

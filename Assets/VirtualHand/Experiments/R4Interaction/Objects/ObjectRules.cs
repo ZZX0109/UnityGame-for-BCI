@@ -12,8 +12,19 @@ namespace Neuralife.R4Interaction
         public readonly Form Shape;
         public readonly float X, Z, Width, Height, Depth, Mass, Friction;
         public bool Wrap => Shape == Form.Cup;
+        public bool AllowsHand => Shape!=Form.Eraser || Depth>=.030f;
+        public bool AllowsGrip(int mask)
+        {
+            // One driver per body. Require thumb-index for pinch and at least
+            // three supporting fingers for the cup's wrap at acquisition.
+            if(!AllowsHand || (mask&1)==0) return false;
+            if(!Wrap) return (mask&2)!=0;
+            int count=0;
+            for(int bits=mask&30;bits!=0;bits&=bits-1) count++;
+            return count>=3;
+        }
         public bool ToolTarget => Shape == Form.Fruit || Shape == Form.Eraser;
-        public Item(int id, Form shape, float x, float z)
+        public Item(int id, Form shape, float x, float z, bool miniature=false)
         {
             Id=id; Shape=shape; X=x; Z=z;
             // SI units. The grip volume is the primary shape. Accessories share its rigidbody.
@@ -26,7 +37,8 @@ namespace Neuralife.R4Interaction
                 case Form.Handle:
                     Name="夹柄"; Width=.114f; Height=.042f; Depth=.039f; Mass=.060f; Hint=406; break;
                 case Form.Eraser:
-                    Name="橡皮"; Width=.036f; Height=.016f; Depth=.014f; Mass=.006f; Hint=-36; break;
+                    Name="橡皮"; Width=.036f; Height=miniature?.016f:.036f;
+                    Depth=miniature?.014f:.036f; Mass=miniature?.006f:.025f; Hint=-36; break;
                 default:
                     Name="积木"; Width=Height=Depth=.036f; Mass=.025f; Hint=-36; break;
             }
@@ -42,7 +54,7 @@ namespace Neuralife.R4Interaction
             for (int i=0;i<count;i++)
             {
                 float jitter=(r.Next(11)-5)*.001f;
-                if (i<2) items[i]=new Item(101+i,Form.Cup,i==0?-.105f:.105f,.14f+jitter);
+                if (i<2) items[i]=new Item(101+i,Form.Cup,i==0?-.125f:.125f,.14f+jitter);
                 else items[i]=new Item(101+i,(Form)(1+(i-2)%3),((i-2)%5-2)*.101f+jitter,
                     .264f+(i-2)/5*.11f);
             }
@@ -142,7 +154,11 @@ namespace Neuralife.R4Interaction
             if (next!=0)
             {
                 if (Owner==0) { Lifted=Carried=Dropped=awaitRest=false; Stable=0; }
-                if (next!=Owner) emit("grab");
+                if (next!=Owner)
+                {
+                    emit("grab");
+                    if (Owner!=0 && Lifted && s.Raised) emit("lift");
+                }
                 if (!Lifted && s.Raised) { Lifted=true; emit("lift"); }
                 if (Lifted && s.Transported) Carried=true;
             }

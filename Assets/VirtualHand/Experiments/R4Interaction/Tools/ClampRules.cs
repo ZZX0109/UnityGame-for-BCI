@@ -24,6 +24,18 @@ namespace Neuralife.R4Interaction
         }
     }
 
+    // Enter from outside over the lip without dropping below its height.
+    public sealed class PlateRoute
+    {
+        bool armed;
+        public bool Advance(bool clamped,bool raised,bool outside,bool inside)
+        {
+            if(!clamped || !raised) armed=false;
+            else if(outside) armed=true;
+            return armed && inside;
+        }
+    }
+
     public struct Pair
     {
         public int Left,Right;

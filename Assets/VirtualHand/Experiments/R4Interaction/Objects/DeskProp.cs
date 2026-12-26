@@ -12,7 +12,8 @@ namespace Neuralife.R4Interaction
         public readonly Transfer State=new Transfer();
         public Vector3 StartPoint;
         public Collider Support;
-        public bool OnBase, Bound, Fresh, OutsideRim;
+        public bool OnBase, Bound, Fresh, UnownedLift;
+        public readonly PlateRoute Route=new PlateRoute();
         public int Hand, LastHand;
         public float? Slip;
         public readonly Vector3?[] Previous={null,null};

@@ -23,3 +23,7 @@ T 接入夹柄、可动双夹头、限力约束、餐盘和两种行程。dotnet
 ## 2026-12-27 01:18:27 · feedback · 检查点 2f679e2
 
 H 复用 FeedbackDispatcher 和 RecordingFeedbackSink，分开视觉、模拟和能力受限的显式 XR 请求。掌面只读已烘焙快照，缺失不赋强度。dotnet run --project Tools/R4Interaction/Check.csproj 通过 299 个断言，含 4 条同输入合成条件记录。兼容编译 0 错误，3 项旧代码警告。无控制器测试、无实测力。O/T 待物理回归，接下来补报告校验与 Unity 测试源码。
+
+## 2026-12-27 01:25:13 · regression · 检查点 7eabc74
+
+O 已补同款杯换手、空挥推碰、失追与计分保护，T 增加连续越沿检查，H 失焦与暂停停止。python Tools/R4Interaction/check.py 通过 6 项结构检查、308 个 C# 断言、4 个合成条件、7 个损坏流反例及 4 组双版本切片判定。python -m pytest -q 通过 275 项，181 个子测试通过，1 个插件弃用警告。新增 EditMode 与 PlayMode 测试，跨程序集 .NET 兼容编译 0 错误，Unity 仍未运行。git diff --check 通过。下一步整理交接，复核启动、停止与事件日志。

@@ -4,6 +4,15 @@ partial class Check
 {
     static void Tools()
     {
+        var route=new PlateRoute();
+        Expect(!route.Advance(true,true,false,true),"inside pickup cannot cross rim");
+        Expect(!route.Advance(true,true,true,false),"above outside");
+        route.Advance(true,false,false,false);
+        Expect(!route.Advance(true,true,false,true),"below lip");
+        route.Advance(true,true,true,false);
+        Expect(route.Advance(true,true,false,true),"clean crossing");
+        route.Advance(false,true,false,false);
+        Expect(!route.Advance(true,true,false,true),"crossing not inherited");
         foreach(var fine in new[]{false,true})
         {
             var spec=new ToolSpec(fine);
