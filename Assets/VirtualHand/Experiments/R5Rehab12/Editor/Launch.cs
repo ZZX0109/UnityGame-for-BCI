@@ -18,6 +18,7 @@ namespace Neuralife.Rehab.Editor
             Selection.activeObject=runner;
         }
         [MenuItem("Neuralife/R5/M02")] static void M02() => Make("M02");
+        [MenuItem("Neuralife/R5/M05")] static void M05() => Make("M05");
         [MenuItem("Neuralife/R5/M04")] static void M04() => Make("M04");
         [MenuItem("Neuralife/R5/M07")] static void M07() => Make("M07");
         [MenuItem("Neuralife/R5/M08")] static void M08() => Make("M08");
