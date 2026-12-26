@@ -222,9 +222,10 @@ namespace Neuralife.R4Interaction
             bool moved=false;
             if(toolId!=0 && p.Spec.ToolTarget)
             {
-                p.Route.Observe(step,p.Footprint(flat),elevated,owner==3,owner==0 && !p.Bound,
+                var zone=p.Footprint(flat);
+                p.Route.Observe(step,zone,elevated,owner==3,owner==0 && !p.Bound,
                     prior==3 && released,toolFresh && !pair.HandleOpening?handle.Grip:default);
-                inside=p.Route.CanSettle;
+                inside=zone==PlateZone.Inside;
                 moved=p.Route.Eligible;
             }
             bool still=p.Still;
@@ -233,17 +234,17 @@ namespace Neuralife.R4Interaction
                 Owner=owner, ToolSide=toolSide, Bound=p.Bound || owner==3, Fresh=p.Fresh && (prior!=3 || toolFresh),
                 Touch=touch,Moving=!still,Raised=elevated,Transported=moved,Inside=inside,
                 Still=still,Supported=p.Supported(bottom,baseY),
+                SettlementBlocked=toolId!=0 && !p.Route.CanSettle,
                 IntendedRelease=released,Depth=depth};
             if(!observation.Fresh && prior!=0) observation.Bound=false;
-            if(owner==0 && prior==0 && !p.State.Lifted && elevated && !p.UnownedLift)
+            transitions.Clear();
+            p.State.Step(observation,p.Spec.SettleSteps,collectTransition);
+            if(p.State.UnownedLift)
             {
                 extra++;
                 trace.Event(step,"O","rejected",side,id,toolId,false,
                     Trace.Fields("reason","unowned_lift","extra",extra));
             }
-            p.UnownedLift=elevated;
-            transitions.Clear();
-            p.State.Step(observation,p.Spec.SettleSteps,collectTransition);
             foreach(string kind in transitions)
             {
                 if(kind=="grab" && owner>0 && owner<3)

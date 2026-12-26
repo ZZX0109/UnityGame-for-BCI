@@ -186,7 +186,7 @@ namespace Neuralife.R4Interaction
     public struct Observation
     {
         public float X, Z;
-        public bool PriorLost;
+        public bool PriorLost, SettlementBlocked;
         public int ToolSide;
         public int Owner; // 0 free, 1 left, 2 right, 3 tool. Derived from verified binding only.
         public bool Bound, Fresh, Touch, Moving, Raised, Transported, Inside, Supported, Still, IntendedRelease;
@@ -197,6 +197,11 @@ namespace Neuralife.R4Interaction
     {
         public int Owner, Stable, Drops, PenetratingSteps, LongestPenetration;
         public bool Lifted, Carried, Scored, Dropped;
+        // Credit belongs to the trial. Physical rest belongs to the current release.
+        public bool Settled { get; private set; }
+        public bool AwaitingRest => awaitRest;
+        public bool UnownedLift { get; private set; }
+        bool raised;
         public float? Peak;
         public int? MeasuredPenetrationSteps => Peak.HasValue?LongestPenetration:(int?)null;
         // Retain the previous physical side through a release and the entire
@@ -218,6 +223,13 @@ namespace Neuralife.R4Interaction
             PenetratingSteps=measured && s.Depth>0 ? PenetratingSteps+1 : 0;
             LongestPenetration=Math.Max(LongestPenetration,PenetratingSteps);
             int next=s.Bound && s.Fresh && s.Owner>=1 && s.Owner<=3 ? s.Owner : 0;
+            UnownedLift=Owner==0 && !s.Bound && s.Raised && !raised;
+            raised=s.Raised;
+            if(Settled && (s.Bound || !s.Inside || !s.Supported || !s.Still))
+            {
+                Settled=false;
+                Stable=0;
+            }
             lostOwner=0;
             PreviousSide=LastSide;
             if(next!=0) LastSide=next==3?s.ToolSide:next;
@@ -232,7 +244,7 @@ namespace Neuralife.R4Interaction
                 // Only a continuous airborne hand-to-hand transfer can carry
                 // earlier motion evidence across the ownership boundary.
                 if(next!=0 && (!handoff || !s.Raised || !trackingLift)) Lifted=Carried=trackingLift=false;
-                if(Owner==3 && (lost || !s.Inside)) Carried=false;
+                if(Owner==3 && (lost || !s.Inside || s.SettlementBlocked)) Carried=false;
                 Dropped=lost && next==0;
                 if (lost) { lostOwner=Owner; Drops++; }
                 emit(!s.Fresh || s.PriorLost?"lost":lost?"slip":"release");
@@ -265,10 +277,18 @@ namespace Neuralife.R4Interaction
                 if(dx*dx+dz*dz>CarryDistance*CarryDistance) Carried=true;
             }
             Owner=next;
-            if (!awaitRest || Scored) return;
-            if (!s.Fresh || s.Bound || !s.Inside) { awaitRest=false; Stable=0; return; }
+            if (!awaitRest) return;
+            if (!s.Fresh || s.Bound || !s.Inside || s.SettlementBlocked)
+            {
+                awaitRest=false;
+                Stable=0;
+                return;
+            }
             Stable=s.Supported && s.Still ? Stable+1 : 0;
-            if (Stable>=settle) { Scored=true; emit("placed"); }
+            if(Stable<settle) return;
+            Settled=true;
+            awaitRest=false;
+            if(!Scored) { Scored=true; emit("placed"); }
         }
     }
 }

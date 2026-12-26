@@ -13,7 +13,7 @@ namespace Neuralife.R4Interaction
         public GraspGeometryTarget Geometry { get; private set; }
         public readonly Transfer State=new Transfer();
         public Collider Support;
-        public bool OnBase, Bound, Fresh, UnownedLift;
+        public bool OnBase, Bound, Fresh;
         public HandleGrip Grip;
         public readonly PlateRoute Route=new PlateRoute();
         public int Hand;

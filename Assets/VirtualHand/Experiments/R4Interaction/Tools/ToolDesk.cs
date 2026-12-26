@@ -208,7 +208,7 @@ namespace Neuralife.R4Interaction
                 if(p.Spec.ToolTarget)
                     GUILayout.Label($"#{p.Spec.Id} 至夹心偏移 mm  "+((p.Body.position-center)*1000).ToString("F1"));
             foreach(var p in props)
-                if(p.Spec.Id==clamped || p.Route.CanSettle && !p.State.Scored)
+                if(p.Spec.Id==clamped || p.State.AwaitingRest)
                 {
                     string phase=p.Route.CanSettle?"等待盘内放稳":p.Route.Eligible?"已越沿，可松夹":
                         p.Route.OutsideStep.HasValue?"保持高度，移入盘内":"移到盘外，底面抬过盘沿";

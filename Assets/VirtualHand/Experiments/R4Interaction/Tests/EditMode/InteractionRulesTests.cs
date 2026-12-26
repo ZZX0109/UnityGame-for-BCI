@@ -53,6 +53,33 @@ namespace Neuralife.R4Interaction.Tests
             Assert.AreEqual(airborne,state.Scored);
         }
 
+        [TestCase(1)] [TestCase(2)] [TestCase(3)]
+        public void CreditSurvivesRegraspButCurrentRestDoesNot(int owner)
+        {
+            var transfer=new Transfer();
+            int placed=0;
+            var hold=new Observation{Owner=owner,ToolSide=2,Fresh=true,Bound=true,Raised=true};
+            void Step(Observation value) => transfer.Step(value,2,kind=>{ if(kind=="placed") placed++; });
+            for(int i=0;i<2;i++)
+            {
+                Step(hold);
+                Assert.False(transfer.Settled);
+                var carry=hold;
+                carry.X=.08f;
+                carry.Transported=true;
+                Step(carry);
+                var rest=new Observation{Fresh=true,IntendedRelease=true,Inside=true,Still=true,Supported=true};
+                Step(rest);
+                Assert.True(transfer.AwaitingRest);
+                Step(rest);
+                Assert.True(transfer.Settled);
+                Assert.AreEqual(1,placed);
+            }
+            Step(hold);
+            Step(new Observation{Fresh=true});
+            Assert.True(transfer.Dropped && transfer.Scored && !transfer.Settled);
+        }
+
         [Test]
         public void CupHasOneBodyIncludingHandle()
         {

@@ -92,7 +92,7 @@ namespace Neuralife.R4Interaction
                 ToolPanel();
                 int n=0;
                 foreach(var obj in props) if(obj.State.Scored) n++;
-                Caption($"落稳 {n}    误抓 {errors}    额外抬升 {extra}    换物 {switches}");
+                Caption($"累计放稳 {n}    误抓 {errors}    额外抬升 {extra}    换物 {switches}");
                 evidence=GUILayout.Toggle(evidence,"显示证据");
                 if(evidence)
                 {
@@ -102,7 +102,8 @@ namespace Neuralife.R4Interaction
                     {
                         var s=obj.State;
                         string state=s.Owner!=0?(s.Carried?"搬运":s.Lifted?"抬升":"持有"):
-                            s.Scored?"已放稳":s.Dropped?"脱落":"自由";
+                            s.Dropped?"脱落":s.Settled?"已放稳":s.AwaitingRest?$"等待落稳 {s.Stable}/{obj.Spec.SettleSteps}":"自由";
+                        if(s.Scored && !s.Settled) state+=" · 已计分";
                         string depth=s.Peak.HasValue?$"{s.Peak.Value*1000:F2} mm / {s.LongestPenetration} 步":"—";
                         GUILayout.Label($"#{obj.Spec.Id} {state}  穿入峰值 {depth}");
                     }

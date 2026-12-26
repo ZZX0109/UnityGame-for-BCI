@@ -155,3 +155,9 @@ python Tools/R4Interaction/check.py 退出 0，4632 条独立断言，32 个双�
 06 点复查，距可核查的 06:05:36 恢复点约 11 分钟，未满一小时。开发分支 r4/interaction-tool-haptics，最后代码提交 7690b2af09194ea162f30a7e7030fdc9869ebccb。已核对 git status、HEAD、工作树、git diff --stat、git diff --check 与远端，推送前远端仍在 86b5a25，基线 6ffc1f0 未变。本轮改动限 R4Interaction 三个目录。
 O 增加整批冲突拒绝和恢复。T 增加模拟滑条滞回、目标投影和连续越沿判断。H 四条件双目标试次的 O/T 记录一致，诊断回执按模式核对。确认所有修改前反例及修复见 TEST_REPORT.md。python Tools/R4Interaction/check.py、单独的 baseline.py 均退出 0。6 项结构、4632 条独立 C# 断言、32 个双目标合成试次、261 个异常变体和 4 组切片对照符合预期。python -m pytest -q 退出 0，275 通过、0 失败、0 跳过，181 个子测试通过，1 条 anyio 弃用警告。dotnet build /workspace/scratch/r4only/R4.csproj --no-restore --no-incremental 兼容编译退出 0，0 错误、3 条宿主既有警告。
 云端仍缺 Unity Editor，26 个 EditMode、8 个 PlayMode 为源码预期，均未执行。手动双杯、连续装盘、反馈视觉、真实碰撞与旧任务场景待无设备桌面复验。全部真机项目用户暂缓。下一次按 HANDOFF.md 核对分支、远端、空档、工作树及失败日志，复跑 check.py。优先核查夹取后重新抓取同一实例、两件交错落稳时的记录和桌面交接边界。
+
+## 2026-12-27 07:01:29 · separate trial credit from current rest and re-grasp state · 检查点 dc14405
+
+北京时间 06:58:37 恢复，距上次 06:16:42 约 42 分钟，空档无补记。独立工作树 r4/interaction-tool-haptics 原先干净，HEAD 与远端同为 dc14405febe022e58bc2353335fc5e7d1e5d7eed，远端基线未变。已核对 AGENTS.md、Unity 版本与依赖、进度、失败记录和 git diff，未见冲突。起点 python Tools/R4Interaction/check.py 通过 4632 条断言、261 个异常变体。
+O/T 新增测试先在已计分目标再次移动时报错。当前稳定步数、脱落与累计计分现已分离。已得分的物体再次有效放稳仍只记一次，握柄在完成放稳后松开不会改变物体的稳定状态。无主抬升按每次从低位升高记录，去除旧抬升状态造成的漏记。H 仅回归。复测 check.py 退出 0，4728 条断言、原 261 个异常变体均符合预期。新增 3 条 EditMode 源码未执行，真机用户暂缓。
+恢复从本提交复跑 check.py，下一步复核双手交接时两侧的采样、动作中断和掉落归因。

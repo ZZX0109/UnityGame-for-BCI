@@ -136,6 +136,7 @@ partial class Check
             return;
         }
         Objects();
+        RepeatPlacements();
         Handoffs(args);
         Archives(args);
         Tools();
