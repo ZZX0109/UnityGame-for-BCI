@@ -122,8 +122,13 @@ namespace Neuralife.Rehab
                 if(Input.GetKeyDown(KeyCode.RightArrow))Send("east");
                 if(Input.GetKeyDown(KeyCode.Return))Send("pick");
             }
-            if(Current is Pedals)
+            if(Current is Pedals pedal)
             {
+                if(pedal.Replay)
+                {
+                    if(Now>=sampleTime){pedal.GaitFrame(pedal.Time+50);sampleTime=Now+.10;RecordSample();}
+                    return;
+                }
                 if(Input.GetKeyDown(KeyCode.A)) Send("left");
                 if(Input.GetKeyDown(KeyCode.D)) Send("right");
                 if(Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.D)) Send("hold");

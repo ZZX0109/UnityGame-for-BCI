@@ -32,7 +32,7 @@ namespace Neuralife.Rehab
         public readonly Contact[] Front={new Contact(),new Contact()},Heel={new Contact(),new Contact()};
         public int Hits,Errors,Required=2,Expected,Attempts;
         public bool HasToe, Replay;
-        int blocked,first=-1,downMask;
+        int blocked,first=-1,downMask,replayStart;
         double neutralPitch,neutralRoll,pitch,roll;
         public Pedals() {Target="left"; Condition="alternate"; Metrics["toeDeg"]=null; }
         public void Angle(int side,double pitchDeg,double rollDeg,bool measured,double? toe=null)
@@ -43,6 +43,15 @@ namespace Neuralife.Rehab
             Metrics["inversionDeg"]=Clamp((side==0?-1:1)*(roll-neutralRoll),-18,30);
             Metrics["toeDeg"]=HasToe && toe.HasValue?Clamp(toe.Value,-20,55):(double?)null;
             Metrics["measured"]=measured?1:0;
+        }
+        public void GaitFrame(int ms)
+        {
+            if(!Replay || Done || Locked)return;
+            // Two seated cycles, out of phase. Separate synthetic heel and toe clearances.
+            double Lift(double phase)=>.055*Math.Max(0,.45+Math.Sin(2*Math.PI*phase));
+            double cycle=(ms-replayStart)/1000.0;
+            Angle(Expected,12*Math.Sin(2*Math.PI*cycle),0,false);
+            Feet(ms,Lift(cycle+.75),Lift(cycle+.25),Lift(cycle+.83),Lift(cycle+.33),0,true);
         }
         public void Feet(int ms,double left,double right,double heelLeft,double heelRight,double x,bool valid)
         {
@@ -81,7 +90,7 @@ namespace Neuralife.Rehab
             {
                 if(downMask!=0 || Attempts>0) {Reject("reset_first");return;}
                 if(key=="swap")Expected=1-Expected;
-                else { Required=key=="single"?1:2; Replay=key=="replay";Condition=key;Source=Replay?"gait_replay":"synthetic"; }
+                else { Required=key=="single"?1:2; Replay=key=="replay";replayStart=Time;Condition=key;Source=Replay?"gait_replay":"synthetic"; }
                 Target=Expected==0?"left":"right";return;
             }
             if(key=="neutral") {neutralPitch=pitch;neutralRoll=roll;}

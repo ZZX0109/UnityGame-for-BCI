@@ -17,7 +17,7 @@ namespace Neuralife.Rehab
         public Pose Raw,Display;
         public bool Bilateral,Hidden,Sampled;
         public string Factor="off";
-        readonly Queue<(int ms,Pose pose)> past=new Queue<(int,Pose)>();
+        readonly List<(int ms,Pose pose)> past=new List<(int,Pose)>();
         public Pose Expected=>Bilateral?Reference.Reflect():Reference;
         public static string[] Order(int seed)
         {
@@ -31,10 +31,18 @@ namespace Neuralife.Rehab
             { Missing=true; Halt("out_of_tracking");return; }
             if(State=="matching") Sampled=true;
             Time=ms; Raw=p; Display=p;
-            past.Enqueue((ms,p));
-            while(past.Count>1 && past.Peek().ms<ms-200) past.Dequeue();
+            past.Add((ms,p));
+            while(past.Count>1 && past[1].ms<=ms-200) past.RemoveAt(0);
             if(Factor=="offset") Display.P.X+=.03f;
-            if(Factor=="delay") Display=past.Peek().pose;
+            if(Factor=="delay")
+            {
+                Display=past[0].pose;
+                if(past.Count>1 && past[0].ms<ms-200)
+                {
+                    float t=(ms-200-past[0].ms)/(float)(past[1].ms-past[0].ms);
+                    Display=Pose.Blend(past[0].pose,past[1].pose,t);
+                }
+            }
             if(Factor=="gain") Display.P*=1.2f;
             Metrics["rawX"]=Raw.P.X; Metrics["displayX"]=Display.P.X;
             Metrics["displayErrorMm"]=Vector3.Distance(Display.P,Raw.P)*1000;
@@ -70,7 +78,7 @@ namespace Neuralife.Rehab
                     Metrics["errorMm"]=e.Length(); Metrics["errorDeg"]=Pose.Angle(Raw.Q,Expected.Q);
                     Event=State="confirmed";
                 }
-                else
+                else if(key=="x" || key=="y" || key=="turn" || key=="sample")
                 {
                     var p=Raw;
                     if(key=="x") p.P.X+=.03f;

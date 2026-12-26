@@ -21,6 +21,7 @@ static partial class Check
     }
     static string Replay(Lab lab,string script)
     {
+        lab.Playback=true;
         var rows=new List<string>();
         foreach (var key in Catalog.Keys(script))
         {

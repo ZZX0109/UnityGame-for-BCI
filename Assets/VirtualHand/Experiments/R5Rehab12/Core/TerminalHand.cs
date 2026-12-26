@@ -26,7 +26,7 @@ namespace Neuralife.Rehab
         public double Width=.04,Aperture=.098,Offset=.004,Dead=.08,On=.6,Off=.38,Scale=1;
         public bool Contact,Stable,Airborne,OnPad,Active;
         public double[] Joints;
-        int closedAt,lastSample=-1;
+        int closedAt,lastSample=-1,openedAt;
         public TerminalHand()
         {
             Condition=Current.Name;Target="narrow";Assist=0;Map(1);Metrics["ownership"]=null;
@@ -45,10 +45,11 @@ namespace Neuralife.Rehab
             if(commanded<=Width)
             {
                 if(!fits) {Reject("object_out_of_range");return;}
-                if(!Contact) {closedAt=Time;State="contact";Event="pad_contact";Contact=true;}
+                if(!Contact) {Metrics["closeMs"]=Time-openedAt;closedAt=Time;State="contact";Event="pad_contact";Contact=true;}
             }
             else
             {
+                openedAt=Time;
                 bool placed=OnPad && Contact && Stable;
                 bool dropped=Airborne;
                 Contact=Stable=Airborne=OnPad=false;

@@ -1,0 +1,164 @@
+{
+  "cases": {
+    "A": {
+      "attachMs": 6342,
+      "bilateral": [
+        "A",
+        "B"
+      ],
+      "bilateralLossSteps": 0,
+      "constrainedAtEnd": true,
+      "constrainedSteps": 3774,
+      "cupCollisionMs": 9338,
+      "expected": "A",
+      "finalCenterMm": [
+        449.0148,
+        134.9669,
+        0.0236
+      ],
+      "finalSpeedMmPerSec": 1.7013,
+      "firstContactMs": 6342,
+      "goalErrorMm": 59.975,
+      "jawForcesAtAttachN": [
+        0.9967,
+        1.4652
+      ],
+      "longestLossMs": 0,
+      "maxNeighborDriftMm": 118.1851,
+      "maxPauseDriftMm": null,
+      "maxServoErrorMm": 50.8539,
+      "passed": false,
+      "peakCenterHeightMm": 210.0554,
+      "releaseMs": null,
+      "stableOnTable": null,
+      "supportPauseMs": null
+    },
+    "B": {
+      "attachMs": 4422,
+      "bilateral": [
+        "B"
+      ],
+      "bilateralLossSteps": 0,
+      "constrainedAtEnd": false,
+      "constrainedSteps": 3238,
+      "cupCollisionMs": null,
+      "expected": "B",
+      "finalCenterMm": [
+        450.2448,
+        74.9889,
+        0.0175
+      ],
+      "finalSpeedMmPerSec": 0.0083,
+      "firstContactMs": 4422,
+      "goalErrorMm": 0.2457,
+      "jawForcesAtAttachN": [
+        1.0956,
+        1.3632
+      ],
+      "longestLossMs": 0,
+      "maxNeighborDriftMm": 0.0899,
+      "maxPauseDriftMm": null,
+      "maxServoErrorMm": 1.1885,
+      "passed": true,
+      "peakCenterHeightMm": 210.1426,
+      "releaseMs": 10900,
+      "stableOnTable": true,
+      "supportPauseMs": null
+    },
+    "cancel": {
+      "attachMs": 6342,
+      "bilateral": [
+        "A"
+      ],
+      "bilateralLossSteps": 0,
+      "constrainedAtEnd": true,
+      "constrainedSteps": 1959,
+      "cupCollisionMs": null,
+      "expected": "A",
+      "finalCenterMm": [
+        244.8576,
+        210.0528,
+        0.0235
+      ],
+      "finalSpeedMmPerSec": 0.0574,
+      "firstContactMs": 6342,
+      "goalErrorMm": null,
+      "jawForcesAtAttachN": [
+        0.9967,
+        1.4652
+      ],
+      "longestLossMs": 0,
+      "maxNeighborDriftMm": 0.0605,
+      "maxPauseDriftMm": 0.0004,
+      "maxServoErrorMm": 0.8094,
+      "passed": true,
+      "peakCenterHeightMm": 210.0532,
+      "releaseMs": null,
+      "stableOnTable": false,
+      "supportPauseMs": 1480
+    },
+    "no_contact": {
+      "attachMs": null,
+      "bilateral": [],
+      "bilateralLossSteps": 0,
+      "constrainedAtEnd": false,
+      "constrainedSteps": 0,
+      "cupCollisionMs": null,
+      "expected": "A",
+      "finalCenterMm": [
+        244.8825,
+        74.9889,
+        0.0677
+      ],
+      "finalSpeedMmPerSec": 0.0083,
+      "firstContactMs": null,
+      "goalErrorMm": null,
+      "jawForcesAtAttachN": [],
+      "longestLossMs": 0,
+      "maxNeighborDriftMm": 0.1361,
+      "maxPauseDriftMm": null,
+      "maxServoErrorMm": null,
+      "passed": true,
+      "peakCenterHeightMm": 74.9889,
+      "releaseMs": null,
+      "stableOnTable": true,
+      "supportPauseMs": null
+    },
+    "wrong_target": {
+      "attachMs": null,
+      "bilateral": [
+        "B"
+      ],
+      "bilateralLossSteps": 0,
+      "constrainedAtEnd": false,
+      "constrainedSteps": 0,
+      "cupCollisionMs": null,
+      "expected": "A",
+      "finalCenterMm": [
+        244.9688,
+        74.9889,
+        0.0159
+      ],
+      "finalSpeedMmPerSec": 0.0083,
+      "firstContactMs": 4422,
+      "goalErrorMm": null,
+      "jawForcesAtAttachN": [],
+      "longestLossMs": 0,
+      "maxNeighborDriftMm": 0.0392,
+      "maxPauseDriftMm": null,
+      "maxServoErrorMm": null,
+      "passed": true,
+      "peakCenterHeightMm": 74.9889,
+      "releaseMs": null,
+      "stableOnTable": null,
+      "supportPauseMs": null
+    }
+  },
+  "dtMs": 2,
+  "historicalObstructionExpected": false,
+  "matchedExpectation": false,
+  "pybullet": "3.2.7",
+  "samples": 1988,
+  "sha256": "8780c56212d50623bb0f10e1425ea4523b1fd9918d8fb0992bda02bc71ee2c87",
+  "source": "M08 synthetic CSV / PyBullet DIRECT"
+}

@@ -57,10 +57,12 @@ namespace Neuralife.Rehab
             var phase=p.Ms-warmup;
             State=phase<Boundaries[0]?"prepare":phase<Boundaries[1]?"cue":phase<Boundaries[2]?"imagery":
                 phase<Boundaries[3]?"feedback":"rest";
+            Metrics["cueShownFrame"]=State=="cue"?Frame:(double?)null;
             Metrics["decisionMs"]=p.Decision?p.Ms:(double?)null;
             Metrics["appliedMs"]=appliedMs;
             Prediction=p.Decision?p.Command:null;
             if(p.Decision) Decisions++;
+            Metrics["adopted"]=0;
             Event="no_action";
             if(Condition=="observe")
             {
@@ -73,7 +75,7 @@ namespace Neuralife.Rehab
                 bool closing=p.Command=="CLOSE";
                 if(closing!=(Aperture<.08))
                 {
-                    Actions++; Event=closing?"close":"open";
+                    Metrics["adopted"]=1;Actions++; Event=closing?"close":"open";
                     Metrics["actionFrame"]=Frame; Metrics["logicalDelayMs"]=appliedMs-p.Ms;
                     Aperture=closing?.06:.095;
                     if(closing)

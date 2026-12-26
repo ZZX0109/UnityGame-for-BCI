@@ -1,0 +1,163 @@
+{
+  "cases": {
+    "A": {
+      "attachMs": 6822,
+      "bilateral": [
+        "A"
+      ],
+      "bilateralLossSteps": 0,
+      "constrainedAtEnd": false,
+      "constrainedSteps": 4758,
+      "cupCollisionMs": null,
+      "expected": "A",
+      "finalCenterMm": [
+        449.9229,
+        74.9893,
+        0.0216
+      ],
+      "finalSpeedMmPerSec": 0.0066,
+      "firstContactMs": 6822,
+      "goalErrorMm": 0.0807,
+      "jawForcesAtAttachN": [
+        0.991,
+        1.4712
+      ],
+      "longestLossMs": 0,
+      "maxNeighborDriftMm": 0.1151,
+      "maxPauseDriftMm": null,
+      "maxServoErrorMm": 1.1398,
+      "passed": true,
+      "peakCenterHeightMm": 254.989,
+      "releaseMs": 16340,
+      "stableOnTable": true,
+      "supportPauseMs": null
+    },
+    "B": {
+      "attachMs": 4742,
+      "bilateral": [
+        "B"
+      ],
+      "bilateralLossSteps": 0,
+      "constrainedAtEnd": false,
+      "constrainedSteps": 3718,
+      "cupCollisionMs": null,
+      "expected": "B",
+      "finalCenterMm": [
+        450.3421,
+        74.9889,
+        0.0178
+      ],
+      "finalSpeedMmPerSec": 0.0083,
+      "firstContactMs": 4742,
+      "goalErrorMm": 0.3427,
+      "jawForcesAtAttachN": [
+        1.0817,
+        1.3771
+      ],
+      "longestLossMs": 0,
+      "maxNeighborDriftMm": 0.0993,
+      "maxPauseDriftMm": null,
+      "maxServoErrorMm": 1.1406,
+      "passed": true,
+      "peakCenterHeightMm": 255.2034,
+      "releaseMs": 12180,
+      "stableOnTable": true,
+      "supportPauseMs": null
+    },
+    "cancel": {
+      "attachMs": 6822,
+      "bilateral": [
+        "A"
+      ],
+      "bilateralLossSteps": 0,
+      "constrainedAtEnd": true,
+      "constrainedSteps": 2199,
+      "cupCollisionMs": null,
+      "expected": "A",
+      "finalCenterMm": [
+        244.9353,
+        254.9871,
+        0.0252
+      ],
+      "finalSpeedMmPerSec": 0.1274,
+      "firstContactMs": 6822,
+      "goalErrorMm": null,
+      "jawForcesAtAttachN": [
+        0.991,
+        1.4712
+      ],
+      "longestLossMs": 0,
+      "maxNeighborDriftMm": 0.0691,
+      "maxPauseDriftMm": 0.0004,
+      "maxServoErrorMm": 0.926,
+      "passed": true,
+      "peakCenterHeightMm": 254.9872,
+      "releaseMs": null,
+      "stableOnTable": false,
+      "supportPauseMs": 1480
+    },
+    "no_contact": {
+      "attachMs": null,
+      "bilateral": [],
+      "bilateralLossSteps": 0,
+      "constrainedAtEnd": false,
+      "constrainedSteps": 0,
+      "cupCollisionMs": null,
+      "expected": "A",
+      "finalCenterMm": [
+        244.87,
+        74.9889,
+        0.0752
+      ],
+      "finalSpeedMmPerSec": 0.0083,
+      "firstContactMs": null,
+      "goalErrorMm": null,
+      "jawForcesAtAttachN": [],
+      "longestLossMs": 0,
+      "maxNeighborDriftMm": 0.1506,
+      "maxPauseDriftMm": null,
+      "maxServoErrorMm": null,
+      "passed": true,
+      "peakCenterHeightMm": 74.9889,
+      "releaseMs": null,
+      "stableOnTable": true,
+      "supportPauseMs": null
+    },
+    "wrong_target": {
+      "attachMs": null,
+      "bilateral": [
+        "B"
+      ],
+      "bilateralLossSteps": 0,
+      "constrainedAtEnd": false,
+      "constrainedSteps": 0,
+      "cupCollisionMs": null,
+      "expected": "A",
+      "finalCenterMm": [
+        244.9664,
+        74.9889,
+        0.0174
+      ],
+      "finalSpeedMmPerSec": 0.1053,
+      "firstContactMs": 4742,
+      "goalErrorMm": null,
+      "jawForcesAtAttachN": [],
+      "longestLossMs": 0,
+      "maxNeighborDriftMm": 0.0392,
+      "maxPauseDriftMm": null,
+      "maxServoErrorMm": null,
+      "passed": true,
+      "peakCenterHeightMm": 74.9889,
+      "releaseMs": null,
+      "stableOnTable": null,
+      "supportPauseMs": null
+    }
+  },
+  "dtMs": 2,
+  "historicalObstructionExpected": false,
+  "matchedExpectation": true,
+  "pybullet": "3.2.7",
+  "samples": 2188,
+  "sha256": "3832d1afc7f6f0707ccbfdd39d374b4b3c6e912ea297011afa2916b44f320f12",
+  "source": "M08 synthetic CSV / PyBullet DIRECT"
+}

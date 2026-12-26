@@ -24,7 +24,7 @@ namespace Neuralife.Rehab
     {
         public override string Id => "M02";
         public override string Title => "镜像与双侧协同";
-        public override string Controls => "left=练左|right=练右|swap=互换|undo=撤销|direct=直通|mirror=镜像|blend=混合|less=辅助 −|more=辅助 +|intent=意图|confirm=确认|open=张开|roll=翻掌|reach=碰杯|close=握住|back=返回|cal=重标定";
+        public override string Controls => "left=练左|right=练右|swap=互换|undo=撤销|direct=直通|mirror=镜像|blend=混合|less=辅助 −|more=辅助 +|intent=意图|confirm=确认|open=张开|roll=翻掌|reach=碰杯|close=握住|back=返回|cal=重标定|limited=单侧受限";
         public override string Demo => "left mirror open roll reach close open back";
         public override string Fault => "right intent open roll reach close loss";
         public Pose Raw, Other, Display;
@@ -32,7 +32,7 @@ namespace Neuralife.Rehab
         public bool Holding, Swapped;
         public float Plane, Width;
         public int CalibrationMs;
-        bool confirmed, opened, turned, released, contact;
+        bool limited,confirmed, opened, turned, released, contact;
         float weight=.5f, curl;
         int unexpected;
         Vector3 Start => new Vector3(Width*.5f*Side+Plane,0,.1f);
@@ -92,6 +92,7 @@ namespace Neuralife.Rehab
         public override void Halt(string why) { Holding=confirmed=false; base.Halt(why); }
         protected override void Act(string key)
         {
+            if (key=="limited") { limited=!limited; ResetPose();Event="limited";return;}
             if (key=="cal") { Calibrate(new Vector3(-.18f,0,0),new Vector3(.18f,0,0));return; }
             if (key=="swap" || key=="undo" || key=="left" || key=="right")
             {
@@ -104,11 +105,12 @@ namespace Neuralife.Rehab
             { Condition=key; ResetPose(); Event="mode"; }
             if (key=="confirm") confirmed=Condition=="intent";
             if (key=="more" || key=="less") weight=(float)Clamp(weight+(key=="more"?.25:-.25));
-            var p=Raw;
+            var p=limited?Other.Reflect(Plane):Raw;
             if (key=="roll") p.Q=Quaternion.CreateFromAxisAngle(Vector3.UnitZ, Side*1.25f);
             if (key=="reach") p.P=Cup;
             if (key=="back") p.P=Start;
-            Sample(p,p.Reflect(Plane),Side,true,key=="open"?0:key=="close"?1:curl,key=="open"?0:key=="close"?1:curl);
+            float inputGrip=key=="open"?0:key=="close"?1:curl;
+            Sample(limited?Raw:p,p.Reflect(Plane),Side,true,limited?0:inputGrip,inputGrip);
         }
         public override void Draw(Canvas c)
         {

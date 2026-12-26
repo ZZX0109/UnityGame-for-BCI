@@ -137,7 +137,12 @@ namespace Neuralife.Rehab
             foreach(var item in Current.Controls.Split('|'))
             {
                 var pair=item.Split('=');
-                if(GUI.Button(new Rect(850+i%3*110,76+i/3*48,104,42),pair[1],button)) Send(pair[0]);
+                if(GUI.Button(new Rect(850+i%3*110,76+i/3*48,104,42),pair[1],button))
+                {
+                    Send(pair[0]);
+                    if(Current is Face && pair[0]=="slow")
+                    { playlist=Catalog.Keys(Current.Demo);cursor=0;due=Now+1;Current.Playback=true; }
+                }
                 i++;
             }
             ExtraUI();

@@ -4,6 +4,9 @@ static partial class Check
 {
     public static void M02()
     {
+        var limited=Run(new Mirror(),"limited mirror open roll reach close open back");
+        Is(limited.Done && limited.Metrics["rawDeg"]==0,"mirror is not active motion");
+        Is(!Run(new Mirror(),"limited direct open roll reach close open back").Done,"same limited input");
         var a=new Pose(new Vector3(-.1f,.12f,.29f),Quaternion.CreateFromYawPitchRoll(.3f,.7f,.2f));
         var b=new Pose(new Vector3(.21f,-.01f,.24f),Quaternion.Identity);
         var back=a.Reflect(.03f).Reflect(.03f);

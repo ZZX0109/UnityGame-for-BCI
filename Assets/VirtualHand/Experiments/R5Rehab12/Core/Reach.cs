@@ -25,6 +25,7 @@ namespace Neuralife.Rehab
         }
         Pose origin=new Pose(Vector3.Zero,Quaternion.Identity);
         Vector3 home=new Vector3(.18f,0,.2f);
+        public Vector3 BodyPosition,Forward=Vector3.UnitZ;
         public readonly List<Vector3> Trace=new List<Vector3>();
         public Vector3 Goal,Wrist;
         public bool Hint=true,Partial,Contact,Lifted;
@@ -61,6 +62,7 @@ namespace Neuralife.Rehab
             Metrics["shoulderMm"]=shoulder.HasValue?1000*Vector3.Distance(shoulder.Value,origin.P+Vector3.Transform(Vector3.UnitX*.18f,origin.Q)):(double?)null;
             if(chest.HasValue)
             {
+                BodyPosition=chest.Value.P;Forward=Vector3.Transform(Vector3.UnitZ,chest.Value.Q);
                 var d=Decompose(origin,chest.Value,home,Wrist);
                 Metrics["trunkMm"]=1000*d.Translation.Length(); Metrics["rotationMm"]=1000*d.Rotation.Length();
                 Metrics["relativeWristMm"]=1000*d.Relative.Length(); Metrics["residualMm"]=1000*(Wrist-home-d.Sum).Length();
@@ -102,6 +104,12 @@ namespace Neuralife.Rehab
         {
             double X(Vector3 p)=>400+900*(p.X-home.X);
             double Y(Vector3 p)=>350-770*(p.Z-home.Z);
+            if(!Partial)
+            {
+                double bx=400+BodyPosition.X*900, by=355-BodyPosition.Z*770;
+                c.Line(bx-60,by,bx+60,by,Gold,12);
+                c.Line(bx,by,bx+Forward.X*56,by-Forward.Z*56,Gold,4);
+            }
             c.Dot(400,350,23,Blue);c.Dot(X(Goal),Y(Goal),34,Gold);
             if(Hint)c.Line(400,350,X(Goal),Y(Goal),Blue,3);
             for(int i=1;i<Trace.Count;i++)c.Line(X(Trace[i-1]),Y(Trace[i-1]),X(Trace[i]),Y(Trace[i]),Mint,6);

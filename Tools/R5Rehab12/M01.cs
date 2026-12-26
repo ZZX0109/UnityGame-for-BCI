@@ -7,6 +7,9 @@ static partial class Check
         Is(!Run(new Pedals(),"single left hold hold").Done,"must leave");
         Is(Run(new Pedals(),"heel hold lift").Attempts==0,"heel only");
         Is(Run(new Pedals(),"both hold lift").Hits==0,"simultaneous");
+        var gait=Run(new Pedals(),"replay");
+        for(int t=100;t<=3000;t+=50)gait.GaitFrame(t);
+        Is(gait.Done && gait.Metrics["hitRate"]==null,"automatic replay");
         var p=new Pedals();
         p.Feet(0,0,.1,.1,.1,0,true);p.Feet(30,.009,.1,.1,.1,0,true);
         Is(p.Front[0].Down,"hysteresis");p.Feet(50,.02,.1,.1,.1,0,true);Is(p.Errors==1,"brush");

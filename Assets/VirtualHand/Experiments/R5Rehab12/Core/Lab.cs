@@ -62,8 +62,9 @@ namespace Neuralife.Rehab
             Field("session", Q(session)); Field("trial", Num(trial)); Field("module", Q(Id));
             Field("condition", Q(Condition)); Field("source", Q(Source)); Field("sampleMs", Num(Time));
             Field("frame", Num(Frame)); Field("processedMs",Num(ProcessMs)); Field("playback",Playback?"true":"false"); Field("valid", Missing ? "false":"true"); Field("target",Q(Target));
-            Field("prediction",Q(Prediction)); Field("assist",Num(Assist)); Field("state",Q(State));
+            Field("cue",Q(this is Imagery mi && mi.State=="cue"?mi.Cue:null)); Field("prediction",Q(Prediction)); Field("assist",Num(Assist)); Field("state",Q(State));
             Field("event",Q(Event)); Field("reason",Q(Reason)); Field("complete",Done?"true":"false");
+            Field("outcome",Q(Missing?"missing":Locked?"stopped":Done?Playback?"demo_complete":"task_complete":null));
             Field("metrics", "{"+string.Join(",", Metrics.OrderBy(m=>m.Key,StringComparer.Ordinal)
                 .Select(m=>Q(m.Key)+":"+Num(m.Value)))+"}");
             return s.Append('}').ToString();
