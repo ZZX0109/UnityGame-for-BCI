@@ -1,0 +1,108 @@
+using System;
+using System.Collections.Generic;
+using static Neuralife.Rehab.Canvas;
+
+namespace Neuralife.Rehab
+{
+    // Entire device boundary is an in-memory table. Acknowledgement is a separate event.
+    public sealed class Home : Lab
+    {
+        public sealed class Device
+        {
+            public readonly string Name;
+            public bool? Value=false;
+            public bool Available=true;
+            public int Latency;
+            public Device(string name,int latency) { Name=name;Latency=latency; }
+        }
+        public readonly Device[] Devices={new Device("lamp",100),new Device("curtain",300),new Device("tv",200)};
+        public readonly Dwell Gate=new Dwell();
+        public override string Id=>"M09";
+        public override string Title=>"模拟卧室控制";
+        public override string Controls=>"lamp=灯|curtain=窗帘|tv=电视|scan=扫描|dwell=驻留|on=开|off=关|confirm=确认|intent=意图|cancel=取消|tick=等待|fault=故障|offline=离线|recover=重连|finish=结束";
+        public override string Demo=>"lamp on confirm tick curtain on confirm tick tick tick tv on confirm tick tick finish";
+        public override string Fault=>"lamp on confirm offline tick finish";
+        public int Session=1,Serial,Executed,Selected=-1,Issued=-1;
+        public bool Pending,Desired,Armed,Readback;
+        public Home() {Condition="in_process";}
+        void Cancel(bool unknown)
+        {
+            if(Pending && unknown) Devices[Selected].Value=null;
+            Gate.Clear();Pending=Armed=Readback=false;
+            State=unknown?"unknown":"idle";Event="cancel";Target=null;Selected=-1;
+        }
+        public override void Halt(string reason) {Cancel(Pending);base.Halt(reason);}
+        void Select(int i)
+        {
+            if(Selected==i && (Pending || State=="selected"))return;
+            Cancel(Pending);Selected=i;Target=Devices[i].Name;
+            Gate.Select(i);State="selected"; Event="preview";Metrics["selectionMs"]=Time;
+        }
+        public void Acknowledge(int session,int serial,int device,bool value,int ms)
+        {
+            if(Locked || Done || !Pending || session!=Session || serial!=Serial || device!=Selected || Desired!=value) return;
+            var d=Devices[device];
+            if(ms-Issued>800 || !d.Available) {Cancel(true);Reject("timeout");return;}
+            if(ms-Issued<d.Latency) return;
+            d.Value=value;Pending=false;Readback=true;State="readback";Event="simulated_ack";
+            Metrics["ackMs"]=ms-Issued; Metrics["executions"]=++Executed;
+        }
+        public void Confirm(Intent p)
+        {
+            if(Locked || Done)return;
+            if(p.Command=="STOP") {Halt("STOP");return;}
+            if(p.Session!=Session.ToString() || !p.Accepted || p.Ms>Time || Time-p.Ms>250 ||
+                p.Ms<Metrics.GetValueOrDefault("selectionMs",-1) || p.Seq<=lastIntent ||
+                (p.Command=="CLOSE")!=Desired) {Reject("intent");return;}
+            lastIntent=p.Seq; Issue();
+        }
+        int lastIntent=-1;
+        void Issue()
+        {
+            if(Pending || Selected<0 || !Armed || !Devices[Selected].Available || Gate.Consume()!=Selected)
+            {Reject("confirmation_required");return;}
+            Pending=true;Armed=false;Issued=Time;Serial++;State="request";Event="request";
+            Metrics["commandId"]=Serial;Metrics["deviceSession"]=Session;Metrics["desired"]=Desired?1:0;
+        }
+        protected override void Act(string key)
+        {
+            if(key=="recover") {Cancel(Pending);Session++;foreach(var d in Devices)d.Available=true;return;}
+            if(key=="cancel" || key=="away") {Cancel(Pending);return;}
+            if(key=="lamp" || key=="curtain" || key=="tv" || key=="scan")
+            {Select(key=="scan"?(Selected+1)%3:key=="lamp"?0:key=="tv"?2:1);return;}
+            if(key=="dwell")
+            {
+                if(Pending)return;
+                Gate.Feed(0,Time,true);if(Gate.Candidate==0)Select(0);return;
+            }
+            if(key=="finish") {if(Readback && !Pending) Finish("readback_complete");else Reject("no_ack");return;}
+            if(Selected<0) {Reject("select_first");return;}
+            var dev=Devices[Selected];
+            if(key=="fault" || key=="offline")
+            {dev.Available=false;Cancel(true);Reject(key);return;}
+            if(key=="tick")
+            {if(Pending) Acknowledge(Session,Serial,Selected,Desired,Time);return;}
+            if(key=="confirm") {Issue();return;}
+            if(key=="intent") {Confirm(new Intent(Session.ToString(),lastIntent+1,Time,Desired?"CLOSE":"OPEN"));return;}
+            if(!Pending && (key=="on" || key=="off"))
+            {
+                Desired=key=="on"; Armed=true;Readback=false;Gate.Select(Selected);
+                State="armed";Event="explicit_value";
+            }
+        }
+        public override void Draw(Canvas c)
+        {
+            for(int i=0;i<3;i++)
+            {
+                int x=i*252+30;
+                var d=Devices[i];c.Box(x,65,235,280,i==Selected?Blue:Ink);
+                string color=!d.Available?Red:d.Value==true?Gold:White;
+                if(i==0){c.Dot(x+117,170,55,color);c.Line(x+117,225,x+117,264,color);}
+                if(i==1)for(int j=0;j<2;j++)c.Box(x+24+j*(d.Value==true?155:95),115,d.Value==true?32:92,138,color);
+                if(i==2)c.Box(x+20,116,195,124,color);
+                c.Label(x+18,285,d.Name+"   "+(!d.Available?"离线":d.Value==null?"未知":d.Value.Value?"开":"关"),i==Selected?Ink:White);
+            }
+            c.Label(32,374,"虚拟设备     #"+Serial+"    "+State+"    回读 "+Executed);
+        }
+    }
+}
