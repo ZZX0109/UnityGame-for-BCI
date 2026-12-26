@@ -64,6 +64,14 @@ static partial class Check
     }
     static void Main(string[] args)
     {
+        if(args.Length>0 && args[0]=="paths")
+        {
+            Console.WriteLine("trial,phase,tMs,x,y,grip");
+            foreach(string pathId in new[]{"A","B","cancel"})
+            foreach(var p in ArmTrack.Generate(pathId))
+                Console.WriteLine($"{pathId},{p.Phase},{p.Ms},{Lab.Num(p.Tool.X)},{Lab.Num(p.Tool.Y)},{(p.Grip?1:0)}");
+            return;
+        }
         if(args.Length>0 && args[0]=="pairs") {Pairs();return;}
         if(args.Length>0 && args[0]=="test")
         {

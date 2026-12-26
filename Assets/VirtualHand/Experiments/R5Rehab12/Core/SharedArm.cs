@@ -18,8 +18,10 @@ namespace Neuralife.Rehab
         public Vector2 End=>FK(Q);
         public Vector2 Selected=>Target=="A"?A:B;
         Vector2 lockedCup;
+        public float Clearance=.18f;
         public float Bias=.008f, Confidence=.9f, StabilitySpeed;
         public bool Holding, Supported, Ambiguous;
+        public readonly System.Collections.Generic.List<Vector2> Sweep=new System.Collections.Generic.List<Vector2>();
         public int Checks, Contacts, Collisions;
         public string Confirmed;
         public SharedArm() { Condition="adaptive"; }
@@ -38,6 +40,8 @@ namespace Neuralife.Rehab
             Checks++;
             var e=Elbow(q); var tip=FK(q);
             if(e.Y<.015 || tip.Y<(Holding?.073f:.035f)) return true;
+            var neighbour=Target=="A"?B:A;
+            if(Holding && Math.Abs(neighbour.X-tip.X)<.062f && Math.Abs(neighbour.Y-tip.Y)<.152f) return true;
             if(!Obstacle.HasValue) return false;
             var p=Obstacle.Value;
             return Distance(p,Base,e)<.044 || Distance(p,e,tip)<.044 || Vector2.Distance(p,tip)<.065;
@@ -62,6 +66,7 @@ namespace Neuralife.Rehab
                 var next=Vector2.Clamp(Q+delta,new Vector2(-.5f,-2.85f),new Vector2(2.7f,-.06f));
                 if(next==Q) return "joint_limit";
                 for(int i=1;i<=8;i++) if(Blocked(Vector2.Lerp(Q,next,i/8f))) return "collision";
+                for(int i=1;i<=8;i++) Sweep.Add(FK(Vector2.Lerp(Q,next,i/8f)));
                 Q=next;
             }
             return "iteration_limit";
@@ -114,7 +119,7 @@ namespace Neuralife.Rehab
             if(key!="next" && key!="obstacle") return;
             Metrics["interventions"]=(Metrics.TryGetValue("interventions",out var n)?n:0)+1;
             var cup=Selected+new Vector2(Bias*(float)(1-Assist.Value),0);
-            var up=new Vector2(0,.135f);
+            var up=new Vector2(0,Clearance);
             switch(State)
             {
                 case "confirmed": Move(cup+up,"pregrasp");break;
