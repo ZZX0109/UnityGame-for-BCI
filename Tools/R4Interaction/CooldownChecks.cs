@@ -9,6 +9,7 @@ partial class Check
     // invalidates the current batch, then two observed contacts are needed.
     static void Cooldown(string path=null,string root=null)
     {
+        HeldRebind();
         using var rows=new StringWriter(CultureInfo.InvariantCulture);
         rows.WriteLine("source,tool,initial_hand,final_hand,reverse,mode,scenario,clock,dt_s,steps,receipt,requests,total_requests");
         int cases=0, mismatches=0, duplicate=0;
@@ -68,5 +69,67 @@ partial class Check
                $"cooldown cases={cases} boundary mismatches={mismatches} duplicate or mistimed cues={duplicate}");
         if(path!=null) File.WriteAllText(path,rows.ToString());
         Console.WriteLine($"PASS {cases} feedback cooldown and jaw rebind sequences");
+    }
+
+    // Two host-confirmed holds of the same object. First contact, slip
+    // and stable each have their own last request and their own clock.
+    static void HeldRebind()
+    {
+        int cases=0;
+        foreach(int hz in new[]{50,100})
+        foreach(int offset in new[]{-1,0,1})
+        foreach(int side in new[]{1,2})
+        foreach(int tool in new[]{301,302})
+        foreach(bool reverse in new[]{false,true})
+        foreach(string scenario in new[]{"rebind","swap","return"})
+        {
+            int incoming=scenario=="swap"?3-side:side;
+            int again=4+hz*180/1000+offset;
+            double dt=1f/hz;
+            bool ready=incoming!=side || offset>=0;
+            var observer=new HintObserver(new Trace("test",17,"held-rebind","Fake",dt,"fixture"),
+                                          FeedbackMode.Fake,dt);
+            var jaws=new JawFeedback();
+            var state=new Transfer();
+            for(int tick=1;tick<=again+6;tick++)
+            {
+                int hand=tick<7?side:scenario=="return" && tick<again-3?3-side:incoming;
+                var grip=new HandleGrip(hand,tick<7?1:tick<again-3?2:3);
+                bool held=tick>=4 && tick<=6 || tick>=again;
+                int tip=tick>=7 && tick<again-2?0:310;
+                state.Step(new Observation{FixedStep=tick,Owner=held?3:0,Fresh=true,Bound=held,ToolSide=hand},
+                           16,_=>{});
+                jaws.Begin(tick,grip,true);
+                observer.BeginStep(tick,true,true);
+                int before=observer.AcceptedCount;
+                bool sliding=tick==5 || tick==again+1;
+                for(int h=0;h<2;h++)
+                for(int z=0;z<2;z++)
+                {
+                    int actor=reverse?2-h:1+h, zone=reverse?7-z:6+z;
+                    var sample=jaws.Sample(actor,310,tool,zone,state,tip,.0001f,sliding?.002f:0);
+                    var status=observer.Observe(tick,sample);
+                    if((status==PatchStatus.Drop)!=(tick==7 && actor==side) ||
+                       (status==PatchStatus.Sliding)!=(sliding && actor==hand))
+                        throw new Exception($"misattributed rebind cue {scenario} at {tick}");
+                }
+                bool original=tick==3 || tick==5 || tick==6;
+                bool repeat=tick==again-1 || tick==again+1 || tick==again+2;
+                Expect(observer.AcceptedCount-before==(original || repeat && ready?1:0),
+                       $"duplicate or missing request {hz} Hz {scenario} offset {offset} tick {tick}");
+                if(repeat)
+                {
+                    string reason=tick==again-1?"first":sliding?"slip":"stable";
+                    Expect(observer.LastHint[hand-1]==reason+"  #310" &&
+                           observer.Receipts[hand-1]==(ready?"simulated":"cooldown"),
+                           "wrong rebind receipt "+reason);
+                }
+            }
+            Expect(state.Drops==1 && observer.Fake.Received.Count==(ready?6:3),
+                   "lost owner or duplicate after a sustained hold");
+            observer.Stop();
+            cases++;
+        }
+        Console.WriteLine($"PASS {cases} held rebind sequences with independent first, slip and stable cooldown");
     }
 }
