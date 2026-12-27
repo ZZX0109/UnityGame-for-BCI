@@ -21,6 +21,20 @@ def compare(rows, key="ok"):
     )
 
 
+def complete(name, rows, start):
+    from historical import pairs
+
+    names = (
+        ["manual", "plan", "hint"]
+        if name.startswith("D-")
+        else ["none", "need", "fixed"] if name == "F" else ["baseline", "candidate"]
+    )
+    for i, r in enumerate(rows):
+        for x, label in zip(r, names, strict=True):
+            x.update(strategy=label, seed=start + i)
+    return dict(rows=rows, pairwise=pairs(rows, names))
+
+
 def run(folder, confirm=False):
     folder = Path(folder)
     folder.mkdir(exist_ok=True, parents=True)
@@ -116,7 +130,7 @@ def run(folder, confirm=False):
                             sha=revision(),
                             first_seed=seeds.start,
                             summary=compare(rows),
-                            rows=rows,
+                            **complete(name, rows, seeds.start),
                         ),
                     )
 

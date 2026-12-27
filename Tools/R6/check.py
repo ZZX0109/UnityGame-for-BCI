@@ -185,16 +185,60 @@ def main():
     ]
     if a.all:
         print("Tools", env, flush=True)
-    for m in (list("ABCDEFX") + ["lab", "evidence"]) if a.all else [a.module or "X"]:
-        suite = unittest.defaultTestLoader.discover(str(HERE), pattern=f"test_{m}.py")
-        n = suite.countTestCases()
-        require(n > 0, "no tests " + m)
-        result = unittest.TextTestRunner(verbosity=2).run(suite)
+    pattern = "test_*.py" if a.all else "test_" + (a.module or "X") + ".py"
+
+    def flatten(suite):
+        for test in suite:
+            if isinstance(test, unittest.TestSuite):
+                yield from flatten(test)
+            else:
+                yield test
+
+    tests = {}
+    for test in flatten(unittest.TestLoader().discover(str(HERE), pattern)):
+        tests.setdefault(test.id(), test)
+    require(tests, "zero discovery")
+    groups = collections.defaultdict(list)
+    for name, test in tests.items():
+        groups[name.split(".")[0].removeprefix("test_")].append(test)
+
+    class Recorded(unittest.TextTestResult):
+        def __init__(self, *a, **kw):
+            super().__init__(*a, **kw)
+            self.subtests = []
+            self.started = []
+            self.passed = []
+
+        def startTest(self, test):
+            self.started.append(test.id())
+            super().startTest(test)
+
+        def addSuccess(self, test):
+            self.passed.append(test.id())
+            super().addSuccess(test)
+
+        def addSubTest(self, test, subtest, err):
+            self.subtests.append([subtest.id(), err is None])
+            super().addSubTest(test, subtest, err)
+
+    for m, subset in groups.items():
+        result = unittest.TextTestRunner(resultclass=Recorded, verbosity=2).run(
+            unittest.TestSuite(subset)
+        )
         results[m] = dict(
-            discovered=n,
+            discovered=len(subset),
+            ids=[t.id() for t in subset],
             run=result.testsRun,
-            failed=[t.id() for t, _ in result.failures + result.errors],
+            started=result.started,
+            passed=result.passed,
+            subtests=result.subtests,
+            failed=[
+                t.id()
+                for t, _ in result.failures + result.errors + result.expectedFailures
+            ]
+            + [t.id() for t in result.unexpectedSuccesses],
             skipped=len(result.skipped),
+            skip_reasons=[(t.id(), r) for t, r in result.skipped],
         )
     if a.all:
         if env["dotnet"] and not a.fixtures:
@@ -228,7 +272,10 @@ def main():
             a.report / "tests.json",
             dict(sha=revision(), tests=results, environment=env, not_run=not_run),
         )
-    if any(r["failed"] for r in results.values()):
+    if any(
+        r["failed"] or r["skipped"] or r["discovered"] != r["run"]
+        for r in results.values()
+    ):
         sys.exit(1)
 
 

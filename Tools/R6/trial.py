@@ -67,6 +67,7 @@ class Trial:
         )
         self.frames = []
         self.stopped = False
+        self.terminal = False
 
     def log(
         self,
@@ -84,7 +85,7 @@ class Trial:
         applied=None,
         outcome="running",
     ):
-        if self.stopped:
+        if self.terminal:
             raise RuntimeError("terminal trial")
         arrival = ms if arrival is None else arrival
         applied = arrival if applied is None else applied
@@ -99,14 +100,22 @@ class Trial:
                 )
             )
         ):
-            raise ValueError("clock")
+            if event not in ("STOP", "cancel"):
+                raise ValueError("clock")
+            ms = arrival = applied = (
+                self.frames[-1]["applied_ms"] + 1 if self.frames else 0
+            )
+            reason = reason or "stop_invalid_clock"
         if not finite([state, prediction, action, assist]):
             state, event, reason, prediction = {}, "STOP", "nonfinite", None
         self.stopped = event in ("STOP", "cancel")
         if self.stopped:
             action = assist = None
             outcome = "abort"
+        self.terminal = outcome != "running"
         row = dict(
+            phase=state.get("phase") or self.identity["trial_id"],
+            terminal=self.terminal,
             **self.identity,
             sample_index=len(self.frames),
             sample_ms=ms,
@@ -121,13 +130,39 @@ class Trial:
             assist=assist,
             event=event,
             outcome=outcome,
-            reason=reason,
+            reason=reason
+            or (
+                event or "cancelled"
+                if self.stopped
+                else outcome if outcome not in ("success", "running") else ""
+            ),
             state=state,
         )
         self.frames.append(
             json.loads(json.dumps(row, allow_nan=False, default=lambda a: a.tolist()))
         )
         return self.frames[-1]
+
+    def finish(self, outcome, reason="", phase=None):
+        if not self.frames:
+            raise ValueError("empty")
+        last = self.frames[-1]
+        if self.terminal:
+            if last["outcome"] != outcome:
+                raise RuntimeError("terminal trial")
+            return self
+        if outcome not in ("failed", "success", "degraded", "end", "demonstration"):
+            raise ValueError(outcome)
+        last.update(
+            outcome=outcome,
+            reason=reason if outcome != "success" else "",
+            terminal=True,
+            phase=phase or last["phase"],
+        )
+        if outcome != "success" and not reason:
+            raise ValueError("missing reason")
+        self.terminal = True
+        return self
 
     def save(self, path):
         Path(path).write_text(
@@ -147,8 +182,14 @@ def replay(rows):
             or not 0 <= r["sample_ms"] <= r["arrival_ms"] <= r["applied_ms"]
         ):
             raise ValueError("frame")
+        if "terminal" in r and (
+            r["terminal"] != (r["outcome"] != "running")
+            or (r["outcome"] not in ("running", "success") and not r["reason"])
+        ):
+            raise ValueError("terminal state")
         if last and (
-            not last["valid"]
+            last.get("terminal")
+            or not last["valid"]
             or last["sample_ms"] >= r["sample_ms"]
             or last["applied_ms"] > r["applied_ms"]
             or any(

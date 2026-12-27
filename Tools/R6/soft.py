@@ -361,7 +361,7 @@ def simulate(
     if kind == "rope":
         ok &= v["length_error"] <= 0.1 and max(a["sweep"] for a in series) >= 180
     if tr.frames and not net.stop:
-        tr.frames[-1]["outcome"] = "success" if ok else "failed"
+        tr.finish("success" if ok else "failed", "material_target")
     return tr, dict(
         **v,
         ok=bool(ok),

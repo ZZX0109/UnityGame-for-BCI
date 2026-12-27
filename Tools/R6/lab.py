@@ -1,6 +1,7 @@
 """Interactive offline bench. Empty line advances a tick, JSON replaces selected inputs."""
 
 import argparse
+import uuid
 import json
 from pathlib import Path
 import numpy as np
@@ -57,7 +58,9 @@ class Lab:
             angle=angle,
         )
         self.k = 0
-        self.tr = Trial(module, self.name, condition="interactive", side=side)
+        self.tr = Trial(
+            module, self.name, run=uuid.uuid4().hex, condition="interactive", side=side
+        )
         self.level = level
         self.finished = False
         self.side = side
@@ -109,6 +112,11 @@ class Lab:
             raise ValueError("control object required")
         if not finite(u):
             u = {"valid": False, "invalid_numeric": True}
+        if (
+            u.get("session", self.tr.identity["run_id"]) != self.tr.identity["run_id"]
+            or u.get("ms", k * dt) != k * dt
+        ):
+            u = dict(u, valid=False, stale=True)
         if not u.get("valid", True) or u.get("cancel"):
             if m == "B":
                 self.obj.abort("stop")
@@ -127,7 +135,7 @@ class Lab:
                 k * dt,
                 dict(control=u, config=self.config),
                 "STOP",
-                "cancel" if u.get("cancel") else "loss",
+                "cancel" if u.get("cancel") else "stale" if u.get("stale") else "loss",
             )
         if m == "A":
             label = u.get("gesture", 1 if k < 10 or k >= 30 else 2)
@@ -152,9 +160,11 @@ class Lab:
             default = self.cmd[k] if k < len(self.cmd) else dict(grip=True)
             default = dict(
                 default,
-                side=("L" if default.get("side") == "R" else "R")
-                if self.side == "L" and "side" in default
-                else default.get("side", self.side),
+                side=(
+                    ("L" if default.get("side") == "R" else "R")
+                    if self.side == "L" and "side" in default
+                    else default.get("side", self.side)
+                ),
             )
             args = {**default, **u}
             ev = self.obj.step(k, **args)
@@ -259,6 +269,7 @@ def rerun(rows):
     if not expected:
         raise ValueError("empty session")
     bench = Lab(**expected[0]["state"]["config"])
+    bench.tr.identity["run_id"] = expected[0]["run_id"]
     for row in expected:
         actual = bench.step(row["state"]["control"])
         if any(actual[key] != row[key] for key in actual if key != "sha"):
@@ -305,6 +316,8 @@ def main():
         except EOFError:
             cmd = "quit"
         if cmd in ["quit", "reset"]:
+            if lab.tr.frames and not lab.tr.terminal:
+                lab.step({"cancel": True})
             if dest and lab.tr.frames:
                 lab.tr.save(dest.with_name(dest.stem + f"-{index}.jsonl"))
             if cmd == "quit":
@@ -320,9 +333,7 @@ def main():
             steps = (
                 int(cmd.split(maxsplit=2)[1])
                 if cmd.startswith("n ")
-                else 501
-                if cmd == "auto"
-                else 1
+                else 501 if cmd == "auto" else 1
             )
             if not 1 <= steps <= 501:
                 raise ValueError("1..501")
@@ -334,11 +345,11 @@ def main():
             u = (
                 {"valid": False}
                 if cmd == "loss"
-                else {"cancel": True}
-                if cmd == "stop"
-                else json.loads(cmd)
-                if cmd.startswith("{")
-                else {}
+                else (
+                    {"cancel": True}
+                    if cmd == "stop"
+                    else json.loads(cmd) if cmd.startswith("{") else {}
+                )
             )
             for _ in range(steps):
                 f = lab.step(u)

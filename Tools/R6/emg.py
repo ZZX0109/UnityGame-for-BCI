@@ -39,9 +39,9 @@ class Record:
             duplicate=int(sum(dt == 0)),
             backwards=int(sum(dt < 0)),
             gap20=int(sum(dt > 20)),
-            positive_ms=np.percentile(ok, [0, 50, 95, 100]).tolist()
-            if ok.size
-            else None,
+            positive_ms=(
+                np.percentile(ok, [0, 50, 95, 100]).tolist() if ok.size else None
+            ),
             labels=np.unique(self.y).tolist(),
             channels=self.x.shape[1],
         )
@@ -307,10 +307,13 @@ def demo(fault=False, baseline=False, seed=1):
             break
     if not tr.stopped:
         closed = max(f["state"]["closure"] for f in tr.frames)
-        tr.frames[-1]["outcome"] = (
-            "success"
-            if closed >= 0.8 and tr.frames[-1]["state"]["closure"] <= 0.05
-            else "failed"
+        tr.finish(
+            (
+                "success"
+                if closed >= 0.8 and tr.frames[-1]["state"]["closure"] <= 0.05
+                else "failed"
+            ),
+            "incomplete_open_close",
         )
     return tr
 

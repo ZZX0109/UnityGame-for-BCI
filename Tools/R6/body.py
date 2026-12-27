@@ -186,9 +186,11 @@ class Solver:
             j[s + "hip"] = hip
             ankle = obs.get(
                 s + "ankle",
-                hip + Z * p.thigh[i] - Y * p.shin[i]
-                if p.seated
-                else hip - Y * (p.thigh[i] + p.shin[i]),
+                (
+                    hip + Z * p.thigh[i] - Y * p.shin[i]
+                    if p.seated
+                    else hip - Y * (p.thigh[i] + p.shin[i])
+                ),
             )
             for start, joint, end, goalpoint, a, b, pole in [
                 (
@@ -226,9 +228,11 @@ class Solver:
             drift=max(drift),
             flags=warnings,
             unreachable=max(errors.values()) > 0.02,
-            uncertainty="estimated, multiple poses; elbow circle"
-            if "chest" not in obs
-            else "tracked chest",
+            uncertainty=(
+                "estimated, multiple poses; elbow circle"
+                if "chest" not in obs
+                else "tracked chest"
+            ),
             trunk=self.trunk.copy(),
         )
 
@@ -327,7 +331,7 @@ def simulate(
         and not r["flags"]
     )
     if record and not tr.stopped:
-        tr.frames[-1]["outcome"] = "success" if ok else "failed"
+        tr.finish("success" if ok else "failed", "pose_tolerance")
     return tr, dict(
         ok=bool(ok),
         mpjpe=avg,

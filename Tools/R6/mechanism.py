@@ -326,12 +326,12 @@ def run(kind="door", fault=False, baseline=False, scale=1, mirror=1, bias=0, cas
             event,
             m.stop,
             action=m.owner,
-            outcome="success" if m.done else "running",
+            outcome="success" if m.done and kind != "door" else "running",
         )
         if m.done or m.stop:
             break
     if not m.done and not m.stop:
-        tr.frames[-1]["outcome"] = "failed"
+        tr.finish("failed", "mechanism_incomplete", m.phase)
     if kind == "door" and m.done:
         for i in range(2):
             ev = m.step(k + 1 + i, grip=False)
@@ -340,7 +340,7 @@ def run(kind="door", fault=False, baseline=False, scale=1, mirror=1, bias=0, cas
                 dict(**m.state(), input={"grip": False}),
                 ev,
                 action=None,
-                outcome="success" if m.owner is None else "running",
+                outcome="success" if m.owner is None and i == 1 else "running",
             )
     return tr
 

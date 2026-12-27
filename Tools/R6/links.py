@@ -14,10 +14,10 @@ def x01(fault="", baseline=False, seed=1, offset=0.0):
     for k, (i, o) in enumerate(stream(r, fit_fixture(), not baseline)):
         u = dict(
             offset=offset,
-            part="panel" if i < 1050 else "handle",
+            part="panel" if r.t[i] < 1050 else "handle",
             grip=o["closure"] >= 0.50 and o.get("action") == "fist",
-            rotate=12 if 1400 <= i < 1550 else 0,
-            pull=0.1 if 1550 <= i < 1850 else 0,
+            rotate=12 if 1400 <= r.t[i] < 1550 else 0,
+            pull=0.1 if 1550 <= r.t[i] < 1850 else 0,
             valid="stop" not in o,
         )
         event = m.step(k, **u)
@@ -35,7 +35,19 @@ def x01(fault="", baseline=False, seed=1, offset=0.0):
         if m.stop or m.done:
             break
     if not m.stop and not m.done:
-        tr.frames[-1]["outcome"] = "failed"
+        tr.finish(
+            "failed",
+            (
+                "closure_not_confirmed"
+                if not any(f["state"]["input"]["grip"] for f in tr.frames)
+                else (
+                    "handle_offset"
+                    if not any(f["state"]["owner"] for f in tr.frames)
+                    else "turn_incomplete"
+                )
+            ),
+            "door",
+        )
     return tr
 
 
@@ -53,7 +65,7 @@ def x02(fault="", baseline=False, seed=1, offset=0.0, error=0.12):
         if p.stop:
             return tr
     if not p.score():
-        tr.frames[-1]["outcome"] = "failed"
+        tr.finish("failed", "orientation_or_slip", "roll")
         return tr
     if fault == "offset":
         p.obj.x += 0.02
@@ -69,10 +81,14 @@ def x02(fault="", baseline=False, seed=1, offset=0.0, error=0.12):
             obj=p.obj.id,
             outcome="success" if m.done else "running",
         )
-        if m.stop:
+        if m.stop or m.done:
             break
     if not m.stop and not m.done:
-        tr.frames[-1]["outcome"] = "failed"
+        tr.finish(
+            "failed",
+            "entry_offset" if abs(p.obj.x) > 0.001 else "turn_incomplete",
+            "insert",
+        )
     return tr
 
 
@@ -94,7 +110,15 @@ def x03(fault="", baseline=False, seed=1, offset=0.0, grip_shift=0.0):
         row = tr.log(i * 20, m.state(), ev, m.stop, action=m.owner, obj="strip1")
         page.cut(row)
     if len(page.cuts) != 1:
-        tr.frames[-1]["outcome"] = "failed"
+        tr.finish(
+            "failed",
+            (
+                "back_edge"
+                if fault == "back"
+                else "cut_offset" if offset else "cut_incomplete"
+            ),
+            "cut",
+        )
         return tr
     cloth.grip("L", 0, cloth.x[0])
     for k in range(24):
@@ -119,10 +143,12 @@ def x03(fault="", baseline=False, seed=1, offset=0.0, grip_shift=0.0):
             action=ev,
             assist="rigid hole proxy" if baseline else "cloth supported hole proxy",
             obj="button",
-            outcome="success" if p.score() else "running",
+            outcome="success" if p.score() and k == 23 else "running",
         )
         if p.stop:
             break
+    if not tr.terminal:
+        tr.finish("failed", "button_not_through", "button")
     return tr
 
 
@@ -169,12 +195,19 @@ def x04(fault="", baseline=False, seed=1, mode=None, strength=0.88):
         if p.stop:
             break
     if not p.stop:
-        tr.frames[-1]["outcome"] = (
-            "degraded"
+        why = (
+            "missing_chest"
             if fault == "chest"
-            else "success"
-            if frame["error"] <= 0.035 and p.work[0] <= 10
-            else "failed"
+            else (
+                "work_limit"
+                if p.work[0] > 10
+                else "wrist_outside" if frame["error"] > 0.035 else ""
+            )
+        )
+        tr.finish(
+            "degraded" if fault == "chest" else "failed" if why else "success",
+            why,
+            "reach",
         )
     return tr
 
@@ -203,7 +236,7 @@ def x05(fault="", baseline=False, seed=1, mode=None, strength=0.88, error=0.09):
     for k in range(601):
         ms = k * 10
         cancel = fault == "cancel_" + phase
-        if packet and packet[0] <= ms:
+        while packet and r.t[packet[0]] <= ms:
             decision = packet[1]
             packet = next(outputs, None)
         goal, u = schedule(p, "mid", k, strength)
@@ -288,5 +321,5 @@ def x05(fault="", baseline=False, seed=1, mode=None, strength=0.88, error=0.09):
         if p.stop or phase == "done":
             break
     if not p.stop and phase != "done":
-        tr.frames[-1]["outcome"] = "failed"
+        tr.finish("failed", "timeout", phase)
     return tr

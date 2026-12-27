@@ -95,7 +95,7 @@ def run(fault=False, base=False, record=True, duration=90, offset=0):
         and peak <= 0.003
     )
     if record and not net.stop:
-        tr.frames[-1]["outcome"] = "success" if ok else "failed"
+        tr.finish("success" if ok else "failed", "fold_unstable")
     return tr, dict(**metrics, peak=peak, ok=bool(ok))
 
 

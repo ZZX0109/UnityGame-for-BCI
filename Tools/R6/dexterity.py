@@ -259,7 +259,7 @@ def run(kind="key", fault="", mode="manual", initial=-60, side="R", error=0.0):
         if p.stop:
             break
     if not p.stop:
-        tr.frames[-1]["outcome"] = "success" if p.score() else "failed"
+        tr.finish("success" if p.score() else "failed", "orientation_or_slip")
     return tr
 
 

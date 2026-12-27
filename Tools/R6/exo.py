@@ -302,8 +302,9 @@ def simulate(
         and mode != "teach"
     )
     if record and not p.stop:
-        tr.frames[-1]["outcome"] = (
-            "success" if ok else "demonstration" if mode == "teach" else "failed"
+        tr.finish(
+            ("success" if ok else "demonstration" if mode == "teach" else "failed"),
+            "target_or_budget",
         )
     return tr, dict(
         ok=bool(ok),
