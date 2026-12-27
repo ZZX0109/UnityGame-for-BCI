@@ -17,3 +17,9 @@ python -B rescore.py --input example.json --out scores.json
 - 只有等频、无拒判、准确率至少达到随机水平的提示分类，且明确声明等概率、独立选择、对称错误假设 assume_symmetric=true，提供正的完整 elapsed_s（含等待、提示和休息）时才给出 Wolpaw 模型的理论 bit/min。其余为空。不能用重叠窗口长度之和当总耗时。
 
 R4 基线 5b84784 通过独立工作树复验。按 Tools/BCIMotorLab/regression.py --urdf 和 run_csharp.py 运行，Linux 下 211 项 Python 通过，Windows 文件锁一项未运行，独立 C# 34 项通过。Unity、Windows 构建及硬件均未验收。此目录是独立工具，未修改另一个工程的计分器。
+
+## R05 三格式对账
+
+对同次离线导出的 neuralife.motor.results/1 目录运行 `python -B reconcile.py /path/to/report`。要求包含完整的 results.json、frames.csv 和 report.html。以 JSON 时序重算决策、拒判、有目标时的误触和 HTML 事件顺序。逐帧核对三路 CSV、STOP 空向量和 HTML 主表请求数、成功率与掉落数。零尝试时成功率和无真值时误触必须为空。只核对导出一致性，不重跑物理，不校验可选的历史配对附表。HTML 结构变更时需同步升级解析器。
+
+在 R4 5b84784 独立 .NET 8 逻辑测试的脚本夹具中，保留该次临时导出后核对了 361 帧、1,083 行和 9 条事件。三路各 1 次请求，第二路模拟脱手 1 次。此处的三路为虚拟反馈。
