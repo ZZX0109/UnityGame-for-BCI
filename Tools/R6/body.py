@@ -165,6 +165,8 @@ class Solver:
             spine=root + np.array(p.head) * 0.4 + 0.35 * self.trunk,
             chest=root + np.array(p.head) * 0.72 + 0.8 * self.trunk,
         )
+        if "chest" in obs:
+            j["chest"] = np.array(obs["chest"])
         errors = {}
         drift = []
         angles = {}

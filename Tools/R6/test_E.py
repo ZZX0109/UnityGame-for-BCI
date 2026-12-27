@@ -64,3 +64,12 @@ class Body(unittest.TestCase):
         a, b, c = [reference(p, 1, route) for route in ["arm", "combined", "trunk"]]
         np.testing.assert_allclose(a["Rwrist"], c["Rwrist"])
         self.assertTrue(a["chest"][2] < b["chest"][2] < c["chest"][2])
+
+    def test_elena_skin(self):
+        import skin
+
+        neutral = skin.deform()
+        self.assertLess(neutral["delta"], 1e-5)
+        self.assertGreater(sum(neutral["region"]), 1000)
+        self.assertTrue(skin.deform(scale=1.25)["p95"] > neutral["p95"])
+        self.assertGreater(skin.deform(twist=80)["delta"], 0.01)

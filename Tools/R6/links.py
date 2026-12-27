@@ -5,7 +5,7 @@ from mechanism import Machine
 from trial import Trial
 
 
-def x01(fault="", baseline=False, seed=1):
+def x01(fault="", baseline=False, seed=1, offset=0.0):
     r = synthetic(seed, (1, 1 if fault == "rest" else 2, 1), 1000)
     if fault == "loss":
         r.x[1430] = float("nan")
@@ -13,6 +13,7 @@ def x01(fault="", baseline=False, seed=1):
     tr = Trial("X01", "door", condition=fault or "normal")
     for k, (i, o) in enumerate(stream(r, fit_fixture(), not baseline)):
         u = dict(
+            offset=offset,
             part="panel" if i < 1050 else "handle",
             grip=o["closure"] >= 0.50 and o.get("action") == "fist",
             rotate=12 if 1400 <= i < 1550 else 0,
@@ -38,15 +39,16 @@ def x01(fault="", baseline=False, seed=1):
     return tr
 
 
-def x02(fault="", baseline=False, seed=1):
+def x02(fault="", baseline=False, seed=1, offset=0.0, error=0.12):
     from dexterity import Palm, drive
     from mechanism import commands
 
     p = Palm("key", [-60, 45, 90][seed % 3])
+    p.obj.x = offset
     tr = Trial("X02", "regrasp", condition=fault or "normal")
     mode = "manual" if baseline else "plan"
     for k in range(32):
-        ev = drive(p, k, mode, "no_thumb" if fault == "drop" else "", 0.12)
+        ev = drive(p, k, mode, "no_thumb" if fault == "drop" else "", error)
         tr.log(k * 20, p.state(), ev, p.stop, action=ev, assist=mode, obj=p.obj.id)
         if p.stop:
             return tr
@@ -74,7 +76,7 @@ def x02(fault="", baseline=False, seed=1):
     return tr
 
 
-def x03(fault="", baseline=False, seed=1):
+def x03(fault="", baseline=False, seed=1, offset=0.0, grip_shift=0.0):
     from soft import Net
     from dexterity import Palm, drive
     from mechanism import commands
@@ -85,6 +87,7 @@ def x03(fault="", baseline=False, seed=1):
     p = Palm("button", 0)
     tr = Trial("X03", "cut_button", condition=fault or "normal")
     for i, u in enumerate(commands("scissors")):
+        u["offset"] = offset
         if fault == "back":
             u["edge"] = "back"
         ev = m.step(i, **u)
@@ -98,9 +101,9 @@ def x03(fault="", baseline=False, seed=1):
         valid = not (fault == "support" and k == 10)
         if not baseline:
             for _ in range(k * 60 // 50, (k + 1) * 60 // 50):
-                cloth.step({"L": cloth.base[0] + [0, 0.005, 0]}, valid=valid)
+                cloth.step({"L": cloth.base[0] + [grip_shift, 0.005, 0]}, valid=valid)
         support = valid if baseline else "L" in cloth.pins
-        offset = 0 if baseline else float(cloth.x[0, 0] - cloth.base[0, 0])
+        offset = grip_shift if baseline else float(cloth.x[0, 0] - cloth.base[0, 0])
         ev = drive(
             p,
             k,
@@ -123,7 +126,7 @@ def x03(fault="", baseline=False, seed=1):
     return tr
 
 
-def x04(fault="", baseline=False, seed=1, mode=None):
+def x04(fault="", baseline=False, seed=1, mode=None, strength=0.88):
     from exo import Plant, schedule, TARGETS
     from body import Solver, Profile, MASKS
     import numpy as np
@@ -138,7 +141,7 @@ def x04(fault="", baseline=False, seed=1, mode=None):
     solver = Solver(p.profile)
     target = p.geometry(np.deg2rad(TARGETS["mid"]))[1]
     for k in range(301):
-        goal, intent = schedule(p, "mid", k)
+        goal, intent = schedule(p, "mid", k, strength)
         if fault == "far" and k == 50:
             goal += 3
         p.step(k, goal, intent)
@@ -176,7 +179,7 @@ def x04(fault="", baseline=False, seed=1, mode=None):
     return tr
 
 
-def x05(fault="", baseline=False, seed=1, mode=None):
+def x05(fault="", baseline=False, seed=1, mode=None, strength=0.88, error=0.09):
     import numpy as np
     from exo import Plant, schedule, TARGETS
     from body import Solver, Profile, MASKS, length
@@ -203,17 +206,18 @@ def x05(fault="", baseline=False, seed=1, mode=None):
         if packet and packet[0] <= ms:
             decision = packet[1]
             packet = next(outputs, None)
-        goal, u = schedule(p, "mid", k)
+        goal, u = schedule(p, "mid", k, strength)
+        wrist_ok = not (fault == "lost_wrist" and k == 285)
         p.step(
             k,
             goal,
             u,
-            valid="stop" not in decision,
+            valid="stop" not in decision and wrist_ok,
             cancel_at=ms - 4 if cancel else None,
         )
         state = p.state(target)
         obs = {j: state["joints"][j] for j in MASKS[1]}
-        if fault == "lost_wrist" and k == 285:
+        if not wrist_ok:
             obs.pop("Rwrist")
         pose = solver.solve(obs)
         if pose is None:
@@ -239,7 +243,7 @@ def x05(fault="", baseline=False, seed=1, mode=None):
                 if decision.get("closure", 0) < 0.45:
                     p.freeze("dropped")
                 elif k % 2 == 0:
-                    drive(palm, tick, "manual" if baseline else "plan", error=0.09)
+                    drive(palm, tick, "manual" if baseline else "plan", error=error)
                     tick += 1
                     if palm.stop:
                         p.freeze(palm.stop)
@@ -255,6 +259,8 @@ def x05(fault="", baseline=False, seed=1, mode=None):
                     and decision["closure"] <= 0.1
                 ):
                     phase = "done"
+        if p.work[0] > 10 and not p.stop:
+            p.freeze("work_limit")
         if k % 5 == 0 or p.stop or phase == "done":
             state = p.state(target)
             state.update(

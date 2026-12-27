@@ -1,0 +1,86 @@
+[
+  {
+    "pose": "中立",
+    "extra_scale": false,
+    "p95_model": 0.2529714646417315,
+    "wrist_vertices": 1414,
+    "max_delta": 1.3909380047749664e-07
+  },
+  {
+    "pose": "中立",
+    "extra_scale": true,
+    "p95_model": 0.31621433045628666,
+    "wrist_vertices": 1414,
+    "max_delta": 0.3505573152714814
+  },
+  {
+    "pose": "屈",
+    "extra_scale": false,
+    "p95_model": 0.2514203695026227,
+    "wrist_vertices": 1414,
+    "max_delta": 0.9415619150328746
+  },
+  {
+    "pose": "屈",
+    "extra_scale": true,
+    "p95_model": 0.31427546200429834,
+    "wrist_vertices": 1414,
+    "max_delta": 1.1413824114341344
+  },
+  {
+    "pose": "伸",
+    "extra_scale": false,
+    "p95_model": 0.25142036961701975,
+    "wrist_vertices": 1414,
+    "max_delta": 0.8795648556264308
+  },
+  {
+    "pose": "伸",
+    "extra_scale": true,
+    "p95_model": 0.3142754622237939,
+    "wrist_vertices": 1414,
+    "max_delta": 1.1296972971934345
+  },
+  {
+    "pose": "旋前",
+    "extra_scale": false,
+    "p95_model": 0.252971464112738,
+    "wrist_vertices": 1414,
+    "max_delta": 0.801436674213053
+  },
+  {
+    "pose": "旋前",
+    "extra_scale": true,
+    "p95_model": 0.31621432992729326,
+    "wrist_vertices": 1414,
+    "max_delta": 0.9432272086357228
+  },
+  {
+    "pose": "旋后",
+    "extra_scale": false,
+    "p95_model": 0.25297146354608324,
+    "wrist_vertices": 1414,
+    "max_delta": 0.7391551781267435
+  },
+  {
+    "pose": "旋后",
+    "extra_scale": true,
+    "p95_model": 0.3162143293606385,
+    "wrist_vertices": 1414,
+    "max_delta": 0.7569997326650643
+  },
+  {
+    "pose": "交叉",
+    "extra_scale": false,
+    "p95_model": 0.2529714646417315,
+    "wrist_vertices": 1414,
+    "max_delta": 1.3909380047749664e-07
+  },
+  {
+    "pose": "交叉",
+    "extra_scale": true,
+    "p95_model": 0.31621433045628666,
+    "wrist_vertices": 1414,
+    "max_delta": 0.3505573152714814
+  }
+]

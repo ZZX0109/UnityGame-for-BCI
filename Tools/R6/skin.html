@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><title>R6 | 腕部诊断</title>
+<style>body{max-width:1080px;margin:3vh auto;background:#112833;color:#e1f3f0;font:16px/1.8 system-ui}label,select{margin:8px}canvas{width:100%;background:#0b1a22;margin-top:22px}input{accent-color:#f8ab58}p{color:#a3c3c7}</style>
+<h2>腕部四层诊断　/　Elena 右手</h2>
+<select id="pose"></select><label><input id="markers" type="checkbox" checked>合成追踪点</label><label><input id="bind" type="checkbox" checked>骨骼与绑定</label><label><input id="skin" type="checkbox" checked>蒙皮顶点</label><label><input id="proxy" type="checkbox" checked>碰撞代理</label>
+<label>转动<input type="range" min="-180" max="180" id="angle" value="-45"></label><canvas width="1080" height="595" id="view"></canvas>
+<p>模型局部坐标 ／ 点云抽样显示，统计使用完整数据。对照仅注入一次多余的 1.25 倍局部缩放，碰撞代理不变。交叉姿态是坐标变换示意。未读取 PICO，未判定 Unity 原缺陷。私有模型数据，仅限本机使用。</p>
+<script>
+const data=PAYLOAD,$=s=>document.getElementById(s),ctx=$('view').getContext('2d');
+Object.keys(data).forEach(k=>$('pose').add(new Option(k,k)));
+function draw(){
+ctx.clearRect(0,0,1080,595);let a=+$('angle').value*Math.PI/180;
+data[$('pose').value].forEach((f,i)=>{
+let x=272+540*i,pt=p=>[x+220*(p[0]*Math.cos(a)+p[2]*Math.sin(a)),452-220*p[1]];
+function dot(p,c,r){ctx.fillStyle=c;ctx.beginPath();ctx.arc(...pt(p),r,0,Math.PI*2);ctx.fill()}
+if($('skin').checked)f.x.forEach(p=>dot(p,'#68dbcba1',1.55));
+if($('bind').checked){f.bind.slice(1).forEach(p=>dot(p,'#ffab56',3));f.bones.slice(1).forEach(p=>dot(p,'#d4faff',2))}
+if($('markers').checked)[1,2,3].forEach(k=>dot(data[$('pose').value][0].bones[k],'#fe7366',6));
+if($('proxy').checked){ctx.strokeStyle='#a598f4';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,452,56,0,Math.PI*2);ctx.stroke()}
+ctx.font='19px system-ui';ctx.fillStyle='#f0f6fa';ctx.fillText(i?'重复缩放注入':'单一缩放',x-100,44);ctx.fillText('腕区距离 P95　'+f.radius.toFixed(4),x-126,562)
+})}
+document.oninput=draw;draw();
+</script>
