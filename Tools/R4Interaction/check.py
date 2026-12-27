@@ -997,6 +997,81 @@ def check_settling(root):
     print(f"PASS {len(seen)} release histories and {rejected} rejected settling mutations")
 
 
+def check_jaw_return(root):
+    from collections import Counter
+    from study import analyse
+
+    groups, results = set(), []
+    attempts, accepted = Counter(), Counter()
+
+    def corrupt(kind, events, hints):
+        attempts[kind] += 1
+        try:
+            audit_streams(iter(events),iter(hints))
+        except ValueError as exc:
+            require("tip contact" in str(exc), f"wrong jaw return rejection for {kind}: {exc}")
+            return
+        accepted[kind] += 1
+
+    for path in root.glob("*/events.jsonl"):
+        events, hints = read_pair(path.parent)
+        trial = analyse([path.parent])[0]
+        m = trial["metrics"]
+        _, tool, first, incoming, target, lead, lag, hz, variant = m["layout"].split("_")
+        tool, first, incoming, target, lead, lag, hz = map(int,(tool,first,incoming,target,lead,lag,hz))
+        groups.add((tool,first,incoming,target,lead,lag,hz,variant))
+        resume = 8+hz*360//1000
+        both, close = resume+lag, resume+lag+2
+        end = close+3
+        actor = "left" if incoming==1 else "right"
+        expected = [(310,3,4,7,"slip" if tool==301 else "lost")]
+        if tool==301:
+            expected.append((310,3-first,7,8,"release"))
+        expected.append((target,3,close,end,"release"))
+        require([(w["id"],w["owner"],w["start"],w["stop"],w["outcome"]) for w in trial["holds"]]==expected and
+                trial["holds"][-1]["side"]==actor and m["drops"]==1 and m["placed"]==0,
+                "wrong owner or duplicated loss through rebind")
+        contacts = [e for e in events if e["event"]=="tip_contact" and e["step"]>=8]
+        require([(e["step"],e["left_tip"],e["right_tip"]) for e in contacts]==
+                [(8,0,0),(resume,target if lead==6 else 0,target if lead==7 else 0),(both,target,target)],
+                "wrong staggered contact evidence")
+        # A single tip cannot identify an opposed pair, even in silent mode.
+        corrupt("pair",[dict(e,object_id=target) if e is contacts[1] else e for e in events],hints)
+        active = [r for r in hints if r["step"]>=8 and r["event"]=="observation"]
+        if variant=="Off":
+            require(not hints,"disabled feedback resumed after a gap")
+        else:
+            stop = variant=="Stop"
+            expected = [(resume+1,lead,"first"),(both+1,13-lead,"first")]
+            if not stop:
+                expected.extend((t,z,c) for t,c in ((close+1,"slip"),(close+2,"stable"),(end,"release"))
+                                for z in (6,7))
+            require([(r["step"],r["zone"],r["reason"]) for r in active]==expected and
+                    all(r["object_id"]==target and r["side"]==actor for r in active),
+                    "recovered cue used a stale grip, target or zone")
+            require(hints[-1]["event"]=="stop" and hints[-1]["step"]==(close if stop else end) and
+                    hints[-1]["reason"]==("User" if stop else "TrialEnd"), "wrong feedback cutoff")
+            requests = [r["step"] for r in hints if r["event"]=="request" and r["step"]>=8]
+            require(requests==([] if variant=="Visual" else [resume+1] if stop else [resume+1,close+1,close+2]),
+                    "unexpected repeated or post-stop requests")
+            # Preserve sequence, request/receipt links, intensity and cooling.
+            # At lag 1 both tips are now valid, but only the leader has two samples.
+            corrupt("zone",events,[dict(r,zone=13-lead) if r["step"]==resume+1 else r for r in hints])
+            corrupt("target",events,[dict(r,object_id=621-target) if r["step"]>=8 and r.get("reason")=="first"
+                                      else r for r in hints])
+        results.append(dict(source="synthetic",tool=tool,original_hand=first,incoming_hand=incoming,
+                            recovered_target=target,first_zone=lead,delay_steps=lag,hz=hz,condition=m["condition"],
+                            missing_batches=resume-8,first_contact_step=resume,paired_step=both,clamp_step=close,
+                            release_step=end,feedback_stop_step=hints[-1]["step"] if hints else None,
+                            recovery_requests=sum(r["event"]=="request" and r["step"]>=8 for r in hints),
+                            drops=m["drops"]))
+    require(len(groups)==len(results)==640 and attempts==dict(pair=640,zone=512,target=512) and not accepted,
+            f"jaw return accepted {dict(accepted)} of {dict(attempts)}")
+    print(f"PASS {len(results)} jaw returns and {sum(attempts.values())} corrupt tip records rejected")
+    return sorted(results,key=lambda r:(r["tool"],r["original_hand"],r["incoming_hand"],r["recovered_target"],
+                     r["first_zone"],r["delay_steps"],r["hz"],r["condition"],r["feedback_stop_step"] or 0))
+
+
 def check_jaw_catch(root):
     from collections import Counter
     from study import analyse
@@ -2522,9 +2597,10 @@ def main():
     cli.add_argument("--brief-report",type=Path,help="write audited one-step catch trials to a new CSV")
     cli.add_argument("--alternating-report",type=Path,help="write audited alternating holds at cooldown to a new CSV")
     cli.add_argument("--jaw-catch-report",type=Path,help="write audited jaw release and recovery trials to a new CSV")
+    cli.add_argument("--jaw-return-report",type=Path,help="write audited staggered tip recovery trials to a new CSV")
     args=cli.parse_args()
     outputs=[path.resolve() for path in (args.tip_report,args.support_report,args.exit_report,args.loss_report,args.recatch_report,
-                                        args.brief_report,args.alternating_report,args.jaw_catch_report) if path]
+                                        args.brief_report,args.alternating_report,args.jaw_catch_report,args.jaw_return_report) if path]
     if len(outputs)!=len(set(outputs)) or any(path.exists() for path in outputs):
         cli.error("report paths must be distinct and unused")
     subprocess.run([sys.executable, str(HERE/"baseline.py")], cwd=ROOT, check=True)
@@ -2565,6 +2641,7 @@ def main():
         brief_rows=check_brief_hold(Path(temp)/"brief")
         alternating_rows=check_alternating(Path(temp)/"alternating")
         catch_rows=check_jaw_catch(Path(temp)/"jaw-catch")
+        return_rows=check_jaw_return(Path(temp)/"jaw-return")
         check_handoffs(Path(temp)/"exchange")
         check_hand_gap_feedback(Path(temp)/"hand-loss")
         check_cooldown(Path(temp)/"cooldown")
@@ -2632,7 +2709,8 @@ def main():
     kitchen()
     for path, rows in ((args.tip_report,tip_rows),(args.support_report,support_rows),(args.exit_report,exit_rows),
                        (args.loss_report,loss_rows),(args.recatch_report,recatch_rows),(args.brief_report,brief_rows),
-                       (args.alternating_report,alternating_rows),(args.jaw_catch_report,catch_rows)):
+                       (args.alternating_report,alternating_rows),(args.jaw_catch_report,catch_rows),
+                       (args.jaw_return_report,return_rows)):
         if path:
             with path.open("x",encoding="utf-8-sig",newline="") as f:
                 writer=csv.DictWriter(f,fieldnames=list(rows[0]))

@@ -274,6 +274,7 @@ partial class Check
         BriefHold(args);
         AlternatingHolds(args);
         JawCatch(args);
+        JawReturn(args);
         DenseAttempts(args);
         DesktopBoxes();
         LayoutProbe();

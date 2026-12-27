@@ -362,6 +362,7 @@ class JawAudit:
         self.target = 0
         self.receiver = None
         self.clamp_step = None
+        self.tip_changes = deque(maxlen=2)
         self.held_slip = start.get("jaw_slip_v")==2
         self.slip_targets = "jaw_slip_v" in start
         if self.slip_targets:
@@ -458,7 +459,31 @@ class JawAudit:
                 tether_reserved=row.get("tether_reserved"),
                 left_reserved=row.get("left_reserved"),right_reserved=row.get("right_reserved")))
 
+    def record_tip_change(self, row):
+        require("tip_batch" in row and "handle_opening" in row, "missing tip contact evidence")
+        left, right = row["left_tip"], row["right_tip"]
+        # ToolDesk emits one change after collecting both tips. An ambiguous
+        # tip is negative, while zero denotes no target on that tip.
+        target = left if left==right and left>0 else 0
+        require(row["object_id"]==target and row["valid"]==(left>=0 and right>=0)
+                and (not self.tip_changes or self.tip_changes[-1]["step"]<row["step"]),
+                "inconsistent tip contact change")
+        self.tip_changes.append(row)
+
     def check_tip(self, row):
+        # Change events are sparse. Use only batches explicitly reported at
+        # the observation step or the preceding dwell sample. Never fill a gap.
+        if self.held_slip and row["valid"]:
+            first = row["reason"]=="first"
+            if first and self.change_step is not None:
+                require(row["step"]>=self.change_step+2, "tip contact inherited across rebind")
+            field = "left_tip" if row["zone"]==6 else "right_tip"
+            for batch in self.tip_changes:
+                age = row["step"]-batch["step"]
+                if age==0 or (first and age==1):
+                    require(batch["tip_batch"] and batch[field]==row["object_id"] and
+                            batch["side"]==row["side"] and not batch["handle_opening"],
+                            "tip contact disagrees with observed target or dwell")
         # Detachment rows have same-step tip IDs and face normals. Old logs
         # without those fields do not establish which tip was in contact.
         edge = self.detached
@@ -553,6 +578,8 @@ class JawAudit:
             require(event not in ("clamp","unclamp","tool_lift"), "opening hand cannot drive jaws")
         if event == "lost" and row.get("reason") == "handle_opening":
             require(opening, "missing opening evidence")
+        if self.held_slip and event=="tip_contact":
+            self.record_tip_change(row)
         if self.claims and event in ("tool_release","tool_grab"):
             owner = row.get("handle_owner")
             require(obj==0 and row["valid"] and type(owner) is int and owner in (0,1,2) and
