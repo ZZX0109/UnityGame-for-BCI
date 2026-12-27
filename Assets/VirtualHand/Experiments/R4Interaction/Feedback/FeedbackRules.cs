@@ -125,7 +125,7 @@ namespace Neuralife.R4Interaction
         public readonly RecordingFeedbackSink Recorder=new RecordingFeedbackSink();
         public readonly RecordingFeedbackSink Fake=new RecordingFeedbackSink(FeedbackModality.Haptic);
         bool stopped;
-        readonly (int Step,int Tool,int Id,string Reason,int Rank)[] lastJaw=new (int,int,int,string,int)[2];
+        readonly (int Step,int Id,int Rank)[] lastReceipt=new (int,int,int)[2];
         public readonly string[] LastHint={"—","—"};
         public readonly string[] Receipts={"silent","silent"};
         public HintObserver(Trace trace,FeedbackMode mode,double dt,IPulse pulse=null)
@@ -183,11 +183,11 @@ namespace Neuralife.R4Interaction
             // A host-confirmed drop belongs to the previous holder. A gap
             // invalidates the contact, not that ownership transition.
             bool gap=step!=h.Last+1;
-            bool jawLoss=gap && p.Zone>=6 && h.Tool==p.Tool && h.Held && p.Dropped;
+            bool gapLoss=gap && h.Tool==p.Tool && h.Held && p.Dropped;
             if(gap) { h.ForgetContact(); h.Penetrating=false; }
             h.Last=step;
             h.Tool=p.Tool;
-            if(jawLoss)
+            if(gapLoss)
             {
                 Emit(step,new PatchSample{Side=p.Side,Id=p.Id,Zone=p.Zone,Tool=p.Tool},"drop",false);
                 return PatchStatus.Drop;
@@ -252,14 +252,16 @@ namespace Neuralife.R4Interaction
 
         void ShowReceipt(int step,PatchSample p,string reason,string receipt)
         {
-            // The two jaws share one hand readout. For the same event, prefer
-            // its actual result to the other tip's cooldown or missing sample.
+            // One readout per hand. Keep the actual outcome ahead of a
+            // suppressed observation from another finger, jaw or object.
+            // Order ties by event and object ID, never by traversal order.
             int hand=p.Side-1;
-            var prior=lastJaw[hand];
-            int rank=receipt=="no_data"?0:receipt=="cooldown"?1:2;
-            if(p.Zone>=6 && prior.Step==step && prior.Id==p.Id && prior.Tool==p.Tool &&
-               prior.Reason==reason && prior.Rank>rank) return;
-            lastJaw[hand]=p.Zone>=6?(step,p.Tool,p.Id,reason,rank):default;
+            var prior=lastReceipt[hand];
+            int outcome=receipt switch { "no_data"=>0, "silent"=>1, "cooldown"=>2, _=>3 };
+            int cue=reason switch { "drop"=>5, "slip"=>4, "invalid"=>3, "stable"=>2, "first"=>1, _=>0 };
+            int rank=outcome*6+cue;
+            if(prior.Step==step && (prior.Rank>rank || prior.Rank==rank && prior.Id<=p.Id)) return;
+            lastReceipt[hand]=(step,p.Id,rank);
             LastHint[hand]=reason+"  #"+p.Id;
             Receipts[hand]=receipt;
         }

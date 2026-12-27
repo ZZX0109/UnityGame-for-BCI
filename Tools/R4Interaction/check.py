@@ -599,6 +599,32 @@ def check_contact_evidence(visual):
     print(f"PASS {len(cases)} invalid contact reasons rejected")
 
 
+def check_hand_gap_feedback(root):
+    seen = set()
+    rejected = 0
+    for path in root.glob("*/events.jsonl"):
+        report = audit(path.parent)
+        main = list(map(json.loads,path.read_text().splitlines()))
+        hints = list(map(json.loads,path.with_name("feedback.jsonl").read_text().splitlines()))
+        loss, = report["departures"]
+        cue, = (r for r in hints if r["reason"]=="drop")
+        require(loss["reason"]=="sample_gap" and loss["step"]==cue["step"]
+                and loss["side"]==cue["side"] and loss["object_id"]==cue["object_id"]
+                and cue["output"]=="no_data" and report["cue_decisions"]=={"request":1,"no_data":1},
+                "missing or replayed hand loss")
+        seen.add((cue["side"],cue["zone"],cue["step"],loss["next_owner"]))
+        other="right" if cue["side"]=="left" else "left"
+        for k,v in (("side",other),("held",True),("x",.2),("slip_m",.01)):
+            changed = (dict(r,**{k:v}) if r is cue else r for r in hints)
+            try:
+                audit_streams(iter(main),changed)
+            except ValueError as exc:
+                require("hand gap drop" in str(exc),str(exc))
+                rejected += 1
+    require(len(seen)==48 and rejected==384,"incomplete hand loss matrix")
+    print("PASS 96 hand gap losses, 384 inconsistent drop records rejected")
+
+
 def check_cooldown(root):
     trials = {}
     rejected = legacy = 0
@@ -1789,6 +1815,7 @@ def main():
         check_pairs(Path(temp))
         check_feedback_stops(Path(temp)/"stops")
         check_handoffs(Path(temp)/"exchange")
+        check_hand_gap_feedback(Path(temp)/"hand-loss")
         check_cooldown(Path(temp)/"cooldown")
         check_cues(Path(temp)/"decisions")
         check_archives(Path(temp)/"archives"/"published")

@@ -145,6 +145,11 @@ partial class Check
             TraceProbe(32768,args.Length>1?args[1]:null);
             return;
         }
+        if(args.Length>0 && args[0]=="--multi-contact")
+        {
+            MultiContact(args[1]);
+            return;
+        }
         if(args.Length>0 && args[0]=="--cooldown")
         {
             Cooldown(args[1]);
@@ -215,6 +220,7 @@ partial class Check
         TargetSlip();
         Regrip();
         Cooldown(root:args.Length>0?args[0]:null);
+        MultiContact(root:args.Length>0?args[0]:null);
         Objects();
         RepeatPlacements();
         Continuity();

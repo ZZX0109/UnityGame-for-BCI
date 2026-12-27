@@ -498,3 +498,9 @@ check.py 117528 个断言，种子 1348 两套模式各 640 万步，仓库 Pyth
 
 已核验 47a6125 的远端提交及 GitHub 离线检查 52096934429 成功。补充 CSV 说明、v1 与 v2 复核方法及持有重绑结果。最后一次仓库 pytest 282 项、181 个子测试通过，有一次 anyio 弃用警告。1536 行对照按手侧与条件独立复算了请求总数。未运行 Unity 或真机，按用户要求暂缓。
 恢复先核对远端与工作树，按 README 运行 check.py 和 --cooldown。下一步检查丢步跨越冷却边界、同侧多物接近及停止优先级。
+
+## 2026-12-27 19:06:41 北京时间 · Preserve hand losses across gaps and select concurrent feedback deterministically · 检查点 9f132e7
+
+从 9f132e7 恢复。远端、工作树、基线与进度一致。旧观察器 96 组徒手丢步均漏记已确认脱落。1152 组接触与重绑中有 264 组手侧摘要与新的确定性选择不一致，提示请求数均正确。修复后首次恢复的脱落不补写强度或位移，摘要按当步回执、事件和物体编号选择，不改变实际反馈或冷却。
+旧审计接受 384 份错误手侧、伪造持有、位置或滑移的合成记录。增设物体与反馈记录交叉检查后全部拒绝。独立 C# 195702 个断言通过，仓库 Python 282 项、181 个子测试通过，anyio 弃用警告 1 条。种子 1858 普通、隐含占用、快速输入三组各 50000 轮，共 1920 万步通过。四份既有 CSV 逐字节相同。Unity 与真机按用户要求暂缓。
+恢复核对远端和工作树，再运行 python Tools/R4Interaction/check.py 与 dotnet run --project Tools/R4Interaction/Check.csproj -- --multi-contact MyMulti.csv。下一步复核不同读取顺序的对照及交接文档。

@@ -80,6 +80,7 @@ class FeedbackAudit:
                     and self.strict and "frame_v" in start and self.condition!="Off", "feedback stop metadata")
         self.observed = set()
         self.anchors = {}
+        self.hand_gaps = {}
         self.requests = {}
         self.received = set()
         self.expected = set()
@@ -134,6 +135,17 @@ class FeedbackAudit:
         # The cooldown table spans steps, the reference table does not.
         require(not self.strict or self.expected == self.requests.keys(), "missing cue request")
         require(len(self.requests) == len(self.received), "unmatched requests")
+        # A hand may change on the recovery step. Any reported loss
+        # belongs to the outgoing hand, with no measured contact at loss.
+        if self.hand_gaps:
+            for row in self.anchors.values():
+                side = self.hand_gaps.get(row["object_id"])
+                if side is None or row["reason"]!="drop" or row["zone"]>=6:
+                    continue
+                require(row["side"]==side and row["valid"] is False and row.get("held") is False
+                        and all(k in row and row[k] is None for k in ("proxy","gap_m","slip_m","x","y","z")),
+                        "hand gap drop has wrong side or measurements")
+            self.hand_gaps.clear()
         self.observed.clear()
         self.anchors.clear()
         self.expected.clear()
@@ -1239,6 +1251,10 @@ def audit_streams(main, feedback, *, rejection_limit=None):
             tools.observe(row)
         else:
             objects.observe(row, tools)
+            if hints.strict and objects.departures and event=="lost" and row.get("step_gap"):
+                loss=objects.departures[-1]
+                if loss["previous_owner"] in (1,2):
+                    hints.hand_gaps[loss["object_id"]]=loss["side"]
         if jaws:
             jaws.observe(row)
         if plate:
