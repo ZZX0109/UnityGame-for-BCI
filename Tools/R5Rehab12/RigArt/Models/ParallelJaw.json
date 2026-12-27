@@ -1,0 +1,82 @@
+{
+  "name": "ParallelJaw",
+  "vertices": 3792,
+  "bones": {
+    "Carriage": {
+      "head": [
+        0,
+        -62,
+        0
+      ],
+      "tail": [
+        0,
+        56,
+        0
+      ],
+      "parent": null,
+      "limits": [
+        0,
+        0
+      ],
+      "pose": 0,
+      "up": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "axis": "X",
+      "slide": false
+    },
+    "JawA": {
+      "head": [
+        -42.5,
+        49,
+        0
+      ],
+      "tail": [
+        -42.5,
+        123,
+        0
+      ],
+      "parent": "Carriage",
+      "limits": [
+        0,
+        32.5
+      ],
+      "pose": 12.5,
+      "up": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "axis": "X",
+      "slide": true
+    },
+    "JawB": {
+      "head": [
+        42.5,
+        49,
+        0
+      ],
+      "tail": [
+        42.5,
+        123,
+        0
+      ],
+      "parent": "Carriage",
+      "limits": [
+        -32.5,
+        0
+      ],
+      "pose": -12.5,
+      "up": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "axis": "X",
+      "slide": true
+    }
+  },
+  "proxyRadiusMm": {}
+}
