@@ -8,5 +8,7 @@
     <Compile Include="Checks.cs"/>
     <Compile Include="../../../Assets/GooseCove/Runtime/GooseRound.cs"/>
     <Compile Include="../../../Assets/GooseCove/Runtime/GooseSession.cs"/>
+    <Compile Include="../../../Assets/GooseCove/Runtime/GooseCourse.cs"/>
+    <Compile Include="../../../Assets/GooseCove/Runtime/GooseFrameClock.cs"/>
   </ItemGroup>
 </Project>

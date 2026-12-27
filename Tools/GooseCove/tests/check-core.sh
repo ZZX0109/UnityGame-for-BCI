@@ -11,5 +11,5 @@ refs=()
 for assembly in "${packs[0]}"/*.dll; do refs+=("-r:$assembly"); done
 echo '{"runtimeOptions":{"tfm":"net8.0","framework":{"name":"Microsoft.NETCore.App","version":"8.0.0"}}}' > "$work/checks.runtimeconfig.json"
 "$sdk/dotnet" "${compiler[0]}" -nologo -nostdlib -t:exe -out:"$work/checks.dll" "${refs[@]}" \
-    Assets/GooseCove/Runtime/Goose{Round,Session}.cs Tools/GooseCove/tests/Checks.cs
+    Assets/GooseCove/Runtime/Goose{Round,Session,Course,FrameClock}.cs Tools/GooseCove/tests/Checks.cs
 "$sdk/dotnet" "$work/checks.dll" Tools/GooseCove/tests/vectors.tsv

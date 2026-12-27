@@ -26,7 +26,9 @@ namespace GooseCove.Sorting
         long previous;
         public bool IsCarry => Input == GooseInput.PinchPractice || Input == GooseInput.ExternalHold;
 
-        public void Reset(GooseInput input, float lift)
+        public GooseCourse Course { get; private set; }
+
+        public void Reset(GooseInput input, float lift, GooseCourse course = null)
         {
             if (!Finite(lift) || lift <= 0) throw new ArgumentOutOfRangeException(nameof(lift));
             Cancel();
@@ -35,7 +37,8 @@ namespace GooseCove.Sorting
             Input = input;
             RequiredLift = lift;
             Interruptions = Attempts = Stores = Undos = Hints = 0;
-            Board.Reset();
+            Course = course;
+            Board.Reset(course?.Goal ?? GooseRound.TypeCount);
         }
 
         public int Hint()
@@ -75,9 +78,11 @@ namespace GooseCove.Sorting
             return Held < 0 && Board.CanTake(id);
         }
 
-        public GooseResult Tap(long epoch, long ticket, int id)
+        public GooseResult Tap(long epoch, long ticket, int id, int hand = -1)
         {
             if (IsCarry || !NewAction(epoch, ticket, id)) return GooseResult.Rejected;
+            if (Course != null && Course.Side != GooseSide.Either &&
+                (Input == GooseInput.Mouse || !Course.Allows(hand))) return GooseResult.Rejected;
             Attempts++;
             Stores++;
             return Board.Store(id);
@@ -87,7 +92,7 @@ namespace GooseCove.Sorting
                           bool confirmed, bool insideTray)
         {
             if (!IsCarry || !NewAction(epoch, ticket, id) || hand < 0 || hand > 1 ||
-                !tracked || !confirmed || insideTray || !Finite(time) || time < 0) return false;
+                (Course != null && !Course.Allows(hand)) || !tracked || !confirmed || insideTray || !Finite(time) || time < 0) return false;
             Attempts++;
             Held = id;
             Hand = hand;
@@ -162,11 +167,13 @@ namespace GooseCove.Sorting
         }
 
         // All objects are simultaneously accessible, with three of each kind.
-        public static int[] Layout(int seed)
+        public static int[] Layout(int seed, int count = GooseRound.Size)
         {
+            if (count < 1 || count > GooseRound.Size) throw new ArgumentOutOfRangeException(nameof(count));
             var rng = new Random(seed);
             var ids = new int[GooseRound.Size];
-            for (int i = 0; i < ids.Length; i++)
+            for (int i = count; i < ids.Length; i++) ids[i] = i;
+            for (int i = 0; i < count; i++)
             {
                 int slot = rng.Next(i + 1);
                 ids[i] = ids[slot];

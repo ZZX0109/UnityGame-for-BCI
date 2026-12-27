@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace GooseCove.Sorting
 {
-    public enum GoosePlace { Table, Tray, Cleared }
+    public enum GoosePlace { Table, Tray, Cleared, Hidden }
     public enum GooseResult { Rejected, Stored, Matched, Won, Undone, Reset }
 
     // Stable object IDs: type * 3 + copy. Each ID can move from the table only once
@@ -14,7 +14,8 @@ namespace GooseCove.Sorting
         readonly List<int> slots = new List<int>(Capacity);
         public int SlotCount => slots.Count;
         public int Groups { get; private set; }
-        public bool Won => Groups == TypeCount;
+        public int Goal { get; private set; } = TypeCount;
+        public bool Won => Groups == Goal;
         public bool Full => SlotCount == Capacity;
         public static bool Valid(int id) => id >= 0 && id < Size;
         public static int TypeOf(int id) => Valid(id) ? id / Copies : -1;
@@ -51,9 +52,12 @@ namespace GooseCove.Sorting
             return id;
         }
 
-        public void Reset()
+        public void Reset(int goal = TypeCount)
         {
+            if (goal < 1 || goal > TypeCount) throw new System.ArgumentOutOfRangeException(nameof(goal));
+            Goal = goal;
             System.Array.Clear(places, 0, Size);
+            for (int i = Goal * Copies; i < Size; i++) places[i] = GoosePlace.Hidden;
             slots.Clear();
             Groups = 0;
         }

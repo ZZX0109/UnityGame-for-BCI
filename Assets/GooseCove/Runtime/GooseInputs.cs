@@ -40,7 +40,7 @@ namespace GooseCove.Sorting
 
         internal void Poll()
         {
-            if (Input.GetKeyDown(KeyCode.R)) game.StartRound(game.Mode);
+            if (Input.GetKeyDown(KeyCode.R)) game.NewRound();
             if (Input.GetKeyDown(KeyCode.U)) game.Click(GooseView.Undo, GooseInput.Mouse);
             if (Input.GetKeyDown(KeyCode.H)) game.Click(GooseView.Hint, GooseInput.Mouse);
             if (Input.GetKeyDown(KeyCode.M)) game.Click(GooseView.Mode, GooseInput.Mouse);
@@ -106,7 +106,7 @@ namespace GooseCove.Sorting
                 game.View.Point(hand, true, at - ray.direction * .003f);
             bool select = triggerReady[hand] && down;
             triggerReady[hand] = !down;
-            if (select) game.Click(target, GooseInput.ControllerRay);
+            if (select) game.Click(target, GooseInput.ControllerRay, hand);
         }
 
         void ReadHands(XRHandSubsystem source, XRHandSubsystem.UpdateSuccessFlags flags,

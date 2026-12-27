@@ -826,6 +826,13 @@ namespace Neuralife.VirtualHand.TrackedTasks
             else UnityEngine.Object.DestroyImmediate(o);
         }
         public void Dispose(){ Clear(); if(label) Remove(label.gameObject); }
+        // Geometry-only host for a standalone sphere. No task suite, UI, scoring or input ownership.
+        internal TrackedDesk(BoxCollider table)
+        {
+            desk=table;
+            log=TextWriter.Null;
+        }
+
         // Keep status above the work area and level even when the jug tilts.
         Text Caption(int side)
         {

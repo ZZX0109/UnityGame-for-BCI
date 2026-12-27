@@ -14,9 +14,12 @@ namespace GooseCove.Sorting
         internal readonly BoxCollider Tray;
         internal float BodyRadius => scale * .302f;
         readonly Renderer[] circles = new Renderer[BodyCount];
+        readonly Renderer[] stands = new Renderer[BodyCount];
+        internal readonly BoxCollider Surface;
+        readonly Renderer landing;
         readonly Collider[] targets = new Collider[Recenter + 1];
         readonly TextMesh title, status;
-        readonly Transform[] dots = new Transform[3];
+        readonly Transform[] dots = new Transform[7];
         readonly Renderer rim;
         readonly GooseArt art;
         readonly float scale;
@@ -32,7 +35,8 @@ namespace GooseCove.Sorting
             font = Resources.Load<Font>("Fonts/NotoSansCJK_Subset");
             if (!font) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             float width = spacing * 6 + .09f;
-            Block("Lagoon", Vector3.down * .023f, new Vector3(width, .042f, .64f), Sky);
+            Surface = Block("Lagoon", Vector3.down * .023f, new Vector3(width, .042f, .64f), Sky)
+                .GetComponent<BoxCollider>(); // Disabled geometry for W02 TablePush only.
             Block("Plinth", Vector3.down * .06f, new Vector3(width + .012f, .035f, .653f), Deep);
             for (int i = 0; i < 2; i++)
             {
@@ -49,6 +53,7 @@ namespace GooseCove.Sorting
             rim = Block("Tray", new Vector3(0, .004f, trayZ), new Vector3(.602f, .012f, .105f), Gold);
             for (int i = 0; i < GooseRound.Capacity; i++)
                 Block("Slot", Slot(i) - Vector3.up * .006f, new Vector3(.076f, .006f, .088f), 0xcd863c);
+            landing = Disc("Drop here", new Vector3(0, .011f, trayZ), .074f, Lime);
             Tray = Child("Drop volume", Root, new Vector3(0, .092f, trayZ)).gameObject.AddComponent<BoxCollider>();
             Tray.isTrigger = true;
             Tray.size = new Vector3(.60f, .166f, .105f);
@@ -64,6 +69,7 @@ namespace GooseCove.Sorting
                 body.center = new Vector3(0, .32f, .01f);
                 body.radius = .302f;
                 targets[i] = body;
+                stands[i] = Block("Riser", Home[i], new Vector3(size * .9f, .001f, size * .9f), 0x238f8a);
                 circles[i] = Disc("Contact shadow", Home[i] - Vector3.up * .002f, size * .99f, 0x259d99);
             }
             Block("Sign", new Vector3(0, .151f, .245f), new Vector3(.657f, .115f, .017f), Ink);
@@ -80,9 +86,25 @@ namespace GooseCove.Sorting
             for (int i = 0; i < dots.Length; i++)
             {
                 dots[i] = Shape("Pointer " + i, PrimitiveType.Sphere, Vector3.zero, Vector3.one * .012f,
-                                i == 0 ? 0xff8e4b : i == 1 ? 0xc8fb62 : 0xffffff, false).transform;
+                                i == 0 || i == 3 || i == 4 ? 0xff8e4b : i == 2 ? 0xffffff : 0xc8fb62, false).transform;
                 dots[i].gameObject.SetActive(false);
             }
+        }
+
+        internal void Arrange(GooseCourse course)
+        {
+            for (int i = 0; i < course.Count; i++)
+            {
+                Home[i] = new Vector3(course.X(i), course.Y(i), course.Z(i));
+                circles[i].transform.localPosition = Home[i] - Vector3.up * .002f;
+                float h = course.Y(i);
+                stands[i].transform.localPosition = Home[i] - Vector3.up * (.002f + h * .5f);
+                stands[i].transform.localScale = new Vector3(scale * .9f, h, scale * .9f);
+            }
+            landing.transform.localPosition = new Vector3(course.TrayX, .011f, trayZ);
+            landing.gameObject.SetActive(course.Level != 0);
+            Tray.transform.localPosition = new Vector3(course.TrayX, .092f, trayZ);
+            Tray.size = new Vector3(course.Level == 0 ? .60f : .14f, .166f, .105f);
         }
 
         Vector3 Slot(int i) => new Vector3((i - 3) * .084f, .017f, trayZ);
@@ -97,7 +119,8 @@ namespace GooseCove.Sorting
 
         internal void Caption(GooseSession s, string message)
         {
-            title.text = $"GOOSE COVE    /    {s.Input}      {s.Board.Groups} / 6";
+            string name = s.Course == null || s.Course.Level == 0 ? "GOOSE COVE" : $"L{s.Course.Level} {s.Course.Side}";
+            title.text = $"{name}    /    {s.Input}      {s.Board.Groups} / {s.Board.Goal}";
             status.text = message;
         }
 
@@ -109,15 +132,16 @@ namespace GooseCove.Sorting
 
         internal void GuideTray(bool inside) => rim.sharedMaterial = art.Paint(inside ? Lime : Gold);
 
-        internal void Refresh(GooseSession s, int[] cells)
+        internal void Refresh(GooseSession s, int[] cells, bool blocked = false)
         {
             for (int i = 0; i < BodyCount; i++)
             {
                 var bird = Pieces[i];
-                var state = s.Board.Place(i);
-                bird.gameObject.SetActive(state != GoosePlace.Cleared);
+                var state = blocked ? GoosePlace.Hidden : s.Board.Place(i);
+                bird.gameObject.SetActive(state != GoosePlace.Cleared && state != GoosePlace.Hidden);
                 targets[i].enabled = state == GoosePlace.Table;
                 circles[cells[i]].gameObject.SetActive(state == GoosePlace.Table);
+                stands[cells[i]].gameObject.SetActive(state == GoosePlace.Table && Home[cells[i]].y > .003f);
                 if (state == GoosePlace.Table)
                 {
                     bird.localRotation = Quaternion.identity;

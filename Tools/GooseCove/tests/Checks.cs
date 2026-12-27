@@ -52,8 +52,83 @@ class Checks
         return checkedStates;
     }
 
+    static GooseCourse Course(int level, GooseSide side = GooseSide.Either, float limit = .34f)
+        => new GooseCourse(GoosePolicy.Adaptive, side, level, .46f, .101f, .025f, limit, .17f, .65f, .17f);
+
+    static int VerifyCourses()
+    {
+        int trials = 0;
+        var s = new GooseSession();
+        for (int level = 1; level <= 3; level++)
+        foreach (GooseSide side in Enum.GetValues(typeof(GooseSide)))
+        {
+            var course = Course(level, side);
+            Require(course.Fits(.084f), "reachable course");
+            Require(!Course(level, side, .05f).Fits(.084f), "reject narrow reach");
+            Require(!course.Inside(0, -.01f, 0) && !course.Inside(float.NaN, 0, 0) &&
+                !course.Inside(.1f, .25f, 0) && !course.Inside(.1f, .04f, -.42f), "guard extents");
+            for (int i = 0; i < course.Count; i++)
+            {
+                Require(course.Inside(course.X(i), course.Y(i) + .1f, course.Z(i)), "target");
+                if (level > 1 && i >= course.Columns)
+                    Require(course.Y(i) > course.Y(i - course.Columns), "riser");
+            }
+            int hand = side == GooseSide.Right ? 1 : 0;
+            for (int seed = 0; seed < 128; seed++)
+            {
+                var cells = GooseSession.Layout(seed, course.Count);
+                Require(cells.Distinct().Count() == 18 && cells.Take(course.Count).All(c => c < course.Count),
+                    "hidden toys cannot displace visible cells");
+                s.Reset(GooseInput.ControllerRay, course.Lift, course);
+                if (course.Count < 18) Require(!s.Board.CanTake(course.Count), "hidden");
+                if (side != GooseSide.Either)
+                    Require(s.Tap(s.Epoch, 1, 0, 1-hand) == GooseResult.Rejected, "wrong ray");
+                long next = 2;
+                foreach (int id in cells.Take(course.Count).OrderBy(i => i))
+                    Require(s.Tap(s.Epoch, next++, id, hand) != GooseResult.Rejected, "course store");
+                Require(s.Board.Won && s.Board.Groups == 2 * level, "goal");
+                Require(course.Next(s, false) == Math.Min(3, level + 1), "progress");
+                Require(course.Next(s, true) == level, "sensor break must not raise level");
+                trials++;
+            }
+            s.Reset(GooseInput.PinchPractice, course.Lift, course);
+            if (side != GooseSide.Either)
+                Require(!s.Begin(s.Epoch, 1, 0, 1-hand, 0, true, true, false), "wrong side hold");
+            for (int i = 0; i < 3; i++)
+            {
+                Require(s.Begin(s.Epoch, i + 2, 0, hand, i, true, true, false), "retry");
+                s.Cancel();
+            }
+            Require(course.Next(s, false) == Math.Max(1, level - 1), "reduce");
+            Require(course.Next(s, true) == level, "tracking failures must not lower level");
+        }
+        var narrow = Course(2, GooseSide.Either, .18f);
+        Require(narrow.Fits(.084f) && !Course(3, narrow.Side, narrow.LimitX).Fits(.084f), "bounded upgrade");
+        return trials;
+    }
+
+    static void VerifyClock()
+    {
+        var c = new GooseFrameClock();
+        c.Reset(5, 10);
+        Require(c.Accept(5, 10, .01, .02) == GooseSample.Lost, "stale on reset");
+        Require(c.Accept(5, 11, .02, .03) == GooseSample.Fresh, "new");
+        Require(c.Accept(5, 11, .02, .04) == GooseSample.Reused, "no scoring on reuse");
+        Require(c.Accept(5, 11, .02, .07) == GooseSample.Lost, "expiry");
+        Require(c.Accept(5, 12, .10, .09) == GooseSample.Lost, "future");
+        Require(c.Accept(5, 13, .11, .12) == GooseSample.Fresh, "resumed");
+        Require(c.Accept(5, 14, .08, .12) == GooseSample.Lost, "clock reversal");
+        Require(c.Accept(6, 15, .13, .14) == GooseSample.Lost, "epoch");
+        Require(c.Accept(6, 16, .15, .15) == GooseSample.Fresh, "new epoch");
+        Require(c.Accept(6, 17, .23, .24) == GooseSample.Lost, "stall");
+        Require(c.Accept(6, 18, double.NaN, .25) == GooseSample.Lost, "NaN");
+        Require(c.Accept(6, 17, .25, .25) == GooseSample.Lost, "reordered");
+    }
+
     static void Main(string[] args)
     {
+        VerifyClock();
+        Console.WriteLine(VerifyCourses() + " course trials and W02 clock checks passed");
         var board = new GooseRound();
         int steps = 0;
         foreach (string line in File.ReadLines(args[0]).Skip(1))

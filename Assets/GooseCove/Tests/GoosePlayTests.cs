@@ -18,6 +18,59 @@ namespace GooseCove.Sorting.Tests
         }
 
         [UnityTest]
+        public IEnumerator CourseRespectsSideBoundsAndNextRound()
+        {
+            root = new GameObject("Course play test");
+            var game = root.AddComponent<GooseTable>();
+            game.policy = GoosePolicy.Adaptive;
+            game.side = GooseSide.Right;
+            game.initialInput = GooseInput.ExternalHold;
+            var entries = new List<GooseTable.Entry>();
+            game.Recorded += entries.Add;
+            yield return null;
+            Assert.IsFalse(game.Blocked);
+            Assert.AreEqual(2, game.Goal);
+            Assert.AreEqual(GoosePlace.Hidden, game.Place(6));
+            Assert.IsFalse(game.BeginHold(game.Epoch, 1, 0, 0, true, true));
+            Assert.IsTrue(game.BeginHold(game.Epoch, 2, 0, 1, true, true));
+            Assert.IsFalse(game.Observe(game.Epoch, 2, 0, 1, game.Anchor(0) + Vector3.up, true, true));
+            Assert.IsTrue(entries.Exists(e => e.action == "outside_limits"));
+            game.StartRound(GooseInput.ExternalHold);
+            Vector3 tray = root.transform.Find("Goose Cove/Drop volume").position;
+            for (int i = 0; i < 6; i++)
+            {
+                Assert.IsTrue(game.BeginHold(game.Epoch, i+1, i, 1, true, true));
+                Assert.IsTrue(game.Observe(game.Epoch, i+1, i, 1, game.Anchor(i) + Vector3.up * .05f, true, true));
+                Assert.IsTrue(game.Observe(game.Epoch, i+1, i, 1, tray, true, true));
+                Assert.AreNotEqual(GooseResult.Rejected, game.Release(game.Epoch, i+1, i, 1, tray, true, true));
+            }
+            Assert.IsTrue(entries.Exists(e => e.action == "Won" && e.level == 1 && e.side == "Right"));
+            game.NewRound();
+            Assert.AreEqual(2, game.Level);
+            Assert.AreEqual(4, game.Goal);
+            game.lateralLimit = .05f;
+            game.StartRound(GooseInput.ExternalHold);
+            Assert.IsTrue(game.Blocked);
+            Assert.IsFalse(game.BeginHold(game.Epoch, 1, 0, 1, true, true));
+        }
+
+        [UnityTest]
+        public IEnumerator W02DisablesTheSecondWriter()
+        {
+            root = new GameObject("W02 play test");
+            var game = root.AddComponent<GooseTable>();
+            game.useW02 = true;
+            game.initialInput = GooseInput.ExternalHold;
+            var entries = new List<GooseTable.Entry>();
+            game.Recorded += entries.Add;
+            yield return null;
+            Assert.IsTrue(entries.Exists(e => e.action == "start" && e.source == "W02"));
+            Assert.IsFalse(game.BeginHold(game.Epoch, 1, 0, 0, true, true));
+            Assert.AreEqual(-1, game.Held);
+            Assert.AreEqual(0, game.Groups);
+        }
+
+        [UnityTest]
         public IEnumerator DropRequiresPriorLiftAndConfirmation()
         {
             root = new GameObject("Goose play test");
