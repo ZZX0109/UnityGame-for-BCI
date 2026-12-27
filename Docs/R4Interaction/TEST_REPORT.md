@@ -1,6 +1,6 @@
 # NL-OTH 验证记录
 
-北京时间 2026-12-27。复测对应代码 `5789aae9e5d28ea5458ab9fac4729598cb791442`。基线 `6ffc1f05d26bfdbc266b8cc251ba869b9bc15cf5`。下表区分规则验证和 Unity 实测。
+北京时间 2026-12-27。复测对应代码 `d71ec7a99ed00c208fd66d005d404bb9fb4d85ec`。基线 `6ffc1f05d26bfdbc266b8cc251ba869b9bc15cf5`。下表区分规则验证和 Unity 实测。
 
 ## 已执行
 
@@ -8,14 +8,27 @@
 | --- | --- | --- |
 | 单命令自检 | `python Tools/R4Interaction/check.py` | 退出 0。以下结构、C#、事件和切片比较均由此调用 |
 | 宿主与资产 | `python Tools/R4Interaction/baseline.py` | 6 项通过。检查单步顺序、物权与约束、场景引用、模块隔离、meta 和基线文件 |
-| 纯 C# 规则 | `check.py` 调用 `dotnet run --project Tools/R4Interaction/Check.csproj`，传入临时目录和 HEAD | 18271 个断言通过，含 80 组中断恢复、16 组接近对照、8 组双向争抢、 240 组方形物体搬运、28 组夹头接触与反馈、36 组密集选择。直接编译运行时的 *Rules.cs 与原 FeedbackCommand.cs |
-| 事件审计 | 合成试次与损坏流 | 4 组条件前后对照、4 组交接、16 组徒手释放与失效、76 组夹具异常、24 组夹具过渡、32 组双目标装盘、20 组连续释放与落稳、11 种试次结束原因、24 组静默边界对照、72 组反馈联合对照、21 组反馈停止、292 份快照配对及反馈策略检查通过。保留 1 个预期失败变体，拒绝 2308 个损坏或错配变体。未将文档示例计为试次 |
+| 纯 C# 规则 | `check.py` 调用 `dotnet run --project Tools/R4Interaction/Check.csproj`，传入临时目录和 HEAD | 18439 个断言通过，含 80 组中断恢复、16 组接近对照、8 组双向争抢、 240 组方形物体搬运、28 组夹头接触与反馈、36 组密集选择。直接编译运行时的 *Rules.cs 与原 FeedbackCommand.cs |
+| 事件审计 | 合成试次与损坏流 | 4 组条件前后对照、4 组交接、16 组徒手释放与失效、76 组夹具异常、24 组夹具过渡、32 组双目标装盘、20 组连续释放与落稳、11 种试次结束原因、24 组静默边界对照、72 组反馈联合对照、21 组反馈停止、292 份快照配对及反馈策略检查通过。保留 1 个预期失败变体，拒绝 2968 个损坏或错配变体。未将文档示例计为试次 |
 | 原切片条件 | `python Tools/R4Interaction/kitchen.py` | 4 组标量输入下，新旧版本均符合预期 |
-| 仓库 Python | `python -m pytest -q` | 退出 0。282 项通过，0 失败，0 跳过。181 个子测试另列。一次 anyio 插件的 pytest 弃用警告。复跑耗时 23.47 秒 |
+| 仓库 Python | `python -m pytest -q` | 退出 0。282 项通过，0 失败，0 跳过。181 个子测试另列。一次 anyio 插件的 pytest 弃用警告。复跑耗时 25.60 秒 |
 | 此前临时兼容编译 | `dotnet build /workspace/scratch/r4only/R4.csproj --no-restore --no-incremental` | 退出 0，0 错误。宿主保留 3 个既有警告，涉及 GraspLabGeometry、HandInputRouter、HandTrackingFrameContract |
 | 变更检查 | `git diff --check` | 通过。原场景和 GUID、BilateralTaskSuite、KitchenCut、SkinVolumeGuard、AssessmentTransfer、ManualGraspDesk 与基线一致 |
 
 环境为 Linux，Python 3.12、.NET SDK 8.0.428，C# 9。首次规则编译遇到 CS0188，已更正只读结构体初始化顺序。临时兼容编译使用 UnityEngine 2021.3.33 参考 DLL、NUnit，与宿主分程序集编译，跳过无关依赖。缺少的 UnityEditor、TestTools、部分输入、眼动、UI、TransformPoints 及 simulationMode 等由工程外的临时替身或宿主临时副本适配。没有将替身提交到项目。此检查只提供语法与部分接口证据，不能验证 Unity 2022 包解析、序列化、程序集导入、执行顺序或物理效果。
+
+## 13:03 离线复查
+
+从 `bf30c50` 恢复。合成两手各持一杯，单侧漏 1 或 3 步。修复前在 84 组中有 8 份完整档案和 24 份快照因旧等待未清除而被拒，另有 24 轮缺步记录进入练习历史。修复后检查如下。
+
+| 范围 | 离线结果 |
+| --- | --- |
+| 终局与快照 | 两种手侧、两种缺口、三种轨迹条件和七种后续动作。84 份终局和 84 份配对快照通过，均未进入练习与耗时趋势。关闭轨迹、恢复点无坐标、恢复即停止时仍可核对持有与等待 |
+| 撤销与异常终止 | 重新松手按恢复步计时，下一步正常释放延迟 20 ms。恢复后新请求可主动撤销。恢复后意外脱落与恢复当步已失去持有分别记录，后者为 sample_gap。缺步不计主动撤销 |
+| 证据 | 新增 660 个反例，合计 2308 + 660 = 2968。复读改动前的 50 份正常旧档案，新增持有缺步数均为空 |
+| 回归 | `check.py`、仓库 pytest 和 `--stress 1301 50000` 通过，压力共 640 万步。四套离线 HTML 在 1440 及 390 像素无头 Chromium 中检查，恢复事件指向第 8 步，未产生外部请求 |
+
+仅离线规则、文件审计与浏览器页面内容。未运行 Unity，未做物理或设备测试，未验证浏览器双击文件的权限设置。GitHub 未返回代码提交的工作流记录。
 
 ## 12:23 离线复查
 
