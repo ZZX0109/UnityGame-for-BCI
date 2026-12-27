@@ -62,3 +62,7 @@ python -m pytest -q Tools/BCIMotorLab 通过 43 项，检查改标签不改预�
 
 北京时间 12:06:18 核对基线与 HEAD，起点 5b84784 与远端一致。12:11 复现截短并改名的评价流能用于校准 126 个决策，且无法标出目标有效期结束。5 项新增测试先失败。现在连续 20 次带变化分数的决策与评价集完全相同即拒绝校准，标签表可明确结束有效期，目标、校准与眼动 CSV 逐行核对可选会话号。回归新增 CLI 交叉会话拒绝且不产生输出文件。
 pytest 专项 49 项通过。regression.py --urdf /workspace/scratch/right.urdf 共 217 项通过、1 项 Windows 锁跳过，20 个子测试另列。run_csharp.py 34 项通过。未改变原解码或控制，合成演示除两个新增覆盖字段外与上次逐项相同。未运行 Unity，真机用户暂缓。恢复先复跑离线示例与专项测试，再核查文档和文件范围。
+
+## 2026-12-27 12:14:49 北京时间 · document annotation intervals, replay checks and session evidence · 检查点 c27f536
+
+更新会话列格式、空标签结束行示例和复测边界。git diff --check 通过。恢复按 LOCAL_VALIDATION 的离线阈值和融合预览操作，下一轮补查心跳与异常终止。Unity 未执行，真机暂缓。

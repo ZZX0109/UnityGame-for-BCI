@@ -75,10 +75,21 @@ python -m Tools.BCIMotorLab.evaluate --demo --out evaluation.json
 python -m Tools.BCIMotorLab.evaluate --input BCILocal/demo.motor.jsonl --out coverage.json
 ```
 
-第二条使用原始信号经过本项目解码后生成的 synthetic 或 recorded JSONL。没有标签时仍输出独立决策、接受、拒判和覆盖率，正确率和校准误差保留 null。若有与该会话匹配的独立目标表，追加 `--targets 文件 --label-source synthetic`。人工标注和任务计划分别使用 annotation、plan。合成流不能用 annotation。表格无表头，列为毫秒、OPEN / CLOSE / REST，严格递增。第一条之前不作对错判定。标签由评估器在预测结束后读取，不传给解码器。
+第二条使用原始信号经过本项目解码后生成的 synthetic 或 recorded JSONL。没有标签时仍输出独立决策、接受、拒判和覆盖率，正确率和校准误差保留 null。若有与该会话匹配的独立目标表，追加 `--targets 文件 --label-source synthetic`。人工标注和任务计划分别使用 annotation、plan。合成流可用 synthetic，历史信号可用 annotation，任务计划在两种输入中均可用 plan。表格无表头，列为毫秒、OPEN / CLOSE / REST，时间严格递增。第一条之前不作对错判定。标签由评估器在预测结束后读取，不传给解码器。
+
+目标、眼动和校准参考文件都支持在原有两列前加会话号。三列模式逐行精确匹配对应 JSONL 的 session，一个文件内不能混用两种格式。报告中的 `reference_binding` 按输入表注明 `session` 或 `time_only`，不会导出会话号。两列模式仅能核对时间，仍需确认表与试次的对应关系。
+
+以下示例中，session 为 demo-a。第 1000 和 1200 毫秒的决策可评为 OPEN，第 1400 至 2000 毫秒之间没有可用标签，第 2000 毫秒起评为 REST，第 2200 毫秒起无标签。第二列为时间，最后一列留空会终止当前标签。未提供结束行时保持原行为，最后一个标签持续到 STOP。校准参考表遵守同一规则。
+
+```csv
+demo-a,1000,OPEN
+demo-a,1400,
+demo-a,2000,REST
+demo-a,2200,
+```
 
 - 可选 `--gaze gaze.csv` 使用同一时钟的两列无表头文件，分别为毫秒和正整数目标编号。第二列为空代表丢失。相邻有效观察间隔最长 200 ms，连续驻留至少 800 ms，且连续两次独立 CLOSE 决策达到 0.60，才记录单次预览。目标变更、过期或拒判会撤销对应确认。不会修改任何指令。
-- 可选 `--calibration 另一会话.motor.jsonl 另一会话.targets.csv` 只对最高分类分数进行等序回归。必须属于相同输入域和模型，使用独立会话且目标文件分开。工具能拒绝同一会话和完全重复的决策流，无法证明来源、受试者或原始窗口独立。请使用预先分离的训练、校准和测试集。原阈值不会自动调整。
+- 可选 `--calibration 另一会话.motor.jsonl 另一会话.targets.csv` 只对最高分类分数进行等序回归。必须属于相同输入域和模型，使用独立会话且目标文件分开。工具拒绝同一会话、完全重复的决策流，以及两组数据中连续至少 20 次类别和分数均逐项相同且分数有变化的片段。该检查不能证明来源、受试者或原始窗口独立，较短重复、恒分数段或有舍入差异的片段可能无法检出。请使用预先分离的训练、校准和测试集。原阈值不会自动调整。
 - 评价 JSON 不含原始波形或完整参考表。眼动事件含目标编号和相对时间，按研究资料本地保管。
 
 ## 二、执行测试
