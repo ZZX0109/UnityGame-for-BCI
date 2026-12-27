@@ -296,3 +296,9 @@ python Tools/R4Interaction/check.py 退出 0，15069 条独立断言。新增 76
 
 O/T 反向复现 old hand press stole released fruit。徒手对已夹住物体提供有效支撑时，仅该手针对该物体的旧请求失效。重复物理步不解锁，手动撤销或松手后重新累计三步。另一件可正常抓取。界面和 O.rejected 增加 retry_grip。持续争抢在餐夹连续装盘样例中仅记一次，第二件先于第一件放稳，两件各计一次。
 python Tools/R4Interaction/check.py 退出 0，15197 条独立断言，含双侧、双目标、两种枚举次序及 H 模拟反馈回归。新增两个 EditMode 源码用例，临时兼容编译无错误。Unity 未执行，真机继续暂缓。恢复从本提交复跑独立测试、仓库 pytest、非增量编译和旧协议检查。
+
+## 2026-12-27 11:11:42 · record recovery, two-way contention and departure validation evidence · 检查点 781888d
+
+北京时间 10:57:45 恢复，连续约 14 分钟。已核对原每小时任务仍启用并更新复查重点，未创建重复任务。起点和推送前远端 96233fe，最后代码提交 781888d87092ba0fd2db16ed80e3e6e033a26e51。O/T 双向争抢、中断后的重新确认和释放证据已修复。H 模拟回归及归档检查见 TEST_REPORT.md。
+python Tools/R4Interaction/check.py、python Tools/R4Interaction/baseline.py 退出 0。6 项结构检查、15197 条独立断言、2009 个异常变体、292 份快照核对、4 个 KitchenCut 标量对照符合预期。另复读 100 份旧合成记录及 8 个反例。python -m pytest -q 退出 0，275 项通过，另有 181 个子测试通过，1 条 anyio 弃用警告。临时 dotnet build /workspace/scratch/r4only/R4.csproj --no-restore --no-incremental 退出 0，3 条宿主既有警告，0 错误。
+未找到 Unity Editor。51 个 EditMode、9 个 PlayMode 为源码计数，未实测。真机由用户暂缓，不作阻塞。恢复按 HANDOFF.md 核对进度间隔、远端和工作树后复跑自检。下一轮关注执行器记录滚动与重开试次、松手和约束解除跨步、夹持接触抖动以及切手时旧输入是否跨物体重用。
