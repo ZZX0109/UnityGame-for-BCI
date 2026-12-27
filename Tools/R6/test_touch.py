@@ -1,6 +1,6 @@
 import unittest
 import numpy as np
-from pages import sweep_hit
+from pages import sweep_hit, turn
 from cloth_hole import pass_button
 
 
@@ -13,6 +13,22 @@ class TouchTests(unittest.TestCase):
             self.assertIs(corners[i], top)
             self.assertLessEqual(np.linalg.norm(top - hit), 0.012)
         self.assertIsNone(sweep_hit([top + 0.1], bottom)[0])
+
+    def test_retry_and_loss(self):
+        opts = dict(material_contact=True, sweep=True)
+        self.assertTrue(turn(105005 + 203, **opts)["double"])
+        r = turn(105005 + 203, **opts, retry=True)
+        self.assertTrue(r["ok"] and not r["double"])
+        self.assertLessEqual(r["retries"], 2)
+        self.assertTrue(turn(105005 + 203, **opts, retry=True, loss=84)["stop"])
+
+    def test_coast(self):
+        for d in (0.009, -0.009):
+            v = pass_button(d, responsive=True, coast=True)
+            self.assertLessEqual(v["aid"], 0.006001)
+            self.assertFalse(
+                pass_button(d, "late_loss", responsive=True, coast=True)["ok"]
+            )
 
     def test_button(self):
         self.assertFalse(pass_button(0.006)["ok"])

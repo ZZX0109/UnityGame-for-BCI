@@ -48,7 +48,8 @@ def turn(
     material_contact=False,
     *,
     approach=False,
-    sweep=False
+    sweep=False,
+    retry=False
 ):
     rng = random.Random(seed)
     dx, dy, spacing = (
@@ -60,12 +61,20 @@ def turn(
     top.x[:, 1] += 0.004
     bottom.x[:, 0] -= spacing
     tips = {}
+    retries = 0
     for hand, idx in (("L", 0), ("R", -1)):
         j = int(top.grid[-1, 0, idx])
         probe = top.x[j] + [dx, dy, 0.0]
         order = sorted((top, bottom), key=lambda p: norm(p.x[j] - probe))
         if sweep:
-            hit, probe = sweep_hit([s.x[j] for s in order], probe)
+            corners = [s.x[j] for s in order]
+            hit, contact = sweep_hit(corners, probe)
+            # If contact occurs near or ahead of the apex, try one outward re-approach.
+            # Use the first contact's horizontal normal, never the sheet identity.
+            if retry and hit is not None and corners[hit][0] - contact[0] >= -0.004:
+                hit, contact = sweep_hit(corners, probe + [0.005, 0, 0])
+                retries += 1
+            probe = contact
             order = [] if hit is None else [order[hit]]
         elif approach:
             idx = first_contact([s.x[j] for s in order], probe)
@@ -123,6 +132,7 @@ def turn(
         double |= bool(np.min(bottom.x[bottom.grid[-1, 0, :], 0]) < -0.06)
     return dict(
         caught=caught,
+        **({"retries": retries} if retry else {}),
         ok=top.state()["turned"] and not double,
         double=double,
         stop=False,

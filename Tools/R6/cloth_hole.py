@@ -74,9 +74,10 @@ class Annulus:
         return penetration, strain
 
 
-def pass_button(offset, fault="", trace=None, *, responsive=False):
+def pass_button(offset, fault="", trace=None, *, responsive=False, coast=False):
     patch = Annulus()
     peak = stretch = 0.0
+    last_inc = 0.0
     shift = 0.0
     travel = 0.0
     direction = 0
@@ -101,9 +102,14 @@ def pass_button(offset, fault="", trace=None, *, responsive=False):
             if touch.any():
                 signal = np.mean((center[0] - lip[touch, 0]) / 0.01)
                 inc = np.clip(signal * 0.0016, -0.001, 0.001)
-                new = float(np.clip(shift + inc, -0.006, 0.006))
-                travel += abs(new - shift)
-                shift = new
+                last_inc = inc
+            else:
+                # A 5 ms half-speed decay bridges a single substep without rim contact.
+                inc = 0.5 * last_inc if coast else 0.0
+                last_inc = 0.0
+            new = float(np.clip(shift + inc, -0.006, 0.006))
+            travel += abs(new - shift)
+            shift = new
         center = np.array([offset + shift, 0, z])
         pressure, strain = patch.advance(center)
         peak = max(pressure, peak)

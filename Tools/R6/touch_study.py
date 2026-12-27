@@ -14,8 +14,16 @@ def run(dest, split, task):
         raise ValueError("outside repo")
     folder.mkdir(exist_ok=False)
     page = task == "page"
-    seeds = {"dev": range(100000, 100020), "confirm": range(101000, 101100)}[split]
+    second = split.startswith("follow")
+    seeds = {
+        "dev": range(100000, 100020),
+        "confirm": range(101000, 101100),
+        "follow-dev": range(105000, 105020),
+        "follow": range(106000, 106100),
+    }[split]
     arms = ["approach", "sweep"] if page else ["passive", "responsive"]
+    if second:
+        arms = ["sweep", "retry"] if page else ["responsive", "coast"]
     seen = set()
     rows = []
     first = set()
@@ -46,7 +54,13 @@ def run(dest, split, task):
             start = time.process_time()
             trace = []
             if page:
-                v = turn(key, material_contact=True, approach=True, sweep=bool(idx))
+                v = turn(
+                    key,
+                    material_contact=True,
+                    approach=True,
+                    sweep=second or bool(idx),
+                    retry=second and bool(idx),
+                )
                 v["reason"] = (
                     ""
                     if v["ok"]
@@ -57,7 +71,12 @@ def run(dest, split, task):
                     )
                 )
             else:
-                v = pass_button(args[0], trace=trace, responsive=bool(idx))
+                v = pass_button(
+                    args[0],
+                    trace=trace,
+                    responsive=second or bool(idx),
+                    coast=second and bool(idx),
+                )
             v.update(arm=arm, cpu_ms=(time.process_time() - start) * 1000)
             row.append(v)
             traces.append(trace)
@@ -81,16 +100,18 @@ def run(dest, split, task):
     if page:
         q["double"] = [sum(r[i]["double"] for r in rows) for i in (0, 1)]
         q["loss"] = [
-            turn(seeds[0] + 203, material_contact=True, loss=k, sweep=True)
+            turn(
+                seeds[0] + 203, material_contact=True, loss=k, sweep=True, retry=second
+            )
             for k in [0, 46, 84]
         ]
     else:
         q["peak_strain"] = [max(r[i]["max_strain"] for r in rows) for i in (0, 1)]
         q["mean_travel_mm"] = sum(r[1]["aid"] * 1000 for r in rows) / len(rows)
         q["negative"] = [
-            pass_button(0.004, fault=f, responsive=True)
+            pass_button(0.004, fault=f, responsive=True, coast=second)
             for f in ["support", "late_loss", "reverse", "partial"]
-        ] + [pass_button(d, responsive=True) for d in [0.021, 0.03, 0.05]]
+        ] + [pass_button(d, responsive=True, coast=second) for d in [0.021, 0.03, 0.05]]
         if any(v["ok"] for v in q["negative"]):
             raise ValueError("false pass")
     dump(folder / "summary.json", dict(q, sha=revision(), cmd=sys.argv))
