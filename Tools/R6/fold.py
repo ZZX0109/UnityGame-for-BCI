@@ -47,9 +47,11 @@ class Cloth(Net):
         )
 
 
-def fold_step(net, i, duration=90, offset=0.0, valid=True):
+def fold_step(net, i, duration=90, offset=0.0, valid=True, single=False, asym=0.0):
     if i == 0:
         for s, j in [("L", 0), ("R", -1)]:
+            if single and s == "L":
+                continue
             k = net.grid[-1, 0, j]
             net.grip(s, int(k), net.x[k])
     if i >= duration + 10:
@@ -59,7 +61,9 @@ def fold_step(net, i, duration=90, offset=0.0, valid=True):
         s: np.array(
             [
                 0.1 + 0.1 * np.cos(t * np.pi) + offset * t,
-                0.003 + 0.1 * np.sin(t * np.pi) + 0.006 * t,
+                0.003
+                + (0.1 + (asym if s == "R" else 0)) * np.sin(t * np.pi)
+                + 0.006 * t,
                 net.base[j, 2],
             ]
         )

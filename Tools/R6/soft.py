@@ -21,7 +21,7 @@ class Net:
         if (
             n < 3
             or n > 12
-            or sub not in (1, 2, 4)
+            or sub not in (1, 2, 4, 8)
             or kind not in ["sponge", "towel", "page", "rope"]
         ):
             raise ValueError("mesh")
@@ -228,6 +228,9 @@ class Net:
                 if self.kind == "towel" and hasattr(self, "separate"):
                     self.separate(w)
                 self.x[free, 1] = np.maximum(self.thick, self.x[free, 1])
+            if hasattr(self, "swept"):
+                self.swept(prev, w, h)
+                self.x[free, 1] = np.maximum(self.thick, self.x[free, 1])
             if (
                 not np.isfinite(self.x).all()
                 or np.any(self.volume() <= 0)
@@ -324,8 +327,9 @@ def simulate(
     depth=0.015,
     fold=False,
     record=True,
+    iterations=6,
 ):
-    net = Net(kind, n, material, 1 if baseline else sub)
+    net = Net(kind, n, material, 1 if baseline else sub, iterations)
     tr = Trial("C", kind, condition="loss" if fault else "normal")
     series = []
     cost = []

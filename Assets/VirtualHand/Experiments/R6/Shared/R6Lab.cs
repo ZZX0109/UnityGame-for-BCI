@@ -95,6 +95,7 @@ namespace Neuralife.R6
             Page=Mathf.Clamp(page,0,5);
             fixture=new Fixture((Fixture.Tool)tool,.018);signal=new EmgWindow();door=new Hinge();foam=new Compression();
             cloth=softTask==0?null:new Sheet((Sheet.Kind)(softTask-1));
+            if(cloth!=null)cloth.Substeps=2<<quality;
             softRemainder=0;path=0;
             padY=0;sequence=new KeySequence();pair=chain>0?sequence.Body:new Pinch3(cup);roll=new Roll(-60);exo=new VirtualElbow();
             Stopped=pause=grip=turn=move=false;thumb=contact=true;
@@ -213,7 +214,7 @@ namespace Neuralife.R6
             status="Synthetic 8ch RMS  |  closure "+curl.ToString("F2");
         }
         Fixture fixture;
-        int tool;
+        int tool, quality;
         bool center,correctProfile=true;
         void Door()
         {
@@ -409,6 +410,8 @@ namespace Neuralife.R6
                 int next=GUILayout.Toolbar(softTask,new[]{"Sponge","Towel","Page","Rope"});
                 if(next!=softTask){softTask=next;ResetLab(Page);}
                 if(softTask!=0)grip=GUILayout.Toggle(grip,"Pinch both ends at start / release");
+                int q=GUILayout.Toolbar(quality,new[]{"2 steps","4 steps","8 steps"});
+                if(q!=quality){quality=q;ResetLab(Page);}
                 material=GUILayout.Toolbar(material,new[]{"Firm","Medium","Soft"});
             }
             if(Page==3)

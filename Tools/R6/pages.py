@@ -9,7 +9,7 @@ from soft import Net, norm, np
 from trial import dump, revision
 
 
-def turn(seed, nearest=True, loss=None):
+def turn(seed, nearest=True, loss=None, material_contact=False):
     rng = random.Random(seed)
     dx, dy, spacing = (
         rng.uniform(-0.012, 0.012),
@@ -29,6 +29,9 @@ def turn(seed, nearest=True, loss=None):
                 tips[p, hand] = p.x[j].copy()
     caught = [len(p.pins) for p in (top, bottom)]
     double = False
+    thick = rng.uniform(0.001, 0.004)
+    friction = rng.uniform(0.1, 0.55)
+    peak = 0.0
     for i in range(85):
         angle = np.pi * min(1, i / 48)
         for p in (top, bottom):
@@ -48,12 +51,38 @@ def turn(seed, nearest=True, loss=None):
                     stop=True,
                     pins=sum(len(q.pins) for q in (top, bottom)),
                 )
+        if material_contact:
+            # Corresponding particle contacts between independently hinged sheets.
+            diff = top.x - bottom.x
+            dist = norm(diff)
+            for j in np.flatnonzero((dist < thick * 2) & (top.w > 0)):
+                a, b = (
+                    int(j not in [q[0] for q in p.pins.values()]) for p in (top, bottom)
+                )
+                if not a + b:
+                    continue
+                depth = 2 * thick - dist[j]
+                peak = max(peak, depth)
+                normal = diff[j] / dist[j] if dist[j] > 1e-9 else np.array([0, 1.0, 0])
+                v = top.v[j] - bottom.v[j]
+                t = v - normal * (normal @ v)
+                delta = (
+                    normal * depth
+                    - t * min(1 / 60, friction * depth / max(1e-9, norm(t)))
+                ) / (a + b)
+                top.x[j] += a * delta
+                bottom.x[j] -= b * delta
+                top.v[j] += a * delta * 60
+                bottom.v[j] -= b * delta * 60
         double |= bool(np.min(bottom.x[bottom.grid[-1, 0, :], 0]) < -0.06)
     return dict(
         caught=caught,
         ok=top.state()["turned"] and not double,
         double=double,
         stop=False,
+        contact_model=(
+            dict(thickness=thick, mu=friction, peak=peak) if material_contact else None
+        ),
         pins=sum(len(p.pins) for p in (top, bottom)),
     )
 

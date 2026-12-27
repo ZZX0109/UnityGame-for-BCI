@@ -14,7 +14,9 @@ namespace Neuralife.R6
         public bool Stopped { get; private set; }
         public float Penetration { get; private set; }
         public const int N=4;
-        const float H=1f/120f, Radius=.003f;
+        const float Radius=.003f;
+        public int Substeps=2, Iterations=6;
+        float H {get{return 1f/(60*Substeps);}}
         readonly V[] rest, old, velocity, correction;
         readonly float[] weights, lambda;
         readonly int[] degree;
@@ -89,7 +91,7 @@ namespace Neuralife.R6
         public bool Step(float t,bool pinch,int material,bool valid=true)
         {
             if(Stopped)return false;
-            if(!valid || !(t>=0 && t<=1) || material<0 || material>2){Stop();return false;}
+            if((Substeps!=2&&Substeps!=4&&Substeps!=8)||Iterations<1||Iterations>12||!valid || !(t>=0 && t<=1) || material<0 || material>2){Stop();return false;}
             V l=Target(left,t),r=Target(right,t);
             float tolerance=Held?.05f:.012f;
             if(pinch && (V.Distance(l,Points[left])>tolerance || V.Distance(r,Points[right])>tolerance))
@@ -99,7 +101,7 @@ namespace Neuralife.R6
             V startL=Points[left],startR=Points[right];
             for(int i=0;i<Points.Length;i++)
                 weights[i]=((Task==Kind.Page && i<N) || (Held && (i==left || i==right)))?0:Points.Length/.035f;
-            for(int sub=1;sub<=2;sub++)
+            for(int sub=1;sub<=Substeps;sub++)
             {
                 Array.Copy(Points,old,Points.Length);
                 Array.Clear(lambda,0,lambda.Length);
@@ -108,8 +110,8 @@ namespace Neuralife.R6
                     velocity[i].Y-=9.81f*H;
                     Points[i]+=velocity[i]*H;
                 }
-                if(Held){Points[left]=V.Lerp(startL,l,sub*.5f);Points[right]=V.Lerp(startR,r,sub*.5f);}
-                for(int iteration=0;iteration<6;iteration++)
+                if(Held){Points[left]=V.Lerp(startL,l,(float)sub/Substeps);Points[right]=V.Lerp(startR,r,(float)sub/Substeps);}
+                for(int iteration=0;iteration<Iterations;iteration++)
                 {
                     Array.Clear(correction,0,correction.Length);
                     for(int e=0;e<edges.Count;e++)
