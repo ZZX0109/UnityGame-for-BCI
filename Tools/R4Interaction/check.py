@@ -375,6 +375,53 @@ def check_feedback_stops(root):
     print(f"PASS {len(trials)} feedback stops, {len(copies)} snapshots, {rejected} invalid endings rejected")
 
 
+def check_frame_feedback(root):
+    """A simulated stop during lift must not change any subsequent O/T evidence."""
+    def normalized(path):
+        ignore = {"condition", "feedback_stop_v", "feedback_count", "seq", "trial_id"}
+        return [{k:v for k,v in json.loads(line).items() if k not in ignore}
+                for line in path.read_text().splitlines()]
+
+    controls, finals, copies, matrix = {}, {}, set(), set()
+    for path in (root/"frames").rglob("events.jsonl"):
+        report = audit(path.parent)
+        key = report["layout"], report["last_step"], report["status"]
+        data = normalized(path)
+        require(data==controls.setdefault(key,data), "silent copies diverged")
+    branch = root/"frame-feedback"
+    for path in list(branch.glob("*/events.jsonl")) + list(branch.glob("snapshots/*/events.jsonl")):
+        report = audit(path.parent)
+        mode, layout, trial = report["condition"], report["layout"], report["trial_id"]
+        step, status = report["last_step"], report["status"]
+        require(normalized(path)==controls[layout,step,status], "feedback changed O/T evidence")
+        stop = report["feedback_stop"]
+        if status=="snapshot":
+            require((trial,step) not in copies, "duplicated integration snapshot")
+            copies.add((trial,step))
+            end, final_stop = finals[trial]
+            require(stop==(final_stop if step>=5 and end>5 else None), "stale snapshot feedback stop")
+        else:
+            require(trial not in finals, "repeated integration trial")
+            matrix.add((layout,mode,step))
+            finals[trial] = step,stop
+            require(stop and stop["step"]==min(5,step) and stop["reason"]==("User" if step>5 else "TrialEnd"),
+                    "wrong feedback cutoff during transfer")
+        counts = report["events"]
+        require(counts.get("H.observation",0)==(0 if not step else 1 if layout.startswith("boundary-0-") else 2),
+                "unexpected observation after stopping")
+        requests = int(step>0 and mode!="Visual")
+        require(counts.get("H.request",0)==requests and
+                counts.get("H.simulated",0)==(requests if mode=="Fake" else 0) and
+                counts.get("H.unsupported",0)==(requests if mode=="Unsupported" else 0),
+                "unexpected receipt during stop")
+    expected = {(f"boundary-{tool}-{side}",mode,step) for tool in (0,301,302) for side in (1,2)
+                for mode in ("Visual","Fake","Unsupported") for step in (0,5,10,30)}
+    require(matrix==expected and len(finals)==72, "missing integrated stop trial")
+    require(copies=={(trial,t) for trial,(end,_) in finals.items() for t in (0,5,10,30) if t<=end},
+            "incomplete integration snapshots")
+    print(f"PASS {len(finals)} feedback trials and {len(copies)} snapshots matched silent O/T controls")
+
+
 def check_frames(root):
     """Only completed solver observations can describe ownership at termination."""
     trials, snapshots, rejected = {}, {}, 0
@@ -699,6 +746,7 @@ def main():
         check_tool_reset(Path(temp)/"plates")
         check_settling(Path(temp)/"settling")
         check_frames(Path(temp)/"frames")
+        check_frame_feedback(Path(temp))
         check_feedback_stops(Path(temp)/"stops")
         check_handoffs(Path(temp)/"exchange")
         check_cues(Path(temp)/"decisions")

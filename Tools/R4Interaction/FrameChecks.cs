@@ -9,18 +9,22 @@ partial class Check
     static void FrameTrials(string[] args)
     {
         if(args.Length==0) return;
-        string output=Path.Combine(args[0],"frames");
+        foreach(var mode in new[]{FeedbackMode.Off,FeedbackMode.Visual,FeedbackMode.Fake,FeedbackMode.Unsupported})
         foreach(int tool in new[]{0,301,302})
         foreach(int side in new[]{1,2})
         foreach(int end in new[]{0,5,10,30})
         {
+            bool silent=mode==FeedbackMode.Off;
+            string output=Path.Combine(args[0],silent?"frames":"frame-feedback");
             bool fine=tool==302;
             int holder=tool==0?3-side:side;
             var items=tool==0?Item.Layout(2,17):new[]{new Item(tool,Form.Handle,0,0),
                 new Item(310,fine?Form.Eraser:Form.Fruit,0,0,fine)};
             int target=items[1].Id;
             var states=new[]{new Transfer(),new Transfer()};
-            var log=new Trace(args.Length>1?args[1]:"test",17,"boundary-"+tool+"-"+side,"Off",.02,"fixture",2,tool,items,states);
+            var log=new Trace(args.Length>1?args[1]:"test",17,"boundary-"+tool+"-"+side,mode.ToString(),.02,"fixture",2,tool,items,states);
+            var hints=new HintObserver(log,mode,.02);
+            var jaws=new JawFeedback();
             var grip=new HandleGrip(side,71);
             var spec=new ToolSpec(fine);
             var clamp=new Clamp();
@@ -69,8 +73,27 @@ partial class Check
                         log.ObjectEvent(step,kind,states[i],i==0?holder:side,items[i].Id,tool,0,0,0,
                             i==1 && tool!=0?route:null);
                 }
+                // Simulate a stop of feedback alone during the first lift. Continue
+                // the identical solver inputs through release and settlement.
+                if(!silent)
+                {
+                    bool active=hints.BeginStep(step,true,true);
+                    Expect(active==(step<=5),"stopped hints cannot resume on the next tool step");
+                    if(active)
+                    {
+                        jaws.Begin(step,grip,true);
+                        if(tool==0)
+                            hints.Observe(step,new PatchSample{Id=target,Side=side,Zone=0,
+                                Gap=step>=2?0f:(float?)null,Held=held});
+                        else
+                            for(int z=6;z<=7;z++)
+                                hints.Observe(step,jaws.Sample(side,target,tool,z,states[1],pair.Left,.0003f,0));
+                    }
+                    if(step==5 && end>5) hints.Stop(FeedbackStop.User);
+                }
                 if(step==5 || step==10 || step==30) Snapshot(step);
             }
+            hints.Stop();
             if(tool!=0) log.ToolEvent(end,"reset",pair.Grip.Side,0,tool,true,pair,0,"reset");
             for(int i=0;i<2;i++) log.ObjectSummary(end,items[i].Id,tool,states[i]);
             log.Finish(end,end==0?TrialStop.Restart:end==5?TrialStop.FocusLost:end==10?TrialStop.Disabled:TrialStop.Manual);
