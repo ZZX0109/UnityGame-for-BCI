@@ -1,0 +1,26 @@
+[
+  {
+    "branch": "r4/bci-motor-control-lab",
+    "sha": "77662e7aa2fdfa1358d6fb161c65d42af929c729",
+    "docs": "BCIMotorLab/LOCAL_VALIDATION.md",
+    "cmd": "python Tools/BCIMotorLab/run_csharp.py"
+  },
+  {
+    "branch": "r4/interaction-tool-haptics",
+    "sha": "0dec23080df2ed0b3c1c8c9aad093e9c318efdac",
+    "docs": "R4Interaction/README.md",
+    "cmd": "python Tools/R4Interaction/check.py"
+  },
+  {
+    "branch": "r5/rehab12",
+    "sha": "3fae62b12af3772727d4177a7f3d315ff0f29958",
+    "docs": "R5Rehab12/README.md",
+    "cmd": "python -B Tools/R5Rehab12/cloud_check.py --report ../R5-Replay.html"
+  },
+  {
+    "branch": "r6/six-modules",
+    "sha": "58f11c25a928a658bc4bd908c5ad14cd6d5f3527",
+    "docs": "R6/R61/UNITY_ACCEPTANCE.md",
+    "cmd": "python -B Tools/R6/r61.py demo --task X05_key_unlock --source synthetic --coupled --report ../R61-live"
+  }
+]
