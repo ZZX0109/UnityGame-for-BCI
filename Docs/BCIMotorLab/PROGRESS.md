@@ -89,3 +89,7 @@ run_csharp.py 49 项通过，仅独立 .NET 和本机模拟环回。regression.p
 
 修复前在 512 Hz 第 96 个采样处的 188 ms 被 Python 与 C# 拒绝。正常结束和信号丢失均受影响。还复现空流结束、残缺波形或无效功率可被离线评价接受。现按绝对采样时钟校验，保留 STOP 优先级，校验三路波形与频谱。反例只测试半毫秒向另一侧的错误取整，邻近毫秒有时对应相邻有效采样。
 384 条随机预热短流通过 Python 与 SDK 文件预检，6 个错误取整均拒绝。M1 和 tangent 对随机输入的 2188 ms 终止保留首个决策，篡改 2125 ms 心跳被拒。90 项专项在 258 项全量 Python 回归内，另有 20 个子测试，1 项 Windows 专属跳过及 1 条 anyio 警告。独立 C# 53 项通过。本机模拟回环无设备，合成示例与上轮完全相同。Unity 和真机按用户要求暂缓。恢复从 test_integrity.py、test_decoder.py 和 run_csharp.py 复测，下一步核查接近时限的短块与异常停止。
+
+## 2026-12-27 13:12:30 北京时间 · record sample-clock boundaries and offline replay evidence · 检查点 2579dc7
+
+已推送并核验脑电代码 2579dc7。更新协议、测试报告、离线复现与交接。暂未收到 GitHub 远端工作流结果。Unity 与所有真机测试由用户暂缓。恢复后先核实远端及工作树，按 LOCAL_VALIDATION 的离线命令检查完整采样块与首个无效采样。
