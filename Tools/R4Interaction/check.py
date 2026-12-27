@@ -1,4 +1,5 @@
 """Offline suite. Requires .NET 8, Python 3.9+, git and the reviewed base commit."""
+import argparse
 import csv
 import json
 from pathlib import Path
@@ -1306,7 +1307,8 @@ def check_staggered(path):
 
 def check_alternating_tips(root):
     from study import analyse
-    trials=list(root.glob("*/*/events.jsonl"))
+    trials=sorted(root.glob("*/*/events.jsonl"))
+    evidence=[]
     comparisons={}
     snapshots=rejected=0
     for path in trials:
@@ -1336,16 +1338,30 @@ def check_alternating_tips(root):
                     {tool:hand,310:3 if step==16 else 0}, "premature one-tip hold")
             snapshots+=1
         require(seen=={6,12,16},"missing one-tip snapshot")
+        loss,=[r for r in data if r["event"]=="lost" and r["module"]=="T"]
+        require((loss["left_tip"],loss["right_tip"])==((310,0) if kept==6 else (0,310))
+                and loss["side"]==side and loss["step"]==6,"missing one-tip loss")
+        at=[h for h in hints if h["step"]==loss["step"]]
+        cues=[h for h in at if h["event"]=="observation"]
+        outputs=[r for r in at if r["event"]!="observation"]
+        zones={cue["zone"]:cue["output"] for cue in cues}
+        regrip=max(t for t,event in target if event=="clamp")
+        release,=[t for t,event in target if event=="release"]
+        # Occupancy timing is the synthetic input. Outcome columns come from
+        # the audited streams. An absent request or receipt stays empty.
+        evidence.append(dict(source=m["source"],clock=m["clock"],tool_id=tool,side=side,mode=mode,
+            fixture_first_zone=7 if reverse=="True" else 6,fixture_free_step=int(free),fixture_return_step=12,
+            loss_step=loss["step"],loss_reason=loss["reason"],visible_zone=kept,
+            zone6_output=zones.get(6),zone7_output=zones.get(7),
+            request_zone=outputs[0]["zone"] if outputs else None,
+            receipt=outputs[-1]["event"] if outputs else None,
+            regrip_step=regrip,release_step=release,drops=m["drops"],placed=m["placed"]))
         if mode=="Off":
             require(not hints,"output while off")
             continue
-        loss,=[r for r in data if r["event"]=="lost" and r["module"]=="T"]
-        at=[h for h in hints if h["step"]==6]
-        cues=[h for h in at if h["event"]=="observation"]
-        require(len(cues)==2 and {r["zone"] for r in cues}=={6,7} and
+        require([r["zone"] for r in cues]==([7,6] if reverse=="True" else [6,7]) and
                 all(r["reason"]=="drop" and r["side"]==side and r["object_id"]==310 and
                     r["valid"]==(r["zone"]==kept) for r in cues), "drop assigned to the wrong tip")
-        outputs=[r for r in at if r["event"]!="observation"]
         expected=[] if mode=="Visual" else ["request","simulated" if mode=="Fake" else "unsupported"]
         require([r["event"] for r in outputs]==expected and all(r["zone"]==kept for r in outputs)
                 and not any(6<r["step"]<13 and r["event"]=="request" for r in hints),
@@ -1372,6 +1388,7 @@ def check_alternating_tips(root):
         require(len(group)==8 and all(rows==group["False","Off"] for rows in group.values()),
                 "feedback or tip order changed object/tool history")
     print("PASS 192 alternating tip trials, 576 paired snapshots, 864 contradictory jaw records rejected")
+    return evidence
 
 
 def check_jaw_gaps(root):
@@ -1610,6 +1627,11 @@ def check_streaming(folder, fake, scored):
 
 
 def main():
+    cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--tip-report",type=Path,help="write audited synthetic jaw trials to a new CSV after all checks pass")
+    args=cli.parse_args()
+    if args.tip_report and args.tip_report.exists():
+        cli.error("tip report already exists")
     subprocess.run([sys.executable, str(HERE/"baseline.py")], cwd=ROOT, check=True)
     subprocess.run([sys.executable, str(HERE/"test_study.py")], cwd=ROOT, check=True)
     subprocess.run([sys.executable, str(HERE/"test_evidence.py")], cwd=ROOT, check=True)
@@ -1632,7 +1654,7 @@ def main():
         check_jaw_loss(Path(temp)/"jaw")
         check_jaw_exchanges(Path(temp)/"jaw-exchanges")
         check_jaw_gaps(Path(temp)/"jaw-gaps")
-        check_alternating_tips(Path(temp)/"alternating")
+        tip_rows=check_alternating_tips(Path(temp)/"alternating")
         check_staggered(Path(temp)/"staggered.csv")
         check_plates(Path(temp)/"plates")
         check_tool_reset(Path(temp)/"plates")
@@ -1701,6 +1723,11 @@ def main():
         check_failed_trial(Path(temp)/reports["Off"]["trial_id"])
         print(f"PASS 4 condition comparisons, 1 loss variant retained, {len(cases)+2} corrupted streams rejected")
     kitchen()
+    if args.tip_report:
+        with args.tip_report.open("x",encoding="utf-8-sig",newline="") as f:
+            writer=csv.DictWriter(f,fieldnames=list(tip_rows[0]))
+            writer.writeheader()
+            writer.writerows(tip_rows)
     print("PASS offline checks (no Unity, hardware or physical outcomes)")
 
 
