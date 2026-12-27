@@ -46,9 +46,39 @@ class Differential(LoadGuard):
         if k <= 95:
             self.neutral = self.prev_x = x
             return 0.0
+        return self.trim(x)
+
+    def trim(self, x):
         v = 240 * (x - self.prev_x)
         self.prev_x = x
         return max(-1.4, min(1.4, -600 * (x - self.neutral) - 18 * v))
+
+
+class Brake(Differential):
+    def correction(self, x, k):
+        if self.start is None or k <= self.start:
+            self.neutral = self.prev_x = x
+            return 0.0
+        return self.trim(x)
+
+    def step(self, k, s, encoders):
+        cmd = super().step(k, s, encoders)
+        if self.stop or self.hold_height is not None or self.start is None:
+            return cmd
+        # Spread the braking impulse over the return instead of a late deceleration.
+        if self.start < k < 118 and (self.weight >= 1.8 or self.weight <= 0.64):
+            t = (k - self.start) / (118 - self.start)
+            a = 0.85
+            return cmd._replace(
+                lift=0.064 * (t * t / a if t < a else 1 - (1 - t) ** 2 / (1 - a))
+            )
+        if 150 <= k < 210:
+            t = (210 - k) / 60
+            a = 0.83
+            return cmd._replace(
+                lift=0.064 * (t * t / a if t < a else 1 - (1 - t) ** 2 / (1 - a))
+            )
+        return cmd
 
 
 def lift(seed, mode, condition, controller, trace, align=True):
@@ -212,7 +242,22 @@ def run(path, split):
     if folder.is_relative_to(ROOT):
         raise ValueError("external")
     folder.mkdir(exist_ok=False)
-    seeds = {"dev": range(102000, 102020), "confirm": range(103000, 103300)}[split]
+    seeds = {
+        "dev": range(102000, 102020),
+        "confirm": range(103000, 103300),
+        "brake-dev": range(102000, 102020),
+        "brake": range(104000, 104300),
+    }[split]
+    controllers = (
+        (Differential, Brake)
+        if split.startswith("brake")
+        else (LoadGuard, Differential)
+    )
+    arms = (
+        ("differential", "brake")
+        if split.startswith("brake")
+        else ("guard", "differential")
+    )
     blocks = []
     examples = set()
     seen = set()
@@ -230,7 +275,7 @@ def run(path, split):
                     traces = [[], []]
                     pair = [
                         lift(seed, mode, cond, cls, t)
-                        for cls, t in zip([LoadGuard, Differential], traces)
+                        for cls, t in zip(controllers, traces)
                     ]
                     block.append(pair)
                     label = cond + "".join(str(int(r["strict"])) for r in pair)
@@ -255,9 +300,9 @@ def run(path, split):
             q = aggregate(blocks, cond, heavy)
             if not q["n"]:
                 continue
-            q["differential"] = q.pop("timed")
-            q["guard"] = q.pop("preload")
-            for idx, label in enumerate(["guard", "differential"]):
+            q[arms[1]] = q.pop("timed")
+            q[arms[0]] = q.pop("preload")
+            for idx, label in enumerate(arms):
                 rs = [
                     pair[idx]
                     for block in blocks
@@ -272,7 +317,7 @@ def run(path, split):
                     }
                 )
             out[cond + ("_heavy" if heavy else "")] = q
-            print(cond, heavy, q["guard"]["strict"], q["differential"], flush=True)
+            print(cond, heavy, q[arms[0]]["strict"], q[arms[1]], flush=True)
     dump(
         folder / "carriage.json",
         dict(cmd=sys.argv, sha=sha, seeds=list(seeds), summary=out),
