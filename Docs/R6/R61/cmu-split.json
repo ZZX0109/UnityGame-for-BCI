@@ -1,0 +1,270 @@
+{
+  "repository": "sxaxmz/CMU-Dataset-Partially-Labelled",
+  "commit": "f138249d5133b2eecf55e6602b83a0c35a891ee9",
+  "files": {
+    "02.asf": {
+      "path": "Rotations/asf/02.asf",
+      "size": 6930,
+      "sha256": "c50c9cf21fa50dcea0b597e8caf5a2191975cd20999935cc50ab60d44382de9b",
+      "split": "train"
+    },
+    "02_01.amc": {
+      "path": "Rotations/Training/02_01 - walk.amc",
+      "size": 263151,
+      "sha256": "e196f67e5cee0bb575e2ed105082231166a13f81f6ff7b460f6078ed66c8e43a",
+      "split": "train"
+    },
+    "02_02.amc": {
+      "path": "Rotations/Training/02_02 - walk.amc",
+      "size": 229315,
+      "sha256": "c0905969083149ff73b52a26d2121c889081a6b19aa743173dd1d575e31ec697",
+      "split": "train"
+    },
+    "02_03.amc": {
+      "path": "Rotations/Training/02_03 - run.amc",
+      "size": 133065,
+      "sha256": "a79e7127adfefb15566093a02d3e030cb67cd6c9e9773be95cc26c66b908aad0",
+      "split": "train"
+    },
+    "05.asf": {
+      "path": "Rotations/asf/05.asf",
+      "size": 6932,
+      "sha256": "a4c6127051f30c90b758ccb81f471b7375fc15b92d82ba6bf3e0d2e2d224dd90",
+      "split": "train"
+    },
+    "05_02.amc": {
+      "path": "Rotations/Training/05_02 - dance, expressive arms, pirouette.amc",
+      "size": 860202,
+      "sha256": "99f1ed9e95d4f55411dd966d21c3a819000a05d447f922be758f3af6434d8742",
+      "split": "train"
+    },
+    "05_03.amc": {
+      "path": "Rotations/Training/05_03 - dance, sideways arabesque, turn step, folding arms.amc",
+      "size": 331959,
+      "sha256": "d7c493604e8ff62e447c6cadfec9210db64bd5f03c661eb67330aceec6347f09",
+      "split": "train"
+    },
+    "05_04.amc": {
+      "path": "Rotations/Training/05_04 - dance, sideways arabesque, folding arms, bending back.amc",
+      "size": 917992,
+      "sha256": "ae43b6cefe30fdee40b615371704f32c02271655a626c7d5dddedacfc752efe4",
+      "split": "train"
+    },
+    "05_08.amc": {
+      "path": "Rotations/Training/05_08 - dance, rond de jambe in the air, jete, turn.amc",
+      "size": 553029,
+      "sha256": "c951af80c4c37ef74f7dc2205d0f608ebeff3828c4183a8bea15d46445bb270d",
+      "split": "train"
+    },
+    "06.asf": {
+      "path": "Rotations/asf/06.asf",
+      "size": 6925,
+      "sha256": "d59d55dc824502dd8b48e6be415e328d8eb3effb41cc483170d2c3c6f6821b98",
+      "split": "train"
+    },
+    "06_12.amc": {
+      "path": "Rotations/Training/06_12 - basketball .amc",
+      "size": 938376,
+      "sha256": "db8de570191afd09f008df89d323b4ad1ffacd6757ed6d57b75cab198518593e",
+      "split": "train"
+    },
+    "06_14.amc": {
+      "path": "Rotations/Training/06_14 - basketball .amc",
+      "size": 367531,
+      "sha256": "920db2e3eef4061947bc25eac9facae5115b9a11970c54b8a7dd0f7c2d3b3ab5",
+      "split": "train"
+    },
+    "06_15.amc": {
+      "path": "Rotations/Training/06_15 - basketball .amc",
+      "size": 419382,
+      "sha256": "451091179db712c37156339366598020eb3f68cd10e1fa1e59fd289bd33d3a06",
+      "split": "train"
+    },
+    "09.asf": {
+      "path": "Rotations/asf/09.asf",
+      "size": 6922,
+      "sha256": "cc3aab1866fe8149dda70fbbee7cfe2d45506ea38bef31122ac97f94505a33ce",
+      "split": "train"
+    },
+    "09_11.amc": {
+      "path": "Rotations/Training/09_11 - run.amc",
+      "size": 127354,
+      "sha256": "91a87c6b2cdb2c922cb69e98ce3b70b2838eaf83358c1a83b39c313a7204b692",
+      "split": "train"
+    },
+    "09_12.amc": {
+      "path": "Rotations/Training/09_12 - walk.amc",
+      "size": 1475214,
+      "sha256": "fe3acabd446e4bbac7a542ea2a13d2d702cdaa82deea89484a758a62755105af",
+      "split": "train"
+    },
+    "10.asf": {
+      "path": "Rotations/asf/10.asf",
+      "size": 6922,
+      "sha256": "9fb43ea334efc92f59f727a425952181c72493e31e6689d0255866bff3cc6c8e",
+      "split": "new"
+    },
+    "10_04.amc": {
+      "path": "Rotations/Training/10_04 - walk.amc",
+      "size": 418684,
+      "sha256": "b26139053ace3ffb1a972cd8591415ee799c120c7e713da1ca855bac35e373e7",
+      "split": "new"
+    },
+    "13.asf": {
+      "path": "Rotations/asf/13.asf",
+      "size": 6926,
+      "sha256": "312dbbb198b9cfc77759e7f6ce8bd87dfb70c40e542d3c0b1a5f0df48996bad6",
+      "split": "train"
+    },
+    "13_11.amc": {
+      "path": "Rotations/Training/13_11 - forward jump.amc",
+      "size": 321060,
+      "sha256": "bb88bae8abc1a69bc18139b4db5eb25d89d305e08cbd0a6357f32deb1f4aac53",
+      "split": "train"
+    },
+    "13_13.amc": {
+      "path": "Rotations/Training/13_13 - forward jump.amc",
+      "size": 338979,
+      "sha256": "407c782533e4b04fae7a5eb7ffcefde45fb9a4c03ec1867d03f72e9aff1b241f",
+      "split": "train"
+    },
+    "13_30.amc": {
+      "path": "Rotations/Training/13_30 - streching, jumping jacks, side twists, squats, jog.amc",
+      "size": 1905096,
+      "sha256": "fb83dab09a90e9d3ede6aab06905c624f74b6727b8a31464d86e3f458a01b87d",
+      "split": "train"
+    },
+    "13_32.amc": {
+      "path": "Rotations/Training/13_32 - forward jump.amc",
+      "size": 259786,
+      "sha256": "be3a8188931f9050040b50856d2a8b56215fd6039d30e48b9c642e862e3b0f01",
+      "split": "train"
+    },
+    "14.asf": {
+      "path": "Rotations/asf/14.asf",
+      "size": 6921,
+      "sha256": "60bd9d6e3138c84581da40ad824304cb1d4825e760c7457fa352d256a9fe4c8b",
+      "split": "new"
+    },
+    "14_20.amc": {
+      "path": "Rotations/Training/14_20 - streching, jumping jacks, side twists, reach up, bend over.amc",
+      "size": 3575679,
+      "sha256": "6ac29d3ac4225f14f990cce485d3dd7f928d00caebf11f2959b7711a70a95ae3",
+      "split": "new"
+    },
+    "15.asf": {
+      "path": "Rotations/asf/15.asf",
+      "size": 6920,
+      "sha256": "4132bccf995cd16ef86d611a95385771cc4c7ed03e7165b5a7680492e474fa80",
+      "split": "new"
+    },
+    "15_01.amc": {
+      "path": "Rotations/Training/15_01 - walk.amc",
+      "size": 4234414,
+      "sha256": "104f7b290ec2f1a46d99736cd1d5de33fcdb687f52139fb441ad60c04a7fd92e",
+      "split": "new"
+    },
+    "16.asf": {
+      "path": "Rotations/asf/16.asf",
+      "size": 6919,
+      "sha256": "755c245ec3359cec1df53eb5177cd18a7a2af4c2036234365919c4907f884e69",
+      "split": "train"
+    },
+    "16_02.amc": {
+      "path": "Rotations/Training/16_02 - jump.amc",
+      "size": 359762,
+      "sha256": "9ceb60a45be626b6e3493109694ca937c303ef67efde3ff00b696d25a2db7691",
+      "split": "train"
+    },
+    "16_11.amc": {
+      "path": "Rotations/Training/16_11 - walk.amc",
+      "size": 409346,
+      "sha256": "9fc1ece1c3fb32b0e807db4d737bd80495b9cdff80efc9b74a918c00e1d23cc2",
+      "split": "train"
+    },
+    "16_12.amc": {
+      "path": "Rotations/Training/16_12 - walk.amc",
+      "size": 338071,
+      "sha256": "702042f157553d097cd849aa67421743a891aad43b3b72d0a6b6ab186e5ecbaf",
+      "split": "train"
+    },
+    "16_31.amc": {
+      "path": "Rotations/Testing/16_31 - walk.amc",
+      "size": 325729,
+      "sha256": "9b56dfd108fa9e0ea41be9b5b607a5e72b78c2fcfc003e18251df507954af7ea",
+      "split": "train"
+    },
+    "16_39.amc": {
+      "path": "Rotations/Training/16_39 - run.amc",
+      "size": 112866,
+      "sha256": "d86cda68a31199888d18bb86eb36fbe8006593fd97ac684c598fa55504aa7611",
+      "split": "train"
+    },
+    "17.asf": {
+      "path": "Rotations/asf/17.asf",
+      "size": 6928,
+      "sha256": "e6b247c4efc8b5f65eb6d5ef88e98336c059797dfa59db6fd0af44ebae0e9217",
+      "split": "new"
+    },
+    "17_02.amc": {
+      "path": "Rotations/Testing/17_02 - walk.amc",
+      "size": 4883224,
+      "sha256": "ac5832f93ab1860f5ce0c24de88d58e6236cf9cb1c36ab90aac64289207971f2",
+      "split": "new"
+    },
+    "49.asf": {
+      "path": "Rotations/asf/49.asf",
+      "size": 6918,
+      "sha256": "2ec64642c51f344a5ef7cce72e81b60f0371ffd6d017ad2c2670848144a66ea6",
+      "split": "train"
+    },
+    "49_03.amc": {
+      "path": "Rotations/Testing/49_03 - jump.amc",
+      "size": 1163790,
+      "sha256": "c0534e08c93c2e84b52a7fceb5fdf0f7236cb28a541684975ff3fdb744600eec",
+      "split": "train"
+    },
+    "49_04.amc": {
+      "path": "Rotations/Testing/49_04 - run.amc",
+      "size": 193295,
+      "sha256": "16aae46f2c7e5e33c004b726b15250e930d2fe247ad521882c1e4147499a17fd",
+      "split": "train"
+    },
+    "49_09.amc": {
+      "path": "Rotations/Training/49_09 - dance, arms held high, side arabesque.amc",
+      "size": 1470067,
+      "sha256": "eb041a9d1492e763cc7bc0d533b82a0373409aa9506565d07c89bfe46672aa4a",
+      "split": "train"
+    },
+    "49_14.amc": {
+      "path": "Rotations/Testing/49_14 - dance, lean forward, bring back leg forward, arching arms.amc",
+      "size": 477121,
+      "sha256": "5bd530e19bb4da8271a54b84e401d5159361d9d665a2f7ab7a581ff86347a1ba",
+      "split": "train"
+    },
+    "55.asf": {
+      "path": "Rotations/asf/55.asf",
+      "size": 6932,
+      "sha256": "888fff9a0e82fbb4d323c637f6be32c0ea84c63034a0501697f910ddf096d443",
+      "split": "train"
+    },
+    "55_01.amc": {
+      "path": "Rotations/Testing/55_01 - dance, whirl.amc",
+      "size": 1379815,
+      "sha256": "09f1d45610a10c1a9db4f91ac140889e35934f539f158062c610b2487215af9c",
+      "split": "train"
+    },
+    "93.asf": {
+      "path": "Rotations/asf/93.asf",
+      "size": 6932,
+      "sha256": "9d3031aa728e0023beb0113d87251df20b4b9049ad078bceebf027c84cff0e9d",
+      "split": "new"
+    },
+    "93_06.amc": {
+      "path": "Rotations/Testing/93_06 - dance, lindyHop2.amc",
+      "size": 308691,
+      "sha256": "9850b073f153b113ca1b23019ebd86b0b797a6a2e0f859e087553a90c239d829",
+      "split": "new"
+    }
+  }
+}

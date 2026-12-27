@@ -322,9 +322,11 @@ class Sparse(Moving):
         return result
 
 
-def evaluate(folder, code, *, include_old=True, extra=()):
+def evaluate(folder, code, *, include_old=True, extra=(), clip="01", landmarks=True):
     asf = folder / (code + ".asf")
-    amc = folder / (code + "_01.amc")
+    if len(clip) != 2 or not clip.isdecimal():
+        raise ValueError("clip")
+    amc = folder / (code + "_" + clip + ".amc")
     if amc.stem.split("_")[0] != asf.stem:
         raise ValueError("pair")
     raw = list(frames(asf, amc))
@@ -354,9 +356,9 @@ def evaluate(folder, code, *, include_old=True, extra=()):
             if include_old
             else []
         )
-        for name, solver in (
-            solvers + [("landmarks", Sparse(cfg))] + [(n, f(cfg)) for n, f in extra]
-        ):
+        if landmarks:
+            solvers.append(("landmarks", Sparse(cfg)))
+        for name, solver in solvers + [(n, f(cfg)) for n, f in extra]:
             first = None
             errors = []
             worst = (0, 0)
