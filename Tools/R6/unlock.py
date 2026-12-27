@@ -209,7 +209,6 @@ def trial(
         spin = 0.0
         measured = None
         contact = None
-        cause = ""
         if phase == "contact" and k > 175:
             reason = "insufficient_contact" if pending else "no_fresh_close"
         if opened and phase != "place":

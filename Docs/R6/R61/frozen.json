@@ -59,8 +59,8 @@
   },
   "code": {
     "rigid": "ce38c12d94f1786063f2918af90e2e8fba37fd4cc4a5cff1380f7ac00ee25422",
-    "socket6": "4d2504288c5c71db6cb11376ee3714ba6e3edc80c3cb19b68ad9cb15eb92fe42",
-    "unlock": "8421f0c51acb56e40469de1ba6cb4f89275697fdb85dc3137fa431f706157e49",
+    "socket6": "d2d264b54c0d82e3c88377714cd19d3922a2ccd2810a2afbb3a16b15c83c706f",
+    "unlock": "22dc29cab9217f576073763fe8f33a7e5598f4c9a6483cd6a8baae833e0661b4",
     "exo": "061cef9826ddb8b7e0e3001b4ba7e5b2c8f7ab30b61e63a64fe7f03b7da53384",
     "emg": "2d2e0cbfa448e3da0014f8ff71fd51c4eae9e5473f946bd5b59da08fe15692b8",
     "bench": "7021298a62f92f96a137445ae9f124e974ba373c30fad8e3633803fe3d3755e0",
@@ -69,8 +69,8 @@
     "body": "4bdee5eeba38553651a3e58ede8e1ce93b3254cc4711a546e2017ab6203b3b40",
     "historical": "f3b62b66cff73aaf399fa2577222e932134fb7b5cc0bfdc7f6674a9ae3a585ae"
   },
-  "version": "R6.1.1-replay",
+  "version": "R6.1.2-replay",
   "retries": 3,
   "key_budget_ticks": 441,
-  "description": "Replay of frozen 672e3fc with extended output metadata only. Not a new blind sample."
+  "description": "Previously inspected regression. Includes locked-contact guard and terminal metadata. Original v1 is preserved."
 }

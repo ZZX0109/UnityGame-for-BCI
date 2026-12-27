@@ -4,6 +4,18 @@ from mechanism import Machine, commands
 
 
 class Tools(unittest.TestCase):
+    def test_no_retreat_on_rotated_key(self):
+        import numpy as np
+        from socket6 import Guide
+
+        ctl = Guide("bounded")
+        ctl.stage = "turn"
+        cmd, rot = ctl.step(
+            "blocked", dict(depth=0.021, roll=53.0, xy=np.array([0.0051, 0.0])), 53.0
+        )
+        self.assertTrue(ctl.reason)
+        self.assertFalse(cmd.any() or rot.any())
+
     def test_limits(self):
         for kind in ("key", "driver"):
             a = dict(scene(71000, kind), offset=0.022)

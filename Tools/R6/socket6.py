@@ -124,6 +124,15 @@ class Guide:
         if sensor in ("extraction_lock", "rotation_jump"):
             self.reason = sensor
             return dp, da
+        # Retry only at the mouth. If a rotated engaged key loses alignment,
+        # extraction is forbidden even while the port reports a blocked axis.
+        if (
+            sensor == "blocked"
+            and not self.driver
+            and self.stage in ("turn", "return", "withdraw")
+        ):
+            self.reason = "locked_contact_loss"
+            return dp, da
         if sensor == "blocked" and self.stage != "retreat":
             if self.retries >= 3:
                 self.reason = "retry_limit"

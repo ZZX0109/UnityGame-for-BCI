@@ -31,6 +31,17 @@ class Chain(unittest.TestCase):
             trial(s, fault="recover", cancel=163, regrasp=True)["reason"], "cancel"
         )
 
+    def test_no_axial_command_on_loss(self):
+        from transfer import coupled_trial
+
+        t = []
+        v = coupled_trial(
+            scenario(77098), fault="recover", regrasp=True, brake=True, trace=t
+        )
+        self.assertEqual(v["reason"], "locked_contact_loss")
+        self.assertGreaterEqual(t[-1]["state"]["p"][2], 0.0399)
+        self.assertFalse(t[-1]["state"]["owner"])
+
     def test_touchdown(self):
         from transfer import coupled_trial
 

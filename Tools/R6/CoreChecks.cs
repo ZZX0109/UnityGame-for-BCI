@@ -113,6 +113,10 @@ static class CoreChecks
         for(int i=0;i<100;i++)fix.Step(true,true,true,false,false);
         for(int i=0;i<50;i++)fix.Step(true,true,false,false,false);
         Verify(fix.Done,"return and extract");
+        var lost=new Fixture(Fixture.Tool.Key,0);
+        for(int k=0;k<70;k++)lost.Step(true,true,true,true,false);
+        lost.Step(false,true,false,false,false);
+        Verify(lost.Stopped && lost.Depth>=.02,"no extraction on loss");
         var p3=new Pinch3();
         for(int n=0;n<20;n++)p3.Tick(.01,true,true,0,.001*n,0,0,.1,0,0,true);
         Verify(p3.Held&&p3.Y>.019,"D independent lift");

@@ -16,6 +16,9 @@ namespace Neuralife.R6
         public void Step(bool contact,bool closed,bool advance,bool rotate,bool assist,bool profile=true,bool support=true)
         {
             if(Stopped||Done)return;
+            if(Kind==Tool.Key && Math.Abs(Angle)>2 && (!closed||!contact||!profile||Math.Abs(Offset)>.005)){
+                Stop();Stage="locked contact loss";return;
+            }
             if(!closed||!contact){Stage="no contact";return;}
             if(Kind==Tool.Drawer){
                 Progress=Math.Max(0,Math.Min(.24,Progress+(advance?.003:-.003)));
