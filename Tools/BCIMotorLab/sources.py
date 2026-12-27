@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 import csv
 import json
+from math import isfinite
 from numbers import Real
 from pathlib import Path
 from typing import Iterator, Protocol
@@ -66,12 +67,19 @@ def canonical(names):
     return result
 
 
+def _valid_rate(hz):
+    return isinstance(hz, Real) and 100 <= hz <= 4096 and int(hz) == hz
+
+
+def decode_step(hz):
+    return 25 if hz == 250 else 64
+
+
 def _clock(seq, first, hz, expected_seq, expected_first):
     # JSON booleans compare equal to 0/1 and become integers after +1.
     # Validate the wire values before changing the sequence numbering.
     if (type(seq) is not int or seq != expected_seq or type(first) is not int
-            or first != expected_first or not isinstance(hz, Real)
-            or not 100 <= hz <= 4096 or int(hz) != hz):
+            or first != expected_first or not _valid_rate(hz)):
         raise ValueError("invalid stream clock or sequence")
 
 
@@ -162,6 +170,43 @@ def _raw_jsonl(lines, origin):
         first += len(data)
 
 
+def _lines(path):
+    # TextIO decodes ahead. Defer UTF-8 errors until the affected line is
+    # consumed, while retaining BOM handling and universal newlines.
+    with path.open(encoding="utf-8-sig", errors="surrogateescape", newline="") as f:
+        for line in f:
+            if not line.isascii():
+                line.encode("utf-8")  # strict check rejects escaped invalid bytes
+            yield line
+
+
+def _raw_csv(lines, hz, origin):
+    if not _valid_rate(hz):
+        raise ValueError("CSV needs --hz and microvolts")
+    rows = csv.reader(lines, strict=True)
+    header = next(rows, [])
+    if header[:2] != ["time_s", "valid"] or len(header) < 3:
+        raise ValueError("expected time_s,valid,<ordered EEG channels in uV>")
+    names = canonical(header[2:])
+    seq, first, step = 1, 0, decode_step(hz)
+    x, ok = [], []
+    for i, row in enumerate(rows):
+        if (len(row) != len(header) or not abs(float(row[0])*hz-i) < .01
+                or row[1] not in ("0", "1")):
+            raise ValueError("invalid CSV sample time, validity or width")
+        values = [float(v or "nan") for v in row[2:]]
+        x.append(values)
+        ok.append(int(row[1]))
+        # Let the decoder decide whether to stop before requesting another
+        # record. Direct readers may still consume the remaining rows.
+        if (i+1) % step == 0 or not ok[-1] or not all(map(isfinite, values)):
+            yield Block(origin, seq, first, hz, names, "uV", np.asarray(x), np.asarray(ok))
+            seq, first = seq+1, i+1
+            x, ok = [], []
+    if x:
+        yield Block(origin, seq, first, hz, names, "uV", np.asarray(x), np.asarray(ok))
+
+
 def recorded(path: Path, *, hz=None, origin="recorded"):
     if origin not in ("synthetic", "recorded"):
         raise ValueError("file is never live")
@@ -171,23 +216,12 @@ def recorded(path: Path, *, hz=None, origin="recorded"):
             yield from arrays(f["signal_uv"], f["valid"], f["sample_rate_hz"].item(),
                               f["channels"].tolist(), origin)
     elif ext == ".csv":
-        if not hz:
-            raise ValueError("CSV needs --hz and microvolts")
-        with path.open(encoding="utf-8-sig", newline="") as f:
-            rows = csv.reader(f)
-            header = next(rows, [])
-            if header[:2] != ["time_s", "valid"]:
-                raise ValueError("expected time_s,valid,<ordered EEG channels in uV>")
-            x, ok = [], []
-            for i, (t, flag, *row) in enumerate(rows):
-                if not abs(float(t)*hz-i) < .01 or flag not in ("0", "1"):
-                    raise ValueError("invalid sample time or validity")
-                x.append([float(v or "nan") for v in row])
-                ok.append(int(flag))
-            yield from arrays(x, ok, hz, header[2:], origin)
+        try:
+            yield from _raw_csv(_lines(path), hz, origin)
+        except csv.Error as exc:
+            raise ValueError("malformed raw EEG CSV") from exc
     elif ext == ".jsonl":
-        with path.open(encoding="utf-8-sig") as f:
-            yield from _raw_jsonl(f, origin)
+        yield from _raw_jsonl(_lines(path), origin)
     elif ext == ".gdf" and origin == "recorded":
         with mne.io.read_raw_gdf(path, preload=False, verbose="ERROR") as raw:
             data, unit = gdf_signal(raw, path)

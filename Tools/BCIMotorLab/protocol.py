@@ -7,7 +7,7 @@ import uuid
 import numpy as np
 
 from .decoder import Decoder, THRESHOLD
-from .sources import checked
+from .sources import checked, decode_step
 
 VERSION = "neuralife.motor/1"
 COMMANDS = ("OPEN", "CLOSE", "REST", "HOLD", "REJECT", "STOP")
@@ -52,7 +52,7 @@ def decode(blocks, origin, model, *, show_scope=False, session=None):
         if not seq:
             unit = b.unit if b.unit.startswith("GDF:") else "uV"
             hz = int(b.hz)
-            step = 25 if hz == 250 else 64
+            step = decode_step(hz)
             decoder = Decoder(model, hz)
             picks = [b.names.index(n) for n in ("C3", "C4", "Cz")]
             pending = np.empty((0, len(b.names)))

@@ -9,7 +9,7 @@ from threadpoolctl import threadpool_limits
 
 from .decoder import CLASSES, THRESHOLD, train_sim
 from .protocol import VERSION, decode
-from .sources import arrays, json_row
+from .sources import arrays, decode_step, json_row
 from .synthetic import CHANNELS_32, synthesize
 
 
@@ -23,7 +23,7 @@ def termination(packet, last):
     clock = packet["tMs"]
     delta = clock-last
     hz = packet["hz"]
-    block = 25 if hz==250 else 64
+    block = decode_step(hz)
     period = 100 if hz==250 else 125
     reason = packet["reason"]
     require(packet["decision"] is False and packet["score"] is None and packet["prediction"] is None
@@ -46,7 +46,7 @@ def check_scope(packet):
     """Optional display data must be usable by the receiving MotorGate."""
     if all(packet.get(k) is None for k in ("c3","cz","c4","power")):
         return
-    size = 25 if packet["hz"]==250 else 64
+    size = decode_step(packet["hz"])
     for key in ("c3","cz","c4","power"):
         values = packet.get(key)
         if key=="power" and values is None:

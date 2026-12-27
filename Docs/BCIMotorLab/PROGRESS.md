@@ -123,3 +123,9 @@ run_csharp.py 49 项通过，仅独立 .NET 和本机模拟环回。regression.p
 
 远端已核验 df13b52。归档 25 项初始失败、99 项最终专项和完整离线回归。明确区分分片被拒、合法点失效与停止后不再取下一片。GitHub 暂未返回该提交的工作流记录。Unity 和真机仍按用户要求暂缓。
 恢复时检查分支与工作树，按 LOCAL_VALIDATION 复跑 test_fragment_faults.py 和 test_integrity.py。后续检查 CSV 预读与逐行分片的异常边界。
+
+## 2026-12-27 14:12:56 北京时间 · stop reading raw CSV and JSONL at the confirmed EEG fault · 检查点 ce5cd92
+
+从 ce5cd92 恢复。初测 32 项有 15 项失败。CSV 整文件预读时，停止后的坏行会覆盖信号失效，未闭合的引号还会被误读。现按解码块或首个无效点交付 CSV。先检查本行时钟、宽度、掩码与数字，再判信号质量。CSV 和 JSONL 都在消费当前行时严格检查 UTF-8，后续损坏字节不再抢先报错。CSV 直接读取仍可验证余下行，解码器在 STOP 后不再取行。
+新增 40 项通过，计入实验台 233 项及完整 Python 回归 401 项。另有 20 个子测试，1 项 Windows 共享锁跳过及 1 条 anyio 弃用警告。独立 C# 79 项通过。36 秒合成示例评价不变，命令行复现有效失效在 1120 ms 停止，错误时钟不写文件。未启动 Unity 或接触真机。
+恢复时核对分支后运行 test_csv_boundaries.py、test_fragment_faults.py 和 regression.py。后续复查异常数字与单位换算边界。
