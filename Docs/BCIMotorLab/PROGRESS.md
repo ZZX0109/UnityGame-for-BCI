@@ -216,3 +216,9 @@ run_csharp.py 49 项通过，仅独立 .NET 和本机模拟环回。regression.p
 
 远端代码 faf079b 已核验，未查询到 GitHub 推送工作流。补充排队停止归因、无原因旧 STOP 兼容条件、独立 C# 与 Python 复现步骤。未启动 Unity 或真机，端到端链路仍未验证。
 恢复时先核实两树及基线，按 LOCAL_VALIDATION.md 复测。下一步在内存中检查多条排队心跳和首次 REST 与停止同批到达。
+
+## 2026-12-27 19:23:44 北京时间 · Keep the first queued heartbeat failure when rejecting live datagrams · 检查点 281f6fe
+
+核实两个分支的工作树、远端和基础提交。从 281f6fe 继续。初版 150 组只读本机回环中，48 组较晚的入口拒绝掩盖了前序心跳问题，30 组编码或格式异常抛出到会话上层。入口拒绝和 STOP 现在都先在门控副本核对前序包。空数据报可被识别并锁止，不会挡住后续 STOP。保持既有的 250 ms 窗口与排队上限，未执行队列动作。
+复测新增空包并将跳号与超前时钟分开，165 组全部通过，原 26 组排队停止通过。独立 C# 共 96 项通过。Python 回归 865 项、另 20 个子测试通过，Windows 共享锁 1 项跳过，anyio 弃用警告 1 条。历史打包使用临时测试替身。未启动 Unity，未连接设备。
+恢复先核实本分支与远端，再运行 python Tools/BCIMotorLab/run_csharp.py 和 regression.py。下一步补充协议说明、异常复现与待测边界。

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.Serialization;
 using System.Text;
 using Neuralife.Sdk;
 
@@ -64,21 +65,28 @@ namespace Neuralife.G2
         {
             // Inspect even the packets after a not-yet-due sample. STOP preempts
             // every queued confirmation, including an earlier CLOSE in this tick.
-            while (receiver.Available > 0)
+            void Reject(string reason) => Gate.RejectLiveBatch(pending,ms,
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),reason);
+            // Available reports zero for an empty datagram as well as an
+            // empty socket. An invalid datagram must not hide a queued STOP.
+            while (receiver.Client.Poll(0,SelectMode.SelectRead))
             {
                 IPEndPoint endpoint = null;
                 var data = receiver.Receive(ref endpoint);
-                var p = Wire.Decode<MotorPacket>(new UTF8Encoding(false, true).GetString(data));
+                MotorPacket p;
+                try { p = Wire.Decode<MotorPacket>(new UTF8Encoding(false, true).GetString(data)); }
+                catch (Exception ex) when (ex is DecoderFallbackException || ex is SerializationException)
+                { Reject("invalid_live"); return; }
                 if (p.session != Gate.Session || p.origin != "live" || p.side != "right" ||
                     p.v != MotorPacket.Version || p.tMs > ms + MotorGate.Timeout)
-                { Gate.Stop("session_or_clock"); return; }
+                { Reject("session_or_clock"); return; }
                 if (p.command == "STOP")
                 {
                     Gate.PreemptLiveStop(pending,p,ms,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
                     return;
                 }
                 if (pending.Count >= 3 || p.seq != (Gate.Last?.seq ?? -1)+1+pending.Count)
-                { Gate.Stop("live_sequence"); return; }
+                { Reject("live_sequence"); return; }
                 pending.Enqueue(p);
             }
             if (pending.Count==0 || pending.Peek().tMs>ms) return;

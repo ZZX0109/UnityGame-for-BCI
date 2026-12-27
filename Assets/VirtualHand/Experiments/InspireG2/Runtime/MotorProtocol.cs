@@ -167,20 +167,32 @@ namespace Neuralife.G2
             return true;
         }
 
-        // Preempt pending motion immediately, but only attribute an end to
-        // the sender when the whole received prefix validates in order.
-        internal void PreemptLiveStop(IEnumerable<MotorPacket> pending,MotorPacket stop,int ms,long nowUtcMs)
+        // Check the prefix even when the next datagram cannot be decoded
+        // or fails admission. A later error cannot erase an earlier fault.
+        MotorGate ProbePending(IEnumerable<MotorPacket> pending,int ms,long nowUtcMs)
         {
-            if (Stopped) return;
-            if (Origin!="live" || stop?.command!="STOP") { Stop("invalid_stop"); return; }
             // Receive replaces references and never mutates packets. The
             // probe may validate a queued decision without applying it.
             var probe=(MotorGate)MemberwiseClone();
             foreach (var packet in pending)
             {
-                if (!probe.Receive(packet,nowUtcMs)) { Stop(probe.Termination); return; }
-                if (packet.tMs<ms-Timeout) { Stop("late_packet"); return; }
+                if (!probe.Receive(packet,nowUtcMs)) break;
+                if (packet.tMs<ms-Timeout) { probe.Stop("late_packet"); break; }
             }
+            return probe;
+        }
+
+        internal void RejectLiveBatch(IEnumerable<MotorPacket> pending,int ms,long nowUtcMs,string error)
+        {
+            if (!Stopped) Stop(ProbePending(pending,ms,nowUtcMs).Termination ?? error);
+        }
+
+        internal void PreemptLiveStop(IEnumerable<MotorPacket> pending,MotorPacket stop,int ms,long nowUtcMs)
+        {
+            if (Stopped) return;
+            var probe=ProbePending(pending,ms,nowUtcMs);
+            if (probe.Stopped) { Stop(probe.Termination); return; }
+            if (Origin!="live" || stop?.command!="STOP") { Stop("invalid_stop"); return; }
             probe.Receive(stop,nowUtcMs);
             if (probe.Last==stop)
             {

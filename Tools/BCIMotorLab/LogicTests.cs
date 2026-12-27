@@ -36,6 +36,85 @@ class LogicTests
         Check(!gate.Receive(p) && gate.Stopped && !gate.Receive(P(2,"CLOSE")) &&
               gate.ClosingSince == -1, test);
     }
+    // The same two warmup heartbeats can arrive with the initial REST,
+    // after REST, or in separate polls before either heartbeat is due.
+    static void HeartbeatStops()
+    {
+        int trials=0, wrong=0, evidence=0, exceptions=0;
+        foreach(string batch in new[]{"initial","together","split"})
+        foreach(string prefix in new[]{"ok","drift","expired","loss","model"})
+        foreach(string tail in new[]{"end","invalid_signal","wrong_side","future","duplicate",
+                                       "gap","bad_end","utf8","json","empty","stale"})
+        {
+            using var live=new MotorSession(MotorTask.Gaze,false,"live");
+            using var sender=new System.Net.Sockets.UdpClient();
+            var report=new MotorReport(live);
+            MotorPacket Beat(int n) => new MotorPacket {
+                session=live.Id, origin="live", model="M1", unit="uV", channels=61, hz=512,
+                seq=n, tMs=125*n, command="REST", reason="warmup",
+                sentMs=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+            };
+            void SendBytes(byte[] bytes) => sender.Send(bytes,bytes.Length,"127.0.0.1",17540);
+            void Send(MotorPacket p) => SendBytes(System.Text.Encoding.UTF8.GetBytes(Neuralife.Sdk.Wire.Encode(p)));
+            Send(Beat(0));
+            if(batch!="initial") live.Step(0);
+            var before=live.Gate.Last;
+            var first=Beat(1);
+            var second=Beat(2);
+            var stop=Beat(3);
+            stop.command="STOP"; stop.tMs=251; stop.reason="end";
+            if(prefix=="drift") first.score=.8;
+            if(prefix=="expired") first.sentMs-=1000;
+            if(prefix=="loss") second.quality="lost";
+            if(prefix=="model") second.model="tangent";
+            Send(first);
+            if(batch=="split") live.Step(0);
+            Send(second);
+            switch(tail)
+            {
+                case "invalid_signal": stop.tMs=252; stop.quality="lost"; stop.reason=tail; break;
+                case "wrong_side": stop.side="left"; break;
+                case "future": stop.tMs=276; break;
+                case "duplicate": Send(Beat(2)); break;
+                case "gap": var gap=Beat(4); gap.tMs=260; Send(gap); break;
+                case "empty": SendBytes(Array.Empty<byte>()); break;
+                case "bad_end": stop.decision=true; break;
+                case "utf8": SendBytes(new byte[]{255}); break;
+                case "json": SendBytes(new byte[]{123,125}); break;
+                case "stale": stop.sentMs-=1000; break;
+            }
+            Send(stop);
+            Send(Beat(1)); // stale trailing traffic cannot revive a stopped session
+            string expected=prefix switch {
+                "drift"=>"heartbeat_changed", "expired"=>"stale_live",
+                "loss"=>"signal_lost", "model"=>"stream_changed", _=>tail switch {
+                    "wrong_side" or "future"=>"session_or_clock",
+                    "duplicate" or "gap"=>"live_sequence", "bad_end"=>"invalid_stop",
+                    "utf8" or "json" or "empty"=>"invalid_live", "stale"=>"stale_live", _=>tail
+                }
+            };
+            try { live.Step(25); }
+            catch(Exception e) when(e is System.Text.DecoderFallbackException ||
+                                    e is System.Runtime.Serialization.SerializationException)
+            { exceptions++; trials++; continue; }
+            var tick=new MotorTick{ms=25};
+            report.Add(live,tick);
+            if(live.Gate.Termination!=expected || tick.reason!=expected || report.Summary.termination!=expected)
+                wrong++;
+            bool terminal=expected=="end" || expected=="invalid_signal";
+            if(tick.seq!=(terminal?3:before?.seq) || tick.sourceMs!=(terminal?stop.tMs:before?.tMs) ||
+               tick.quality!=(terminal?stop.quality:"stopped") || terminal && live.DelayMs.HasValue) evidence++;
+            live.Step(50);
+            if(tick.command!="STOP" || tick.dispatchMs.HasValue || tick.prediction!=null || tick.score.HasValue ||
+               live.Gate.Command!="STOP" || live.Fusion || live.Decision || live.Waiting ||
+               live.Gate.ClosingSince!=-1 || report.Summary.decisions!=0 || live.Gate.Receive(first,first.sentMs.Value))
+                throw new Exception("heartbeat batch escaped STOP");
+            trials++;
+        }
+        Check(trials==165 && exceptions+wrong+evidence==0,
+              $"multi-heartbeat stops={trials} wrong causes={wrong} wrong evidence={evidence} exceptions={exceptions}");
+    }
+
     static void LiveBurst()
     {
         MotorPacket Row(int seq, long sent) => new MotorPacket {
@@ -319,6 +398,7 @@ class LogicTests
         Check(!new MotorGate("new","live").Receive(p,1251), "old live packet");
         LiveBurst();
         QueuedStops();
+        HeartbeatStops();
         var takeover = new MotorGate("new","external");
         takeover.Receive(P(0)); takeover.Stop("manual");
         Check(!takeover.Receive(P(1,"CLOSE")) && takeover.Command=="STOP", "manual takeover");
