@@ -50,7 +50,21 @@ namespace Neuralife.G2
         readonly Func<byte[]> readLive;
         readonly Func<long> utcNowMs;
         long? lastLiveUtcMs;
-        int next;
+        int next, batchStart;
+
+        // Called only after source completion. The SDK can consume several
+        // packets during one Pump. File playback consumes STOP as the last row.
+        internal void CopyPreemptedTo(ReplayBatch batch)
+        {
+            if (history!=null) batch.AddRange(history.Batch);
+            else if (rows!=null)
+                for(int i=batchStart;i<next-1;i++)
+                {
+                    var p=rows[i];
+                    batch.Add((p.seq,p.tMs,p.command,p.decision,p.prediction,p.score,p.reason));
+                }
+        }
+
         readonly Queue<MotorPacket> pending = new Queue<MotorPacket>();
 
         public MotorSession(MotorTask task, bool assist, string origin, string path = null, SdkHistory sdk = null)
@@ -188,8 +202,12 @@ namespace Neuralife.G2
                 if (Live) Poll(ms);
                 else if (history != null) History(ms);
                 else if (rows == null) Script(ms);
-                else while (next < rows.Count && rows[next].tMs <= ms && !Gate.Stopped)
-                    Gate.Receive(rows[next++]);
+                else
+                {
+                    batchStart=next;
+                    while (next < rows.Count && rows[next].tMs <= ms && !Gate.Stopped)
+                        Gate.Receive(rows[next++]);
+                }
                 if (!Waiting) Gate.CheckClock(ms);
                 if (ms >= Duration && !Gate.Stopped) Gate.Stop("duration");
             }

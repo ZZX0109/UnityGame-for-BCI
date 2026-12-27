@@ -1,9 +1,15 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using Neuralife.Sdk;
 
 namespace Neuralife.G2
 {
+    // Scalar input identity for offline comparison only. Never retain signal
+    // arrays or feed superseded decisions back into the execution gate.
+    internal sealed class ReplayBatch : List<(int seq, int ms, string command, bool decision,
+        string prediction, double? score, string reason)> { }
+
     // Offline only. One SDK session per file. The clock is DEMO time, not GDF time.
     public sealed class SdkHistory : IDisposable
     {
@@ -90,6 +96,7 @@ namespace Neuralife.G2
             }catch{selected?.Dispose();throw;}
         }
         readonly LocalLab lab;
+        internal readonly ReplayBatch Batch = new ReplayBatch();
         Decision[] decisions;
         public bool IsDecision {get;private set;}
         public double? Score {get;private set;}
@@ -137,10 +144,13 @@ namespace Neuralife.G2
             }else if(f.command=="REST" && Command!="REST"){Score=null;Prediction=null;}
             Command=f.command;
             if(Command=="STOP")Termination="file_stop";
+            else Batch.Add((Sequence,SampleMs,Command,IsDecision,Prediction,Score,
+                Command=="REJECT"?"below_threshold":null));
         }
         public void Pump(double seconds)
         {
             if(Termination!=null)return;
+            Batch.Clear();
             clock=seconds;
             string error=lab.Advance();
             if(error!="")Cancel(error);

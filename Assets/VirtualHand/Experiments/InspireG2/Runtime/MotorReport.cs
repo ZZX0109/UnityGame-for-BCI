@@ -76,6 +76,7 @@ namespace Neuralife.G2
         readonly LaneTracker[] trackers = {new LaneTracker(), new LaneTracker(), new LaneTracker()};
         string target, previous;
         int? completedAt;
+        readonly ReplayBatch preempted = new ReplayBatch();
         public MotorReport(MotorSession m)
         {
             Summary.session=m.Id; Summary.origin=m.Gate.Origin; Summary.task=m.Task.ToString();
@@ -231,7 +232,11 @@ namespace Neuralife.G2
             row.deviation=null;
             if (stopped)
             {
-                if (m.ReachedInputStop) completedAt=m.LastStepMs;
+                if (m.ReachedInputStop)
+                {
+                    completedAt=m.LastStepMs;
+                    m.CopyPreemptedTo(preempted);
+                }
                 row.lanes=null;
                 row.wristRequestMm=null;
             }
@@ -272,6 +277,7 @@ namespace Neuralife.G2
             b.pairedGraspRate=null;
             b.pairedDrops=null;
             if (a==null || completedAt!=ElapsedMs || prior.completedAt!=prior.ElapsedMs ||
+                !preempted.SequenceEqual(prior.preempted) ||
                 b.task!="Assistance" || a.task!=b.task || a.assisted==b.assisted ||
                 b.origin=="live" || a.origin!=b.origin || a.historyRun!=b.historyRun ||
                 a.model!=b.model || a.hz!=b.hz || a.channels!=b.channels || a.unit!=b.unit ||

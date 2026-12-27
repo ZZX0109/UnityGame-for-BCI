@@ -762,6 +762,69 @@ class LogicTests
         Check(errors==0 && files==6,"36 missing-lane reclose cases preserve unaffected lanes and null exports");
     }
 
+    static void MaskedStop(string root)
+    {
+        // Vary one packet that arrives after the last active step. Keep STOP,
+        // the preceding visible stream and (for SDK bursts) the last packet fixed.
+        MotorReport Run(bool assisted, string source, int at, string cmd="CLOSE",
+                        double? score=.7, string prediction="CLOSE", string reason=null, bool decision=true)
+        {
+            string path=root+".masked";
+            var packets=new[]{"REST","CLOSE","HOLD","REJECT","CLOSE","HOLD","OPEN","REST"}
+                .Select((c,i)=>P(i,c)).ToList();
+            var last=P(8,cmd);
+            last.tMs=at;
+            last.decision=decision;
+            last.score=score;
+            last.prediction=prediction;
+            last.reason=reason;
+            packets.Add(last);
+            if(source=="burst") packets.Add(new MotorPacket{seq=9,tMs=724,command="REST"});
+            var stop=P(packets.Count,"STOP");
+            stop.decision=false;
+            stop.tMs=725;
+            stop.reason="end";
+            packets.Add(stop);
+            SdkHistory sdk=null;
+            if(source=="external") File.WriteAllLines(path,packets.Select(p=>Neuralife.Sdk.Wire.Encode(p)));
+            else sdk=new SdkHistory("R2_INTENT,0,SIM\n"+string.Concat(
+                packets.Select(p=>$"{p.seq},{p.tMs},{p.command}\n")),"masked",true);
+            using var m=new MotorSession(MotorTask.Assistance,assisted,sdk==null?"external":"history",path,sdk);
+            var log=new MotorReport(m);
+            for(int t=0;t<=700;t+=25){m.Step(t);log.Add(m,new MotorTick{ms=t});}
+            int before=log.Summary.decisions;
+            m.Step(725);
+            log.Add(m,new MotorTick{ms=725});
+            log.Add(m,new MotorTick{ms=750});
+            var row=log.Ticks.Last();
+            if(log.Ticks.Count!=30 || row.ms!=725 || row.command!="STOP" || row.seq!=stop.seq ||
+                row.sourceMs!=725 || row.lanes!=null || row.score!=null || row.prediction!=null ||
+                row.dispatchMs!=null || row.decision || log.Summary.decisions!=before || log.Summary.rejects!=1)
+                throw new Exception("preempted input escaped the stop gate");
+            return log;
+        }
+
+        int controls=0, commands=0, clocks=0, metadata=0;
+        foreach(string source in new[]{"external","history","burst"})
+        foreach(int t in Enumerable.Range(701,23))
+        {
+            var on=Run(true,source,t);
+            bool Alias(MotorReport other) => on.PairWith(other) || on.Summary.pairedSession!=null ||
+                on.Summary.pairedDrops!=null || on.Summary.pairedGraspRate!=null;
+            if(!on.PairWith(Run(false,source,t))) controls++;
+            if(Alias(Run(false,source,t,"REJECT"))) commands++;
+            if(Alias(Run(false,source,t==723?722:t+1))) clocks++;
+        }
+        var reference=Run(true,"external",701);
+        if(reference.PairWith(Run(false,"external",701,score:.71))) metadata++;
+        if(reference.PairWith(Run(false,"external",701,prediction:"OPEN"))) metadata++;
+        if(reference.PairWith(Run(false,"external",701,reason:"changed"))) metadata++;
+        if(Run(true,"external",701,"REST",null,null).PairWith(Run(false,"external",701,"REST",null,null,decision:false))) metadata++;
+        Console.WriteLine($"masked stop controls={controls} commands={commands} clocks={clocks} metadata={metadata}");
+        Check(controls==0,"same-step STOP supersedes masked inputs and identical trials still pair");
+        Check(commands==0 && clocks==0 && metadata==0,"compare every masked input before pairing");
+    }
+
     static void ReportWrites(string file)
     {
         int cases=0, counts=0, frames=0, events=0, terminal=0, samples=0, files=0;
@@ -1191,6 +1254,7 @@ class LogicTests
         GraspRounds(args[0]);
         RecloseAndStop(args[0]);
         HistoryBoundary(args[0]);
+        MaskedStop(args[0]);
         ReportWrites(args[0]);
         RepeatedPresetSteps();
         var takeover = new MotorGate("new","external");
