@@ -122,7 +122,7 @@ static class CoreChecks
             FoldDynamics fold=null;
             foreach(var line in System.IO.File.ReadLines(args[1])){
                 var r=Array.ConvertAll(line.Split(','),double.Parse);
-                if(r[1]==0)fold=new FoldDynamics((int)r[2]);
+                if(r[1]==0)fold=new FoldDynamics((int)r[2],r.Length>10?(int)r[10]:7);
                 fold.Step(r[3],r[4]>0,r[5]>0,(int)r[6],r[7],r[8]>0,r[9]);
                 output.Write(string.Join(",",r[0],r[1],fold.Steps,fold.Stopped?1:0,fold.Depth,fold.Stretch,fold.Overlap));
                 foreach(var jawItem in fold.Pads)
@@ -453,6 +453,13 @@ static class CoreChecks
         spread=new PagePair(double.NaN,0,.004,.002,.25,true);
         spread.Step();
         Verify(spread.Stopped&&spread.Steps==0&&spread.Pins==0,"invalid page input");
+        foreach(int size in new[]{5,7,9}){
+            var cloth=new FoldDynamics(4,size);
+            Verify(cloth.Points.Length==size*size&&cloth.Size==size&&
+                Math.Abs(cloth.Points[size*size-1].X-.2)<1e-9,"fold resolution");
+            cloth.Step(0,true,true,2);cloth.Stop();cloth.Step(.1,true,true,2);
+            Verify(cloth.Stopped&&cloth.Released&&cloth.Steps==1&&cloth.Pads[1].Contacts==0,"fold stop");
+        }
         var towel=new FoldDynamics();
         for(int i=0;i<160;i++)towel.Step(Math.Min(1,i/90.0),i<100,i<100,2);
         Console.WriteLine($"3D towel steps {towel.Steps} overlap {towel.Overlap} peak {towel.Peak} stretch {towel.Stretch}");

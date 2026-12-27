@@ -3,15 +3,17 @@ using System.Collections.Generic;
 
 namespace Neuralife.R6
 {
-    // Fixed 7 x 7 topology. All state is local to this lab. SI units, Y up.
+    // Fixed topology per session (5, 7 or 9 nodes per side). All state is local to this lab. SI units, Y up.
     public sealed class FoldDynamics
     {
         public const int N=7;
-        const int M=N*N;
-        const double W=M/.035,Thickness=.003,Gap=2*Thickness;
-        public readonly DPoint[] Points=new DPoint[M];
-        readonly DPoint[] old=new DPoint[M],v=new DPoint[M],dx=new DPoint[M];
-        readonly int[] degree=new int[M];
+        public readonly int Size;
+        readonly int M;
+        readonly double W;
+        const double Thickness=.003,Gap=2*Thickness;
+        public readonly DPoint[] Points;
+        readonly DPoint[] old,v,dx;
+        readonly int[] degree;
         public readonly Jaw[] Pads;
         readonly int sub;
         readonly double h;
@@ -28,26 +30,30 @@ namespace Neuralife.R6
         readonly List<Face> faces=new List<Face>();
         struct Pair{public int A,B,C,D;}
         readonly List<Pair> vt=new List<Pair>(),ee=new List<Pair>();
-        readonly DPoint[] low=new DPoint[M],high=new DPoint[M];
-        static bool Adjacent(int i,int j)=>Math.Abs(i/N-j/N)<=1&&Math.Abs(i%N-j%N)<=1;
+        readonly DPoint[] low,high;
+        bool Adjacent(int i,int j)=>Math.Abs(i/Size-j/Size)<=1&&Math.Abs(i%Size-j%Size)<=1;
         static double Clamp(double a)=>Math.Max(0,Math.Min(1,a));
-        public FoldDynamics(int substeps=4){
+        public FoldDynamics(int substeps=4,int size=N){
+            if(size!=5&&size!=7&&size!=9)throw new ArgumentException("size");
+            Size=size;M=size*size;W=M/.035;
+            Points=new DPoint[M];old=new DPoint[M];v=new DPoint[M];dx=new DPoint[M];
+            low=new DPoint[M];high=new DPoint[M];degree=new int[M];
             if(substeps!=2&&substeps!=4&&substeps!=8)throw new ArgumentException("substeps");
             sub=substeps;h=1.0/60/sub;
             for(int i=0;i<M;i++){
-                Points[i]=new DPoint((i/N)*.20/(N-1),Thickness,(i%N)*.14/(N-1));
-                if(i%N==N-1||i/N==N-1)continue;
-                faces.Add(new Face{A=i,B=i+1,C=i+N});
-                faces.Add(new Face{A=i+1,B=i+N+1,C=i+N});
+                Points[i]=new DPoint((i/Size)*.20/(Size-1),Thickness,(i%Size)*.14/(Size-1));
+                if(i%Size==Size-1||i/Size==Size-1)continue;
+                faces.Add(new Face{A=i,B=i+1,C=i+Size});
+                faces.Add(new Face{A=i+1,B=i+Size+1,C=i+Size});
             }
             for(int i=0;i<M;i++)for(int j=i+1;j<M;j++){
-                int a=j/N-i/N,b=Math.Abs(j%N-i%N);
+                int a=j/Size-i/Size,b=Math.Abs(j%Size-i%Size);
                 bool bend=a+b==2&&Math.Max(a,b)==2;
                 var e=new Link{A=i,B=j,Bend=bend,Rest=(Points[i]-Points[j]).Length};
                 if(!Adjacent(i,j))separate.Add(e);
                 if(!bend&&!Adjacent(i,j))continue;
                 links.Add(e);degree[i]++;degree[j]++;
-                if(!bend&&(a+b==1||j%N<i%N))edges.Add(e);
+                if(!bend&&(a+b==1||j%Size<i%Size))edges.Add(e);
             }
             lambda=new double[links.Count];
             for(int i=0;i<M;i++)foreach(var t in faces)
@@ -58,18 +64,23 @@ namespace Neuralife.R6
                 if(!Adjacent(a.A,b.A)&&!Adjacent(a.A,b.B)&&!Adjacent(a.B,b.A)&&!Adjacent(a.B,b.B))
                     ee.Add(new Pair{A=a.A,B=a.B,C=b.A,D=b.B});
             }
-            Pads=new[]{new Jaw(Points[M-N]),new Jaw(Points[M-1])};
+            Pads=new[]{new Jaw(Points[M-Size],M),new Jaw(Points[M-1],M)};
         }
         public sealed class Jaw{
             public DPoint Center,Force;
             public int Contacts;
             public bool Closed;
             DPoint speed,total,rest;
-            readonly DPoint[] anchors=new DPoint[M];
-            readonly bool[] memory=new bool[M];
-            readonly double[] weights=new double[M];
+            readonly DPoint[] anchors;
+            readonly bool[] memory;
+            readonly double[] weights;
+            readonly int M;
+            readonly double W;
             double inverse;
-            public Jaw(DPoint start){Center=start;}
+            internal Jaw(DPoint start,int count){
+                Center=start;M=count;W=count/.035;
+                anchors=new DPoint[M];memory=new bool[M];weights=new double[M];
+            }
             internal void Clear(){
                 speed=Force=total=default;
                 Closed=false;Contacts=0;
@@ -207,14 +218,14 @@ namespace Neuralife.R6
             Stretch=0;
             foreach(Link e in links)if(!e.Bend)Stretch=Math.Max(Stretch,Math.Abs((Points[e.A]-Points[e.B]).Length/e.Rest-1));
             // fold.Cloth.metrics compares all mirror pairs in the XZ table plane.
-            int hits=0,spatial=0;
-            for(int i=0;i<3;i++)for(int j=0;j<N;j++){
-                var d=Points[i*N+j]-Points[(N-1-i)*N+j];
+            int hits=0,spatial=0,pairs=Size*(Size/2);
+            for(int i=0;i<Size/2;i++)for(int j=0;j<Size;j++){
+                var d=Points[i*Size+j]-Points[(Size-1-i)*Size+j];
                 if(d.Length<.025)spatial++;
                 d.Y=0;
                 if(d.Length<.025)hits++;
             }
-            Overlap=hits/21.0;SpatialOverlap=spatial/21.0;Peak=Math.Max(Peak,Depth);Steps++;
+            Overlap=(double)hits/pairs;SpatialOverlap=(double)spatial/pairs;Peak=Math.Max(Peak,Depth);Steps++;
         }
         DPoint lastL=new DPoint(.2,.003,0),lastR=new DPoint(.2,.003,.14);
     }

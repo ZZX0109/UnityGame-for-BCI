@@ -85,7 +85,7 @@ namespace Neuralife.R6
             public int stableRelease;
             public bool pagePassed,doubleTurn,pageRetry;
             public int pageSteps,upperCaught,lowerCaught,pagePins,extraProbes;
-            public int foldSteps,buttonSteps;public double strain,travelMm,depthMm,tipOffsetMm,tiltDegrees;public string socket,buttonReason;public double coverageXZ,coverage3D,stretch,peakDepthMm;
+            public int foldSteps,foldSize,buttonSteps;public double strain,travelMm,depthMm,tipOffsetMm,tiltDegrees;public string socket,buttonReason;public double coverageXZ,coverage3D,stretch,peakDepthMm;
             public int recoveries; public double freeMm,reliefMm; public int nodes,bodySteps;public double forceResidual,marginN,rollDeg;
             public int step,page,link;
             public bool stopped,held;
@@ -108,7 +108,7 @@ namespace Neuralife.R6
                 buttonSteps=ButtonSteps,strain=apertureCloth?.Strain??0,travelMm=(apertureCloth?.Travel??0)*1000,
                 buttonReason=apertureCloth?.Reason??"",socket=full&&chain==2?sequence.Gauge.Sensor:"",
                 depthMm=sequence.Gauge.Depth*1000,tipOffsetMm=sequence.Gauge.Radial*1000,tiltDegrees=sequence.Gauge.Tilt,
-                foldSteps=FoldTicks,coverageXZ=fold?.Overlap??0,coverage3D=fold?.SpatialOverlap??0,
+                foldSteps=FoldTicks,foldSize=fold?.Size??0,coverageXZ=fold?.Overlap??0,coverage3D=fold?.SpatialOverlap??0,
                 stretch=fold?.Stretch??0,peakDepthMm=(leaves?.Peak??fold?.Peak??apertureCloth?.Peak??0)*1000,
                 contactPhase=current?.Phase??"",contactReason=current?.Reason??"",nodes=current?.Count??0,
                 bodySteps=current?.Steps??0,forceResidual=current?.Residual??0,marginN=current?.Margin??0,rollDeg=current?.Angle??0,
@@ -173,7 +173,8 @@ namespace Neuralife.R6
         public void SetPageLab(bool retry){
             dualPage=true;edgeRetry=retry;softTask=2;source=link=chain=0;ResetLab(2);
         }
-        readonly Vector3[] netPoints=new Vector3[FoldDynamics.N*FoldDynamics.N];
+        Vector3[] netPoints;
+        int gridSize=FoldDynamics.N;
         public int FoldTicks=>fold?.Steps??0;
         public void SetFoldLab(){
             react=true;quality=1;material=2;softTask=1;source=link=0;ResetLab(2);
@@ -267,7 +268,9 @@ namespace Neuralife.R6
             fixture=new Fixture((Fixture.Tool)tool,.018);signal=new EmgWindow();door=new Hinge();foam=new Compression();
             cloth=softTask==0?null:new Sheet((Sheet.Kind)(softTask-1));
             if(cloth!=null)cloth.Substeps=2<<quality;
-            fold=Page==2&&softTask==1&&react?new FoldDynamics(2<<quality):null;
+            fold=Page==2&&softTask==1&&react?new FoldDynamics(2<<quality,gridSize):null;
+            if(fold!=null&&(netPoints==null||netPoints.Length!=fold.Points.Length))
+                netPoints=new Vector3[fold.Points.Length];
             leaves=Page==2&&softTask==2&&dualPage?PagePair.EdgeCase(edgeRetry):null;
             releaseL=releaseR=lowTraction=false;
             softRemainder=0;path=0;
@@ -597,7 +600,7 @@ namespace Neuralife.R6
             if(fold!=null){
                 var offset=new Vector3(-.45f,.58f,-.22f);
                 for(int i=0;i<netPoints.Length;i++)netPoints[i]=offset+4.5f*V3(fold.Points[i]);
-                Surface.UpdateMesh(mesh,netPoints,FoldDynamics.N);
+                Surface.UpdateMesh(mesh,netPoints,fold.Size);
                 foreach(var pad in fold.Pads){
                     var q=offset+4.5f*V3(pad.Center);
                     Box(q,Vector3.one*.045f,pad.Closed?Gold:Slate,Quaternion.identity);
@@ -934,6 +937,8 @@ namespace Neuralife.R6
                     if(retry!=edgeRetry)SetPageLab(retry);
                     GUILayout.Label("Upper = teal, lower = gold. 60 Hz / 2 substeps / medium.");
                 }else if(fold!=null){
+                    int grid=5+2*GUILayout.Toolbar((gridSize-5)/2,new[]{"5 x 5","7 x 7","9 x 9"});
+                    if(grid!=gridSize){gridSize=grid;ResetLab(Page);}
                     GUILayout.BeginHorizontal();
                     if(GUILayout.Button("Release L"))releaseL=true;
                     if(GUILayout.Button("Release R"))releaseR=true;

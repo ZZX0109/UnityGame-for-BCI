@@ -4,6 +4,24 @@ namespace Neuralife.R6.Tests
 {
     public class R6Tests
     {
+        [TestCase(5)]
+        [TestCase(7)]
+        [TestCase(9)]
+        public void MeshMatchesControllerResolution(int size){
+            var solver=new FoldDynamics(4,size);
+            var mesh=new Mesh();
+            try{
+                var points=new Vector3[size*size];
+                solver.Step(0,true,true,2);
+                for(int i=0;i<points.Length;i++){
+                    var p=solver.Points[i];
+                    points[i]=new Vector3((float)p.X,(float)p.Y,(float)p.Z);
+                }
+                Surface.UpdateMesh(mesh,points,size);
+                Assert.AreEqual(6*(size-1)*(size-1),mesh.triangles.Length);
+                Assert.AreEqual(points.Length,mesh.vertexCount);
+            }finally{Object.DestroyImmediate(mesh);}
+        }
         [TestCase(false,-1)]
         [TestCase(true,1)]
         public void PilotNeedsContactAndHasBoundedRecovery(bool driver,int sign)

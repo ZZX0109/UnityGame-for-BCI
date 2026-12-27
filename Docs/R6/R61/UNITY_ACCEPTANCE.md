@@ -93,3 +93,7 @@ if ($LASTEXITCODE -ne 0 -or !(Test-Path $env:NEURALIFE_R61_EXE)) { throw "Build 
 Lab → D Grip，桌面输入，选 D、3D contact solver、Key roll。分别选 Manual、Hint、Plan，点击 Close、Run。固定初始 −40°，第 15–44 步输入每步 0.9°，读角延迟两步，50 Hz、94 步。切换条件自动重置。无失联的 Plan 应达到持有、上移 >25 mm、滑移 ≤8 mm、最终绝对角度 ≤5°。Manual 与 Hint 不自动纠偏，轨迹应一致。Export 复查 fingerPolicy、fingerPassed、fingerAidDeg ≤50、fingerPeakDeg ≤2、slipMm、rollDeg、indexLoss 与 extraFinger。勾选食指丢失重做三组，检查 46–52 步触点数变化。松开 Close 或失焦必须锁止。退出后复查原自由抓取和光学输入。运行 PlayMode 的 RollHasAnIndependentClockAndStops。
 
 模拟器使用接触点代理。临时增加辅助指与食指缺失是离散试验条件，指位切换未解算完整手部解剖或自碰撞。该页未写入光学手姿，也不代替 PyBullet 极滑物体试验。
+
+## C 毛巾网格切换
+
+先跑 MeshMatchesControllerResolution。C XPBD → Towel 开双夹爪响应，默认 7×7。分别选择 5、7、9 网格，切换后核对会话更新、初始尺寸不跳变、无残余点或越界、节点数为 25、49、81。每组跑 4 子步软材料，再测 2/8 子步、硬/中材料、Slick、单侧提前松开和 Stop。导出 foldSize、foldSteps、foldPassed、coverageXZ、coverage3D、stretch、peakDepthMm。检查 CPU 帧时间、GC 与 simulation backlog，9×9 是压力测试，不能靠跳步维持帧率。对照同网格 Python 记录，失败也需一致。

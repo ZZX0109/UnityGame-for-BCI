@@ -1,4 +1,4 @@
-"""Cross-solver check of all 49 nodes, commanded time, actual contacts and jaw forces."""
+"""Cross-solver check of all nodes, commanded time, actual contacts and jaw forces."""
 
 import csv, hashlib, subprocess, sys
 from pathlib import Path
@@ -7,7 +7,9 @@ from fold_contact import fold
 from trial import ROOT, revision, dump
 
 
-def run(dest):
+def run(dest, n=7):
+    if n not in (5, 7, 9):
+        raise ValueError("grid")
     folder = Path(dest).resolve()
     if folder.is_relative_to(ROOT):
         raise ValueError("external")
@@ -47,6 +49,7 @@ def run(dest):
                         0 if name == "zero" else 0.04 if name == "slick" else 0.55,
                         int(valid),
                         0.009 if name == "asymmetric" else 0,
+                        *([n] if n != 7 else []),
                     ]
                 )
     path = folder / "points.csv"
@@ -62,12 +65,12 @@ def run(dest):
         check=True,
     )
     x = np.loadtxt(path, delimiter=",")
-    if not np.isfinite(x).all() or x.shape != (len(specs) * 160, 170):
+    if not np.isfinite(x).all() or x.shape != (len(specs) * 160, 23 + 3 * n * n):
         raise ValueError("lost/nonfinite")
     rows = []
     for i, (name, sub, mat) in enumerate(specs):
         trace = []
-        r = fold(name, sub, material=mat, trace=trace)
+        r = fold(name, sub, n=n, material=mat, trace=trace)
         first = None
         peak = force = 0.0
         post = events = 0
@@ -83,7 +86,7 @@ def run(dest):
                 len(trace) - 1 if stopped else k + 1
             )
             p = (
-                np.max(np.linalg.norm(u[23:].reshape(49, 3) - t["points"], axis=1))
+                np.max(np.linalg.norm(u[23:].reshape(n * n, 3) - t["points"], axis=1))
                 * 1000
             )
             df = 0.0
@@ -131,6 +134,7 @@ def run(dest):
             sha=revision(),
             cmd=sys.argv,
             rows=rows,
+            grid=n,
             steps=len(x),
             sha256=hashlib.sha256(inputs.read_bytes()).hexdigest(),
         ),
@@ -140,4 +144,4 @@ def run(dest):
 
 
 if __name__ == "__main__":
-    run(sys.argv[1])
+    run(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 7)
