@@ -18,7 +18,7 @@ def write_clocks(folder):
     folder.mkdir()
     for hz in (250,512):
         model = limit_model(hz)
-        for mode in ("flat","invalid","short","nan","range","power"):
+        for mode in ("flat","invalid","short","nan","range","power","masked"):
             rows = fragmented_tail(hz,model,12 if hz==250 else 32,mode,"cross")
             path = folder/f"tail-{hz}-{mode}.jsonl"
             path.write_text("".join(encode(row)+"\n" for row in rows),encoding="utf-8")

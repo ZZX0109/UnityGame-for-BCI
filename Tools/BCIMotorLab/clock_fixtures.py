@@ -50,6 +50,9 @@ def limit_stream(hz,model,mode):
                     data[:,0] = 0
                 if mode=="invalid":
                     valid[-1] = False
+                elif mode=="masked":
+                    data = np.ma.array(data,mask=False)
+                    data[-1,-1] = np.ma.masked
             yield Block(origin,i+1,i*hz,hz,names,"uV",data,valid)
         raise AssertionError("decoder read beyond deadline")
 
@@ -76,9 +79,17 @@ def fragmented_tail(hz,model,tail,mode,split):
         data[start:,names.index("C4")] = 1e13
         if mode=="power":
             data[-hz,0] = 8
-    elif mode=="range":
-        data[start+tail//2,-1] = 1e16
-        valid[-1] = False
+    elif mode in ("range","masked","bad_mask"):
+        if mode=="range":
+            data[start+tail//2,-1] = 1e16
+        else:
+            data = np.ma.array(data,mask=False)
+            data[start+tail//2,-1] = np.ma.masked
+        if mode=="bad_mask":
+            valid = np.ma.array(valid,mask=False)
+            valid[-1] = np.ma.masked
+        else:
+            valid[-1] = False
     elif mode!="flat":
         raise ValueError(mode)
     cuts = {"whole":(), "cross":(start-1,start+tail//2),

@@ -161,3 +161,9 @@ run_csharp.py 49 项通过，仅独立 .NET 和本机模拟环回。regression.p
 15:59 核对远端、两分支基线和工作树，起点 6c78a8e。新增 80 项，初测 56 项失败。NumPy 转换会读取被遮蔽电极的底层数值，掩码中的缺测或复数、时间间隔类型可误作二元标记。按块保留遮蔽信息，将缺测电极视为无效采样，先拒绝当前块中缺失或类型非法的有效性标记。保留布尔、整数、实数 0 和 1 兼容性。
 新 80 项及原输入 11 项通过。完整 Python 回归 588 项与 20 个子测试通过，Windows 共享锁 1 项跳过，anyio 弃用警告 1 条。独立 C# 83 项通过。只读流使用内存替身。Unity 和真机按用户要求暂缓。
 恢复时核对远端和分支，运行 test_array_validity.py、test_fragment_faults.py 及 regression.py。下一步补齐契约、报告和验收说明。
+
+## 2026-12-27 16:08:28 北京时间 · verify masked tail ordering at heartbeat and deadline boundaries · 检查点 5064f2d
+
+已核对远端代码 5064f2d。将遮蔽电极与未知有效性标记同现的测试延伸到一次决策和心跳之后。250 和 512 Hz 在同片内拒绝结构错误，分开到下一片则分别保留 1128、2158 ms 停止。末点恰为 600000 ms 的遮蔽电极优先于恒值和到期。
+数组专项 82 项计入 Python 全量 590 项，另 20 个子测试通过，1 项 Windows 锁测试跳过和 1 条 anyio 警告。独立 C# 回放 85 项通过，含 14 个跨片组合。按用户要求未运行 Unity 与真机。
+恢复核对工作树和远端，复跑 test_array_validity.py、test_integrity.py -k deadline 和 run_csharp.py。下一步归档本轮结果。

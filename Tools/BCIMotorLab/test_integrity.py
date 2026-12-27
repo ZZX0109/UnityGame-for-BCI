@@ -144,7 +144,7 @@ def test_corrupt_scope_on_heartbeat(stream,change):
 def test_deadline_signal_priority(hz):
     from .clock_fixtures import limit_model, limit_stream
     model = limit_model(hz)
-    for mode,reason in (("flat","flat_channel"),("invalid","invalid_signal"),("clean","duration")):
+    for mode,reason in (("flat","flat_channel"),("invalid","invalid_signal"),("masked","invalid_signal"),("clean","duration")):
         rows = limit_stream(hz,model,mode)
         stop = rows[-1]
         assert stop["reason"]==reason and stop["command"]=="STOP"

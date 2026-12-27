@@ -95,3 +95,21 @@ def test_invalid_npz_type_precedes_missing_sample(tmp_path,field,kind):
     np.savez(path,**fields,channels=CHANNELS_32,sample_rate_hz=250)
     with pytest.raises(ValueError):
         list(decode(recorded(path,origin="synthetic"),"synthetic",Model("sim32",None)))
+
+
+@pytest.mark.parametrize("hz,tail",[(250,12),(512,32)])
+def test_missing_flag_and_electrode_after_heartbeat(hz,tail):
+    from .clock_fixtures import fragmented_tail, limit_model
+    from .evaluate import decisions
+    model=limit_model(hz)
+    expected=fragmented_tail(hz,model,tail,"nan","whole")
+    assert expected[-1]["reason"]=="invalid_signal" and expected[-1]["tMs"]==(1128 if hz==250 else 2158)
+    assert len(decisions(expected))==1 and not expected[-2]["decision"]
+    for split in ("whole","cross","single"):
+        assert fragmented_tail(hz,model,tail,"masked",split)==expected
+    # The malformed flag is after the masked electrode. It invalidates the
+    # current block, but must not be fetched if it belongs to a later block.
+    for split in ("whole","cross"):
+        with pytest.raises(ValueError,match="invalid stream"):
+            fragmented_tail(hz,model,tail,"bad_mask",split)
+    assert fragmented_tail(hz,model,tail,"bad_mask","single")==expected
