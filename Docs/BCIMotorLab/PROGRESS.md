@@ -271,3 +271,10 @@ run_csharp.py 49 项通过，仅独立 .NET 和本机模拟环回。regression.p
 
 远端代码 f890507 已核验。文档记录活动帧、重复写入和同毫秒停止的优先级、旧版失败及 90 对文件的验证范围。GitHub 查询未返回本次代码推送工作流。Unity 与真机仍暂缓，未测场景内存开销。
 恢复先核实分支和远端，再按 LOCAL_VALIDATION.md 检查 report writes 和 repeated preset steps。下一步可离线复查多轮抓放中 HOLD 与 CLOSE 的切换、缺测恢复和辅助配对。
+
+## 2026-12-27 23:45:52 北京时间 · Preserve grasp evidence across HOLD and CLOSE and reject incomplete assistance pairs · 检查点 d2e358c
+
+从 d2e358c 恢复，核对远端、基线和上轮记录。修正测试替身在 1300 ms 把 STOP 当作第三轮 CLOSE 的断言后，旧报告在 40 组双轮试次中有 32 组计次或成功率错误、34 组计时错误、32 组配对指标异常。配对失败残留旧汇总、JSON 和 HTML，7 组同步漏帧均误配。
+连续 HOLD 与 CLOSE 沿用首个 CLOSE 的时钟、持有和失效记录，保留独立决策事件。圆柱抓握缺测时不用闭合度代替实际抓持。整轮未观测保留缺测，恢复后的不完整请求不能计成功。配对检查从零起的 25 ms 步进并清理旧结果。
+48 组扩展试次及 7 组漏帧复测偏差均为零。纯 C# 118 项通过。Python 回归 865 项和 20 个子测试通过，Windows 共享锁跳过 1 项，anyio 警告 1 条。限模拟输入、临时历史替身与本机回环，Unity 和真机按要求暂缓。
+恢复时先核实本分支和远端，再按 LOCAL_VALIDATION.md 复跑 run_csharp.py 与 regression.py。下一步同步计时、配对与缺测口径。

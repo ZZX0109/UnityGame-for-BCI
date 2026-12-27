@@ -514,6 +514,82 @@ class LogicTests
               "empty polls never refresh the source watchdog");
     }
 
+    // Drive the real SDK replay clock. Only the lane observations are fixtures.
+    static void GraspRounds(string file)
+    {
+        MotorReport Run(bool assist, int mask, string fault="", int omit=-1)
+        {
+            string csv="R2_INTENT,0,SIM\n0,0,REST\n";
+            int seq=1;
+            for(int round=0;round<2;round++)
+            foreach(string command in new[]{"CLOSE","HOLD",(mask&(1<<round))==0?"HOLD":"CLOSE",
+                                             "HOLD","OPEN","REST"})
+            {
+                csv+=$"{seq},{100*seq},{command}\n";
+                seq++;
+            }
+            csv+=$"{seq},{100*seq},STOP\n";
+            using var m=new MotorSession(MotorTask.Assistance,assist,"history",sdk:new SdkHistory(csv,"rounds",true));
+            var log=new MotorReport(m);
+            for(int t=0;t<=m.Duration;t+=25)
+            {
+                m.Step(t);
+                if(t==omit) continue;
+                int u=t%600;
+                if(t<m.Duration && u>=100 && u<500 && m.Gate.ClosingSince!=t-u+100) throw new Exception($"changed close clock at {t} {m.Gate.Command} {m.Gate.ClosingSince} {m.Gate.Termination}");
+                var lanes=Enumerable.Range(0,3).Select(i=>{
+                    bool hole=i==2 && (fault=="missing" && t==225 || fault=="late" && t==100 || fault=="blind");
+                    return new MotorLane{
+                        closure=u<150 || u>=525 ? 0 : u<200 ? .25 : 1,
+                        grip=hole?null:u>=325 && u<500, geometry=hole?null:!(i==1 && fault=="geometry" && t==225),
+                        dropped=hole?null:i==0 && fault=="drop" && t>=225 && t<=250,
+                        released=hole?null:u==500
+                    };
+                }).ToArray();
+                log.Add(m,new MotorTick{ms=t,lanes=lanes});
+            }
+            if(log.Summary.termination!="file_stop" || log.Ticks.Count!=(omit<0?53:52))
+                throw new Exception("incomplete replay fixture");
+            return log;
+        }
+
+        int cases=0, counts=0, times=0, pairs=0, source=0;
+        foreach(int mask in Enumerable.Range(0,4))
+        foreach(string fault in new[]{"","drop","geometry","missing","late","blind"})
+        foreach(bool assist in new[]{false,true})
+        {
+            var a=Run(assist,mask,fault);
+            var b=Run(!assist,mask);
+            var s=a.Summary;
+            var rates=new double?[]{fault=="drop"?.5:1,fault=="geometry"?.5:1,
+                                     fault=="blind"?null:(fault=="missing" || fault=="late")?.5:1};
+            if(!s.graspRate.SequenceEqual(rates) || s.attempts[0]!=2 || s.attempts[1]!=2 ||
+               s.attempts[2]!=(fault=="blind"?0:2) || s.drops[0]!=(fault=="drop"?1:0) ||
+               fault=="blind" && s.drops[2]!=null) counts++;
+            if(a.Ticks.Where(t=>t.command=="CLOSE" || t.command=="HOLD").Any(t=>
+                t.lanes.Where((l,i)=>l.responseMs!=(t.ms%600==150?50:(int?)null) ||
+                    l.completeMs!=(t.ms%600==325 && !(fault=="blind" && i==2)?225:(int?)null)).Any())) times++;
+            if(!b.PairWith(a) || b.Summary.pairedSession!=s.session ||
+               !b.Summary.pairedGraspRate.SequenceEqual(rates) || !b.Summary.pairedDrops.SequenceEqual(s.drops)) pairs++;
+            if(s.decisions!=6+(mask&1)+(mask>>1) || a.Events.Count(t=>t.decision)!=s.decisions) source++;
+            cases++;
+        }
+        var on=Run(true,3);
+        var off=Run(false,3,"drop");
+        bool matched=on.PairWith(off);
+        bool mismatch=on.PairWith(Run(false,1));
+        var folder=on.Export(Path.GetDirectoryName(file));
+        bool stale=on.Summary.pairedSession!=null || on.Summary.pairedGraspRate!=null || on.Summary.pairedDrops!=null ||
+            File.ReadAllText(Path.Combine(folder,"results.json")).Contains(off.Summary.session) ||
+            File.ReadAllText(Path.Combine(folder,"report.html")).Contains(off.Summary.session);
+        int gaps=new[]{0,175,225,300,500,700,1225}.Count(t=>Run(true,3,omit:t).PairWith(Run(false,3,omit:t)));
+        Console.WriteLine($"grasp rounds {cases} counts={counts} timing={times} pairs={pairs} source={source} stale={stale} gaps={gaps}");
+        Check(counts==0 && source==0,"two grasp rounds preserve decisions, evidence and one request per closure");
+        Check(times==0,"HOLD to CLOSE preserves first response and completion time");
+        Check(pairs==0 && matched && !mismatch && !stale && on.PairWith(off),"assistance pairs replace old comparison and clear rejected exports");
+        Check(gaps==0,"identically incomplete replays cannot form an assistance pair");
+    }
+
     static void ReportWrites(string file)
     {
         int cases=0, counts=0, frames=0, events=0, terminal=0, samples=0, files=0;
@@ -940,6 +1016,7 @@ class LogicTests
         IdlePolls();
         IdleWatchdog();
         ReplayIsolation(args[0]);
+        GraspRounds(args[0]);
         ReportWrites(args[0]);
         RepeatedPresetSteps();
         var takeover = new MotorGate("new","external");

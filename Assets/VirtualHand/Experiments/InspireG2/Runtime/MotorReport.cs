@@ -104,12 +104,14 @@ namespace Neuralife.G2
             int? onset;
             bool closing, responded, complete, attempt, releasing, held, invalid, wasDropped, released;
 
-            public void Add(int i, MotorSummary s, MotorTick row, MotorLane lane, bool edge)
+            bool awaitingGrip;
+
+            public void Add(int i, MotorSummary s, MotorTick row, MotorLane lane, bool edge, bool wrap)
             {
-                // These are one-shot outputs even if the caller reuses its lane buffer.
-                lane.responseMs=lane.completeMs=null;
                 bool close=row.command=="CLOSE" || row.command=="HOLD";
-                if (edge && row.command!="HOLD")
+                // A new decision can reaffirm the same physical closure. Match
+                // MotorGate.ClosingSince without erasing an earlier loss.
+                if (edge && !(close && closing))
                 {
                     onset=row.command=="REJECT" ? null : row.sourceMs;
                     baseline=prior; closing=close; responded=complete=false;
@@ -118,13 +120,28 @@ namespace Neuralife.G2
                         releasing=true;
                         invalid |= row.command=="REJECT";
                     }
-                    if (close && lane.grip.HasValue)
+                    awaitingGrip=close;
+                    if (close)
                     {
-                        attempt=true;
+                        attempt=false;
                         releasing=held=invalid=released=false;
-                        s.attempts[i]++;
                     }
                 }
+                // Count only requests with observations. If the lane recovers
+                // late, incomplete evidence cannot certify a successful grasp.
+                if (awaitingGrip && lane?.grip!=null)
+                {
+                    awaitingGrip=false;
+                    attempt=true;
+                    s.attempts[i]++;
+                }
+                if (lane==null || !lane.grip.HasValue)
+                {
+                    if (attempt || awaitingGrip) invalid=true;
+                    if (lane==null) return;
+                }
+                // These are one-shot outputs even if the caller reuses its lane buffer.
+                lane.responseMs=lane.completeMs=null;
                 if (onset.HasValue && row.command!="STOP")
                 {
                     double change=(closing?1:-1)*(lane.closure-baseline);
@@ -133,7 +150,7 @@ namespace Neuralife.G2
                         lane.responseMs=row.ms-onset;
                         responded=true;
                     }
-                    bool done=closing ? (lane.grip ?? (lane.closure>=.9)) : lane.closure<=.1;
+                    bool done=closing ? (lane.grip ?? (!wrap && lane.closure>=.9)) : lane.closure<=.1;
                     if (!complete && done && responded)
                     {
                         lane.completeMs=row.ms-onset;
@@ -211,10 +228,9 @@ namespace Neuralife.G2
             }
             bool edge=row.command!=previous;
             if (row.lanes!=null)
-            {
                 row.deviation=row.lanes.Max(l=>l.closure)-row.lanes.Min(l=>l.closure);
-                for (int i=0;i<3;i++) trackers[i].Add(i,s,row,row.lanes[i],edge);
-            }
+            if (!stopped)
+                for (int i=0;i<3;i++) trackers[i].Add(i,s,row,row.lanes?[i],edge,m.Wrap);
             // Never retain caller-owned buffers. In particular, using one
             // again for manual STOP must not overwrite the preceding action.
             var snapshot=row.Snapshot();
@@ -230,6 +246,11 @@ namespace Neuralife.G2
         {
             var a=prior?.Summary;
             var b=Summary;
+            // A failed replacement must not leave the previous comparison
+            // visible in either the summary or its HTML/JSON exports.
+            b.pairedSession=null;
+            b.pairedGraspRate=null;
+            b.pairedDrops=null;
             if (a==null || b.task!="Assistance" || a.task!=b.task || a.assisted==b.assisted ||
                 b.origin=="live" || a.origin!=b.origin || a.historyRun!=b.historyRun ||
                 a.model!=b.model || a.hz!=b.hz || a.channels!=b.channels || a.unit!=b.unit ||
@@ -239,6 +260,11 @@ namespace Neuralife.G2
             for(int i=0;i<Ticks.Count;i++)
             {
                 var x=prior.Ticks[i]; var y=Ticks[i];
+                // Identical omissions in both reports are still gaps. A terminal
+                // marker alone can share the preceding action's clock tick.
+                bool terminal=i==Ticks.Count-1;
+                if ((y.command=="STOP")!=terminal ||
+                    (y.ms!=25*i && !(terminal && i>0 && y.ms==Ticks[i-1].ms))) return false;
                 if(x.ms!=y.ms || x.seq!=y.seq || x.sourceMs!=y.sourceMs || x.target!=y.target ||
                    x.prediction!=y.prediction || x.score!=y.score || x.command!=y.command ||
                    x.decision!=y.decision || x.quality!=y.quality || x.reason!=y.reason)return false;
