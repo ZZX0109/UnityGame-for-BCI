@@ -16,6 +16,7 @@ python Tools/R4Interaction/study.py --swap-demo --out MySwaps
 python Tools/R4Interaction/study.py --jaw-demo --out MyJaws
 python Tools/R4Interaction/study.py --jaw-gap-demo --out MyJawGaps
 dotnet run --project Tools/R4Interaction/Check.csproj -- --staggered MyStaggered.csv
+dotnet run --project Tools/R4Interaction/Check.csproj -- --regrip MyRegrip.csv
 python Tools/R4Interaction/unity_evidence.py
 ```
 
@@ -44,6 +45,12 @@ python Tools/R4Interaction/unity_evidence.py
 3. `zone6_output` 与 `zone7_output` 表示脱落当步的两区输出。Fake 只产生一次 simulated 回执。Unsupported 记为 unsupported，Visual 仅有视觉提示，Off 没有观察事件。空白表示该项没有记录。所有时间都是合成步号，不能用来估计设备延迟。
 
 打开 `MyStaggered.csv` 可查看 3200 组离线合夹记录。每轮从一次原目标失效开始，步号 1 是再次按下后的第一步。试次中的 `free_at` 表示 #310 解除占用的步号，`contact_at` 表示当前目标恢复双侧接触的步号。两者相差最多四步。按 `reason` 筛选可区分当步仍被占用的 `owned` 和恢复接触时已过期的按压 `retry_pinch`。正常接近时拒绝和重按栏留空。步号来自合成输入，不能换算为设备响应时间。
+
+打开 `MyRegrip.csv` 查看 576 组同物复夹。按工具、手侧、频率、`prior_sliding`、`free_at` 和 `first_exit` 分组，比较 Off、Visual、Fake、Unsupported 四种条件。这里的所有位移和输入均由程序构造。
+
+- 第 4 步夹住 #310，第 7 步松夹。若此时已越过 3 mm 限位，`first_exit` 为 slip，否则为 open。第 11 步恢复接触，争抢在第 10、11 或 12 步解除。旧按压都不能直接取得目标。
+- 第 15 步再次夹住。两次夹住当步的 2.2 mm 接近位移仍参加夹紧判定，`approach_slips` 应为 0。第 16 步出现 2.1 mm 的持有位移，提示开启时 `held_slip_step` 为 16，关闭时留空。第 17 步才满足连续上升两步的趋势预警条件。
+- `receipt` 和 `requests_at_onset` 只统计第 16 步。若第 6 步已发生滑移，90 和 100 Hz 的两次提示间隔不足 180 ms，应显示 cooldown。50 Hz 已过冷却。视觉状态仍可显示滑移。第 20 步超限并同时松夹，必须记录脱落。
 
 `simultaneous_peak` 按同时持有的目标数计算，不包括工具柄。每个物体独立保存等待步、撤销次数与末步状态。末步仍持有目标时，保留已获得的放稳计数、点数和轨迹，整轮放稳率及路径比较留空。禁止用这些记录更新练习历史。
 
@@ -86,6 +93,8 @@ python Tools/R4Interaction/unity_evidence.py
 **争抢解除与接触恢复错开**　夹头暂时没有读数时，已被其他手占用的目标仍受保护。若按下期间目标被占用，随后才恢复接触，即使此时物体已自由，也会撤销这次合夹。请在解除占用后重新按下，再连续确认三步。若按下后的第一步目标已自由，或夹头接近另一件自由物体，则可以正常接近。
 
 **换物与滑移**　餐夹或镊子的两侧工作面需要接触同一物体。第一次接触只建立位置参照，滑移留空。夹住后按夹住时的位置计算累计偏移。换物、换手、重绑关节、失去工作面或漏步会切断原参照。夹头从 #310 跳到 #311 时，原物的脱离记录不能把两件物体的间距当成滑移。重新合夹仍需连续三步确认。
+
+使用新版报告中的 `jaw_slip_v` 区分数据。版本 2 核对夹头反馈的当前目标、握柄手侧和夹持步数。持有滑移最早在夹住后一步出现，稳定和趋势预警最早在夹住后两步出现。版本 1 仍可读取，但夹住当步的反馈可能混入接近位移。没有版本标记时该字段为空。
 
 在仓库根目录执行 `python Tools/R4Interaction/check.py`，查看 `144 target changes`、`4096 independent slip translations` 和 `84 jaw faults`。这三组分别检查目标切换和重新夹取、改变坐标原点时滑移量的一致性、脱离档案是否与当前目标相符。
 
