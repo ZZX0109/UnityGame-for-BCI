@@ -92,6 +92,12 @@ class Checks
                 trials++;
             }
             s.Reset(GooseInput.PinchPractice, course.Lift, course);
+            var retry = GooseSession.Layout(72, course.Count);
+            int far = Array.IndexOf(retry, course.Count - 1);
+            int old = retry[far];
+            Require(s.RetryNear(far, retry) >= 0 && course.Z(retry[far]) < course.Z(old), "return closer");
+            Require(retry.Distinct().Count() == 18 && s.Stores == 0 && s.Attempts == 0, "assistance only");
+            Require(s.RetryNear(far, retry) < 0, "no second move");
             if (side != GooseSide.Either)
                 Require(!s.Begin(s.Epoch, 1, 0, 1-hand, 0, true, true, false), "wrong side hold");
             for (int i = 0; i < 3; i++)

@@ -26,6 +26,8 @@ def select(lines, key):
         if action in {"tracking_lost", "tracking_changed", "timeout", "paused", "focus_lost", "disabled",
                       "stale_or_owner_changed", "invalid_pose", "hint_request"}:
             raise ValueError("Unassisted uninterrupted rounds only")
+    if summary["assisted_retry"] or summary["near_retry"]:
+        raise ValueError("Assisted recovery cannot enter an unassisted pair")
     if summary["hints"]:
         raise ValueError("Hints are not allowed")
     return {k: start[k] for k in SETTINGS}, summary

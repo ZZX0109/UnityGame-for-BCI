@@ -39,6 +39,9 @@ namespace Neuralife.VirtualHand
             contact.Phase == TrackedDesk.Contact.GripPhase.Recovering;
         public Vector3 Thumb => tips[0];
         public Vector3 Index => tips[1];
+        public float ThumbRadius => radii[0];
+        public float IndexRadius => radii[1];
+        public Quaternion PalmRotation => palm.rotation;
 
         public W02SphereGrip(BoxCollider table)
         {

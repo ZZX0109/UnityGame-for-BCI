@@ -1,4 +1,5 @@
 using System.Collections;
+using GooseCove.Workshop;
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
@@ -15,6 +16,48 @@ namespace GooseCove.Sorting.Tests
         {
             if (root != null) Object.Destroy(root);
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator WorkshopRestartsWithoutBindings()
+        {
+            root = new GameObject("Workshop test");
+            var scene = root.AddComponent<FreeHandSandbox>();
+            scene.task = Bench.Free;
+            scene.ticksPerReplayFrame = 1;
+            yield return null;
+            for (int i = 0; i < 30; i++) yield return new WaitForFixedUpdate();
+            Assert.AreEqual(1, scene.Core.Handovers);
+            scene.task = Bench.Sort;
+            scene.alternateLayout = true;
+            scene.Restart();
+            foreach (var item in scene.Core.Parts) Assert.AreEqual(-1, item.Owner);
+            for (int i = 0; i < 120; i++) yield return new WaitForFixedUpdate();
+            Assert.IsTrue(scene.Core.Order.Complete);
+            Assert.AreEqual(3, scene.Core.Places);
+        }
+
+        [UnityTest]
+        public IEnumerator AssistedLossSwapsCloserWithNoCredit()
+        {
+            root = new GameObject("Assisted retry test");
+            var game = root.AddComponent<GooseTable>();
+            game.initialInput = GooseInput.ExternalHold;
+            game.policy = GoosePolicy.Fixed;
+            game.nearRetry = true;
+            var events = new List<GooseTable.Entry>();
+            game.Recorded += events.Add;
+            yield return null;
+            int far = 0;
+            for (int i = 1; i < 6; i++) if (game.Anchor(i).z > game.Anchor(far).z) far = i;
+            Vector3 before = game.Anchor(far);
+            Assert.IsTrue(game.BeginHold(game.Epoch, 1, far, 0, true, true));
+            Assert.IsFalse(game.Observe(game.Epoch, 1, far, 0, before, false, true));
+            Assert.IsTrue(game.Anchor(far).z < before.z);
+            Assert.IsTrue(events.Exists(e => e.action == "near_retry" && e.assistedRetry && e.swapId >= 0));
+            Assert.AreEqual(GooseResult.Rejected, game.Release(game.Epoch, 1, far, 0, before, true, true));
+            Assert.AreEqual(0, game.Groups);
+            Assert.IsTrue(game.BeginHold(game.Epoch, 2, far, 0, true, true));
         }
 
         [UnityTest]

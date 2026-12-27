@@ -166,6 +166,28 @@ namespace GooseCove.Sorting
             Lifted = Entered = false;
         }
 
+        // Swap cells, not object identities. Prefer an empty foreground cell;
+        // preserve a bijection even on a full board and after undo.
+        public int RetryNear(int id, int[] cells)
+        {
+            if (Course == null || Held >= 0 || !IsCarry || !Board.CanTake(id)) return -1;
+            int best = id;
+            float Rank(int i) => Course.Z(cells[i]) + .12f * Math.Abs(Course.X(cells[i]) - Course.TrayX);
+            for (int i = 0; i < Course.Count; i++)
+            {
+                if (Rank(i) >= Rank(id)) continue;
+                bool empty = Board.Place(i) != GoosePlace.Table;
+                bool bestEmpty = Board.Place(best) != GoosePlace.Table;
+                if (best == id || (empty && !bestEmpty) || (empty == bestEmpty && Rank(i) < Rank(best)))
+                    best = i;
+            }
+            if (best == id) return -1;
+            int prior = cells[id];
+            cells[id] = cells[best];
+            cells[best] = prior;
+            return best;
+        }
+
         // All objects are simultaneously accessible, with three of each kind.
         public static int[] Layout(int seed, int count = GooseRound.Size)
         {

@@ -37,6 +37,10 @@ namespace GooseCove.Sorting
         [Range(.05f, .35f)] public float heightLimit = .17f;
         [Tooltip("ExternalHold uses W02 contacts in this standalone scene. Do not attach another hold writer.")]
         public bool useW02;
+        [Tooltip("Practice only. After loss, move the target to a closer reachable row. Logged as assistance.")]
+        public bool nearRetry;
+        bool assisted;
+        int lastHolder = -1;
 
         internal readonly GooseSession Session = new GooseSession();
         public long Epoch => Session.Epoch;
@@ -223,9 +227,11 @@ namespace GooseCove.Sorting
         {
             if (View == null) return;
             w02?.Reset();
-            Cancel("round_end");
+            Cancel("round_cancelled");
             if (roundId != null) Event("round_end");
             Session.Reset(input, course.Lift, course);
+            assisted = nearRetry && Session.IsCarry;
+            lastHolder = -1;
             sourceName = input == GooseInput.ExternalHold && w02 != null ? "W02" : input.ToString();
             trackingFault = false;
             Blocked = !course.Fits(scaleAtStart) || (input == GooseInput.Mouse && side != GooseSide.Either) ||
@@ -329,6 +335,7 @@ namespace GooseCove.Sorting
             if (!Ready || Blocked || !Session.Board.CanTake(id) ||
                 !Session.Begin(epoch, ticket, id, hand, Now, fresh, confirmed, View.Inside(View.Center(id))))
                 return false;
+            lastHolder = hand;
             restY = View.Bottom(id);
             View.Highlight(cells[id]);
             View.Caption(Session, "抬起目标   Lift");
@@ -394,6 +401,7 @@ namespace GooseCove.Sorting
             else fresh = false;
             bool inside = View.Inside(View.Center(id));
             bool lifted = Session.Lifted;
+            if (explicitOpen && fresh && hand == Session.Hand) Event("opening_observed", id, hand);
             var result = Session.Release(epoch, ticket, id, hand, Now, inside, fresh, explicitOpen);
             if (result != GooseResult.Rejected) ShowResult(result, id, hand);
             else Return(id, !fresh ? "tracking_lost" : !explicitOpen ? "unconfirmed_release" :
@@ -419,12 +427,21 @@ namespace GooseCove.Sorting
         {
             if (reason == "tracking_lost" || reason == "timeout" || reason == "tracking_changed" ||
                 reason == "invalid_pose" || reason == "stale_or_owner_changed") trackingFault = true;
-            Event(reason, id);
+            Event(reason, id, lastHolder);
+            bool retryable = reason == "support_lost" || reason == "tracking_lost" || reason == "timeout" ||
+                reason == "outside" || reason == "not_lifted" || reason == "outside_limits" ||
+                reason == "unconfirmed_release";
+            int swapped = assisted && retryable ? Session.RetryNear(id, cells) : -1;
             View.Refresh(Session, cells);
+            if (swapped >= 0)
+            {
+                View.Highlight(cells[id]);
+                Event("near_retry", id, lastHolder, swapped);
+            }
             View.Caption(Session, reason == "outside_limits" ? "RETURN   超出范围" :
                 reason == "tracking_lost" ? "TRACKING   再试" :
                 reason == "not_lifted" ? "LIFT   抬起目标" : "再试   Retry");
-            Event("auto_return", id);
+            Event("auto_return", id, lastHolder);
             Changed?.Invoke(GooseResult.Rejected, id);
         }
 
@@ -433,7 +450,8 @@ namespace GooseCove.Sorting
         {
             public string schema = "goose-cove/1";
             public string round, input, action, policy, source, side;
-            public int level, goal;
+            public int level, goal, swapId;
+            public bool assistedRetry;
             public float near, far, ceiling, limitX, belowEyes;
             public int seed, id, hand, groups, slots, attempts, stores, interruptions, undos, hints;
             public long epoch;
@@ -454,12 +472,13 @@ namespace GooseCove.Sorting
             catch (Exception ex) { Debug.LogWarning("Goose Cove logging unavailable " + ex.Message); }
         }
 
-        void Event(string action, int id = -1, int hand = -1)
+        void Event(string action, int id = -1, int hand = -1, int swapped = -1)
         {
             if (log == null && Recorded == null) return;
             var entry = new Entry
             {
                 round = roundId, seed = seed, input = Mode.ToString(), action = action,
+                assistedRetry = assisted, swapId = swapped,
                 id = id, hand = hand, groups = Groups, slots = Session.Board.SlotCount,
                 attempts = Session.Attempts, stores = Session.Stores, interruptions = Session.Interruptions,
                 undos = Session.Undos, hints = Session.Hints, epoch = Epoch, seconds = Now - roundStart,

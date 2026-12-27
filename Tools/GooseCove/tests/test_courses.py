@@ -1,4 +1,6 @@
 import json
+import hashlib
+import tempfile
 from pathlib import Path
 import sys
 import unittest
@@ -6,6 +8,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from report import report
 from pairs import compare, select
+from device_trials import summarize
 
 
 def round_events(key, duration=12, **extra):
@@ -54,6 +57,30 @@ class CourseTests(unittest.TestCase):
                 list(report(rows[:1] + [json.dumps(dict(json.loads(rows[1]), **changed))] + rows[2:]))
         with self.assertRaises(ValueError):
             list(report(rows[:2] + rows[3:]))
+
+    def test_assisted_retry_and_device_mapping(self):
+        rows = list(round_events("test", assistedRetry=True))
+        retry = json.dumps(dict(json.loads(rows[0]), action="near_retry", swapId=4))
+        rows.insert(1, retry)
+        with self.assertRaises(ValueError):
+            select(rows, "test")
+        payload = "\n".join(rows).encode()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "test").write_bytes(payload)
+            record = dict(file="test", sha256=hashlib.sha256(payload).hexdigest())
+            doc = dict(schema="goose-device/1", build="f"*40, posture="seated",
+                       model="synthetic", firmware="fixture", logs=[record])
+            index = summarize(doc, root)
+            self.assertEqual(index["rounds"][0]["near_retry"], 1)
+            self.assertEqual(index["rounds"][0]["assisted_retry"], True)
+            self.assertEqual(sum(s["evidence"] == "missing" for s in index["matrix"]), 5)
+            self.assertEqual(index["matrix"][4]["rounds"], ["test"])
+            with self.assertRaises(ValueError):
+                summarize(dict(doc, logs=[record, record]), root)
+            (root / "test").write_bytes(payload + b" ")
+            with self.assertRaises(ValueError):
+                summarize(doc, root)
 
     def test_blocked_has_no_success(self):
         first = next(round_events("a"))

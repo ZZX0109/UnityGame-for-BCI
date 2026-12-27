@@ -7,10 +7,10 @@ import re
 import sys
 from collections import Counter
 
-COUNTS = ("tracking_lost", "timeout", "auto_return")
+COUNTS = ("tracking_lost", "timeout", "auto_return", "opening_observed", "support_lost", "near_retry")
 COLUMNS = ("round", "input", "seed", "outcome", "first_attempt_s", "elapsed_s",
            "groups", "attempts", "stores", "undos", "hints", "interruptions",
-           *COUNTS, "level", "side", "goal", "policy", "source", "left_stores", "right_stores")
+           *COUNTS[:3], "level", "side", "goal", "policy", "source", "left_stores", "right_stores", "assisted_retry", *COUNTS[3:])
 GEOMETRY = ("reach", "spacing", "scale", "lift", "near", "far", "ceiling", "limitX", "belowEyes")
 SETTINGS = ("seed", "input", "source", "side", "level", "goal", "policy", *GEOMETRY)
 STORES = ("Stored", "Matched", "Won")
@@ -18,6 +18,8 @@ STORES = ("Stored", "Matched", "Won")
 
 def configuration(row, n):
     mode = row["input"]
+    if type(row.get("assistedRetry", False)) is not bool:
+        raise ValueError(f"Line {n}: invalid recovery setting")
     if mode not in ("ControllerRay", "Mouse", "PinchPractice", "ExternalHold"):
         raise ValueError(f"Line {n}: unknown input")
     # Old logs identified neither the course nor the controller hand.
@@ -61,6 +63,10 @@ def report(lines):
             raise ValueError(f"Line {n}: missing start")
         current = sessions[key]
         previous = current["row"]
+        if previous.get("assistedRetry") != row.get("assistedRetry"):
+            raise ValueError(f"Line {n}: recovery setting changed")
+        if action == "near_retry" and not row.get("assistedRetry"):
+            raise ValueError(f"Line {n}: unmarked assistance")
         if current["ended"] or current["versioned"] != versioned or any(
                 row.get(k) != previous.get(k) for k in SETTINGS):
             raise ValueError(f"Line {n}: configuration changed or round ended")
@@ -106,6 +112,7 @@ def report(lines):
         yield {**{k: row[k] for k in COLUMNS if k in row}, "round": key,
                "first_attempt_s": session["first"], "elapsed_s": row["seconds"],
                "outcome": status, **{k: session["counts"][k] for k in COUNTS},
+               "assisted_retry": row.get("assistedRetry", False),
                "left_stores": session["sides"][0] if sided else None,
                "right_stores": session["sides"][1] if sided else None}
 

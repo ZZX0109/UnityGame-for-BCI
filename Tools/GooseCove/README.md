@@ -106,3 +106,23 @@ dotnet run --project tests/GooseChecks.csproj -- tests/vectors.tsv
 - 检查六款和十八只身份、提示可见性、撤销、满槽第七只成组、连续重开、低于抬高阈值、篮外松手、失追、遮挡、暂停、重新定位、重复回调和解绑后迟到样本。自动返回不得补分。
 - 重点核对坐姿距离、目标遮挡、手柄方向、捏取门槛、帧率、发热与图形兼容性。确认日常取杯等原任务保持原有输入和计分。
 - 回退时关闭独立场景并切回测试前分支。新生成的场景与设备日志单独保管。无需替换既有抓取系统。
+
+## 第三阶段入口
+
+[FreeHandSandbox 与无声按键回放](Workshop.md) 包含 G06、G13–G15、G20、G21 离线研究和 D06 复验。使用独立的 **Tools → Goose Cove → Create Free Hand Sandbox** 场景。
+
+### G10 近处重试
+
+原三消场景可在 Play 前开启 Near Retry，默认关闭。只适用于捏取或外部搬运。失追、支撑丢失或落点失败时，若有更近的合适出生格，目标与该格的物件交换出生位置，优先选择空格。没有更近的格子就回原位。绿色底圈提示新的恢复点。不会代替玩家入篮或增加分数。重新抓取需要新的持有票据。撤销仍恢复对应编号的物体。
+
+`assisted_retry` 记录本轮是否启用该辅助，`near_retry` 记录实际交换次数。日志的 swapId 可复原交换。opening_observed 是程序识别的张开，support_lost 是支撑丢失，tracking_lost 是失追，auto_return 是系统恢复动作。不能直接用这些事件推断主观意图或真实误掉率。启用辅助的轮次不进入 pairs.py 的无辅助游戏对照。
+
+### G11 头显复验索引
+
+在本地按同一实际构建和头显条件准备一份清单，仅写设备型号，不写设备序列号。每项日志按原始字节计算 SHA-256。清单和数据仅保留在获批环境。
+
+```json
+{"schema":"goose-device/1","build":"REPLACE_WITH_40_HEX_COMMIT","model":"REPLACE","firmware":"REPLACE","posture":"seated","logs":[{"file":"session.ndjson","sha256":"REPLACE"}]}
+```
+
+运行 `python3 device_trials.py manifest.json`。输出按左右手分开的 ControllerRay、PinchPractice 和 W02 六格记录索引。每轮保留尝试次数、提示、恢复与失败原因。无尝试、设置阻止或未记录手侧的轮次不能填补证据空缺。recorded 仅表示存在记录，真实构建、头显输入和成败仍需人工核验。G19 的跨任务前后对照继续使用 cup_transfer.py，真实迁移效果未验证。
