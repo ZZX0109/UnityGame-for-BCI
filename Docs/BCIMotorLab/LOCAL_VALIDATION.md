@@ -83,6 +83,8 @@ python Tools/BCIMotorLab/run_csharp.py
 
 排队停止复测包含在 `python Tools/BCIMotorLab/run_csharp.py`。预期 `queued stops=26, incorrect causes=0, incorrect evidence=0`，另有 5 项排队心跳对照。仅使用合成包、本机回环和内存，不连接设备。检查 2000 ms 决策尚未执行时就收到 2001 ms 正常结束或 2125 ms 缺测停止。已过期的决策应保留 stale_live。正常结束、异常停止和错包都必须立即锁止，决策数仍为 0。
 
+同一命令还应输出 `multi-heartbeat stops=165 wrong causes=0 wrong evidence=0 exceptions=0`。本机合成首包为 0 ms 的 REST，两个心跳在 125、250 ms。分别与首包同批、首包处理后同批、跨两次轮询送达。第 25 ms 轮询提前收到 251 ms 正常结束或 252 ms 信号异常时，均立即停止。验证 5 种心跳前缀与 11 种末尾事件组合。前序心跳已变更估计时，即使后续出现空包或错手 STOP，也应保留 heartbeat_changed，不产生动作、眼动确认、预测值或派发延迟。无有效来源时，来源序号和时间均应为空。
+
 发布时效专项运行 `python -m pytest -q Tools/BCIMotorLab/test_live_freshness.py`，预期 93 项。时钟和套接字都换成内存替身。检查片内起步、分片拼接、编码延迟、发送前时钟倒退以及波形开关。在新增样本年龄恰好 250 ms 时允许决策或心跳，超出 1 ns 就拒绝。合法末片包含缺测点时可见一次 2250 ms 的 STOP。若该片已过期或末点来自未来，最后一条应为 2125 ms 心跳。
 
 时钟专项运行 `python -m pytest -q Tools/BCIMotorLab/test_live_clock.py`，预期 90 项。使用生成的 61 通道 512 Hz 序列、虚拟时钟和内存发布替身，无须设备。首包在 0 ms，首次决策在 2000 ms，重复心跳在 2125 ms。末片首点若与前片末点重合，即使同时出现无效标记也应拒绝该片，不得多写 STOP。上片最后一点之后 1 ns 属于允许的边界，合法时钟下比较缺测、NaN 和有效性标志的逐包结果。
