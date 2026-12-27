@@ -73,7 +73,9 @@ namespace Neuralife.R6
         string saved="";
         [Serializable] class Summary
         {
-            public string session,source,stage,solver,contactPhase,contactReason;
+            public string session,source,stage,solver,contactPhase,contactReason,sequenceReason;
+            public bool shaftPassed,buttonPassed,foldPassed,tactileEnabled;
+            public int stableRelease;
             public int foldSteps,buttonSteps;public double strain,travelMm,depthMm,tipOffsetMm,tiltDegrees;public string socket,buttonReason;public double coverageXZ,coverage3D,stretch,peakDepthMm;
             public int recoveries; public double freeMm,reliefMm; public int nodes,bodySteps;public double forceResidual,marginN,rollDeg;
             public int step,page,link;
@@ -85,7 +87,11 @@ namespace Neuralife.R6
         public void Export(){
             var reach=Page==5&&twoLink?coupled:Page==3&&chain>0?sequence.Reach:null;
             var current=Page==3&&full?spatial:null;
-            var record=new Summary{session=Session,step=tick,page=Page,link=link,stopped=Stopped,held=current!=null?current.Owner!="":pair.Held,
+            var record=new Summary{session=Session,step=tick,page=Page,link=link,stopped=Stopped,held=fold!=null?!fold.Released:current!=null?current.Owner!="":pair.Held,
+                shaftPassed=sequence.Gauge.Passed,buttonPassed=apertureCloth?.Passed??false,
+                foldPassed=fold!=null&&!fold.Stopped&&fold.Steps==160&&fold.Released&&fold.Overlap>.5&&fold.Stretch<=.10&&fold.Peak<=.003,
+                sequenceReason=Page==3&&chain>0?sequence.Reason:"",stableRelease=sequence.StableRelease,
+                tactileEnabled=current!=null&&chain>0&&sequence.Tactile,
                 solver=apertureCloth!=null?"ButtonCloth":fold!=null?"FoldDynamics":current!=null?"ContactBody":Page==3?"Pinch3":"",
                 buttonSteps=ButtonSteps,strain=apertureCloth?.Strain??0,travelMm=(apertureCloth?.Travel??0)*1000,
                 buttonReason=apertureCloth?.Reason??"",socket=full&&chain==2?sequence.Gauge.Sensor:"",
@@ -99,7 +105,8 @@ namespace Neuralife.R6
                 freeMm=1000*sequence.FreeTravel,reliefMm=1000*sequence.PeakRelief,recoveries=sequence.Recoveries,joule=reach!=null?reach.Positive:Page==3&&chain>0?sequence.Work:exo.Positive,
                 reachMode=reach==null?"":reach.Mode.ToString(),reachReason=reach?.Reason??"",
                 wristMm=reach?.ErrorMm??0,axisMm=reach?.AxisMm??0,peakNm=reach?.Peak??0,aidMs=reach?.ActiveMs??0,
-                source=Page==0&&local?"local replay":source==1?"optical 26":"desktop"};
+                source=Page==0&&local?"local replay":Page==3&&chain>0?(source==1?"optical grip / scripted pads":"desktop grip / scripted pads"):
+                    fold!=null?"scripted fold":source==1?"optical 26":"desktop"};
             try{
                 saved="R61-"+Session+"-"+tick+".json";
                 System.IO.File.WriteAllText(System.IO.Path.Combine(Application.persistentDataPath,saved),JsonUtility.ToJson(record,true));
@@ -667,9 +674,11 @@ namespace Neuralife.R6
             }
             Bar(shoulder,e,.07f,White);Bar(e,w,.065f,White);Box(w,Vector3.one*.075f,Aqua,Quaternion.identity);
         }
+        Vector2 panelScroll;
         void OnGUI()
         {
-            GUILayout.BeginArea(new Rect(12,12,Mathf.Min(Screen.width-24,680),Mathf.Min(Screen.height-24,415)),GUI.skin.box);
+            GUILayout.BeginArea(new Rect(12,12,Mathf.Min(Screen.width-24,680),Mathf.Min(Screen.height-24,475)),GUI.skin.box);
+            panelScroll=GUILayout.BeginScrollView(panelScroll);
             int page=GUILayout.Toolbar(Page,Names);
             if(page!=Page){link=0;source=0;chain=0;ResetLab(page);}
             int l=GUILayout.Toolbar(link,new[]{"Lab","X01","X02","X03","X04","X05","Unlock"});
@@ -754,7 +763,7 @@ namespace Neuralife.R6
                 if(cc!=chain){chain=cc;link=0;ResetLab(Page);}
                 if(chain>0){
                     if(full){
-                        GUILayout.Label("Scripted pads / measured socket. Optical controls grip only.");
+                        GUILayout.Label("Scripted pads / simulated socket. Optical controls grip only.");
                         GUILayout.BeginHorizontal();
                         bool retry=GUILayout.Toggle(tactile,"Relief + one recovery");
                         if(retry!=tactile){tactile=retry;ResetLab(Page);}
@@ -813,12 +822,12 @@ namespace Neuralife.R6
                     if(choice!=(int)mode){mode=(VirtualElbow.Mode)choice;ResetLab(Page);}
                 }
             }
-            if(Page==2 || Page==4 || (Page==5 && !twoLink))
+            if((Page==2&&fold==null) || Page==4 || (Page==5 && !twoLink))
             {
                 GUILayout.Label(Page==2?(softTask==0?"Press / release":"Pinch first, slide, then release"):"Target");
                 input=GUILayout.HorizontalSlider(input,0,1);
             }
-            GUI.enabled=true;GUILayout.EndArea();
+            GUI.enabled=true;GUILayout.EndScrollView();GUILayout.EndArea();
         }
     }
 }
