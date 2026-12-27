@@ -1,0 +1,116 @@
+// Temporary .NET host only. The R4 gate and M12 state machine are original sources.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using Neuralife.G2;
+using Neuralife.Rehab;
+using Neuralife.Sdk;
+
+internal static class Trace
+{
+    const int Step = 25;
+    static void Check(bool ok, string why)
+    {
+        if (!ok) throw new InvalidDataException(why);
+    }
+
+    static Intent From(MotorPacket p) =>
+        new Intent(p.session, p.seq, p.tMs, p.command, p.decision, p.prediction);
+
+    static object Run(List<MotorPacket> packets, int subject, string variant, int offsetMm)
+    {
+        var gate = new MotorGate(packets[0].session, "synthetic");
+        var lab = new Imagery(gate.Session, "synthetic.motor")
+        {
+            Offset = variant == "centered" ? 0 : offsetMm / 1000.0,
+            Assist = variant == "off" ? 0 : .5, Playback = true
+        };
+        var trace = new List<object>();
+        bool injected = false;
+        int tick = 0;
+        foreach (var due in packets.GroupBy(p => ((p.tMs+Step-1)/Step)*Step))
+        {
+            while (tick < due.Key)
+            {
+                Check(gate.CheckClock(tick), "unexpected source timeout");
+                tick += Step;
+            }
+            var batch = due.ToArray();
+            // Independent negative control. A valid STOP replaces the first heartbeat
+            // after actual contact. Check both latches against the next original input.
+            if (variant == "stop_probe" && lab.Holding)
+            {
+                Check(batch.Length == 1 && !batch[0].decision, "missing probe heartbeat");
+                var stop = Wire.Decode<MotorPacket>(Wire.Encode(batch[0]));
+                stop.command = "STOP";
+                stop.reason = "diagnostic_stop";
+                batch[0] = stop;
+                injected = true;
+            }
+            foreach (var packet in batch)
+            {
+                if (gate.Receive(packet)) continue;
+                Check(gate.Stopped && gate.Last == packet && packet.command == "STOP",
+                      "gate rejected " + gate.Termination);
+                break;
+            }
+            if (!gate.Stopped) Check(gate.CheckClock(tick), "unexpected dispatch timeout");
+            var p = batch[0];
+            int before = lab.Actions;
+            bool heldBefore = lab.Holding;
+            lab.Time = p.tMs;
+            lab.Frame = tick / Step;
+            lab.ProcessMs = tick;
+            lab.Tick(tick, batch.Select(From).ToArray());
+            bool adopted = lab.Actions != before;
+            if (adopted) Check(!gate.Stopped && batch.Length == 1 && p.decision, "ungated action");
+            if (p.decision || gate.Stopped || lab.Locked || lab.Done)
+            {
+                trace.Add(new {
+                    p.seq, ms=p.tMs, applied_ms=tick, frame=lab.Frame, p.command, p.prediction, p.score,
+                    adopted, held_before=heldBefore, held_after=lab.Holding, placed=lab.Placed,
+                    state=lab.State, result=lab.Event
+                });
+            }
+            if (injected)
+            {
+                Check(gate.Stopped && lab.Locked && !adopted && !lab.Holding, "STOP did not latch");
+                int sum = lab.Actions;
+                var next = packets[p.seq + 1];
+                Check(!gate.Receive(next), "gate resumed");
+                lab.Tick(next.tMs, From(next));
+                Check(lab.Locked && lab.Actions == sum && !lab.Holding, "controller resumed");
+            }
+            if (lab.Locked || lab.Done) break;
+        }
+        Check(lab.Locked != lab.Done, "missing or ambiguous terminal state");
+        return new {
+            subject, variant, offset_mm=(int)Math.Round(lab.Offset*1000),
+            residual_mm=Math.Round(lab.Offset*1000*(1-lab.Assist.Value), 2),
+            stop_ms=packets.Last().tMs, terminal_ms=lab.Time, actions=lab.Actions,
+            rejects=lab.Rejects, decisions=lab.Decisions,
+            outcome=lab.Done ? "placed" : lab.Reason, injected, trace
+        };
+    }
+
+    static void Main()
+    {
+        var initial = (int[])Imagery.Boundaries.Clone();
+        Check(initial.SequenceEqual(new[]{100,300,500,800,1000}), "unexpected M12 schedule");
+        try
+        {
+            // R5.1 IntentLab extended schedule. Restored before process exit.
+            Array.Copy(new[]{100,300,500,4800,5000}, Imagery.Boundaries, 5);
+            for (int s=5000; s<5048; s++)
+            {
+                var source = MotorGate.Read(s + ".jsonl", "synthetic");
+                int offset = new Random(87000+s).Next(-25,26);
+                foreach (string mode in new[]{"fixed50","off","centered","stop_probe"})
+                    Console.WriteLine(JsonSerializer.Serialize(Run(source, s, mode, offset)));
+            }
+        }
+        finally { Array.Copy(initial, Imagery.Boundaries, initial.Length); }
+    }
+}

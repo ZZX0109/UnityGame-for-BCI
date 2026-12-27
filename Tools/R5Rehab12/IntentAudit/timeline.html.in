@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>M12 合成抓放逐例回放</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#162f40;--dim:#465f70;--line:#d9e2e6;--green:#006a55;--blue:#195590;--amber:#934f02;--red:#ae332b}
+body{margin:0;background:#f3f6f7;color:var(--ink);font:15px/1.55 "Noto Sans CJK SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1350px;margin:0 auto;padding:26px 30px 50px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}
+h1{font-size:27px;line-height:1.35;margin:6px 0 8px}p{margin:0;color:var(--dim)}
+small{font-size:13px;font-weight:600;color:var(--green);letter-spacing:.05em}
+.stats{display:flex;gap:28px;white-space:nowrap}
+.stats b{display:block;font-size:32px;line-height:1.18;letter-spacing:-1px}
+.stats span{font-size:13px;color:var(--dim)}
+button{cursor:pointer;border:1px solid var(--line);background:white;color:inherit;font:inherit}
+button:focus-visible{outline:3px solid #5692cf;outline-offset:-3px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+nav button{padding:7px 12px;border-radius:6px;font-size:14px}
+nav button[aria-pressed=true]{color:white;background:var(--ink);border-color:var(--ink)}
+.layout{display:grid;grid-template-columns:minmax(600px,1fr) 350px;gap:16px;align-items:start}
+.sheet,aside{background:white;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.legend{display:flex;flex-wrap:wrap;gap:6px 15px;padding:11px 14px;color:var(--dim);font-size:13px}
+.legend span::before{content:"";display:inline-block;margin-right:5px;vertical-align:1px}
+span.close::before{background:var(--green);width:9px;height:9px;border-radius:50%}
+span.open::before{background:var(--blue);width:8px;height:8px;transform:rotate(45deg)}
+span.waive::before{height:10px;border-left:2px solid #c47c20}
+span.stop::before{height:10px;border-left:4px solid var(--red)}
+span.hold::before{width:14px;border-bottom:4px solid #438d7a}
+.axis,.case{display:grid;grid-template-columns:55px minmax(0,1fr) 110px;align-items:center;width:100%;gap:16px;padding:6px 15px;border:0;border-top:1px solid #e6ecef;text-align:left;font-size:13px}
+.axis{background:#f4f7f8;color:var(--dim)}
+.phase{display:grid;grid-template-columns:2fr 1fr 2fr;text-align:center;border-radius:3px;overflow:hidden;font-size:12px}
+.phase span{padding:2px;color:var(--dim);background:#e5ebef}
+.phase span:first-child{background:#dcf0e9;color:var(--green)}
+.phase span:last-child{background:#e0ebf7;color:var(--blue)}
+.ticks{display:flex;justify-content:space-between;font-size:11px}
+.case svg{width:100%;height:21px;overflow:visible}
+.case:hover{background:#f4f9fc}
+.case[aria-pressed=true]{box-shadow:inset 4px 0 var(--ink);background:#e6eff5}
+.matched{color:var(--green)}.holding_reject,.misphased_placement{color:var(--red)}
+.no_contact,.no_closure{color:var(--amber)}
+aside{padding:18px;position:sticky;top:12px}
+@media(min-width:1031px){.sheet{overflow:auto;max-height:max(380px,calc(100vh - 215px))}.axis{position:sticky;top:0;z-index:2}aside{max-height:calc(100vh - 24px);overflow:auto}}
+h2{margin:2px 0 10px;font-size:21px}
+h3{margin:14px 0 5px;font-size:14px}
+dl{display:grid;grid-template-columns:1fr auto;font-size:14px;gap:6px;margin:12px 0}
+dt{color:var(--dim)}dd{margin:0;text-align:right;font-weight:600}
+.sub{font-size:13px;padding:8px 11px;background:#f3f6f7;border-radius:5px;color:var(--dim);overflow-wrap:anywhere}
+.table{max-height:34vh;overflow:auto}
+table{width:100%;border-collapse:collapse;text-align:right;font-size:12px}
+th,td{padding:5px 2px;border-bottom:1px solid #e5ecef}
+th{position:sticky;top:0;background:white;color:var(--dim)}
+tr[data-state=act]{background:#ebf7f2}tr[data-state=reject]{color:var(--amber)}
+tr[data-state=abort]{background:#fdece9;color:var(--red)}
+footer{font-size:13px;color:var(--dim);margin-top:14px}
+@media(max-width:1030px){.layout{grid-template-columns:1fr}aside{position:static;order:-1}.sheet{max-height:65vh;overflow:auto}.axis{position:sticky;top:0;z-index:2}.table{max-height:150px}header{align-items:start;flex-direction:column}.stats{gap:20px}.stats b{font-size:24px}}
+@media(max-width:620px){main{padding:15px 10px}h1{font-size:22px}.stats{gap:14px}.stats span{font-size:12px}.axis,.case{grid-template-columns:35px minmax(0,1fr) 82px;gap:10px;padding:5px 8px;font-size:12px}.phase{font-size:11px}.legend{gap:6px 10px}.sheet{max-height:48vh}aside{padding:13px}dl{font-size:13px;gap:4px}.layout{gap:10px}.table{max-height:105px}}
+</style>
+<main>
+<header>
+<div><small>R5.1　/　M12　·　仅合成输入</small><h1>抓放停在哪一步？</h1><p>原始分数，固定 50% 辅助，4.5 秒动作窗口。点击试次查看决策。</p></div>
+<div class="stats" id="stats"></div>
+</header>
+<nav id="filters" aria-label="按结果筛选"></nav>
+<div class="layout">
+<section class="sheet">
+<div class="legend"><span class="close">闭合</span><span class="open">张开</span><span class="hold">持握</span><span class="waive">拒判</span><span class="stop">拒判停机</span></div>
+<div class="axis"><span>编号</span><div><div class="phase"><span>闭合</span><span>静息</span><span>张开</span></div><div class="ticks"><span>1 s</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6 s</span></div></div><span>最终分组</span></div>
+<div id="list"></div>
+</section>
+<aside id="detail" aria-live="polite"></aside>
+</div>
+<footer>横轴是合成源时钟。第 1 秒完成预热，参考阶段按决策前的最后一个样本确定。表内是未校准分数。绿色底纹表示采纳，红色表示持握中拒判停止。未覆盖真实设备。</footer>
+</main>
+<script id="evidence" type="application/json">%%DATA%%</script>
+<script>
+"use strict";
+const data=JSON.parse(document.getElementById("evidence").textContent);
+const byId=id=>document.getElementById(id);
+const names={all:"全部",holding_reject:"持握中拒判",no_contact:"未接触",no_closure:"未闭合",misphased_placement:"错相放置",matched:"时序正确"};
+const count=filter=>data.filter(d=>filter==="all"||d.group===filter);
+const xpos=t=>(t-1000)/10;
+const status={CLOSE:"闭合",OPEN:"张开",REST:"静息",REJECT:"拒判"};
+let current=5015;
+function chart(d) {
+  let svg='<svg viewBox="0 0 500 20" preserveAspectRatio="none" aria-hidden="true">';
+  for (const [x,w,c] of [[0,200,"#e3f2ec"],[200,100,"#edf0f2"],[300,200,"#e8f1fa"]])
+    svg+='<rect x="'+x+'" width="'+w+'" height="20" fill="'+c+'"/>';
+  const end=xpos(d.end_ms);
+  if(end<500) svg+='<rect x="'+end+'" width="'+(500-end)+'" height="20" fill="#f8f9fa"/>';
+  svg+='<path d="M0 10H'+end+'" stroke="#b3c7cc"/>';
+  for(const [t,cmd,pred,score,adopt,held] of d.steps){
+    const x=xpos(t);
+    if(held) svg+='<path d="M'+x+' 10h20" stroke="#438d7a" stroke-width="4"/>';
+    if(cmd==="REJECT") svg+='<path d="M'+x+' 3v14" stroke="#c47c20" stroke-width="2"/>';
+    if(adopt&&cmd==="CLOSE") svg+='<circle cx="'+x+'" cy="10" r="5" fill="#006a55"/>';
+    if(adopt&&cmd==="OPEN") svg+='<path d="M'+x+' 4l6 6-6 6-6-6z" fill="#195590"/>';
+  }
+  if(d.group==="holding_reject") svg+='<path d="M'+end+' 0v20" stroke="#ae332b" stroke-width="4"/>';
+  return svg+'</svg>';
+}
+function select(d){
+  current=d.subject;
+  for(const b of byId("list").children) b.setAttribute("aria-pressed",String(Number(b.dataset.id)===current));
+  const attr=(label,value)=>"<dt>"+label+"</dt><dd>"+value+"</dd>";
+  const rows=d.steps.map(([t,c,p,v,a,h])=>{
+    const cls=d.end_ms===t&&d.group==="holding_reject"?"abort":a?"act":c==="REJECT"?"reject":"";
+    return '<tr data-state="'+cls+'"><td>'+t+'</td><td>'+status[p]+'</td><td>'+v.toFixed(3)+'</td><td>'+status[c]+'</td><td>'+(a?"是":"—")+'</td><td>'+(h?"是":"—")+'</td></tr>';
+  }).join("");
+  byId("detail").innerHTML='<small>试次 '+current+'</small><h2 class="'+d.group+'">'+names[d.group]+'</h2>'+
+    '<div class="sub">'+(d.action_ms||"没有采纳动作").replaceAll("|","　")+'</div><dl>'+
+    attr("横偏 → 辅助后",d.offset_mm+" → "+d.residual_mm+" mm")+
+    attr("结束时刻",d.end_ms+" ms · 帧 "+d.end_frame)+
+    attr("拒判 / 处理决策数",d.rejects+" / "+d.steps.length)+
+    attr("错相动作",d.off_phase_ms||"无")+
+    attr("关闭辅助",names[d.off_group])+attr("零横偏",names[d.centered_group])+'</dl>'+
+    '<h3>决策记录</h3><div class="table"><table><thead><tr><th>毫秒</th><th>首选</th><th>分数</th><th>指令</th><th>采纳</th><th>持握</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+}
+function filter(id){
+  for(const b of byId("filters").children) b.setAttribute("aria-pressed",String(b.dataset.key===id));
+  const view=count(id);
+  byId("list").replaceChildren();
+  for(const d of view){
+    const b=document.createElement("button");
+    b.className="case"; b.dataset.id=d.subject;
+    b.innerHTML='<b>'+d.subject+'</b>'+chart(d)+'<span class="'+d.group+'">'+names[d.group]+'</span>';
+    b.onclick=()=>select(d);
+    byId("list").appendChild(b);
+  }
+  select(view.find(d=>d.subject===current)||view[0]);
+}
+for(const [key,label] of Object.entries(names)){
+  const b=document.createElement("button");
+  b.dataset.key=key;b.textContent=label+" "+count(key).length;
+  b.onclick=()=>filter(key);byId("filters").appendChild(b);
+}
+byId("stats").innerHTML=[["试次",data.length],["机械放好",data.filter(d=>d.placed).length],["时序正确",count("matched").length],["持握中拒判",count("holding_reject").length]]
+  .map(([label,n])=>"<div><b>"+n+"</b><span>"+label+"</span></div>").join("");
+filter("all");
+</script>
+</html>

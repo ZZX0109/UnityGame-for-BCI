@@ -1,0 +1,147 @@
+{
+  "arms": {
+    "centered": {
+      "groups": {
+        "holding_reject": 42,
+        "matched": 2,
+        "misphased_placement": 2,
+        "no_closure": 2
+      },
+      "matched": [
+        5005,
+        5041
+      ],
+      "outcomes": {
+        "actions": 52,
+        "closes": 47,
+        "complete": 4,
+        "n": 48,
+        "outcomes": {
+          "no_placement": 2,
+          "placed": 4,
+          "rejected_during_grip": 42
+        },
+        "p50_ms": 0,
+        "p95_ms": 0
+      },
+      "placed_ids": [
+        5005,
+        5008,
+        5015,
+        5041
+      ],
+      "trials_with_contact": 46
+    },
+    "fixed50": {
+      "groups": {
+        "holding_reject": 34,
+        "matched": 2,
+        "misphased_placement": 1,
+        "no_closure": 2,
+        "no_contact": 9
+      },
+      "matched": [
+        5005,
+        5041
+      ],
+      "outcomes": {
+        "actions": 60,
+        "closes": 47,
+        "complete": 3,
+        "n": 48,
+        "outcomes": {
+          "no_placement": 11,
+          "placed": 3,
+          "rejected_during_grip": 34
+        },
+        "p50_ms": 0,
+        "p95_ms": 0
+      },
+      "placed_ids": [
+        5005,
+        5015,
+        5041
+      ],
+      "trials_with_contact": 37
+    },
+    "off": {
+      "groups": {
+        "holding_reject": 18,
+        "matched": 1,
+        "misphased_placement": 1,
+        "no_closure": 2,
+        "no_contact": 26
+      },
+      "matched": [
+        5005
+      ],
+      "outcomes": {
+        "actions": 75,
+        "closes": 48,
+        "complete": 2,
+        "n": 48,
+        "outcomes": {
+          "no_placement": 28,
+          "placed": 2,
+          "rejected_during_grip": 18
+        },
+        "p50_ms": 0,
+        "p95_ms": 0
+      },
+      "placed_ids": [
+        5005,
+        5015
+      ],
+      "trials_with_contact": 20
+    }
+  },
+  "baseline": "6ea9d9c15159f5a31e2293ee98b31d41cf0d4dbb",
+  "contact_releases": 4,
+  "gate": "c0df6f24f4b0a9e9574c9973389dc5d15b23fec6",
+  "holding_reject": {
+    "at_risk_3400ms": 24,
+    "at_risk_mixed": 90,
+    "at_risk_total": 274,
+    "median_score": 0.533314,
+    "mixed_windows": 24,
+    "n": 34,
+    "reference": {
+      "CLOSE": 10,
+      "OPEN": 4,
+      "REST": 20
+    },
+    "time_ms": {
+      "1600": 1,
+      "2200": 2,
+      "2400": 1,
+      "2600": 2,
+      "2800": 3,
+      "3000": 1,
+      "3200": 2,
+      "3400": 17,
+      "3600": 1,
+      "4200": 1,
+      "4400": 1,
+      "4800": 1,
+      "5200": 1
+    },
+    "top_prediction": {
+      "CLOSE": 22,
+      "OPEN": 2,
+      "REST": 10
+    }
+  },
+  "no_contact_group_after_centering": {
+    "holding_reject": 8,
+    "misphased_placement": 1
+  },
+  "observed_decisions": 785,
+  "off_phase_actions": 4,
+  "rejected": 114,
+  "scope": "duration_grip_raw",
+  "source": "synthetic_only",
+  "stop_probe": {
+    "eligible": 37,
+    "latched": 37
+  }
+}
