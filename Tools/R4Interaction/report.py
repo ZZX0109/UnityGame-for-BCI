@@ -370,6 +370,10 @@ class JawAudit:
         if self.held_slip:
             require("feedback_v" in start, "missing jaw feedback version")
         self.claims = "jaw_claim_v" in start
+        # The tweezers layout uses miniature erasers. Unlike the fruit in
+        # the tongs layout these remain tool-only after the release step.
+        self.miniatures = {r["id"] for r in start.get("settle_rules",[])
+                           if self.claims and self.tool==302 and r["form"]=="Eraser"}
         if self.claims:
             require(type(start["jaw_claim_v"]) is int and start["jaw_claim_v"]==1 and
                     "jaw_detach_v" in start, "jaw claim metadata")
@@ -461,6 +465,8 @@ class JawAudit:
         if edge is None or edge["step"]!=row["step"]:
             return
         require(row.get("held") is False, "jaw tip still held after detachment")
+        if self.held_slip and edge["event"]=="lost" and row["object_id"]==edge["object_id"]:
+            require(row["reason"]!="release", "release cue on jaw loss")
         if row["gap_m"] is None:
             require(all(row.get(k) is None for k in ("slip_m","x","y","z")),
                     "missing jaw tip carries measurements")
@@ -490,6 +496,8 @@ class JawAudit:
         if self.invalidated is not None:
             require(step == self.invalidated, "handle changed without releasing target")
         if module == "O":
+            if event=="grab" and obj in self.miniatures:
+                require(row["owner"]==3, "miniature hand takeover")
             if self.pending and obj == self.pending[1] and event in ("slip","lost"):
                 require((step,obj,side) == self.pending and row["tool_id"] == self.tool, "wrong loss actor")
                 if self.detachments is not None:
@@ -503,7 +511,13 @@ class JawAudit:
                 self.pending = None
             return
         if module == "H":
-            if event != "observation" or row["zone"] < 6:
+            if event != "observation":
+                return
+            if row["zone"] < 6:
+                # An unheld hand may touch the clamped object. A confirmed
+                # hold would give that object two drivers in the same step.
+                if self.held_slip and obj==self.target:
+                    require(not row["held"], "hand cue without ownership")
                 return
             require(row["tool_id"] == self.tool, "foreign jaw")
             # JawFeedback cannot establish either tip's continuity on this step.

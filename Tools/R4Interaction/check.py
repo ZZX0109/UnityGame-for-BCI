@@ -997,6 +997,105 @@ def check_settling(root):
     print(f"PASS {len(seen)} release histories and {rejected} rejected settling mutations")
 
 
+def check_jaw_catch(root):
+    from collections import Counter
+    from study import analyse
+
+    groups, results = set(), []
+    attempts, accepted = Counter(), Counter()
+
+    def corrupt(kind, main, feedback):
+        attempts[kind] += 1
+        try:
+            audit_streams(iter(main),iter(feedback))
+        except ValueError as exc:
+            require(kind in str(exc), f"wrong release-overlap rejection for {kind}: {exc}")
+            return
+        accepted[kind] += 1
+
+    for path in root.glob("*/events.jsonl"):
+        events, hints = read_pair(path.parent)
+        trial = analyse([path.parent])[0]
+        m = trial["metrics"]
+        _, tool, hand, reverse, delay, hz, cycles, offset = m["layout"].split("_")
+        tool, hand, delay, hz, cycles, offset = map(int,(tool,hand,delay,hz,cycles,offset))
+        mode, side = m["condition"], "left" if hand==1 else "right"
+        groups.add((tool,side,reverse,delay,hz,cycles,offset,mode))
+        interval = cycles*(hz*180//1000)+offset
+        again = 5+interval
+        expected = [(3,4,7,"release" if delay else "slip" if tool==301 else "lost")]
+        if tool==301:
+            expected.append((3-hand,7+delay,8+delay,"release"))
+        expected.append((3,again-1,again+2,"release"))
+        require([(w["owner"],w["start"],w["stop"],w["outcome"]) for w in trial["holds"]]==expected and
+                m["drops"]==1-delay and m["placed"]==m["handoffs"]==0, "jaw overlap changed ownership")
+        edges = [r for r in events if r["module"]=="T" and r["event"] in ("lost","unclamp")]
+        require([(r["step"],r["reason"]) for r in edges]==[(7,"open" if delay else "owned"),(again+2,"open")],
+                "opening won over a claim on the same step")
+        obs = [r for r in hints if r["event"]=="observation"]
+        if mode=="Off":
+            require(not hints, "disabled jaw feedback emitted events")
+            result="off"
+        else:
+            require(all(r["side"]==side and r["zone"] in (6,7) and r["object_id"]==310 and
+                        not 8<=r["step"]<again-2 for r in obs), "contact carried through absent batches")
+            outputs = ["visual","visual"] if mode=="Visual" else [
+                "request" if interval*1000>=180*hz else "cooldown","cooldown"]
+            for tick, cue in ((again-2,"first"),(again,"slip"),(again+1,"stable")):
+                at = [r for r in obs if r["step"]==tick]
+                require([(r["reason"],r["output"]) for r in at]==[(cue,out) for out in outputs] and
+                        sorted(r["zone"] for r in at)==[6,7], "incorrect contact restart or cooldown")
+            result = "/".join(outputs)
+            # Keep the request and receipt intact. A tool's active clamp
+            # cannot double as a hand grip of the very same target.
+            corrupt("hand cue without ownership",events,
+                    [dict(r,zone=0) if r["step"]==again+1 and r.get("zone")==6 else r for r in hints])
+            exits = [r for r in obs if r["step"]==7]
+            require([r["reason"] for r in exits]==["release" if delay else "drop"]*2, "false jaw exit")
+            if not delay:
+                silent = exits[-1]
+                corrupt("release cue on jaw loss",events,
+                        [dict(r,reason="release",output="silent") if r is silent else r for r in hints])
+
+        if tool==302 and delay:
+            # Add an internally consistent one-step manual hold of a miniature
+            # after clean unclamp. Preserve chronology, all links and counts.
+            grab = next(r for r in events if r["event"]=="grab" and r["object_id"]==310)
+            other = "right" if hand==1 else "left"
+            changed = []
+            for r in events:
+                # Only the handle has a motion sample at each of these two steps.
+                t = r["step"]
+                seq = r["seq"]+min(2,max(0,t-8))
+                if t in (8,9):
+                    row = dict(grab,side=other,seq=seq,step=t,t_us=r["t_us"],owner=3-hand)
+                    if t==9:
+                        row.update(event="release",owner=0,open_request_step=9,release_signal=True,bound_after=False,
+                                   source_fresh=True,prior_invalid=False,step_gap=False,next_owner=0,
+                                   physical_drop=None,last_hold_step=8)
+                    changed.append(row)
+                    seq+=1
+                changed.append(dict(r,seq=seq))
+            changed[-1]["event_count"]+=2
+            altered = [dict(r) for r in hints]
+            for r in altered:
+                if r["step"]>9:
+                    r["seq"]+=2
+                    if "source_seq" in r:
+                        r["source_seq"]+=2
+            corrupt("miniature hand takeover",changed,altered)
+        results.append(dict(source="synthetic",tool=tool,side=side,reverse=reverse,condition=mode,
+                            claim_delay_steps=delay,exit=edges[0]["reason"],hand_hold_steps=int(tool==301),
+                            hz=hz,missing_tip_steps=again-11,interval_ms=interval*1000//hz,
+                            restored_slip=result,drops=m["drops"],placed=m["placed"]))
+    require(len(results)==len(groups)==1152 and attempts=={"miniature hand takeover":288,
+            "hand cue without ownership":864,"release cue on jaw loss":432} and not accepted,
+            f"jaw catch accepted {dict(accepted)} of {dict(attempts)}")
+    print(f"PASS {len(results)} brief jaw claims and {sum(attempts.values())} corrupt release records rejected")
+    return sorted(results,key=lambda r:(r["tool"],r["side"],r["reverse"],r["condition"],
+                                        r["claim_delay_steps"],r["hz"],r["interval_ms"]))
+
+
 def check_alternating(root):
     from collections import Counter
     from study import analyse
@@ -2422,9 +2521,10 @@ def main():
     cli.add_argument("--recatch-report",type=Path,help="write audited repeated catches to a new CSV")
     cli.add_argument("--brief-report",type=Path,help="write audited one-step catch trials to a new CSV")
     cli.add_argument("--alternating-report",type=Path,help="write audited alternating holds at cooldown to a new CSV")
+    cli.add_argument("--jaw-catch-report",type=Path,help="write audited jaw release and recovery trials to a new CSV")
     args=cli.parse_args()
     outputs=[path.resolve() for path in (args.tip_report,args.support_report,args.exit_report,args.loss_report,args.recatch_report,
-                                        args.brief_report,args.alternating_report) if path]
+                                        args.brief_report,args.alternating_report,args.jaw_catch_report) if path]
     if len(outputs)!=len(set(outputs)) or any(path.exists() for path in outputs):
         cli.error("report paths must be distinct and unused")
     subprocess.run([sys.executable, str(HERE/"baseline.py")], cwd=ROOT, check=True)
@@ -2464,6 +2564,7 @@ def main():
         recatch_rows=check_recatch(Path(temp)/"recatch")
         brief_rows=check_brief_hold(Path(temp)/"brief")
         alternating_rows=check_alternating(Path(temp)/"alternating")
+        catch_rows=check_jaw_catch(Path(temp)/"jaw-catch")
         check_handoffs(Path(temp)/"exchange")
         check_hand_gap_feedback(Path(temp)/"hand-loss")
         check_cooldown(Path(temp)/"cooldown")
@@ -2531,7 +2632,7 @@ def main():
     kitchen()
     for path, rows in ((args.tip_report,tip_rows),(args.support_report,support_rows),(args.exit_report,exit_rows),
                        (args.loss_report,loss_rows),(args.recatch_report,recatch_rows),(args.brief_report,brief_rows),
-                       (args.alternating_report,alternating_rows)):
+                       (args.alternating_report,alternating_rows),(args.jaw_catch_report,catch_rows)):
         if path:
             with path.open("x",encoding="utf-8-sig",newline="") as f:
                 writer=csv.DictWriter(f,fieldnames=list(rows[0]))
