@@ -114,7 +114,7 @@ namespace Neuralife.R4Interaction
             }
             Event(0,"O","reset",0,0,0,true,Fields("build",build,"seed",seed,"layout",layout,
                 "condition",condition,"fixed_dt_s",dt,"input","simulated","reason","start","ownership_v",1,"feedback_v",1)+
-                (plate?Fields("jaw_v",1,"jaw_tool",jawTool,"plate_v",1,"jaw_contact_v",1,"jaw_detach_v",1,"jaw_claim_v",1):"")+
+                (plate?Fields("jaw_v",1,"jaw_tool",jawTool,"plate_v",1,"jaw_contact_v",1,"jaw_detach_v",1,"jaw_claim_v",1,"jaw_slip_v",1):"")+
                 (managed?Fields("archive_v",1,"object_count",objectCount,"departure_v",1,"opening_v",1):"")+
                 (motion || observed!=null?Fields("wait_v",1,"hold_gap_v",1,"departure_gap_v",1):"")+
                 (motion?Fields("motion_v",1):"")+(recordRest?RestRules(items):"")+(observed!=null?Fields("frame_v",1):"")+
@@ -269,12 +269,13 @@ namespace Neuralife.R4Interaction
 
         public void ToolEvent(int step,string kind,int side,int obj,int tool,bool valid,Pair pair,int clamped,string reason)
         {
+            float? slip=reason=="grip_changed" || side!=pair.Grip.Side ? null : pair.SlipFor(obj);
             string detail=Fields("tip_batch",pair.HasTipBatch,"left_tip",pair.Left,"right_tip",pair.Right,
                 "gap_mm",pair.Gap*1000,"handle_owner",pair.Grip.Side,"handle_opening",pair.HandleOpening,"clamp_owner",clamped,"reason",reason,
-                "slip_m",pair.Left>0 && pair.Left==pair.Right?(float?)pair.Slip:null);
+                "slip_m",slip);
             bool departing=kind=="unclamp" || kind=="lost";
             if(plate && departing)
-                detail+=Fields("pinching",pair.Pinching,"joint_broken",pair.Broken,"reserved",pair.Reserved,
+                detail+=Fields("slip_target",slip.HasValue?(int?)obj:null,"pinching",pair.Pinching,"joint_broken",pair.Broken,"reserved",pair.Reserved,
                     "left_reserved",pair.LeftReserved,"right_reserved",pair.RightReserved,"tether_reserved",pair.TetherReserved);
             if(plate && (kind=="clamp" || kind=="tool_lift" || kind=="slip_warning" || departing))
             {

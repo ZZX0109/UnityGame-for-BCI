@@ -1218,7 +1218,7 @@ def check_plates(root):
                 else:
                     raise AssertionError(f"accepted invalid plate evidence: {obj} {event} {key}")
             # Pre-versioned trials remain readable without reconstructing their path.
-            old_keys = {"jaw_claim_v","tether_reserved","left_reserved","right_reserved","jaw_detach_v","pinching","joint_broken","reserved","jaw_contact_v","left_dot","right_dot","max_tip_depth_m","contact_span_m","grip_fresh"}
+            old_keys = {"jaw_slip_v","slip_target","jaw_claim_v","tether_reserved","left_reserved","right_reserved","jaw_detach_v","pinching","joint_broken","reserved","jaw_contact_v","left_dot","right_dot","max_tip_depth_m","contact_span_m","grip_fresh"}
             prior = [{k:v for k,v in r.items() if k not in old_keys} for r in main]
             path.write_text("\n".join(map(json.dumps,prior)))
             old = audit(folder)
@@ -1246,7 +1246,8 @@ def check_detachments(root):
         departure, = report["departures"]
         fault = report["layout"]
         trials.add((fault,detach["tool_id"],detach["side"],detach["pinching"]))
-        require(detach["reason"]==fault and detach["outcome"]=="lost" and departure["previous_owner"]==3
+        reason = "different_targets" if fault=="neighbor" else fault
+        require(detach["reason"]==reason and detach["outcome"]=="lost" and departure["previous_owner"]==3
                 and not departure["release_signal"] and departure["side"]==detach["side"]
                 and not report["placed"] and not report["active_clamp"], "incorrect jaw attribution")
         takeover = fault=="owned" and detach["tool_id"]==301
@@ -1265,6 +1266,26 @@ def check_detachments(root):
                  (i+1,"release_signal",True),(i+1,"physical_drop","Slip")]
         if fault in ("no_batch","no_pair","different_targets"):
             cases.append((i,"contact_span_m",0))
+        if fault=="neighbor":
+            require(rows[i]["left_tip"]==rows[i]["right_tip"]==311 and detach["object_id"]==310 and
+                    rows[i]["slip_m"] is None and rows[i]["slip_target"] is None,
+                    "neighbor displacement recorded as slip")
+            for target in (310,311,None):
+                shifted=[dict(r,slip_m=.071,slip_target=target) if r is rows[i] else r for r in rows]
+                try:
+                    audit_streams(iter(shifted),iter(()))
+                except ValueError as exc:
+                    require("jaw slip" in str(exc),str(exc))
+                    rejected+=1
+                else:
+                    raise AssertionError("accepted slip across neighboring objects")
+            legacy=[{k:v for k,v in r.items() if k not in ("jaw_slip_v","slip_target")} for r in rows]
+            legacy[i]["slip_m"]=.071
+            old,=audit_streams(iter(legacy),iter(()))["tool_detachments"]
+            require(old["slip_m"] is None and old["slip_target"] is None,"credited legacy displacement")
+        if fault=="slip":
+            require(detach["slip_target"]==310 and abs(detach["slip_m"]-.004)<1e-8,"lost real slip")
+            cases.extend([(i,"slip_target",311),(i,"slip_target",None),(0,"jaw_slip_v",True)])
         try:
             for index,key,value in cases:
                 bad = [r.copy() for r in rows]
@@ -1281,7 +1302,7 @@ def check_detachments(root):
                     raise AssertionError(f"accepted jaw fault {fault} mutation {key}={value}")
         finally:
             path.write_text(original)
-    require(len(trials)==76 and rejected==784, "incomplete detachment matrix")
+    require(len(trials)==84 and rejected==912, "incomplete detachment matrix")
     print(f"PASS {len(trials)} jaw faults with competing inputs, {rejected} contradictions rejected")
 
 

@@ -241,6 +241,12 @@ namespace Neuralife.R4Interaction
         // Retain each claim independently even if grip loss wins arbitration.
         public bool LeftReserved,RightReserved,TetherReserved;
 
+        internal bool FirstPair;
+        public float? SlipFor(int id) =>
+            id>0 && id==Left && id==Right && HasTipBatch && Fresh && Grip.Valid && !HandleOpening &&
+            TipContact.Facing(LeftDot) && TipContact.Facing(RightDot) && Slip>=0 && Slip<float.PositiveInfinity
+                ? Slip : (float?)null;
+
         // Reserve either contact, including a one-sided approach. A missing
         // patch cannot hide a competing binding on the already tethered body.
         public void CheckReservation(int id,bool bound,int tethered)
@@ -250,6 +256,45 @@ namespace Neuralife.R4Interaction
             RightReserved|=id==Right;
             TetherReserved|=id==tethered;
             Reserved|=LeftReserved || RightReserved || TetherReserved;
+        }
+    }
+
+    // Positions are in the handle frame. During approach compare adjacent
+    // samples. During a hold keep the position at attachment as the origin.
+    public struct JawSlip
+    {
+        int last,target;
+        HandleGrip grip;
+        float x,y,z;
+        bool wasHeld;
+
+        public void Measure(int step,int held,ref Pair pair,float px,float py,float pz)
+        {
+            pair.Slip=float.NaN;
+            pair.FirstPair=false;
+            if(step<=last || !pair.HasTipBatch || !pair.Fresh || !pair.Grip.Valid || pair.HandleOpening ||
+               pair.Left<=0 || pair.Left!=pair.Right || !TipContact.Facing(pair.LeftDot) ||
+               !TipContact.Facing(pair.RightDot) || !(Math.Abs(px)<float.PositiveInfinity &&
+               Math.Abs(py)<float.PositiveInfinity && Math.Abs(pz)<float.PositiveInfinity))
+            {
+                this=default;
+                return;
+            }
+            bool continuous=step==last+1 && target==pair.Left && grip.Matches(pair.Grip);
+            if(held!=0 && (!continuous || held!=pair.Left))
+            {
+                this=default;
+                return;
+            }
+            if(continuous && (held!=0 || !wasHeld))
+            {
+                float dx=px-x,dy=py-y,dz=pz-z;
+                pair.Slip=(float)Math.Sqrt(dx*dx+dy*dy+dz*dz);
+            }
+            else pair.FirstPair=true;
+            if(held==0) { x=px; y=py; z=pz; }
+            wasHeld=held!=0;
+            last=step; target=pair.Left; grip=pair.Grip;
         }
     }
 
@@ -382,7 +427,8 @@ namespace Neuralife.R4Interaction
             if(!(p.Gap>=s.Min-.0001f && p.Gap<=s.Span+.0012f &&
                  p.Distance>=p.Gap-.002f && p.Distance<=p.Gap+.002f)) return "spacing";
             if(!(p.Penetration>=0 && p.Penetration<=.002f)) return "penetration";
-            if(!(p.Slip>=0 && p.Slip<=.003f)) return "slip";
+            // Only the first approach sample may seed dwell without a delta.
+            if(!(candidate==0 && p.FirstPair) && !(p.Slip>=0 && p.Slip<=.003f)) return "slip";
             return null;
         }
     }

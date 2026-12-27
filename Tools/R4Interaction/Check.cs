@@ -202,6 +202,7 @@ partial class Check
         Stress(1348,2048,claims:true);
         Stress(1406,2048,rapid:true);
         SlipChecks(args);
+        TargetSlip();
         Objects();
         RepeatPlacements();
         Continuity();

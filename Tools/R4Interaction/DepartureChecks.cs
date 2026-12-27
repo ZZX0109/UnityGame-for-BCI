@@ -56,7 +56,7 @@ partial class Check
         foreach(int side in new[]{1,2})
         foreach(bool fine in new[]{false,true})
         foreach(bool pressing in new[]{false,true})
-        foreach(string fault in new[]{"joint_lost","owned","no_batch","no_pair","different_targets",
+        foreach(string fault in new[]{"joint_lost","owned","no_batch","no_pair","different_targets","neighbor",
             "wrong_face","spacing","penetration","slip","tracking"})
         {
             if(pressing && fault=="tracking") continue; // Observe cancels before Tick.
@@ -84,6 +84,9 @@ partial class Check
                         case "no_batch": p.HasTipBatch=false; p.Left=p.Right=0; break;
                         case "no_pair": if(side==1) p.Left=0; else p.Right=0; break;
                         case "different_targets": p.Left=311; break;
+                        // The old host subtracted target 310's lock from 311's
+                        // position. Even this untrusted distance must not be logged.
+                        case "neighbor": p.Left=p.Right=311; p.Slip=.071f; break;
                         case "wrong_face": p.RightDot=-1; break;
                         case "spacing": p.Distance=.004f; break;
                         case "penetration": p.Penetration=.0035f; break;
@@ -96,7 +99,7 @@ partial class Check
                 if(held) Emit("clamp",310,"opposed");
                 if(tick==5)
                 {
-                    Expect(!held && clamp.Released==0 && clamp.Reason==fault,"loss wins over opening: "+fault);
+                    Expect(!held && clamp.Released==0 && clamp.Reason==(fault=="neighbor"?"different_targets":fault),"loss wins over opening: "+fault);
                     Emit("lost",310,clamp.Reason,false);
                 }
                 // Inject a competing host claim. The miniature target cannot

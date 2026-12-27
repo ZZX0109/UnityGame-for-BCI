@@ -11,11 +11,11 @@ namespace Neuralife.R4Interaction
         ConfigurableJoint tether;
         readonly JawControl jawControl=new JawControl();
         float gap;
-        int lastLeft,lastRight,tracked;
+        int lastLeft,lastRight;
         HandleGrip lastGrip;
         bool lifted;
         string lastReason;
-        Vector3 relative,locked;
+        JawSlip slip;
         Pair pair;
         SlipTrend trend;
         JawContacts.Patch leftTip,rightTip;
@@ -51,7 +51,8 @@ namespace Neuralife.R4Interaction
                 props.Add(DeskProp.Make(new Item(310+i,fineTool?Form.Eraser:Form.Fruit,
                     -.028f+i*.071f,.241f+random.Next(-4,5)*.001f,fineTool),root.transform,front,support));
             gap=tool.Max;
-            lastLeft=lastRight=tracked=0;
+            lastLeft=lastRight=0;
+            slip=default;
             lastGrip=default;
             jawControl.Reset(); pair=new Pair{Gap=gap}; toolFresh=lifted=false;
             lastReason=null;
@@ -89,14 +90,8 @@ namespace Neuralife.R4Interaction
                 clamp.ObserveReservation(ref pair,prop.Spec.Id,prop.Bound);
                 if(prop.Spec.Id==pair.Left) target=prop;
             }
-            if(target)
-            {
-                var local=handle.transform.InverseTransformPoint(target.Body.position);
-                pair.Slip=clamped!=0?Vector3.Distance(locked,local):
-                    tracked==leftTip.Id?Vector3.Distance(relative,local):0;
-                relative=local;
-            }
-            tracked=leftTip.Id;
+            var local=target?handle.transform.InverseTransformPoint(target.Body.position):Vector3.positiveInfinity;
+            slip.Measure(step,clamped,ref pair,local.x,local.y,local.z);
             var priorGrip=lastGrip;
             if(!lastGrip.Matches(pair.Grip))
             {
@@ -123,7 +118,6 @@ namespace Neuralife.R4Interaction
             {
                 Attach(target,(leftTip.World+rightTip.World)*.5f);
                 clamped=clamp.Target;
-                locked=relative;
                 lifted=false;
                 ToolEvent("clamp",clamped,"opposed");
             }

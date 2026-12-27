@@ -244,6 +244,10 @@ class JawAudit:
         self.detachments = self.detached = None
         self.target = 0
         self.receiver = None
+        self.slip_targets = "jaw_slip_v" in start
+        if self.slip_targets:
+            require(type(start["jaw_slip_v"]) is int and start["jaw_slip_v"]==1 and
+                    "jaw_detach_v" in start, "jaw slip metadata")
         self.claims = "jaw_claim_v" in start
         if self.claims:
             require(type(start["jaw_claim_v"]) is int and start["jaw_claim_v"]==1 and
@@ -255,6 +259,8 @@ class JawAudit:
 
     def check_detachment(self, row):
         event, reason = row["event"], row.get("reason")
+        require(("slip_target" in row)==(self.slip_targets and event in ("lost","unclamp")),
+                "missing or unexpected jaw slip target")
         flags = ("pinching","joint_broken","reserved")
         claims = ("left_reserved","right_reserved","tether_reserved")
         if not self.claims or event not in ("unclamp","lost"):
@@ -284,6 +290,15 @@ class JawAudit:
         owner = row.get("handle_owner")
         require(type(owner) is int and owner=={"none":0,"left":1,"right":2}[self.grip],
                 "detachment handle disagrees with grip")
+        if self.slip_targets:
+            target, slip = row["slip_target"], row["slip_m"]
+            require((target is None)==(slip is None), "incomplete jaw slip reference")
+            if target is not None:
+                require(type(target) is int and target==left==right==row["object_id"] and
+                        row["tip_batch"] and row["grip_fresh"] and not row["handle_opening"] and
+                        self.change_step!=row["step"] and self.grip==row["side"]!="none" and
+                        all(finite(row[k]) and .75<=row[k]<=1.000001 for k in ("left_dot","right_dot")) and
+                        finite(slip) and slip>=0, "jaw slip belongs to a different contact")
         # Mirror Clamp.Tick in precedence order. A cancelled command alone
         # does not prove that the user successfully opened the jaws.
         if not row["grip_fresh"]:
@@ -313,6 +328,7 @@ class JawAudit:
         self.detached = row
         self.detachments.append(dict(step=row["step"], object_id=row["object_id"], side=row["side"],
                 tool_id=self.tool, outcome=event, reason=reason, pinching=row["pinching"],
+                slip_target=row.get("slip_target"),slip_m=row["slip_m"] if self.slip_targets else None,
                 handle_owner=owner, reserved=row["reserved"], reserved_ids=reserved_ids,
                 tether_reserved=row.get("tether_reserved"),
                 left_reserved=row.get("left_reserved"),right_reserved=row.get("right_reserved")))
@@ -336,6 +352,9 @@ class JawAudit:
                 "jaw tip not supported by working face")
         if edge["left_tip"]!=edge["right_tip"]:
             require(row.get("slip_m") is None, "unpaired jaw tip reports slip")
+        if self.slip_targets and row.get("slip_m") is not None:
+            require(row["object_id"]==edge["slip_target"] and finite(row["slip_m"])
+                    and row["slip_m"]==edge["slip_m"], "jaw tip slip differs from detachment")
 
     def observe(self, row):
         module, event, step = row["module"], row["event"], row["step"]
@@ -1162,7 +1181,7 @@ def audit_streams(main, feedback, *, rejection_limit=None):
     require(("jaw_v" in start) == ("jaw_tool" in start), "missing jaw metadata")
     jaws = JawAudit(start) if "jaw_v" in start else None
     plate = PlateAudit(start) if "plate_v" in start else None
-    require(plate or not {"jaw_contact_v","jaw_detach_v","jaw_claim_v"}.intersection(start), "jaw evidence without plate metadata")
+    require(plate or not {"jaw_contact_v","jaw_detach_v","jaw_claim_v","jaw_slip_v"}.intersection(start), "jaw evidence without plate metadata")
     last_step = -1
     counts = Counter()
     # rows() verifies each input independently. Merge needs just one lookahead per file.
