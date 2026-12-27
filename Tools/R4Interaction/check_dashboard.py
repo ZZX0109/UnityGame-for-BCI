@@ -121,24 +121,25 @@ with sync_playwright() as p:
             tab.close()
             tab=page(width,errors,requests)
             tab.set_content((Path(sys.argv[6])/'index.html').read_text(encoding='utf-8'))
-            expect(tab.locator('.run')).to_have_count(20)
-            for i in (0,5,10,15):
-                for j in range(5):
+            expect(tab.locator('.run')).to_have_count(24)
+            for i in (0,6,12,18):
+                for j in range(6):
                     tab.locator('.run').nth(i+j).click()
-                    expect(tab.locator('#meta')).to_contain_text("餐夹交接" if i<10 else "镊子交接")
-                    expect(tab.locator('#holds')).to_contain_text("左手交柄给右手" if i%10==0 else "左手重新握柄")
-                    expected=("未发现占用冲突" if j in (0,3) else
+                    expect(tab.locator('#meta')).to_contain_text("餐夹交接" if i<12 else "镊子交接")
+                    expect(tab.locator('#holds')).to_contain_text("左手交柄给右手" if i%12==0 else "左手重新握柄")
+                    expected=("原目标被占用 #310，夹头接触其他已占用物 #311" if j==5 else
+                              "未发现占用冲突" if j in (0,3) else
                               "夹头接触其他已占用物 #311" if j==4 else "原目标被占用 #310")
                     expect(tab.locator('#holds')).to_contain_text(expected)
                     tab.locator('.event').filter(has_text="换柄失效").click()
                     expect(tab.locator('#seek')).to_have_value("7")
                     expect(tab.locator('.event').filter(has_text="意外脱落")).to_have_count(0)
-                    expect(tab.locator('#chart circle')).to_have_count(int(i<10 and j>0))
+                    expect(tab.locator('#chart circle')).to_have_count(int(i<12 and j>0))
                     tab.locator('.event').filter(has_text="夹住").last.click()
                     expect(tab.locator('#seek')).to_have_value("12")
                     expect(tab.locator('#chart circle')).to_have_count(1)
             assert tab.evaluate('document.documentElement.scrollWidth<=innerWidth')
-            print(width,"PASS 20 jaw exchanges with distinct claims, one loss and re-grip")
+            print(width,"PASS 24 jaw exchanges with distinct claims, one loss and re-grip")
         assert not errors and not requests,(errors,requests)
         print(width,"PASS layout, select, seek, replay, JSON export/import, no remote requests")
         tab.close()

@@ -13,7 +13,7 @@ partial class Check
         foreach(bool fine in new[]{false,true})
         foreach(bool swap in new[]{true,false})
         foreach(bool reverse in new[]{false,true})
-        foreach(string claim in new[]{"free","target","blind","neighbor","split"})
+        foreach(string claim in new[]{"free","target","blind","neighbor","split","dual"})
         {
             if(demo && (reverse || first!=1)) continue;
             int tool=fine?302:301, incoming=swap?3-first:first;
@@ -43,15 +43,17 @@ partial class Check
                 input.Observe(step,grip,true,false);
                 bool collision=step==7 || step==8;
                 bool blind=collision && claim=="blind";
-                int bound=!collision || claim=="free"?0:claim=="neighbor" || claim=="split"?311:310;
+                bool split=collision && (claim=="split" || claim=="dual");
+                bool Bound(int id) => collision && (id==310 && (claim=="target" || claim=="blind" || claim=="dual") ||
+                    id==311 && (claim=="neighbor" || split));
                 pair=new Pair{Grip=grip,Fresh=true,Pinching=input.Pinching,Gap=spec.Min,Distance=spec.Span,
-                    HasTipBatch=!blind,Left=blind?0:310,Right=blind?0:collision && claim=="split"?311:310,
+                    HasTipBatch=!blind,Left=blind?0:310,Right=blind?0:split?311:310,
                     LeftDot=1,RightDot=1};
                 int old=clamp.Target;
                 for(int n=1;n<=2;n++)
                 {
                     int id=items[reverse?3-n:n].Id;
-                    pair.CheckReservation(id,id==bound,old);
+                    pair.CheckReservation(id,Bound(id),old);
                 }
                 void Tool(string kind,int actor,int obj,string why,bool ok=true) =>
                     log.ToolEvent(step,kind,actor,obj,tool,ok,pair,clamp.Target,why);
@@ -63,7 +65,8 @@ partial class Check
                 if(old!=0 && clamp.Target==0) Tool("lost",first,310,clamp.Reason,false);
                 if(step==7)
                     Expect(old==310 && !pair.Pinching && clamp.Reason=="grip_changed" &&
-                           pair.Reserved==(claim=="target" || claim=="blind" || claim=="split") &&
+                           pair.Reserved==(Bound(310) || split) && pair.TetherReserved==Bound(310) &&
+                           pair.LeftReserved==Bound(pair.Left) && pair.RightReserved==Bound(pair.Right) &&
                            !input.TrySet(first,1) && !input.TrySet(side,1),"inherited grip "+name);
                 Expect(clamp.Target==((step>=4 && step<7 || step==12)?310:0) && clamp.Released==0,
                        "stale clamp or false release "+name);
@@ -72,9 +75,11 @@ partial class Check
                 {
                     int i=reverse?2-k:k;
                     int id=items[i].Id, prior=states[i].Owner;
-                    bool direct=bound==id && items[i].AllowsHand;
+                    // A second occupied prop has no verified owner. The free
+                    // hand can only take over one target at a time.
+                    bool direct=Bound(id) && items[i].AllowsHand && !(claim=="dual" && id==311);
                     int owner=i==0?side:clamp.Target==id?3:direct?3-side:0;
-                    var obs=new Observation{FixedStep=step,Owner=owner,Bound=owner!=0 || id==bound,
+                    var obs=new Observation{FixedStep=step,Owner=owner,Bound=owner!=0 || Bound(id),
                         Fresh=true,ToolSide=side,IntendedRelease=prior!=3 && prior!=0 && prior!=owner,
                         Depth=0,SettlementBlocked=true};
                     edges.Clear();
@@ -87,7 +92,7 @@ partial class Check
                 if(step==7)
                     Expect(states[1].Drops==1 && states[1].DroppedBy(first,true) &&
                            !states[1].DroppedBy(incoming,false) && !transitions.ShouldWithdraw(incoming,true) &&
-                           transitions.ShouldWithdraw(first,true)==(swap && (fine || bound==0)),
+                           transitions.ShouldWithdraw(first,true)==(swap && (fine || claim=="free")),
                            "wrong actor at exchange "+name);
                 int before=hints.Fake.Received.Count;
                 hints.BeginStep(step,true,true);

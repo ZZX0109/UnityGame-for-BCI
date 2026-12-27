@@ -1282,15 +1282,15 @@ def check_detachments(root):
 def check_jaw_exchanges(root):
     from study import analyse
     trials = list(root.glob("*/*/events.jsonl"))
-    require(len(trials)==80, "missing jaw exchange cases")
+    require(len(trials)==96, "missing jaw exchange cases")
     rejected = snapshots = 0
     for path in trials:
         tool, first, swap, _, claim = path.parents[1].name.split("-")
         tool,first = int(tool),int(first)
         incoming = 3-first if swap=="True" else first
         side = "left" if first==1 else "right"
-        tether = claim in ("target","blind")
-        reserved = [310] if tether else [311] if claim=="split" else []
+        tether = claim in ("target","blind","dual")
+        reserved = ([310] if tether else []) + ([311] if claim in ("split","dual") else [])
         trial = analyse([path.parent])[0]
         edge, = trial["tool_detachments"]
         require(edge["step"]==7 and edge["outcome"]=="lost" and edge["reason"]=="grip_changed"
@@ -1325,7 +1325,7 @@ def check_jaw_exchanges(root):
         loss = events["lost"]
         # Change all matching tip claims as well, so only the outgoing
         # object's independent binding evidence exposes the contradiction.
-        conflict = dict(tether_reserved=not tether,reserved=not tether or claim=="split")
+        conflict = dict(tether_reserved=not tether,reserved=not tether or 311 in reserved)
         for tip in ("left","right"):
             if loss[tip+"_tip"]==310:
                 conflict[tip+"_reserved"] = not tether
@@ -1349,8 +1349,8 @@ def check_jaw_exchanges(root):
                 row.pop(key,None)
         legacy = audit_streams(iter(data),iter(hints))
         require(legacy["tool_detachments"][0]["reserved_ids"] is None, "invented legacy claimant")
-    require(rejected==800 and snapshots==240,"incomplete jaw exchange regression")
-    print("PASS 80 jaw exchanges, 240 paired snapshots, 800 invalid reservation and handle records rejected")
+    require(rejected==960 and snapshots==288,"incomplete jaw exchange regression")
+    print("PASS 96 jaw exchanges, 288 paired snapshots, 960 invalid reservation and handle records rejected")
 
 
 def check_jaw_loss(root):
