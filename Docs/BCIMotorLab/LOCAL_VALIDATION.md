@@ -58,6 +58,8 @@ Unity 选择 **历史原始 EEG**，加载生成的意图 JSONL。仅在本地�
 & $py -m Tools.BCIMotorLab external BCILocal/external.motor.jsonl --input BCILocal/external.jsonl
 ```
 
+外部心跳可以省略 prediction、score 和 reason。若同一命令后续补回估计，必须与最近有效决策一致。STOP 必须设置 `decision=false`，不得含旧预测、分数或显示波形。质量 lost 时附非空原因。重复字段、乱序、截断和矛盾的心跳均导致文件校验失败。不要手动补造 STOP 或用零分代替未知。
+
 选择 **外部意图**。可选的评估参考文件必须与输出同目录，名为完整文件名追加 `.targets.csv`，如 `external.motor.jsonl.targets.csv`。每行仅含毫秒和 OPEN / CLOSE / REST，例如 `0,OPEN`。无表头，时间严格递增，目标沿用至下一条。只由报告读取。换用生成标签、真实标注或任务计划时，应在实验记录中另存其来源。
 
 ### 实时只读适配
@@ -65,6 +67,17 @@ Unity 选择 **历史原始 EEG**，加载生成的意图 JSONL。仅在本地�
 Python 的 `sources.Live` 需要场地提供的只读迭代器，输出 `Block("live", seq, first, hz, names, unit, data, valid, device_ns)`。seq 从 1 起，first 从 0 起，首样本时间须映射到同一主机的 `time.monotonic_ns()`，整块在最近 250 ms 内，推荐每次 64 样本。拒绝积压、未校准或使用 GDF 未定单位的模型。没有现成采集驱动。
 
 选择 **实时只读** 并开始，复制新会话号。适配器应预先就绪，避免切换程序导致 Unity 失焦。调用 `Tools.BCIMotorLab.protocol.publish_live(source, model, session, show_scope=False)`。只向 127.0.0.1:17540 的虚拟实验台发布。不要连接执行设备。每次重新开始都要取新会话号。离开窗口、暂停或断开后验证旧会话无效。
+
+## 离线检查异常终止与心跳
+
+在项目根目录执行以下命令。Python 用合成数据构造断流和冲突记录。独立 C# 检查直接编译接收代码，仅使用临时文件和本机回环。两个命令均不需要启动 Unity。
+
+```bash
+python -m pytest -q Tools/BCIMotorLab/test_integrity.py
+python Tools/BCIMotorLab/run_csharp.py
+```
+
+正常 36 秒合成示例应显示 `termination.status` 为 ended，末包在 36001 ms，独立决策 176 次。带明确无效样本或恒值通道的流显示 signal_loss，保留此前的有效决策。收到 STOP 后继续发送旧包的合成用例必须保持停止。旧版异常文件若保留了预测分数，新校验会拒绝，保留原文件并从原始信号重新解码。
 
 ## 离线阈值和融合预览
 

@@ -80,3 +80,7 @@ python -m pytest -q Tools/BCIMotorLab 82 项通过，1 条 anyio 弃用警告。
 
 独立 C# 首个反例为第 1 个心跳中伪添分数。随后发现两轮都把末帧质量标错为 lost，仍可形成开关辅助对照。接收端现在停止并锁定冲突字段，文件预检拒绝异常 STOP、重复指令字段，真实断流前的有效决策仍保留。两个质量失效的末帧不能配对。原 history 与 preset 的时序保留。
 run_csharp.py 49 项通过，仅独立 .NET 和本机模拟环回。regression.py --urdf /workspace/scratch/right.urdf 合计 250 项通过，另有 20 个子测试，1 项 Windows 专属跳过及 1 条 anyio 弃用警告。合成示例原字段逐项相同，增加终止摘要。恢复复核协议文档和远端提交。Unity 与真机暂缓。
+
+## 2026-12-27 12:34:36 北京时间 · document heartbeat validation and abnormal stop results · 检查点 e093a26
+
+代码 e093a26 在独立脑电分支推送并核实，更新协议、复测方法、测试报告和交接。后续优先用独立随机样本补查 512 Hz 中途断流及非整块收尾，检查旧档案的兼容边界。本轮未运行 Unity，全部真机测试用户暂缓。

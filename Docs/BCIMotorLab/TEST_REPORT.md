@@ -1,6 +1,19 @@
 # 自动化验证记录
 
-云端 Linux，2026-12-26 UTC。基线 `715605452859f6e0b42edceff029552aadd85297`。Python 回归对应 `a15d6be` 的 Python 源码。最后一轮纯 C# 测试和兼容编译对应 `8911cc7` 的运行时代码。工程使用 Unity 2022.3.62f3c1，云端无该 Editor。
+云端 Linux，2026-12-26 UTC。基线 `715605452859f6e0b42edceff029552aadd85297`。Python 回归对应 `a15d6be` 的 Python 源码。当天的纯 C# 测试和兼容编译对应 `8911cc7` 的运行时代码。工程使用 Unity 2022.3.62f3c1，云端无该 Editor。
+
+## 2026-12-27 12:23 北京时间离线复查
+
+本轮代码 `e093a2612e75ea15b2541c8849d7ffdde8300edc`。Python 新增首批用例初跑 29 项失败、1 项通过，包含终止摘要缺失、重复字段与错误心跳未拒绝。独立 C# 先复现第一个心跳中能注入非空分数，随后复现末帧丢失的两轮仍能配对。修复后结果如下。
+
+| 命令或范围 | 实际结果 |
+| --- | --- |
+| `python -m pytest -q Tools/BCIMotorLab` | 82 项通过，包含在常规回归内。覆盖预热、分数漂移、重复 JSON 字段、短块、时限、截断、信号丢失与外部简略心跳 |
+| `python Tools/BCIMotorLab/regression.py --urdf /workspace/scratch/right.urdf` | 常规 137 项通过，20 个子测试另列。旧脚本分别通过 14、20、33、32、12、2 项。合计 250 项通过，1 项 Windows 文件锁跳过，0 失败，1 条 anyio 弃用警告 |
+| `python Tools/BCIMotorLab/run_csharp.py` | 49 项独立检查通过。包含 Python 输出转 SDK、错误末包、重复命令、停止锁定、简略心跳、末帧失效不配对和本机模拟回环 |
+| `python -m Tools.BCIMotorLab.evaluate --demo` 加新输出路径 | 与上轮合成样例对比，原字段全部相同。新增 ended、36001 ms、ok 的终止摘要 |
+
+本轮仅离线验证代码。未运行 Unity，未连接设备。不得据此推断真实信号准确率或物理延迟。
 
 ## 2026-12-27 12:14 北京时间离线复查
 
