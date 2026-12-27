@@ -93,3 +93,8 @@ run_csharp.py 49 项通过，仅独立 .NET 和本机模拟环回。regression.p
 ## 2026-12-27 13:12:30 北京时间 · record sample-clock boundaries and offline replay evidence · 检查点 2579dc7
 
 已推送并核验脑电代码 2579dc7。更新协议、测试报告、离线复现与交接。暂未收到 GitHub 远端工作流结果。Unity 与所有真机测试由用户暂缓。恢复后先核实远端及工作树，按 LOCAL_VALIDATION 的离线命令检查完整采样块与首个无效采样。
+
+## 2026-12-27 13:21:46 北京时间 · prioritize final EEG signal faults over the session deadline · 检查点 1a55c6f
+
+修复前 250 Hz 和 512 Hz 的最后一秒刚好恒值时均返回 duration。先修正 Python 后，C# 旧接收器以 invalid_stop 拒绝该文件。现按无效采样、完整恒值窗、时限的顺序终止，均不再产生决策。两种采样率各跑完整 600 秒的随机输入，覆盖正常时限、恒值与末样本同时无效。独立 C# 经 SDK 文件、25 ms 仿真时钟与报告检查，确认末帧丢失和旧包锁止。
+专项 92 项计入全量 Python 的 260 项通过，另有 20 个子测试、1 项 Windows 文件锁跳过与 1 条 anyio 弃用警告。独立 C# 71 项通过，含本地模拟回环。Unity 与所有真机按用户要求暂缓。恢复先运行 test_integrity.py -k deadline 和 run_csharp.py，再复核远端与交接文档。

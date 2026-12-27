@@ -138,3 +138,23 @@ def test_corrupt_scope_on_heartbeat(stream,change):
     rows[11].update(change)
     with pytest.raises(ValueError,match="scope"):
         decisions(rows)
+
+
+@pytest.mark.parametrize("hz",[250,512])
+def test_deadline_signal_priority(hz):
+    from .clock_fixtures import limit_model, limit_stream
+    model = limit_model(hz)
+    for mode,reason in (("flat","flat_channel"),("invalid","invalid_signal"),("clean","duration")):
+        rows = limit_stream(hz,model,mode)
+        stop = rows[-1]
+        assert stop["reason"]==reason and stop["command"]=="STOP"
+        assert stop["tMs"]==600000 and stop["decision"] is False
+        assert stop["prediction"] is None and stop["score"] is None
+        result = evaluate(rows)
+        assert result["termination"]==dict(status="limit" if mode=="clean" else "signal_loss",
+                                            quality="ok" if mode=="clean" else "lost",time_ms=600000)
+        assert result["decision_count"]==sum(p["decision"] for p in rows)
+        for change in (dict(tMs=599999),dict(quality="lost" if mode=="clean" else "ok"),
+                       dict(tMs=600001),dict(reason="end"),dict(score=0.1)):
+            with pytest.raises(ValueError):
+                decisions(rows[:-1]+[dict(stop,**change)])

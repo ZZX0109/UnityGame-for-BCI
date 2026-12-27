@@ -1,12 +1,13 @@
-"""Generated test streams only. Recorded-format inputs end before any model decision."""
+"""Generated test streams only. No participant data or device access."""
 from fractions import Fraction
 
 import numpy as np
 
-from .decoder import Model
-from .ofner_gdf import EEG, FS
+from .decoder import Model, TRAIN, fit_ofner, train_sim
+from .ofner_gdf import EEG, FS, cut_run
 from .protocol import decode
-from .sources import arrays
+from .sources import Block, arrays
+from .synthetic import CHANNELS_32
 
 
 def terminal_cases():
@@ -23,3 +24,33 @@ def terminal_cases():
             reason = "invalid_signal" if lost else "end"
             assert rows[-1]["reason"]==reason and rows[-1]["tMs"]==expected
             yield reason,n,rows
+
+
+def limit_model(hz):
+    if hz==250:
+        return train_sim()
+    # A separate random training fixture, never evidence of classifier performance.
+    rng = np.random.default_rng(1710)
+    cues = [(0,1540),(3*FS,1541),(6*FS,1542)]
+    return fit_ofner({i:cut_run(rng.normal(size=(61,9*FS)),cues,i,{}) for i in TRAIN}, "tangent")
+
+
+def limit_stream(hz,model,mode):
+    """The final second first becomes fully flat at the exact deadline."""
+    names = tuple(CHANNELS_32 if hz==250 else EEG)
+    origin = "synthetic" if hz==250 else "recorded"
+    rng = np.random.default_rng(1227)
+
+    def blocks():
+        for i in range(600):
+            data = rng.normal(size=(hz,len(names)))
+            valid = np.ones(hz,bool)
+            if i==599:
+                if mode!="clean":
+                    data[:,0] = 0
+                if mode=="invalid":
+                    valid[-1] = False
+            yield Block(origin,i+1,i*hz,hz,names,"uV",data,valid)
+        raise AssertionError("decoder read beyond deadline")
+
+    return list(decode(blocks(),origin,model,session="test-only-limit"))

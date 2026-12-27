@@ -13,9 +13,14 @@ RUNTIME = ROOT / 'Assets/VirtualHand/Experiments/InspireG2/Runtime'
 
 def write_clocks(folder):
     sys.path.insert(0,str(ROOT))
-    from Tools.BCIMotorLab.clock_fixtures import terminal_cases
+    from Tools.BCIMotorLab.clock_fixtures import limit_model, limit_stream, terminal_cases
     from Tools.BCIMotorLab.protocol import encode
     folder.mkdir()
+    for hz in (250,512):
+        rows = limit_stream(hz,limit_model(hz),"flat")
+        assert rows[-1]["reason"]=="flat_channel"
+        path = folder/f"deadline-{hz}.jsonl"
+        path.write_text("".join(encode(row)+"\n" for row in rows),encoding="utf-8")
     for reason,n,rows in terminal_cases():
         path = folder/f"{reason}-{n}.jsonl"
         path.write_text("".join(encode(row)+"\n" for row in rows), encoding="utf-8")

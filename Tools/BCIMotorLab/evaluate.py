@@ -38,7 +38,7 @@ def termination(packet, last):
         (reason=="duration" and delta==period and clock==600000))
     fault = packet["quality"]=="lost" and (
         (reason=="invalid_signal" and on_sample) or
-        (reason=="flat_channel" and delta==period and 1000<=clock<600000))
+        (reason=="flat_channel" and delta==period and 1000<=clock<=600000))
     require(normal or fault,"inconsistent STOP reason, quality or time")
 
 

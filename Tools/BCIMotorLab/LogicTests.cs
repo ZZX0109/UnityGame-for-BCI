@@ -101,6 +101,46 @@ class LogicTests
         Check(valid==384 && invalid==6,"384 recorded-format stops and 6 off-clock mutations");
     }
 
+    static void Deadline(string folder,int hz)
+    {
+        string path=Path.Combine(folder,$"deadline-{hz}.jsonl");
+        string origin=hz==250?"synthetic":"recorded";
+        using var session=new MotorSession(MotorTask.Gaze,false,origin,path);
+        var report=new MotorReport(session);
+        for(int t=0;t<=600000;t+=25)
+        {
+            session.Step(t);
+            report.Add(session,new MotorTick{ms=t});
+        }
+        var last=report.Ticks.Last();
+        session.Step(600025);
+        Check(session.Gate.Termination=="flat_channel" && report.Summary.termination=="flat_channel" &&
+              last.command=="STOP" && last.quality=="lost" && last.sourceMs==600000 &&
+              last.score==null && last.prediction==null && !last.decision && !session.Fusion &&
+              !session.Gate.Receive(session.Gate.Last),hz+" Hz final flat window beats deadline");
+
+        var rows=MotorGate.Read(path,origin);
+        void Terminal(int time,string reason,string quality,string expected)
+        {
+            var gate=new MotorGate(rows[0].session,origin);
+            foreach(var row in rows.Take(rows.Count-1))
+                if(!gate.Receive(row)) throw new Exception("bad deadline prefix");
+            var packet=Neuralife.Sdk.Wire.Decode<MotorPacket>(Neuralife.Sdk.Wire.Encode(rows.Last()));
+            packet.tMs=time; packet.reason=reason; packet.quality=quality;
+            Check(!gate.Receive(packet) && gate.Termination==expected && gate.Command=="STOP" &&
+                  (gate.Last==packet)==(expected!="invalid_stop") && !gate.Receive(rows[0]),
+                  $"{hz} Hz {reason}/{quality} at {time} -> {expected}");
+        }
+        Terminal(600000,"invalid_signal","lost","invalid_signal");
+        Terminal(600000,"duration","ok","duration");
+        Terminal(600000,"flat_channel","ok","invalid_stop");
+        Terminal(600000,"duration","lost","invalid_stop");
+        Terminal(600000,"end","ok","invalid_stop");
+        Terminal(599999,"flat_channel","lost","invalid_stop");
+        Terminal(hz==250?599996:599998,"invalid_signal","lost","invalid_signal");
+        Terminal(hz==250?599996:599998,"end","ok","end");
+    }
+
     public static void Main(string[] args)
     {
         Bad("loss", p=>p.seq=3);
@@ -133,6 +173,7 @@ class LogicTests
         Check(gaze.Update(800,true,true,false) && !gaze.Update(825,true,true,true), "dwell and STOP precedence");
         var rows=MotorGate.Read(args[0],"synthetic");
         RecordedClocks(Path.Combine(Path.GetDirectoryName(args[0]),"clocks"));
+        foreach(int hz in new[]{250,512}) Deadline(Path.Combine(Path.GetDirectoryName(args[0]),"clocks"),hz);
         Integrity(rows);
         Check(rows.Any(x=>x.command=="CLOSE") && rows.Any(x=>x.command=="REJECT") &&
               rows.Any(x=>x.power?.Length==40), "Python to SDK Wire");

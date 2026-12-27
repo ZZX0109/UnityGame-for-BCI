@@ -76,15 +76,17 @@ def decode(blocks, origin, model, *, show_scope=False, session=None):
             samples, pending = pending, pending[:0]
             count += step
             t = round(count*1000/hz)
-            if t >= 600000:
-                command, reason, prediction, score = "STOP", "duration", None, None
-                yield packet()
-                return
             display = samples*1e6 if unit == "uV" and model.method != "sim32" else samples
             history = np.concatenate((history, display))[-hz:]
             if len(history) == hz and np.any(np.ptp(history, axis=0) == 0):
                 command, quality, reason = "STOP", "lost", "flat_channel"
                 prediction = score = None
+                yield packet()
+                return
+            # A fault in the final complete window takes precedence over
+            # the time limit. Neither terminal path can emit a decision.
+            if t >= 600000:
+                command, reason, prediction, score = "STOP", "duration", None, None
                 yield packet()
                 return
             result = decoder.feed(samples, seq % 2 == 0)
