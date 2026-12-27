@@ -497,6 +497,33 @@ class ArchiveAudit:
         self.resets, self.stops = [], []
         self.ids = set()
         self.losses = Counter()
+        self.jaw_tool = start.get("jaw_tool")
+        self.tool_reset = None
+        self.holds = None
+        self.handle_side = None
+
+    def before_reset(self, row, objects, tools, jaws):
+        # The reset events close the physical trial. Keep the last observed
+        # owners separate from the cleared state and from voluntary releases.
+        if not self.managed or row["seq"]==1 or row["event"]!="reset":
+            return
+        if self.holds is None:
+            self.holds = [dict(object_id=obj, owner=3 if obj==tools.target else side,
+                               side="left" if side==1 else "right")
+                          for obj,side in sorted(objects.grabbed.items())]
+            if jaws:
+                self.handle_side = jaws.grip
+                if tools.target:
+                    require(objects.grabbed.get(tools.target)==tools.holder and
+                            jaws.grip==jaws.holder!="none", "clamp and object disagree before cleanup")
+        if jaws and row["module"]=="T":
+            owner = {"none":0,"left":1,"right":2}[jaws.grip]
+            require(self.tool_reset is None and row["valid"] and row["side"]==jaws.grip
+                    and row["object_id"]==0 and row.get("reason")=="reset"
+                    and type(row.get("handle_owner")) is int and row["handle_owner"]==owner
+                    and type(row.get("clamp_owner")) is int and row["clamp_owner"]==0,
+                    "inconsistent tool reset")
+            self.tool_reset = row
 
     def observe(self, row):
         require(self.end is None, "records after archive footer")
@@ -537,7 +564,8 @@ class ArchiveAudit:
         status, reason = end.get("status"), end.get("stop_reason")
         resets, stops = self.resets, self.stops
         if status == "snapshot":
-            require("stop_reason" in end and reason is None and not resets and not stops, "invalid snapshot")
+            require("stop_reason" in end and reason is None and not resets and not stops
+                    and self.tool_reset is None, "invalid snapshot")
             return status, reason
         if status == "ended":
             require(reason in ("Manual","Restart") and not stops, "unreported interruption")
@@ -550,6 +578,11 @@ class ArchiveAudit:
         ids = {r["object_id"] for r in resets}
         require(len(ids) == len(resets) == self.expected and 0 not in ids, "missing or duplicate object summary")
         require(self.ids <= ids, "unknown object")
+        if self.jaw_tool is not None:
+            require(self.tool_reset and self.tool_reset["step"]==end["step"]
+                    and self.tool_reset["seq"]+1==resets[0]["seq"]
+                    and self.jaw_tool in ids and all(r["tool_id"]==self.jaw_tool for r in resets),
+                    "missing or misplaced terminal tool reset")
         for r in resets:
             obj = r["object_id"]
             require(r["valid"] and r["side"] == "none" and r.get("placed") is (obj in objects.placed)
@@ -594,6 +627,7 @@ def audit_streams(main, feedback):
         if step != last_step:
             hints.finish_step()
         last_step = step
+        archive.before_reset(row, objects, tools, jaws)
         archive.observe(row)
         counts[row["module"]+"."+event] += 1
         if event in {"grab","lift","release","placed","clamp","tool_lift","unclamp"}:
@@ -628,6 +662,7 @@ def audit_streams(main, feedback):
                 cue_decisions=dict(hints.outputs) if hints.strict else None,
                 placements=objects.placements, plate_routes=plate.routes if plate else None,
                 placed=sorted(objects.placed), handoffs=objects.handoffs, active_clamp=tools.target, events=dict(counts),
+                last_observed_holds=archive.holds, last_handle_side=archive.handle_side,
                 rejected=archive.rejected)
 
 

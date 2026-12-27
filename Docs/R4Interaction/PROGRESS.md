@@ -187,3 +187,8 @@ python Tools/R4Interaction/check.py 退出 0，6820 条断言通过，421 个异
 北京时间 06:58:37 恢复，本次连续运行约 13 分钟，未满一小时。已复核独立分支 r4/interaction-tool-haptics、HEAD、工作树、git diff --stat、git diff --check 和远端。最后代码提交 734e782225e5136d45be2ce8152ac8ca612dc1a8，推送前远端为 dc14405，审查基线仍为 6ffc1f0。所有变更限 R4Interaction 三个目录。O 修复已计分物体再次移动或脱落后的当前状态、重放和交接缺测。T 区分不同释放与交错落稳，H 统一显示与观察器并核对提示依据。失败样例、修复和复跑方法见 TEST_REPORT.md 与 HANDOFF.md。
 最终 python Tools/R4Interaction/check.py、python Tools/R4Interaction/baseline.py 退出 0，6 项结构检查、6820 条独立断言、421 个异常变体、4 个新旧切片标量对照均符合预期。python -m pytest -q 退出 0，275 通过、0 失败、0 跳过，另有 181 个子测试通过和 1 条 anyio 弃用警告。dotnet build /workspace/scratch/r4only/R4.csproj --no-restore --no-incremental 退出 0，3 条既有宿主警告、0 错误。
 Unity Editor 缺失，34 个 EditMode 和 8 个 PlayMode 均为源码计数，未执行。连续物理抓取、现场显示、旧场景与性能仍待无设备 Unity 验收。真机按用户要求暂缓。恢复按 HANDOFF.md 核对远端、工作树与间隔，复跑 check.py。下一轮优先核对试次中断与快照中的持有关系、记录能否识别错配的最终状态以及连续失效后的反馈恢复。
+
+## 2026-12-27 08:01:49 · audit tool shutdown against the last observed owners · 检查点 c3d76f9
+
+北京时间 07:59:34 恢复，距上次 07:12:14 约 47 分钟，空档无补记。工作树 r4/interaction-tool-haptics 干净，HEAD 与远端同为 c3d76f9fcdf09bfc735e0cce1ee876d2d27d18f9，基线 6ffc1f0 未变。已核查 Git 状态、工作树、差异、进度、失败记录、Unity 2022.3.62f3c1 及包依赖，未发现适用的 AGENTS.md。起点 python Tools/R4Interaction/check.py 通过 6820 条断言、421 个异常变体。
+O/T 用临时合成归档修改 T.reset 的手侧、持柄者、夹持目标、对象、原因或事件种类，旧报告对这 6 种损坏均仍给出 ended。现于清理前保留持有清单和持柄手侧，核对工具重置的归属、有效性、顺序、夹持清零及终态汇总的工具身份。明确区分关闭时清理和主动释放。4 组左右手和夹具组合新增 36 个异常变体均拒绝。复跑 check.py 退出 0，6820 条断言通过，累计 457 个异常变体，H 仅离线回归。云端缺少 Unity Editor，用户暂缓真机。恢复从本提交复跑 check.py，下一步用快照和中断样例核对实际状态与事件。

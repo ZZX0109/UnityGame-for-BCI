@@ -314,6 +314,40 @@ def check_settling(root):
     print(f"PASS {len(seen)} release histories and {rejected} rejected settling mutations")
 
 
+def check_tool_reset(root):
+    """Use one complete archive for each tool and holder, including old jaw_v records."""
+    seen, rejected = set(), 0
+    for path in root.glob("*/events.jsonl"):
+        original = path.read_text()
+        rows = list(map(json.loads,original.splitlines()))
+        if rows[0]["condition"]!="Off" or rows[0]["layout"]!="clear":
+            continue
+        index = next(i for i,r in enumerate(rows) if r["module"]=="T" and r["event"]=="reset")
+        reset = rows[index]
+        seen.add((reset["tool_id"],reset["side"]))
+        report = audit(path.parent)
+        require(report["last_handle_side"]==reset["side"] and report["last_observed_holds"]==[],
+                "pre-reset grip lost")
+        cases = [(index,"side","none"), (index,"handle_owner",0), (index,"clamp_owner",311),
+                 (index,"object_id",310), (index,"reason","wrong"), (index,"event","tip_contact"),
+                 (index+1,"tool_id",999), (index,"handle_owner",True), (index,"clamp_owner",False)]
+        try:
+            for i,key,value in cases:
+                damaged = [r.copy() for r in rows]
+                damaged[i][key] = value
+                path.write_text("\n".join(map(json.dumps,damaged)))
+                try:
+                    audit(path.parent)
+                except ValueError:
+                    rejected += 1
+                else:
+                    raise AssertionError(f"accepted terminal mutation {i} {key} {value}")
+        finally:
+            path.write_text(original)
+    require(len(seen)==4 and rejected==36, "terminal matrix incomplete")
+    print(f"PASS 4 tool/hand shutdown cases, {rejected} invalid cleanup records rejected")
+
+
 def check_plates(root):
     """Reconcile two pickups on a continuous grip under all four offline cue modes."""
     controls, trials, rejected = {}, set(), 0
@@ -499,6 +533,7 @@ def main():
         check_buffers(Path(temp))
         check_jaw_loss(Path(temp)/"jaw")
         check_plates(Path(temp)/"plates")
+        check_tool_reset(Path(temp)/"plates")
         check_settling(Path(temp)/"settling")
         check_handoffs(Path(temp)/"exchange")
         check_cues(Path(temp)/"decisions")
