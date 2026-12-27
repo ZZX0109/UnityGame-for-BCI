@@ -1,0 +1,43 @@
+import unittest
+import numpy as np
+from soft import Net, simulate, motion
+
+
+class Soft(unittest.TestCase):
+    def test_all(self):
+        for name in ["sponge", "towel", "page", "rope"]:
+            with self.subTest(name=name):
+                self.assertTrue(simulate(name, record=False)[1]["ok"])
+                tr, out = simulate(name, True)
+                self.assertTrue(tr.stopped and not out["pins"] and not out["ok"])
+                self.assertTrue(simulate(name, record=False)[1]["ok"])
+
+    def test_pins(self):
+        n = Net("rope")
+        self.assertFalse(n.grip("L", 0, np.ones(3)))
+        n.step(**motion(n, 0))
+        n.step(dict(L=n.x[0] - [0.02, 0, 0], R=n.x[-1] + [0.02, 0, 0]))
+        self.assertTrue(np.any(n.lam))
+        n.clear()
+        self.assertFalse(n.lam.any() or n.pins)
+        self.assertTrue(n.grip("L", 0, n.x[0]))
+        self.assertFalse(n.step(dict(L=n.x[0] + [0.3, 0, 0])))
+        self.assertFalse(n.pins)
+
+    def test_contacts(self):
+        n = Net()
+        self.assertTrue(
+            n.step(
+                capsules=[([0.04, 0.07, 0], [0.04, 0.07, 0.09], 0.018)],
+                palm=(0.045, 0.061, 0.045),
+            )
+        )
+        self.assertTrue(n.state()["compression"] > 0.003)
+        self.assertFalse(n.step(depth=np.nan))
+        self.assertTrue((n.volume() > 0).all())
+
+    def test_material(self):
+        errors = [
+            simulate(material=i, record=False)[1]["compression"] for i in range(3)
+        ]
+        self.assertTrue(errors[0] < errors[1] < errors[2])

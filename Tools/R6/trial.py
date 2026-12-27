@@ -17,6 +17,8 @@ def revision():
 
 
 def finite(v):
+    if hasattr(v, "ndim") and v.ndim:
+        return finite(v.tolist())
     if isinstance(v, dict):
         return all(map(finite, v.values()))
     if isinstance(v, (list, tuple)):
