@@ -1,0 +1,223 @@
+--- a/Assets/StreetCrossing/Scripts/Core/StreetGameManager.cs
++++ b/Assets/StreetCrossing/Scripts/Core/StreetGameManager.cs
+@@ -28,4 +28,6 @@
+         private float accumulator;
+         private int attempt;
++        public int LogAttempt => attempt;
++        public string LogRun { get; private set; }
+         private int leftObservationRiskSignature, rightObservationRiskSignature;
+         private const float CourseObservationMaximumAge = 10f;
+@@ -166,4 +168,5 @@
+         {
+             if (Intersection != null) { Intersection.PhaseChanged -= PhaseChanged; Intersection.ClearanceBlocked -= ClearanceBlocked; }
++            LogRun = System.Guid.NewGuid().ToString("N");
+             traffic?.Dispose(); log?.Dispose(); world?.Dispose();
+             if (environment != null) { environment.gameObject.SetActive(false); Destroy(environment.gameObject); }
+@@ -173,5 +176,5 @@
+             GameObject rig = new GameObject("Pedestrian Player", typeof(CharacterController)); rig.transform.SetParent(environment, false);
+             player = rig.AddComponent<PedestrianPlayerController>(); player.Initialize(this, scenario, input);
+-            log = new StreetEventLog(scenario.scenarioId); region = CrossingRegion.None; ResetEvaluation();
++            log = new StreetEventLog(scenario.scenarioId, LogRun); region = CrossingRegion.None; ResetEvaluation();
+             traffic = new VehicleTrafficManager(scenario, Intersection, this, world.TrafficRoot, world, rig.GetComponent<CharacterController>());
+             GameObject signalView = new GameObject("Intersection Signals"); signalView.transform.SetParent(environment, false);
+--- a/Assets/StreetCrossing/Scripts/Player/PedestrianPlayerController.cs
++++ b/Assets/StreetCrossing/Scripts/Player/PedestrianPlayerController.cs
+@@ -11,4 +11,5 @@
+     {
+         private CharacterController body;
++        private readonly StreetStopProbe stops = new StreetStopProbe();
+         private StreetGameManager game;
+         private StreetScenarioDefinition scenario;
+@@ -21,5 +22,5 @@
+         public void Initialize(StreetGameManager owner, StreetScenarioDefinition definition, IStreetInput source)
+         {
+-            game = owner; scenario = definition; input = source;
++            stops.Emit = owner.Record; game = owner; scenario = definition; input = source;
+             body = GetComponent<CharacterController>();
+             body.height = 1.8f; body.radius = 0.3f; body.center = new Vector3(0, 0.9f, 0);
+@@ -35,5 +36,5 @@
+             xrRig = PicoRig.Attach(View, transform);
+         }
+-        public void SetInputSource(IStreetInput source) { input = source; }
++        public void SetInputSource(IStreetInput source) { stops.Reset(); input = source; }
+         public void ResetPose() => ResetPose(scenario.playerSpawn, 0);
+         public void ResetPose(Vector3 position, float heading)
+@@ -41,5 +42,5 @@
+             if (float.IsNaN(heading) || float.IsInfinity(heading) || !float.IsFinite(position.x) || !float.IsFinite(position.y) || !float.IsFinite(position.z))
+                 throw new System.ArgumentException("Player reset pose must be finite.");
+-            body.enabled = false; transform.position = position;
++            stops.Reset(); body.enabled = false; transform.position = position;
+             yaw = Mathf.Repeat(heading, 360); pitch = gravity = 0;
+             transform.rotation = Quaternion.Euler(0, yaw, 0); body.enabled = true;
+@@ -62,5 +63,8 @@
+             gravity = Mathf.Max(-20, gravity - 9.81f * Time.deltaTime);
+             Vector3 displacement = (transform.right * motion.x + transform.forward * motion.y) * speed;
++            Vector3 before = transform.position;
+             displacement.y = gravity; body.Move(displacement * Mathf.Min(Time.deltaTime, 0.1f));
++            if (game.IsPlaying && Time.deltaTime > 0)
++                stops.Observe(Time.frameCount, motion.sqrMagnitude, before, transform.position);
+             if (transform.position.y < -2) game.RequestRestart();
+             if (input.InteractPressed) InspectFacingSign();
+@@ -85,8 +89,12 @@
+             if (!game.IsPlaying || input == null || !PicoXR.MovementAllowed) return;
+             if (xrRig) xrRig.SnapTurn(PicoXR.Controls.TurnDegrees);
+-            Vector3 displacement = PicoControls.PlanarMotion(View.transform, input.Movement) * Mathf.Min(1.2f, scenario.comfortableSpeed);
++            Vector2 motion = input.Movement;
++            Vector3 displacement = PicoControls.PlanarMotion(View.transform, motion) * Mathf.Min(1.2f, scenario.comfortableSpeed);
+             if (body.isGrounded && gravity < 0) gravity = -2;
+             gravity = Mathf.Max(-20, gravity - 9.81f * Time.deltaTime);
++            Vector3 before = transform.position;
+             displacement.y = gravity; body.Move(displacement * Mathf.Min(Time.deltaTime, 0.1f));
++            if (game.IsPlaying && Time.deltaTime > 0)
++                stops.Observe(Time.frameCount, motion.sqrMagnitude, before, transform.position);
+             if (transform.position.y < -2) game.RequestRestart();
+             if (input.InteractPressed) InspectFacingSign();
+--- a/Assets/StreetCrossing/Scripts/Save/StreetEventLog.cs
++++ b/Assets/StreetCrossing/Scripts/Save/StreetEventLog.cs
+@@ -6,9 +6,60 @@
+ namespace StreetCrossing.Save
+ {
++    // Observe actual horizontal displacement after CharacterController.Move.
++    // A paused/skipped frame or new input cannot close an earlier withdrawal.
++    public sealed class StreetStopProbe
++    {
++        public Action<string, string> Emit;
++        private int lastFrame = -1;
++        private bool walking, pending;
++
++        public void Reset()
++        {
++            if (walking || pending) Emit?.Invoke("MotionInterrupted", "sample_gap_or_reset");
++            walking = pending = false;
++            lastFrame = -1;
++        }
++
++        public void Observe(int frame, float inputSquared, Vector3 before, Vector3 after)
++        {
++            float dx = after.x - before.x, dz = after.z - before.z;
++            float distanceSquared = dx * dx + dz * dz;
++            if (!(inputSquared >= 0 && inputSquared < float.MaxValue && distanceSquared < float.MaxValue))
++            {
++                Reset();
++                return;
++            }
++            if (frame != lastFrame + 1) Reset();
++            lastFrame = frame;
++            bool neutral = inputSquared <= 1e-8f;
++            bool stationary = distanceSquared <= 1e-10f;
++            if (!neutral)
++            {
++                if (pending) Emit?.Invoke("MotionInterrupted", "input_resumed");
++                pending = false;
++                if (!walking && !stationary) Emit?.Invoke("MotionStarted", "observed_xz");
++                if (walking && stationary) Emit?.Invoke("MotionInterrupted", "stopped_before_release");
++                walking = !stationary;
++                return;
++            }
++            if (walking)
++            {
++                walking = false;
++                pending = true;
++                Emit?.Invoke("InputWithdrawn", "movement_neutral");
++            }
++            if (pending && stationary)
++            {
++                pending = false;
++                Emit?.Invoke("MotionStopped", "xz_step_at_most_0.00001m");
++            }
++        }
++    }
++
+     public sealed class StreetEventLog : IDisposable
+     {
+         [Serializable] private sealed class Row
+         {
+-            public string utc, scenarioId, sessionId, eventName, phase, detail;
++            public string utc, scenarioId, sessionId, runId, eventName, phase, detail;
+             public int attempt;
+             public float simulationSeconds, x, z;
+@@ -16,10 +67,10 @@
+         private StreamWriter writer;
+         private readonly string scenarioId;
+-        private readonly string sessionId;
++        private readonly string sessionId, run;
+         public string Path { get; private set; }
+         public string Error { get; private set; }
+-        public StreetEventLog(string scenario)
++        public StreetEventLog(string scenario, string runId = null)
+         {
+-            scenarioId = scenario; sessionId = Guid.NewGuid().ToString("N");
++            run = runId; scenarioId = scenario; sessionId = Guid.NewGuid().ToString("N");
+             try
+             {
+@@ -34,5 +85,5 @@
+         {
+             if (writer == null) return;
+-            try { writer.WriteLine(JsonUtility.ToJson(new Row { utc = DateTime.UtcNow.ToString("O"), scenarioId = scenarioId, sessionId = sessionId, eventName = name, phase = phase, detail = detail, attempt = attempt, simulationSeconds = time, x = position.x, z = position.z })); }
++            try { writer.WriteLine(JsonUtility.ToJson(new Row { utc = DateTime.UtcNow.ToString("O"), scenarioId = scenarioId, sessionId = sessionId, runId = run, eventName = name, phase = phase, detail = detail, attempt = attempt, simulationSeconds = time, x = position.x, z = position.z })); }
+             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Error = e.Message; writer.Dispose(); writer = null; Debug.LogWarning("Street event log stopped: " + Error); }
+         }
+--- a/Assets/StreetCrossing/Scripts/Save/StreetResearchLog.cs
++++ b/Assets/StreetCrossing/Scripts/Save/StreetResearchLog.cs
+@@ -19,5 +19,5 @@
+     internal sealed class ResearchRow
+     {
+-        public string utc, scenarioId, sessionId, signal, source, note, unit;
++        public string utc, scenarioId, sessionId, runId, signal, source, note, unit;
+         public bool measured;
+         public int attempt;
+@@ -36,5 +36,5 @@
+     {
+         private StreamWriter writer;
+-        private readonly string scenarioId;
++        private readonly string scenarioId, run;
+         private readonly string sessionId = Guid.NewGuid().ToString("N");
+         private bool gazeAvailabilityWritten, bciAvailabilityWritten;
+@@ -49,7 +49,7 @@
+
+         /// <param name="absoluteDirectory">Test seam: null writes to persistentDataPath/StreetCrossing/Research.</param>
+-        public StreetResearchLog(string scenarioId, string absoluteDirectory)
++        public StreetResearchLog(string scenarioId, string absoluteDirectory, string runId = null)
+         {
+-            this.scenarioId = scenarioId;
++            run = runId; this.scenarioId = scenarioId;
+             try
+             {
+@@ -66,5 +66,9 @@
+         }
+
+-        public void SetAttempt(int value) => attempt = value;
++        public void SetAttempt(int value)
++        {
++            if (value != attempt) gazeAvailabilityWritten = bciAvailabilityWritten = false;
++            attempt = value;
++        }
+
+         /// <summary>Camera orientation actually measured from the renderer's camera transform.</summary>
+@@ -152,4 +156,5 @@
+                     scenarioId = scenarioId,
+                     sessionId = sessionId,
++                    runId = run,
+                     signal = signal,
+                     source = source,
+--- a/Assets/StreetCrossing/Scripts/Save/StreetResearchRecorder.cs
++++ b/Assets/StreetCrossing/Scripts/Save/StreetResearchRecorder.cs
+@@ -26,5 +26,5 @@
+             recorder.transform.SetParent(host, false); // dies with the environment on every scenario rebuild
+             recorder.manager = manager;
+-            recorder.log = new StreetResearchLog(scenarioId);
++            recorder.log = new StreetResearchLog(scenarioId, null, manager.LogRun);
+             return recorder;
+         }
+@@ -36,4 +36,5 @@
+         {
+             if (log == null || manager == null || !manager.IsPlaying) return;
++            log.SetAttempt(manager.LogAttempt);
+             if (!log.HasBciMetrics) log.MarkBciUnavailable(manager.WorldTime, "desktop build without BCI hardware; metrics recorded only when actually measured");
+             log.RecordEyeGazeAvailability(manager.WorldTime);
+@@ -41,5 +42,4 @@
+             if (manager.WorldTime >= lastSample && manager.WorldTime - lastSample < sampleInterval) return;
+             lastSample = manager.WorldTime;
+-            log.SetAttempt(manager.CourseIndex >= 0 ? manager.CourseIndex + 1 : manager.SelectedVariant + 1);
+             Vector3 forward = manager.Player.View.transform.forward;
+             float yaw = Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;

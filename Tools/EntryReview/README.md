@@ -58,3 +58,11 @@ python3 -B street.py /path/to/local-copy Research/channels.jsonl
 目前 3D 导入回归使用合成行，正式 Unity 和设备记录仍需实测。终端结果中的 device_acceptance 固定为 NOT_TESTED。
 
 使用 `python -B probe_writers.py` 可在装有 .NET 8 SDK 且 Git 中已有上述提交的环境复查实际写入字段。程序先核对两个历史 C# 写入器的源码摘要，在临时目录编译原文件。存储路径、向量、警告和 JSON 序列化由 [小型测试替身](writer_probe/Probe.cs) 提供。测试对照三份合成输出，检查近失误不推算停步、两种文件的会话独立、未接设备的相机不算眼动、注册行与单次模拟眼动分开、无效脑电值不写入。没有运行 Unity 的 JsonUtility、实际车流、渲染或设备。
+
+### G16 跨文件对时与停步记录
+
+可选 [街道接入补丁](street-instrumentation.patch) 只针对上述 `5d2b2351070974c0c87d73927c36bc864b46ad8e` 的独立测试副本。此分支没有替换原场景。先运行 `python -B probe_street_pair.py`，脚本核对历史五个文件的摘要，在临时副本验证补丁，再用 .NET 8 和模拟存储、JSON、位移输入运行两种 C# 写入器与停步探针。独立复核通过后才考虑在旧版测试副本用 `git apply --check` 检查补丁。旧版 Unity 全工程编译、真实更新顺序、控制器和头显须另验。
+
+- 每次场景重建生成随机 runId，两类日志保留各自 sessionId。研究日志在采样前采用游戏的实际 attempt，避免把关卡号或难度变体当成试次。新工具按 runId、scenarioId 与 attempt 匹配。旧文件仍用 street.py 单独查看。
+- 桌面和 VR 均在 CharacterController.Move 前后检查角色水平位移。已观察到移动时，输入向量长度回落至 0.0001 以内记 InputWithdrawn，后续首个水平位移不超过 0.00001 米的更新记 MotionStopped，可在同一帧发生。位置变化由角色控制器给出，仅代表游戏角色。跳帧、重新给方向、提前被阻挡等使连续证据中断。按游戏仿真时钟量化到毫秒，同一仿真步不能确定更细的先后。阈值仅供工程调试。
+- `python -B street_pair.py /path/to/copy Logs/events.jsonl Research/signals.jsonl` 导出原始撤销与停步时间。无标注时危险至停步耗时为空。可追加 `--marks annotations.jsonl`，每行填独立标注的 `runId`、`scenarioId`、整数 `attempt`、同一仿真时钟的整数 `onsetMs` 及证据文件的 64 位小写十六进制 `evidenceSha256`。现场另验录像摘要、对时和标注独立性。只在标注位于连续移动开始至退键之前、且同一段仅有一个标注时给出耗时。近失误、碰撞和警告不会被自动当成首次可见危险。相机方向不能填补眼动，注视命中仍留空。
