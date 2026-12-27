@@ -156,7 +156,8 @@ class Net:
         return float(max(push))
 
     def step(
-        self, targets=None, depth=0.0, center=0.045, valid=True, capsules=(), palm=None
+        self, targets=None, depth=0.0, center=0.045, valid=True, capsules=(), palm=None,
+        *, contact_step=None
     ):
         if self.stop:
             return False
@@ -194,6 +195,8 @@ class Net:
             prev = self.x.copy()
             self.lam.fill(0)
             self.v[:, 1] -= 9.81 * h
+            if contact_step is not None:
+                contact_step(self,w,h)
             free = w > 0
             self.x[free] += self.v[free] * h
             for s, (i, p) in self.pins.items():

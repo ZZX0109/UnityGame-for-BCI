@@ -18,6 +18,29 @@ class Contact(unittest.TestCase):
         fold_step(c, 1, valid=False)
         self.assertFalse(c.pins)
 
+    def test_coupled_jaws(self):
+        from pad_cloth import Jaws, exercise
+
+        result = []
+        for case in ("normal", "zero"):
+            trace = []
+            r = exercise("coupled", case, trace=trace)
+            self.assertLess(r["impulse_residual_Ns"], 1.0e-12)
+            self.assertLessEqual(r["rest_mm"], 0.001)
+            self.assertFalse(
+                any(v["contacts"] or v["reaction"].any() for v in trace[45:])
+            )
+            result.append(r["peak_mm"])
+        self.assertGreater(result[0], 30)
+        self.assertAlmostEqual(result[1], 0.0)
+        c = Surface()
+        jaw = Jaws(c.x[0])
+        jaw.step(c, c.x[0] + [0, 0.003, 0])
+        self.assertTrue(jaw.anchors)
+        self.assertFalse(jaw.step(c, [0, np.nan, 0]))
+        self.assertFalse(jaw.anchors or jaw.force.any() or c.pins)
+        self.assertFalse(jaw.step(c, c.x[0]))
+
     def test_sweep(self):
         c = Surface(n=4)
         c.x[-1] = c.x[c.tri[0]].mean(0) + [0, 0.01, 0]
