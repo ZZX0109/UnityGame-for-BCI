@@ -8,10 +8,11 @@
 <header><small>NEURALIFE  /  R6.1  /  X05 + X02</small><small id=commit></small></header>
 <h1>坐姿取钥匙与开锁</h1>
 <nav id=cases></nav>
+<div class=bar id=pair style="margin-top:12px"><button id=focus>跳到关键帧</button><button id=swap>同一时刻切换对照</button><span id=condition></span></div>
 <article><section><canvas id=c width=810 height=470></canvas>
 <div id=jump></div><input aria-label="时间" id=seek type=range min=0 step=1>
 <div class=bar><button id=play class=on>播放</button><button id=next>单步</button><button id=reset>回到起点</button><strong id=time></strong></div>
-</section><aside><small>单一刚体 · 20 ms / 步</small><p id=stage></p><div id=reason></div><div>持有方<strong id=owner></strong></div><div>接触点数<strong id=n></strong></div><div>累计滑移<strong id=slip></strong></div><div>平衡残差¹<strong id=force></strong></div><div>累计换姿辅助<strong id=aid></strong></div><div>插入深度<strong id=depth></strong></div><div>纠偏重试<strong id=retry></strong></div></aside></article>
+</section><aside><small>单一刚体 · 20 ms / 步</small><p id=stage></p><div id=reason></div><div>持有方<strong id=owner></strong></div><div>接触点数<strong id=n></strong></div><div>累计滑移<strong id=slip></strong></div><div>指垫最大压入<strong id=indent></strong></div><div>减压最大退量<strong id=relief></strong></div><div>平衡残差¹<strong id=force></strong></div><div>累计换姿辅助<strong id=aid></strong></div><div>插入深度<strong id=depth></strong></div><div>纠偏重试<strong id=retry></strong></div></aside></article>
 <details><summary>当前帧原始数值与试次输入</summary><pre id=raw></pre></details>
 <footer>离线重算回放 · 合成握拳信号与预设指垫轨迹，松手来自脚本。图中为正视投影，侧栏列出垂直屏幕方向的插入深度。所有数据来自单次仿真，尚未做真机验证。¹ 力矩按 35 mm 力臂换算为等效力。未施力阶段显示空值。</footer>
 </main>
@@ -23,8 +24,10 @@ function text(id,t){$(id).textContent=t}
 function pause(){clearInterval(timer);timer=null;text('play','播放')}
 function draw(i){
 const a=data.cases[ix],f=a.frames[i],b=f.state,p=b.p;count=i;$('seek').value=i;
+text('indent',b.contacts.length?Math.max(0,...b.contacts.map(q=>-1000*q.gap)).toFixed(3)+' mm':'—');
+text('relief',(f.peak_relief_mm??0).toFixed(2)+' mm');
 text('stage',names[f.stage]||f.stage);text('time',(f.ms/1000).toFixed(2)+' s / '+(a.frames.at(-1).ms/1000).toFixed(2)+' s');
-text('reason',i===a.frames.length-1?(a.result.reason||'整段完成'):'当前事件  '+(f.action||f.event||'—'));text('n',b.contacts.length);text('owner',b.owner||'无');text('slip',b.slip_mm.toFixed(2)+' mm');text('force',b.contacts.some(q=>q.force)?b.force_residual.toFixed(4)+' N':'—');text('aid',(f.aid_deg||0).toFixed(1)+'°');text('depth',f.observation?(1000*f.observation.depth).toFixed(1)+' mm':'—');text('retry',f.retries??a.result.retries);text('raw',JSON.stringify({input:a.input,frame:f},null,2));
+text('reason',i===a.frames.length-1?(a.result.reason||'整段完成'):'当前事件  '+(f.action||f.event||'—'));text('n',b.contacts.length);text('owner',b.owner||'无');text('slip',b.slip_mm.toFixed(2)+' mm');text('force',b.contacts.some(q=>q.force)?b.force_residual.toFixed(4)+' N':'—');text('aid',(f.aid_deg||0).toFixed(1)+'°');text('depth',f.observation?(1000*f.observation.depth).toFixed(1)+' mm':'—');text('retry',f.retries??a.result.retries);text('raw',JSON.stringify({seed:a.seed,config:a.config,input:a.input,frame:f},null,2));
 let x=v=>235+v*2690,y=v=>403-v*2690;
 ctx.clearRect(0,0,810,470);ctx.fillStyle='#335260';ctx.fillRect(0,403,810,67);
 ctx.font='19px system-ui';ctx.fillStyle='#bcd9de';ctx.fillText('key-1     /     '+b.phase,28,37);ctx.fillText('支撑面',28,443);
@@ -36,10 +39,19 @@ ctx.strokeStyle='#f9c26e';ctx.lineWidth=19;ctx.beginPath();ctx.arc(0,0,53,0,Math
 for(const q of b.contacts){ctx.fillStyle='#50e0c7';ctx.beginPath();ctx.arc(x(p[0]+q.arm[0]),y(p[1]+q.arm[1]),9,0,Math.PI*2);ctx.fill()}
 for(const z of $('jump').children)z.className=z.textContent===names[f.stage]?'on':'';
 }
-function select(i){pause();ix=i;let a=data.cases[ix];$('seek').max=a.frames.length-1;$('jump').replaceChildren();
+function select(i){pause();ix=i;let a=data.cases[ix];
+text('commit',data.sha.slice(0,9)+'  /  '+a.seed);
+$('pair').style.display=a.config?'flex':'none';
+if(a.config){
+let opts=a.config;
+text('condition','第 '+opts.loss_tick+' 步丢拇指 · '+opts.method+' · '+(opts.track_axis?'跟踪轴线':'关闭轴线跟踪')+' · '+(opts.ramp?'四步变速':opts.smooth_move?'短缓动':'匀速')+(opts.relief?' · 单指减压':''));
+$('focus').onclick=()=>{pause();draw(a.focus)};
+$('swap').onclick=()=>{let pos=count;select(a.other);draw(Math.min(pos,data.cases[ix].frames.length-1))};
+}
+$('seek').max=a.frames.length-1;$('jump').replaceChildren();
 for(const [name,ms] of Object.entries(a.result.entries)){let b=document.createElement('button');b.textContent=names[name];b.onclick=()=>{pause();draw(Math.min(ms/20,a.frames.length-1))};$('jump').append(b)}
 Array.from($('cases').children).forEach((b,k)=>b.className=k===i?'on':'');draw(0)}
 data.cases.forEach((a,k)=>{let b=document.createElement('button');b.textContent=a.name;b.onclick=()=>select(k);$('cases').append(b)});
 $('play').onclick=()=>{if(timer)return pause();if(count===$('seek').max*1)draw(0);text('play','暂停');timer=setInterval(()=>{if(count>=$('seek').max*1)pause();else draw(count+1)},20)};
 $('next').onclick=()=>{pause();draw(Math.min(count+1,$('seek').max))};$('seek').oninput=e=>{pause();draw(+e.target.value)};$('reset').onclick=()=>{pause();draw(0)};
-text('commit',data.sha.slice(0,9)+'  /  71004');select(0);</script></html>
+select(data.cases.length>8?14:0);if(data.cases.length>8)draw(data.cases[ix].focus);</script></html>
