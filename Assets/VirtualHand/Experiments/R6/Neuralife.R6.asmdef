@@ -1,1 +1,1 @@
-{"name":"Neuralife.R6","references":["Neuralife.Rehab"],"autoReferenced":false}
+{"name":"Neuralife.R6","references":["Neuralife.Rehab","Neuralife.VirtualHand.Runtime","Neuralife.UpperLimb.Core"],"autoReferenced":false}

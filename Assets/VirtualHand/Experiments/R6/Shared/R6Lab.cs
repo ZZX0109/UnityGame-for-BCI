@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Neuralife.VirtualHand;
+using Neuralife.VirtualHand.Tracking;
 
 namespace Neuralife.R6
 {
@@ -9,13 +11,76 @@ namespace Neuralife.R6
     {
         [Range(0,5)] public int Page;
         public bool Stopped { get; private set; }
-        static readonly string[] Names={"A  EMG","B  Door","C  Sponge","D  Key","E  Body","F  Exo"};
+        static readonly string[] Names={"A  EMG","B  Tools","C  XPBD","D  Grip","E  Body","F  Exo"};
         static readonly Color Aqua=new Color(.2f,.88f,.78f), Gold=new Color(1,.66f,.26f),
             Slate=new Color(.25f,.42f,.52f), White=new Color(.83f,.95f,1);
         readonly List<Transform> shapes=new List<Transform>();
         readonly List<Material> materials=new List<Material>();
         int used,tick,material=1;
-        float accumulator,input,flexion;
+        float input,flexion;
+        LabClock clock=new LabClock();
+        public string Session=>clock.Session.ToString("N");
+        public int Ticks=>tick;
+        public bool Paused { get=>pause;set=>pause=value; }
+        int link;
+        Eyelet ring;
+        int level;
+        int source;bool left;
+        public XRHandsPoseProvider optical;
+        double stamp=-1;
+        int missed;
+        Vector3 measuredHead;
+        bool measuredReady;
+        float aperture;
+        Vector3 origin;
+        bool ValidFrame(){
+            if(!optical||!optical.IsActive||optical.SourceCategory!="device")return false;
+            var side=left?SeatedHandSide.Left:SeatedHandSide.Right;
+            var f=optical.GetFrame(side);
+            if(f.side!=side||f.inputSource!="device"||f.isMirrored||string.IsNullOrEmpty(f.trackingOriginId)||
+               !f.wristPositionValid||!f.wristRotationValid||!JointLayoutBridge.ValidatePayload(f.declaredTypedPayload).Ok||
+               !(f.timestamp>=stamp&&f.timestamp>=0&&f.timestamp<double.MaxValue))return false;
+            if(f.timestamp==stamp)return ++missed<=3;
+            if(stamp>=0 && f.timestamp-stamp>.08)return false;
+            var payload=f.declaredTypedPayload;
+            foreach(var joint in payload)if(!joint.Valid||!(joint.Value.position.sqrMagnitude<100))return false;
+            var wrist=payload[0].Value.position;
+            if(!measuredReady)origin=wrist;
+            else if(Vector3.Distance(measuredHead,wrist)>.12f)return false;
+            measuredReady=true;measuredHead=wrist;stamp=f.timestamp;missed=0;
+            aperture=Vector3.Distance(payload[5].Value.position,payload[10].Value.position);
+            if(!(aperture>.001f&&aperture<.26f))return false;
+            grip=aperture<(grip?.055f:.035f);
+            input=Mathf.Clamp01((wrist.y-origin.y)/.13f);
+            return true;
+        }
+        string saved="";
+        [Serializable] class Summary
+        {
+            public string session,source,stage;
+            public int step,page,link;
+            public bool stopped,held;
+            public double slipMm,joule;
+        }
+        public void Export(){
+            var record=new Summary{session=Session,step=tick,page=Page,link=link,stopped=Stopped,held=pair.Held,
+                stage=chain>0?sequence.Stage:fixture.Stage,slipMm=pair.Slip*1000,joule=chain>0?sequence.Arm.Positive:exo.Positive,
+                source=Page==0&&local?"local replay":source==1?"optical 26":"desktop"};
+            try{
+                saved="R61-"+Session+"-"+tick+".json";
+                System.IO.File.WriteAllText(System.IO.Path.Combine(Application.persistentDataPath,saved),JsonUtility.ToJson(record,true));
+                Debug.Log(saved);
+            }catch(Exception e){saved=e.GetType().Name;}
+        }
+        public void Single(){
+            if(!pause||Stopped)return;
+            pause=false;Advance();pause=true;
+        }
+        void Link(int l){
+            link=l;chain=l==5?1:l==2||l==6?2:0;
+            tool=l==3?4:0;source=0;local=false;
+            ResetLab(l==1?0:l==3?1:l==4?5:3);
+        }
         bool pause,grip,contact=true,move,turn,thumb=true;
         string status="";
         EmgWindow signal;
@@ -100,11 +165,11 @@ namespace Neuralife.R6
             padY=0;sequence=new KeySequence();pair=chain>0?sequence.Body:new Pinch3(cup);roll=new Roll(-60);exo=new VirtualElbow();
             comparison=new[]{new VirtualElbow(),new VirtualElbow(),new VirtualElbow()};
             Stopped=pause=grip=turn=move=false;thumb=contact=true;
-            input=flexion=accumulator=0;tick=0;status="";faultA=false;StartReplay();
+            clock=new LabClock();ring=new Eyelet();input=flexion=0;measuredReady=false;missed=0;stamp=-1;saved="";tick=0;status="";faultA=false;StartReplay();
         }
         public void Halt()
         {
-            live?.Stop();replay?.Dispose();replay=null;Stopped=true;move=turn=grip=false;
+            clock.Stop();live?.Stop();replay?.Dispose();replay=null;Stopped=true;move=turn=grip=false;
             sequence?.Stop("cancel");fixture?.Stop();pair?.Stop();cloth?.Stop();signal?.Stop();door?.Move(false,false,false,0,0);foam?.Step(0,0,false);
             exo?.Step(0,0,mode,false);roll?.Step(0,0,false,.01f);
         }
@@ -119,6 +184,7 @@ namespace Neuralife.R6
         public void Advance()
         {
             if(Stopped || pause) return;
+            if(source==1&&(Page==3||Page==4)&&!ValidFrame()){sourceError="Optical 26 invalid / stale";Halt();return;}
             switch(Page)
             {
                 case 0:
@@ -131,7 +197,11 @@ namespace Neuralife.R6
                         if(!signal.Feed(ms,sample)) { Halt();return; }
                     }
                     break;
-                case 1: if(tool!=0)fixture.Step(contact,grip,move,turn,center,correctProfile,thumb);else door.Move(true,contact,grip,turn ? .8f : 0,move ? .003f : 0);break;
+                case 1:
+                    if(tool!=0)fixture.Step(contact,grip,move,turn,center,correctProfile,thumb);
+                    else door.Move(true,contact,grip,turn ? .8f : 0,move ? .003f : 0);
+                    if(link==3)ring.Tick(fixture.Cuts==1,thumb,move,.012*input);
+                    break;
                 case 2:
                     if(softTask==0)foam.Step(input*.025,new[]{.00002,.0002,.002}[material],true);
                     else if((softRemainder+=60)>=100)
@@ -142,7 +212,12 @@ namespace Neuralife.R6
                     }
                     break;
                 case 3:
-                    if(chain>0){sequence.Tick(grip,thumb,boost,center,aid,chain==1);padY=sequence.Y;break;}
+                    if(chain>0){
+                        sequence.Tick(grip,thumb,boost,center,aid,chain==1);
+                        padY=sequence.Y;
+                        if(sequence.End)pause=true;
+                        break;
+                    }
                     double next=Mathf.MoveTowards((float)padY,input*.13f,.0012f);
                     pair.Mu=slick?.04:.52;
                     pair.Tick(.01,grip,thumb,0,padY,0,0,(next-padY)*100,0,turn?1.2:0,boost);
@@ -156,19 +231,26 @@ namespace Neuralife.R6
                     if(exo.Stopped) Halt();
                     break;
             }
+            if(pair.Stopped&&Page==3&&chain==0){sourceError="invalid contact";Halt();}
+            if(Stopped)return;
+            if(link==1)door.Move(true,contact,local?live!=null&&live.Decision==2:signal.Closure>=.5,turn?.8f:0,move?.003f:0);
             tick++;
         }
         void Update()
         {
-            if(!pause && !Stopped)
-            {
-                accumulator+=Time.unscaledDeltaTime;
-                if(accumulator>.25f) Halt();
-                while(!Stopped && accumulator>=.01f){Advance();accumulator-=.01f;}
+            if(Input.GetKeyDown(KeyCode.Escape))Halt();
+            else if(Input.GetKeyDown(KeyCode.R))ResetLab(Page);
+            else if(!Stopped){
+                if(Input.GetKeyDown(KeyCode.Space)&&source==0)grip=!grip;
+                if(Input.GetKeyDown(KeyCode.P))pause=!pause;
+                if(Input.GetKeyDown(KeyCode.Period))Single();
+                if(Input.GetKeyDown(KeyCode.E))Export();
+                if(!pause)clock.Pump(Time.unscaledDeltaTime,Advance);
+                if(clock.Stopped&&!Stopped){sourceError="simulation backlog";Halt();}
             }
             used=0;
             surface.SetActive(Page==2 && softTask!=3);
-            if(Page==0) Hand();
+            if(Page==0){Hand();if(link==1){Door();status+=" / "+(local?"EMG file":"synthetic");}}
             else if(Page==1) Door();
             else if(Page==2) Sponge();
             else if(Page==3) Key();
@@ -226,6 +308,12 @@ namespace Neuralife.R6
                 Box(new Vector3(0,.7f,.25f),new Vector3(.45f,.32f,.035f),Slate,Quaternion.identity);
                 Box(tip,new Vector3(.31f,.08f,.08f),Gold,r);
                 Bar(tip,tip+Vector3.back*.4f,.04f,Aqua);
+                if(link==3){
+                    var ctr=new Vector3(0,1.18f,0);
+                    for(int i=0;i<24;i++)Box(ctr+Quaternion.Euler(0,0,15*i)*Vector3.right*(float)ring.Radius*9,Vector3.one*.025f,White,Quaternion.identity);
+                    Box(ctr+new Vector3(.108f*input,0,(float)ring.Z*9),Vector3.one*.11f,Aqua,Quaternion.identity);
+                    status="Eyelet proxy  cut "+fixture.Cuts+" / "+(ring.Crossed?"through":ring.Blocked?"blocked":"ready");return;
+                }
                 status=fixture.Stage+"   retries "+fixture.Retries+"  offset mm "+(fixture.Offset*1000).ToString("F1")+"  angle "+fixture.Angle+"   "+(fixture.Done?"done":"");
                 return;
             }
@@ -335,13 +423,18 @@ namespace Neuralife.R6
         Mesh baked;
         void Body()
         {
-            Vector3 hip=new Vector3(0,.53f,0),neck=hip+Vector3.up*.5f;
+            Vector3 head=new Vector3(0,1.19f,-.08f*flexion);
+            Vector3 hip=new Vector3(0,.53f,0);
+            if(Page==4&&level==0)hip=head-Vector3.up*.66f;
+            Vector3 neck=Page==4?Vector3.Lerp(hip,head,.76f):hip+Vector3.up*.5f;
+            if(Page==4&&level>0&&measured)Box(hip,Vector3.one*.045f,Gold,Quaternion.identity);
             Bar(hip,neck,.24f,Slate);
             Box(neck+Vector3.up*.16f,Vector3.one*.18f,White,Quaternion.identity);
             Box(hip-Vector3.up*.09f,new Vector3(.5f,.05f,.5f),Slate,Quaternion.identity);
             for(int i=-1;i<=1;i+=2)
             {
                 var h=hip+Vector3.right*(i*.095f);var knee=h-Vector3.forward*.42f;
+                if(Page==4&&level==2&&measured)Box(knee-Vector3.up*.43f,Vector3.one*.09f,Gold,Quaternion.identity);
                 Bar(h,knee,.1f,White);Bar(knee,knee-Vector3.up*.43f,.08f,White);
                 Bar(knee-Vector3.up*.43f,knee-Vector3.up*.43f-Vector3.forward*.18f,.06f,Slate);
             }
@@ -352,6 +445,7 @@ namespace Neuralife.R6
             if(Page==4)
             {
                 Vector3 target=shoulder+new Vector3(.05f,-.28f,-.25f-.4f*flexion);
+                if(source==1&&measuredReady)target=shoulder+new Vector3(.05f,-.28f,-.25f)+measuredHead-origin;
                 bool ok=Arm.Solve(shoulder,target,new Vector3(1,-1,0),.3f,.26f,out e,out w);
 
                 status=(ok?"Estimated":"Unreachable")+"  residual mm "+(1000*Vector3.Distance(w,target)).ToString("F1");
@@ -379,15 +473,25 @@ namespace Neuralife.R6
         }
         void OnGUI()
         {
-            GUILayout.BeginArea(new Rect(12,12,Mathf.Min(Screen.width-24,630),260),GUI.skin.box);
+            GUILayout.BeginArea(new Rect(12,12,Mathf.Min(Screen.width-24,680),Mathf.Min(Screen.height-24,415)),GUI.skin.box);
             int page=GUILayout.Toolbar(Page,Names);
-            if(page!=Page) ResetLab(page);
+            if(page!=Page){link=0;source=0;chain=0;ResetLab(page);}
+            int l=GUILayout.Toolbar(link,new[]{"Lab","X01","X02","X03","X04","X05","Unlock"});
+            if(l!=link)Link(l);
+            GUILayout.Label("R6.1 | tick "+tick+" | "+(Page==0&&local?"recorded EMG":source==1?"26 joints / "+(left?"L":"R")+"  gap "+aperture.ToString("F3"):"desktop / simulated")+" | "+saved);
             GUILayout.Label("R6   |   OFFLINE   |   "+(Stopped?"STOP / reset required "+sourceError:status));
             GUILayout.BeginHorizontal();
             if(GUILayout.Button("Reset")) ResetLab(Page);
             if(GUILayout.Button("Stop / signal loss")) Halt();
             if(GUILayout.Button(pause?"Resume":"Pause")) pause=!pause;
+            if(GUILayout.Button("Step"))Single();
+            if(GUILayout.Button("Export"))Export();
             GUILayout.EndHorizontal();
+            if(Page==3||Page==4){
+                int s=GUILayout.Toolbar(source,new[]{"Keyboard / mouse","Optical 26"});
+                bool side=GUILayout.Toggle(left,"Left optical input");
+                if(s!=source||side!=left){source=s;left=side;ResetLab(Page);}
+            }
             GUI.enabled=!Stopped;
             if(Page==0){
                 GUI.enabled=true;
@@ -396,11 +500,13 @@ namespace Neuralife.R6
                 GUI.enabled=!Stopped;
                 if(!local)grip=GUILayout.Toggle(grip,"Synthetic fist");
                 if(GUILayout.Button("Inject gap"))faultA=true;
+                if(link==1){turn=GUILayout.Toggle(turn,"Turn lever");move=GUILayout.Toggle(move,"Pull door");}
             }
             if(Page==1)
             {
                 int b=GUILayout.Toolbar(tool,new[]{"Door","Drawer","Key","Driver","Shears"});
-                if(b!=tool){tool=b;ResetLab(Page);}
+                if(b!=tool){link=0;tool=b;ResetLab(Page);}
+                if(link==3)input=GUILayout.HorizontalSlider(input,0,1);
                 GUILayout.BeginHorizontal();
                 contact=GUILayout.Toggle(contact,"Contact");
                 grip=GUILayout.Toggle(grip,"Grip");
@@ -425,7 +531,7 @@ namespace Neuralife.R6
             if(Page==3)
             {
                 int cc=GUILayout.Toolbar(chain,new[]{"D","X05 pick","X02 / unlock"});
-                if(cc!=chain){chain=cc;ResetLab(Page);}
+                if(cc!=chain){chain=cc;link=0;ResetLab(Page);}
                 if(chain>0){
                     GUILayout.BeginHorizontal();
                     grip=GUILayout.Toggle(grip,"Close");thumb=GUILayout.Toggle(thumb,"Thumb");boost=GUILayout.Toggle(boost,"Plan");center=GUILayout.Toggle(center,"Center");aid=GUILayout.Toggle(aid,"Exo");
@@ -446,6 +552,7 @@ namespace Neuralife.R6
             if(Page==4)
             {
                 GUILayout.BeginHorizontal();
+                level=GUILayout.Toolbar(level,new[]{"3","4","6"});
                 measured=GUILayout.Toggle(measured,"Input");
                 bones=GUILayout.Toggle(bones,"IK / bind");
                 skinLayer=GUILayout.Toggle(skinLayer,"Skin");

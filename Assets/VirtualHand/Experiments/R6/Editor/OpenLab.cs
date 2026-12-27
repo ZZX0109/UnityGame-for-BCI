@@ -14,6 +14,29 @@ namespace Neuralife.R6.Editor
         [MenuItem(Root+"D Key")] public static void D()=>Create(3);
         [MenuItem(Root+"E Reach")] public static void E()=>Create(4);
         [MenuItem(Root+"F Exo")] public static void F()=>Create(5);
+        // Batch-only. Never alters EditorBuildSettings.scenes or replaces a user's scene.
+        public static void BuildStandalone()
+        {
+            if(!Application.isBatchMode)throw new System.InvalidOperationException("Use batch mode");
+            string output=System.Environment.GetEnvironmentVariable("NEURALIFE_R61_EXE");
+            if(string.IsNullOrEmpty(output)||!System.IO.Path.IsPathRooted(output)||System.IO.File.Exists(output))
+                throw new System.InvalidOperationException("Set NEURALIFE_R61_EXE to a new absolute exe path");
+            var previous=UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Additive);
+            var path=AssetDatabase.GenerateUniqueAssetPath("Assets/VirtualHand/Experiments/R6/R61Batch.unity");
+            try{
+                UnityEngine.SceneManagement.SceneManager.SetActiveScene(scene);
+                new GameObject("R6.1 isolated lab").AddComponent<R6Lab>();
+                if(!EditorSceneManager.SaveScene(scene,path))throw new System.IO.IOException("Save temporary scene");
+                var report=BuildPipeline.BuildPlayer(new[]{path},output,BuildTarget.StandaloneWindows64,BuildOptions.Development);
+                if(report.summary.result!=UnityEditor.Build.Reporting.BuildResult.Succeeded)
+                    throw new System.InvalidOperationException(report.summary.result.ToString());
+            }finally{
+                if(previous.IsValid()&&previous.isLoaded)UnityEngine.SceneManagement.SceneManager.SetActiveScene(previous);
+                if(scene.IsValid()&&scene.isLoaded)EditorSceneManager.CloseScene(scene,true);
+                AssetDatabase.DeleteAsset(path);
+            }
+        }
         static void Create(int page)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode ||

@@ -6,7 +6,13 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 
-def main(index, signal):
+def main(index, signal, direct=""):
+    def load(page, src):
+        if direct == "--direct":
+            page.goto(Path(src).resolve().as_uri())
+        else:
+            page.set_content(Path(src).read_text(encoding="utf8"))
+
     with sync_playwright() as pw:
         browser = pw.chromium.launch(
             executable_path=shutil.which("chromium"), headless=True
@@ -14,7 +20,7 @@ def main(index, signal):
         p = browser.new_page(viewport={"width": 1280, "height": 920})
         errors = []
         p.on("pageerror", lambda e: errors.append(str(e)))
-        p.set_content(Path(index).read_text(encoding="utf8"))
+        load(p, index)
         p.wait_for_selector("nav button", timeout=6000)
         assert p.locator("nav button").count() == 11
         count = p.evaluate("""() => {
@@ -46,7 +52,7 @@ def main(index, signal):
         assert p.evaluate("document.body.scrollWidth<=innerWidth")
         p = browser.new_page()
         p.on("pageerror", lambda e: errors.append(str(e)))
-        p.set_content(Path(signal).read_text(encoding="utf8"))
+        load(p, signal)
         p.locator("#step").click()
         assert p.locator("#seek").input_value() == "1"
         p.select_option("#rec", index=1)

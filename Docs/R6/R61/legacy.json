@@ -1,0 +1,340 @@
+{
+  "ids": [
+    "PourMilk",
+    "CutPotato",
+    "UnscrewLid",
+    "CapPen",
+    "CarryTray"
+  ],
+  "adl": [
+    {
+      "task": null,
+      "session": "pour-035518",
+      "steps": 0,
+      "reason": "no task events"
+    },
+    {
+      "task": null,
+      "session": "pour-035730",
+      "steps": 0,
+      "reason": "no task events"
+    },
+    {
+      "task": null,
+      "session": "pour-035935",
+      "steps": 0,
+      "reason": "no task events"
+    },
+    {
+      "task": null,
+      "session": "pour-040117",
+      "steps": 0,
+      "reason": "no task events"
+    },
+    {
+      "task": "PourMilk",
+      "session": "pour-040305",
+      "steps": 1485,
+      "achieved": false,
+      "transitions": {
+        "GraspAcquired": 1
+      },
+      "duplicate": 0,
+      "unmatched_release": 0,
+      "unintended_release": null,
+      "palm_slip_mm": null,
+      "max_held_skin_slip_mm": 1.9176469650119543,
+      "peak_skin_overlap_mm": 0.5543157458305359,
+      "skin_recovery_ms": null
+    },
+    {
+      "task": "PourMilk",
+      "session": "pour-040456",
+      "steps": 3036,
+      "achieved": false,
+      "transitions": {
+        "GraspAcquired": 2,
+        "GraspMaintained": 1,
+        "GraspReleased": 1
+      },
+      "duplicate": 0,
+      "unmatched_release": 0,
+      "unintended_release": null,
+      "palm_slip_mm": null,
+      "max_held_skin_slip_mm": 2.8032646514475346,
+      "peak_skin_overlap_mm": 1.499999314546585,
+      "skin_recovery_ms": null
+    },
+    {
+      "task": "PourMilk",
+      "session": "pour-040659",
+      "steps": 2960,
+      "achieved": false,
+      "transitions": {
+        "GraspAcquired": 2,
+        "GraspMaintained": 1,
+        "GraspReleased": 1,
+        "GraspCancelled": 1
+      },
+      "duplicate": 0,
+      "unmatched_release": 0,
+      "unintended_release": null,
+      "palm_slip_mm": null,
+      "max_held_skin_slip_mm": 1.898912712931633,
+      "peak_skin_overlap_mm": 1.499965786933899,
+      "skin_recovery_ms": null
+    },
+    {
+      "task": "PourMilk",
+      "session": "pour-040932",
+      "steps": 1988,
+      "achieved": true,
+      "transitions": {
+        "GraspAcquired": 2,
+        "GraspMaintained": 1,
+        "GraspReleased": 1
+      },
+      "duplicate": 0,
+      "unmatched_release": 0,
+      "unintended_release": null,
+      "palm_slip_mm": null,
+      "max_held_skin_slip_mm": 2.1397615782916546,
+      "peak_skin_overlap_mm": 1.469932496547699,
+      "skin_recovery_ms": null
+    },
+    {
+      "task": "PourMilk",
+      "session": "pour-041549",
+      "steps": 2079,
+      "achieved": true,
+      "transitions": {
+        "GraspAcquired": 2,
+        "GraspMaintained": 1,
+        "GraspReleased": 1
+      },
+      "duplicate": 0,
+      "unmatched_release": 0,
+      "unintended_release": null,
+      "palm_slip_mm": null,
+      "max_held_skin_slip_mm": 1.9905150402337313,
+      "peak_skin_overlap_mm": 1.4814399182796478,
+      "skin_recovery_ms": null
+    },
+    {
+      "task": "CutPotato",
+      "session": "input-CutPotato-044824",
+      "steps": 606,
+      "achieved": false,
+      "transitions": {
+        "GraspAcquired": 1
+      },
+      "duplicate": 0,
+      "unmatched_release": 0,
+      "unintended_release": null,
+      "palm_slip_mm": null,
+      "max_held_skin_slip_mm": 3.9333109743893147,
+      "peak_skin_overlap_mm": 0.5016112700104713,
+      "skin_recovery_ms": null
+    },
+    {
+      "task": "CutPotato",
+      "session": "input-CutPotato-045001",
+      "steps": 1171,
+      "achieved": true,
+      "transitions": {
+        "GraspAcquired": 1
+      },
+      "duplicate": 0,
+      "unmatched_release": 0,
+      "unintended_release": null,
+      "palm_slip_mm": null,
+      "max_held_skin_slip_mm": 4.651176743209362,
+      "peak_skin_overlap_mm": 0.5346569232642651,
+      "skin_recovery_ms": null
+    },
+    {
+      "task": "UnscrewLid",
+      "session": "input-UnscrewLid-050056",
+      "steps": 5332,
+      "achieved": false,
+      "transitions": {
+        "GraspAcquired": 21,
+        "GraspCancelled": 19
+      },
+      "duplicate": 19,
+      "unmatched_release": 0,
+      "unintended_release": null,
+      "palm_slip_mm": null,
+      "max_held_skin_slip_mm": 2.185000339522958,
+      "peak_skin_overlap_mm": 1.159830018877983,
+      "skin_recovery_ms": null
+    },
+    {
+      "task": "UnscrewLid",
+      "session": "input-UnscrewLid-051547",
+      "steps": 12918,
+      "achieved": true,
+      "transitions": {
+        "GraspAcquired": 51,
+        "GraspCancelled": 49
+      },
+      "duplicate": 49,
+      "unmatched_release": 0,
+      "unintended_release": null,
+      "palm_slip_mm": null,
+      "max_held_skin_slip_mm": 1.7000879161059856,
+      "peak_skin_overlap_mm": 0.6553679704666138,
+      "skin_recovery_ms": null
+    },
+    {
+      "task": "CapPen",
+      "session": "input-CapPen-044622",
+      "steps": 400,
+      "achieved": false,
+      "transitions": {
+        "GraspAcquired": 2
+      },
+      "duplicate": 0,
+      "unmatched_release": 0,
+      "unintended_release": null,
+      "palm_slip_mm": null,
+      "max_held_skin_slip_mm": 5.9014358557760715,
+      "peak_skin_overlap_mm": 1.1207470670342445,
+      "skin_recovery_ms": null
+    },
+    {
+      "task": "CapPen",
+      "session": "input-CapPen-045142",
+      "steps": 1209,
+      "achieved": true,
+      "transitions": {
+        "GraspAcquired": 2
+      },
+      "duplicate": 0,
+      "unmatched_release": 0,
+      "unintended_release": null,
+      "palm_slip_mm": null,
+      "max_held_skin_slip_mm": 5.927072837948799,
+      "peak_skin_overlap_mm": 1.2658601626753807,
+      "skin_recovery_ms": null
+    },
+    {
+      "task": "CapPen",
+      "session": "input-CapPen-052906",
+      "steps": 1305,
+      "achieved": false,
+      "transitions": {
+        "GraspAcquired": 2
+      },
+      "duplicate": 0,
+      "unmatched_release": 0,
+      "unintended_release": null,
+      "palm_slip_mm": null,
+      "max_held_skin_slip_mm": 5.927072837948799,
+      "peak_skin_overlap_mm": 1.2658601626753807,
+      "skin_recovery_ms": null
+    },
+    {
+      "task": "CapPen",
+      "session": "input-CapPen-053056",
+      "steps": 1683,
+      "achieved": false,
+      "transitions": {
+        "GraspAcquired": 2
+      },
+      "duplicate": 0,
+      "unmatched_release": 0,
+      "unintended_release": null,
+      "palm_slip_mm": null,
+      "max_held_skin_slip_mm": 5.927072837948799,
+      "peak_skin_overlap_mm": 1.2658601626753807,
+      "skin_recovery_ms": null
+    },
+    {
+      "task": "CapPen",
+      "session": "input-CapPen-053319",
+      "steps": 1481,
+      "achieved": true,
+      "transitions": {
+        "GraspAcquired": 2
+      },
+      "duplicate": 0,
+      "unmatched_release": 0,
+      "unintended_release": null,
+      "palm_slip_mm": null,
+      "max_held_skin_slip_mm": 5.927072837948799,
+      "peak_skin_overlap_mm": 1.2658601626753807,
+      "skin_recovery_ms": null
+    },
+    {
+      "task": "CarryTray",
+      "session": "input-CarryTray-044527",
+      "steps": 566,
+      "achieved": false,
+      "transitions": {
+        "GraspAcquired": 1,
+        "HandoverPending": 10,
+        "HandoverAborted": 9
+      },
+      "duplicate": 0,
+      "unmatched_release": 0,
+      "unintended_release": null,
+      "palm_slip_mm": null,
+      "max_held_skin_slip_mm": 7.5695146806538105,
+      "peak_skin_overlap_mm": 0.7506823167204857,
+      "skin_recovery_ms": null
+    },
+    {
+      "task": "CarryTray",
+      "session": "input-CarryTray-044745",
+      "steps": 589,
+      "achieved": true,
+      "transitions": {
+        "GraspAcquired": 1,
+        "HandoverPending": 2,
+        "HandoverAborted": 1
+      },
+      "duplicate": 0,
+      "unmatched_release": 0,
+      "unintended_release": null,
+      "palm_slip_mm": null,
+      "max_held_skin_slip_mm": 7.569513749331236,
+      "peak_skin_overlap_mm": 0.7261284627020359,
+      "skin_recovery_ms": null
+    }
+  ],
+  "exchange": [
+    {
+      "task": "LeftToRightHandover",
+      "frames": 84,
+      "owners": [
+        "Left",
+        "Right"
+      ],
+      "matched": 5,
+      "checks": 5,
+      "terminal_overlap": true,
+      "palm_slip_mm": 12.715968303382397,
+      "duplicate": 0,
+      "unintended_release": null,
+      "penetration_mm": null,
+      "recovery_ms": null
+    },
+    {
+      "task": "RightToLeftHandover",
+      "frames": 84,
+      "owners": [
+        "Right",
+        "Left"
+      ],
+      "matched": 4,
+      "checks": 4,
+      "terminal_overlap": true,
+      "palm_slip_mm": 17.550943419337273,
+      "duplicate": 0,
+      "unintended_release": null,
+      "penetration_mm": null,
+      "recovery_ms": null
+    }
+  ]
+}

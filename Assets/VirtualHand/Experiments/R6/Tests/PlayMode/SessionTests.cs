@@ -6,6 +6,22 @@ namespace Neuralife.R6.Tests
 {
     public class SessionTests
     {
+        [UnityTest] public IEnumerator StepWhilePaused()
+        {
+            var go=new GameObject("R6.1 single-step");
+            var lab=go.AddComponent<R6Lab>();
+            yield return null;
+            lab.ResetLab(3);lab.Paused=true;
+            var id=lab.Session;
+            lab.Single();yield return null;
+            Assert.AreEqual(1,lab.Ticks);
+            lab.Halt();lab.Single();
+            Assert.AreEqual(1,lab.Ticks);
+            lab.ResetLab(3);
+            Assert.AreNotEqual(id,lab.Session);
+            Object.Destroy(go);
+            yield return null;
+        }
         [UnityTest] public IEnumerator StopsLatchAcrossUpdatesAndResetCreatesNewState()
         {
             for(int pass=0;pass<2;pass++)

@@ -4,6 +4,29 @@ namespace Neuralife.R6.Tests
 {
     public class R6Tests
     {
+        [TestCase(30)] [TestCase(72)] [TestCase(90)] [TestCase(120)]
+        public void RenderClockCannotRestart(int fps)
+        {
+            var c=new LabClock();int calls=0;
+            for(int i=0;i<3*fps;i++)c.Pump(1.0/fps,()=>{if(++calls==185)c.Stop();});
+            Assert.AreEqual(185,calls);
+            c.Pump(.01,()=>calls++);
+            Assert.AreEqual(185,calls);
+            Assert.AreNotEqual(c.Session,new LabClock().Session);
+        }
+        [Test] public void KeyContinuityAndCancellation()
+        {
+            var q=new KeySequence();var key=q.Body;
+            for(int k=0;k<1401&&!q.End;k++){
+                q.Tick(q.Stage!="reach"&&q.Stage!="open",true,true,true,true,false);
+                Assert.AreSame(key,q.Body);
+            }
+            Assert.AreEqual("done",q.Stage);
+            Assert.IsFalse(q.Body.Held);
+            q=new KeySequence();q.Tick(false,true,true,true,true,false,true);
+            q.Tick(true,true,true,true,true,false);
+            Assert.AreEqual(0,q.Body.Count);
+        }
         [Test] public void MissingTimeIsTerminal()
         {
             var grip=new EmgWindow();

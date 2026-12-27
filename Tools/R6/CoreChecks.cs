@@ -2,14 +2,44 @@ using System;
 using Neuralife.R6;
 static class CoreChecks
 {
+    static void Compare(string[] args)
+    {
+        System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
+        using var file=new System.IO.StreamReader(args[0]);
+        using var output=new System.IO.StreamWriter(args[1]);
+        var model=Causal.Read(file);var grip=new Pinch3();var arm=new VirtualElbow();
+        string line;int actions=0;bool halted=false;
+        while((line=file.ReadLine())!=null){
+            var r=Causal.Parse(line,15);
+            if(r[14]!=0){halted=true;model.Stop();grip.Stop();arm.Step(0,0,VirtualElbow.Mode.Need,false);}
+            if(!halted){
+                var row=new double[9];Array.Copy(r,row,9);model.Feed(row);
+                if(r[0]%10==0)arm.Step(r[12],r[13],VirtualElbow.Mode.Need,true);
+                if(r[0]%20==0)grip.Tick(.02,r[11]>0,true,0,r[9],0,0,r[10],0,0,false);
+                actions++;
+            }
+            if(r[0]%10==0||r[14]!=0){
+                output.WriteLine(string.Join(",",r[0],actions,model.Decision,grip.Y,grip.Held?1:0,arm.Angle,arm.Aid,arm.Positive)
+                    +","+string.Join(",",model.Features)+","+string.Join(",",model.Scores));
+            }
+        }
+    }
     static int passed;
     static void Verify(bool ok,string name)
     {
         if(!ok) throw new Exception(name);
         passed++;
     }
-    public static void Main()
+    public static void Main(string[] args)
     {
+        if(args.Length>0){Compare(args);return;}
+        foreach(int hz in new[]{30,60,90,120}){
+            var clock=new LabClock();int events=0;
+            for(int k=0;k<hz*3;k++)clock.Pump(1.0/hz,()=>{if(++events==231)clock.Stop();});
+            Verify(events==231&&clock.Stopped,"render clock");
+            clock=new LabClock();clock.Pump(.26,()=>events++);
+            Verify(clock.Stopped&&events==231,"overrun");
+        }
         var sampleWeights=new double[7][];
         var sampleScale=new double[24];
         for(int i=0;i<7;i++)sampleWeights[i]=new double[25];
