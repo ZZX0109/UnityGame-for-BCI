@@ -361,3 +361,8 @@ run_csharp.py 49 项通过，仅独立 .NET 和本机模拟环回。regression.p
 核对两树、基线、远端及上次故障记录。SDK SIM 和外部合成文件在 301 至 324 ms 发起动作，351 ms 到达心跳。旧版 1152 组中，192 组时序偏差、336 组抓握统计偏差，两者可重叠。报告漏记 REJECT 和下一次 CLOSE 后，还会把新 HOLD 归入上一轮。现由已接受的输入保留本次动作的起始时刻，连续 CLOSE 和 HOLD 共用时钟。区分缺测模型、报告漏步及动作前缺口，缺少全程依据的抓握不计成功。未改变解码器、意图来源、标签隔离、协议或文件验收条件。
 首轮修复后上述 1152 组错误均为零。加入仅动作前漏步的对照和 CSV、JSON 读回后，1440 组全部通过，包含 720 组提前停止。独立 C# 135 项、Python 865 项和 20 个子测试通过，Windows 共享锁 1 项跳过，anyio 弃用警告 1 条。Unity 和真机按用户要求暂缓。
 恢复先核对两树和远端，运行 python Tools/BCIMotorLab/run_csharp.py 查看 off-grid response、gap response 和 interrupt exports。下一步核对提交后复测与导出说明。
+
+## 2026-12-28 07:15:22 北京时间 · 漏步计时与重复导出复核 · 检查点 b01c6c1
+
+已核对远端 b01c6c1，提交后独立 C# 复跑 135 项通过。1440 组的计时、抓握统计、来源记录、重复导出均无差异。补充 ARCHITECTURE、LOCAL_VALIDATION 和 TEST_REPORT。GitHub 未返回该脑电提交的推送工作流，结论来自本地离线验证。Unity 和真机按用户要求暂缓。
+恢复先核对工作树、远端及基线，再运行 python Tools/BCIMotorLab/run_csharp.py。下一步可用内存时钟交叉模拟输入延迟和漏记回调，核对实际派发时刻与来源时间对抓握证据的影响。

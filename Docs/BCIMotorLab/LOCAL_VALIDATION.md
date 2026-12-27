@@ -92,6 +92,8 @@ python Tools/BCIMotorLab/run_csharp.py
 
 运行 `python Tools/BCIMotorLab/run_csharp.py`，核对 `gap response=504 stale=0 timing=0 controls=0 terminal=0 exports=0`。动作在 300 ms 开始。250、275 ms 缺测后，恢复样本建立参照，350 ms 时变化 0.01 不足以确认响应，375 ms 首次达到门槛，记录 75 ms。仅 300 ms 缺测且前一步有闭合度时，325 ms 的有效变化可记为 25 ms。连续观测时允许实测 0 ms。脚本在临时目录检查提前停止与完整试次的三种报告。
 
+在同一次运行中核对 `off-grid response=1440 timing=0 scores=0 evidence=0 exports=0`。以 301 ms 再次闭合为例，若 300、325、350 ms 没有写入报告，375 ms 首个恢复帧记录 351 ms 的 HOLD。此时只有参照，响应列应为空。继续到 400 ms 才能确认响应，耗时 99 ms，425 ms 完成时耗时 124 ms。若在 375 ms 手动停止，两次导出均不得出现未来的响应或完成。另有 275、300 ms 漏记但 325 ms 起完整观测的对照，用于核实新一轮抓握可以独立成功。
+
 运行 `python Tools/BCIMotorLab/run_csharp.py`，核对 `coverage rounds=36 peaks=0 exports=0 pairs=0 writes=0`。第一轮只有 grip 为空、第二轮整路为空时，完整试次的缺测模型应显示整路 3 步、抓持 2 步，代理穿模峰值 1.5 mm。交换顺序后分别为 2 步、3 步、2.5 mm。模拟脱手均为 1 次。850 ms 停止时第二段仅观察到 2 步。计数只描述输入到报告的观测完整性。
 
 运行 `python Tools/BCIMotorLab/run_csharp.py`，检查 `interrupt exports=84 exceptions=0 changes=0 terminal=0 gaps=0`。在 275 ms 停止的组中，缺测模型于 125、150、175、250、275 ms 缺失，合计 5 步，最长连续 3 步。275 ms 同时记录活动帧和停止帧，后者不计缺测。停止前和停止后使用各自目录，连续两次导出的停止报告内容应相同。
