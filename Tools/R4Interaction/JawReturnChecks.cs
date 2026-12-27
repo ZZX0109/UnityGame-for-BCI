@@ -71,7 +71,7 @@ partial class Check
     {
         InterruptedJawReturn();
         if(args.Length==0) return;
-        int cases=0;
+        int cases=0, restarts=0;
         foreach(bool fine in new[]{false,true})
         foreach(int first in new[]{1,2})
         foreach(bool swap in new[]{false,true})
@@ -80,15 +80,24 @@ partial class Check
         foreach(int lag in new[]{1,2})
         foreach(int hz in new[]{50,100})
         foreach(string variant in new[]{"Fake","Visual","Off","Unsupported","Stop"})
+        foreach(var (interruption,dwell) in new[]{("none",0),("open",1),("open",2),("spacing",1),("spacing",2)})
         {
+            bool restart=interruption!="none", rejected=interruption=="spacing";
+            if(restart && variant!="Off" && variant!="Fake") continue;
             bool stop=variant=="Stop";
             var mode=stop?FeedbackMode.Fake:Enum.Parse<FeedbackMode>(variant);
             int tool=fine?302:301, incoming=swap?3-first:first;
-            int resume=8+hz*360/1000, both=resume+lag, close=both+2, end=close+3;
+            int resume=8+hz*360/1000, both=resume+lag;
+            // The tip IDs and grip stay fixed. A rejected pending closure
+            // needs an observed open step before the next press is accepted.
+            int interrupt=restart?both+dwell:-1;
+            int retry=restart?interrupt+(rejected?2:1):-1;
+            int close=(restart?retry:both)+2, end=close+3;
             var shape=fine?Form.Eraser:Form.Fruit;
             var items=new[]{new Item(tool,Form.Handle,0,0),new Item(310,shape,0,0,fine),new Item(311,shape,0,0,fine)};
             var states=new[]{new Transfer(),new Transfer(),new Transfer()};
             string layout=$"return_{tool}_{first}_{incoming}_{next}_{lead}_{lag}_{hz}_{variant}";
+            if(restart) layout+=$"_{interruption}_{dwell}";
             var trace=new Trace(args[1],17,layout,mode.ToString(),1f/hz,"fixture",3,tool,items,states,true);
             var hints=mode==FeedbackMode.Off?null:new HintObserver(trace,mode,1f/hz);
             var spec=new ToolSpec(fine);
@@ -104,10 +113,11 @@ partial class Check
             {
                 int side=t<resume-1?first:incoming;
                 var grip=new HandleGrip(side,t<resume-1?41:42);
-                if(t==2 || t==7 || t==resume || t==end)
+                bool open=t==7 || t==end || t==interrupt && !rejected;
+                if(open || t==2 || t==resume || t==retry)
                 {
                     input.BeginGesture(side);
-                    Expect(input.TrySet(side,t==7 || t==end?0:1),"new binding rejected a fresh gesture");
+                    Expect(input.TrySet(side,open?0:1),"new binding rejected a fresh gesture");
                     input.EndGesture();
                 }
                 clamp.ObserveInput(input,t,grip,true,false);
@@ -116,6 +126,7 @@ partial class Check
                 pair=new Pair{Grip=grip,Fresh=true,HasTipBatch=t<8 || t>=resume,
                     Left=Tip(6),Right=Tip(7),LeftDot=1,RightDot=1,Gap=spec.Min,Distance=spec.Span,
                     Penetration=.0001f,Pinching=input.Pinching};
+                if(t==interrupt && rejected) pair.Distance+=.005f;
                 clamp.ObserveReservation(ref pair,310,t==7);
                 float x=t<8?0:.06f, z=t==5 || t==6 || t==close+1 || t==close+2?.002f:0;
                 slip.Measure(t,old,ref pair,x,0,z);
@@ -129,6 +140,25 @@ partial class Check
                 if(clamp.AwaitingOpen) input.Cancel();
                 if(old==0 && clamp.Target!=0) Tool("clamp",side,clamp.Target,"opposed");
                 if(old!=0 && clamp.Target==0) Tool(t==7?"lost":"unclamp",side,old,clamp.Reason,t!=7);
+                if(restart)
+                {
+                    if(t==interrupt && rejected)
+                    {
+                        Expect(clamp.AwaitingOpen && clamp.Reason=="spacing" && !input.Pinching,
+                               "bad spacing kept the old press");
+                        Tool("rejected",side,0,clamp.Reason,false);
+                    }
+                    if(t==retry-1 || t==end)
+                    {
+                        Expect(clamp.Reason=="open" && !clamp.AwaitingOpen,"open step missing after interruption");
+                        Tool("tool_open",side,0,"slider");
+                    }
+                    if(t>=both && t<=close)
+                    {
+                        int expected=t<interrupt?t-both+1:t<retry?0:t-retry+1;
+                        Expect(clamp.Dwell==expected,"unchanged tip IDs retained cancelled dwell");
+                    }
+                }
                 Expect(clamp.Target==(t>=4 && t<7?310:t>=close && t<end?next:0) &&
                        clamp.Released==(t==end?next:0),"blind or unilateral contact acquired a target");
                 if(t>=resume && t<=both) Expect(!pair.SlipFor(next).HasValue,"stale displacement after rebind");
@@ -179,9 +209,11 @@ partial class Check
             trace.ToolEvent(end,"reset",incoming,0,tool,true,pair,0,"reset");
             for(int i=0;i<3;i++) trace.ObjectSummary(end,items[i].Id,tool,states[i]);
             trace.Finish(end,TrialStop.Manual);
-            trace.Export(Path.Combine(args[0],"jaw-return"));
-            cases++;
+            trace.Export(Path.Combine(args[0],restart?"jaw-restart":"jaw-return"));
+            if(restart) restarts++;
+            else cases++;
         }
+        Console.WriteLine($"PASS {restarts} jaw restarts without a change of contact IDs");
         Console.WriteLine($"PASS {cases} staggered jaw returns with new bindings and long gaps");
     }
 }

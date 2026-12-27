@@ -997,6 +997,15 @@ def check_settling(root):
     print(f"PASS {len(seen)} release histories and {rejected} rejected settling mutations")
 
 
+def insert_silent_tool_event(events, index, marker, at, hz):
+    """Preserve the global sequence and archive counts. Off has no linked H records."""
+    seq = events[index]["seq"]
+    altered = [dict(e,seq=e["seq"]+int(e["seq"]>=seq)) for e in events]
+    altered.insert(index,dict(marker,seq=seq,step=at,t_us=at*1000000//hz))
+    altered[-1]["event_count"] += 1
+    return altered
+
+
 def check_jaw_return(root):
     from collections import Counter
     from study import analyse
@@ -1044,13 +1053,6 @@ def check_jaw_return(root):
             # Break each of the three dwell samples, keeping counts and times
             # consistent. A one-sided sample just outside the window is legal.
             pair = contacts[-1]
-            def insert_change(at, index, change):
-                seq = events[index]["seq"]
-                changed = [dict(e,seq=e["seq"]+int(e["seq"]>=seq)) for e in events]
-                changed.insert(index,dict(change,seq=seq,step=at,t_us=at*1000000//hz))
-                changed[-1]["event_count"] += 1
-                return changed
-
             other = 621-target
             for kind, left, right, batch in (("substitute",other,other,True),
                                              ("ambiguous",-1,target,True),
@@ -1061,9 +1063,9 @@ def check_jaw_return(root):
                 corrupt(kind,[change if e is pair else e for e in events],hints)
                 for at in (close-1,close):
                     index = next(i for i,e in enumerate(events) if e["step"]>=at)
-                    corrupt(kind,insert_change(at,index,change),hints)
+                    corrupt(kind,insert_silent_tool_event(events,index,change,at,hz),hints)
             index = next(i for i,e in enumerate(events) if e["step"]==close and e["event"]=="clamp")
-            corrupt("late",insert_change(close,index+1,pair),hints)
+            corrupt("late",insert_silent_tool_event(events,index+1,pair,close,hz),hints)
         else:
             stop = variant=="Stop"
             expected = [(resume+1,lead,"first"),(both+1,13-lead,"first")]
@@ -1096,6 +1098,64 @@ def check_jaw_return(root):
     print(f"PASS {len(results)} jaw returns and {sum(attempts.values())} corrupt tip records rejected")
     return sorted(results,key=lambda r:(r["tool"],r["original_hand"],r["incoming_hand"],r["recovered_target"],
                      r["first_zone"],r["delay_steps"],r["hz"],r["condition"],r["feedback_stop_step"] or 0))
+
+
+def check_jaw_restarts(root):
+    from collections import Counter
+
+    groups, rejected = set(), Counter()
+    for path in root.glob("*/events.jsonl"):
+        events, hints = read_pair(path.parent)
+        result = audit(path.parent)
+        layout = result["layout"]
+        _, tool, first, incoming, target, lead, lag, hz, mode, cause, dwell = layout.split("_")
+        groups.add(layout)
+        hz, target = int(hz), int(target)
+        resume = 8+hz*360//1000
+        both = resume+int(lag)
+        cancel = both+int(dwell)
+        opened = cancel+int(cause=="spacing")
+        close = opened+3
+        end = close+3
+        tool_rows = [e for e in events if e["module"]=="T" and e["step"]>=both]
+        expected = [(both,"tip_contact")]
+        if cause=="spacing":
+            expected.append((cancel,"rejected"))
+        expected.extend([(opened,"tool_open"),(close,"clamp"),(end,"unclamp"),(end,"tool_open"),(end,"reset")])
+        require([(e["step"],e["event"]) for e in tool_rows]==expected and
+                all(e["left_tip"]==e["right_tip"]==target for e in tool_rows) and
+                [(r["step"],r["outcome"]) for r in result["tool_detachments"]]==[(7,"lost"),(end,"unclamp")],
+                f"incorrect jaw restart sequence {layout}")
+        marker = tool_rows[1]
+        require(marker["valid"]==(cause=="open") and
+                marker["reason"]==("slider" if cause=="open" else "spacing"), "wrong jaw cancellation")
+        if mode=="Fake":
+            requests = [h["step"] for h in hints if h["event"]=="request" and h["step"]>=resume]
+            require(requests==[resume+1,close+1,close+2], "extra request after jaw cancellation")
+            continue
+
+        # In silent trials the tool log alone must prevent stale holds.
+        # Insert the actual cancellation before any of the three samples,
+        # after the clamp in that step, or during the following held step.
+        require(mode=="Off" and not hints, "unexpected restart feedback")
+        for point, at in (("first",close-2),("second",close-1),("third",close),("late",close),("held",close+1)):
+            if point=="late":
+                index = next(i for i,e in enumerate(events) if e["step"]==close and e["event"]=="clamp")+1
+            else:
+                index = next(i for i,e in enumerate(events) if e["step"]>=at)
+            altered = insert_silent_tool_event(events,index,marker,at,hz)
+            try:
+                audit_streams(iter(altered),iter(()))
+            except ValueError as exc:
+                why = "during active clamp" if point in ("late","held") else "interrupted clamp dwell"
+                require(str(exc)=="jaw cancellation "+why, f"wrong jaw restart rejection {exc}")
+                rejected[cause,point] += 1
+            else:
+                raise AssertionError(f"accepted {cause} at {point} in {layout}")
+    points = ("first","second","third","late","held")
+    require(len(groups)==1024 and rejected=={(c,p):256 for c in ("open","spacing") for p in points},
+            f"missing jaw restart cases {len(groups)} {rejected}")
+    print(f"PASS {len(groups)} jaw restarts and {sum(rejected.values())} contradictory cancellations rejected")
 
 
 def check_jaw_catch(root):
@@ -2668,6 +2728,7 @@ def main():
         alternating_rows=check_alternating(Path(temp)/"alternating")
         catch_rows=check_jaw_catch(Path(temp)/"jaw-catch")
         return_rows=check_jaw_return(Path(temp)/"jaw-return")
+        check_jaw_restarts(Path(temp)/"jaw-restart")
         check_handoffs(Path(temp)/"exchange")
         check_hand_gap_feedback(Path(temp)/"hand-loss")
         check_cooldown(Path(temp)/"cooldown")

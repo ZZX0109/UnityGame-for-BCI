@@ -361,7 +361,7 @@ class JawAudit:
         self.detachments = self.detached = None
         self.target = 0
         self.receiver = None
-        self.clamp_step = None
+        self.clamp_step = self.last_cancel = None
         self.tip_changes = deque(maxlen=3)
         self.held_slip = start.get("jaw_slip_v")==2
         self.slip_targets = "jaw_slip_v" in start
@@ -472,6 +472,10 @@ class JawAudit:
         self.tip_changes.append(row)
 
     def check_clamp_dwell(self, row):
+        # Opening and rejected input reset the pending closure even if the
+        # target never moves and neither tip emits another change event.
+        require(self.last_cancel is None or row["step"]-self.last_cancel>=3,
+                "jaw cancellation interrupted clamp dwell")
         # Clamp.Tick needs three consecutive opposed samples. Change records
         # are sparse, so reject contradictions without inventing missing rows.
         for batch in self.tip_changes:
@@ -591,6 +595,11 @@ class JawAudit:
             require(opening, "missing opening evidence")
         if self.held_slip and event=="tip_contact":
             self.record_tip_change(row)
+        if self.held_slip and event in ("tool_open","rejected"):
+            # ToolDesk reports the new reason after Tick and any detachment.
+            # A slider opening after unclamp is legal, but not during a hold.
+            require(not self.target and self.clamp_step!=step, "jaw cancellation during active clamp")
+            self.last_cancel = step
         if self.claims and event in ("tool_release","tool_grab"):
             owner = row.get("handle_owner")
             require(obj==0 and row["valid"] and type(owner) is int and owner in (0,1,2) and
