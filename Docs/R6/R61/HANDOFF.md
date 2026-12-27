@@ -1,6 +1,23 @@
 # R6.1 交接
+## 当前交接 · 2026-12-28 零时
 
-## 当前交接 · 2026-12-27 20 时
+[第三次续作实测与复现命令](CONTACT.md) · [逐批验收](contact/audit.json) · [重复运行一致性](contact/repeat.json) · [Unity 现场复核](UNITY_ACCEPTANCE.md)
+
+本轮起点 7527ae3，最终代码 fe64a8747db6212e8f6233e08422cbf32f78fdf9。已推送到 r6/six-modules，文档提交见会话回执。光滑低摩擦原分布达到 85% 工程线，重物专项 541/600。极滑光滑重物 0/600。另造带凸缘训练物，极滑重物 310/312，仅接受该几何的结论。三四点留出世界误差 121.73/87.16 mm，仍不达标。五套新增跨端检查 215753 步，Unity 编辑器、Win64 与 PICO 未运行。
+
+**最快验证**　打开交付包 grasp-review.html，先看重物恢复和新增失败，再比较光滑极限与凸缘支撑。公司电脑上先开隔离实验场景，跑 Tests，B Tools 开 6 DOF，D Grip 开 Key roll，C Towel 切换网格。按 UNITY_ACCEPTANCE.md 导出结果。禁止连接真实执行器。TransferPilot 是仿真控制核，尚未绑定 Unity 物理后端。
+
+**下次恢复**　在全新目录运行。前两条用 Python 3.12，最后一条 PB 指向 Python 3.11 和 PyBullet 环境，须有 .NET 8。预期 X05 两臂 early_closure，Guard 和闭环跨端分歧为 0。
+
+~~~bash
+python -B Tools/R6/r61.py replay --task X05 --seed 65000 --report ../r61-resume-contact
+python -B Tools/R6/finger_parity.py ../r61-resume-guard guard
+"$PB" Tools/R6/transfer_parity.py ../r61-resume-transfer confirm
+~~~
+
+优先复核 123385 的回程超限、122174 的接触裕量、14_20 前屈转身和 14_06 的六点腕偏差。需要独立实物抓取力与滑移同步标注、头腕骨盆双踝同步全身真值、真实手部接触位置与时延。回滚可先关 6 DOF、Key roll，毛巾用 7×7，Python 选 Travel 或原分支已有的接触算法。撤代码时从新到旧按提交依赖逐一检查，禁止改写远端历史。
+
+## 历史交接 · 2026-12-27 20 时
 
 从 e6db6a9c9a0b07ba0bcadc964ec50488132d1326 起，末次被测、推送且远端核实的实现是 f95c20bc03c473ea1df6f628646986fbc640273d。同分支 r6/six-modules，完整交付的文档提交在会话回执核对。先看 [八项结果](DEEP.md)、[运行记录](PROGRESS.md)、STATUS.csv。下次先检查本地与远端差异、有无在跑实验和已生成目录，再从仓库根执行以下命令，目录必须为新路径。
 

@@ -1,0 +1,16 @@
+{
+  "sha": "fe64a8747db6212e8f6233e08422cbf32f78fdf9",
+  "cmd": [
+    "port_parity.py",
+    "/workspace/r61contact/final/port"
+  ],
+  "input_sha256": "7dfc438f5ef440adcbd99be6b3c3cc1e28b1007fcccc6a240de2e47afa3c2c6b",
+  "steps": 1410,
+  "disagreement": 0,
+  "first": null,
+  "max_mm_deg_strain": [
+    6.566793369754027e-14,
+    0.0,
+    1.9984014443252818e-15
+  ]
+}

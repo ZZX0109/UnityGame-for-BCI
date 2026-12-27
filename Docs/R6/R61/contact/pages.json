@@ -1,0 +1,4572 @@
+{
+  "summary": {
+    "sha": "fe64a8747db6212e8f6233e08422cbf32f78fdf9",
+    "cmd": [
+      "page_parity.py",
+      "/workspace/r61contact/final/pages"
+    ],
+    "digest": "2e2e34c76419bb3efcc8e64c04022088192ccd2681ea530a10b257ffdcea011b",
+    "steps": 17255,
+    "post": 0,
+    "failed": 0,
+    "peak_mm": 2.357182192694738e-12,
+    "depth_mm": 2.949029909160572e-14,
+    "success": [
+      90,
+      100
+    ]
+  },
+  "cases": [
+    {
+      "seed": 106000,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 8.145445757240072e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0011987067174073225,
+        "mu": 0.5214039614982922,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106000,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 1.1190351423617495e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0011987067174073225,
+        "mu": 0.5214039614982922,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106001,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 4.2349997174859565e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0010968988864362538,
+        "mu": 0.22469063695512198,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106001,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 5.986781795342675e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0010968988864362538,
+        "mu": 0.22469063695512198,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106002,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 6.335327934766281e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003472286705749165,
+        "mu": 0.2774289396435211,
+        "peak": 0.002975282998966995
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106002,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 6.335327934766281e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 0,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003472286705749165,
+        "mu": 0.2774289396435211,
+        "peak": 0.002975282998966995
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106003,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 1.2314533033008233e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0010438422262041122,
+        "mu": 0.4876795571007745,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106003,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 6.777420539824541e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0010438422262041122,
+        "mu": 0.4876795571007745,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106004,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 6.289562866981602e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.001090080044339967,
+        "mu": 0.4626222355959989,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106004,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 5.900916318210353e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.001090080044339967,
+        "mu": 0.4626222355959989,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106005,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 4.163336342344337e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.002370559851237266,
+        "mu": 0.5096967656293946,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106005,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 4.765156245531253e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.002370559851237266,
+        "mu": 0.5096967656293946,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106006,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 3.6638411145107036e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003374311413274231,
+        "mu": 0.32382478412477533,
+        "peak": 0.0036982210357049934
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106006,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 3.6638411145107036e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 0,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003374311413274231,
+        "mu": 0.32382478412477533,
+        "peak": 0.0036982210357049934
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106007,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 6.807192847419331e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.002506435268281124,
+        "mu": 0.13181930639053976,
+        "peak": 0.0006713553038072868
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106007,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 1.0671468390601983e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.002506435268281124,
+        "mu": 0.13181930639053976,
+        "peak": 0.0004127769958155048
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106008,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 3.386578334960819e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003873923864097561,
+        "mu": 0.16610025069121814,
+        "peak": 0.004566080156807019
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106008,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 5.036795825963254e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003873923864097561,
+        "mu": 0.16610025069121814,
+        "peak": 0.004623212357170951
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106009,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 5.159570394547648e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003120396926199834,
+        "mu": 0.2406031217799699,
+        "peak": 0.0024236721189308964
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106009,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 1.5334170564795399e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003120396926199834,
+        "mu": 0.2406031217799699,
+        "peak": 0.0019953773254410374
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106010,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 1.0004768564772782e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        0,
+        2
+      ],
+      "ok": false,
+      "double": true,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003482365816758752,
+        "mu": 0.2969675964433881,
+        "peak": 0.0002076734451639077
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106010,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 4.3089309870853117e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003482365816758752,
+        "mu": 0.2969675964433881,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106010,
+      "retry": 1,
+      "loss": 0,
+      "peak_mm": 0,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": false,
+      "double": false,
+      "stop": true,
+      "pins": 0
+    },
+    {
+      "seed": 106010,
+      "retry": 1,
+      "loss": 46,
+      "peak_mm": 4.3089309870853117e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": false,
+      "double": false,
+      "stop": true,
+      "pins": 0
+    },
+    {
+      "seed": 106010,
+      "retry": 1,
+      "loss": 84,
+      "peak_mm": 4.3089309870853117e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": false,
+      "double": false,
+      "stop": true,
+      "pins": 0
+    },
+    {
+      "seed": 106011,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 4.163336342344337e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.002670686305759464,
+        "mu": 0.38320645229299555,
+        "peak": 0.002762463689131634
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106011,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 8.606466502643991e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.002670686305759464,
+        "mu": 0.38320645229299555,
+        "peak": 0.0026502010818184626
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106012,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 9.106885210113024e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0025400958544429,
+        "mu": 0.36250721885241055,
+        "peak": 0.0005570357112292075
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106012,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 9.106885210113024e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 0,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0025400958544429,
+        "mu": 0.36250721885241055,
+        "peak": 0.0005570357112292075
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106013,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 7.328996257944195e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        0,
+        2
+      ],
+      "ok": false,
+      "double": true,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.002396906838613315,
+        "mu": 0.22221170064209672,
+        "peak": 0.0011763973890855641
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106013,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 1.2692676622682557e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.002396906838613315,
+        "mu": 0.22221170064209672,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106014,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 7.169593448424765e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        0,
+        2
+      ],
+      "ok": false,
+      "double": true,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0032342608005560005,
+        "mu": 0.4445960563779422,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106014,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 7.224451639598268e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0032342608005560005,
+        "mu": 0.4445960563779422,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106015,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 9.502991902149421e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0019788468614916977,
+        "mu": 0.2501575011049361,
+        "peak": 0.0011958686416594236
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106015,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 5.594315114139762e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0019788468614916977,
+        "mu": 0.2501575011049361,
+        "peak": 0.0012366699783905072
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106016,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 8.287549495581297e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0039131965701639185,
+        "mu": 0.5483787876012841,
+        "peak": 0.0008634301278769565
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106016,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 8.287549495581297e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 0,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0039131965701639185,
+        "mu": 0.5483787876012841,
+        "peak": 0.0008634301278769565
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106017,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 7.721838581466775e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0029540017865100927,
+        "mu": 0.48623026151239346,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106017,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 4.5188131445508635e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0029540017865100927,
+        "mu": 0.48623026151239346,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106018,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 7.834807090955219e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0036039751851366557,
+        "mu": 0.14599147933217127,
+        "peak": 0.004704238890378345
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106018,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 5.986781795342675e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0036039751851366557,
+        "mu": 0.14599147933217127,
+        "peak": 0.00452793785676871
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106019,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 6.183017822721088e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0011404555658970901,
+        "mu": 0.12661553389296898,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106019,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 6.093597404471837e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0011404555658970901,
+        "mu": 0.12661553389296898,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106020,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 1.2232150153568436e-12,
+      "depth_error_mm": 1.214306433183765e-14,
+      "first": null,
+      "post": 0,
+      "caught": [
+        0,
+        2
+      ],
+      "ok": false,
+      "double": true,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003421724035469558,
+        "mu": 0.42413209837942734,
+        "peak": 0.000318640599483621
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106020,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 4.728641100182568e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003421724035469558,
+        "mu": 0.42413209837942734,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106021,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 4.811411220373351e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003766138929594505,
+        "mu": 0.27631996020542804,
+        "peak": 0.002826926941748917
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106021,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 7.114312260401321e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003766138929594505,
+        "mu": 0.27631996020542804,
+        "peak": 0.002874275975524359
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106022,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 4.42786255814948e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0032350492375181603,
+        "mu": 0.21776794384901685,
+        "peak": 0.0029731957577582794
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106022,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 4.42786255814948e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 0,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0032350492375181603,
+        "mu": 0.21776794384901685,
+        "peak": 0.0029731957577582794
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106023,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 1.0494259814056594e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0020891444263603323,
+        "mu": 0.16677643964529004,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106023,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 1.0494259814056594e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 0,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0020891444263603323,
+        "mu": 0.16677643964529004,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106024,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 4.030784899162657e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0021351097062159586,
+        "mu": 0.3905312129822889,
+        "peak": 0.0007130720697021376
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106024,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 4.654751537338637e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0021351097062159586,
+        "mu": 0.3905312129822889,
+        "peak": 0.000754467140762815
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106025,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 1.0061156885616739e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003962287412841464,
+        "mu": 0.42215172079196017,
+        "peak": 0.0027337337633491655
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106025,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 1.0061156885616739e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 0,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003962287412841464,
+        "mu": 0.42215172079196017,
+        "peak": 0.0027337337633491655
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106026,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 5.723641179706052e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.001623788904250149,
+        "mu": 0.39180476104791806,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106026,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 3.079456025557325e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.001623788904250149,
+        "mu": 0.39180476104791806,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106027,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 8.269391217285438e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0037803954278359374,
+        "mu": 0.2119652077967355,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106027,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 5.063491126155459e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0037803954278359374,
+        "mu": 0.2119652077967355,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106028,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 1.0889421778768702e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0021143757253106778,
+        "mu": 0.3088685723547346,
+        "peak": 0.001448304770370049
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106028,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 6.777775741236689e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0021143757253106778,
+        "mu": 0.3088685723547346,
+        "peak": 0.0014875107276059976
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106029,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 9.130909444985391e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0031856647503394333,
+        "mu": 0.46570225047553127,
+        "peak": 0.003296215132693763
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106029,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 1.0107946554555127e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0031856647503394333,
+        "mu": 0.46570225047553127,
+        "peak": 0.003348677789633141
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106030,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 7.332936931904681e-13,
+      "depth_error_mm": 1.431146867680866e-14,
+      "first": null,
+      "post": 0,
+      "caught": [
+        0,
+        2
+      ],
+      "ok": false,
+      "double": true,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0026527482532575607,
+        "mu": 0.1660148833358192,
+        "peak": 0.0035354067850855045
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106030,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 4.0269504754516817e-13,
+      "depth_error_mm": 4.3368086899420177e-16,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0026527482532575607,
+        "mu": 0.1660148833358192,
+        "peak": 0.0022456325810859116
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106031,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 8.409527189913788e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.001314320840936697,
+        "mu": 0.3929671492339216,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106031,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 8.002322828458972e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.001314320840936697,
+        "mu": 0.3929671492339216,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106032,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 3.8659043403122317e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0011846709340457386,
+        "mu": 0.2720103579513742,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106032,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 1.0145982235717633e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0011846709340457386,
+        "mu": 0.2720103579513742,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106033,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 1.0216917489428412e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003640089320916298,
+        "mu": 0.3651324001522437,
+        "peak": 6.159224361939209e-05
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106033,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 6.576958761535404e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003640089320916298,
+        "mu": 0.3651324001522437,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106034,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 3.8384064498906776e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0036001313047334094,
+        "mu": 0.48821929199996505,
+        "peak": 9.141212182732852e-05
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106034,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 8.0503132006544e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0036001313047334094,
+        "mu": 0.48821929199996505,
+        "peak": 5.731518568611021e-05
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106035,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 1.2172963892214333e-12,
+      "depth_error_mm": 6.5052130349130266e-15,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0018773746484667157,
+        "mu": 0.3876235084082107,
+        "peak": 0.0015874370455743808
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106035,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 1.2172963892214333e-12,
+      "depth_error_mm": 6.5052130349130266e-15,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 0,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0018773746484667157,
+        "mu": 0.3876235084082107,
+        "peak": 0.0015874370455743808
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106036,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 5.836925621952896e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003117421339124711,
+        "mu": 0.16948831271972653,
+        "peak": 0.0013543144263197075
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106036,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 5.836925621952896e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 0,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003117421339124711,
+        "mu": 0.16948831271972653,
+        "peak": 0.0013543144263197075
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106037,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 4.4690981056622733e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        0,
+        2
+      ],
+      "ok": false,
+      "double": true,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003919548405606529,
+        "mu": 0.1011560912751772,
+        "peak": 0.0015280842116354018
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106037,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 5.897651633966988e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003919548405606529,
+        "mu": 0.1011560912751772,
+        "peak": 0.00014425144109555654
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106038,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 5.300878973209044e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0020750770800386804,
+        "mu": 0.2409153971023301,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106038,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 6.38265094993068e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0020750770800386804,
+        "mu": 0.2409153971023301,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106039,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 2.800598096570984e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0019104555722173717,
+        "mu": 0.5353424077975151,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106039,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 3.858424350705004e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0019104555722173717,
+        "mu": 0.5353424077975151,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106040,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 8.903982601100508e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.002514960257304631,
+        "mu": 0.3764492019578748,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106040,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 7.558299873343634e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.002514960257304631,
+        "mu": 0.3764492019578748,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106041,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 6.884557787641112e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0022982088774088304,
+        "mu": 0.5172966352002629,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106041,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 6.884557787641112e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 0,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0022982088774088304,
+        "mu": 0.5172966352002629,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106042,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 9.970782503357954e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0025214270072394674,
+        "mu": 0.4632303412216682,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106042,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 1.267445528065563e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0025214270072394674,
+        "mu": 0.4632303412216682,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106043,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 5.497075661425421e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0030602158868278766,
+        "mu": 0.1437265915170384,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106043,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 1.1441392324363343e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0030602158868278766,
+        "mu": 0.1437265915170384,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106044,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 1.0390747455421503e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0011466089103077408,
+        "mu": 0.17701145072126684,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106044,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 6.926740195759258e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0011466089103077408,
+        "mu": 0.17701145072126684,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106045,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 8.475682092058662e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.00169225382870299,
+        "mu": 0.1831544977459198,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106045,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 8.475682092058662e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 0,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.00169225382870299,
+        "mu": 0.1831544977459198,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106046,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 4.284731869658978e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0032003603529863764,
+        "mu": 0.12440268724859004,
+        "peak": 0.0031497933797246507
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106046,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 4.284731869658978e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 0,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0032003603529863764,
+        "mu": 0.12440268724859004,
+        "peak": 0.0031497933797246507
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106047,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 7.070865672341162e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0020938246796845953,
+        "mu": 0.5127530762494822,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106047,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 7.600227224039698e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0020938246796845953,
+        "mu": 0.5127530762494822,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106048,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 5.398084850998442e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.001414551325124406,
+        "mu": 0.2306080526841438,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106048,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 6.781681728890496e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.001414551325124406,
+        "mu": 0.2306080526841438,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106049,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 1.1773239915059464e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0012622842732647396,
+        "mu": 0.2216451844673492,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106049,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 4.809909921916592e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0012622842732647396,
+        "mu": 0.2216451844673492,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106050,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 7.325053464011603e-13,
+      "depth_error_mm": 6.938893903907228e-15,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003125208704683451,
+        "mu": 0.5449260916833057,
+        "peak": 0.0011947098070073034
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106050,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 7.325053464011603e-13,
+      "depth_error_mm": 6.938893903907228e-15,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 0,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003125208704683451,
+        "mu": 0.5449260916833057,
+        "peak": 0.0011947098070073034
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106051,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 6.398849163535005e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        0,
+        2
+      ],
+      "ok": false,
+      "double": true,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.00280326081563479,
+        "mu": 0.20935089598911683,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106051,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 6.164300268705295e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.00280326081563479,
+        "mu": 0.20935089598911683,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106052,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 8.958700553510933e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0024215209617209758,
+        "mu": 0.4128165919045562,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106052,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 1.0569919397701362e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0024215209617209758,
+        "mu": 0.4128165919045562,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106053,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 1.077764583621373e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.001205830848289184,
+        "mu": 0.23272285506254842,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106053,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 5.757609674836015e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.001205830848289184,
+        "mu": 0.23272285506254842,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106054,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 4.590171412005913e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0037064209501320488,
+        "mu": 0.4003104369118502,
+        "peak": 0.00331152587630969
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106054,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 7.165562944902774e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0037064209501320488,
+        "mu": 0.4003104369118502,
+        "peak": 0.0033686978372951207
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106055,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 9.388043943230182e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0030280328553829615,
+        "mu": 0.2147323123946825,
+        "peak": 0.0033505513021521672
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106055,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 9.388043943230182e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 0,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0030280328553829615,
+        "mu": 0.2147323123946825,
+        "peak": 0.0033505513021521672
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106056,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 2.611090194369167e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        0,
+        2
+      ],
+      "ok": false,
+      "double": true,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.002301381977056879,
+        "mu": 0.2826036351760648,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106056,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 3.8384064498906776e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.002301381977056879,
+        "mu": 0.2826036351760648,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106057,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 7.170936446179061e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0027895155397655684,
+        "mu": 0.3525270931164255,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106057,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 7.170936446179061e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 0,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0027895155397655684,
+        "mu": 0.3525270931164255,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106058,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 7.332936931904681e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.00155747631398562,
+        "mu": 0.43568976724387076,
+        "peak": 0.0007411825088581279
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106058,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 7.332936931904681e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 0,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.00155747631398562,
+        "mu": 0.43568976724387076,
+        "peak": 0.0007411825088581279
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106059,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 7.486291564030122e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0035966817343976534,
+        "mu": 0.2672205823847928,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106059,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 7.486291564030122e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 0,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0035966817343976534,
+        "mu": 0.2672205823847928,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106060,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 5.203707814441981e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.002403908036468923,
+        "mu": 0.4033805267986156,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106060,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 3.8289870333611516e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.002403908036468923,
+        "mu": 0.4033805267986156,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106061,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 4.714364385389478e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.00335405310654095,
+        "mu": 0.10294786438350575,
+        "peak": 0.001449751982697479
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106061,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 2.357182192694738e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.00335405310654095,
+        "mu": 0.10294786438350575,
+        "peak": 0.0014958547619019725
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106062,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 3.744431865468923e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0017156027022356178,
+        "mu": 0.27081954125942564,
+        "peak": 0.0011863741875510927
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106062,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 7.535332081958743e-13,
+      "depth_error_mm": 6.938893903907228e-15,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0017156027022356178,
+        "mu": 0.27081954125942564,
+        "peak": 0.0012258328549312834
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106063,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 9.824846503263461e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0016065357644591488,
+        "mu": 0.17550150626454222,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106063,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 3.4929595184732874e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0016065357644591488,
+        "mu": 0.17550150626454222,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106064,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 7.332936931904681e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.001960478882613949,
+        "mu": 0.22975486786444604,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106064,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 7.397004104368293e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.001960478882613949,
+        "mu": 0.22975486786444604,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106065,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 9.038958074123782e-13,
+      "depth_error_mm": 2.949029909160572e-14,
+      "first": null,
+      "post": 0,
+      "caught": [
+        0,
+        2
+      ],
+      "ok": false,
+      "double": true,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.002931085886532796,
+        "mu": 0.33313865573280377,
+        "peak": 0.0036752511695175983
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106065,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 3.9448084808579575e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.002931085886532796,
+        "mu": 0.33313865573280377,
+        "peak": 0.002388753425251765
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106066,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 6.307908738325269e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0035821762632996797,
+        "mu": 0.22602828163002153,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106066,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 1.511914763137529e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0035821762632996797,
+        "mu": 0.22602828163002153,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106067,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 3.5473857467268527e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.001565918700175668,
+        "mu": 0.17076046017259494,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106067,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 1.2561506292783769e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.001565918700175668,
+        "mu": 0.17076046017259494,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106068,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 4.716406561957162e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0024564909762471226,
+        "mu": 0.2597318490101841,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106068,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 4.716406561957162e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 0,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0024564909762471226,
+        "mu": 0.2597318490101841,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106069,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 1.2166633697354537e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.002116183524826224,
+        "mu": 0.3674403618120161,
+        "peak": 0.0015625993704904404
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106069,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 5.639318948835421e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.002116183524826224,
+        "mu": 0.3674403618120161,
+        "peak": 0.0015973077109540158
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106070,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 5.859155336625108e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.001469144645812536,
+        "mu": 0.3294343246681633,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106070,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 5.859155336625108e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 0,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.001469144645812536,
+        "mu": 0.3294343246681633,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106071,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 5.616647798203384e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0020981120568348147,
+        "mu": 0.44742514148460966,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106071,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 8.554842949272357e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0020981120568348147,
+        "mu": 0.44742514148460966,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106072,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 6.985919036946575e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0015778990294464878,
+        "mu": 0.21431850656088583,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106072,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 5.745890189662364e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0015778990294464878,
+        "mu": 0.21431850656088583,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106073,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 5.499264946494265e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003999604703323108,
+        "mu": 0.35200136863698817,
+        "peak": 0.003007966078483513
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106073,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 4.248620764879982e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003999604703323108,
+        "mu": 0.35200136863698817,
+        "peak": 0.0025408024993069005
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106074,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 9.718415738830587e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0011219104166355527,
+        "mu": 0.3083417449984389,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106074,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 5.865315305387853e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0011219104166355527,
+        "mu": 0.3083417449984389,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106075,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 1.1583173553725972e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        0,
+        2
+      ],
+      "ok": false,
+      "double": true,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003472354589735891,
+        "mu": 0.2771968377000985,
+        "peak": 0.0018091890745507095
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106075,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 3.2722917271531027e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003472354589735891,
+        "mu": 0.2771968377000985,
+        "peak": 0.00038326702823344213
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106076,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 5.721958498152797e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.001680044412173776,
+        "mu": 0.3080678744693556,
+        "peak": 0.00017604666814104077
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106076,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 5.405215745588179e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.001680044412173776,
+        "mu": 0.3080678744693556,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106077,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 7.332936931904681e-13,
+      "depth_error_mm": 8.673617379884035e-16,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003906681875708126,
+        "mu": 0.2566370376117422,
+        "peak": 0.005116472634221158
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106077,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 4.223045262014818e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003906681875708126,
+        "mu": 0.2566370376117422,
+        "peak": 0.005159955506747318
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106078,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 4.75504127711907e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0029846793585331464,
+        "mu": 0.45578756957353495,
+        "peak": 0.0006624036283542339
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106078,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 8.957356835762001e-13,
+      "depth_error_mm": 7.806255641895632e-15,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0029846793585331464,
+        "mu": 0.45578756957353495,
+        "peak": 0.0006995803347116265
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106079,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 5.745890189662364e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.002660143815022024,
+        "mu": 0.17936634407639615,
+        "peak": 0.0009425737239046952
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106079,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 1.3018518929051675e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.002660143815022024,
+        "mu": 0.17936634407639615,
+        "peak": 0.0009805795968945473
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106080,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 3.3110959225646634e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.00358418559504294,
+        "mu": 0.32447072441685,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106080,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 3.3110959225646634e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 0,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.00358418559504294,
+        "mu": 0.32447072441685,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106081,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 8.999186305521364e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003304155573182703,
+        "mu": 0.3415462786078377,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106081,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 5.303661583729562e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.003304155573182703,
+        "mu": 0.3415462786078377,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106082,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 1.0329400704738532e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.002322818222925821,
+        "mu": 0.49464198308150387,
+        "peak": 0.0006441292617402374
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106082,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 5.11975649256e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.002322818222925821,
+        "mu": 0.49464198308150387,
+        "peak": 0.000680139388055989
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106083,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 8.645538799963171e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.002741287473749951,
+        "mu": 0.3444733479613832,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106083,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 5.27721015270753e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.002741287473749951,
+        "mu": 0.3444733479613832,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106084,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 5.11975649256e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0015083437775742746,
+        "mu": 0.4685725286364484,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106084,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 6.774933608501917e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0015083437775742746,
+        "mu": 0.4685725286364484,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106085,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 7.367001142448147e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.002267686269101437,
+        "mu": 0.4429853069689865,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106085,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 7.968557602630928e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.002267686269101437,
+        "mu": 0.4429853069689865,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106086,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 6.08985942799122e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.001291494905675168,
+        "mu": 0.16486929096930963,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106086,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 6.08985942799122e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 0,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.001291494905675168,
+        "mu": 0.16486929096930963,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106087,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 1.2339530842104772e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0030704635524098243,
+        "mu": 0.1369546447779013,
+        "peak": 0.0001431481157003322
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106087,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 1.2339530842104772e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 0,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0030704635524098243,
+        "mu": 0.1369546447779013,
+        "peak": 0.0001431481157003322
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106088,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 1.0107946554555127e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0022652812074408476,
+        "mu": 0.47136662653737416,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106088,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 7.874956775073055e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0022652812074408476,
+        "mu": 0.47136662653737416,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106089,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 1.099590296013159e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.002744837763969496,
+        "mu": 0.16052453129063987,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106089,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 8.245321524165655e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.002744837763969496,
+        "mu": 0.16052453129063987,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106090,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 5.552849575635886e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0030262762071627306,
+        "mu": 0.19510290173228356,
+        "peak": 0.0013718565074166246
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106090,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 8.331297329690976e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0030262762071627306,
+        "mu": 0.19510290173228356,
+        "peak": 0.0014186247793839517
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106091,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 1.2569936063382696e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0038569613485224283,
+        "mu": 0.25586098706585814,
+        "peak": 0.0032980163692501955
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106091,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 1.2569936063382696e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 0,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0038569613485224283,
+        "mu": 0.25586098706585814,
+        "peak": 0.0032980163692501955
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106092,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 7.114312260401321e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0023467355127252043,
+        "mu": 0.4578939229005856,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106092,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 5.302695275805846e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0023467355127252043,
+        "mu": 0.4578939229005856,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106093,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 4.531581184534698e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0012388432159629772,
+        "mu": 0.3313355379486398,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106093,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 5.698348783846843e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0012388432159629772,
+        "mu": 0.3313355379486398,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106094,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 1.0215032275372431e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0015495278737530697,
+        "mu": 0.284916822430089,
+        "peak": 0.0007326005388059715
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106094,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 1.0215032275372431e-12,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 0,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0015495278737530697,
+        "mu": 0.284916822430089,
+        "peak": 0.0007326005388059715
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106095,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 6.090831269519714e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0010431449182020179,
+        "mu": 0.41793869918224014,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106095,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 6.090831269519714e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 0,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0010431449182020179,
+        "mu": 0.41793869918224014,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106096,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 4.034117999026819e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.001572407464518332,
+        "mu": 0.5201937862342815,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106096,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 4.034117999026819e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 0,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.001572407464518332,
+        "mu": 0.5201937862342815,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106097,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 7.501711336421512e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0013649142808691865,
+        "mu": 0.18290697309989234,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106097,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 7.501711336421512e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 0,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0013649142808691865,
+        "mu": 0.18290697309989234,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106098,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 7.574844412141857e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0038403139377873002,
+        "mu": 0.48827820959197876,
+        "peak": 0.00453013982487767
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106098,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 5.798982204430364e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 2,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0038403139377873002,
+        "mu": 0.48827820959197876,
+        "peak": 0.004453537664834537
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106099,
+      "retry": 0,
+      "loss": -1,
+      "peak_mm": 4.126162952233366e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0016426442157557834,
+        "mu": 0.47433675348646154,
+        "peak": 0.0
+      },
+      "pins": 0
+    },
+    {
+      "seed": 106099,
+      "retry": 1,
+      "loss": -1,
+      "peak_mm": 4.126162952233366e-13,
+      "depth_error_mm": 0,
+      "first": null,
+      "post": 0,
+      "caught": [
+        2,
+        0
+      ],
+      "retries": 0,
+      "ok": true,
+      "double": false,
+      "stop": false,
+      "contact_model": {
+        "thickness": 0.0016426442157557834,
+        "mu": 0.47433675348646154,
+        "peak": 0.0
+      },
+      "pins": 0
+    }
+  ]
+}

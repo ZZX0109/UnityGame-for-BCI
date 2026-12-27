@@ -1,0 +1,3440 @@
+{
+  "summary": {
+    "sha": "fe64a8747db6212e8f6233e08422cbf32f78fdf9",
+    "cmd": [
+      "finger_parity.py",
+      "/workspace/r61contact/final/guard",
+      "guard"
+    ],
+    "inputs": "aba8a6decbf21c30a0d4f5fe840ff8b4dc3e815f9f46c0d3b3aa766b642f4f2c",
+    "cases": 200,
+    "steps": 18800,
+    "failed": 0,
+    "first": [],
+    "success": {
+      "plan": 93,
+      "guard": 100
+    },
+    "actions": {
+      "wrist": 4464,
+      "brace": 50,
+      "support": 523,
+      "index": 70
+    },
+    "peak": [
+      3.2337906574753106e-08,
+      1.6202924327121337e-07,
+      1.754055789504605e-10,
+      0.0
+    ]
+  },
+  "cases": [
+    {
+      "seed": 126000,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -4.487950633284769,
+      "mm": 0.6678303954376341,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126000,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -4.487950633284769,
+      "mm": 0.6678303954376341,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126001,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": false,
+      "angle": 12.530151559883116,
+      "mm": 9.289948200735893,
+      "peak": 0,
+      "aid": 0,
+      "budget": 50,
+      "actions": {},
+      "reason": "angle"
+    },
+    {
+      "seed": 126001,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -2.7538865161076123,
+      "mm": 0.6651636623896768,
+      "peak": 2.0,
+      "aid": 34.68993183293556,
+      "budget": 50,
+      "actions": {
+        "brace": 1,
+        "support": 1,
+        "wrist": 18
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126002,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -1.3697300518761064,
+      "mm": 0.500283620115108,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126002,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -1.3697300518761064,
+      "mm": 0.500283620115108,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126003,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -2.854376307842537,
+      "mm": 0.6241161349779917,
+      "peak": 2.0,
+      "aid": 46.9427268799181,
+      "budget": 50,
+      "actions": {
+        "wrist": 22,
+        "support": 5
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126003,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -2.854376307842537,
+      "mm": 0.6241161349779917,
+      "peak": 2.0,
+      "aid": 46.9427268799181,
+      "budget": 50,
+      "actions": {
+        "wrist": 22,
+        "brace": 1,
+        "support": 5
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126004,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -2.4177434169913146,
+      "mm": 0.4579672544012413,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126004,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -2.4177434169913146,
+      "mm": 0.4579672544012413,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126005,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -0.8567415299350308,
+      "mm": 0.3429879938360632,
+      "peak": 2.0,
+      "aid": 8.680713779958197,
+      "budget": 50,
+      "actions": {
+        "wrist": 4,
+        "support": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126005,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -0.8567415299350308,
+      "mm": 0.3429879938360632,
+      "peak": 2.0,
+      "aid": 8.680713779958197,
+      "budget": 50,
+      "actions": {
+        "wrist": 4,
+        "brace": 1,
+        "support": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126006,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.9940701782191241,
+      "mm": 0.48222992400293047,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126006,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.9940701782191241,
+      "mm": 0.48222992400293047,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126007,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 2.002081582978703,
+      "mm": 0.7504541628879342,
+      "peak": 2.0,
+      "aid": 49.32775627008096,
+      "budget": 50,
+      "actions": {
+        "wrist": 21,
+        "support": 7
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126007,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 2.002081582978703,
+      "mm": 0.7504541628879342,
+      "peak": 2.0,
+      "aid": 49.32775627008096,
+      "budget": 50,
+      "actions": {
+        "wrist": 21,
+        "brace": 1,
+        "support": 7
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126008,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -2.842495314566532,
+      "mm": 0.45868470324581145,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126008,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -2.842495314566532,
+      "mm": 0.45868470324581145,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126009,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.8384348678957065,
+      "mm": 0.8255068954590922,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 23,
+        "support": 5
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126009,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.8384348678957065,
+      "mm": 0.8255068954590922,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 23,
+        "brace": 1,
+        "support": 5
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126010,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 0.5347879924354172,
+      "mm": 0.4098592257273615,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 25,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126010,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 0.5347879924354172,
+      "mm": 0.4098592257273615,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 25,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126011,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": false,
+      "angle": 11.357661648868074,
+      "mm": 9.06759789473743,
+      "peak": 1.8807544541333072,
+      "aid": 1.8807544541333072,
+      "budget": 50,
+      "actions": {
+        "wrist": 1
+      },
+      "reason": "angle"
+    },
+    {
+      "seed": 126011,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -1.6564429259663465,
+      "mm": 0.7670796030076632,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 23,
+        "brace": 1,
+        "support": 5,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126012,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 4.3602012810891235,
+      "mm": 0.4029841297510578,
+      "peak": 2.0,
+      "aid": 49.2951578255239,
+      "budget": 50,
+      "actions": {
+        "wrist": 27
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126012,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 4.3602012810891235,
+      "mm": 0.4029841297510578,
+      "peak": 2.0,
+      "aid": 49.2951578255239,
+      "budget": 50,
+      "actions": {
+        "wrist": 27
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126013,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.1811136384372125,
+      "mm": 0.7889016599119183,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 23,
+        "support": 6
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126013,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.1811136384372125,
+      "mm": 0.7889016599119183,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 23,
+        "brace": 1,
+        "support": 6
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126014,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -1.7364648469120862,
+      "mm": 0.47766046601493667,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126014,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -1.7364648469120862,
+      "mm": 0.47766046601493667,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126015,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.1605468039171802,
+      "mm": 1.1362514621117459,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 24,
+        "support": 4
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126015,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.1605468039171802,
+      "mm": 1.1362514621117459,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 24,
+        "brace": 1,
+        "support": 4
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126016,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -1.3671000370031368,
+      "mm": 0.37062207805821223,
+      "peak": 2.0,
+      "aid": 37.358588015062146,
+      "budget": 50,
+      "actions": {
+        "wrist": 20
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126016,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -1.3671000370031368,
+      "mm": 0.37062207805821223,
+      "peak": 2.0,
+      "aid": 37.358588015062146,
+      "budget": 50,
+      "actions": {
+        "wrist": 20
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126017,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -3.1130004201944503,
+      "mm": 0.7507107261654797,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 23,
+        "support": 5,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126017,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -3.1130004201944503,
+      "mm": 0.7507107261654797,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 23,
+        "brace": 1,
+        "support": 5,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126018,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -3.562764453149412,
+      "mm": 0.42532850062184085,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 25,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126018,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -3.562764453149412,
+      "mm": 0.42532850062184085,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 25,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126019,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": false,
+      "angle": 14.048504141334233,
+      "mm": 9.532550684789069,
+      "peak": 2.0,
+      "aid": 4.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 2
+      },
+      "reason": "angle"
+    },
+    {
+      "seed": 126019,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -1.9849035012682,
+      "mm": 0.9991236309861691,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 24,
+        "brace": 1,
+        "support": 4,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126020,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 0.6950269728713152,
+      "mm": 0.4663412290383136,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 25,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126020,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 0.6950269728713152,
+      "mm": 0.4663412290383136,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 25,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126021,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 0.26760576378919465,
+      "mm": 0.6514986900614262,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 23,
+        "support": 5
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126021,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 0.26760576378919465,
+      "mm": 0.6514986900614262,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 23,
+        "brace": 1,
+        "support": 5
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126022,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.9744585067133031,
+      "mm": 0.4657189835074479,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126022,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.9744585067133031,
+      "mm": 0.4657189835074479,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126023,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -1.4194306218601975,
+      "mm": 0.5713743503501103,
+      "peak": 2.0,
+      "aid": 43.80975883198216,
+      "budget": 50,
+      "actions": {
+        "wrist": 21,
+        "support": 5
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126023,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -1.4194306218601975,
+      "mm": 0.5713743503501103,
+      "peak": 2.0,
+      "aid": 43.80975883198216,
+      "budget": 50,
+      "actions": {
+        "wrist": 21,
+        "brace": 1,
+        "support": 5
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126024,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 3.7794037919986443,
+      "mm": 0.49102142129888937,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126024,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 3.7794037919986443,
+      "mm": 0.49102142129888937,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126025,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -2.5765433466970884,
+      "mm": 0.7664412496935358,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 22,
+        "support": 7
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126025,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -2.5765433466970884,
+      "mm": 0.7664412496935358,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 22,
+        "brace": 1,
+        "support": 7
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126026,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 3.066845807962244,
+      "mm": 0.4423170784040962,
+      "peak": 2.0,
+      "aid": 49.021539990507,
+      "budget": 50,
+      "actions": {
+        "wrist": 27
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126026,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 3.066845807962244,
+      "mm": 0.4423170784040962,
+      "peak": 2.0,
+      "aid": 49.021539990507,
+      "budget": 50,
+      "actions": {
+        "wrist": 27
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126027,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.2773941114386234,
+      "mm": 0.7892224982653746,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 22,
+        "support": 6
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126027,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.2773941114386234,
+      "mm": 0.7892224982653746,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 22,
+        "brace": 1,
+        "support": 6
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126028,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 0.13895305750140602,
+      "mm": 0.43349767086244045,
+      "peak": 2.0,
+      "aid": 48.761545455754266,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126028,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 0.13895305750140602,
+      "mm": 0.43349767086244045,
+      "peak": 2.0,
+      "aid": 48.761545455754266,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126029,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -1.6690536087951529,
+      "mm": 0.9352847538056082,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 21,
+        "support": 7,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126029,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -1.6690536087951529,
+      "mm": 0.9352847538056082,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 21,
+        "brace": 1,
+        "support": 7,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126030,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.485209136226827,
+      "mm": 0.40846189089024526,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126030,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.485209136226827,
+      "mm": 0.40846189089024526,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126031,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.3609276482947437,
+      "mm": 0.72990115899756,
+      "peak": 2.0,
+      "aid": 45.25622877092221,
+      "budget": 50,
+      "actions": {
+        "wrist": 21,
+        "support": 6
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126031,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.3609276482947437,
+      "mm": 0.72990115899756,
+      "peak": 2.0,
+      "aid": 45.25622877092221,
+      "budget": 50,
+      "actions": {
+        "wrist": 21,
+        "brace": 1,
+        "support": 6
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126032,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.112183464143078,
+      "mm": 0.4735352345708027,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126032,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.112183464143078,
+      "mm": 0.4735352345708027,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126033,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 3.0688743353472576,
+      "mm": 0.7572534895341101,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 22,
+        "support": 7
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126033,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 3.0688743353472576,
+      "mm": 0.7572534895341101,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 22,
+        "brace": 1,
+        "support": 7
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126034,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -0.09744084271482882,
+      "mm": 0.494633726681934,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126034,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -0.09744084271482882,
+      "mm": 0.494633726681934,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126035,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 3.409774599674457,
+      "mm": 0.6380992493891695,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 23,
+        "support": 6
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126035,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 3.409774599674457,
+      "mm": 0.6380992493891695,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 23,
+        "brace": 1,
+        "support": 6
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126036,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -2.2172923610704927,
+      "mm": 0.42410855889203736,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 27
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126036,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -2.2172923610704927,
+      "mm": 0.42410855889203736,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 27
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126037,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": false,
+      "angle": 11.514516230192607,
+      "mm": 9.056572666274258,
+      "peak": 2.0,
+      "aid": 4.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 2
+      },
+      "reason": "angle"
+    },
+    {
+      "seed": 126037,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -0.06543959238816367,
+      "mm": 0.5801676438153864,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 24,
+        "brace": 1,
+        "support": 4
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126038,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.9602652619385847,
+      "mm": 0.419657021969292,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 25,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126038,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.9602652619385847,
+      "mm": 0.419657021969292,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 25,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126039,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.3217855559689031,
+      "mm": 0.9310654851234478,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 24,
+        "support": 5
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126039,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.3217855559689031,
+      "mm": 0.9310654851234478,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 24,
+        "brace": 1,
+        "support": 5
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126040,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 2.161265948138463,
+      "mm": 0.4827505417965647,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126040,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 2.161265948138463,
+      "mm": 0.4827505417965647,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126041,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.9889353085544157,
+      "mm": 0.8373952753978079,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 21,
+        "support": 7,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126041,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.9889353085544157,
+      "mm": 0.8373952753978079,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 21,
+        "brace": 1,
+        "support": 7,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126042,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 0.9999530372276676,
+      "mm": 0.4250359510351032,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126042,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 0.9999530372276676,
+      "mm": 0.4250359510351032,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126043,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": false,
+      "angle": 13.13585057693562,
+      "mm": 9.181093308418788,
+      "peak": 0,
+      "aid": 0,
+      "budget": 50,
+      "actions": {},
+      "reason": "angle"
+    },
+    {
+      "seed": 126043,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.7976198003545576,
+      "mm": 0.33504905094648574,
+      "peak": 1.9294320187887315,
+      "aid": 11.216860409280713,
+      "budget": 50,
+      "actions": {
+        "brace": 1,
+        "support": 2,
+        "wrist": 6
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126044,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -1.1127589638989421,
+      "mm": 0.505107685313644,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 25,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126044,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -1.1127589638989421,
+      "mm": 0.505107685313644,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 25,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126045,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 3.006777301481513,
+      "mm": 0.88821351614093,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 21,
+        "support": 7,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126045,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 3.006777301481513,
+      "mm": 0.88821351614093,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 21,
+        "brace": 1,
+        "support": 7,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126046,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -2.056663290136813,
+      "mm": 0.5564141826486761,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126046,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -2.056663290136813,
+      "mm": 0.5564141826486761,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126047,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 3.4968433301159476,
+      "mm": 0.7016763075474438,
+      "peak": 2.0,
+      "aid": 41.46304444770067,
+      "budget": 50,
+      "actions": {
+        "wrist": 17,
+        "support": 7
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126047,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 3.4968433301159476,
+      "mm": 0.7016763075474438,
+      "peak": 2.0,
+      "aid": 41.46304444770067,
+      "budget": 50,
+      "actions": {
+        "wrist": 17,
+        "brace": 1,
+        "support": 7
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126048,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -0.40712559202797816,
+      "mm": 0.42252821187038087,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126048,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -0.40712559202797816,
+      "mm": 0.42252821187038087,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126049,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -3.222026798841287,
+      "mm": 0.7811080571964066,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 22,
+        "support": 7
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126049,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -3.222026798841287,
+      "mm": 0.7811080571964066,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 22,
+        "brace": 1,
+        "support": 7
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126050,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -4.122481264410245,
+      "mm": 0.41770715273693426,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126050,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -4.122481264410245,
+      "mm": 0.41770715273693426,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126051,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -3.984370032746589,
+      "mm": 0.4843908411592048,
+      "peak": 2.0,
+      "aid": 28.38130394208264,
+      "budget": 50,
+      "actions": {
+        "wrist": 12,
+        "support": 4
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126051,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -3.984370032746589,
+      "mm": 0.4843908411592048,
+      "peak": 2.0,
+      "aid": 28.38130394208264,
+      "budget": 50,
+      "actions": {
+        "wrist": 12,
+        "brace": 1,
+        "support": 4
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126052,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -0.4807987154465249,
+      "mm": 0.4279153806909222,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 25,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126052,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -0.4807987154465249,
+      "mm": 0.4279153806909222,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 25,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126053,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -3.1676019685558123,
+      "mm": 0.8232277594088182,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 21,
+        "support": 7,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126053,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -3.1676019685558123,
+      "mm": 0.8232277594088182,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 21,
+        "brace": 1,
+        "support": 7,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126054,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 3.040290560134598,
+      "mm": 0.4307512355270068,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126054,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 3.040290560134598,
+      "mm": 0.4307512355270068,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126055,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.9056659586804452,
+      "mm": 0.9813039634898699,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 21,
+        "support": 7,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126055,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.9056659586804452,
+      "mm": 0.9813039634898699,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 21,
+        "brace": 1,
+        "support": 7,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126056,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -0.5776076419144627,
+      "mm": 0.4483850772577383,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126056,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -0.5776076419144627,
+      "mm": 0.4483850772577383,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126057,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 0.39248791527173427,
+      "mm": 0.996490064740328,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 21,
+        "support": 7,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126057,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 0.39248791527173427,
+      "mm": 0.996490064740328,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 21,
+        "brace": 1,
+        "support": 7,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126058,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.436402313945371,
+      "mm": 0.4439134688857634,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126058,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.436402313945371,
+      "mm": 0.4439134688857634,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126059,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -0.13477014813387905,
+      "mm": 1.0512012692794306,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 23,
+        "support": 5,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126059,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -0.13477014813387905,
+      "mm": 1.0512012692794306,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 23,
+        "brace": 1,
+        "support": 5,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126060,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -2.148501471798198,
+      "mm": 0.43270220399180753,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126060,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -2.148501471798198,
+      "mm": 0.43270220399180753,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126061,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -1.769278028073827,
+      "mm": 0.3149708377180363,
+      "peak": 2.0,
+      "aid": 18.11135891697907,
+      "budget": 50,
+      "actions": {
+        "wrist": 6,
+        "support": 6
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126061,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -1.769278028073827,
+      "mm": 0.3149708377180363,
+      "peak": 2.0,
+      "aid": 18.11135891697907,
+      "budget": 50,
+      "actions": {
+        "wrist": 6,
+        "brace": 1,
+        "support": 6
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126062,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -1.3160836936199583,
+      "mm": 0.4808330081514537,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126062,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -1.3160836936199583,
+      "mm": 0.4808330081514537,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126063,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -2.253487845693524,
+      "mm": 0.6126708796132678,
+      "peak": 2.0,
+      "aid": 42.52873604793179,
+      "budget": 50,
+      "actions": {
+        "wrist": 19,
+        "support": 4
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126063,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -2.253487845693524,
+      "mm": 0.6126708796132678,
+      "peak": 2.0,
+      "aid": 42.52873604793179,
+      "budget": 50,
+      "actions": {
+        "wrist": 19,
+        "brace": 1,
+        "support": 4
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126064,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -0.22580779174276447,
+      "mm": 0.43612090524226016,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126064,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -0.22580779174276447,
+      "mm": 0.43612090524226016,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126065,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -1.8315509313039235,
+      "mm": 0.5063458908414236,
+      "peak": 2.0,
+      "aid": 41.16338797663088,
+      "budget": 50,
+      "actions": {
+        "wrist": 18,
+        "support": 6
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126065,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -1.8315509313039235,
+      "mm": 0.5063458908414236,
+      "peak": 2.0,
+      "aid": 41.16338797663088,
+      "budget": 50,
+      "actions": {
+        "wrist": 18,
+        "brace": 1,
+        "support": 6
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126066,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -2.430275597551687,
+      "mm": 0.4595755289686312,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 27,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126066,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -2.430275597551687,
+      "mm": 0.4595755289686312,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 27,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126067,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -0.1791196513113817,
+      "mm": 0.7558035257509751,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 21,
+        "support": 7
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126067,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -0.1791196513113817,
+      "mm": 0.7558035257509751,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 21,
+        "brace": 1,
+        "support": 7
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126068,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -0.9113660231146953,
+      "mm": 0.4185729405468337,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126068,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -0.9113660231146953,
+      "mm": 0.4185729405468337,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126069,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 3.385807501748476,
+      "mm": 0.7493046281816056,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 22,
+        "support": 7
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126069,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 3.385807501748476,
+      "mm": 0.7493046281816056,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 22,
+        "brace": 1,
+        "support": 7
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126070,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.335122786576757,
+      "mm": 0.49124656294183505,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126070,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.335122786576757,
+      "mm": 0.49124656294183505,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126071,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.7280680728675843,
+      "mm": 0.816823423062007,
+      "peak": 2.0,
+      "aid": 41.75296316496258,
+      "budget": 50,
+      "actions": {
+        "support": 3,
+        "wrist": 21
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126071,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.7280680728675843,
+      "mm": 0.816823423062007,
+      "peak": 2.0,
+      "aid": 41.75296316496258,
+      "budget": 50,
+      "actions": {
+        "brace": 1,
+        "support": 3,
+        "wrist": 21
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126072,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 3.586559256621166,
+      "mm": 0.44313449985666353,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126072,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 3.586559256621166,
+      "mm": 0.44313449985666353,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126073,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": false,
+      "angle": 13.43365143167864,
+      "mm": 8.46522836421691,
+      "peak": 2.0,
+      "aid": 4.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 2
+      },
+      "reason": "angle"
+    },
+    {
+      "seed": 126073,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 2.7217063775470067,
+      "mm": 0.5955062947041162,
+      "peak": 2.0,
+      "aid": 45.29214187237383,
+      "budget": 50,
+      "actions": {
+        "wrist": 22,
+        "brace": 1,
+        "support": 3
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126074,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.7747477179140445,
+      "mm": 0.525084316352696,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126074,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.7747477179140445,
+      "mm": 0.525084316352696,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126075,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -0.23604896016341154,
+      "mm": 1.0681030424505586,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 21,
+        "support": 7,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126075,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -0.23604896016341154,
+      "mm": 1.0681030424505586,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 21,
+        "brace": 1,
+        "support": 7,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126076,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -0.8194813478616834,
+      "mm": 0.47791173939090054,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 25,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126076,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -0.8194813478616834,
+      "mm": 0.47791173939090054,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 25,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126077,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 0.4535487174438932,
+      "mm": 0.8059813619101965,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 22,
+        "support": 7
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126077,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 0.4535487174438932,
+      "mm": 0.8059813619101965,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 22,
+        "brace": 1,
+        "support": 7
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126078,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -1.5619199895103189,
+      "mm": 0.4562915036738865,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126078,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -1.5619199895103189,
+      "mm": 0.4562915036738865,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126079,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.9987788189257092,
+      "mm": 0.7615582737131767,
+      "peak": 2.0,
+      "aid": 44.64631682459971,
+      "budget": 50,
+      "actions": {
+        "wrist": 19,
+        "support": 7
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126079,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.9987788189257092,
+      "mm": 0.7615582737131767,
+      "peak": 2.0,
+      "aid": 44.64631682459971,
+      "budget": 50,
+      "actions": {
+        "wrist": 19,
+        "brace": 1,
+        "support": 7
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126080,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 3.0818924458898076,
+      "mm": 0.4431057003261562,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126080,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 3.0818924458898076,
+      "mm": 0.4431057003261562,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126081,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -1.2393932921356898,
+      "mm": 1.0140045173963779,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 21,
+        "support": 7,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126081,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -1.2393932921356898,
+      "mm": 1.0140045173963779,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 21,
+        "brace": 1,
+        "support": 7,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126082,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 0.6125204559491731,
+      "mm": 0.42689095163346663,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 25,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126082,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 0.6125204559491731,
+      "mm": 0.42689095163346663,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 25,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126083,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": false,
+      "angle": 12.277665026558461,
+      "mm": 9.333754006830826,
+      "peak": 0,
+      "aid": 0,
+      "budget": 50,
+      "actions": {},
+      "reason": "angle"
+    },
+    {
+      "seed": 126083,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 3.0536849711750356,
+      "mm": 0.797144220045035,
+      "peak": 2.0,
+      "aid": 47.09843519249729,
+      "budget": 50,
+      "actions": {
+        "brace": 1,
+        "support": 4,
+        "wrist": 22
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126084,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 2.518564525420967,
+      "mm": 0.49599253479230454,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126084,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 2.518564525420967,
+      "mm": 0.49599253479230454,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126085,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 3.3765878459977374,
+      "mm": 0.8005942383095989,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 21,
+        "support": 7
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126085,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 3.3765878459977374,
+      "mm": 0.8005942383095989,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 21,
+        "brace": 1,
+        "support": 7
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126086,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -2.9795132276547562,
+      "mm": 0.4100410254839013,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126086,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -2.9795132276547562,
+      "mm": 0.4100410254839013,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126087,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -1.6460790261340639,
+      "mm": 0.813962356753425,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 21,
+        "support": 7
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126087,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -1.6460790261340639,
+      "mm": 0.813962356753425,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 21,
+        "brace": 1,
+        "support": 7
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126088,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 3.6418089084791423,
+      "mm": 0.45177264002762246,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126088,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 3.6418089084791423,
+      "mm": 0.45177264002762246,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126089,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.5176777085778819,
+      "mm": 0.7588134911602502,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 22,
+        "support": 7
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126089,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.5176777085778819,
+      "mm": 0.7588134911602502,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 22,
+        "brace": 1,
+        "support": 7
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126090,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -2.1261664184818754,
+      "mm": 0.474791236384556,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126090,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -2.1261664184818754,
+      "mm": 0.474791236384556,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126091,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.373826350211742,
+      "mm": 0.7081791304219401,
+      "peak": 2.0,
+      "aid": 41.049129956694,
+      "budget": 50,
+      "actions": {
+        "wrist": 18,
+        "support": 6
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126091,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.373826350211742,
+      "mm": 0.7081791304219401,
+      "peak": 2.0,
+      "aid": 41.049129956694,
+      "budget": 50,
+      "actions": {
+        "wrist": 18,
+        "brace": 1,
+        "support": 6
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126092,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -0.504208414829366,
+      "mm": 0.6870926696531992,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126092,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": -0.504208414829366,
+      "mm": 0.6870926696531992,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126093,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 4.0621086933007735,
+      "mm": 1.0415266923736255,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 21,
+        "support": 7,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126093,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": 4.0621086933007735,
+      "mm": 1.0415266923736255,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 21,
+        "brace": 1,
+        "support": 7,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126094,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.352625283620493,
+      "mm": 0.7739593884050456,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126094,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 1.352625283620493,
+      "mm": 0.7739593884050456,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126095,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -3.3705288194549228,
+      "mm": 0.5246396192612353,
+      "peak": 2.0,
+      "aid": 40.138123747627304,
+      "budget": 50,
+      "actions": {
+        "wrist": 19,
+        "support": 4
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126095,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -3.3705288194549228,
+      "mm": 0.5246396192612353,
+      "peak": 2.0,
+      "aid": 40.138123747627304,
+      "budget": 50,
+      "actions": {
+        "wrist": 19,
+        "brace": 1,
+        "support": 4
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126096,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 3.351006141382659,
+      "mm": 0.4188959035505865,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126096,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 3.351006141382659,
+      "mm": 0.4188959035505865,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126097,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -3.004116711969085,
+      "mm": 0.612036199998337,
+      "peak": 2.0,
+      "aid": 45.97776286142733,
+      "budget": 50,
+      "actions": {
+        "wrist": 22,
+        "support": 4
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126097,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -3.004116711969085,
+      "mm": 0.612036199998337,
+      "peak": 2.0,
+      "aid": 45.97776286142733,
+      "budget": 50,
+      "actions": {
+        "wrist": 22,
+        "brace": 1,
+        "support": 4
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126098,
+      "mode": "plan",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 4.267359090149395,
+      "mm": 0.49974151460567223,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126098,
+      "mode": "guard",
+      "loss": false,
+      "mismatch": null,
+      "ok": true,
+      "angle": 4.267359090149395,
+      "mm": 0.49974151460567223,
+      "peak": 2.0,
+      "aid": 50.0,
+      "budget": 50,
+      "actions": {
+        "wrist": 26,
+        "index": 1
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126099,
+      "mode": "plan",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -2.868980167986402,
+      "mm": 0.5072877505251071,
+      "peak": 2.0,
+      "aid": 35.599872249307666,
+      "budget": 50,
+      "actions": {
+        "wrist": 17,
+        "support": 2
+      },
+      "reason": ""
+    },
+    {
+      "seed": 126099,
+      "mode": "guard",
+      "loss": true,
+      "mismatch": null,
+      "ok": true,
+      "angle": -2.868980167986402,
+      "mm": 0.5072877505251071,
+      "peak": 2.0,
+      "aid": 35.599872249307666,
+      "budget": 50,
+      "actions": {
+        "wrist": 17,
+        "brace": 1,
+        "support": 2
+      },
+      "reason": ""
+    }
+  ]
+}

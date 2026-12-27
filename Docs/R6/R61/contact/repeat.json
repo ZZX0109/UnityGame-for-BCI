@@ -1,0 +1,34 @@
+[
+  {
+    "group": "finger",
+    "first": "ee5cf04ec26bac6a61303a06f4cbccc183875ce2",
+    "last": "fe64a8747db6212e8f6233e08422cbf32f78fdf9",
+    "cases": 300,
+    "sha256": "decd93775d0bffa798730b6f67b8098f7fcd0a166fd6c027eead931ca6283bd3",
+    "identical": true
+  },
+  {
+    "group": "pilot",
+    "first": "967d7a4331b1ff5ed90823b99cd87f88e89f1481",
+    "last": "fe64a8747db6212e8f6233e08422cbf32f78fdf9",
+    "cases": 888,
+    "sha256": "547e5d4c1df6d0ed898c5430bebf5cd74ab69079301001a1ba4e033d490bbd08",
+    "identical": true
+  },
+  {
+    "group": "guard",
+    "first": "f5afb9faf9e3af797a078986a491e01e0a847d67",
+    "last": "fe64a8747db6212e8f6233e08422cbf32f78fdf9",
+    "cases": 200,
+    "sha256": "0c3dd20e83203c71bfc43ba1aa28504408fc20a691800082445d4cfc99318b3d",
+    "identical": true
+  },
+  {
+    "group": "transfer",
+    "first": "587b9e948bc957ffe3df221ca04bd7883df1ce18",
+    "last": "fe64a8747db6212e8f6233e08422cbf32f78fdf9",
+    "cases": 450,
+    "sha256": "ad97f0d1f5738e29ba423b4b1845e4a1a59fda636533fd2fb0194275a1af5394",
+    "identical": true
+  }
+]

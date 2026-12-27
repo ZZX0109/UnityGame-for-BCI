@@ -1,0 +1,87 @@
+{
+  "sha": "fe64a8747db6212e8f6233e08422cbf32f78fdf9",
+  "cmd": [
+    "contact_audit.py",
+    "/workspace/r61contact",
+    "/workspace/r61contact/final/audit.json",
+    "/workspace/r61contact/final"
+  ],
+  "physical": {
+    "shape": {
+      "sha": "afed3a747fb74f75ad2bb63cf44cdf10036e7fc3",
+      "objects": 300,
+      "trials": 5400
+    },
+    "light": {
+      "sha": "afed3a747fb74f75ad2bb63cf44cdf10036e7fc3",
+      "objects": 60,
+      "trials": 540
+    },
+    "rim": {
+      "sha": "9d7c31b0a9547386060c9c8eed62a1f3322d1275",
+      "objects": 300,
+      "trials": 8100
+    },
+    "cradle": {
+      "sha": "31cb962bc6f3ed8164967ba9875c94c2ef0b668f",
+      "objects": 300,
+      "trials": 8100
+    },
+    "payload": {
+      "sha": "db7c906cff21e18b94c94f6a62605b2d9abab671",
+      "objects": 200,
+      "trials": 2400
+    }
+  },
+  "parity": {
+    "pilot-confirm": {
+      "sha": "967d7a4331b1ff5ed90823b99cd87f88e89f1481",
+      "cases": 888,
+      "steps": 44193,
+      "failed": 0
+    },
+    "finger-confirm": {
+      "sha": "ee5cf04ec26bac6a61303a06f4cbccc183875ce2",
+      "cases": 300,
+      "steps": 28200,
+      "failed": 0
+    },
+    "guard": {
+      "sha": "f5afb9faf9e3af797a078986a491e01e0a847d67",
+      "cases": 200,
+      "steps": 18800,
+      "failed": 0
+    },
+    "transfer-confirm": {
+      "sha": "587b9e948bc957ffe3df221ca04bd7883df1ce18",
+      "cases": 450,
+      "steps": 118800,
+      "failed": 0
+    },
+    "grid5": {
+      "sha": "eb95ebf727b9c3d7ded7ac99504e1ba68a775576",
+      "cases": 12,
+      "steps": 1920,
+      "failed": 0
+    },
+    "grid7": {
+      "sha": "eb95ebf727b9c3d7ded7ac99504e1ba68a775576",
+      "cases": 12,
+      "steps": 1920,
+      "failed": 0
+    },
+    "grid9": {
+      "sha": "eb95ebf727b9c3d7ded7ac99504e1ba68a775576",
+      "cases": 12,
+      "steps": 1920,
+      "failed": 0
+    }
+  },
+  "tests": {
+    "sha": "fe64a8747db6212e8f6233e08422cbf32f78fdf9",
+    "unique": 113,
+    "subtests": 137,
+    "skipped": 0,
+    "id_sha256": "7673d85cf3b629b37791d04735fefcf92e8a5946b31806207fbcabbb8c0f3921"
+  }
+}
