@@ -1,5 +1,7 @@
 # Neuralife R5　12 项交互原型
 
+[R5.1 独立算法、物理和建模报告](R51.md) · [可编辑模型](RigArt/README.md) · [机械臂视频](Arm3D/M08-Arm3D.mp4)
+
 在仓库根目录用 .NET 8、Python 3.10+ 运行下面的命令。R5 纯逻辑不依赖 Unity Editor。原有测试需安装其既有 Python 依赖。所有命令均可在断开硬件的情况下使用。
 
 ```bash

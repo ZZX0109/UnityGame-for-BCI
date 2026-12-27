@@ -52,3 +52,17 @@ python -B Tools/R5Rehab12/local_validation.py $unity ../results-r5-01 --legacy -
 2. Eye 01 复测 `Assets/NeuralifeEyeTracking/NeuralifeEyeTrackingLab.unity`。R5 可在新场景手动挂 EyeBridge，显式指定 view、已授权的 GazeSensor 及其 view、projection 和以身体中线为基准的 body。不得把头向或鼠标记成眼动。R4 MotorLab、HandSync、O/T/H 和模型对照未整支整合。另开工作树按 [交接](Docs/R5Rehab12/HANDOFF.md) 核查各分支。
 3. 桌面按 30、60 和可用高刷新率各跑一次。PICO 按实际刷新率执行。记录构建配置、运行时长、采样时钟、丢帧率、帧时间 P50/P95、主线程、渲染与 GC。跨时钟未对齐不报延迟。缺设备时填 NA，不凭编译或模拟结果签字。
 4. 每项填写提交、工具版本、设备型号、匿名试次、输入来源、校准版本、正常和失败数、缺测、复现步骤、日志位置与复核人。现场检查需获授权。未收集原始人体资料，不得向 Git 提交人脸、个人短语、设备标识或生理数据。临床适用性另行审查。
+
+## R5.1 独立研究的复测边界
+
+代码点 `56bc67f` 已按上文方法在干净的独立工作树重试。创建可写的用户配置和缓存目录后，2022.3.62f3c1 的 EditMode 仍退出 1，日志显示 `No valid Unity Editor license found`。[运行状态](Docs/R5Rehab12/Research/editor-attempt.json) 没有测试 XML，未启动 PlayMode、本地构建或旧入口。ADB 仍无设备。用 Editor 自带编译器通过六组托管引用编译，包括新增的四个 ResearchContracts 测试方法。眼动链 13 个程序集独立编译通过，原上游包产生 10 条警告。这些检查均不表示场景已跑通。
+
+进入已授权的干净工作副本后，先执行上文“第一次复测”的全套命令。新增算法与模型为独立研究入口，默认场景不会自动加载。以下步骤只在隔离副本验证，不向任何执行器发指令。
+
+1. 在 EditMode XML 查找 `ResearchContracts` 的四个用例，分别复查腕掌丢失、不可见起始、纯直流和封门反例。缺少任一用例或 XML 时先检查测试程序集与编辑器版本。运行 `dotnet run --project Tools/R5Rehab12 -- research ../r51-repro` 取得同输入的参考数值。若有 XR 采样，确认使用 Unity XR Hands ToIndex，腕 0、掌 1，身体坐标先经 Localize 转为局部姿态。首帧、腕丢失和未完全恢复帧不得计分。
+2. 在 Blender 打开 `Tools/R5Rehab12/RigArt/Models` 中的两个工程，对照 [回读报告](Docs/R5Rehab12/RigArt/README.md)。在隔离的模型测试场景检查导入的米制比例、左右、蒙皮、材质，以及第 1、13、25、37、49 帧。GLB 需要可用的导入器，关节约束须按同名 JSON 单独核对。手指胶囊和脚踏面检查没有覆盖全部网格碰撞。通用人体手、仿生手和夹爪不能作为 Elena、RH5 或 ZRH300 的实装证明。
+3. 复核 M08 的四个停止种子 10087、10098、10103、10132。对照 [原始接触与判定](Docs/R5Rehab12/Arm3D/stops.json) 区分接触方向被过滤与真实失握。M11 用种子 4 的拇指张开和禁用碰撞两种条件，检查被动承托。R5 默认平面机械臂、独立六轴和五指指垫属于不同模拟器，不共用通过数。
+4. 按 [M12 说明](Docs/R5Rehab12/IntentLab/README.md) 复核合成包，记录刺激时刻、预测、采纳、拒判、停止及放好，单列纯静息和人为错误指令。原 0.5 秒动作窗与合成任务时间不匹配，4.5 秒组仅为离线对照。不得据此放松拒判或 STOP，也不把模拟标签当成使用者意愿。
+5. 用 `python -B Tools/R5Rehab12/cue_check.py ../r51-cues` 生成声道与固定短语 P0 样例，依赖 `espeakng-loader==0.2.4`。在低音量下验证左右声道与汉语可懂度，另在 Windows 复测原 SAPI、静音和文本回退。未经确认不得朗读。实际设备需单独记录校准、盲区、漏选与误选。24 小时加速时钟未覆盖连续开机、发热或掉帧。
+
+[本轮独立结果](Docs/R5Rehab12/R51.md) 不改变原有 12 条 Unity、12 条现场和 5 条联合开发验收的待验证状态。
