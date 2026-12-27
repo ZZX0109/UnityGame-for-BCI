@@ -7,7 +7,7 @@
 在仓库根目录运行。已验证 Python 3.12、.NET 8，基线提交需在本地可读。输出使用新目录。
 
 ```bash
-python Tools/R4Interaction/check.py --tip-report MyTips.csv --support-report MySupport.csv
+python Tools/R4Interaction/check.py --tip-report MyTips.csv --support-report MySupport.csv --exit-report MyExits.csv
 python Tools/R4Interaction/study.py --demo --out MyDemo
 python Tools/R4Interaction/study.py --exchange-demo --out MyExchanges
 python Tools/R4Interaction/study.py --concurrent-demo --out MyHands
@@ -50,6 +50,12 @@ python Tools/R4Interaction/unity_evidence.py
 3. `zone6_output` 与 `zone7_output` 表示脱落当步的两区输出。Fake 只产生一次 simulated 回执。Unsupported 记为 unsupported，Visual 仅有视觉提示，Off 没有观察事件。空白表示该项没有记录。所有时间都是合成步号，不能用来估计设备延迟。
 
 打开 `MyStaggered.csv` 可查看 3200 组离线合夹记录。每轮从一次原目标失效开始，步号 1 是再次按下后的第一步。试次中的 `free_at` 表示 #310 解除占用的步号，`contact_at` 表示当前目标恢复双侧接触的步号。两者相差最多四步。按 `reason` 筛选可区分当步仍被占用的 `owned` 和恢复接触时已过期的按压 `retry_pinch`。正常接近时拒绝和重按栏留空。步号来自合成输入，不能换算为设备响应时间。
+
+打开 `MyExits.csv` 对照 168 组合成双杯试次。自检通过后才写出该表。每次第 6 步结束，#102 仍在另一手上，同时两个区域出现滑移。首次滑移提示不会计入脱手次数。试次停止类型在 `stop` 列，反馈停止原因在 `feedback_stop` 列。
+
+- #101 的 `held`、`waiting`、`cancel` 均保留两个持有物。只有 `waiting` 的 `pending` 为 5，表示第 5 步提出张手请求，尚未完成释放。
+- `release` 是主动松手，脱落次数为 0。`slip`、`invalid`、`gap` 分别注入物理滑脱标记、无效物理状态和漏步。后三种各记一次脱落。每种情形都需对照 Manual 和 FocusLost，结束清理本身不能计作主动释放或额外脱落。
+- `final_requests` 仅统计末步。视觉条件为 0，模拟和不支持条件下 #102 的两个区域合计一次请求。只有 #101 的滑脱也有有效接触时，末步才共两次。缺测记录不产生请求。空白表示无对应事件。
 
 打开 `MySupport.csv` 查看三处接触中两处提供滑移依据、第三处恢复的 864 组模拟记录。自检全部通过后才写 CSV，请使用未占用的输出路径。区域 0、2、5 分别为拇指、中指和掌面。`incoming` 为恢复区，`order` 为读取顺序，`prior_regions_lost` 表示两个原区域是否都在恢复当步失去接触。
 
