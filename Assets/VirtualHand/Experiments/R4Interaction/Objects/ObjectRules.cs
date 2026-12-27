@@ -258,11 +258,16 @@ namespace Neuralife.R4Interaction
             !fresh || (ended & ~held & Bit(hand))!=0;
     }
 
+    // Only explicit physical drops are faults. Manual opening also invalidates
+    // finger contacts, so a coordinator cancellation alone is not a drop.
+    public enum HandDrop { None, Slip, InvalidPhysics }
+
     public struct Observation
     {
         public float X, Z;
         public int? FixedStep;
         public bool PriorLost, SettlementBlocked;
+        public HandDrop PhysicalDrop;
         public int ToolSide;
         public int Owner; // 0 free, 1 left, 2 right, 3 tool. Derived from verified binding only.
         public bool Bound, Fresh, Touch, Moving, Raised, Transported, Inside, Supported, Still, IntendedRelease;
@@ -281,6 +286,8 @@ namespace Neuralife.R4Interaction
         public int? StableFrom { get; private set; }
         public bool UnownedLift { get; private set; }
         public string LossReason { get; private set; }
+        public Observation? Departure { get; private set; }
+        public bool DepartureGap { get; private set; }
         bool raised;
         public float? Peak;
         public int? MeasuredPenetrationSteps => Peak.HasValue?LongestPenetration:(int?)null;
@@ -304,6 +311,8 @@ namespace Neuralife.R4Interaction
             UnownedLift=false;
             lostOwner=0;
             LossReason=null;
+            Departure=null;
+            DepartureGap=false;
             int tick=s.FixedStep??(lastStep+1);
             if(tick<=lastStep) return;
             bool gap=lastStep!=0 && tick!=lastStep+1;
@@ -337,8 +346,15 @@ namespace Neuralife.R4Interaction
             pushed=touched && s.Moving;
             if (Owner!=0 && Owner!=next)
             {
-                bool handoff=Owner<=2 && next>=1 && next<=2 && !s.PriorLost;
-                bool lost=s.PriorLost || !s.Fresh || (!handoff && (!s.IntendedRelease || next!=0));
+                Departure=s;
+                DepartureGap=gap;
+                bool physical=s.PhysicalDrop!=HandDrop.None;
+                bool handoff=Owner<=2 && next>=1 && next<=2 && !s.PriorLost && !physical;
+                // Input alone cannot certify a clean release when a coordinator
+                // or executor still claims the body without a verified holder.
+                bool orphan=s.Bound && next==0;
+                bool lost=s.PriorLost || !s.Fresh || physical || orphan ||
+                    (!handoff && (!s.IntendedRelease || next!=0));
                 // Only a continuous airborne hand-to-hand transfer can carry
                 // earlier motion evidence across the ownership boundary.
                 if(next!=0 && (!handoff || !s.Raised || !trackingLift)) Lifted=Carried=trackingLift=false;
@@ -349,9 +365,10 @@ namespace Neuralife.R4Interaction
                     lostOwner=Owner;
                     Drops++;
                     LossReason=gap?"sample_gap":s.PriorLost?"prior_contact_invalid":
-                        !s.Fresh?"tracking":"unexpected_release";
+                        !s.Fresh?"tracking":s.PhysicalDrop==HandDrop.InvalidPhysics?"invalid_physics":
+                        s.PhysicalDrop==HandDrop.Slip?"physical_slip":orphan?"unverified_binding":"unexpected_release";
                 }
-                emit(!s.Fresh || s.PriorLost?"lost":lost?"slip":"release");
+                emit(!lost?"release":LossReason=="physical_slip" || LossReason=="unexpected_release"?"slip":"lost");
                 awaitRest=!lost && Carried && next==0;
                 ReleaseStep=awaitRest?tick:(int?)null;
                 StableFrom=null;

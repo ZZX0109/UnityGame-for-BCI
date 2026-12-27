@@ -46,6 +46,55 @@ def check_failed_trial(folder):
         path.write_text(original)
 
 
+def check_departures(root):
+    """An open signal cannot override a retained claim or an executor drop."""
+    seen, rejected = set(), 0
+    for path in root.glob("*/events.jsonl"):
+        original = path.read_text()
+        rows = list(map(json.loads,original.splitlines()))
+        report = audit(path.parent)
+        cause = report["layout"]
+        edge, = report["departures"]
+        seen.add((cause,edge["side"]))
+        require(edge["previous_owner"]==(1 if edge["side"]=="left" else 2) and
+                edge["release_signal"]==(cause!="unexpected_release") and
+                edge["reason"]==(None if cause=="open" else cause) and
+                (edge["outcome"]=="release")==bool(report["placed"])==(cause=="open"),
+                "departure report lost cause or owner")
+        i = next(i for i,r in enumerate(rows) if r["event"] in ("release","lost","slip"))
+        cases = [(0,"departure_v",2),(0,"departure_v",None),(i,"physical_drop","Reset"),
+                 (i,"valid",not rows[i]["valid"]),(i,"next_owner",True),(i,"next_owner",3),
+                 (i,"reason","open"),(i,"event","slip" if cause=="open" else "release")]
+        cases += [(i,k,None) for k in ("source_fresh","bound_after","step_gap","prior_invalid","release_signal","physical_drop")]
+        if cause=="open":
+            cases += [(i,"release_signal",False),(i,"bound_after",True),(i,"source_fresh",False),
+                      (i,"prior_invalid",True),(i,"physical_drop","Slip")]
+        try:
+            for index,key,value in cases:
+                bad = [r.copy() for r in rows]
+                if value is None:
+                    del bad[index][key]
+                else:
+                    bad[index][key] = value
+                path.write_text("\n".join(map(json.dumps,bad)))
+                try:
+                    audit(path.parent)
+                except ValueError:
+                    rejected += 1
+                else:
+                    raise AssertionError(f"accepted {cause} mutation {key}={value}")
+            for key in ("source_fresh","bound_after","step_gap","prior_invalid","release_signal","physical_drop","next_owner"):
+                del rows[i][key]
+            del rows[0]["departure_v"]
+            path.write_text("\n".join(map(json.dumps,rows)))
+            old = audit(path.parent)
+            require(old["departures"] is None and old["placed"]==report["placed"], "legacy input invented")
+        finally:
+            path.write_text(original)
+    require(len(seen)==16 and rejected==234, "incomplete hand departure checks")
+    print(f"PASS {len(seen)} hand departures, {rejected} contradictions rejected")
+
+
 def check_handoffs(root):
     """Use the C# emitter, including its same-step release/grab order."""
     outcomes = set()
@@ -959,6 +1008,7 @@ def main():
         check_buffers(Path(temp))
         check_dense(Path(temp)/"dense")
         check_rejection_window(Path(temp)/"refusals")
+        check_departures(Path(temp)/"departures")
         check_jaw_loss(Path(temp)/"jaw")
         check_plates(Path(temp)/"plates")
         check_tool_reset(Path(temp)/"plates")

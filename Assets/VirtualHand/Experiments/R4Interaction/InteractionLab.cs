@@ -5,6 +5,7 @@ using System.Linq;
 using UnityEngine;
 using Neuralife.VirtualHand;
 using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Interaction.Grasp.Physics;
 using Neuralife.VirtualHand.Experiments.PhysicalGrasp;
 
 namespace Neuralife.R4Interaction
@@ -36,6 +37,7 @@ namespace Neuralife.R4Interaction
         int layout, seed=17, hand=1, focus, step, errors, extra, switches;
         int clamped, toolId, toolSide;
         double lastObservation;
+        ulong lastRecord;
         float trialDelta;
         public bool SelectLayout(int index,int randomSeed)
         {
@@ -97,6 +99,7 @@ namespace Neuralife.R4Interaction
                     throw new InvalidOperationException("桌面授权失败");
                 foreach(var p in props) host.SetGripHint(p.Spec.Id,p.Spec.Hint);
                 host.contactDriver.ManualCandidateSelector=Choose;
+                lastRecord=LatestRecord();
                 string initial=layouts[layout]+" "+string.Join("|",props.Select(p=>
                     FormattableString.Invariant($"{p.Spec.Id},{p.Spec.Shape},{p.Spec.X:F4},{p.Spec.Z:F4}")));
                 trialDelta=Time.fixedDeltaTime;
@@ -146,6 +149,30 @@ namespace Neuralife.R4Interaction
         bool FreshHand(DeskProp prop,int side) => freshStep[side-1]==step &&
             prop.TryPatch(side-1,step,out var sample) && sample.ValidSkinClearance;
 
+        ulong LatestRecord()
+        {
+            var records=host.executor.Records;
+            return records.Count==0?0:records[records.Count-1].record_sequence;
+        }
+
+        // The executor's list is bounded. Use its monotonic sequence, not a list
+        // index. Read only new records for the previous physical owner.
+        HandDrop ReadDrop(int id,int prior)
+        {
+            if(prior!=1 && prior!=2) return HandDrop.None;
+            var records=host.executor.Records;
+            string actor=prior==1?nameof(FingerContactHand.Left):nameof(FingerContactHand.Right);
+            for(int i=records.Count-1;i>=0;i--)
+            {
+                var record=records[i];
+                if(record.record_sequence<=lastRecord) break;
+                if(record.object_id!=id || record.event_type!="physical_drop" || record.hand!=actor) continue;
+                if(record.terminal==nameof(PhysicalGraspTerminal.SlipDropped)) return HandDrop.Slip;
+                if(record.terminal==nameof(PhysicalGraspTerminal.InvalidPhysicsDropped)) return HandDrop.InvalidPhysics;
+            }
+            return HandDrop.None;
+        }
+
         void Observe(PhysicalGraspLabDriver lab)
         {
             if(!root || trace==null) return;
@@ -184,6 +211,7 @@ namespace Neuralife.R4Interaction
             }
             for(int h=0;h<2;h++)
                 if(input.ShouldWithdraw(h+1,freshStep[h]==step)) Withdraw(h);
+            lastRecord=LatestRecord();
             ReadFeedback();
         }
 
@@ -239,8 +267,7 @@ namespace Neuralife.R4Interaction
                 Touch=touch,Moving=!still,Raised=elevated,Transported=moved,Inside=inside,
                 Still=still,Supported=p.Supported(bottom,baseY),
                 SettlementBlocked=toolId!=0 && !p.Route.CanSettle,
-                IntendedRelease=released,Depth=depth};
-            if(!observation.Fresh && prior!=0) observation.Bound=false;
+                IntendedRelease=released,PhysicalDrop=prior!=owner?ReadDrop(id,prior):HandDrop.None,Depth=depth};
             transitions.Clear();
             p.State.Step(observation,p.Spec.SettleSteps,collectTransition);
             if(p.State.UnownedLift)
@@ -261,7 +288,9 @@ namespace Neuralife.R4Interaction
                 if(kind=="lift" && owner>0 && owner<3 && requested[owner-1]!=id) extra++;
                 trace.ObjectEvent(step,kind,p.State,side,id,toolId,errors,extra,switches,prior==3?p.Route:null,
                     kind=="grab" && owner>=1 && owner<=2?requested[owner-1]:(int?)null);
-                status=$"{p.Spec.Name} #{id}  ·  {Describe(kind)}";
+                string message=kind=="release" && owner!=0?"handoff":
+                    kind=="lost" || kind=="slip"?prior==3?clamp.Reason:p.State.LossReason:kind;
+                status=$"{p.Spec.Name} #{id}  ·  {Describe(message)}";
             }
         }
 

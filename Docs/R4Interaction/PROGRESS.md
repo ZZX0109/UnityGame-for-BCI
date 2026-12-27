@@ -281,3 +281,8 @@ python Tools/R4Interaction/check.py 退出 0，12209 条断言通过。4 个夹�
 
 旧代码的首个失败为 stale auto-grab: owned after 0。T 将左右单侧接触和原约束目标一并对照徒手绑定，避免只查左夹头。发生占用、已开始三步确认后中断或换物即撤销旧输入，重新按下后重新累计。无占用且尚未形成有效夹对时允许正常接近。O 继续使用宿主实际绑定，已有夹持期间手部不累计，H 沿用原观察器。
 python Tools/R4Interaction/check.py 退出 0，14777 条独立断言通过，含 80 组中断后重新越沿放稳、16 组接近对照和 8 组同物争抢。临时兼容编译 0 错误。增加 4 个 EditMode 源码用例，未执行 Unity，真机用户暂缓。恢复执行 check.py，下一步核查徒手释放、约束失效和夹具脱落事件报告。
+
+## 2026-12-27 11:04:32 · separate voluntary releases, handoffs and physical drops in scoring and reports · 检查点 153f8d3
+
+O 复现 unverified_binding misclassified: release。松手与无可核实持有者的残余绑定同时出现时归为 lost。按执行器新增记录的物体、原手侧和序号读取 physical_drop，滑移超限和无效物理各有原因。不会将一般手动张开产生的接触取消等同物理故障。桌面状态及 departure_v=1 报告区分主动释放、交接、滑脱和失效。T/H 原测试回归。
+python Tools/R4Interaction/check.py 退出 0，14841 条独立断言，16 份左右手记录、234 个新矛盾变体及历史协议回退通过。临时兼容编译 0 错误。扩展两侧杯子 PlayMode 源码核对实际释放证据，Unity 未执行，宿主回调时序仍待无设备仿真验证。真机用户暂缓。恢复执行 check.py，下一步检验松夹与断约束同时出现的报告。

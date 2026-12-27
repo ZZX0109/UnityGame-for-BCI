@@ -406,6 +406,13 @@ class ObjectAudit:
         self.handoffs = 0
         self.expected = None
         self.acquisitions = []
+        self.drivers = {}
+        self.following = None
+        self.departures = None
+        if "departure_v" in start:
+            require(type(start["departure_v"]) is int and start["departure_v"]==1 and
+                    "archive_v" in start and self.strict, "departure metadata")
+            self.departures = []
         self.totals = dict(wrong=None, extra=None, switches=None)
         self.summaries = {}
         self.depths = {}
@@ -514,8 +521,51 @@ class ObjectAudit:
             self.summaries[obj] = dict(object_id=obj, placed=row.get("placed"), drops=row.get("drops"),
                     peak_m=peak, penetration_steps=steps if peak is not None else None)
 
+    def check_departure(self, row):
+        obj, event, tick = row["object_id"], row["event"], row["step"]
+        flags = ("release_signal","bound_after","source_fresh","prior_invalid","step_gap")
+        if self.following:
+            require(event=="grab" and (tick,obj,row.get("owner"))==self.following,
+                    "missing same-step acquisition after departure")
+            self.following = None
+        if self.departures is None or not obj or event not in ("release","slip","lost"):
+            require(not any(k in row for k in flags+("next_owner","physical_drop")), "unexpected departure fields")
+            return
+        previous = self.drivers.pop(obj,None)
+        require(previous is not None and all(type(row.get(k)) is bool for k in flags), "missing departure evidence")
+        signal, bound, fresh, prior, gap = (row[k] for k in flags)
+        following, fault = row.get("next_owner"), row.get("physical_drop")
+        require(type(following) is int and 0<=following<=3 and following!=previous and
+                (not following or bound and fresh) and (not gap or prior), "invalid ownership after departure")
+        require("physical_drop" in row and fault in (None,"Slip","InvalidPhysics") and
+                (previous!=3 or fault is None), "invalid executor drop")
+        handoff = previous!=3 and following in (1,2) and not prior and fault is None
+        if gap:
+            reason = "sample_gap"
+        elif prior:
+            reason = "prior_contact_invalid"
+        elif not fresh:
+            reason = "tracking"
+        elif fault:
+            reason = "physical_slip" if fault=="Slip" else "invalid_physics"
+        elif bound and not following:
+            reason = "unverified_binding"
+        elif not handoff and (not signal or following):
+            reason = "unexpected_release"
+        else:
+            reason = None
+        expected = "release" if reason is None else "slip" if reason in ("physical_slip","unexpected_release") else "lost"
+        require(event==expected and row.get("reason")==reason and row["valid"]==(event!="lost")
+                and row.get("handoff_to")== (following if handoff else 0), "contradictory departure")
+        if following:
+            self.following = tick,obj,following
+        self.departures.append(dict(step=tick, object_id=obj, side=row["side"], previous_owner=previous,
+                next_owner=following, outcome="handoff" if handoff else event, reason=reason,
+                release_signal=signal, physical_drop=fault, bound_after=bound))
+
     def observe(self, row, tools):
         obj, event, side = row["object_id"], row["event"], row["side"]
+        self.check_departure(row)
         self.check_selection(row)
         self.metrics(row)
         self.check_rest(row)
@@ -553,6 +603,8 @@ class ObjectAudit:
                 self.acquisitions[-1].update(reference_id=ref or None,
                                              reference_match=ref==obj if ref else None)
             self.grabbed[obj] = person
+            if self.departures is not None:
+                self.drivers[obj] = row["owner"]
             self.released.pop(obj,None)
             self.lifted.discard(obj)
         elif event == "placed":
@@ -857,7 +909,7 @@ def audit_streams(main, feedback, *, rejection_limit=None):
         plate.finish()
     if jaws:
         jaws.finish()
-    require(objects.expected is None, "incomplete exchange")
+    require(objects.expected is None and objects.following is None, "incomplete exchange")
     hints.finish_step()
     require(start["condition"] != "Off" or not archive.feedback_count, "silent mode generated feedback")
     status, stop_reason = archive.finish(objects, tools)
@@ -865,7 +917,7 @@ def audit_streams(main, feedback, *, rejection_limit=None):
         require(hints.stop is not None, "missing feedback stop")
     result = dict(status=status, stop_reason=stop_reason, last_step=last_step,
                 trial_id=start["trial_id"], build=start.get("build"), source=start["source"],
-                acquisitions=objects.acquisitions, last_totals=objects.totals,
+                acquisitions=objects.acquisitions, departures=objects.departures, last_totals=objects.totals,
                 object_summaries=list(objects.summaries.values()) if objects.summaries else None,
                 condition=start["condition"], layout=start["layout"], seed=start["seed"], clock=start["clock"],
                 feedback_stop=hints.stop, cue_decisions=dict(hints.outputs) if hints.strict else None,

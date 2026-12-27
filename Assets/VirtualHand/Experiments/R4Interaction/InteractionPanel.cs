@@ -11,7 +11,10 @@ namespace Neuralife.R4Interaction
         static string Describe(string code) => code switch
         {
             "grab"=>"已握住", "touch"=>"触碰", "push"=>"推动", "lift"=>"已抬升",
-            "release"=>"已释放", "placed"=>"已放稳", "lost"=>"失去追踪", "slip"=>"滑脱",
+            "release"=>"主动释放", "placed"=>"已放稳", "lost"=>"失去持有", "slip"=>"滑脱",
+            "handoff"=>"已交接", "physical_slip"=>"滑移超限脱落", "invalid_physics"=>"物理约束失效",
+            "unverified_binding"=>"持有失效，仍有绑定", "unexpected_release"=>"意外脱落",
+            "prior_contact_invalid"=>"原持有手接触失效", "sample_gap"=>"采样中断",
             "tracking"=>"追踪中断", "stale_step"=>"采样过期", "dwell"=>"确认接触中",
             "no_support"=>"等待对向支撑", "supported"=>"支撑有效", "lost_support"=>"支撑丢失",
             "invalid_candidate"=>"候选编号或手指数据无效", "duplicate_candidate"=>"同一步重复上报物体",

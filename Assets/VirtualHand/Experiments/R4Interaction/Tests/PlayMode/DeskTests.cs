@@ -260,6 +260,8 @@ namespace Neuralife.R4Interaction.Tests
             public FrameRow[] last_frame;
             public string @event;
             public int settle_v, object_id, step, release_step, stable_from_step, stable_steps;
+            public int departure_v, next_owner, drops;
+            public bool release_signal, bound_after, source_fresh, prior_invalid, step_gap;
             public bool placement_current;
         }
 
@@ -308,6 +310,13 @@ namespace Neuralife.R4Interaction.Tests
             var file=System.IO.Path.Combine(Application.persistentDataPath,"NL-OTH",trial,"events.jsonl");
             var rows=System.IO.File.ReadAllLines(file).Select(JsonUtility.FromJson<PlacingRow>).ToArray();
             Assert.AreEqual(1,rows[0].settle_v);
+            Assert.AreEqual(1,rows[0].departure_v);
+            var release=rows.Single(r=>r.@event=="release" && r.object_id==id);
+            Assert.AreEqual(released,release.step);
+            Assert.True(release.release_signal && release.source_fresh);
+            Assert.False(release.bound_after || release.prior_invalid || release.step_gap);
+            Assert.Zero(release.next_owner);
+            Assert.Zero(release.drops);
             var placed=rows.Single(r=>r.@event=="placed");
             Assert.AreEqual(id,placed.object_id);
             Assert.AreEqual(20,placed.stable_steps);

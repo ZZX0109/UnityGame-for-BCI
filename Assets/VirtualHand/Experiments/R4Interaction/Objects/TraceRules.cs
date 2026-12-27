@@ -113,7 +113,7 @@ namespace Neuralife.R4Interaction
             Event(0,"O","reset",0,0,0,true,Fields("build",build,"seed",seed,"layout",layout,
                 "condition",condition,"fixed_dt_s",dt,"input","simulated","reason","start","ownership_v",1,"feedback_v",1)+
                 (plate?Fields("jaw_v",1,"jaw_tool",jawTool,"plate_v",1,"jaw_contact_v",1):"")+
-                (managed?Fields("archive_v",1,"object_count",objectCount):"")+
+                (managed?Fields("archive_v",1,"object_count",objectCount,"departure_v",1):"")+
                 (recordRest?RestRules(items):"")+(observed!=null?Fields("frame_v",1):"")+
                 (recordFeedbackStop?Fields("feedback_stop_v",1):""));
         }
@@ -221,6 +221,10 @@ namespace Neuralife.R4Interaction
                 "extra",extra,"switches",switches,"drops",state.Drops,"transported",state.Carried);
             if(kind=="grab" && reference.HasValue) detail+=Fields("reference_id",reference);
             if(kind=="lost" || kind=="slip") detail+=Fields("reason",state.LossReason);
+            if(managed && leaving && state.Departure is Observation d)
+                detail+=Fields("release_signal",d.IntendedRelease,"bound_after",d.Bound,
+                    "source_fresh",d.Fresh,"prior_invalid",d.PriorLost,"step_gap",state.DepartureGap,
+                    "next_owner",state.Owner,"physical_drop",d.PhysicalDrop==HandDrop.None?null:d.PhysicalDrop.ToString());
             if(plate && kind=="release" && route!=null)
                 detail+=Fields("outside_step",route.CanSettle?route.OutsideStep:null,
                     "inside_step",route.CanSettle?route.InsideStep:null);
