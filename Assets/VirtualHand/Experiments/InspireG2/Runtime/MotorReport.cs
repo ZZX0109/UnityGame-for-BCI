@@ -75,6 +75,7 @@ namespace Neuralife.G2
         readonly Queue<(int ms,string cmd)> cues = new Queue<(int,string)>();
         readonly LaneTracker[] trackers = {new LaneTracker(), new LaneTracker(), new LaneTracker()};
         string target, previous;
+        int? completedAt;
         public MotorReport(MotorSession m)
         {
             Summary.session=m.Id; Summary.origin=m.Gate.Origin; Summary.task=m.Task.ToString();
@@ -102,6 +103,7 @@ namespace Neuralife.G2
         {
             double baseline, prior;
             int? onset;
+            bool priorGrip, inheritedGrip;
             bool closing, responded, complete, awaitingGrip, attempt, releasing, held, invalid, wasDropped, released;
 
             public void Add(int i, MotorSummary s, MotorTick row, MotorLane lane, bool edge, bool wrap)
@@ -121,6 +123,10 @@ namespace Neuralife.G2
                     awaitingGrip=close;
                     if (close)
                     {
+                        // Reversing an opening or a rejection can leave the old
+                        // support intact. Require observed separation before
+                        // that lane can certify a new grip.
+                        inheritedGrip=priorGrip;
                         attempt=false;
                         releasing=held=invalid=released=false;
                     }
@@ -138,6 +144,11 @@ namespace Neuralife.G2
                     if (attempt || awaitingGrip) invalid=true;
                     if (lane==null) return;
                 }
+                if (lane.grip.HasValue)
+                {
+                    priorGrip=lane.grip.Value;
+                    if (!priorGrip) inheritedGrip=false;
+                }
                 // These are one-shot outputs even if the caller reuses its lane buffer.
                 lane.responseMs=lane.completeMs=null;
                 if (onset.HasValue && row.command!="STOP")
@@ -148,7 +159,8 @@ namespace Neuralife.G2
                         lane.responseMs=row.ms-onset;
                         responded=true;
                     }
-                    bool done=closing ? (lane.grip ?? (!wrap && lane.closure>=.9)) : lane.closure<=.1;
+                    bool done=closing ? !inheritedGrip && (lane.grip ?? (!wrap && lane.closure>=.9))
+                                      : lane.closure<=.1;
                     if (!complete && done && responded)
                     {
                         lane.completeMs=row.ms-onset;
@@ -169,9 +181,9 @@ namespace Neuralife.G2
                     s.peakPenetrationMm[i]=Math.Max(s.peakPenetrationMm[i]??0,lane.penetrationMm.Value);
                 if (!attempt) return;
                 invalid |= wasDropped || lane.geometry!=true;
-                held |= lane.grip==true && !releasing;
-                released |= releasing && lane.released==true;
-                if (released && lane.closure<=.1)
+                held |= lane.grip==true && !inheritedGrip && !releasing;
+                if (releasing && !lane.grip.Value && lane.released==true) released=true;
+                if (released && !lane.grip.Value && lane.closure<=.1)
                 {
                     if (held && !invalid) s.successes[i]++;
                     attempt=false;
@@ -215,6 +227,7 @@ namespace Neuralife.G2
             row.deviation=null;
             if (stopped)
             {
+                if (m.ReachedInputStop) completedAt=m.LastStepMs;
                 row.lanes=null;
                 row.wristRequestMm=null;
             }
@@ -254,7 +267,8 @@ namespace Neuralife.G2
             b.pairedSession=null;
             b.pairedGraspRate=null;
             b.pairedDrops=null;
-            if (a==null || b.task!="Assistance" || a.task!=b.task || a.assisted==b.assisted ||
+            if (a==null || completedAt!=ElapsedMs || prior.completedAt!=prior.ElapsedMs ||
+                b.task!="Assistance" || a.task!=b.task || a.assisted==b.assisted ||
                 b.origin=="live" || a.origin!=b.origin || a.historyRun!=b.historyRun ||
                 a.model!=b.model || a.hz!=b.hz || a.channels!=b.channels || a.unit!=b.unit ||
                 a.termination!=b.termination || !(b.termination is "stop" or "file_stop" or "end") ||

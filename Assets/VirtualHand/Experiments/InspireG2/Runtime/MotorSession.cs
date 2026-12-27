@@ -31,6 +31,12 @@ namespace Neuralife.G2
         // Last retains source evidence after STOP. Only the active estimate
         // can supply a displayed prediction or a score in a report.
         public MotorPacket ActiveEstimate => Gate.Stopped ? null : Gate.Last;
+        // A local stop reason is not proof that the source reached its STOP.
+        // The SDK consumes the final marker itself, without sending it to Gate.
+        internal bool ReachedInputStop => !Live && Gate.Stopped && LastStepMs==(Duration+24)/25*25 &&
+            (history!=null ? history.Termination=="file_stop" && history.SampleMs==Duration :
+             rows!=null ? ReferenceEquals(Gate.Last,rows[rows.Count-1]) :
+             Gate.Last?.command=="STOP" && Gate.Last.tMs==Duration);
         public int LastStepMs { get; private set; }
         public int? RejectedStepMs { get; private set; }
         public int AppliedMs { get; private set; }

@@ -606,6 +606,90 @@ class LogicTests
         Check(gaps==0,"identically incomplete replays cannot form an assistance pair");
     }
 
+    static void RecloseAndStop(string root)
+    {
+        // Synthetic protocol input. Each lane independently supplies a retained
+        // grip, a partial opening, or a complete opening before the next CLOSE.
+        MotorReport Run(bool assisted,string interrupt,int again,int end,string stop=null,int at=0)
+        {
+            string path=root+".reclose";
+            int open=again+300;
+            var packets=new System.Collections.Generic.List<MotorPacket>();
+            for(int t=0;t<=open+100;t+=100)
+            {
+                string cmd=t==0?"REST":t==100 || t==again?"CLOSE":t>=open?"OPEN":
+                           t>=300 && t<again?interrupt:"HOLD";
+                var p=P(packets.Count,cmd);
+                p.decision=cmd!="HOLD" && (t==0 || cmd!=packets.Last().command);
+                if(cmd=="REJECT") p.reason="low_score";
+                packets.Add(p);
+            }
+            var terminal=P(packets.Count,"STOP");
+            terminal.tMs=end; terminal.decision=false; terminal.reason="end";
+            packets.Add(terminal);
+            File.WriteAllLines(path,packets.Select(p=>Neuralife.Sdk.Wire.Encode(p)));
+            using var m=new MotorSession(MotorTask.Assistance,assisted,"external",path);
+            var log=new MotorReport(m);
+            for(int t=0;t<=end+25;t+=25)
+            {
+                if(stop!=null && t==at && at>open+100) m.Gate.Stop(stop);
+                m.Step(t);
+                var lanes=Enumerable.Range(0,3).Select(i=>{
+                    bool old=i==0 && t<open+50;
+                    bool held=t>=175 && (t<350 || old || t>=again+75 && t<open+50);
+                    double closure=t<125 || t>=open+75 ? 0 : t>=325 && t<again+25 ?
+                        (i==2 && t>=375?0:.6) : 1;
+                    return new MotorLane{closure=closure,grip=held,geometry=true,dropped=false,
+                        released=i!=0 && t==350 || t==open+50};
+                }).ToArray();
+                log.Add(m,new MotorTick{ms=t,lanes=lanes});
+                if(stop!=null && t==at && at<=open+100)
+                {
+                    m.Gate.Stop(stop);
+                    log.Add(m,new MotorTick{ms=t});
+                }
+                if(m.Gate.Stopped) break;
+            }
+            return log;
+        }
+        int cases=0, reused=0, wrong=0, timed=0, paired=0, truncated=0;
+        foreach(string cmd in new[]{"OPEN","REST","REJECT"})
+        foreach(int again in new[]{400,500})
+        foreach(int offset in new[]{1,24,25,26})
+        {
+            int end=again+400+offset;
+            var off=Run(false,cmd,again,end);
+            var on=Run(true,cmd,again,end);
+            foreach(var log in new[]{off,on})
+            {
+                cases++;
+                var s=log.Summary;
+                if(s.successes[0]!=0) reused++;
+                if(!s.attempts.SequenceEqual(new[]{2,2,2}) || s.successes[1]!=1 ||
+                   s.successes[2]!=(cmd=="REJECT"?1:2) || s.rejects!=(cmd=="REJECT"?1:0)) wrong++;
+                var second=log.Ticks.Where(t=>t.ms>=again && t.ms<again+300).ToArray();
+                if(second.Any(t=>t.lanes[0].completeMs.HasValue) ||
+                   second.Any(t=>t.lanes.Skip(1).Any(l=>l.completeMs!=(t.ms==again+75?75:(int?)null)))) timed++;
+            }
+            if(!on.PairWith(off) || on.ElapsedMs!=(end+24)/25*25) paired++;
+        }
+        // A local cancellation cannot certify file completion even if its
+        // reason and clock on both sides happen to match a normal STOP.
+        foreach(string reason in new[]{"manual_stop","manual_takeover","stop","file_stop","end"})
+        foreach(int at in new[]{325,400,800,825})
+        {
+            var on=Run(true,"REJECT",400,825,reason,at);
+            var off=Run(false,"REJECT",400,825,reason,at);
+            if(on.PairWith(off) || on.Summary.pairedSession!=null) truncated++;
+            if(on.Ticks.Count(t=>t.command=="STOP")!=1 || on.ElapsedMs!=at ||
+               on.Ticks.Last().lanes!=null) throw new Exception("invalid terminal fixture");
+        }
+        Console.WriteLine($"reclose {cases} retained={reused} timing={timed} recovery={wrong} pairs={paired} localStops={truncated}");
+        Check(reused==0 && timed==0,"a continuously held object cannot certify another grasp");
+        Check(wrong==0,"fresh regrip after partial opening, rest and rejection");
+        Check(paired==0 && truncated==0,"only source-complete trials pair at the terminal clock boundary");
+    }
+
     static void ReportWrites(string file)
     {
         int cases=0, counts=0, frames=0, events=0, terminal=0, samples=0, files=0;
@@ -1033,6 +1117,7 @@ class LogicTests
         IdleWatchdog();
         ReplayIsolation(args[0]);
         GraspRounds(args[0]);
+        RecloseAndStop(args[0]);
         ReportWrites(args[0]);
         RepeatedPresetSteps();
         var takeover = new MotorGate("new","external");
