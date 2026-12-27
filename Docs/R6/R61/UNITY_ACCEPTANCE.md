@@ -79,3 +79,11 @@ if ($LASTEXITCODE -ne 0 -or !(Test-Path $env:NEURALIFE_R61_EXE)) { throw "Build 
 ### C14 双层翻页
 
 在 C 选择 Page，勾 Two sheets / scripted 106010。青色为上页，金色为下页，来自同一组几何、间距和材料。勾选 One outward retry per tip 应在第 85 个 60 Hz 步后暂停，导出 solver 应为 PagePair，upperCaught=2、lowerCaught=0、extraProbes=2、pagePins=0、pagePassed=true。关掉该选项重跑应抓到下页，doubleTurn=true、pagePassed=false。开启重试后分别在开始、翻动中途、结束前停止。停止应解除挂点，继续按 Step 不能增加 pageSteps，Reset 应新建会话。核对 PlayMode 的 TwoSheetsStopAndRetry。这里重播预设的两张 4×4 网格，固定 2 子步，非手指追踪。关掉双层选项保留单页手动入口。
+
+## B 六自由度模拟工具
+
+切换 Lab → B Tools → Key 或 Driver，勾选 6 DOF / 50 Hz。先运行 EditMode 的 PilotNeedsContactAndHasBoundedRecovery 和 PlayMode 的 SimulatedToolHonoursClockAndGripLoss。按以下步骤将导出 JSON 留在本机。
+
+1. 起始 18 mm，Bounded，Profile 和 Contact 打开。选 Grip 和 Advance。暂停后 Step 每两个 10 ms 时钟推进一次。左右手各复测一轮，预期纠偏两次，钥匙完整插入、旋转、回正并拔出，螺丝刀螺距累计至少 2 mm。Export 中检查 solver=ToolPilot、pilotPassed、pilotReason、pilotSteps、pilotRetries、depthMm、turnDegrees、feedMm、correctionMm 和 correctionDeg。设置变化新开会话，先导出再切换。
+2. 同样初态改 Axial only 或 Hint，偏心过大时最多三次重试后锁止，不能偷偷纠偏。Hint 金色线表示建议方向。拖动偏移滑条后需重新握持。失去 Profile 或 Contact 不得穿过联锁。反转、阻滞与中途失接触另存记录。Reverse 不是撤销。
+3. 推进时取消 Grip、停止或切后台。恢复后操作不得再前进，重置才能重开。再进入原 Door、Drawer、Shears 和 Unlock 检查旧模式未被替换。控制器输入为脚本轴向指令，未接入光学手和受力手指。

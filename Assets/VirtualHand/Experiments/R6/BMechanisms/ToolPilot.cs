@@ -18,6 +18,7 @@ namespace Neuralife.R6
         public readonly DPoint Origin=new DPoint(.12,.61,.36);
         public DPoint Tip=>Center+Z*grip;
         public DPoint Axis=>normal;
+        public DPoint Up=>up;
         public DPoint WorldHint=>World(Hint);
         public string Stage{get;private set;}="approach";
         public string Reason{get;private set;}="";

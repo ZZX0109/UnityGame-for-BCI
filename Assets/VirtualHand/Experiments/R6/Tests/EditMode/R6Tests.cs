@@ -4,6 +4,17 @@ namespace Neuralife.R6.Tests
 {
     public class R6Tests
     {
+        [TestCase(false,-1)]
+        [TestCase(true,1)]
+        public void PilotNeedsContactAndHasBoundedRecovery(bool driver,int sign)
+        {
+            var servo=new ToolPilot(driver,ToolPilot.Aid.Bounded,sign,1,.018,.07,-26,2,3,.0002);
+            for(int i=0;i<180;i++)servo.Step(contact:false);
+            Assert.IsFalse(servo.Passed);Assert.AreEqual(3,servo.Retries);
+            Assert.AreEqual("retry_limit",servo.Reason);
+            Assert.Zero(servo.Gauge.Feed);Assert.Zero(servo.Move.Length);
+            Assert.LessOrEqual(servo.Cost,.02400001);
+        }
         [Test] public void ApertureRequiresACutAndContinuousSupport()
         {
             var c=new ButtonCloth();

@@ -75,6 +75,10 @@ namespace Neuralife.R6
         {
             public string session,source,stage,solver,contactPhase,contactReason,sequenceReason;
             public bool shaftPassed,buttonPassed,foldPassed,tactileEnabled;
+            public string pilotPolicy,pilotTool,pilotReason;
+            public bool pilotPassed,mirror,reverse,drag,profile,contact;
+            public int pilotSteps,pilotRetries;
+            public double initialOffsetMm,feedMm,turnDegrees,correctionMm,correctionDeg,intrusionMm;
             public int stableRelease;
             public bool pagePassed,doubleTurn,pageRetry;
             public int pageSteps,upperCaught,lowerCaught,pagePins,extraProbes;
@@ -112,6 +116,20 @@ namespace Neuralife.R6
                 wristMm=reach?.ErrorMm??0,axisMm=reach?.AxisMm??0,peakNm=reach?.Peak??0,aidMs=reach?.ActiveMs??0,
                 source=Page==0&&local?"local replay":Page==3&&chain>0?(source==1?"optical grip / scripted pads":"desktop grip / scripted pads"):
                     leaves!=null?"scripted pages 106010":fold!=null?"scripted fold":source==1?"optical 26":"desktop"};
+            if(pilot!=null){
+                var g=pilot.Gauge;
+                record.source="desktop / simulated tip servo";record.solver="ToolPilot";
+                record.stage=pilot.Stage;record.socket=g.Sensor;record.pilotPassed=pilot.Passed;
+                record.pilotPolicy=pilot.Policy.ToString();record.pilotTool=pilot.Driver?"driver":"key";
+                record.pilotReason=pilot.Reason;record.pilotSteps=pilot.Steps;record.pilotRetries=pilot.Retries;
+                record.initialOffsetMm=startMm;record.mirror=mirror;record.reverse=reverse;record.drag=drag;
+                record.contact=contact;record.profile=correctProfile;record.held=grip&&!Stopped;
+                record.correctionMm=1000*pilot.Cost;record.correctionDeg=pilot.Angular;
+                record.feedMm=g.Feed*1000;record.turnDegrees=g.Angle;record.rollDeg=pilot.Roll;
+                record.intrusionMm=g.Intrusion*1000;record.tipOffsetMm=g.Radial*1000;
+                record.tiltDegrees=g.Tilt;record.depthMm=g.Depth*1000;
+                record.shaftPassed=!pilot.Driver&&pilot.Passed;
+            }
             try{
                 saved="R61-"+Session+"-"+tick+".json";
                 System.IO.File.WriteAllText(System.IO.Path.Combine(Application.persistentDataPath,saved),JsonUtility.ToJson(record,true));
@@ -232,6 +250,10 @@ namespace Neuralife.R6
         public void ResetLab(int page)
         {
             Page=Mathf.Clamp(page,0,5);
+            pilot?.Stop();
+            pilot=Page==1&&link==0&&usePilot&&(tool==2||tool==3)?
+                new ToolPilot(tool==3,(ToolPilot.Aid)pilotMode,mirror?-1:1,1,startMm*.001,.07,-26,2,3,.0002):null;
+            if(pilot!=null){correctProfile=true;drag=reverse=false;}
             fixture=new Fixture((Fixture.Tool)tool,.018);signal=new EmgWindow();door=new Hinge();foam=new Compression();
             cloth=softTask==0?null:new Sheet((Sheet.Kind)(softTask-1));
             if(cloth!=null)cloth.Substeps=2<<quality;
@@ -252,7 +274,7 @@ namespace Neuralife.R6
         public void Halt()
         {
             clock.Stop();live?.Stop();replay?.Dispose();replay=null;Stopped=true;move=turn=grip=false;
-            leaves?.Stop();
+            pilot?.Stop();leaves?.Stop();
             coupled?.Stop();spatial?.Stop();sequence?.Stop("cancel");fixture?.Stop();pair?.Stop();cloth?.Stop();fold?.Stop();apertureCloth?.Stop();signal?.Stop();door?.Move(false,false,false,0,0);foam?.Step(0,0,false);
             exo?.Step(0,0,mode,false);roll?.Step(0,0,false,.01f);
         }
@@ -283,6 +305,15 @@ namespace Neuralife.R6
                     }
                     break;
                 case 1:
+                    if(pilot!=null){
+                        if(pilot.End){pause=true;break;}
+                        if(pilot.Steps>0&&!grip){sourceError="grip lost";pilot.Stop("grip");Halt();return;}
+                        if(move&&grip&&(tick&1)==1){
+                            pilot.Step(true,correctProfile,contact,reverse,drag);
+                            if(pilot.End)pause=true;
+                        }
+                        break;
+                    }
                     if(tool!=0)fixture.Step(contact,grip,move,turn,center,correctProfile,thumb);
                     else door.Move(true,contact,grip,turn ? .8f : 0,move ? .003f : 0);
                     if(apertureCloth!=null){
@@ -429,8 +460,61 @@ namespace Neuralife.R6
         Fixture fixture;
         int tool, quality;
         bool center,correctProfile=true;
+        ToolPilot pilot;
+        bool usePilot,mirror,reverse,drag;
+        int pilotMode=2,startMm=18;
+        public int PilotSteps=>pilot?.Steps??0;
+        public bool PilotPassed=>pilot!=null&&pilot.Passed;
+        public void SetToolLab(bool driver,bool mirrored,ToolPilot.Aid policy){
+            usePilot=true;tool=driver?3:2;mirror=mirrored;pilotMode=(int)policy;
+            link=source=chain=0;startMm=18;ResetLab(1);
+        }
+        public void DriveTool(bool enable,bool held){
+            if(pilot==null||Stopped||pilot.End)return;
+            move=enable;grip=held;
+            if(!grip&&pilot.Steps>0){sourceError="grip lost";pilot.Stop("grip");Halt();}
+        }
+        void DrawTool(){
+            var g=pilot.Gauge;
+            var port=new Vector3(.38f,.74f,.13f);
+            var tip=port+8*V3(pilot.Tip-pilot.Origin);
+            var hand=port+8*V3(pilot.Center-pilot.Origin);
+            var socket=Quaternion.LookRotation(V3(pilot.Axis),V3(pilot.Up));
+            float hole=pilot.Driver?.032f:.04f;
+            for(int i=0;i<4;i++){
+                var turn=socket*Quaternion.Euler(0,0,90*i);
+                Box(port+turn*new Vector3(0,hole+.04f,.07f),new Vector3(2*hole+.08f,.08f,.14f),Slate,turn);
+            }
+            Bar(hand,tip,.027f,g.Engaged?Aqua:White);
+            Bar(hand-V3(pilot.X)*.11f,hand+V3(pilot.X)*.11f,.046f,Gold);
+            Box(tip,Vector3.one*.032f,g.Sensor=="blocked"?Gold:Aqua,Quaternion.identity);
+            if(pilot.Hint.Length>1e-7)Bar(tip,tip+8*V3(pilot.WorldHint),.014f,Gold);
+            status=pilot.Stage+" / "+g.Sensor+"  "+g.Angle.ToString("F1")+" deg  "+
+                (pilot.Passed?"PASS":pilot.Reason);
+        }
+        void ToolControls(){
+            int policy=GUILayout.Toolbar(pilotMode,new[]{"Axial only","Hint","Bounded"});
+            bool mirrored=GUILayout.Toggle(mirror,"Left / mirrored");
+            int offset=Mathf.RoundToInt(GUILayout.HorizontalSlider(startMm,-24,24));
+            if(offset!=startMm||mirrored!=mirror||policy!=pilotMode){
+                startMm=offset;mirror=mirrored;pilotMode=policy;ResetLab(Page);
+            }
+            GUILayout.Label("Start "+startMm+" mm  |  depth "+(pilot.Gauge.Depth*1000).ToString("F2")
+                +" mm  |  feed "+(pilot.Gauge.Feed*1000).ToString("F2")+" mm  |  retries "+pilot.Retries);
+            GUILayout.BeginHorizontal();
+            bool held=GUILayout.Toggle(grip,"Grip");
+            bool enable=GUILayout.Toggle(move,"Advance");
+            contact=GUILayout.Toggle(contact,"Contact");
+            correctProfile=GUILayout.Toggle(correctProfile,"Profile");
+            reverse=GUILayout.Toggle(reverse,"Reverse");drag=GUILayout.Toggle(drag,"Drag");
+            GUILayout.EndHorizontal();
+            DriveTool(enable,held);
+            GUILayout.Label("Simulated pivot  |  "+pilot.Steps+" / 180  |  aid "+
+                (pilot.Cost*1000).ToString("F2")+" mm  "+pilot.Angular.ToString("F1")+" deg");
+        }
         void Door()
         {
+            if(pilot!=null){DrawTool();return;}
             if(tool!=0){
                 Vector3 tip=new Vector3((float)fixture.Offset*8,.7f+(float)fixture.Progress, (float)fixture.Depth*8);
                 var r=Quaternion.Euler(0,0,(float)fixture.Angle);
@@ -749,6 +833,10 @@ namespace Neuralife.R6
             {
                 int b=GUILayout.Toolbar(tool,new[]{"Door","Drawer","Key","Driver","Shears"});
                 if(b!=tool){link=0;tool=b;ResetLab(Page);}
+                if(link==0&&(tool==2||tool==3)){
+                    bool axis=GUILayout.Toggle(usePilot,"6 DOF / 50 Hz");
+                    if(axis!=usePilot){usePilot=axis;ResetLab(Page);}
+                }
                 if(link==3){
                     bool deform=GUILayout.Toggle(meshHole,"Deformable annulus / 200 Hz");
                     if(meshHole!=deform){meshHole=deform;ResetLab(Page);}
@@ -758,17 +846,20 @@ namespace Neuralife.R6
                     }
                     GUILayout.Label("Initial offset mm "+(12*input).ToString("F2"));
                 }
-                GUILayout.BeginHorizontal();
-                contact=GUILayout.Toggle(contact,"Contact");
-                grip=GUILayout.Toggle(grip,"Grip");
-                turn=GUILayout.Toggle(turn,"Twist");
-                move=GUILayout.Toggle(move,"Advance");
-                GUILayout.EndHorizontal();
-                GUILayout.BeginHorizontal();
-                center=GUILayout.Toggle(center,"Center");
-                correctProfile=GUILayout.Toggle(correctProfile,"Profile / edge");
-                thumb=GUILayout.Toggle(thumb,"Support");
-                GUILayout.EndHorizontal();
+                if(pilot!=null)ToolControls();
+                else{
+                    GUILayout.BeginHorizontal();
+                    contact=GUILayout.Toggle(contact,"Contact");
+                    grip=GUILayout.Toggle(grip,"Grip");
+                    turn=GUILayout.Toggle(turn,"Twist");
+                    move=GUILayout.Toggle(move,"Advance");
+                    GUILayout.EndHorizontal();
+                    GUILayout.BeginHorizontal();
+                    center=GUILayout.Toggle(center,"Center");
+                    correctProfile=GUILayout.Toggle(correctProfile,"Profile / edge");
+                    thumb=GUILayout.Toggle(thumb,"Support");
+                    GUILayout.EndHorizontal();
+                }
             }
             if(Page==2)
             {
