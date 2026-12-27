@@ -1,12 +1,11 @@
 import argparse
-import json
 from pathlib import Path
 
 from threadpoolctl import threadpool_limits
 
 from .decoder import train_sim, train
 from .protocol import decode, encode, external
-from .sources import recorded, simulation
+from .sources import json_row, recorded, simulation
 
 
 def main():
@@ -26,7 +25,7 @@ def main():
     if args.origin == "recorded" and not args.train:
         parser.error("recorded requires --train")
     if args.origin == "external":
-        rows = external(map(json.loads, args.input.read_text(encoding="utf-8-sig").splitlines()))
+        rows = external(map(json_row, args.input.read_text(encoding="utf-8-sig").splitlines()))
     else:
         blocks = (recorded(args.input, hz=args.hz, origin=args.origin)
                   if args.input else simulation(args.seconds))

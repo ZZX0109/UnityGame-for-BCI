@@ -1,0 +1,108 @@
+"""Offline malformed heartbeats and terminal packets. No device or network."""
+from dataclasses import replace
+import json
+import numpy as np
+import pytest
+
+from .evaluate import decisions, evaluate, read_stream
+from .protocol import decode, external
+from .sources import simulation
+from .decoder import train_sim
+
+
+@pytest.fixture(scope="module")
+def model():
+    return train_sim()
+
+
+@pytest.fixture(scope="module")
+def stream(model):
+    return list(decode(simulation(8),"synthetic",model,session="offline"))
+
+
+@pytest.mark.parametrize("index,change", [
+    (0,dict(prediction="OPEN")), (1,dict(score=0)), (2,dict(reason="low_score")),
+    (10,dict(reason="invented")), (11,dict(score=0.1234567)),
+    (11,dict(score=True)), (11,dict(prediction=None)), (11,dict(reason="warmup")),
+    (-1,dict(quality="lost")), (-1,dict(reason="duration")), (-1,dict(reason="flat_channel")),
+    (-1,dict(reason="invalid_signal",quality="lost")), (-1,dict(score=0.5)),
+    (-1,dict(prediction="REST")), (-1,dict(reason="")), (-1,dict(decision=True)),
+    (-1,dict(tMs=8100)), (-1,dict(c3=[1]))])
+def test_corrupt_raw_heartbeat_or_stop(stream,index,change):
+    rows=list(stream)
+    rows[index]=dict(rows[index],**change)
+    with pytest.raises(ValueError):
+        decisions(rows)
+
+
+def test_loss_keeps_valid_prefix_and_no_terminal_prediction(model):
+    blocks=list(simulation(8))
+    for fault in ("invalid_signal","flat_channel"):
+        damaged=[]
+        for i,b in enumerate(blocks):
+            valid,data=b.valid.copy(),b.data.copy()
+            if i>=25:
+                if fault=="invalid_signal":
+                    valid[2]=False
+                else:
+                    data[:,0]=0
+            damaged.append(replace(b,valid=valid,data=data))
+        packets=list(decode(damaged,"synthetic",model,session="offline"))
+        result=evaluate(packets)
+        assert result["stop"]==fault and result["termination"]["status"]=="signal_loss"
+        assert result["termination"]["time_ms"]==packets[-1]["tMs"]
+        assert result["termination"]["quality"]=="lost"
+        assert result["decision_count"]==sum(p["decision"] for p in packets)
+        assert packets[-1]["score"] is None and packets[-1]["prediction"] is None
+
+
+@pytest.mark.parametrize("field",["seq","session","score","command","quality"])
+def test_ambiguous_json_fields_rejected(tmp_path,stream,field):
+    out=tmp_path/"corrupt.jsonl"
+    row=stream[0]
+    out.write_text('{"'+field+'":null,'+json.dumps(row)[1:]+'\n')
+    with pytest.raises(ValueError,match="duplicate"):
+        read_stream(out)
+
+
+@pytest.mark.parametrize("index,change",[(0,dict(score=.7)),(11,dict(score=.1)),(11,dict(prediction="bad")),
+                                          (11,dict(reason="new")),(-1,dict(score=.7)),(-1,dict(decision=True))])
+def test_external_stale_fields(stream,index,change):
+    rows=[dict(p,origin="external") for p in stream]
+    rows[index].update(change)
+    with pytest.raises(ValueError):
+        list(external(rows))
+
+
+
+def test_stop_and_partial_final_blocks(model):
+    for count in (1,2,24,25,26,49):
+        source=list(simulation(8))[:2]
+        blocks=[replace(b,data=b.data[:count-i*25],valid=b.valid[:count-i*25])
+                for i,b in enumerate(source) if count>i*25]
+        report=evaluate(list(decode(blocks,"synthetic",model)))
+        assert report["termination"]==dict(status="ended",time_ms=101 if count==25 else count*4,quality="ok")
+        assert report["decision_count"]==0 and report["label_coverage"] is None
+
+
+def test_compact_external_heartbeat_and_explicit_loss(stream):
+    rows=[dict(p,origin="external") for p in stream[:12]]
+    beat=rows[-1]
+    repeated=dict(beat,seq=12,tMs=1200)
+    rows[-1]={k:v for k,v in beat.items() if k not in ("prediction","score","reason")}
+    stop=dict(stream[-1],seq=13,tMs=1201,origin="external",quality="lost",reason="disconnected")
+    assert list(external(rows+[repeated,stop]))[-1]==stop
+    for change in (dict(reason=" "),dict(power=[0]),dict(reason=22),dict(quality="unknown")):
+        with pytest.raises(ValueError):
+            list(external(rows+[repeated,dict(stop,**change)]))
+
+
+def test_long_stream_duration_boundary(stream):
+    # Check the contractual upper limit without synthesizing a 10-minute signal.
+    rows=list(stream[:-1])
+    for i in range(len(rows),6000):
+        rows.append(dict(rows[-1],tMs=i*100,seq=i,decision=i%2==0))
+    stop=dict(stream[-1],tMs=600000,seq=6000,reason="duration")
+    assert evaluate(rows+[stop])["termination"]["status"]=="limit"
+    with pytest.raises(ValueError):
+        decisions(rows+[dict(stop,reason="end")])

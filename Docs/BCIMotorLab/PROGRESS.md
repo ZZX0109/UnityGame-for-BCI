@@ -70,3 +70,8 @@ pytest 专项 49 项通过。regression.py --urdf /workspace/scratch/right.urdf 
 ## 2026-12-27 12:17:46 北京时间 · link offline regression evidence to published GitHub commits · 检查点 fc17b82
 
 原生 Git 短暂无法认证，已通过同一仓库的 GitHub 连接器以预期父提交逐阶段发布，未强推。恢复后 git fetch 和 git cherry 证实两次等价提交，c27f536 对应 f5f4707，69c0036 对应 fc17b82。两对 tree SHA 分别为 50ca5a6dae72dd66d4c0de5b8d934b34f543f823、4a6d734ade189d950678a0a911b8cdef7f5a194f。保留本地备份后工作树已与远端一致。仅更新证据定位，不变更算法。恢复先检查 git status 和远端提交，再按 LOCAL_VALIDATION 复跑。Unity 未执行，真机暂缓。
+
+## 2026-12-27 12:29:58 北京时间 · verify decoder heartbeats, dropout timing and unambiguous JSONL · 检查点 ed1fd65
+
+北京时间 12:23:21 检查 ed1fd65 和远端一致，基线未变。合成流首次运行新测试 29 项失败、1 项通过，其中包含新增终止摘要尚不存在。修复评分或预测改写、预热与拒判原因冲突、停止仍携带旧值、结束时刻不落在采样时钟及重复 JSON 字段。保留明确的未标注区间及有效前缀。外部简略心跳可省略重复字段，补回时与上次有效决策对照。
+python -m pytest -q Tools/BCIMotorLab 82 项通过，1 条 anyio 弃用警告。两个原 512 Hz 分类器使用随机夹具互检。纯 C# 新增检查在第 1 个心跳未能拒绝注入分数，恢复后先修接收逻辑并执行 run_csharp.py。未启动 Unity，不做真机测试。

@@ -9,7 +9,7 @@ from threadpoolctl import threadpool_limits
 
 from .decoder import CLASSES, THRESHOLD, train_sim
 from .protocol import VERSION, decode
-from .sources import arrays
+from .sources import arrays, json_row
 from .synthetic import CHANNELS_32, synthesize
 
 
@@ -18,11 +18,34 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def termination(packet, last):
+    """Validate STOP against the decoder's sample clock, including partial final blocks."""
+    clock = packet["tMs"]
+    delta = clock-last
+    hz = packet["hz"]
+    block = 25 if hz==250 else 64
+    period = 100 if hz==250 else 125
+    reason = packet["reason"]
+    require(packet["decision"] is False and packet["score"] is None and packet["prediction"] is None
+            and all(packet.get(k) is None for k in ("c3","cz","c4","power")), "STOP carried a decision or scope")
+    samples = round(delta*hz/1000)
+    on_sample = 1<=samples<=block and round(samples*1000/hz)==delta
+    normal = packet["quality"]=="ok" and (
+        (reason=="end" and (delta==1 or on_sample and samples<block)) or
+        (reason=="duration" and delta==period and clock==600000))
+    fault = packet["quality"]=="lost" and (
+        (reason=="invalid_signal" and on_sample) or
+        (reason=="flat_channel" and delta==period and 1000<=clock<600000))
+    require(normal or fault,"inconsistent STOP reason, quality or time")
+
+
 def decisions(packets):
     """Validate the raw decoder contract and remove repeats and STOP-preempted actions."""
     require(packets and len(packets)<=24002, "packet count")
     head = packets[0]
     identity = ("session","model","origin","hz","channels","unit")
+    required = set(identity) | {"command","prediction","score","reason","quality","seq","tMs","decision","side","v"}
+    require(all(isinstance(p,dict) and required<=p.keys() for p in packets), "missing raw packet fields")
     sim = head["origin"]=="synthetic"
     require(isinstance(head["session"],str) and head["session"] and
             head["session"]==head["session"].strip(), "session")
@@ -31,6 +54,7 @@ def decisions(packets):
             (head["origin"]=="recorded" and head["model"] in ("M1","tangent") and
              head["unit"] in ("uV","GDF:0","GDF:512")), "unsupported input")
     result, last, held = [], -1, "REST"
+    pred, score, reason = None, None, "warmup"
     for i,p in enumerate(packets):
         require(all(p[k]==head[k] for k in identity) and p["v"]==VERSION and p["side"]=="right", "stream change")
         require(not set(p).intersection({"truth","label","actual","joints","target"}), "keep labels separate")
@@ -40,16 +64,21 @@ def decisions(packets):
         require(type(p["decision"]) is bool, "decision flag")
         if p["command"]=="STOP":
             require(i>0 and i==len(packets)-1 and not p["decision"], "invalid STOP")
+            termination(p,last)
             if result and (result[-1][0]+24)//25==(t+24)//25:
                 result.pop()
             return result
-        require(p["quality"]=="ok" and t==i*(100 if sim else 125) and
+        require(p["quality"]=="ok" and t<600000 and t==i*(100 if sim else 125) and
                 p["decision"]==(i%2==0 and t>=(1000 if sim else 2000)), "sample clock")
         if p["decision"]:
             pred, score = p["prediction"],p["score"]
             require(pred in CLASSES and type(score) in (float,int) and 0<=score<=1, "prediction or score")
             held = pred if score>=THRESHOLD else "REJECT"
+            reason = "low_score" if held=="REJECT" else ""
             result.append((t,pred,score))
+        require(p["prediction"]==pred and p["score"]==score and
+                (score is None or type(p["score"]) in (int,float)) and p["reason"]==reason,
+                "inconsistent prediction, score or reason")
         require(p["command"]==held, "heartbeat or baseline mismatch")
         last = t
     raise ValueError("missing STOP")
@@ -175,6 +204,10 @@ def evaluate(packets, references=(), gaze=(), *, label_source=None, calibration=
                   unlabelled_count=len(samples)-len(aligned),label_coverage=len(aligned)/len(samples) if samples else None,
                   baseline=metrics(samples,aligned,THRESHOLD),thresholds=[metrics(samples,aligned,t) for t in (.5,.6,.7,.8,.9)],
                   top_score=reliability(aligned),calibrated=None,preview=fusion if gaze else None)
+    stop = packets[-1]
+    result["termination"] = dict(status="signal_loss" if stop["quality"]=="lost" else
+                                 "limit" if stop["reason"]=="duration" else "ended",
+                                 time_ms=stop["tMs"],quality=stop["quality"])
     if calibration is not None:
         from sklearn.isotonic import IsotonicRegression
         other,labels = calibration
@@ -219,7 +252,7 @@ def read_reference(path, labels, session):
 
 
 def read_stream(path):
-    packets = [json.loads(line) for line in path.read_text(encoding="utf-8-sig").splitlines()]
+    packets = [json_row(line) for line in path.read_text(encoding="utf-8-sig").splitlines()]
     require(packets and isinstance(packets[0],dict) and "session" in packets[0], "missing stream session")
     return packets
 

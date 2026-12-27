@@ -68,6 +68,8 @@ def test_real_classifiers_on_random_fixture(method):
     batch = cut_run(raw.T.copy(), events, 9, {})
     rows = list(decode(arrays(raw, np.ones(len(raw)), FS, EEG, "recorded", unit="V", size=73),
                        "recorded", model))
+    from .evaluate import decisions
+    assert len(decisions(rows))==sum(p["decision"] for p in rows)
     assert rows[16]["tMs"] == 2000 and rows[16]["decision"]
     for i, x in enumerate(batch.windows):
         label, score = model.predict(x)

@@ -102,13 +102,16 @@ def decode(blocks, origin, model, *, show_scope=False, session=None):
 def external(rows):
     """Validate external decoder output. No target/annotation to command conversion."""
     last, closed, done, identity = -1, False, False, None
-    previous = "REST"
+    previous, prior = "REST", {}
     for i, p in enumerate(rows):
         if not isinstance(p, dict) or not {"session","model","command","seq","tMs","v","side",
                                          "quality","origin","decision"} <= p.keys():
             raise ValueError("missing external packet fields")
-        if not all(isinstance(p[k], str) and p[k].strip() for k in ("session","model")) or len(p["model"])>80:
+        if not all(isinstance(p[k], str) and p[k].strip() for k in ("session","model")) or len(p["model"])>80 or len(p["session"])>96:
             raise ValueError("invalid external identity")
+        if any(p.get(k) is not None for k in ("power","c3","c4","cz")) or any(
+                p.get(k) is not None and not isinstance(p[k],str) for k in ("prediction","reason")):
+            raise ValueError("invalid external payload")
         current = (p["session"], p["model"], p.get("hz"), p.get("channels"), p.get("unit"))
         cmd, score = p["command"], p.get("score")
         t = p["tMs"]
@@ -116,13 +119,27 @@ def external(rows):
                 or identity not in (None, current) or type(p["seq"]) is not int or p["seq"] != i
                 or type(t) is not int or not last < t <= last+250 or t > 600000 or done
                 or (i == 0 and (cmd != "REST" or t != 0)) or cmd not in COMMANDS
-                or p["quality"] != "ok" or type(p["decision"]) is not bool
+                or type(p["decision"]) is not bool
                 or (score is not None and (type(score) not in (float,int) or not 0 <= score <= 1))
                 or (cmd != "STOP" and i and (t+24)//25 == (last+24)//25)
                 or (not p["decision"] and cmd not in (previous,"HOLD","REST","STOP"))
                 or (cmd == "HOLD" and not closed)
                 or any(k in p for k in ("actual", "target", "truth", "label", "joints"))):
             raise ValueError("invalid external intent")
+        if cmd=="STOP":
+            if (p["decision"] or score is not None or p.get("prediction") is not None or
+                    p["quality"] not in ("ok","lost") or p["quality"]=="lost" and not (p.get("reason") or "").strip()):
+                raise ValueError("invalid external STOP")
+        elif p["quality"]!="ok":
+            raise ValueError("invalid external quality")
+        elif not p["decision"]:
+            # A compact heartbeat may omit the estimate, but never invent a new one.
+            if any(p.get(k) is not None and (cmd!=previous or p[k]!=prior.get(k))
+                   for k in ("prediction","score","reason")) and not (
+                       i==0 and p.get("prediction") is None and score is None and p.get("reason")=="warmup"):
+                raise ValueError("inconsistent external heartbeat")
+        if i==0 or p["decision"] or previous!=cmd:
+            prior = p
         previous = cmd
         identity, closed, done, last = current, cmd in ("CLOSE", "HOLD"), cmd == "STOP", t
         yield p

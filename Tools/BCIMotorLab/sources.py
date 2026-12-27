@@ -12,6 +12,25 @@ from .ofner_gdf import EEG, FS
 from .synthetic import CHANNELS_32, SCHEMA, synthesize
 
 
+def json_row(line):
+    """Reject ambiguous JSON objects before interpreting any clock or command."""
+    def unique(pairs):
+        obj = {}
+        for name,value in pairs:
+            if name in obj:
+                raise ValueError("duplicate JSON field "+name)
+            obj[name] = value
+        return obj
+
+    def invalid(token):
+        raise ValueError("non-finite JSON literal "+token)
+
+    row = json.loads(line,object_pairs_hook=unique,parse_constant=invalid)
+    if not isinstance(row,dict):
+        raise ValueError("expected JSON object")
+    return row
+
+
 @dataclass(frozen=True)
 class Block:
     origin: str
@@ -129,7 +148,7 @@ def recorded(path: Path, *, hz=None, origin="recorded"):
         with path.open(encoding="utf-8-sig") as f:
             session = None
             for line in f:
-                row = json.loads(line)
+                row = json_row(line)
                 synthetic = origin == "synthetic"
                 if (row.get("schema") != (SCHEMA if synthetic else "neuralife.raw/1")
                         or row.get("synthetic") is not synthetic or not row.get("session_id")
