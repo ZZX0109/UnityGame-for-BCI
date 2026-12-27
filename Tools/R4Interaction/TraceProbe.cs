@@ -123,6 +123,32 @@ partial class Check
         finally { File.Delete(blocked); }
     }
 
+    // Alternate unsupported and one-step contact. No instance ever reaches
+    // acquisition dwell. Both hands generate independent refusal evidence.
+    static void RejectionProbe(int steps,string root)
+    {
+        var items=Item.Layout(12,81);
+        var trial=new Trace("offline-probe",81,"air-grip-probe","Off",.02,"fixture",12,items:items);
+        var samples=new Evidence[12];
+        for(int i=0;i<items.Length;i++) samples[i]=new Evidence{Id=items[i].Id,Fresh=true};
+        var gates=new[]{new Arbiter(),new Arbiter()};
+        var attempts=new[]{new GraspAttempt(),new GraspAttempt()};
+        for(int step=1;step<=steps;step++)
+        {
+            samples[0].Mask=step%2==0?31:0;
+            for(int h=0;h<2;h++)
+            {
+                if(gates[h].Choose(step,samples,0)!=0) throw new InvalidOperationException("air grip bound");
+                attempts[h].Observe(trial,step,h+1,true,101,gates[h]);
+            }
+        }
+        foreach(var item in items) trial.ObjectSummary(steps,item.Id,0,new Transfer());
+        trial.Finish(steps,TrialStop.Manual);
+        Expect(trial.Sequence==steps*2+14,"missing rejection evidence");
+        Console.WriteLine($"Refusals {steps} steps, {trial.Sequence} rows");
+        if(root!=null) trial.Export(root);
+    }
+
     static void TraceProbe(int steps,string folder)
     {
         VisualContacts(256);

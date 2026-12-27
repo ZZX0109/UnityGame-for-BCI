@@ -1,6 +1,6 @@
 """Audit a single NL-OTH trial from disk. No recovery by reordering an individual stream."""
 import argparse
-from collections import Counter
+from collections import Counter, deque
 from contextlib import closing
 from heapq import merge
 from itertools import chain
@@ -556,7 +556,7 @@ class ObjectAudit:
 
 class ArchiveAudit:
     """Keep end-of-trial evidence and counters, not the full history of both files."""
-    def __init__(self, start):
+    def __init__(self, start, rejection_limit=None):
         self.managed = "archive_v" in start
         self.expected = start.get("object_count")
         if self.managed:
@@ -565,7 +565,10 @@ class ArchiveAudit:
             require(type(self.expected) is int and self.expected > 0, "object count")
         self.end = None
         self.event_count = self.feedback_count = 0
-        self.rejected = []
+        require(rejection_limit is None or type(rejection_limit) is int and 0<=rejection_limit<=sys.maxsize,
+                "rejection limit must be a non-negative integer")
+        self.rejected = [] if rejection_limit is None else deque(maxlen=rejection_limit)
+        self.rejected_total = 0
         self.resets, self.stops = [], []
         self.ids = set()
         self.losses = Counter()
@@ -607,6 +610,7 @@ class ArchiveAudit:
             return
         self.event_count += 1
         if not row["valid"]:
+            self.rejected_total += 1
             self.rejected.append((row["step"],row.get("reason")))
         if row.get("reason") == "archive":
             require(self.managed, "missing archive version")
@@ -731,7 +735,7 @@ def audit_frame(start, archive, objects):
 def compare_snapshot(folder, snapshot, archive):
     """Check a pair without loading either JSONL history into memory."""
     require(snapshot["status"]=="snapshot", "expected a snapshot as input")
-    final = audit(archive)
+    final = audit(archive, rejection_limit=0)
     require(final["status"] in ("ended","interrupted"), "expected a final archive")
     require(snapshot["trial_id"]==final["trial_id"], "snapshot and archive belong to different trials")
     step = snapshot["last_step"]
@@ -768,15 +772,15 @@ def compare_snapshot(folder, snapshot, archive):
                 event_rows=sizes["events.jsonl"], feedback_rows=sizes["feedback.jsonl"])
 
 
-def audit(folder, archive=None):
+def audit(folder, archive=None, *, rejection_limit=None):
     with closing(rows(folder/"events.jsonl", False)) as main, closing(rows(folder/"feedback.jsonl", True)) as feedback:
-        result = audit_streams(main, feedback)
+        result = audit_streams(main, feedback, rejection_limit=rejection_limit)
     if archive is not None:
         result["archive_match"] = compare_snapshot(folder, result, archive)
     return result
 
 
-def audit_streams(main, feedback):
+def audit_streams(main, feedback, *, rejection_limit=None):
     start = next(main, None)
     require(start and start["seq"] == 1 and start["module"] == "O", "missing initial event")
     require(start["event"] == "reset" and start["reason"] == "start" and start["step"] == 0, "missing start")
@@ -787,7 +791,7 @@ def audit_streams(main, feedback):
     require(start["input"] != "simulated" or start["source"] == "synthetic", "simulated provenance")
     require(start.get("ownership_v", 1) == 1, "unknown ownership format")
     objects = ObjectAudit(start)
-    archive = ArchiveAudit(start)
+    archive = ArchiveAudit(start, rejection_limit)
     hints, tools = FeedbackAudit(start), ToolAudit()
     require(("jaw_v" in start) == ("jaw_tool" in start), "missing jaw metadata")
     jaws = JawAudit(start) if "jaw_v" in start else None
@@ -833,7 +837,7 @@ def audit_streams(main, feedback):
     status, stop_reason = archive.finish(objects, tools)
     if hints.lifecycle and status!="snapshot":
         require(hints.stop is not None, "missing feedback stop")
-    return dict(status=status, stop_reason=stop_reason, last_step=last_step,
+    result = dict(status=status, stop_reason=stop_reason, last_step=last_step,
                 trial_id=start["trial_id"], build=start.get("build"), source=start["source"],
                 acquisitions=objects.acquisitions, last_totals=objects.totals,
                 object_summaries=list(objects.summaries.values()) if objects.summaries else None,
@@ -843,20 +847,28 @@ def audit_streams(main, feedback):
                 placed=sorted(objects.placed), handoffs=objects.handoffs, active_clamp=tools.target, events=dict(counts),
                 last_observed_holds=archive.holds, last_handle_side=archive.handle_side,
                 last_frame=audit_frame(start, archive, objects),
-                selection_counts=dict(objects.selection_counts) or None, rejected=archive.rejected)
+                selection_counts=dict(objects.selection_counts) or None)
+    if rejection_limit is None:
+        result["rejected"] = archive.rejected
+    else:
+        result.update(rejected=list(archive.rejected), rejected_total=archive.rejected_total,
+                      rejected_omitted=archive.rejected_total-len(archive.rejected))
+    return result
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--archive", type=Path, help="Compare this snapshot with its final trial directory")
+    parser.add_argument("--rejection-limit", type=int, metavar="N",
+                        help="Keep only the latest N invalid O/T rows in rejected. All rows are audited.")
     parser.add_argument("--profile", action="store_true", help="Print peak Python audit allocation to stderr")
     args = parser.parse_args()
     if args.profile:
         import tracemalloc
         tracemalloc.start()
     try:
-        result = audit(args.folder, args.archive)
+        result = audit(args.folder, args.archive, rejection_limit=args.rejection_limit)
     except (OSError, KeyError, ValueError, TypeError, OverflowError) as exc:
         parser.error(f"cannot audit trial: {exc}")
     if args.profile:

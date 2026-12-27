@@ -395,6 +395,44 @@ def check_feedback_stops(root):
     print(f"PASS {len(trials)} feedback stops, {len(copies)} snapshots, {rejected} invalid endings rejected")
 
 
+def check_rejection_window(root):
+    folder, = root.iterdir()
+    full = audit(folder)
+    expected = full["rejected"]
+    require(len(expected)==512 and full["selection_counts"]=={"no_support":256,"dwell":256},
+            "wrong stress fixture totals")
+    for limit in (0,1,31,512,513):
+        limited = audit(folder,rejection_limit=limit)
+        size = min(limit,len(expected))
+        require(limited.pop("rejected_total")==512 and limited.pop("rejected_omitted")==512-size,
+                "truncation not reported")
+        require(limited==dict(full,rejected=expected[512-size:]), "window changed audit results")
+    for invalid in (-1,True,1.5,sys.maxsize+1):
+        try:
+            audit(folder,rejection_limit=invalid)
+        except ValueError:
+            continue
+        raise AssertionError("accepted invalid refusal limit")
+    # Limiting the displayed tail must never skip validation of earlier records.
+    path = folder/"events.jsonl"
+    original = path.read_text()
+    try:
+        for index, key, value in ((1,"ready",9),(2,"step",1000),(3,"reference_id",-1)):
+            lines = original.splitlines()
+            row = json.loads(lines[index])
+            row[key] = value
+            lines[index] = json.dumps(row)
+            path.write_text("\n".join(lines))
+            try:
+                audit(folder,rejection_limit=0)
+            except ValueError:
+                continue
+            raise AssertionError(f"hidden damaged record {key}")
+    finally:
+        path.write_text(original)
+    print("PASS 5 refusal limits retained full audit results, 3 hidden corruptions rejected")
+
+
 def check_dense(root):
     matrix, controls, rejected = set(), {}, 0
     for path in root.glob("*/events.jsonl"):
@@ -909,6 +947,7 @@ def main():
                        cwd=ROOT, check=True)
         check_buffers(Path(temp))
         check_dense(Path(temp)/"dense")
+        check_rejection_window(Path(temp)/"refusals")
         check_jaw_loss(Path(temp)/"jaw")
         check_plates(Path(temp)/"plates")
         check_tool_reset(Path(temp)/"plates")
