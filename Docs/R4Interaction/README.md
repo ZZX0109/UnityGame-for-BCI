@@ -18,6 +18,7 @@ python Tools/R4Interaction/study.py --jaw-gap-demo --out MyJawGaps
 dotnet run --project Tools/R4Interaction/Check.csproj -- --staggered MyStaggered.csv
 dotnet run --project Tools/R4Interaction/Check.csproj -- --regrip MyRegrip.csv
 dotnet run --project Tools/R4Interaction/Check.csproj -- --cooldown MyCooldown.csv
+dotnet run --project Tools/R4Interaction/Check.csproj -- --multi-contact MyMulti.csv
 python Tools/R4Interaction/unity_evidence.py
 ```
 
@@ -46,6 +47,12 @@ python Tools/R4Interaction/unity_evidence.py
 3. `zone6_output` 与 `zone7_output` 表示脱落当步的两区输出。Fake 只产生一次 simulated 回执。Unsupported 记为 unsupported，Visual 仅有视觉提示，Off 没有观察事件。空白表示该项没有记录。所有时间都是合成步号，不能用来估计设备延迟。
 
 打开 `MyStaggered.csv` 可查看 3200 组离线合夹记录。每轮从一次原目标失效开始，步号 1 是再次按下后的第一步。试次中的 `free_at` 表示 #310 解除占用的步号，`contact_at` 表示当前目标恢复双侧接触的步号。两者相差最多四步。按 `reason` 筛选可区分当步仍被占用的 `owned` 和恢复接触时已过期的按压 `retry_pinch`。正常接近时拒绝和重按栏留空。步号来自合成输入，不能换算为设备响应时间。
+
+打开 `MyMulti.csv` 查看 1152 组丢步后多物重触。每组先接触一个目标，再让两个目标同时恢复接触。试次只检查反馈。不同夹头碰到不同物体时不会据此判定已夹起。另有 96 组持有脱落的独立断言，不计入这份 CSV。
+
+- `tool` 为 0、301、302 时分别表示徒手、餐夹、镊子。`step_delta` 是两次接触确认的步号差。按 `reverse` 配对，除读取顺序外，输入和结果应一致。
+- 筛选 Fake、50 Hz、同一侧且未失追。间隔 8 步时，原目标仍在冷却，新目标产生一次请求。间隔 9 步时，两件物体都能产生请求。左右手分别计时。
+- `summary` 与 `receipt` 是此步的手侧摘要，每侧只展示一条。优先显示实际处理结果，其次是冷却、静默和缺测。同级时依次按提示类型和较小的物体编号选择。事件流保留全部记录。失追或关闭时两栏留空，`requests` 为该步实际请求数。
 
 打开 `MyCooldown.csv` 查看 1536 组接触与重绑对照。每行包含单一工具、原手侧和最终手侧、读入顺序、提示模式及步长。命令还会独立检查 144 组两次持物的情形，这部分只输出断言结果。
 
