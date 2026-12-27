@@ -1,4 +1,4 @@
-"""Smoke check a --demo directory and, optionally, a second --exchange-demo directory."""
+"""Smoke check --demo, optionally followed by --exchange-demo and --concurrent-demo."""
 from playwright.sync_api import sync_playwright, expect
 from pathlib import Path
 import sys, json, re, shutil
@@ -56,6 +56,29 @@ with sync_playwright() as p:
             expect(tab.locator('#eligibility')).to_contain_text("仍持物")
             assert tab.evaluate('document.documentElement.scrollWidth<=innerWidth')
             print(width,"PASS handoff directions, missing samples, delayed opening and unfinished hold")
+        if len(sys.argv)>3:
+            tab.close()
+            tab=page(width,errors,requests)
+            tab.set_content((Path(sys.argv[3])/'index.html').read_text(encoding='utf-8'))
+            expect(tab.locator('.run')).to_have_count(8)
+            expect(tab.locator('#holds')).to_contain_text("撤销松手 2 次")
+            expect(tab.locator('#coverage')).to_contain_text("19 / 19")
+            tab.locator('.event').filter(has_text="等待松手").first.click()
+            expect(tab.locator('#chart circle')).to_have_count(1)
+            tab.locator('.event').filter(has_text="撤销松手").first.click()
+            expect(tab.locator('#chart circle')).to_have_count(2)
+            tab.locator('.run').nth(1).click()
+            expect(tab.locator('#holds')).to_contain_text("11 / 12")
+            expect(tab.locator('#coverage')).to_contain_text("18 / 19")
+            tab.locator('.run').nth(2).click()
+            expect(tab.locator('#holds')).to_contain_text("仍在等待松手")
+            expect(tab.locator('#holds')).to_contain_text("末步持有 2 件")
+            expect(tab.locator('.metric strong').first).to_have_text("—")
+            tab.locator('.run').nth(7).click()
+            expect(tab.locator('#holds')).to_contain_text("末步持有 1 件")
+            expect(tab.locator('.metric strong').first).to_have_text("—")
+            assert tab.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            print(width,"PASS independent simultaneous holders, cancellation and unfinished release")
         assert not errors and not requests,(errors,requests)
         print(width,"PASS layout, select, seek, replay, JSON export/import, no remote requests")
         tab.close()

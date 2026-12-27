@@ -258,12 +258,14 @@ def main():
     demo = cli.add_mutually_exclusive_group()
     demo.add_argument("--demo",action="store_true",help="generate and audit eight synthetic C# trials")
     demo.add_argument("--exchange-demo",action="store_true",help="audit ten synthetic handoffs and motion gaps")
+    demo.add_argument("--concurrent-demo",action="store_true",help="review simultaneous holds and cancelled openings")
     args = cli.parse_args()
-    if bool(args.folders)==(args.demo or args.exchange_demo):
+    use_demo = args.demo or args.exchange_demo or args.concurrent_demo
+    if bool(args.folders)==use_demo:
         cli.error("supply ordered trial directories or a demo flag")
     try:
-        if args.demo or args.exchange_demo:
-            flag = "--exchange-demo" if args.exchange_demo else "--study-demo"
+        if use_demo:
+            flag = "--concurrent-demo" if args.concurrent_demo else "--exchange-demo" if args.exchange_demo else "--study-demo"
             with tempfile.TemporaryDirectory() as d:
                 project = Path(__file__).with_name("Check.csproj")
                 subprocess.run(["dotnet","run","--project",str(project),"--",flag,d],check=True)

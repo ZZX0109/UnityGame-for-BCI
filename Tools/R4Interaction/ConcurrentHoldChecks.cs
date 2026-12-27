@@ -6,18 +6,20 @@ partial class Check
 {
     // Two independent virtual holds. Object traversal order must not change
     // cancellation, missing sample attribution or pre-cleanup state.
-    static void ConcurrentHolds(string root,string revision)
+    static void ConcurrentHolds(string root,string revision,bool demo=false)
     {
+        int number=0;
         foreach(int first in new[]{1,2})
         foreach(bool reverse in new[]{false,true})
         foreach(string mode in new[]{"cancel","missing","pending","held","interrupted","off","resume_loss","released_one"})
         {
+            if(demo && (first!=1 || reverse)) continue;
             var items=Item.Layout(2,17);
             var states=new[]{new Transfer(),new Transfer()};
             var trace=new Trace(revision,17,"双手同步","Off",.02,"fixture",2,0,items,states,motion:mode!="off");
             var edges=new List<string>();
             int end=mode=="held" || mode=="pending" || mode=="interrupted"?6:34;
-            string name=$"{mode}-{first}-{(reverse?1:0)}";
+            string name=demo?(++number).ToString("D2"):$"{mode}-{first}-{(reverse?1:0)}";
             for(int step=1;step<=end;step++)
             {
                 for(int k=0;k<2;k++)
