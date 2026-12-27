@@ -150,3 +150,8 @@ run_csharp.py 49 项通过，仅独立 .NET 和本机模拟环回。regression.p
 
 在缺测点前后放置布尔值和带引号的数字，新增 24 项中 20 项原先错误地生成信号丢失。现在先对整片数值类型及行宽做检查，合法数值与 null 仍按最早异常时钟处理。分片专项 123 项通过。命令行验证同片布尔值、字符串拒绝写文件，合法片内缺测在 1116 ms 终止且不读下一坏行。
 全量回归 Python 508 项通过、20 个子测试通过、Windows 共享锁 1 项跳过、anyio 警告 1 条。独立 C# 83 项通过。未运行 Unity 或真机。恢复先核对分支与远端，复跑 test_fragment_faults.py 和 run_csharp.py。下一步核实推送与更新验收记录。
+
+## 2026-12-27 15:19:27 北京时间 · record raw JSONL type validation and final offline regression · 检查点 0e9ea81
+
+已核实远端代码 0e9ea81。架构和本地复测文档列出合法 JSON 单元格及格式错误优先级，报告已补齐命令行对照和 508 项 Python、83 项独立 C# 的结果。GitHub 未返回该提交对应的推送工作流。Unity 和真机继续按用户要求暂缓。
+恢复先核对两树 HEAD 和工作区，复跑 test_fragment_faults.py 和 test_numeric_limits.py。下一步用离线内存替身检查不同输入路径对有效掩码类型的处理。
