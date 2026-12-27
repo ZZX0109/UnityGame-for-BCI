@@ -6,6 +6,19 @@ namespace Neuralife.R6.Tests
 {
     public class SessionTests
     {
+        [UnityTest] public IEnumerator FoldUsesSixtyHzAndStops()
+        {
+            var go=new GameObject("R6.1 folding");
+            var lab=go.AddComponent<R6Lab>();
+            yield return null;
+            lab.SetFoldLab();lab.Paused=true;
+            for(int i=0;i<10;i++)lab.Single();
+            Assert.AreEqual(6,lab.FoldTicks);
+            lab.Halt();lab.Single();
+            Assert.AreEqual(6,lab.FoldTicks);
+            Object.Destroy(go);
+            yield return null;
+        }
         [UnityTest] public IEnumerator FullContactClockAndReset()
         {
             var go=new GameObject("R6.1 3D");

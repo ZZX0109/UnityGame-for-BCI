@@ -32,6 +32,22 @@ static class CoreChecks
     }
     public static void Main(string[] args)
     {
+        if(args.Length==3 && args[0]=="fold"){
+            System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
+            using var output=new System.IO.StreamWriter(args[2]);
+            FoldDynamics fold=null;
+            foreach(var line in System.IO.File.ReadLines(args[1])){
+                var r=Array.ConvertAll(line.Split(','),double.Parse);
+                if(r[1]==0)fold=new FoldDynamics((int)r[2]);
+                fold.Step(r[3],r[4]>0,r[5]>0,(int)r[6],r[7],r[8]>0,r[9]);
+                output.Write(string.Join(",",r[0],r[1],fold.Steps,fold.Stopped?1:0,fold.Depth,fold.Stretch,fold.Overlap));
+                foreach(var jawItem in fold.Pads)
+                    output.Write(","+string.Join(",",jawItem.Closed?1:0,jawItem.Contacts,jawItem.Center.X,jawItem.Center.Y,jawItem.Center.Z,jawItem.Force.X,jawItem.Force.Y,jawItem.Force.Z));
+                foreach(var q in fold.Points)output.Write(","+q.X+","+q.Y+","+q.Z);
+                output.WriteLine();
+            }
+            return;
+        }
         if(args.Length==3 && args[0]=="body"){
             System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
             using var output=new System.IO.StreamWriter(args[2]);
@@ -254,6 +270,13 @@ static class CoreChecks
         pads[20].Z=double.NaN;
         body.Tick(pads);
         Verify(body.Reason=="tracking","nonfinite joint");
+        var towel=new FoldDynamics();
+        for(int i=0;i<160;i++)towel.Step(Math.Min(1,i/90.0),i<100,i<100,2);
+        Console.WriteLine($"3D towel steps {towel.Steps} overlap {towel.Overlap} peak {towel.Peak} stretch {towel.Stretch}");
+        Verify(towel.Steps==160&&towel.Released&&towel.Overlap>.5&&towel.Peak<=.003&&towel.Stretch<=.1,"jaw fold");
+        towel=new FoldDynamics();
+        towel.Step(0,true,true,2);towel.Step(double.NaN,true,true,2);towel.Step(0,true,true,2);
+        Verify(towel.Steps==1&&towel.Stopped&&towel.Released&&towel.Pads[0].Force.Length==0,"jaw loss");
         var p3=new Pinch3();
         for(int n=0;n<20;n++)p3.Tick(.01,true,true,0,.001*n,0,0,.1,0,0,true);
         Verify(p3.Held&&p3.Y>.019,"D independent lift");

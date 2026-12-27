@@ -71,6 +71,7 @@ namespace Neuralife.R6
         [Serializable] class Summary
         {
             public string session,source,stage,solver,contactPhase,contactReason;
+            public int foldSteps;public double coverageXZ,coverage3D,stretch,peakDepthMm;
             public int nodes,bodySteps;public double forceResidual,marginN,rollDeg;
             public int step,page,link;
             public bool stopped,held;
@@ -82,10 +83,12 @@ namespace Neuralife.R6
             var reach=Page==5&&twoLink?coupled:Page==3&&chain>0?sequence.Reach:null;
             var current=Page==3&&full?spatial:null;
             var record=new Summary{session=Session,step=tick,page=Page,link=link,stopped=Stopped,held=current!=null?current.Owner!="":pair.Held,
-                solver=current!=null?"ContactBody":Page==3?"Pinch3":"",
+                solver=fold!=null?"FoldDynamics":current!=null?"ContactBody":Page==3?"Pinch3":"",
+                foldSteps=FoldTicks,coverageXZ=fold?.Overlap??0,coverage3D=fold?.SpatialOverlap??0,
+                stretch=fold?.Stretch??0,peakDepthMm=(fold?.Peak??0)*1000,
                 contactPhase=current?.Phase??"",contactReason=current?.Reason??"",nodes=current?.Count??0,
                 bodySteps=current?.Steps??0,forceResidual=current?.Residual??0,marginN=current?.Margin??0,rollDeg=current?.Angle??0,
-                stage=Page==3&&chain>0?sequence.Stage:current!=null?current.Phase:Page==5?"reach":fixture.Stage,
+                stage=fold!=null?(fold.Stopped?"abort":fold.Steps==160?"settled":fold.Released?"released":"fold"):Page==3&&chain>0?sequence.Stage:current!=null?current.Phase:Page==5?"reach":fixture.Stage,
                 slipMm=(current?.Slip??pair.Slip)*1000,joule=reach!=null?reach.Positive:Page==3&&chain>0?sequence.Work:exo.Positive,
                 reachMode=reach==null?"":reach.Mode.ToString(),reachReason=reach?.Reason??"",
                 wristMm=reach?.ErrorMm??0,axisMm=reach?.AxisMm??0,peakNm=reach?.Peak??0,aidMs=reach?.ActiveMs??0,
@@ -112,6 +115,13 @@ namespace Neuralife.R6
         Compression foam;
         Sheet cloth;
         int softTask,softRemainder;
+        bool react,releaseL,releaseR,lowTraction;
+        FoldDynamics fold;
+        readonly Vector3[] netPoints=new Vector3[FoldDynamics.N*FoldDynamics.N];
+        public int FoldTicks=>fold?.Steps??0;
+        public void SetFoldLab(){
+            react=true;quality=1;material=2;softTask=1;source=link=0;ResetLab(2);
+        }
         float path;
         readonly Vector3[] corners=new Vector3[Sheet.N*Sheet.N];
         readonly Vector3[] cord=new Vector3[17];
@@ -197,6 +207,8 @@ namespace Neuralife.R6
             fixture=new Fixture((Fixture.Tool)tool,.018);signal=new EmgWindow();door=new Hinge();foam=new Compression();
             cloth=softTask==0?null:new Sheet((Sheet.Kind)(softTask-1));
             if(cloth!=null)cloth.Substeps=2<<quality;
+            fold=Page==2&&softTask==1&&react?new FoldDynamics(2<<quality):null;
+            releaseL=releaseR=lowTraction=false;
             softRemainder=0;path=0;
             coupled=twoLink && Page==5?new CoupledReach((CoupledReach.Policy)reachPolicy,height):null;
             var approach=twoLink && Page==3 && chain>0?new CoupledReach(aid?CoupledReach.Policy.Trim:CoupledReach.Policy.None):null;
@@ -211,7 +223,7 @@ namespace Neuralife.R6
         public void Halt()
         {
             clock.Stop();live?.Stop();replay?.Dispose();replay=null;Stopped=true;move=turn=grip=false;
-            coupled?.Stop();spatial?.Stop();sequence?.Stop("cancel");fixture?.Stop();pair?.Stop();cloth?.Stop();signal?.Stop();door?.Move(false,false,false,0,0);foam?.Step(0,0,false);
+            coupled?.Stop();spatial?.Stop();sequence?.Stop("cancel");fixture?.Stop();pair?.Stop();cloth?.Stop();fold?.Stop();signal?.Stop();door?.Move(false,false,false,0,0);foam?.Step(0,0,false);
             exo?.Step(0,0,mode,false);roll?.Step(0,0,false,.01f);
         }
         void OnApplicationFocus(bool focus) { if (!focus) Halt(); }
@@ -250,6 +262,14 @@ namespace Neuralife.R6
                     else if((softRemainder+=60)>=100)
                     {
                         softRemainder-=100;
+                        if(fold!=null){
+                            if(fold.Steps>=160){pause=true;break;}
+                            bool hold=fold.Steps<100;
+                            fold.Step(Math.Min(1,fold.Steps/90.0),hold&&!releaseL,hold&&!releaseR,material,lowTraction?.04:.55);
+                            if(fold.Stopped)Halt();
+                            else if(fold.Steps==160)pause=true;
+                            break;
+                        }
                         path=Mathf.MoveTowards(path,input,1f/48);
                         if(!cloth.Step(path,grip,material))Halt();
                     }
@@ -397,6 +417,20 @@ namespace Neuralife.R6
         }
         void Fabric()
         {
+            if(fold!=null){
+                var offset=new Vector3(-.45f,.58f,-.22f);
+                for(int i=0;i<netPoints.Length;i++)netPoints[i]=offset+4.5f*V3(fold.Points[i]);
+                Surface.UpdateMesh(mesh,netPoints,FoldDynamics.N);
+                foreach(var pad in fold.Pads){
+                    var q=offset+4.5f*V3(pad.Center);
+                    Box(q,Vector3.one*.045f,pad.Closed?Gold:Slate,Quaternion.identity);
+                    if(pad.Force.Length>1e-4)Bar(q,q+V3(pad.Force),.012f,Aqua);
+                }
+                status="Jaw fold "+fold.Steps+"/160   XZ "+fold.Overlap.ToString("P0")+
+                    "   3D "+fold.SpatialOverlap.ToString("P0")+"  stretch "+fold.Stretch.ToString("P1")+
+                    "  peak mm "+(1000*fold.Peak).ToString("F2");
+                return;
+            }
             var pts=softTask==3?cord:corners;
             float scale=softTask==3?3.8f:4.5f;
             var origin=new Vector3(softTask==1?-.45f:0,.58f,-.22f);
@@ -653,10 +687,24 @@ namespace Neuralife.R6
             {
                 int next=GUILayout.Toolbar(softTask,new[]{"Sponge","Towel","Page","Rope"});
                 if(next!=softTask){softTask=next;ResetLab(Page);}
-                if(softTask!=0)grip=GUILayout.Toggle(grip,"Pinch both ends at start / release");
+                if(softTask==1){
+                    bool active=GUILayout.Toggle(react,"Two-way 7 x 7 / scripted 160 ticks");
+                    if(active!=react){
+                        if(active)SetFoldLab();
+                        else{react=false;ResetLab(Page);}
+                    }
+                }
+                if(fold!=null){
+                    GUILayout.BeginHorizontal();
+                    if(GUILayout.Button("Release L"))releaseL=true;
+                    if(GUILayout.Button("Release R"))releaseR=true;
+                    lowTraction=GUILayout.Toggle(lowTraction,"Slick");
+                    GUILayout.EndHorizontal();
+                }else if(softTask!=0)grip=GUILayout.Toggle(grip,"Pinch both ends at start / release");
                 int q=GUILayout.Toolbar(quality,new[]{"2 steps","4 steps","8 steps"});
                 if(q!=quality){quality=q;ResetLab(Page);}
-                material=GUILayout.Toolbar(material,new[]{"Firm","Medium","Soft"});
+                int nextMaterial=GUILayout.Toolbar(material,new[]{"Firm","Medium","Soft"});
+                if(nextMaterial!=material){material=nextMaterial;if(fold!=null)ResetLab(Page);}
             }
             if(Page==3)
             {
