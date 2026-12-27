@@ -167,3 +167,8 @@ run_csharp.py 49 项通过，仅独立 .NET 和本机模拟环回。regression.p
 已核对远端代码 5064f2d。将遮蔽电极与未知有效性标记同现的测试延伸到一次决策和心跳之后。250 和 512 Hz 在同片内拒绝结构错误，分开到下一片则分别保留 1128、2158 ms 停止。末点恰为 600000 ms 的遮蔽电极优先于恒值和到期。
 数组专项 82 项计入 Python 全量 590 项，另 20 个子测试通过，1 项 Windows 锁测试跳过和 1 条 anyio 警告。独立 C# 回放 85 项通过，含 14 个跨片组合。按用户要求未运行 Unity 与真机。
 恢复核对工作树和远端，复跑 test_array_validity.py、test_integrity.py -k deadline 和 run_csharp.py。下一步归档本轮结果。
+
+## 2026-12-27 16:09:21 北京时间 · document masked EEG inputs and terminal replay checks · 检查点 4dc9f4b
+
+已核实 5064f2d 和 4dc9f4b 的远端提交。架构、复测与交接说明已补全，另用两种采样率和无符号整数、有符号整数、浮点三种输入做了 6 组对照，原数组和遮蔽位置未改写。两次 GitHub 查询均未返回对应推送工作流。Unity 与真机按用户要求暂缓。
+恢复时先核对两树远端与 HEAD，再按 LOCAL_VALIDATION.md 跑有效性、时限与回放专项。下一步以离线替身复核采样时钟漂移和缺测同时出现的处理顺序。
