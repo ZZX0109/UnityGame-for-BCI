@@ -66,6 +66,7 @@ def decode(blocks, origin, model, *, show_scope=False, session=None):
             bad = np.flatnonzero(~np.asarray(valid, bool) | ~np.isfinite(x).all(axis=1))
             if len(bad):
                 command, quality, reason = "STOP", "lost", "invalid_signal"
+                prediction = score = None
                 t = round((count+len(pending)+int(bad[0])+1)*1000/hz)
                 yield packet()
                 return
@@ -83,6 +84,7 @@ def decode(blocks, origin, model, *, show_scope=False, session=None):
             history = np.concatenate((history, display))[-hz:]
             if len(history) == hz and np.any(np.ptp(history, axis=0) == 0):
                 command, quality, reason = "STOP", "lost", "flat_channel"
+                prediction = score = None
                 yield packet()
                 return
             result = decoder.feed(samples, seq % 2 == 0)
@@ -100,19 +102,28 @@ def decode(blocks, origin, model, *, show_scope=False, session=None):
 def external(rows):
     """Validate external decoder output. No target/annotation to command conversion."""
     last, closed, done, identity = -1, False, False, None
+    previous = "REST"
     for i, p in enumerate(rows):
-        current = (p["session"], p["model"])
+        if not isinstance(p, dict) or not {"session","model","command","seq","tMs","v","side",
+                                         "quality","origin","decision"} <= p.keys():
+            raise ValueError("missing external packet fields")
+        if not all(isinstance(p[k], str) and p[k].strip() for k in ("session","model")) or len(p["model"])>80:
+            raise ValueError("invalid external identity")
+        current = (p["session"], p["model"], p.get("hz"), p.get("channels"), p.get("unit"))
         cmd, score = p["command"], p.get("score")
         t = p["tMs"]
         if (p["origin"] != "external" or p["v"] != VERSION or p["side"] != "right"
-                or not all(current) or identity not in (None, current) or p["seq"] != i
+                or identity not in (None, current) or type(p["seq"]) is not int or p["seq"] != i
                 or type(t) is not int or not last < t <= last+250 or t > 600000 or done
                 or (i == 0 and (cmd != "REST" or t != 0)) or cmd not in COMMANDS
                 or p["quality"] != "ok" or type(p["decision"]) is not bool
-                or (score is not None and not 0 <= score <= 1)
+                or (score is not None and (type(score) not in (float,int) or not 0 <= score <= 1))
+                or (cmd != "STOP" and i and (t+24)//25 == (last+24)//25)
+                or (not p["decision"] and cmd not in (previous,"HOLD","REST","STOP"))
                 or (cmd == "HOLD" and not closed)
                 or any(k in p for k in ("actual", "target", "truth", "label", "joints"))):
             raise ValueError("invalid external intent")
+        previous = cmd
         identity, closed, done, last = current, cmd in ("CLOSE", "HOLD"), cmd == "STOP", t
         yield p
     if not done:

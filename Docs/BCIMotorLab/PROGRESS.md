@@ -43,3 +43,8 @@ MotorSession 分离文件、SDK、只读本机和故障脚本。原历史按钮�
 ## 09 交付包 · 2026-12-26 16:54:05
 
 六份文档、相对链接、Unity 新脚本的 meta 及 Git 变更路径已核查。合成及外部输入示例已实际执行。未满两小时，采用逐阶段记录。交付时以 git rev-parse HEAD 和 git ls-remote origin refs/heads/r4/bci-motor-control-lab 核对，后续本地验收从 LOCAL_VALIDATION.md 开始。
+
+## 2026-12-27 11:37:02 北京时间 · clear predictions on signal loss and align external frames with the Unity gate · 检查点 c0df6f2
+
+恢复时本地和远端均为 c0df6f2，工作树干净。原流程在合成信号第 26 块模拟断流后返回 STOP，但携带上一决策的 REST 和 0.7748886241338859。现在无效信号和恒值通道的 STOP 都清空预测和分数。外部文件拒绝布尔序号与分数、空名、流参数切换、无新决策标记的动作切换及 25 ms 同周期重复动作，保留 STOP 优先。
+python -m pytest -q Tools/BCIMotorLab 通过 32 项，1 条 anyio 弃用警告。无 Unity，真机用户暂缓。恢复后复测独立 C#、加入决策后评价、拒判阈值对照及眼动目标预览。

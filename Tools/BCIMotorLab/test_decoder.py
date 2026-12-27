@@ -110,3 +110,44 @@ def test_units_and_dropout_clock(blocks, sim):
     for unit in ("GDF:512", "uV"):
         with pytest.raises(ValueError):
             native.check(replace(raw, unit=unit))
+
+
+@pytest.mark.parametrize("fault", ["dropout", "flat"])
+def test_signal_fault_clears_previous_decision(blocks, sim, fault):
+    sequence = list(blocks[:25])
+    if fault == "dropout":
+        invalid = blocks[25].valid.copy()
+        invalid[4] = False
+        sequence.append(replace(blocks[25], valid=invalid))
+    else:
+        for block in blocks[25:35]:
+            data = block.data.copy()
+            data[:, 5] = 1
+            sequence.append(replace(block, data=data))
+    result = list(decode(sequence,"synthetic",sim))
+    assert result[-2]["prediction"] is not None
+    stop = result[-1]
+    assert stop["command"]=="STOP" and stop["quality"]=="lost" and not stop["decision"]
+    assert stop["prediction"] is None and stop["score"] is None
+
+
+@pytest.mark.parametrize("change", [dict(seq=True),dict(score=True),dict(score="0.8"),dict(model=" "),
+                                    dict(hz=512),dict(decision=False,command="CLOSE")])
+def test_external_rejects_non_interoperable_frames(change):
+    template = dict(session="s", model="test", v="neuralife.motor/1", side="right",
+                    decision=False, quality="ok", origin="external", command="REST")
+    stream = [dict(template,seq=i,tMs=i*25) for i in range(3)]
+    stream[-1]["command"]="STOP"
+    stream[1].update(change)
+    with pytest.raises(ValueError):
+        list(external(stream))
+
+
+def test_external_same_tick_stop_preempts_another_command():
+    template = dict(session="s",model="test",v="neuralife.motor/1",side="right",
+                    decision=False,quality="ok",origin="external",command="REST")
+    stream = [dict(template,seq=i,tMs=t) for i,t in enumerate((0,10,20))]
+    stream[-1]["command"]="STOP"
+    assert list(external(stream))==stream
+    with pytest.raises(ValueError):
+        list(external(stream[:2]+[dict(template,seq=2,tMs=15),dict(stream[-1],seq=3)]))
