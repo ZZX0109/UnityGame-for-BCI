@@ -48,3 +48,8 @@ MotorSession 分离文件、SDK、只读本机和故障脚本。原历史按钮�
 
 恢复时本地和远端均为 c0df6f2，工作树干净。原流程在合成信号第 26 块模拟断流后返回 STOP，但携带上一决策的 REST 和 0.7748886241338859。现在无效信号和恒值通道的 STOP 都清空预测和分数。外部文件拒绝布尔序号与分数、空名、流参数切换、无新决策标记的动作切换及 25 ms 同周期重复动作，保留 STOP 优先。
 python -m pytest -q Tools/BCIMotorLab 通过 32 项，1 条 anyio 弃用警告。无 Unity，真机用户暂缓。恢复后复测独立 C#、加入决策后评价、拒判阈值对照及眼动目标预览。
+
+## 2026-12-27 11:39:15 北京时间 · compare rejection and calibration offline with causal gaze dwell previews · 检查点 b59df43
+
+R4.5 使用原 sim32、M1、tangent 输出的独立决策，校验身份、版本、采样域、时间及停止优先级。拒判比较阈值 0.5 至 0.9，原算法仍为 0.6。目标只在解码后读入，眼动只产生预览事件。可选等序回归只拟合另一会话的预测正确率，不回写控制。合成演示种子 42 与 43，均在训练种子范围外。
+python -m pytest -q Tools/BCIMotorLab 通过 43 项，检查改标签不改预览、不计心跳、会话复用、缺测、重复、断流、过期眼动和连续确认。未使用受试者数据及实体设备。恢复执行 regression.py 和 run_csharp.py，见 LOCAL_VALIDATION.md。
