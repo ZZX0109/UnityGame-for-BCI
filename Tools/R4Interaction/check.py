@@ -395,6 +395,83 @@ def check_feedback_stops(root):
     print(f"PASS {len(trials)} feedback stops, {len(copies)} snapshots, {rejected} invalid endings rejected")
 
 
+def check_pairs(root):
+    """Individually valid records can still disagree about one trial."""
+    pairs, rejected, examples = 0, 0, {}
+    for name in ("retry","retry-probe","stops","archives/published"):
+        base = root/name
+        for path in base.glob("snapshots/*/events.jsonl"):
+            copy = path.parent
+            final = base/copy.name.split("-")[0]
+            result = audit(copy,final)
+            match = result["archive_match"]
+            require(match["event_rows"]+match["feedback_rows"]==sum(result["events"].values())-1,
+                    "private footer counted as a live observation")
+            pairs += 1
+            if name=="retry" and result["condition"]=="Fake" and match["last_step"]==30:
+                examples.setdefault(final,{})[result["last_step"]] = copy
+    require(pairs==292 and len(examples)==6, "incomplete paired fixture")
+
+    def refuse(copy, final, expected):
+        nonlocal rejected
+        try:
+            audit(copy,final)
+        except ValueError as exc:
+            require(expected in str(exc), f"unexpected rejection for {expected}: {exc}")
+            rejected += 1
+        else:
+            raise AssertionError(f"expected rejection for {expected}")
+
+    for final, frames in examples.items():
+        refuse(final,final,"expected a snapshot")
+        refuse(frames[5],frames[30],"expected a final archive")
+        refuse(frames[5],next(other for other in examples if other!=final),"different trials")
+        for tick, name, old, new, expected in (
+            (5,"events",'"seed":17','"seed":81',"events.jsonl differs"),
+            (5,"feedback",'"x":null','"x":0.25',"feedback.jsonl differs"),
+            (5,"events",'"peak_m":0.0003','"peak_m":0.2',"snapshot peak_m exceeds"),
+            (30,"events",'"peak_m":0.0003','"peak_m":0.2',"same-step solver frames differ"),
+            (5,"events",'"seed":17','"seed":81,"seed":17',"duplicate JSON field"),
+            (5,"events",'"owner":','"owner":9,"owner":',"duplicate JSON field"),
+            (5,"feedback",'"held":','"held":false,"held":',"duplicate JSON field"),
+            (5,"feedback",'"x":null','"x":1e999',"non-finite JSON number"),
+            (5,"feedback",'"x":null','"x":NaN',"non-finite JSON number"),
+        ):
+            path = frames[tick]/(name+".jsonl")
+            original = path.read_text()
+            lines = original.splitlines()
+            index = -1 if old.startswith(('"peak_m"','"owner"')) else 0
+            require(old in lines[index],"missing corruption target")
+            lines[index] = lines[index].replace(old,new,1)
+            try:
+                path.write_text("\n".join(lines))
+                paired = "JSON" not in expected
+                if paired:
+                    audit(path.parent)
+                refuse(path.parent,final if paired else None,expected)
+            finally:
+                path.write_text(original)
+        for tick, forward, expected in ((5,8,"snapshot omitted"),(10,31,"snapshot newer")):
+            path = frames[tick]/"events.jsonl"
+            original = path.read_text()
+            lines = original.splitlines()
+            footer = json.loads(lines[-1])
+            footer.update(step=forward,t_us=forward*20000)
+            for item in footer["last_frame"]:
+                item["step"] = forward
+                if item["awaiting_rest"]:
+                    item["stable_from_step"] = forward-item["stable_steps"]+1
+            lines[-1] = json.dumps(footer)
+            try:
+                path.write_text("\n".join(lines))
+                audit(path.parent)
+                refuse(path.parent,final,expected)
+            finally:
+                path.write_text(original)
+    require(rejected==84,"incomplete paired audit negative controls")
+    print(f"PASS {pairs} snapshots matched their archives, {rejected} invalid records or pairs rejected")
+
+
 def check_retries(root):
     """Compare both streams with an immediate export made at the original solver step."""
     def index(*folders):
@@ -790,6 +867,7 @@ def main():
         check_frames(Path(temp)/"frames")
         check_frame_feedback(Path(temp))
         check_retries(Path(temp))
+        check_pairs(Path(temp))
         check_feedback_stops(Path(temp)/"stops")
         check_handoffs(Path(temp)/"exchange")
         check_cues(Path(temp)/"decisions")

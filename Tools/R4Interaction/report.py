@@ -21,12 +21,33 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def unique_fields(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON field {key!r}")
+        result[key] = value
+    return result
+
+
+def finite_number(token):
+    value = float(token)
+    if not math.isfinite(value):
+        raise ValueError("non-finite JSON number")
+    return value
+
+
 def rows(path, feedback):
     previous = 0
     with path.open(encoding="utf-8-sig") as source:
         for line_no, text in enumerate(source, 1):
             where = f"{path.name} line {line_no}"
-            row = json.loads(text, parse_constant=lambda x: require(False, f"{where} {x}"))
+            try:
+                row = json.loads(text, object_pairs_hook=unique_fields, parse_float=finite_number,
+                                 parse_constant=finite_number)
+            except ValueError as exc:
+                raise ValueError(f"{where}: {exc}") from exc
+            require(isinstance(row,dict), where+" expected object")
             require(row["schema"] == "nl-lab/1" and row["module"] in EVENTS, where)
             require((row["module"] == "H") == feedback, where + " wrong stream")
             require(row["event"] in EVENTS[row["module"]], where + " unknown event")
@@ -671,9 +692,52 @@ def audit_frame(start, archive, objects):
     return frame
 
 
-def audit(folder):
+def compare_snapshot(folder, snapshot, archive):
+    """Check a pair without loading either JSONL history into memory."""
+    require(snapshot["status"]=="snapshot", "expected a snapshot as input")
+    final = audit(archive)
+    require(final["status"] in ("ended","interrupted"), "expected a final archive")
+    require(snapshot["trial_id"]==final["trial_id"], "snapshot and archive belong to different trials")
+    step = snapshot["last_step"]
+    require(step<=final["last_step"], "snapshot newer than archive")
+    # A private snapshot footer takes the next sequence number without consuming it.
+    # Compare original serialized lines, ignoring only BOM and newline conventions.
+    sizes = {"events.jsonl":-1, "feedback.jsonl":0}
+    for key, count in snapshot["events"].items():
+        sizes["feedback.jsonl" if key.startswith("H.") else "events.jsonl"] += count
+    for name, count in sizes.items():
+        with (folder/name).open(encoding="utf-8-sig") as copy, (archive/name).open(encoding="utf-8-sig") as source:
+            for index in range(count):
+                left, right = copy.readline(), source.readline()
+                require(left and left.rstrip("\n")==right.rstrip("\n"), f"{name} differs at line {index+1}")
+            later = source.readline()
+            if later:
+                row = json.loads(later)
+                closing_event = (row["module"],row["event"]) in (("H","stop"),("T","reset"),("O","reset"))
+                closing_event |= row["module"]=="O" and row["event"]=="lost" and row["object_id"]==0
+                require(row["step"]>step or row["step"]==step and closing_event,
+                        f"snapshot omitted {name} evidence at or before its cutoff")
+
+    frame = snapshot["last_frame"]
+    if frame and step==final["last_step"]:
+        require(frame==final["last_frame"], "same-step solver frames differ")
+    elif frame:
+        end = {item["object_id"]:item for item in final["last_frame"]}
+        for item in frame:
+            for field in ("drops","peak_m","penetration_steps"):
+                value, last = item[field], end[item["object_id"]][field]
+                require(value is None or last is not None and value<=last,
+                        f"snapshot {field} exceeds archive")
+    return dict(status=final["status"], last_step=final["last_step"],
+                event_rows=sizes["events.jsonl"], feedback_rows=sizes["feedback.jsonl"])
+
+
+def audit(folder, archive=None):
     with closing(rows(folder/"events.jsonl", False)) as main, closing(rows(folder/"feedback.jsonl", True)) as feedback:
-        return audit_streams(main, feedback)
+        result = audit_streams(main, feedback)
+    if archive is not None:
+        result["archive_match"] = compare_snapshot(folder, result, archive)
+    return result
 
 
 def audit_streams(main, feedback):
@@ -749,13 +813,14 @@ def audit_streams(main, feedback):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
+    parser.add_argument("--archive", type=Path, help="Compare this snapshot with its final trial directory")
     parser.add_argument("--profile", action="store_true", help="Print peak Python audit allocation to stderr")
     args = parser.parse_args()
     if args.profile:
         import tracemalloc
         tracemalloc.start()
     try:
-        result = audit(args.folder)
+        result = audit(args.folder, args.archive)
     except (OSError, KeyError, ValueError, TypeError, OverflowError) as exc:
         parser.error(f"cannot audit trial: {exc}")
     if args.profile:
