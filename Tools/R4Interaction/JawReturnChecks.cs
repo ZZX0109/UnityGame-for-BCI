@@ -233,6 +233,7 @@ partial class Check
                        clamp.Dwell==(cutoff=="cancel"?0:cutoff=="pending"?2:3),"wrong state at cutoff");
                 if(sequence) delayed.Save(trace,last);
                 trace.Snapshot(output,last);
+                if(sequence && dwell==2) delayed.Partial();
             }
             hints?.Stop();
             if(early)
@@ -252,7 +253,8 @@ partial class Check
             else if(restart) restarts++;
             else cases++;
         }
-        delayed.Recover(640,128);
+        delayed.Recover(640,128,64);
+        Console.WriteLine("PASS 64 partial retries with nested notification and another same-step save");
         Console.WriteLine($"PASS {cutoffs} jaw interruptions with snapshots before and after feedback stop");
         Console.WriteLine($"PASS {restarts} jaw restarts without a change of contact IDs");
         Console.WriteLine($"PASS {cases} staggered jaw returns with new bindings and long gaps");

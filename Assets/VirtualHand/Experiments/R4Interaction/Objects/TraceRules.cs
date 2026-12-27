@@ -429,6 +429,9 @@ namespace Neuralife.R4Interaction
         public void Flush(string root,Action<string> onSaved)
         {
             Exception first=null;
+            // A notification may request another flush. Finish updating the
+            // queue before observers can retry or enqueue more captures.
+            List<string> saved=null;
             for(int i=pending.Count-1;i>=0;i--)
             {
                 string path;
@@ -440,8 +443,9 @@ namespace Neuralife.R4Interaction
                 }
                 if(pending[i].IsSnapshot) SnapshotCount--;
                 pending.RemoveAt(i);
-                onSaved?.Invoke(path);
+                if(onSaved!=null) (saved??=new List<string>()).Add(path);
             }
+            if(saved!=null) foreach(string path in saved) onSaved(path);
             if(first!=null) throw first;
         }
     }

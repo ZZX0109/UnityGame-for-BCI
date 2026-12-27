@@ -13,7 +13,7 @@ partial class Check
         readonly string root, blocker;
         readonly HashSet<string> published=new HashSet<string>();
         string conflict;
-        int copies, trials;
+        int copies, trials, savedCopies, savedTrials, partials;
 
         public RetryBatch(string temp)
         {
@@ -35,7 +35,8 @@ partial class Check
             int sequence=trial.Sequence;
             Fails(()=>queue.SaveSnapshot(trial,step,root));
             copies++;
-            Expect(queue.SnapshotCount==copies && queue.TrialCount==trials && trial.Sequence==sequence,
+            Expect(queue.SnapshotCount==copies-savedCopies && queue.TrialCount==trials-savedTrials &&
+                trial.Sequence==sequence,
                 "failed copy not retained independently of the live trial");
         }
 
@@ -46,22 +47,55 @@ partial class Check
             bool duplicate=false;
             try { queue.Add(trial); }
             catch(InvalidOperationException) { duplicate=true; }
-            Expect(duplicate && queue.Count==copies+trials,"duplicate final cannot displace pending snapshots");
+            Expect(duplicate && queue.Count+published.Count==copies+trials,
+                "duplicate final cannot displace pending snapshots");
             if(conflict!=null) return;
             conflict=Path.Combine(root,trial.Id);
             File.WriteAllText(conflict,"keep trial");
         }
 
-        public void Recover(int expectedCopies,int expectedTrials)
+        void Publish(string path)
         {
-            void Publish(string path) => Expect(published.Add(path),"replayed a completed export");
+            Expect(published.Add(path) && File.Exists(Path.Combine(path,"events.jsonl")) &&
+                File.Exists(Path.Combine(path,"feedback.jsonl")),"duplicate or premature export notification");
+            if(Path.GetDirectoryName(path)==root) savedTrials++;
+            else savedCopies++;
+        }
+
+        void Unblock()
+        {
+            File.Move(blocker,blocker+".bak");
+            if(Directory.Exists(blocker+".saved")) Directory.Move(blocker+".saved",blocker);
+        }
+
+        // Retry from a save notification while the first archive is still
+        // blocked. The active trial will save again after feedback stops.
+        public void Partial()
+        {
+            Unblock();
+            bool retried=false;
+            Fails(()=>queue.Flush(root,path=>{
+                Publish(path);
+                if(retried) return;
+                retried=true;
+                Fails(()=>queue.Flush(root,Publish));
+            }));
+            Expect(retried && queue.Count==1 && queue.TrialCount==1 && savedTrials==trials-1 &&
+                savedCopies==copies && File.ReadAllText(conflict)=="keep trial","partial retry lost work");
+            Directory.Move(blocker,blocker+".saved");
+            File.Move(blocker+".bak",blocker);
+            partials++;
+        }
+
+        public void Recover(int expectedCopies,int expectedTrials,int expectedPartials=0)
+        {
             Fails(()=>queue.Flush(root,Publish));
-            Expect(queue.SnapshotCount==copies && queue.TrialCount==1 && published.Count==trials-1,
+            Expect(queue.SnapshotCount==copies-savedCopies && queue.TrialCount==1 && savedTrials==trials-1,
                 "one conflicting final should not starve other trials");
             Fails(()=>queue.Flush(root,Publish));
             Expect(File.ReadAllText(blocker)=="keep snapshots" && File.ReadAllText(conflict)=="keep trial",
                 "overwrote an unrelated file");
-            File.Move(blocker,blocker+".bak");
+            Unblock();
             Fails(()=>queue.Flush(root,Publish));
             Expect(queue.Count==1 && queue.SnapshotCount==0 && published.Count==trials-1+copies,
                 "restoring the snapshot directory should release just the pending copies");
@@ -69,7 +103,7 @@ partial class Check
             queue.Flush(root,Publish);
             queue.Flush(root,Publish);
             Expect(queue.Count==0 && published.Count==copies+trials &&
-                   copies==expectedCopies && trials==expectedTrials,
+                   copies==expectedCopies && trials==expectedTrials && partials==expectedPartials,
                 "incomplete recovery or duplicate notification");
             Expect(Directory.GetDirectories(root,".partial-*",SearchOption.AllDirectories).Length==0,
                 "orphaned temporary export after retry");
