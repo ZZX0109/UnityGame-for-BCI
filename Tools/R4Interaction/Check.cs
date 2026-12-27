@@ -145,6 +145,11 @@ partial class Check
             TraceProbe(32768,args.Length>1?args[1]:null);
             return;
         }
+        if(args.Length>0 && args[0]=="--region-tools")
+        {
+            RegionTools(args[1]);
+            return;
+        }
         if(args.Length>0 && args[0]=="--support-demo")
         {
             SlipSupport(args[1],"synthetic-support-demo");
@@ -238,6 +243,7 @@ partial class Check
         Cooldown(root:args.Length>0?args[0]:null);
         MultiContact(root:args.Length>0?args[0]:null);
         ConcurrentCues();
+        RegionTools(root:args.Length>0?args[0]:null,revision:args.Length>1?args[1]:"test");
         SlipSupport(args.Length>0?args[0]:null,args.Length>1?args[1]:"test");
         SlipContinuity(root:args.Length>0?args[0]:null);
         RegionRecovery(root:args.Length>0?args[0]:null);

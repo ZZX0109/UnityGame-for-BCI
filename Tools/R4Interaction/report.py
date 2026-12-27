@@ -80,6 +80,7 @@ class FeedbackAudit:
                     and self.strict and "frame_v" in start and self.condition!="Off", "feedback stop metadata")
         self.observed = set()
         self.confirmed = set()
+        self.region_tools = {}
         self.anchors = {}
         self.hand_gaps = {}
         self.requests = {}
@@ -186,7 +187,18 @@ class FeedbackAudit:
         # step cannot establish or erase the preceding step's evidence.
         if self.version in (3,4):
             for row in self.anchors.values():
-                target = (row["side"],row["object_id"],row["tool_id"],row["zone"])
+                side, obj, zone, tool = row["side"], row["object_id"], row["zone"], row["tool_id"]
+                region = (side,obj,zone)
+                previous = self.region_tools.get(region)
+                if previous is not None and previous[0]!=tool:
+                    # One patch can produce multiple cues but only one
+                    # tool binding per step. Retire the old binding after
+                    # all continuations have read the previous step.
+                    require(previous[1]!=row["step"], "conflicting region tools")
+                    for cue in ("first","stable","slip"):
+                        self.confirmed.discard((side,obj,previous[0],zone,cue))
+                self.region_tools[region] = (tool,row["step"])
+                target = (side,obj,tool,zone)
                 reason = row["reason"]
                 if reason in ("invalid","release","drop","first"):
                     for cue in ("stable","slip"):

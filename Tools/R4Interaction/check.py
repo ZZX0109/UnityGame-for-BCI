@@ -630,6 +630,55 @@ def read_pair(parent):
             for name in ("events.jsonl","feedback.jsonl")]
 
 
+def check_region_tools(root):
+    cases = continued = memory = rejected = 0
+    for path in root.glob("*/events.jsonl"):
+        data, hints = read_pair(path.parent)
+        report = audit(path.parent)
+        _, incoming, _, offset, change, slip, prior = report["layout"].split("-")
+        incoming, change, slip = int(incoming), int(change), int(slip)
+        first = 2 + round(.18/data[0]["fixed_dt_s"]) + (int(offset)-1)
+        cues = [r for r in hints if r["event"]=="observation" and r["zone"]==7]
+        expected = {"first":first, "slip":slip, "stable":first+2}
+        require(len(cues)==3 and {r["reason"]:r["step"] for r in cues}==expected, "lost returning cue")
+        for row in cues:
+            t, reason = row["step"], row["reason"]
+            active = incoming==301 and (t<change or t==change and prior!="gap")
+            ready = t-{"first":2,"slip":3,"stable":4}[reason]>=9
+            outcome = "cooldown" if not ready else "continuing" if active else "request"
+            require(row["tool_id"]==incoming and row["output"]==outcome, "tool switch altered cue")
+            if outcome!="continuing":
+                continue
+            continued += 1
+            missing = reason=="slip" and prior=="memory" and t==change
+            memory += int(missing)
+            require(row["continued_from"]==6 and bool(row.get("prior_slip_missing"))==missing,
+                    "wrong tool or displacement history")
+
+            # Insert an observable rebind on the original region. A change
+            # on this step leaves the previous step intact. One step earlier
+            # the old tool must already have lost that region's support.
+            prefix = [r for r in hints if r["step"]<t]
+            seq = len(prefix)+2
+            invalid = dict(hints[0],seq=seq,step=t,t_us=row["t_us"],tool_id=302,
+                           reason="invalid",valid=False,held=False,proxy=None,gap_m=None,
+                           slip_m=None,output="no_data")
+            target = dict(row,seq=seq+1)
+            audit_streams(iter(data),iter([*prefix,invalid,target]))
+            earlier = dict(invalid,step=t-1,t_us=round((t-1)*data[0]["fixed_dt_s"]*1e6))
+            for changed, error in ((earlier,"unconfirmed supporting region"),
+                                   (dict(invalid,zone=7),"conflicting region tools")):
+                try:
+                    audit_streams(iter(data),iter([*prefix,changed,target]))
+                except ValueError as exc:
+                    require(error in str(exc),str(exc))
+                    rejected += 1
+        cases += 1
+    require((cases,continued,memory,rejected)==(360,190,10,380),
+            f"tool history cases={cases} continued={continued} memory={memory} rejected={rejected}")
+    print("PASS 360 tool rebind archives, 190 same-step controls, 380 contradictory tool records rejected")
+
+
 def check_slip_support(root):
     rows, groups = [], {}
     rejected = 0
@@ -1969,6 +2018,7 @@ def main():
         check_hand_gap_feedback(Path(temp)/"hand-loss")
         check_cooldown(Path(temp)/"cooldown")
         check_regions(Path(temp)/"regions")
+        check_region_tools(Path(temp)/"tool-change")
         check_slip_continuity(Path(temp)/"slip-continuity")
         support_rows=check_slip_support(Path(temp)/"support")
         check_cues(Path(temp)/"decisions")

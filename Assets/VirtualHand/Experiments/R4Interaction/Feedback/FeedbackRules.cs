@@ -106,7 +106,7 @@ namespace Neuralife.R4Interaction
         sealed class History
         {
             public bool Contact,Stable,Slip,SlipMissing,Penetrating,Held,Released;
-            public int Count,StableCount,Last,Tool;
+            public int Count,StableCount,Last,Tool,PriorTool;
             public Activity Prior;
             public Activity Active => (Contact?Activity.Touch:0) |
                 (Stable?Activity.Stable:0) | (Slip?Activity.Slide:0) |
@@ -191,8 +191,12 @@ namespace Neuralife.R4Interaction
             // invalidates the contact, not that ownership transition.
             // Freeze the previous step before changing this region. Another
             // region of this object may be read before or after this one.
-            bool gap=step!=h.Last+1 || h.Tool!=p.Tool;
-            h.Prior=gap?Activity.None:h.Active;
+            // A rebind resets this region immediately, but another region
+            // can still refer to its old tool and activity from step - 1.
+            bool adjacent=step==h.Last+1;
+            h.PriorTool=h.Tool;
+            h.Prior=adjacent?h.Active:Activity.None;
+            bool gap=!adjacent || h.Tool!=p.Tool;
             bool gapLoss=gap && h.Tool==p.Tool && h.Held && p.Dropped;
             if(gap) { h.ForgetContact(); h.Penetrating=false; }
             h.Last=step;
@@ -302,9 +306,10 @@ namespace Neuralife.R4Interaction
             if(cue==Activity.None) return null;
             for(int zone=0;zone<8;zone++)
             {
-                if(zone==p.Zone || !state.TryGetValue((p.Side,p.Id,zone),out var other) || other.Tool!=p.Tool)
-                    continue;
-                var prior=other.Last==step?other.Prior:other.Last==step-1?other.Active:Activity.None;
+                if(zone==p.Zone || !state.TryGetValue((p.Side,p.Id,zone),out var other)) continue;
+                bool updated=other.Last==step;
+                if((updated?other.PriorTool:other.Tool)!=p.Tool) continue;
+                var prior=updated?other.Prior:other.Last==step-1?other.Active:Activity.None;
                 if((prior & cue)==0) continue;
                 if(cue!=Activity.Slide) return zone;
                 if((prior & Activity.SlipMissing)!=0) memoryMask|=1<<zone;
