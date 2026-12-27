@@ -1,0 +1,9 @@
+# R6 数据登记
+
+访问日 2026-12-27。只在 /workspace/cache 或指定仓库外目录保存原始数据。归档下载前大小和 SHA256 待核实，下载后见 manifest.json。仓库只提交代码、合成样例、配置、匿名统计和必要署名，不提交人体原始数据或原始试次。许可不推及其他资产。
+
+* [UCI 481](https://archive.ics.uci.edu/dataset/481/emg+data+for+gestures) N. Krilova, I. Kastalskiy, V. Kazantsev, V.A. Makarov, S. Lobov (2018), EMG Data for Gestures, DOI 10.24432/C5ZP5C，CC BY 4.0。uci.zip 约 17 MB，两个采集轮，ms、8 路、标签 0–7。未给传感单位与既有硬件滤波，识别和回放用，不做临床解释。0 未标，7 非全员。
+* [GRABMyo 1.0.2](https://physionet.org/content/grabmyo/1.0.2/) Jiang, Pradhan & He (2022) DOI 10.13026/dzhr-nj10，CC BY 4.0。原文 Pradhan, He & Jiang Sci Data 9,733 DOI 10.1038/s41597-022-01836-y，PhysioNet Pollard et al. DOI 10.1038/s44360-026-00096-z。计划 Session1/2 participant1 gesture16/17 trial1 .hea/.dat，10240×32，2048 Hz，约 2.6 MB，四列未用。仅比较跨日同人小样本。
+* D3 仅引用本库 R5 固定回归统计，绝不当盲测。
+* [CMU Graphics Lab Motion Capture Database](https://mocap.cs.cmu.edu/) NSF EIA-0196217。拟用 01/07 骨架与步行 .asf/.amc，轴顺序随文件，约数 MB，按官网 FAQ 复核后仅用于离线运动分析。
+* [AndyData](https://zenodo.org/records/1472214) 待查文件、大小和许可，仅在允许时分析配对运动趋势。其余候选不默认导入，尤其不使用受限的 ARCTIC、PartNet-Mobility、ContactPose、公司数据或厂商模型。
