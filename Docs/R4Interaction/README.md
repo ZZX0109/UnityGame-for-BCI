@@ -7,7 +7,7 @@
 在仓库根目录运行。已验证 Python 3.12、.NET 8，基线提交需在本地可读。输出使用新目录。
 
 ```bash
-python Tools/R4Interaction/check.py
+python Tools/R4Interaction/check.py --tip-report MyTips.csv
 python Tools/R4Interaction/study.py --demo --out MyDemo
 python Tools/R4Interaction/study.py --exchange-demo --out MyExchanges
 python Tools/R4Interaction/study.py --concurrent-demo --out MyHands
@@ -36,6 +36,12 @@ python Tools/R4Interaction/unity_evidence.py
 点击“换柄失效”定位第 7 步。第 6 轮中 #310 是原目标，#311 是另一件已占用物。占用不代表已经确认接手。原手只记一次脱落，换柄不会继承夹紧指令。第 10 步重新按下，点击末次“夹住”可定位到第 12 步。轨迹坐标仅用于示意，每轮结束时仍夹着物体，不计入练习历史。
 
 打开 `MyJawGaps/index.html` 查看八轮连续夹取。前四轮为餐夹，后四轮为镊子。每组依次为原手持柄、原手持柄并有占用、换手持柄、换手持柄并有占用。可先看第 4 轮，点击 #310 的两次“丢步后失效”，定位第 10、21 步。原夹头接触已失效，该步没有轨迹点，也不产生模拟反馈请求。手柄丢步单列，目标仅记两次失效。点击“夹住”检查第 4、15、26 步。只有第 29 步记为主动释放。这里只检验事件和持有状态，坐标为合成占位值，不评价抓放效果。
+
+打开 `MyTips.csv` 核对 192 轮交替接触的合成试次。去掉 `--tip-report MyTips.csv` 仍执行相同的离线检查。只有自检全部通过才写新文件，已有文件不会被覆盖。
+
+1. 按 `tool_id` 和 `side` 筛选餐夹 301 或镊子 302、左手或右手。第 6 步只剩一个夹头接触原物，`visible_zone` 为区 6 或 7，缺测夹头不发请求。交换 `fixture_first_zone` 后，两区的实际反馈应保持一致。
+2. `fixture_free_step` 取第 11、12 或 13 步。对照 `fixture_return_step` 第 12 步的单侧接触，分别对应占用提前、同时或稍后解除。两侧第 13 步恢复。第 14 步重新按下，第 16 步重新夹住，第 18 步主动松夹。未做装盘，本例的 placed 为 0。
+3. `zone6_output` 与 `zone7_output` 表示脱落当步的两区输出。Fake 只产生一次 simulated 回执。Unsupported 记为 unsupported，Visual 仅有视觉提示，Off 没有观察事件。空白表示该项没有记录。所有时间都是合成步号，不能用来估计设备延迟。
 
 打开 `MyStaggered.csv` 可查看 3200 组离线合夹记录。每轮从一次原目标失效开始，步号 1 是再次按下后的第一步。试次中的 `free_at` 表示 #310 解除占用的步号，`contact_at` 表示当前目标恢复双侧接触的步号。两者相差最多四步。按 `reason` 筛选可区分当步仍被占用的 `owned` 和恢复接触时已过期的按压 `retry_pinch`。正常接近时拒绝和重按栏留空。步号来自合成输入，不能换算为设备响应时间。
 
