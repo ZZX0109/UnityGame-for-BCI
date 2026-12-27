@@ -1,0 +1,108 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>标定与试验计划</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:960px;background:#f2f5f6;color:#173340;padding:4vw;font:16px/1.6 system-ui}
+h1{margin:.2em 0}p{color:#495f69}fieldset{background:#fff;border:1px solid #d7e1e5;border-radius:10px;padding:20px;display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));margin:22px 0}
+legend{font-weight:700;color:#146c6c;padding:0 7px}label{display:grid;gap:4px}input,button,select,textarea{padding:9px;border:1px solid #a2b4bc;background:white;font:inherit;color:inherit;border-radius:6px;min-width:0;width:100%}
+button{background:#116764;color:white;cursor:pointer;margin:5px 0}textarea,.full{grid-column:1/-1}#notice{font-weight:700;color:#914322}
+footer{margin-top:18px;border-left:4px solid #077874;padding-left:14px}
+</style><main>
+<strong>离线工具　/　标定与试验</strong><h1>生成试验配置</h1>
+<p>仅供工程验证。请在本机使用匿名代号。换人、换手、换设备或重新佩戴后须重新测量。工作区和长度使用毫米，不含任何默认人体尺寸。页面不调用设备，不保存历史。</p>
+<label>载入本工具导出的本地配置<input type="file" id="file" accept=".json"></label>
+<form id="form">
+<fieldset id="rig"><legend>01　确认本次佩戴</legend>
+<label>操作手<select id="side"><option value="Left">左手</option><option value="Right">右手</option></select></label>
+</fieldset>
+<fieldset id="geometry"><legend>02　记录测量值</legend></fieldset>
+<fieldset id="trial"><legend>03　设置试验</legend>
+<label>场景<select id="scene"><option value="w02-pour">倒奶</option><option value="w02-cup">单杯</option><option value="goose">整理</option></select></label>
+<label>模式<select id="mode"><option value="assessment">评估</option><option value="practice">练习</option></select></label>
+<label>提示<select id="hints" disabled><option value="off">关闭</option><option value="on">开启</option></select></label>
+<label class="full">目标 XYZ（每行三个数，用英文逗号分隔）<textarea rows="3" id="targets" required></textarea></label>
+</fieldset>
+<fieldset id="guard"><legend>04　锁定复核阈值</legend>
+<p class="full">下列初始值仅用于演练。现场使用需独立审批和标定，阈值随场景保存。</p>
+</fieldset>
+<footer><div id="summary"></div><div id="notice" role="alert"></div></footer>
+<button>导出 JSON 配置</button></form></main>
+<script>
+const $=k=>document.getElementById(k);
+const codes=['subject','device','build','mount','room'];
+const body=['palm_mm','upper_mm','forearm_mm'];
+const plan=['session','seed','repeat_pairs','rest_ms','limit_ms','gap_ms'];
+const guards=['false_grabs_max','broken_fraction_max','release_ms_max','missing_fraction_max','penetration_mm_max'];
+function add(parent,id,title,val='',min=null,max=null,step=1){
+ const label=document.createElement('label');label.textContent=title;
+ const el=document.createElement('input');el.id=id;el.required=true;el.value=val;
+ if(min!==null){el.type='number';el.min=min;el.max=max;el.step=step}
+ label.append(el);$(parent).append(label);return el;
+}
+codes.forEach((k,i)=>add('rig',k,['对象代号','设备','构建号','佩戴批次','工位'][i]).pattern='[a-zA-Z0-9][a-zA-Z0-9_\\-]{0,39}');
+$('build').pattern='[a-zA-Z0-9][a-zA-Z0-9._\\-]{0,99}';
+body.forEach((k,i)=>add('geometry',k,['掌宽','上臂长','前臂长'][i],'',1,1000,'any'));
+add('geometry','low','工作区下限 XYZ');add('geometry','high','工作区上限 XYZ');
+add('geometry','at','标定时间（含时区）',new Date().toISOString());
+add('geometry','expires','失效时间（含时区）',new Date(Date.now()+3600000).toISOString());
+plan.forEach((k,i)=>add('trial',k,['新会话号','随机种子','每目标配对数（偶数）','休息 ms','每次时限 ms','帧间隔上限 ms'][i],
+ [crypto.getRandomValues(new Uint32Array(1))[0]%2147483647+1,107,2,1000,30000,45][i],
+ [1,0,2,0,1,1][i],[2147483647,2147483647,100,3600000,3600000,1000][i],i===2?2:1));
+guards.forEach((k,i)=>add('guard',k,['误抓次数上限','中断比例上限','松手延迟上限 ms','缺测比例上限','穿入上限 mm'][i],
+ [0,.1,120,.05,2][i],i===2?1:0,[10000,1,60000,1,100][i],i?'any':1));
+function update(){
+ $('hints').disabled=$('mode').value==='assessment';if($('hints').disabled)$('hints').value='off';
+ const n=$('targets').value.trim().split('\n').filter(x=>x.trim()).length;
+ $('summary').textContent=n+' 个目标　·　'+n*Number($('repeat_pairs').value)*2+' 次试验　·　每个目标平衡 AB 与 BA';
+ $('notice').textContent='';
+}
+$('form').oninput=update; update();
+const values=keys=>Object.fromEntries(keys.map(k=>[k,Number($(k).value)]));
+function check(ok,msg){if(!ok)throw Error(msg)}
+function xyz(s){const p=s.split(',');check(p.length===3&&p.every(x=>x.trim()&&Math.abs(Number(x))<=2000),'请检查三维坐标，每个分量限定在 ±2000 mm');return p.map(Number)}
+let loaded=null;
+function build(){
+ const setup=Object.fromEntries([...codes,'side'].map(k=>[k,$(k).value]));
+ const at=$('at').value,expires=$('expires').value;
+ check([at,expires].every(t=>/(Z|[+-]\d\d:\d\d)$/.test(t))&&Date.parse(at)<=Date.now()&&Date.now()<Date.parse(expires),'请重新标定或检查时区');
+ const workspace_mm=[$('low'),$('high')].map(x=>xyz(x.value));
+ const [lo,hi]=workspace_mm;check(lo.every((v,i)=>v<hi[i]),'请检查上下限');
+ const targets_mm=$('targets').value.trim().split('\n').map(xyz);
+ check(targets_mm.length<=50&&targets_mm.every(t=>t.every((x,i)=>lo[i]<=x&&x<=hi[i])),'目标超出工作区或超过 50 个');
+ const scene=$('scene').value,mode=$('mode').value;
+ const calibration={schema:'reach-cal/1',source:'local',setup,at,expires,...values(body),workspace_mm};
+ if(loaded) check(JSON.stringify(setup)===loaded,'佩戴设置变化，请重新标定并新建配置');
+ const protocol={schema:'trial-plan/1',setup,scene,mode,...values(plan),hints:$('hints').value==='on',targets_mm,guards:{schema:'review-guard/1',scene,...values(guards)}};
+ check(protocol.limit_ms>=protocol.gap_ms,'请检查时限与间隔');
+ return {calibration,protocol,current:setup};
+}
+$('form').onsubmit=e=>{
+ e.preventDefault();try{
+ const doc=build(), a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(doc,null,2)],{type:'application/json'}));
+ a.download='session-'+doc.protocol.session+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+ $('notice').textContent='配置已导出。请运行 protocol.py 校验并冻结顺序。';
+ }catch(err){$('notice').textContent=err.message}
+};
+function canonical(o){
+ if(Array.isArray(o))return o.map(canonical);
+ if(o && typeof o==='object')return Object.fromEntries(Object.keys(o).sort().map(k=>[k,canonical(o[k])]));
+ return o;
+}
+const sorted=o=>JSON.stringify(canonical(o));
+$('file').onchange=async()=>{
+ try{
+ const doc=JSON.parse(await $('file').files[0].text()), c=doc.calibration,p=doc.protocol;
+ check(c.source==='local'&&c.schema==='reach-cal/1'&&p.schema==='trial-plan/1'&&p.guards.schema==='review-guard/1'&&p.guards.scene===p.scene&&sorted(c.setup)===sorted(doc.current)&&sorted(c.setup)===sorted(p.setup),'配置版本、当前佩戴或场景不符');
+ for(const k of [...codes,'side'])$(k).value=c.setup[k];
+ for(const k of [...body,'at','expires'])$(k).value=c[k];
+ for(const k of [...plan,'mode','scene'])$(k).value=p[k];
+ for(const k of guards)$(k).value=p.guards[k];
+ $('hints').value=p.hints?'on':'off';
+ $('targets').value=p.targets_mm.map(t=>t.join(',')).join('\n');
+ $('low').value=c.workspace_mm[0].join(',');$('high').value=c.workspace_mm[1].join(',');
+ loaded=null;const out=build();loaded=JSON.stringify(out.current);
+ check($('form').checkValidity()&&sorted(out)===sorted(doc)&&(!p.hints||p.mode==='practice'),'导入配置无效');
+ update();
+ }catch(err){$('notice').textContent=err.message;loaded='invalid'}
+};
+</script></html>

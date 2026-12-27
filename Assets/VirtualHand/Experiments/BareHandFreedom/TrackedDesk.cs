@@ -51,6 +51,8 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 return result;
             }
             internal readonly float[][] digitMm={new float[5],new float[5]};
+            internal readonly float[] bestDot={2,2};
+            internal readonly int[] nearestPair=new int[2];
             int ConfirmedSupport(int h)
             {
                 int result=0;
@@ -356,6 +358,8 @@ namespace Neuralife.VirtualHand.TrackedTasks
             void ClearMeasurements(int h)
             {
                 masks[h]=crossMask[h]=pairCount[h]=0;
+                bestDot[h]=2;
+                nearestPair[h]=0;
                 for(int j=0;j<5;j++) digitMm[h][j]=9999;
                 clearance[h]=float.NaN;
             }
@@ -542,6 +546,11 @@ namespace Neuralife.VirtualHand.TrackedTasks
                     for(int j=i+1;j<5;j++)
                     {
                         float alignment=Vector3.Dot(normals[i],normals[j]);
+                        if(desk.RecordGripEvidence && gaps[i]<=DriftLimit && gaps[j]<=DriftLimit && alignment<bestDot[h])
+                        {
+                            bestDot[h]=Mathf.Clamp(alignment,-1,1);
+                            nearestPair[h]=(1<<i)|(1<<j);
+                        }
                         if(alignment>-.4f)
                         {
                             // A fast translation yaws the two normals while the dynamic
@@ -1007,8 +1016,27 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 if(c.Reserves(h)) claimed[h]=p.Id;
             }
         }
+        // Additional local observations only. No scoring or contact decisions consume them.
+        internal bool RecordGripEvidence;
+        [Serializable] sealed class Evidence
+        {
+            public string schema="pour-evidence/1",build=Application.version+"-"+Application.buildGUID;
+            public bool practice;
+            public Pose leftPalm,rightPalm;
+            public float bottomMm,radiusMm,heightMm,leftDot,rightDot;
+            public int leftNear,rightNear;
+        }
+        Evidence Observe(Contact c)
+        {
+            if(Mode!=0 || !RecordGripEvidence) return null;
+            return new Evidence{practice=Suite.Practice,bottomMm=c.Lift*1000,
+                radiusMm=c.item.Size.x*500,heightMm=c.item.Size.y*1000,
+                leftPalm=tracked[0]?palms[0]:default,rightPalm=tracked[1]?palms[1]:default,
+                leftNear=c.nearestPair[0],rightNear=c.nearestPair[1],leftDot=c.bestDot[0],rightDot=c.bestDot[1]};
+        }
         [Serializable] sealed class Entry
         {
+            public Evidence gripDetail;
             public string schema="tracked-training/1",source=Application.isBatchMode?"Unity/batch-simulation":"XRHands/inferred",status,grip;
             public int step,mode,id,owner,left,right,support,secondHolder,leftPairs,rightPairs;
             public float[] leftDigitMm,rightDigitMm;
@@ -1184,7 +1212,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
                     secondHolder=p.Held && p.SecondHolder.HasValue?(int)p.SecondHolder.Value:-1,
                     dynamicSequence=DynamicSequence,leftSequence=LeftSequence,rightSequence=RightSequence,epoch=Epoch,
                     leftPairs=c.PairBits(0),rightPairs=c.PairBits(1),leftDigitMm=c.digitMm[0],rightDigitMm=c.digitMm[1],
-                    gripPolicy=c.Guarded?"pour_guard_1":"baseline",recoveryKind=c.RecoveryKind,
+                    gripPolicy=c.Guarded?"pour_guard_1":"baseline",recoveryKind=c.RecoveryKind,gripDetail=Observe(c),
                     releaseReason=c.ReleaseForLog(),grip=Mode<=2?c.Phase.ToString():null,left=c.masks[0],right=c.masks[1],
                     support=p.SupportMask,success=done,flowing=Suite.Flowing,onTarget=Suite.OnTarget,
                     receivedMl=Suite.MilkInCupL*1000,spilledMl=Suite.MilkSpilledL*1000,

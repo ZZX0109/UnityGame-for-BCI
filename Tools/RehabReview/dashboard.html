@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>抓放评估 · 试次复核</title>
+<style>
+*{box-sizing:border-box}body{background:#f2f5f6;color:#18333c;font:15px/1.55 system-ui;margin:0}
+main{margin:auto;max-width:1340px;padding:4vw}header{border-left:6px solid #13837f;padding-left:20px;margin-bottom:22px}
+h1,h2{font-weight:650;margin:.4em 0}p,small{color:#4e666e}small{letter-spacing:2px}
+#filters,#cards{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0}
+label{display:grid;gap:5px;flex:auto}select,button{font:inherit;color:inherit;background:white;border:1px solid #bccfd2;border-radius:7px;padding:8px}
+article,section{padding:16px;background:white;border-radius:10px;border:1px solid #dae4e6}
+article{flex:1;min-width:130px}b{display:block;font-size:24px;color:#066b69}
+table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:left;font-variant-numeric:tabular-nums}
+td,th{padding:10px;border-bottom:1px solid #dfe9e9}th{background:#e9f1f2}
+section{overflow:auto;margin:12px 0}button{cursor:pointer}button:hover,button:focus{background:#dcf7ef}
+#detail{white-space:pre-wrap;overflow-wrap:anywhere}tr[data-fail]{color:#993b24}
+@media print{#filters,button{display:none}section{overflow:visible}table{font-size:10px}td,th{padding:3px}}
+</style>
+<main>
+<header><small>W02　/　取放任务</small><h1>抓放试次复核</h1>
+<p>仅在本机读取。合成、仿真与设备输入分开核对。解除持有不等于真实掉落。失效段包含追踪、时序等异常。</p></header>
+<div id="filters"></div><div id="cards"></div>
+<section><table><thead><tr id="heads"></tr></thead><tbody id="rows"></tbody></table></section>
+<section><h2>单次记录</h2><div id="detail"></div></section>
+<section id="cmp"><h2 id="comparison"></h2><p>全量分层描述，独立于上方筛选。差值按后版减前版计算，缺测留空。不同任务、策略、辅助或规则不作合并，也不代表个体配对效果。</p><div id="diff"></div></section>
+<p>时长单位为毫秒，滑移单位为毫米。中断按标注段计，意外解除按次计。粘手为超时窗口，含观察截止仍未释放。— 表示无记录或分母为零。未测试次的实际辅助情况未知。</p>
+<button onclick="window.print()">打印当前报告</button></main>
+<script>
+const data=/*DATA*/null;
+const $=id=>document.getElementById(id);
+function add(parent,tag,text){const n=document.createElement(tag);n.textContent=text??'—';parent.append(n);return n}
+const names={'synthetic/test':'合成','Unity/batch-simulation':'仿真','XRHands/inferred':'设备输入',independent:'独立',assisted:'辅助',mixed:'混合',unknown:'未知',assessment:'评估',practice:'练习',baseline:'基线',pour_guard_1:'候选',normal:'常规',negative:'反例',gap:'中断',handoff:'换手',early:'提前释放',drag:'拖行',obstruction:'遮挡'};
+function label(k,v){return k==='hand'?['左','右'][v]:k==='rules'?v.slice(0,10):names[v]??v}
+const fields={source:'来源',build:'构建',hand:'手侧',mode:'模式',assistance:'辅助',policy:'策略',task:'任务',rules:'规则摘要'};
+const filters=Object.entries(fields).map(([k,title])=>{
+ const select=add(add($('filters'),'label',title),'select','');
+ select.add(new Option('全部',''));
+ for(const v of new Set(data.rows.map(r=>r[k])))select.add(new Option(label(k,v),v));
+ select.onchange=render;return [select,k];
+});
+const ratio=(n,d)=>d?n+' / '+d:'—';
+for(const title of ['批次·编号','来源 / 构建','手侧 / 辅助','任务 / 策略','结果','有效','静持','滑移 P95','中断 / 搬运','意外解除','粘手 / 张开','失效段','重试','未知窗'])add($('heads'),'th',title);
+function focusRow(r){
+ $('detail').textContent=r?'批次 '+r.batch+' · 试次 '+r.run+'　'+(r.missing?'未测 / '+r.missing:
+ '全程采样 '+(r.elapsed??'—')+' ms　有效 '+r.active+' ms　截止未释放 '+(r.stuck??'—')+'\n物理步　'+r.steps.map(e=>e.join(' · ')).join('　→　')):'当前条件没有试次';
+}
+function render(){
+ const rows=data.rows.filter(r=>filters.every(([s,k])=>!s.value||s.value===String(r[k])));
+ const obs=rows.filter(r=>!r.missing);
+ $('cards').replaceChildren();$('rows').replaceChildren();
+ for(const [k,v] of [['记录 / 计划',obs.length+' / '+rows.length],['流程完成',obs.filter(r=>r.complete).length],['未测',rows.length-obs.length],['失效段',obs.reduce((s,r)=>s+r.losses,0)],['未知窗',obs.reduce((s,r)=>s+r.unknown,0)],['无有效标注',obs.filter(r=>!r.verified).length]])add(add($('cards'),'article',k),'b',v);
+ for(const r of rows){
+  const tr=add($('rows'),'tr','');
+  if(!r.complete)tr.dataset.fail='';
+  const btn=add(add(tr,'td',''),'button',r.batch+' · '+r.run);btn.onclick=()=>focusRow(r);
+  for(const v of [names[r.source]+' / '+r.build,label('hand',r.hand)+' / '+names[r.assistance],names[r.task]+' / '+names[r.policy],r.missing?'未测':r.complete?'完成':r.abort,r.active,r.static,r.slip,ratio(r.broken,r.carry),r.unexpected,ratio(r.late,r.opens),r.losses,r.retry,r.unknown])add(tr,'td',v);
+ }
+ focusRow(rows[0]);
+}
+render();
+$('cmp').hidden=!data.builds;
+if(data.builds){
+ $('comparison').textContent=data.builds.join(' → ');
+ if(!data.comparisons.length)add($('diff'),'p','没有可比记录');
+ for(const c of data.comparisons){
+  const text=Object.keys(fields).filter(k=>k!=='build').map(k=>label(k,c[k])).join(' · ');
+  add($('diff'),'p',text+'　实录 '+c.before.observed+' → '+c.after.observed+'　有效时长中位数差 '+(c.delta.medianActiveMs??'—')+'　重试中位数差 '+(c.delta.medianRetries??'—'));
+ }
+}
+</script></html>

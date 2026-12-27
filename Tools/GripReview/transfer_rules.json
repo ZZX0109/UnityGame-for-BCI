@@ -1,0 +1,13 @@
+{
+  "schema": "pour-transfer-rules/1",
+  "scene": 0,
+  "liftMm": 10,
+  "travelMm": 50,
+  "staticMs": 180,
+  "staticMaxMmS": 30,
+  "tableBandMm": 3,
+  "settleMs": 100,
+  "lateMs": 120,
+  "jumpMm": 20,
+  "proxyToleranceMm": 2
+}

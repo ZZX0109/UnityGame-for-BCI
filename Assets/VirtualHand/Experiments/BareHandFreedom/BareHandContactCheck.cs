@@ -18,6 +18,8 @@ namespace Neuralife.VirtualHand
         public bool showSkeletons;
         [Tooltip("Opt in before placement. W02 pouring only. Pauses scoring during any recovery.")]
         public bool guardedPour;
+        [Tooltip("Record local palm poses and vessel diagnostics for an approved W02 review. Off by default.")]
+        public bool recordGripEvidence;
         bool overlayDrawn;
         TrackedTasks.TrackedDesk training;
         BoxCollider trainingTable;
@@ -350,6 +352,7 @@ namespace Neuralife.VirtualHand
             Physics.SyncTransforms();
             training=new TrackedTasks.TrackedDesk(trainingTable,writer,resumeMode,lab.trackingStatus.font,priorAttempt,
                 GuardedPourRequested());
+            training.RecordGripEvidence=recordGripEvidence || Array.IndexOf(Environment.GetCommandLineArgs(),"-nlGripEvidence")>=0;
             lab.dualArms.Desk=training;
             Debug.Log($"[Training] anchored head={head.position:F3} desk={trainingTable.transform.localPosition:F3} yaw={yaw.eulerAngles.y:F1}");
         }

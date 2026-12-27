@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import time
+from inventory import git
 
 
 def specs(grip, goose, arm):
@@ -18,6 +19,9 @@ def specs(grip, goose, arm):
     yield "review-python", grip/"Tools"/"RehabReview", tests
     yield "grip-python", g, tests
     yield "grip-csharp", g, ["bash", "check-core.sh"]
+    yield "entry-python", goose/"Tools"/"EntryReview", tests
+    yield "motor-python", arm/"Tools"/"MotorReview", tests
+    yield "workshop-csharp", game, ["bash", "tests/check-workshop.sh"]
     yield "game-python", game, tests + ["-s", "tests"]
     yield "game-rules", game, ["node", "--test", *sorted(str(p.relative_to(game)) for p in
                                                       (game/"tests").glob("*.test.mjs"))]
@@ -30,6 +34,12 @@ def specs(grip, goose, arm):
 def classify(name, code, output):
     if code:
         return "failed"
+    if name == "r4-regression":
+        if (not re.search(r"\b[1-9]\d* passed", output) or "skipped=" in output
+                or re.search(r"\b[1-9]\d* skipped", output) or len(re.findall(r"Ran [1-9]\d* tests?",output)) < 6):
+            return "incomplete"
+    if name == "r4-csharp" and not re.search(r"\b[1-9]\d* checks passed",output):
+        return "incomplete"
     if name.endswith("-python"):
         n = re.search(r"Ran (\d+) tests?", output)
         if not n or not int(n[1]) or "skipped=" in output or "expected failures=" in output:
@@ -55,6 +65,14 @@ def run(name, folder, command, timeout):
     return dict(name=name, status=status, seconds=round(time.monotonic()-start, 3))
 
 
+def gate(results, r4):
+    missing = ["unity", "windows", "pico", "hardware"]
+    if not r4:
+        missing += ["r4"]
+    complete = bool(results) and all(r["status"] == "passed" for r in results)
+    return dict(notRun=missing, offlinePassed=complete, releaseBlocked=bool(missing) or not complete)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--grip", type=Path, default=Path(__file__).resolve().parents[2])
@@ -62,13 +80,33 @@ def main():
     parser.add_argument("--arm", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True, help="new summary JSON file")
     parser.add_argument("--timeout", type=int, default=120, help="per check, in seconds")
+    parser.add_argument("--r4", type=Path, help="Optional independent R4 checkout")
+    parser.add_argument("--r4-python", default=sys.executable, help="Interpreter for R4 dependencies")
+    parser.add_argument("--urdf", type=Path, help="Pinned right-hand URDF for the R4 tests")
     args = parser.parse_args()
+    if bool(args.r4) != bool(args.urdf):
+        parser.error("supply --r4 and --urdf together")
     if args.out.exists() or args.timeout <= 0:
         parser.error("choose a new file and positive timeout")
     work = [p.resolve() for p in (args.grip, args.goose, args.arm)]
-    results = [run(*task, args.timeout) for task in specs(*work)]
+    tasks = list(specs(*work))
+    if args.r4:
+        work.append(args.r4.resolve())
+        tasks.extend([("r4-regression", work[-1], [args.r4_python,"-B","Tools/BCIMotorLab/regression.py",
+                                                   "--urdf",str(args.urdf.resolve())]),
+                      ("r4-csharp", work[-1], [args.r4_python,"-B","Tools/BCIMotorLab/run_csharp.py"])])
+    revisions = {}
+    for label, root in zip(("grip","goose","arm","r4"),work):
+        try:
+            revisions[label] = dict(commit=git(root,"rev-parse","HEAD"),
+                                    dirty=bool(git(root,"status","--porcelain")))
+        except (OSError,subprocess.CalledProcessError):
+            revisions[label] = None
+    results = [run(*task, args.timeout) for task in tasks]
+    state = gate(results, args.r4)
     with args.out.open("x", encoding="utf-8") as output:
-        json.dump(dict(schema="rehab-checks/1", results=results), output, indent=2)
+        json.dump(dict(schema="rehab-checks/1", results=results, revisions=revisions,
+                       seeds={"protocolExample":107, "r4Demo":42}, **state), output, indent=2)
     return 0 if all(r["status"] == "passed" for r in results) else 1
 
 

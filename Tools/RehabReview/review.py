@@ -138,12 +138,15 @@ def game(path, origin):
             require(r["outcome"] != "won" or count(r["groups"]) == goal)
             if r["outcome"] == "blocked":
                 require(count(r["groups"]) == count(r["attempts"]) == 0)
-            buckets[source, side, policy, level].append(r)
+            retry = r.get("assisted_retry", "absent")
+            require(retry in ("True","False","absent"))
+            buckets[source, side, policy, level, retry].append(r)
     require(seen, "没有游戏轮次")
-    for (source, side, policy, level), rounds in sorted(buckets.items()):
+    for (source, side, policy, level, retry), rounds in sorted(buckets.items()):
         durations = [float(r["elapsed_s"]) for r in rounds if r["outcome"] == "won"]
         blocked = sum(r["outcome"] == "blocked" for r in rounds)
         name = f"{MODES[source]} · {SIDES[side]} · {POLICIES[policy]}" + (f" L{level}" if level else "")
+        name += {"True": " · 近处重试开启", "False": " · 近处重试关闭", "absent": " · 重试设置未记录"}[retry]
         yield group(2, name, source_name, [
             metric("通关", len(durations), denominator=len(rounds)-blocked),
             metric("配置阻止开局", blocked),
@@ -151,7 +154,10 @@ def game(path, origin):
             metric("未结束", sum(r["outcome"] == "unfinished" for r in rounds)),
             metric("已重置", sum(r["outcome"] == "reset" for r in rounds)),
             *[metric(label, sum(count(r[k]) for r in rounds)) for k, label in
-              [("hints", "提示"), ("undos", "撤回"), ("tracking_lost", "失追"), ("auto_return", "自动返回")]]],
+              [("hints", "提示"), ("undos", "撤回"), ("tracking_lost", "失追"), ("auto_return", "自动返回")]],
+            *[metric(label, sum(count(r[k]) for r in rounds)) for k,label in
+              [("opening_observed","记录到张开"),("support_lost","支撑丢失"),("near_retry","近处重试")]
+              if all(k in r for r in rounds)]],
             "配置阻止开局单列，其余开局都计入分母。用时只统计通关局。难度、手侧和输入模式分别统计。")
 
 

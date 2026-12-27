@@ -1,6 +1,6 @@
 # 三分支训练复盘与离线回归
 
-这里提供两个入口。用 `review.py` 读取已导出的本地摘要，生成一份 HTML 总览、JSON 和 CSV。用 `run_checks.py` 在三个独立工作区里执行工程回归。无须合并代码或修改 Unity 设置。
+新增[标定、计划、故障及版本复盘](Phase3.md)。用 `review.py` 读取已导出的本地摘要，生成一份 HTML 总览、JSON 和 CSV。用 `run_checks.py` 在三个独立工作区里执行工程回归。无须合并代码或修改 Unity 设置。
 
 ## 只查看分析报告
 
@@ -25,7 +25,7 @@ python -B review.py --grip path/first-release.json --stability path/windows-resu
 
 ## 复现三分支工程检查
 
-在可信的三个独立工作区分别检出 `codex/vr-grasp-stability`、`codex/vr-goose-sorting`、`codex/upper-limb-musculoskeletal`。在抓取分支本目录执行。建议 Python 3.12，激活装有肌骨分支 `Tools/BiomechanicsLab/requirements-physics.txt` 的环境。全套检查还需要 Bash、Node.js 22 或新版和 .NET 8 SDK，设置 `DOTNET_ROOT` 为 SDK 安装目录。
+在可信的三个独立工作区分别检出 `codex/vr-grasp-stability`、`codex/vr-goose-sorting`、`codex/upper-limb-musculoskeletal`。在抓取分支本目录执行。建议 Python 3.12，激活装有肌骨分支 `Tools/BiomechanicsLab/requirements-physics.txt` 的环境。全套检查还需要 C++17 编译器 g++、Bash、Node.js 22 或新版和 .NET 8 SDK，设置 `DOTNET_ROOT` 为 SDK 安装目录。
 
 ```sh
 python -B -m unittest discover -v
@@ -33,7 +33,7 @@ python -B run_checks.py --goose /path/to/goose --arm /path/to/bio --out /path/to
 python -B demo.py --goose /path/to/goose --arm /path/to/bio --checks /path/to/checks.json --out /path/to/demo
 ```
 
-第二条命令运行 9 组检查。包含本工具、抓取、游戏、肌骨的 Python 测试，抓取和游戏的独立 C# 回归，游戏的 Node 用例与模型结构，以及肌骨物理环境检查。MuJoCo 的刚体数值对照在肌骨 Python 测试中执行。任何命令失败、超时或发现 Python 或 Node 跳过用例，整体返回非零。默认每组超时 120 秒。终端保留具体原因，JSON 仅存各组结果和用时。命令会运行指定工作区的代码，请使用已核实的工作区。
+第二条命令运行 12 组检查。包含本工具、抓取、游戏、肌骨的 Python 测试，抓取和游戏的独立 C# 回归，游戏的 Node 用例与模型结构，以及肌骨物理环境检查。MuJoCo 的刚体数值对照在肌骨 Python 测试中执行。任何命令失败、超时或发现 Python 或 Node 跳过用例，整体返回非零。默认每组超时 120 秒。终端保留具体原因，JSON 保留提交号、检查状态和用时。命令会运行指定工作区的代码，请使用已核实的工作区。
 
 第三条命令也可省略 `--checks`，只需满足 Python 及 MuJoCo 依赖。它用合成输入运行四个实际导出程序，生成 `overview/index.html`、`arm/index.html` 和 `arm-preview/index.html`。游戏样例为人工事件序列，检查导出和汇总，未运行 Unity。最后一个页面使用已知下一帧的合成目标，只验证方程内部一致性。
 

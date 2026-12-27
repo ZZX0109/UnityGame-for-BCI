@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>取放复盘 · W02</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef2f4;color:#1a3041;font:14px/1.55 system-ui,"Microsoft Yahei",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1320px;margin:auto;padding:24px 32px}header,nav,section,.row,.legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{margin-bottom:20px;justify-content:space-between}h1,h2,p{margin:0}h1{font-size:24px;letter-spacing:.5px}h2{font-size:16px;font-weight:650}small,.muted,p{color:#536979;font-size:13px}.tag{background:#d4eee9;color:#04634e;padding:4px 10px;font-weight:600;border-radius:6px}.grow{flex:1}nav{gap:7px;margin-bottom:14px}button,select,input{font:inherit;color:inherit;max-width:100%;min-width:0;border:1px solid #c9d5dc;border-radius:7px;padding:7px 12px;background:white}button,select,input[type=range]{cursor:pointer}button:hover{background:#e7f4f3;border-color:#87c9bd}button:disabled{opacity:.5;cursor:auto}button:focus-visible{outline:3px solid #329fbc}button.prime{color:white;background:#087467;border-color:#087467}.prime:hover{background:#045e51}#step{width:95px}.stage{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(325px,1fr);gap:16px}.white,.dark,details{background:white;border:1px solid #d9e2e7;border-radius:13px;padding:18px;min-width:0}.dark{background:#112a3a;color:#f1f9fa;border:0;display:flex;flex-direction:column;gap:12px}.dark small{color:#aec3ce}.dark button,.dark select{background:#203f51;color:#dae9ef;border-color:#39586a}.legend{font-size:12px;gap:14px}.legend i{display:inline-block;height:9px;width:9px;border-radius:50%;margin-right:6px}.canvas{width:100%;display:block;min-width:0}.viz{flex:1;display:flex;align-items:center}.view{background:#143142;border-radius:8px}.dark .caption{font-size:14px;color:#ffc48c;min-height:20px}input[type=range]{width:100%;padding:0;accent-color:#0c8978}.stats{display:grid;grid-template-columns:repeat(2,1fr);margin:12px 0;gap:1px;background:#e5ecef;border:1px solid #e5ecef;border-radius:10px;overflow:hidden}.stat{background:#f8fbfc;padding:10px 12px;min-width:0}.stat b{font-size:19px;display:block;overflow-wrap:anywhere}.stat small{display:block}.info{display:grid;grid-template-columns:6em 1fr;gap:7px;margin-top:12px}.info div{overflow-wrap:anywhere}.info div:nth-child(odd){color:#526978}.label{font-size:12px}section{margin-top:14px}.trace{margin-top:16px}.events{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.events button{padding:5px 9px;font-size:13px}.events button.active{background:#e1f1ec;color:#096554;border-color:#80b8ac}.events button.warn{background:#fff2e3;color:#99410a;border-color:#efc7a5}.foot{margin:15px 0}.clip{overflow:auto;max-height:340px}details{margin-top:12px}summary{font-weight:600;cursor:pointer;font-size:15px}table{border-collapse:collapse;width:100%;text-align:right;margin-top:10px;font-size:13px;white-space:nowrap}th,td{padding:8px;border-bottom:1px solid #e2e9ed}th{position:sticky;top:0;background:#f2f6f7;color:#506477}td:first-child,th:first-child{text-align:left}tr:hover{background:#f4faf9}#chart{cursor:crosshair}#events{min-height:32px}.trace p{margin-top:7px}.heat{background:#ffe1cc;color:#883d10}#notice{max-width:38em;overflow-wrap:anywhere}@media(max-width:800px){main{padding:13px}.stage{grid-template-columns:minmax(0,1fr)}.white,.dark,details{padding:12px}.row,.legend,nav{gap:7px}#trial{flex:1 1 220px}#chart{min-height:100px}h1{font-size:21px}.stat b{font-size:17px}}
+</style>
+<main>
+<header><div class="row"><h1>取放复盘</h1><span class="muted">W02 / 杯壶实验</span></div><div class="row"><span id="source" class="tag"></span><button id="save">保存附近 9 步</button></div></header>
+<nav><select id="object" aria-label="物体"></select><select id="trial" aria-label="试次"></select>
+<button id="alert" class="prime">首次异常</button><button id="nextAlert">下一异常</button>
+<div class="grow"></div>物理步 <input id="step" aria-label="定位物理步" type="number" min="0"><button id="seek">定位</button></nav>
+<div class="stage">
+<div class="dark">
+<div class="row"><h2 id="title"></h2><span class="grow"></span><select id="axis" aria-label="投影"><option>XY</option><option>XZ</option><option>ZY</option></select></div>
+<div class="legend"><label><input id="tracked" type="checkbox" checked><i style="background:#ffb574"></i>原始手</label><label><input id="corrected" type="checkbox" checked><i style="background:#73e3d6"></i>修正手</label><span><i style="background:#84aef8"></i>杯壶外包络</span></div>
+<div class="viz"><canvas class="canvas view" id="view" width="1280" height="530"></canvas></div>
+<div class="caption" id="notice"></div>
+<input id="scrub" type="range" min="0" aria-label="回放进度">
+<div class="row"><button id="prev">← 上一步</button><button id="next">下一步 →</button><span class="grow"></span><small id="clock"></small></div>
+</div>
+<div class="white">
+<div class="row"><h2>抓取调试</h2><span class="grow"></span><span class="tag" id="phase"></span></div>
+<div class="stats" id="stats"></div>
+<div class="info" id="info"></div>
+</div>
+</div>
+<div class="white trace">
+<div class="row"><h2>阶段与轨迹</h2><span class="grow"></span><div class="legend"><span><i style="background:#168f7b"></i>抬高</span><span><i style="background:#567ee3"></i>跟随偏差</span><span><i style="background:#c25727"></i>静持滑移</span>mm</div></div>
+<div class="events" id="events"></div>
+<canvas class="canvas" id="chart" width="2000" height="200"></canvas>
+<p id="metric"></p></div>
+<div id="reports"></div>
+<p class="foot">仅供本地工程复盘。缺测显示为 —，录像未核实的解除不纳入意图统计。保留原始文件与当前配置，片段仍可能包含动作时序，请勿外传。</p>
+</main>
+<script id="data" type="application/json">__REPORT__</script>
+<script>
+'use strict';
+const {study,probes}=JSON.parse(document.getElementById('data').textContent),$=id=>document.getElementById(id);
+const names={preview:'事件预览',unspecified:'未注明',baseline:'基线',pour_guard_1:'候选',normal:'正常',negative:'负例',obstruction:'卡桌',drag:'拖行',early:'提前解除',gap:'失追',handoff:'换手',contact:'接触',held:'抓住',lift:'抬升',hold:'静持达标',static:'静持',carry:'搬运',settle:'放稳',release:'解除',done:'完成',aborted:'已中止',noise:'噪声基线',approach:'接近',paused:'暂停',unobserved:'不可判',opened:'系统判张开',opposition_lost:'支撑丢失',spring_drift:'弹簧偏差',tracking_lost:'追踪中断',early_release:'提前解除',unsettled:'未放稳',accident:'意外解除',place:'主动放置',avoid:'不应抓取',grasp:'握持',lost:'失追',unknown:'未判定',recovery:'恢复中',review:'标注复核',table:'桌面超限',assessment:'评估',practice:'练习',independent:'独立',mixed:'混合',assisted:'辅助',better:'改善',worse:'退步',same:'相同',untested:'未测',translate:'平移',stop:'急停',blocked:'卡桌',reset:'回到起点',hint:'提示',retry:'重试',unsupported:'支撑未确认'};
+const name=x=>Object.hasOwn(names,x)?names[x]:x??'—',fmt=(v,n=1)=>Number.isFinite(v)?Number(v.toFixed(n)).toString():'—',side=h=>h===0?'左手':'右手';
+function node(el,tag,text,cls){const e=document.createElement(tag);e.textContent=text;e.className=cls||'';el.appendChild(e);return e}
+function table(title,cols,rows,hot=false){const d=node($('reports'),'details','');node(d,'summary',title);const t=node(node(d,'div','','clip'),'table','');const r=node(t,'tr','');cols.forEach(s=>node(r,'th',s));for(const row of rows){const r=node(t,'tr','');row.forEach((v,k)=>node(r,'td',v??'—',hot&&k===2&&v>0?'heat':''))}}
+let trial,frames,index;
+$('source').textContent=study.source==='synthetic/test'?'合成样例 · 非设备结果':study.source;
+for(const obj of new Set(study.trials.map(t=>t.id)))$('object').add(new Option('物体 '+obj,obj));
+function options(){
+ $('trial').replaceChildren();
+ for(const t of study.trials.filter(t=>t.id===+$('object').value))$('trial').add(new Option('试次 '+t.run+' · '+side(t.hand)+' · '+name(t.task)+' · '+name(t.policy),t.run));
+ load();
+}
+function load(){
+ trial=study.trials.find(t=>t.run===+$('trial').value);frames=trial.frames;$('scrub').max=frames.length-1;
+ $('reports').replaceChildren();
+ const q=trial.quality,st=trial.surfaces;
+ table('独立观察与持稳统计 · 当前试次',['项目','测量值','适用分母'],[
+ ['意外解除段',q.broken,q.carry],['意外解除次数',q.unexpected,q.carry],['误抓窗口',q.falseGrab,q.avoid],['正确拒绝',q.correctReject,q.avoid],['松手超时',q.late,q.open],['未松手',q.neverReleased,q.open],['松手 P95 / ms',fmt(q.openP95Ms),q.open-q.neverReleased],['不可判窗口',q.unknown,'—'],['复核冲突',q.conflicts,'—'],
+ ['噪声 / 位置 RMS · mm',fmt(trial.noise.positionRmsMm,3),trial.noise.handSamples],['静持 / 位置 RMS · mm',fmt(trial.hold.positionRmsMm,3),trial.hold.handSamples],['静持 / 角度 RMS · °',fmt(trial.hold.angleRmsDeg,3),trial.hold.handSamples],['物体 / 位置 RMS · mm',fmt(trial.hold.objectRmsMm,3),trial.hold.objectSamples]]);
+ const sname=k=>k.replace('handObject','手物代理').replace('objectTable','杯底与桌面').replace('handHand','两手指尖').replace('lip','杯沿').replace('palm','手掌').replace('digits','指节').replace('proxy','代理').replace('mesh','网格').replace('before','解算前').replace('after','解算后');
+ table('接触热区 · 穿壁候选 '+st.crossings.length+' 处 · 匹配显示帧 '+st.paired,['部位','有效步','超限步','超限 %','深度 P95 / mm','最长 / ms'],Object.entries(st.depths).map(([k,v])=>[sname(k),v.measured,v.measured?v.penetrating:null,v.fraction==null?null:fmt(v.fraction*100),fmt(v.depthP95Mm,2),fmt(v.longestObservedMs)]),true);
+ table('版本配对 · 全部计划',['试次','顺序','结论','中断 A → B','误抓 A → B','粘手 A → B','备注'],study.pairs.map(p=>[p.runs.join(' / '),p.order,name(p.status),...['broken','falseGrab','late'].map(k=>p.outcomes[k]?p.outcomes[k].before+' → '+p.outcomes[k].after+' / '+p.outcomes[k].n:null),p.reason]));
+ table('跨日复测 · 全部计划',['试次','天次','重新标定','设备变化','有效用时差 / ms','滑移差 / mm','不可比较原因'],study.retests.map(r=>[r.runs.join(' / '),r.days.join(' / '),r.recalibrated?'是':'否',r.deviceChanged?'是':'否',r.deltaMs,r.slipDeltaMm,r.reason]));
+ table('弹簧跟随 · 合成单轴试验',['运动','步长 ms','速度 mm/s','刚度倍数','阻尼倍数','峰值 mm','受阻步','解除步'],probes.spring.map(r=>[name(r.motion),r.dtMs,r.speedMmS,r.stiffnessScale,r.dampingScale,fmt(r.peakMm,2),r.hitStep,r.releaseStep]));
+ table('时序回归 · 合成轨迹',['输入 Hz','物理 Hz','手','停更','顺序','事件 · 输入编号 / 物理步 / 延迟 ms'],probes.timing.map(r=>[r.inputHz,r.physicsHz,side(r.hand),r.stall?'有':'无',r.expectedOrder?'一致':'差异',r.events.map(e=>e.kind+' '+e.input+'/'+e.step+'/'+fmt(e.delayMs)).join(' · ')]));
+ $('metric').textContent=[name(trial.mode),name(trial.assistance),'有效 '+fmt(trial.activeMs)+' ms','静持 '+fmt(trial.staticMs)+' ms','滑移 P95 '+fmt(trial.hold.slipP95Mm,3)+' mm',trial.complete?'完成取放':name(trial.abort)].join('　');
+ jump(0);
+}
+function jump(start){let n=frames.findIndex((f,i)=>i>=start&&f.alerts.length);if(n<0)n=frames.findIndex(f=>f.alerts.length);show(Math.max(0,n))}
+function seek(step){const n=frames.findIndex(f=>f.step===step);if(n<0){$('notice').textContent='此物理步没有记录，未插值。';return}show(n)}
+function view(f){
+ const c=$('view'),g=c.getContext('2d'),[a,b]=[...$('axis').value].map(x=>'XYZ'.indexOf(x)),w=c.width,h=c.height;
+ g.clearRect(0,0,w,h);g.lineWidth=1.5;g.strokeStyle='#254455';
+ for(let i=0;i<=w;i+=48){g.beginPath();g.moveTo(i,0);g.lineTo(i,h);g.stroke()}
+ for(let i=0;i<=h;i+=48){g.beginPath();g.moveTo(0,i);g.lineTo(w,i);g.stroke()}
+ g.font='24px system-ui';g.fillStyle='#afd0dd';g.fillText('20 mm',20,h-18);
+ if(!f.object){g.fillText('缺少物体位姿，仅可回放事件',20,40);return}
+ const xy=p=>[w/2+(p[a]-f.object[a])*2.4,h/2-(p[b]-f.object[b])*2.4];
+ const path=(points,color,lineWidth)=>{g.strokeStyle=color;g.lineWidth=lineWidth;g.beginPath();for(const p of points)g.lineTo(...xy(p));g.stroke()};
+ if(f.rotation&&f.radiusMm&&f.heightMm){
+  const [x,y,z,w]=f.rotation;function project(u,v,l){
+    const i=2*(y*l-z*v),j=2*(z*u-x*l),k=2*(x*v-y*u);
+    return [u+w*i+y*k-z*j,v+w*j+z*i-x*k,l+w*k+x*j-y*i].map((n,i)=>n+f.object[i])
+  }
+  let prev;
+  for(const sign of [-1,1]){
+    const ring=Array.from({length:49},(_,i)=>project(f.radiusMm*Math.cos(i*Math.PI/24),sign*f.heightMm/2,f.radiusMm*Math.sin(i*Math.PI/24)));
+    path(ring,'#8fb8ff',4);if(prev)for(let i=0;i<48;i+=6)path([prev[i],ring[i]],'#648ed7',2);prev=ring;
+  }
+ }
+ if(!f.hands){g.fillText('缺少同步手姿',20,40);return}
+ for(const [layer,color] of [['tracked','#ffb574'],['corrected','#73e3d6']]){
+   if(!$(layer).checked)continue;
+   const p=f.hands[layer];g.fillStyle=color;
+   for(let j=0;j<p.length;j++){
+    if(!p[j])continue;const k=[1,2,6,11,16,21].includes(j)?0:j-1;
+    if(p[k])path([p[k],p[j]],color,layer==='tracked'?5:3);
+    g.beginPath();g.arc(...xy(p[j]),j%5===0?9:5,0,Math.PI*2);g.fill();
+   }
+ }
+}
+function chart(){
+ const c=$('chart'),g=c.getContext('2d'),w=c.width,h=c.height,n=Math.max(frames.length-1,1);
+ g.clearRect(0,0,w,h);
+ const lines=[[f=>f.gaps.objectTable,'#168f7b'],[f=>f.driftMm,'#567ee3'],[f=>f.slipMm,'#c25727']];
+ let top=10,base=-3;for(const f of frames)for(const [read] of lines){const v=read(f);if(v!=null){top=Math.max(top,v);base=Math.min(base,v)}}
+ const y=v=>15+(top-v)/(top-base)*(h-30);
+ g.fillStyle='#e7edf1';g.fillRect(0,y(0),w,2);
+ for(const [read,color] of lines){
+   g.strokeStyle=color;g.lineWidth=4;g.beginPath();let prev;
+   frames.forEach((f,i)=>{const v=read(f);if(v==null||!f.valid){prev=null;return}
+   if(prev===f.step-1)g.lineTo(w*i/n,y(v));else g.moveTo(w*i/n,y(v));prev=f.step});g.stroke();
+ }
+ g.fillStyle='#173849';g.fillRect(w*index/n-2,0,4,h);
+}
+function show(i){
+ index=Math.max(0,Math.min(frames.length-1,i));const f=frames[index];
+ $('scrub').value=index;$('step').value=f.step;$('title').textContent='原试次 '+trial.attempt+'  /  物体 '+trial.id+'  /  步 '+f.step;
+ $('clock').textContent=fmt(f.ms==null||frames[0].ms==null?null:f.ms-frames[0].ms)+' ms  ·  '+(index+1)+' / '+frames.length;
+ $('phase').textContent=name(f.phase);
+ $('notice').textContent=[...f.alerts.map(name),!f.hands?'手姿未同步，不可判':null].filter(Boolean).join(' · ')||'物体中心视角 · 投影用于定位，不替代接触测量';
+ $('stats').replaceChildren();
+ for(const [label,value] of [['持有手',f.owners.map(side).join(' + ')||'无'],['有效支撑 / ms',fmt(f.supportMs)],['跟随偏差 / mm',fmt(f.driftMm,2)],['杯底高度 / mm',fmt(f.gaps.objectTable,2)]]){
+  const d=node($('stats'),'div','','stat');node(d,'small',label);node(d,'b',value)
+ }
+ const digits='拇食中环小',pairs=[];let k=0;for(let a=0;a<4;a++)for(let b=a+1;b<5;b++){if(f.pairs&(1<<k))pairs.push(digits[a]+digits[b]);k++}
+ $('info').replaceChildren();for(const [l,v] of [['确认指对',pairs.join(' · ')||'—'],['候选指对', [...digits].filter((d,j)=>f.near&(1<<j)).join('')||'—'],['法线点积',fmt(f.dot,3)],['指隙 / mm',f.digitMm.map((v,j)=>digits[j]+' '+fmt(v)).join('　')||'—'],['相对滑移',fmt(f.slipMm,3)+' mm'],['恢复状态',f.recovery||'—'],['解除原因',name(f.reason)],['独立标注',f.labels.map(name).join(' · ')||'—'],['有效性',!f.valid?'无效':f.paused?'计时暂停':'有效']]){
+ node($('info'),'div',l);node($('info'),'div',v)}
+ $('events').replaceChildren();for(const e of trial.events){const b=node($('events'),'button',name(e.kind)+' '+e.step,e.kind===trial.abort?'warn':e.step<=f.step?'active':'');b.onclick=()=>seek(e.step)}
+ $('prev').disabled=!index;$('next').disabled=index===frames.length-1;view(f);chart()
+}
+$('object').onchange=options;$('trial').onchange=load;$('seek').onclick=()=>seek(+$('step').value);
+$('alert').onclick=()=>jump(0);$('nextAlert').onclick=()=>jump(index+1);$('scrub').oninput=e=>show(+e.target.value);
+$('prev').onclick=()=>show(index-1);$('next').onclick=()=>show(index+1);
+for(const k of ['axis','tracked','corrected'])$(k).onchange=()=>view(frames[index]);
+$('chart').onclick=e=>show(Math.round(e.offsetX/e.target.clientWidth*(frames.length-1)));
+document.onkeydown=e=>{if(['INPUT','SELECT'].includes(e.target.tagName))return;if(e.key==='ArrowLeft')show(index-1);if(e.key==='ArrowRight')show(index+1)};
+$('save').onclick=()=>{
+ const f=frames[index],data={schema:'grip-clip/1',source:study.source,run:trial.run,hand:trial.hand,id:trial.id,step:f.step,frames:frames.filter(r=>r.epoch===f.epoch&&Math.abs(r.step-f.step)<=4)};
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+ a.download='clip-'+trial.run+'-'+f.step+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+};
+options();
+</script>
+</html>

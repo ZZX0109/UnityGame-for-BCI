@@ -1,5 +1,7 @@
 # W02 取放与追踪复盘
 
+[取放阶段回放、配对复测、独立录像标注和 C++ 回归](transfer.md) 可通过 `python3 -B transfer.py --demo --out review-demo` 生成首个离线分析页。输出目录必须尚不存在。
+
 在本目录使用 Python 3.9+ 标准库。基线为 `4b69a062b0a34c90993c6962a20e9cfa52281031`。当前 [TrackedDesk](../../Assets/VirtualHand/Experiments/BareHandFreedom/TrackedDesk.cs) 新增可选的倒奶模式抓取策略，默认关闭。详见 [运行开关、同输入测试与独立标注](guarded-pour.md)。Python 工具不修改 Unity、物理参数或输入日志。用获准脱敏副本离线分析，输出带有动作时序，同样应留在受控环境。
 
 ## 先跑人工合成夹具
@@ -67,3 +69,5 @@ python3 -B hand_debugger.py --input contact-check-local.ndjson --output local-ha
 ## 跨项目汇总
 
 `first-release.json` 以 `gripPolicy` 区分明确记录的基线和杯壶候选。旧记录缺失时保留 null。同一试次物体组内发生策略变化时拒绝混算。可使用 [RehabReview](../RehabReview/README.md) 对照不同任务的摘要并运行三分支离线回归。
+
+双手交叉与薄壁几何的合成对照见 [display_probe.md](display_probe.md)。
