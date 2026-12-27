@@ -270,6 +270,7 @@ partial class Check
         FeedbackStops(args);
         ExitFeedback(args);
         DoubleLoss(args);
+        Recatch(args);
         DenseAttempts(args);
         DesktopBoxes();
         LayoutProbe();

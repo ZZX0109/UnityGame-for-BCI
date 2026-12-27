@@ -997,6 +997,93 @@ def check_settling(root):
     print(f"PASS {len(seen)} release histories and {rejected} rejected settling mutations")
 
 
+def check_recatch(root):
+    from collections import Counter
+    from study import measure
+
+    rows, groups = [], set()
+    attempts, accepted = Counter(), Counter()
+
+    def corrupt(kind, main, hints):
+        attempts[kind] += 1
+        try:
+            audit_streams(iter(main),iter(hints))
+        except ValueError as exc:
+            error = {"interleaved":"interleaved feedback transaction",
+                     "cancel":"invalid opening evidence"}.get(kind,"wrong drop count at ownership transition")
+            require(error in str(exc), f"wrong recatch rejection for {kind}: {exc}")
+            return
+        accepted[kind] += 1
+
+    for path in root.glob("*/events.jsonl"):
+        events, hints = read_pair(path.parent)
+        trial = measure(path.parent)
+        stats = trial["metrics"]
+        _, hand, reverse, delayed, hz, offset = stats["layout"].split("_")
+        hz, offset, first = int(hz), int(offset), int(hand)
+        mode = stats["condition"]
+        groups.add((first,reverse,delayed,hz,offset,mode))
+        third = 5+hz*180//1000+offset
+        steps = [5,9,third,third+3,third+6]
+        owners = [first,3-first,first,3-first,first]
+        holds = trial["holds"]
+        require(stats["drops"]==5 and stats["handoffs"]==stats["unfinished_holds"]==stats["placed"]==0 and
+                stats["simultaneous_peak"]==1 and stats["cancelled_openings"]==2 and stats["motion_coverage"]==1 and
+                trial["causes"]=={"physical_slip":5}, "recatch totals")
+        require([w["owner"] for w in holds]==owners and [w["stop"] for w in holds]==steps and
+                [w["start"] for w in holds]==[1,6 if delayed=="True" else 5,9,third,third+3] and
+                [w["cancelled"] for w in holds]==[0,1,1,0,0], "cancellation crossed a recatch")
+        require([p[0] for s in trial["segments"] for p in s["points"]]==
+                [t for t in range(1,steps[-1]) if t not in (7,10) and not (delayed=="True" and t==5)],
+                "missing or invented recatch motion")
+
+        # Use integer milliseconds as an oracle independent of float fixed steps.
+        sent, outcomes = {}, []
+        for tick, owner in zip(steps,owners):
+            side = "left" if owner==1 else "right"
+            cues = [r for r in hints if r["step"]==tick and r.get("reason")=="drop"]
+            require(all(r["side"]==side and r["object_id"]==101 for r in cues), "drop moved to recipient")
+            if mode=="Off":
+                require(not hints, "silent feedback emitted a cue")
+                outcomes.append("off")
+                continue
+            observed = [r for r in cues if r["event"]=="observation"]
+            require(sorted(r["zone"] for r in observed)==[0,5], "recatch patch loss")
+            elapsed = (tick-sent.get(side,-hz))*1000//hz
+            request = mode!="Visual" and elapsed>=180
+            receipt = "simulated" if mode=="Fake" else "unsupported"
+            if request:
+                sent[side] = tick
+            output = "visual" if mode=="Visual" else "cooldown"
+            expected = ["observation","request",receipt,"observation"] if request else ["observation"]*2
+            require([r["event"] for r in cues]==expected and
+                    [r["output"] for r in observed]==["request" if request else output,output],
+                    "cooldown shifted after suppressed drop")
+            outcomes.append(receipt if request else output)
+            if request and tick==5:
+                # Keep references, timestamps and global sequence contiguous.
+                # Only move the other patch's observation ahead of the receipt.
+                a,b = cues[-2:]
+                changed = [dict(r,seq=b["seq"]) if r is a else dict(r,seq=a["seq"]) if r is b else r for r in hints]
+                corrupt("interleaved",events,sorted(changed,key=lambda r:r["seq"]))
+
+        require(not any(h.get("reason")=="release" for h in hints), "cancellation emitted release")
+        for kind, edge in (("departure","slip"),("arrival","grab")):
+            corrupt(kind,[dict(e,drops=2) if e["event"]==edge and e["step"]==third else e
+                          for e in events],hints)
+        corrupt("cancel",[dict(e,wait_since=7) if e["event"]=="opening_cancelled" and e["step"]==11
+                          else e for e in events],hints)
+        rows.append(dict(source="synthetic",condition=mode,first_side=first,hz=hz,offset_steps=offset,
+                         reverse=reverse,delayed=delayed,return_interval_ms=(third-5)*1000//hz,
+                         cancelled=stats["cancelled_openings"],drops=stats["drops"],
+                         **{f"drop_{n+1}":outcome for n,outcome in enumerate(outcomes)}))
+
+    require(len(rows)==len(groups)==192 and attempts==dict(interleaved=96,departure=192,arrival=192,cancel=192)
+            and not accepted, f"recatch accepted {dict(accepted)} of {dict(attempts)}")
+    print(f"PASS {len(rows)} recatch trials and {sum(attempts.values())} corrupt recatch records rejected")
+    return sorted(rows,key=lambda r:(r["condition"],r["first_side"],r["hz"],r["offset_steps"],r["reverse"],r["delayed"]))
+
+
 def check_double_loss(root):
     from collections import Counter
     from study import measure
@@ -2184,8 +2271,9 @@ def main():
     cli.add_argument("--support-report",type=Path,help="write audited synthetic slip support trials to a new CSV")
     cli.add_argument("--exit-report",type=Path,help="write audited synthetic final-step trials to a new CSV")
     cli.add_argument("--loss-report",type=Path,help="write audited synthetic two-hand loss trials to a new CSV")
+    cli.add_argument("--recatch-report",type=Path,help="write audited repeated catches to a new CSV")
     args=cli.parse_args()
-    outputs=[path.resolve() for path in (args.tip_report,args.support_report,args.exit_report,args.loss_report) if path]
+    outputs=[path.resolve() for path in (args.tip_report,args.support_report,args.exit_report,args.loss_report,args.recatch_report) if path]
     if len(outputs)!=len(set(outputs)) or any(path.exists() for path in outputs):
         cli.error("report paths must be distinct and unused")
     subprocess.run([sys.executable, str(HERE/"baseline.py")], cwd=ROOT, check=True)
@@ -2222,6 +2310,7 @@ def main():
         check_feedback_stops(Path(temp)/"stops")
         exit_rows=check_exit_feedback(Path(temp)/"exit-feedback")
         loss_rows=check_double_loss(Path(temp)/"double-loss")
+        recatch_rows=check_recatch(Path(temp)/"recatch")
         check_handoffs(Path(temp)/"exchange")
         check_hand_gap_feedback(Path(temp)/"hand-loss")
         check_cooldown(Path(temp)/"cooldown")
@@ -2288,7 +2377,7 @@ def main():
         print(f"PASS 4 condition comparisons, 1 loss variant retained, {len(cases)+2} corrupted streams rejected")
     kitchen()
     for path, rows in ((args.tip_report,tip_rows),(args.support_report,support_rows),(args.exit_report,exit_rows),
-                       (args.loss_report,loss_rows)):
+                       (args.loss_report,loss_rows),(args.recatch_report,recatch_rows)):
         if path:
             with path.open("x",encoding="utf-8-sig",newline="") as f:
                 writer=csv.DictWriter(f,fieldnames=list(rows[0]))

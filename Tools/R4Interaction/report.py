@@ -84,6 +84,7 @@ class FeedbackAudit:
         self.anchors = {}
         self.hand_gaps = {}
         self.drop_sources = {} if self.strict and "departure_v" in start else None
+        self.interleaved = False
         self.requests = {}
         self.received = set()
         self.expected = set()
@@ -194,6 +195,7 @@ class FeedbackAudit:
                             "drop without matching departure")
                     require(not row["held"], "departing patch still marked held")
             self.drop_sources.clear()
+        require(not self.interleaved, "interleaved feedback transaction")
         # Commit observations together. A region read earlier in this same
         # step cannot establish or erase the preceding step's evidence.
         if self.version in (3,4):
@@ -261,6 +263,10 @@ class FeedbackAudit:
         require(anchor and anchor["event"] == "observation" and anchor["valid"] and
                 all(anchor[k] == row[k] for k in ("step","object_id","tool_id","side","zone","reason")),
                 "orphan feedback")
+        # The v4 observer writes observation, request and synchronous
+        # receipt together. Another region cannot intervene, even in cooldown.
+        if self.lifecycle and self.version==4:
+            self.interleaved |= row["seq"]!=ref+(1 if event=="request" else 2)
         amplitude = row["amplitude"]
         require(finite(amplitude) and 0 <= amplitude <= .450001, "intensity")
         if event == "request":
@@ -1066,6 +1072,7 @@ class ArchiveAudit:
         self.resets, self.stops = [], []
         self.ids = set()
         self.losses = Counter()
+        self.frame_counts = "frame_v" in start and "departure_v" in start
         self.jaw_tool = start.get("jaw_tool")
         self.tool_reset = None
         self.holds = None
@@ -1121,6 +1128,11 @@ class ArchiveAudit:
             elif row["event"] == "lost":
                 require(not self.stops, "duplicate interruption")
                 self.stops.append(row)
+        # Loss and same-step recapture are written from the same post-step
+        # state. Never defer their cumulative count check to the final frame.
+        if self.frame_counts and obj and row["event"] in ("lost","slip","grab","lift","release"):
+            require(type(row.get("drops")) is int and row["drops"]==self.losses[obj],
+                    "wrong drop count at ownership transition")
 
     def finish(self, objects, tools):
         if not self.managed:
