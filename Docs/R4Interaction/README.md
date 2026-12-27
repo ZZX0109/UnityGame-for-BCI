@@ -7,7 +7,7 @@
 在仓库根目录运行。已验证 Python 3.12、.NET 8，基线提交需在本地可读。输出使用新目录。
 
 ```bash
-python Tools/R4Interaction/check.py --tip-report MyTips.csv --support-report MySupport.csv --exit-report MyExits.csv --loss-report MyLosses.csv --recatch-report MyRecatch.csv --brief-report MyBrief.csv --alternating-report MyAlternating.csv --jaw-catch-report MyJawCatch.csv
+python Tools/R4Interaction/check.py --tip-report MyTips.csv --support-report MySupport.csv --exit-report MyExits.csv --loss-report MyLosses.csv --recatch-report MyRecatch.csv --brief-report MyBrief.csv --alternating-report MyAlternating.csv --jaw-catch-report MyJawCatch.csv --jaw-return-report MyJawReturn.csv
 python Tools/R4Interaction/study.py --demo --out MyDemo
 python Tools/R4Interaction/study.py --exchange-demo --out MyExchanges
 python Tools/R4Interaction/study.py --concurrent-demo --out MyHands
@@ -50,6 +50,12 @@ python Tools/R4Interaction/unity_evidence.py
 3. `zone6_output` 与 `zone7_output` 表示脱落当步的两区输出。Fake 只产生一次 simulated 回执。Unsupported 记为 unsupported，Visual 仅有视觉提示，Off 没有观察事件。空白表示该项没有记录。所有时间都是合成步号，不能用来估计设备延迟。
 
 打开 `MyStaggered.csv` 可查看 3200 组离线合夹记录。每轮从一次原目标失效开始，步号 1 是再次按下后的第一步。试次中的 `free_at` 表示 #310 解除占用的步号，`contact_at` 表示当前目标恢复双侧接触的步号。两者相差最多四步。按 `reason` 筛选可区分当步仍被占用的 `owned` 和恢复接触时已过期的按压 `retry_pinch`。正常接近时拒绝和重按栏留空。步号来自合成输入，不能换算为设备响应时间。
+
+打开 `MyJawReturn.csv` 核对 640 组夹头先后恢复的合成试次。第 7 步松夹与短暂占用重合，原夹具记一次脱落。第 8 步开始连续 360 ms 缺少夹头接触批次。夹头恢复前一步重新绑定夹柄。
+
+- `original_hand` 和 `incoming_hand` 中 1 为左手，2 为右手。两者相同表示原手重新绑定，不同表示换手。`recovered_target` 为 310 时重新夹原物，为 311 时换目标。
+- `first_zone` 为先返回的夹头区域，6 和 7 分别为左、右夹头。`first_contact_step` 是该区首个有效采样步。在 `delay_steps` 步后，两侧都接触同一目标。首次接触提示需每区连续两次采样，夹具需连续三步有效对向接触，故 `clamp_step=paired_step+2`。
+- `feedback_stop_step` 早于 `release_step` 表示重新夹住后主动停止反馈，物体继续记录至松夹。此组 `recovery_requests=1`，只有首次接触请求。完整 Fake 和 Unsupported 各有首次接触、滑移、稳定三个请求。Visual 与 Off 没有请求，Off 的停止步为空。未发出真实指令。
 
 打开 `MyJawCatch.csv` 核对 1152 组夹具释放与短暂接手的合成结果。持柄手不变。夹具在第 7 步请求松开，另一只手占用目标一步。后续经过夹头缺测、重新合夹、滑移和主动释放。没有装盘任务，`placed` 均为 0。
 

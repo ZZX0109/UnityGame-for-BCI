@@ -24,7 +24,9 @@
 
 `31c0482` 已覆盖连续三次短暂接手、冷却到期时区域缺测、撤销松手与停止同一步。运行 `python Tools/R4Interaction/check.py --alternating-report MyAlternating.csv`，按 README 核对中间和第三次脱落。带反馈停止记录的 v4 档案中，同一接触区同一步可以先报告首次接触或稳定，再报告滑移，两条记录必须来自同一采样。Unity 和真机继续暂缓。
 
-`c6fec2c` 已复查夹具松开与单步占用重叠、跨冷却缺测及首次复夹滑移。用 `python Tools/R4Interaction/check.py --jaw-catch-report MyJawCatch.csv` 复测，保留 `--alternating-report` 的手部对照。新校验对带夹具占用信息和物体清单的镊子试次识别微型橡皮。若将来增加普通尺寸橡皮，应先在清单中明确可徒手持有资格。下一步可检查长时间缺测中换柄、换目标和双侧夹头先后恢复，以及反馈停止后仍有物体动作时的归档。Unity 与真机按用户要求暂缓。
+`c6fec2c` 已复查夹具松开与单步占用重叠、跨冷却缺测及首次复夹滑移。用 `python Tools/R4Interaction/check.py --jaw-catch-report MyJawCatch.csv` 复测，保留 `--alternating-report` 的手部对照。新校验对带夹具占用信息和物体清单的镊子试次识别微型橡皮。若将来增加普通尺寸橡皮，应先在清单中明确可徒手持有资格。Unity 与真机按用户要求暂缓。
+
+`83fa742` 新增 `python Tools/R4Interaction/check.py --jaw-return-report MyJawReturn.csv`。核对 360 ms 缺测后的夹柄重绑、另一目标切换、各夹头独立确认和反馈停止。审计仅交叉核对确有 tip_contact 记录的接触批次，无变更事件的时刻不推断目标。后续可复查恢复中途目标再换、接触面歧义与第二次中断同现的情况。Unity 与真机继续暂缓。
 
 ## 撤销与末步状态
 
