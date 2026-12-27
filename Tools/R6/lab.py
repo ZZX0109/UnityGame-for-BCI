@@ -253,6 +253,10 @@ def main():
             index += 1
             continue
         try:
+            if cmd not in ("", "auto", "loss", "stop") and not cmd.startswith(
+                ("n ", "{")
+            ):
+                raise ValueError("unknown command")
             steps = (
                 int(cmd[2:]) if cmd.startswith("n ") else 501 if cmd == "auto" else 1
             )

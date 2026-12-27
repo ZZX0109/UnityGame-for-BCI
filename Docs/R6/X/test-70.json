@@ -1,0 +1,1133 @@
+{
+  "sha": "b83400abd15983446deee63e270ab1e0fffb277b",
+  "rows": [
+    {
+      "seed": 65070,
+      "offset": 0.005983684629355029,
+      "slot": -0.0031849437960680725,
+      "error": -0.06457228908006213,
+      "grip": 0.0007883051952570566,
+      "strength": 0.7972457959070907,
+      "x01": [
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 1700
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 1700
+        }
+      ],
+      "x02": [
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 780,
+          "regrasp": true,
+          "insert": true
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 780,
+          "regrasp": true,
+          "insert": true
+        }
+      ],
+      "x03": [
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 580,
+          "cut": true
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 580,
+          "cut": true
+        }
+      ],
+      "x04": [
+        {
+          "ok": false,
+          "stop": false,
+          "reason": "",
+          "ms": 3000,
+          "work": [
+            0.0,
+            0.0
+          ],
+          "assist_ms": 0
+        },
+        {
+          "ok": false,
+          "stop": false,
+          "reason": "",
+          "ms": 3000,
+          "work": [
+            1.3819576648315282,
+            -0.001687507779345651
+          ],
+          "assist_ms": 2900
+        }
+      ],
+      "x05": [
+        {
+          "ok": false,
+          "stop": true,
+          "reason": "early_closure",
+          "ms": 2700,
+          "work": [
+            0.0,
+            0.0
+          ],
+          "assist_ms": 0,
+          "phases": [
+            "reach"
+          ]
+        },
+        {
+          "ok": false,
+          "stop": true,
+          "reason": "early_closure",
+          "ms": 2700,
+          "work": [
+            1.3819499172400322,
+            -0.0016872522246811612
+          ],
+          "assist_ms": 2600,
+          "phases": [
+            "reach"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 65071,
+      "offset": 0.009015330504559195,
+      "slot": -0.00014621963444809774,
+      "error": -0.06260903352540267,
+      "grip": -0.00022540775613892443,
+      "strength": 0.7871613226472894,
+      "x01": [
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 1700
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 1700
+        }
+      ],
+      "x02": [
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 780,
+          "regrasp": true,
+          "insert": true
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 780,
+          "regrasp": true,
+          "insert": true
+        }
+      ],
+      "x03": [
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 580,
+          "cut": true
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 580,
+          "cut": true
+        }
+      ],
+      "x04": [
+        {
+          "ok": false,
+          "stop": false,
+          "reason": "",
+          "ms": 3000,
+          "work": [
+            0.0,
+            0.0
+          ],
+          "assist_ms": 0
+        },
+        {
+          "ok": false,
+          "stop": false,
+          "reason": "",
+          "ms": 3000,
+          "work": [
+            1.3963231673942398,
+            -0.0016150072304912152
+          ],
+          "assist_ms": 2900
+        }
+      ],
+      "x05": [
+        {
+          "ok": false,
+          "stop": true,
+          "reason": "early_closure",
+          "ms": 2700,
+          "work": [
+            0.0,
+            0.0
+          ],
+          "assist_ms": 0,
+          "phases": [
+            "reach"
+          ]
+        },
+        {
+          "ok": false,
+          "stop": true,
+          "reason": "early_closure",
+          "ms": 2700,
+          "work": [
+            1.396315198729172,
+            -0.001614713839385409
+          ],
+          "assist_ms": 2600,
+          "phases": [
+            "reach"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 65072,
+      "offset": 0.008400925804780576,
+      "slot": -0.00016971318851551672,
+      "error": 0.1876146718206998,
+      "grip": 0.0027401156555020914,
+      "strength": 0.9658916422020155,
+      "x01": [
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 1700
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 1700
+        }
+      ],
+      "x02": [
+        {
+          "ok": false,
+          "stop": false,
+          "reason": "",
+          "ms": 620,
+          "regrasp": false,
+          "insert": false
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 780,
+          "regrasp": true,
+          "insert": true
+        }
+      ],
+      "x03": [
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 580,
+          "cut": true
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 580,
+          "cut": true
+        }
+      ],
+      "x04": [
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 3000,
+          "work": [
+            0.0,
+            0.0
+          ],
+          "assist_ms": 0
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 3000,
+          "work": [
+            1.1276147060876918,
+            -1.0134762758826105e-05
+          ],
+          "assist_ms": 1390
+        }
+      ],
+      "x05": [
+        {
+          "ok": false,
+          "stop": true,
+          "reason": "roll_failure",
+          "ms": 3340,
+          "work": [
+            0.0,
+            0.0
+          ],
+          "assist_ms": 0,
+          "phases": [
+            "reach",
+            "grip",
+            "roll"
+          ]
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 5200,
+          "work": [
+            1.128286557891887,
+            -2.749435197113463e-05
+          ],
+          "assist_ms": 1690,
+          "phases": [
+            "reach",
+            "grip",
+            "roll",
+            "release",
+            "done"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 65073,
+      "offset": 0.0024549725481267277,
+      "slot": 0.0032460706410764742,
+      "error": -0.14875394463341812,
+      "grip": -0.0003896059695260934,
+      "strength": 0.8098849821070477,
+      "x01": [
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 1700
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 1700
+        }
+      ],
+      "x02": [
+        {
+          "ok": false,
+          "stop": false,
+          "reason": "",
+          "ms": 620,
+          "regrasp": false,
+          "insert": false
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 780,
+          "regrasp": true,
+          "insert": true
+        }
+      ],
+      "x03": [
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 580,
+          "cut": true
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 580,
+          "cut": true
+        }
+      ],
+      "x04": [
+        {
+          "ok": false,
+          "stop": false,
+          "reason": "",
+          "ms": 3000,
+          "work": [
+            0.0,
+            0.0
+          ],
+          "assist_ms": 0
+        },
+        {
+          "ok": false,
+          "stop": false,
+          "reason": "",
+          "ms": 3000,
+          "work": [
+            1.3638545845750663,
+            -0.0017706078297988004
+          ],
+          "assist_ms": 2900
+        }
+      ],
+      "x05": [
+        {
+          "ok": false,
+          "stop": true,
+          "reason": "early_closure",
+          "ms": 2700,
+          "work": [
+            0.0,
+            0.0
+          ],
+          "assist_ms": 0,
+          "phases": [
+            "reach"
+          ]
+        },
+        {
+          "ok": false,
+          "stop": true,
+          "reason": "early_closure",
+          "ms": 2700,
+          "work": [
+            1.3638471495051099,
+            -0.0017704030894711523
+          ],
+          "assist_ms": 2600,
+          "phases": [
+            "reach"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 65074,
+      "offset": 0.019768908270646264,
+      "slot": 0.00656144403470079,
+      "error": 0.2153958097079821,
+      "grip": 0.002889940058915506,
+      "strength": 0.9665078004460161,
+      "x01": [
+        {
+          "ok": false,
+          "stop": false,
+          "reason": "",
+          "ms": 2950
+        },
+        {
+          "ok": false,
+          "stop": false,
+          "reason": "",
+          "ms": 2950
+        }
+      ],
+      "x02": [
+        {
+          "ok": false,
+          "stop": false,
+          "reason": "",
+          "ms": 620,
+          "regrasp": false,
+          "insert": false
+        },
+        {
+          "ok": false,
+          "stop": false,
+          "reason": "",
+          "ms": 780,
+          "regrasp": true,
+          "insert": false
+        }
+      ],
+      "x03": [
+        {
+          "ok": false,
+          "stop": false,
+          "reason": "",
+          "ms": 100,
+          "cut": false
+        },
+        {
+          "ok": false,
+          "stop": false,
+          "reason": "",
+          "ms": 100,
+          "cut": false
+        }
+      ],
+      "x04": [
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 3000,
+          "work": [
+            0.0,
+            0.0
+          ],
+          "assist_ms": 0
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 3000,
+          "work": [
+            1.126592366239162,
+            -5.8304650585846395e-06
+          ],
+          "assist_ms": 1380
+        }
+      ],
+      "x05": [
+        {
+          "ok": false,
+          "stop": true,
+          "reason": "roll_failure",
+          "ms": 3340,
+          "work": [
+            0.0,
+            0.0
+          ],
+          "assist_ms": 0,
+          "phases": [
+            "reach",
+            "grip",
+            "roll"
+          ]
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 5200,
+          "work": [
+            1.126790469643707,
+            -1.101526493968643e-05
+          ],
+          "assist_ms": 1650,
+          "phases": [
+            "reach",
+            "grip",
+            "roll",
+            "release",
+            "done"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 65075,
+      "offset": -0.007551812635150873,
+      "slot": -0.006298399123991287,
+      "error": -0.21314455797312037,
+      "grip": 0.00040919099871009924,
+      "strength": 0.8049019878984769,
+      "x01": [
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 1700
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 1700
+        }
+      ],
+      "x02": [
+        {
+          "ok": false,
+          "stop": false,
+          "reason": "",
+          "ms": 620,
+          "regrasp": false,
+          "insert": false
+        },
+        {
+          "ok": false,
+          "stop": false,
+          "reason": "",
+          "ms": 780,
+          "regrasp": true,
+          "insert": false
+        }
+      ],
+      "x03": [
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 580,
+          "cut": true
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 580,
+          "cut": true
+        }
+      ],
+      "x04": [
+        {
+          "ok": false,
+          "stop": false,
+          "reason": "",
+          "ms": 3000,
+          "work": [
+            0.0,
+            0.0
+          ],
+          "assist_ms": 0
+        },
+        {
+          "ok": false,
+          "stop": false,
+          "reason": "",
+          "ms": 3000,
+          "work": [
+            1.3710046165812935,
+            -0.001739009223748442
+          ],
+          "assist_ms": 2900
+        }
+      ],
+      "x05": [
+        {
+          "ok": false,
+          "stop": true,
+          "reason": "early_closure",
+          "ms": 2700,
+          "work": [
+            0.0,
+            0.0
+          ],
+          "assist_ms": 0,
+          "phases": [
+            "reach"
+          ]
+        },
+        {
+          "ok": false,
+          "stop": true,
+          "reason": "early_closure",
+          "ms": 2700,
+          "work": [
+            1.3709970533289164,
+            -0.0017387842603739379
+          ],
+          "assist_ms": 2600,
+          "phases": [
+            "reach"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 65076,
+      "offset": -0.002936972229988191,
+      "slot": -0.002378945369327183,
+      "error": 0.15365998675947745,
+      "grip": -0.0007120658975002577,
+      "strength": 0.8550456417113744,
+      "x01": [
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 1700
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 1700
+        }
+      ],
+      "x02": [
+        {
+          "ok": false,
+          "stop": false,
+          "reason": "",
+          "ms": 620,
+          "regrasp": false,
+          "insert": false
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 780,
+          "regrasp": true,
+          "insert": true
+        }
+      ],
+      "x03": [
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 580,
+          "cut": true
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 580,
+          "cut": true
+        }
+      ],
+      "x04": [
+        {
+          "ok": false,
+          "stop": false,
+          "reason": "",
+          "ms": 3000,
+          "work": [
+            0.0,
+            0.0
+          ],
+          "assist_ms": 0
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 3000,
+          "work": [
+            1.2983033301865654,
+            -0.0019432618024977986
+          ],
+          "assist_ms": 2900
+        }
+      ],
+      "x05": [
+        {
+          "ok": false,
+          "stop": true,
+          "reason": "early_closure",
+          "ms": 2700,
+          "work": [
+            0.0,
+            0.0
+          ],
+          "assist_ms": 0,
+          "phases": [
+            "reach"
+          ]
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 5200,
+          "work": [
+            1.298303500736433,
+            -0.0019438283459992736
+          ],
+          "assist_ms": 5100,
+          "phases": [
+            "reach",
+            "grip",
+            "roll",
+            "release",
+            "done"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 65077,
+      "offset": 0.0009953046687793121,
+      "slot": -0.00577695427728891,
+      "error": 0.16383724099798785,
+      "grip": 0.00010229999883639047,
+      "strength": 0.8959769586760806,
+      "x01": [
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 1700
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 1700
+        }
+      ],
+      "x02": [
+        {
+          "ok": false,
+          "stop": false,
+          "reason": "",
+          "ms": 620,
+          "regrasp": false,
+          "insert": false
+        },
+        {
+          "ok": false,
+          "stop": false,
+          "reason": "",
+          "ms": 780,
+          "regrasp": true,
+          "insert": false
+        }
+      ],
+      "x03": [
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 580,
+          "cut": true
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 580,
+          "cut": true
+        }
+      ],
+      "x04": [
+        {
+          "ok": false,
+          "stop": false,
+          "reason": "",
+          "ms": 3000,
+          "work": [
+            0.0,
+            0.0
+          ],
+          "assist_ms": 0
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 3000,
+          "work": [
+            1.2380581068106822,
+            -0.0017741855061894716
+          ],
+          "assist_ms": 2900
+        }
+      ],
+      "x05": [
+        {
+          "ok": false,
+          "stop": true,
+          "reason": "early_closure",
+          "ms": 2700,
+          "work": [
+            0.0,
+            0.0
+          ],
+          "assist_ms": 0,
+          "phases": [
+            "reach"
+          ]
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 5200,
+          "work": [
+            1.2380583814690826,
+            -0.001774831974716598
+          ],
+          "assist_ms": 5100,
+          "phases": [
+            "reach",
+            "grip",
+            "roll",
+            "release",
+            "done"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 65078,
+      "offset": 0.01597832178063798,
+      "slot": 0.001870775931877163,
+      "error": -0.011581964619025081,
+      "grip": 0.0029357015358047788,
+      "strength": 0.9192816790976741,
+      "x01": [
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 1700
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 1700
+        }
+      ],
+      "x02": [
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 780,
+          "regrasp": true,
+          "insert": true
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 780,
+          "regrasp": true,
+          "insert": true
+        }
+      ],
+      "x03": [
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 580,
+          "cut": true
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 580,
+          "cut": true
+        }
+      ],
+      "x04": [
+        {
+          "ok": false,
+          "stop": false,
+          "reason": "",
+          "ms": 3000,
+          "work": [
+            0.0,
+            0.0
+          ],
+          "assist_ms": 0
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 3000,
+          "work": [
+            1.2059162651634685,
+            -0.003456456825454269
+          ],
+          "assist_ms": 2860
+        }
+      ],
+      "x05": [
+        {
+          "ok": false,
+          "stop": true,
+          "reason": "early_closure",
+          "ms": 2700,
+          "work": [
+            0.0,
+            0.0
+          ],
+          "assist_ms": 0,
+          "phases": [
+            "reach"
+          ]
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 5200,
+          "work": [
+            1.213179233168233,
+            -0.007386060640609639
+          ],
+          "assist_ms": 5010,
+          "phases": [
+            "reach",
+            "grip",
+            "roll",
+            "release",
+            "done"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 65079,
+      "offset": -0.017338602477098737,
+      "slot": 0.0055048209986729825,
+      "error": -0.04260664651836671,
+      "grip": 0.0017985734207769822,
+      "strength": 0.9375835537616344,
+      "x01": [
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 1700
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 1700
+        }
+      ],
+      "x02": [
+        {
+          "ok": false,
+          "stop": false,
+          "reason": "",
+          "ms": 780,
+          "regrasp": true,
+          "insert": false
+        },
+        {
+          "ok": false,
+          "stop": false,
+          "reason": "",
+          "ms": 780,
+          "regrasp": true,
+          "insert": false
+        }
+      ],
+      "x03": [
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 580,
+          "cut": true
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 580,
+          "cut": true
+        }
+      ],
+      "x04": [
+        {
+          "ok": false,
+          "stop": false,
+          "reason": "",
+          "ms": 3000,
+          "work": [
+            0.0,
+            0.0
+          ],
+          "assist_ms": 0
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 3000,
+          "work": [
+            1.1763071616404774,
+            -0.0016830670777696973
+          ],
+          "assist_ms": 2470
+        }
+      ],
+      "x05": [
+        {
+          "ok": false,
+          "stop": true,
+          "reason": "early_closure",
+          "ms": 2700,
+          "work": [
+            0.0,
+            0.0
+          ],
+          "assist_ms": 0,
+          "phases": [
+            "reach"
+          ]
+        },
+        {
+          "ok": true,
+          "stop": false,
+          "reason": "",
+          "ms": 5200,
+          "work": [
+            1.1829034656986803,
+            -0.003782987661548913
+          ],
+          "assist_ms": 4260,
+          "phases": [
+            "reach",
+            "grip",
+            "roll",
+            "release",
+            "done"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -72,3 +72,26 @@ class Evidence(unittest.TestCase):
                 f.read_text(),
                 r"SerialPort|System.Net|DllImport|UnityWebRequest|SendHaptic",
             )
+
+    def test_chain_denominators(self):
+        for split, seeds in [("dev", range(200, 220)), ("test", range(65000, 65100))]:
+            rows = [
+                r
+                for f in sorted((DOC / "X").glob(split + "-*.json"))
+                for r in json.loads(f.read_text())["rows"]
+            ]
+            self.assertEqual([r["seed"] for r in rows], list(seeds))
+            for r in rows:
+                for k in ("x01", "x02", "x03", "x04", "x05"):
+                    self.assertEqual(len(r[k]), 2)
+                    for v in r[k]:
+                        self.assertFalse(v["stop"] and v["ok"])
+                        if v["ok"] and k == "x02":
+                            self.assertTrue(v["regrasp"] and v["insert"])
+                        if v["ok"] and k == "x03":
+                            self.assertTrue(v["cut"])
+                        if v["ok"] and k == "x05":
+                            self.assertEqual(
+                                set(v["phases"]),
+                                {"reach", "grip", "roll", "release", "done"},
+                            )

@@ -46,3 +46,13 @@ class Dexterity(unittest.TestCase):
         p = Palm()
         self.assertEqual(drive(p, 0, mass=0), "STOP")
         self.assertFalse(p.score())
+
+    def test_independent_reading(self):
+        from palm_feedback import correction, measure
+
+        self.assertIsNone(correction(float("nan"), 45))
+        self.assertEqual(correction(-90, 45), 2)
+        for kind in ["key", "coin", "pen"]:
+            row = measure(300, kind)
+            self.assertEqual(row["scored"][0]["aid"], 0)
+            self.assertTrue(all(v["aid"] <= 24 for v in row["scored"]))
