@@ -1,6 +1,6 @@
 # NL-OTH 验证记录
 
-北京时间 2026-12-27。复测对应代码 `8eec400fda251e94c7a01e4d318b0a639453a2fc`。基线 `6ffc1f05d26bfdbc266b8cc251ba869b9bc15cf5`。下表区分规则验证和 Unity 实测。
+北京时间 2026-12-27。复测对应代码 `84c4522da5c18358ae0d8c4c940a53973afc48e0`。基线 `6ffc1f05d26bfdbc266b8cc251ba869b9bc15cf5`。下表区分规则验证和 Unity 实测。
 
 ## 已执行
 
@@ -8,14 +8,29 @@
 | --- | --- | --- |
 | 单命令自检 | `python Tools/R4Interaction/check.py` | 退出 0。以下结构、C#、事件和切片比较均由此调用 |
 | 宿主与资产 | `python Tools/R4Interaction/baseline.py` | 6 项通过。检查单步顺序、物权与约束、场景引用、模块隔离、meta 和基线文件 |
-| 纯 C# 规则 | `check.py` 调用 `dotnet run --project Tools/R4Interaction/Check.csproj`，传入临时目录和 HEAD | 20887 个断言通过，含 80 组中断恢复、16 组接近对照、8 组双向争抢、 240 组方形物体搬运、28 组夹头接触与反馈、36 组密集选择。直接编译运行时的 *Rules.cs 与原 FeedbackCommand.cs |
+| 纯 C# 规则 | `check.py` 调用 `dotnet run --project Tools/R4Interaction/Check.csproj`，传入临时目录和 HEAD | 117528 个断言通过，含 3200 组争抢解除与接触恢复、80 组中断恢复、16 组接近对照、8 组双向争抢、 240 组方形物体搬运、28 组夹头接触与反馈、36 组密集选择。直接编译运行时的 *Rules.cs 与原 FeedbackCommand.cs |
 | 事件审计 | 合成试次与损坏流 | 4 组条件前后对照、4 组交接、16 组徒手释放与失效、76 组夹具异常、24 组夹具过渡、96 组夹具换柄与争抢、32 组双目标装盘、20 组连续释放与落稳、11 种试次结束原因、24 组静默边界对照、72 组反馈联合对照、21 组反馈停止、292 份快照配对及反馈策略检查通过。保留 1 个预期失败变体，拒绝 4408 个损坏或错配变体。未将文档示例计为试次 |
 | 原切片条件 | `python Tools/R4Interaction/kitchen.py` | 4 组标量输入下，新旧版本均符合预期 |
-| 仓库 Python | `python -m pytest -q` | 退出 0。282 项通过，0 失败，0 跳过。181 个子测试另列。一次 anyio 插件的 pytest 弃用警告。复跑耗时 23.70 秒 |
+| 仓库 Python | `python -m pytest -q` | 退出 0。282 项通过，0 失败，0 跳过。181 个子测试另列。一次 anyio 插件的 pytest 弃用警告。复跑耗时 22.91 秒 |
 | 此前临时兼容编译 | `dotnet build /workspace/scratch/r4only/R4.csproj --no-restore --no-incremental` | 退出 0，0 错误。宿主保留 3 个既有警告，涉及 GraspLabGeometry、HandInputRouter、HandTrackingFrameContract |
 | 变更检查 | `git diff --check` | 通过。原场景和 GUID、BilateralTaskSuite、KitchenCut、SkinVolumeGuard、AssessmentTransfer、ManualGraspDesk 与基线一致 |
 
 环境为 Linux，Python 3.12、.NET SDK 8.0.428，C# 9。首次规则编译遇到 CS0188，已更正只读结构体初始化顺序。临时兼容编译使用 UnityEngine 2021.3.33 参考 DLL、NUnit，与宿主分程序集编译，跳过无关依赖。缺少的 UnityEditor、TestTools、部分输入、眼动、UI、TransformPoints 及 simulationMode 等由工程外的临时替身或宿主临时副本适配。没有将替身提交到项目。此检查只提供语法与部分接口证据，不能验证 Unity 2022 包解析、序列化、程序集导入、执行顺序或物理效果。
+
+## 13:48 离线复查
+
+从 `0c24fed` 恢复。左手持餐夹，原目标被占用且夹头无数据。在占用期间按下，第 2 步同时解除占用并恢复双侧接触，修复前旧请求开始计数。代码 `db72c40` 修复，`84c4522` 增加逐轮时序导出及随机输入覆盖。
+
+| #310 解除占用相对双侧接触 | 当步仍占用，拒绝 | 旧按压过期，拒绝 | 自由接近 | 合计 |
+| --- | ---: | ---: | ---: | ---: |
+| 更早 | 192 | 192 | 896 | 1280 |
+| 同步 | 128 | 128 | 384 | 640 |
+| 更晚 | 640 | 0 | 640 | 1280 |
+| 总计 | 960 | 320 | 1920 | 3200 |
+
+单侧先碰到被占用目标时会立即拒绝，因此即使占用在双侧接触之前解除，也可能出现当步仍占用的记录。自由接近含 #311 邻物和按下后首步即自由的 #310。全部记录只有一次初始失效，未误记主动释放。1280 条被拒记录均在重按后连续三步确认。全套组合涵盖两种工具、两侧、换手或保留原手、正反物体顺序、四种接触缺口、两种目标及各五个时序位置。
+
+种子 1348 的 --stress 和 --stress-claims 各 50000 轮、640 万步通过。静态重放 `.k....`、`.k..p..o`、`.kvna..o` 通过。两次导出 CSV 逐字节相同，Python 逐行核对通过。均使用合成输入。未运行 Unity 或真机，GitHub 未返回两次代码提交的工作流记录。
 
 ## 13:33 离线复查
 
