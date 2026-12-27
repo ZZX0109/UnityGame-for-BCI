@@ -98,6 +98,34 @@ class Axis(unittest.TestCase):
 
 
 class SparseChecks(unittest.TestCase):
+    def test_independent_landmarks(self):
+        import sparse
+
+        obs = dict(
+            pelvis=np.array([0.0, 1.0, 0.0]),
+            head=np.array([0.0, 1.65, 0.0]),
+            Lwrist=np.array([0.2, 0.85, 0.12]),
+            Rwrist=np.array([-0.2, 0.85, 0.12]),
+        )
+        cfg = sparse.calibration([obs])
+        old = sparse.Sparse(cfg, landmarks=False).solve(obs)
+        new = sparse.Sparse(cfg).solve(obs)
+        j = new["joints"]
+        self.assertLess(j["spine"][1], j["chest"][1])
+        self.assertGreater(j["Lshoulder"][1] - j["chest"][1], 0.05)
+        self.assertLess(new["errors"]["Lwrist"], old["errors"]["Lwrist"])
+        self.assertLess(new["drift"], 1e-9)
+        for args in (dict(height=0), dict(span=float("nan")), dict(seat=-1)):
+            with self.assertRaises(ValueError):
+                sparse.calibration([obs], **args)
+        with self.assertRaises(ValueError):
+            sparse.calibration([])
+        self.assertTrue(
+            sparse.Sparse(cfg).solve(dict(obs, Lwrist=np.array([2.0, 0, 0])))[
+                "unreachable"
+            ]
+        )
+
     def test_visible(self):
         import sparse, json
 

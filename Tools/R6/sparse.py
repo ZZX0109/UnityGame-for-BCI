@@ -7,7 +7,7 @@ from scipy.spatial.transform import Rotation as Rot
 from mocap import frames, MAP, metres
 from heading import Moving, axes, horizontal
 from body import MASKS, chain, unit, length, Y
-from trial import dump, finite
+from trial import dump, finite, revision
 
 
 def independent(asf, amc, idx):
@@ -74,6 +74,8 @@ def independent(asf, amc, idx):
 
 
 def calibration(samples, side="R", height=None, span=None, seat=None):
+    if not samples or any(np.shape(v) != (3,) for q in samples for v in q.values()):
+        raise ValueError("neutral sample shape")
     mask = set(samples[0])
     if mask not in map(set, MASKS) or any(
         set(q) != mask or not finite(q) for q in samples
@@ -83,6 +85,11 @@ def calibration(samples, side="R", height=None, span=None, seat=None):
     left = unit(horizontal(points["Lwrist"] - points["Rwrist"]))
     if length(left) < 0.9:
         raise ValueError("need neutral lateral axis")
+    if side not in ("L", "R") or any(
+        v is not None and (not np.isfinite(v) or not low < v < high)
+        for v, low, high in [(height, 1, 2.5), (span, 1, 2.7), (seat, 0, 1.5)]
+    ):
+        raise ValueError("invalid personal dimensions")
     scale = (height or 1.72) / 1.72
     root = points.get("pelvis", points["head"] - Y * 0.65 * scale)
     return dict(
@@ -101,7 +108,7 @@ def calibration(samples, side="R", height=None, span=None, seat=None):
 
 
 class Sparse(Moving):
-    def __init__(self, cfg):
+    def __init__(self, cfg, *, landmarks=True):
         if (
             cfg["schema"] != "r61.visible/1"
             or cfg["side"] not in ("L", "R")
@@ -113,22 +120,51 @@ class Sparse(Moving):
         s = cfg["scale"]
         lat = np.array(cfg["left"])
         fw = np.cross(lat, Y)
-        chest = root + 0.76 * (head - root)
+        # Marker semantics: lowerback and thorax are separate from the shoulder girdle.
+        # Fixed stature priors. No subject id, hidden bones or future observations.
+        self.landmarks = landmarks
+        if landmarks:
+            if "pelvis" not in cfg["source"]:
+                root = root - 0.09 * s * fw
+            trunk = head - root
+            chest = root + 0.54 * trunk - 0.02 * s * fw
+        else:
+            chest = root + 0.76 * (head - root)
         j = dict(head=head, pelvis=root, chest=chest, spine=root + 0.4 * (head - root))
         arm = ((cfg["span"] or 1.72 * s) - cfg["shoulder_estimate_m"]) / 2 - 0.12 * s
         if arm < 0.2 or head[1] - root[1] < 0.2:
             raise ValueError("dimensions")
+        if landmarks:
+            j["spine"] = root + 0.18 * trunk
+            # The wrist landmark is proximal to the fist, not at the fingertips.
+            if not cfg["span"]:
+                arm = 0.58 * s
         self.seat = cfg["seat_m"]
         for sign, name in [(1, "L"), (-1, "R")]:
             hip = root + 0.10 * sign * lat * s - 0.05 * s * Y
             shoulder = chest + sign * lat * cfg["shoulder_estimate_m"] / 2
+            if landmarks:
+                hip = root + (0.08 * sign * lat - 0.10 * Y + 0.04 * fw) * s
+                shoulder = (
+                    root
+                    + 0.66 * trunk
+                    - 0.02 * s * fw
+                    + sign * lat * cfg["shoulder_estimate_m"] / 2
+                )
             j[name + "hip"] = hip
             j[name + "shoulder"] = shoulder
             j[name + "knee"] = (
                 hip + (0.41 * fw if self.seat is not None else -0.41 * Y) * s
             )
             j[name + "ankle"] = j[name + "knee"] - 0.41 * s * Y
-            j[name + "toe"] = j[name + "ankle"] + (0.14 * fw - 0.06 * Y) * s
+            if landmarks and self.seat is None:
+                j[name + "ankle"] = hip - (0.78 * Y + 0.08 * fw) * s
+                j[name + "knee"], j[name + "ankle"], _ = chain(
+                    hip, j[name + "ankle"], 0.41 * s, 0.41 * s, fw
+                )
+            j[name + "toe"] = (
+                j[name + "ankle"] + ((0.18 if landmarks else 0.14) * fw - 0.06 * Y) * s
+            )
             j[name + "elbow"] = shoulder - 0.52 * arm * Y
             j[name + "wrist"] = shoulder - arm * Y
             j[name + "hand"] = j[name + "wrist"] - 0.12 * s * Y
@@ -237,6 +273,8 @@ class Sparse(Moving):
         j["pelvis"] += G @ x
         j["chest"] += 0.25 * x[:3] + x[3:6]
         j["spine"] += 0.6 * x[:3] + 0.4 * x[3:6]
+        if self.landmarks:
+            j["spine"] = j["pelvis"] + 0.18 * (j["head"] - j["pelvis"]) + 0.18 * x[3:6]
         drift = 0
         for i, s in enumerate("LR"):
             j[s + "shoulder"] += matrices[i] @ x
@@ -272,6 +310,10 @@ class Sparse(Moving):
                 drift = max(
                     drift, abs(length(mid - anchor) - l1), abs(length(pt - mid) - l2)
                 )
+        if self.landmarks:
+            from body import check_contacts
+
+            result["flags"] = check_contacts(j, prev)
         result.update(
             limits=sum(a > 155.00001 for a in result["angles"].values()),
             drift=drift,
@@ -280,7 +322,7 @@ class Sparse(Moving):
         return result
 
 
-def evaluate(folder, code):
+def evaluate(folder, code, *, include_old=True):
     asf = folder / (code + ".asf")
     amc = folder / (code + "_01.amc")
     if amc.stem.split("_")[0] != asf.stem:
@@ -304,10 +346,15 @@ def evaluate(folder, code):
     for mask in MASKS:
         view = lambda t: {k: t[k].copy() for k in mask}
         cfg = calibration([view(z) for z in poses[:10]])
-        for name, solver in [
-            ("full_first", Moving(poses[0])),
-            ("visible", Sparse(cfg)),
-        ]:
+        solvers = (
+            [
+                ("full_first", Moving(poses[0])),
+                ("visible", Sparse(cfg, landmarks=False)),
+            ]
+            if include_old
+            else []
+        )
+        for name, solver in solvers + [("landmarks", Sparse(cfg))]:
             first = None
             errors = []
             worst = (0, 0)
@@ -377,7 +424,7 @@ def evaluate(folder, code):
                 )
             )
             print(code, name, len(mask), a[:, :5].mean(0), flush=True)
-    return dict(fk=diag, rows=rows)
+    return dict(fk=diag, rows=rows, sha=revision())
 
 
 def cuff():
