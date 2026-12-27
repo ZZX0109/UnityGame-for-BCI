@@ -79,7 +79,7 @@ namespace Neuralife.G2
         readonly Queue<(int ms,string cmd)> cues = new Queue<(int,string)>();
         readonly LaneTracker[] trackers = {new LaneTracker(), new LaneTracker(), new LaneTracker()};
         string target, previous;
-        int? completedAt;
+        int? completedAt, previousMotionSince;
         readonly ReplayBatch preempted = new ReplayBatch();
         public MotorReport(MotorSession m)
         {
@@ -112,10 +112,17 @@ namespace Neuralife.G2
             bool priorGrip, inheritedGrip;
             bool closing, responded, complete, awaitingGrip, attempt, releasing, held, invalid, wasDropped, released;
 
-            public void Add(int i, MotorSummary s, MotorTick row, MotorLane lane, bool edge, bool wrap)
+            public void Add(int i, MotorSummary s, MotorTick row, MotorLane lane, bool newMotion,
+                            int? motionSince, bool wrap)
             {
                 bool adjacent=row.ms-lastFrameMs==25;
-                if (!adjacent) missingRun=0;
+                if (!adjacent)
+                {
+                    missingRun=0;
+                    // Do not fabricate frames, but a gap breaks the evidence
+                    // required to certify an uninterrupted grasp.
+                    if (attempt || awaitingGrip) invalid=true;
+                }
                 lastFrameMs=row.ms;
                 missingRun=lane==null ? missingRun+1 : 0;
                 s.missingFrames[i]=(s.missingFrames[i]??0)+(lane==null?1:0);
@@ -125,11 +132,11 @@ namespace Neuralife.G2
                 if (wrap && lane!=null)
                     s.missingGripFrames[i]=(s.missingGripFrames[i]??0)+(lane.grip.HasValue?0:1);
                 bool close=row.command=="CLOSE" || row.command=="HOLD";
-                // A new decision can reaffirm the same physical closure. Match
-                // MotorGate.ClosingSince without erasing an earlier loss.
-                if (edge && !(close && closing))
+                // Use the gate's motion boundary, even if an intervening
+                // rejection and the next CLOSE were both missed by the report.
+                if (newMotion)
                 {
-                    onset=row.command=="REJECT" ? null : row.sourceMs;
+                    onset=row.command=="REJECT" ? null : motionSince;
                     // A movement across a blind interval before this command
                     // cannot be attributed to it. Preserve a measured zero.
                     baseline=adjacent?prior:null;
@@ -147,7 +154,10 @@ namespace Neuralife.G2
                         // that lane can certify a new grip.
                         inheritedGrip=priorGrip;
                         attempt=false;
-                        releasing=held=invalid=released=false;
+                        releasing=held=released=false;
+                        // A gap entirely before this request does not taint
+                        // it. A dispatch delay alone is not a missing callback.
+                        invalid=!adjacent && onset<=row.ms-25;
                     }
                 }
                 prior=lane?.closure;
@@ -281,17 +291,19 @@ namespace Neuralife.G2
                         s.falseTriggers++;
                 }
             }
-            bool edge=row.command!=previous;
+            bool newMotion=previous==null || m.Gate.MotionSince!=previousMotionSince;
+            bool edge=row.command!=previous || newMotion;
             if (row.lanes!=null && row.lanes.All(l=>l!=null))
                 row.deviation=row.lanes.Max(l=>l.closure)-row.lanes.Min(l=>l.closure);
             if (!stopped)
-                for (int i=0;i<3;i++) trackers[i].Add(i,s,row,row.lanes?[i],edge,m.Wrap);
+                for (int i=0;i<3;i++) trackers[i].Add(i,s,row,row.lanes?[i],newMotion,m.Gate.MotionSince,m.Wrap);
             // Never retain caller-owned buffers. In particular, using one
             // again for manual STOP must not overwrite the preceding action.
             var snapshot=row.Snapshot();
             if (edge || row.decision || row.lanes?.Any(l=>l?.completeMs!=null || l?.responseMs!=null)==true)
                 Events.Add(snapshot);
             previous=row.command;
+            previousMotionSince=m.Gate.MotionSince;
             Ticks.Add(snapshot);
         }
 

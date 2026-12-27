@@ -40,7 +40,10 @@ namespace Neuralife.G2
         public string Termination { get; private set; }
         public bool Stopped => Termination != null;
         public string Command => Stopped ? "STOP" : Last?.command ?? "REST";
-        public int ClosingSince { get; private set; } = -1;
+        // The most recent packet may be a heartbeat. Keep the first accepted
+        // source time of the motion even when a report callback is skipped.
+        internal int? MotionSince { get; private set; }
+        public int ClosingSince => Command is "CLOSE" or "HOLD" ? MotionSince ?? -1 : -1;
         public const int Timeout = 250;
 
         public MotorGate(string session, string origin)
@@ -55,7 +58,7 @@ namespace Neuralife.G2
         public bool Stop(string reason)
         {
             Termination ??= string.IsNullOrEmpty(reason) ? "stop" : reason;
-            ClosingSince = -1;
+            MotionSince = null;
             return false;
         }
 
@@ -161,8 +164,8 @@ namespace Neuralife.G2
                 return Stop("unmarked_decision");
             if (!p.decision && !ValidHeartbeat(p,raw)) return Stop("heartbeat_changed");
             if (p.decision || Origin=="external" && (Last==null || p.command!=Command)) estimate=p;
-            if (p.command == "CLOSE" && ClosingSince < 0) ClosingSince = p.tMs;
-            if (p.command != "CLOSE" && p.command != "HOLD") ClosingSince = -1;
+            bool sustained=ClosingSince>=0 && (p.command is "CLOSE" or "HOLD");
+            if (Last==null || p.command!=Command && !sustained) MotionSince=p.tMs;
             Last = p;
             return true;
         }

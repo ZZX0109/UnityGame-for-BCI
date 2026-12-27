@@ -995,6 +995,89 @@ class LogicTests
         Check(controls==0 && terminal==0 && exports==0,"preserve observed baselines, terminal frame and repeated exports");
     }
 
+    // A source action can start between simulation steps. Its first report
+    // can be missing even though the gate consumed it and the next heartbeat.
+    static void OffGridResponse(string file)
+    {
+        int cases=0, timing=0, scores=0, evidence=0, exports=0;
+        foreach(bool history in new[]{false,true})
+        foreach(int offset in Enumerable.Range(1,24))
+        foreach(string command in new[]{"CLOSE","OPEN","REST"})
+        foreach(string gap in new[]{"none","lanes","callbacks","middle","before"})
+        foreach(int end in new[]{375,550})
+        {
+            cases++;
+            bool close=command=="CLOSE";
+            int start=300+offset;
+            string beat=close?"HOLD":command;
+            string[] commands={"REST","CLOSE","HOLD",close?"REJECT":"HOLD",command,beat,"OPEN","STOP"};
+            int[] times={0,100,200,276,start,351,451,550};
+            string path=file+".offset";
+            SdkHistory sdk=null;
+            if(history) sdk=new SdkHistory("R2_INTENT,0,SIM\n"+string.Concat(commands.Select(
+                (c,i)=>$"{i},{times[i]},{c}\n")),"offset",true);
+            else File.WriteAllLines(path,commands.Select((c,i)=>{
+                var p=P(i,c);
+                p.tMs=times[i];
+                p.decision=i!=2 && i!=5 && c!="STOP";
+                return Neuralife.Sdk.Wire.Encode(p);
+            }));
+            using var m=new MotorSession(MotorTask.Assistance,false,history?"history":"external",path,sdk);
+            var log=new MotorReport(m);
+            for(int t=0;t<=end;t+=25)
+            {
+                m.Step(t);
+                bool blind=t>=300 && t<=350;
+                if(blind && gap=="callbacks" || t==350 && gap=="middle" ||
+                   gap=="before" && (t==275 || t==300)) continue;
+                double movement=t<325?0:t<375?.25:t<400?.5:t<425?.8:1;
+                double closure=close?(t>=475?0:movement):1-movement;
+                var lanes=Enumerable.Range(0,3).Select(i=>new MotorLane{
+                    state="synthetic",closure=closure,geometry=true,dropped=false,
+                    grip=close?t>=425 && t<475:t>=150 && t<425,released=t==(close?475:425)
+                }).ToArray();
+                log.Add(m,new MotorTick{ms=t,lanes=blind && gap=="lanes"?null:lanes});
+                log.Add(m,new MotorTick{ms=t});
+            }
+            if(!m.Gate.Stopped) m.Gate.Stop("manual_stop");
+            log.Add(m,new MotorTick{ms=end});
+            var active=log.Ticks.Where(r=>r.ms>=325 && r.ms<475 && r.command!="STOP").ToList();
+            var resumed=active.Single(r=>r.ms==375);
+            bool missing=gap=="callbacks" || gap=="lanes";
+            if(resumed.sourceMs!=351 || resumed.command!=beat || resumed.dispatchMs!=null ||
+               resumed.decision || log.ElapsedMs!=end || log.Ticks.Count(r=>r.command=="STOP")!=1 ||
+               log.Summary.termination!=(end==550?"file_stop":"manual_stop") ||
+               log.Summary.missingFrames.Any(n=>n!=(gap=="lanes"?3:0))) evidence++;
+            int response=missing?400:gap=="before"?375:325;
+            if(active.Any(r=>r.lanes?.Any(l=>l.responseMs!=(r.ms==response?response-start:(int?)null) ||
+                l.completeMs!=(r.ms==425?425-start:(int?)null))==true)) timing++;
+            bool complete=end==550 && (gap=="none" || close && gap=="before");
+            if(log.Summary.attempts.Any(n=>n!=(close?2:1)) ||
+               log.Summary.successes.Any(n=>n!=(complete?1:0))) scores++;
+            string first=log.Export(Path.GetDirectoryName(file));
+            // Read the first response back, including an early stop before
+            // any response. A heartbeat's source time must remain unchanged.
+            int index=log.Ticks.FindIndex(r=>r.ms==Math.Min(response,end) && r.command!="STOP");
+            string expected=response<=end?(response-start).ToString():null;
+            var cells=File.ReadLines(Path.Combine(first,"frames.csv")).ElementAt(1+3*index).Split(',');
+            using var json=System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(first,"results.json")));
+            var frame=json.RootElement.GetProperty("frames")[index];
+            if(cells[24].Trim('"')!=(expected??"") ||
+               frame.GetProperty("sourceMs").GetInt32()!=(response==325?start:351) ||
+               frame.GetProperty("lanes")[0].GetProperty("responseMs").GetRawText()!=(expected??"null"))
+                throw new Exception("off-grid timing was lost in a report");
+            m.Step(end+25);
+            log.Add(m,new MotorTick{ms=end+25});
+            string repeat=log.Export(Path.GetDirectoryName(file));
+            if(first==repeat || new[]{"results.json","frames.csv","report.html"}.Any(name=>
+                !File.ReadAllBytes(Path.Combine(first,name)).SequenceEqual(File.ReadAllBytes(Path.Combine(repeat,name)))))
+                exports++;
+        }
+        Console.WriteLine($"off-grid response={cases} timing={timing} scores={scores} evidence={evidence} exports={exports}");
+        Check(timing==0 && evidence==0,"off-grid action timing survives skipped callbacks and heartbeat updates");
+        Check(scores==0 && exports==0,"incomplete grasp evidence cannot certify a success on re-export");
+    }
+
     static void InterruptedExports(string file)
     {
         const string csv="R2_INTENT,0,SIM\n0,0,REST\n1,100,CLOSE\n2,200,HOLD\n3,300,REJECT\n"+
@@ -1531,6 +1614,7 @@ class LogicTests
         InterruptedExports(args[0]);
         CoverageRounds(args[0]);
         GapResponse(args[0]);
+        OffGridResponse(args[0]);
         ReportWrites(args[0]);
         RepeatedPresetSteps();
         var takeover = new MotorGate("new","external");
