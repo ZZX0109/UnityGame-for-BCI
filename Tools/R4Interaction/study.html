@@ -84,8 +84,9 @@ function choose(index){
    const side=w.side==="left"?"左手":"右手";
    const status=w.pending_open_step!=null?"仍在等待松手":w.outcome==="unfinished"?"仍持有":labels[w.outcome]||w.outcome;
    const samples=w.expected==null?"":"　"+w.samples+" / "+w.expected+" 点";
-   const missing=w.retained_missing_steps?"　持物缺 "+w.retained_missing_steps+" 步":"";
-   holds.append(node("div",side+" #"+w.id+"　"+status+samples+missing,missing||w.outcome==="unfinished"||w.coverage!=null&&w.coverage<1?"warn":""));
+   const missing=(w.retained_missing_steps?"　持物缺 "+w.retained_missing_steps+" 步":"")+
+                 (w.departure_missing_steps?"　脱手前缺 "+w.departure_missing_steps+" 步":"");
+   holds.append(node("div",side+" #"+w.id+"　"+(m.handoffs?"第 "+w.start+" 步抓取　":"")+status+samples+missing,missing||w.outcome==="unfinished"||w.coverage!=null&&w.coverage<1?"warn":""));
   }
  }
  el("eligibility").textContent=m.training_eligible===false?(m.unfinished_holds?"结束时仍持物，未更新练习记录":"此轮未更新练习记录"):m.training_eligible?"本轮已纳入练习记录":"";
@@ -104,7 +105,7 @@ function choose(index){
  el("trend").textContent="同条件完整放稳 "+active.trend.matches+" 轮　耗时变异系数 "+pct(active.trend.duration_cv)+"　近三轮与前三轮耗时比 "+show(active.trend.duration_ratio);
  const durations=active.trend.durations_s||[];
  el("spark").replaceChildren(...durations.map(d=>{let n=node("div",d+"s");n.style.cssText="border-bottom:2px solid #50dfc0;font:11px monospace;background:#193e47;flex:1;line-height:18px;text-align:center;height:"+Math.round(48*d/Math.max(...durations))+"px";return n}));
- el("events").replaceChildren(...active.timeline.map(e=>{let n=node("button","","event");n.title=e.reason??"";n.append(node("small",(e.t*m.dt).toFixed(2)+" s"),node("span",(labels[e.event]||e.event)+"  #"+e.id,["lost","slip","slip_warning"].includes(e.event)?"warn":""),node("small",e.side==="left"?"左手":e.side==="right"?"右手":"—"));n.onclick=()=>{stop();el("seek").value=e.t;draw()};return n}));
+ el("events").replaceChildren(...active.timeline.map(e=>{let n=node("button","","event");n.title=e.reason??"";n.append(node("small",(e.t*m.dt).toFixed(2)+" s"),node("span",(e.reason==="sample_gap"?"丢步后失效":labels[e.event]||e.event)+"  #"+e.id,["lost","slip","slip_warning"].includes(e.event)?"warn":""),node("small",e.side==="left"?"左手":e.side==="right"?"右手":"—"));n.onclick=()=>{stop();el("seek").value=e.t;draw()};return n}));
  el("seek").max=m.steps;el("seek").value=m.steps;draw()
 }
 function draw(){

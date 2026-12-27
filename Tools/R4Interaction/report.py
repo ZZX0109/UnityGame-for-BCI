@@ -506,6 +506,11 @@ class ObjectAudit:
             require(type(start["hold_gap_v"]) is int and start["hold_gap_v"]==1 and
                     self.waits is not None, "hold gap metadata")
             self.retained_missing = Counter()
+        self.departure_missing = None
+        if "departure_gap_v" in start:
+            require(type(start["departure_gap_v"]) is int and start["departure_gap_v"]==1 and
+                    self.retained_missing is not None, "departure gap metadata")
+            self.departure_missing = Counter()
         self.motion = None
         self.motion_tool = start.get("jaw_tool",0)
         if "motion_v" in start:
@@ -671,11 +676,23 @@ class ObjectAudit:
                     "missing same-step acquisition after departure")
             self.following = None
         if self.departures is None or not obj or event not in ("release","slip","lost"):
-            require(not any(k in row for k in flags+("next_owner","physical_drop","open_request_step")), "unexpected departure fields")
+            require(not any(k in row for k in flags+("next_owner","physical_drop","open_request_step","last_hold_step")), "unexpected departure fields")
             return
         previous, acquired = self.drivers.pop(obj,(None,None))
         require(previous is not None and all(type(row.get(k)) is bool for k in flags), "missing departure evidence")
         signal, bound, fresh, prior, gap = (row[k] for k in flags)
+        last_hold = row.get("last_hold_step")
+        require(("last_hold_step" in row)==(self.departure_missing is not None),
+                "missing or unversioned departure gap")
+        if self.departure_missing is not None:
+            # A handoff must be consecutive. Evidence for the outgoing hand
+            # cannot end before its last known sample or overlap the new grip.
+            latest = max(acquired,self.resumed.get(obj,0),self.wait_edges.get(obj,0),
+                         (self.motion or {}).get(obj,0))
+            require(type(last_hold) is int and latest<=last_hold<tick and gap==(last_hold<tick-1)
+                    and (obj not in self.waits or self.waits[obj][1]==last_hold),
+                    "inconsistent departure gap")
+            self.departure_missing[obj] += tick-last_hold-1
         request = row.get("open_request_step")
         require(("open_request_step" in row)==self.opening, "unversioned or missing release timing")
         if self.opening and signal and previous!=3:
@@ -723,6 +740,7 @@ class ObjectAudit:
         if following:
             self.following = tick,obj,following
         self.departures.append(dict(step=tick, object_id=obj, side=row["side"], previous_owner=previous,
+                last_hold_step=last_hold, missing_steps=tick-last_hold-1 if last_hold is not None else None,
                 next_owner=following, outcome="handoff" if handoff else event, reason=reason,
                 release_signal=signal, physical_drop=fault, bound_after=bound, open_request_step=request,
                 open_delay_ms=round((tick-request)*self.dt*1000,4)
@@ -957,6 +975,10 @@ def audit_frame(start, archive, objects):
         require(("retained_missing_steps" in row)==(missing is not None) and
                 (missing is None or type(row["retained_missing_steps"]) is int and
                  row["retained_missing_steps"]==missing[obj]), "frame contradicts hold gap")
+        departed = objects.departure_missing
+        require(("departure_missing_steps" in row)==(departed is not None) and
+                (departed is None or type(row["departure_missing_steps"]) is int and
+                 row["departure_missing_steps"]==departed[obj]), "frame contradicts departure gap")
         require(("pending_open_step" in row)==(objects.waits is not None), "missing or unversioned pending opening")
         if objects.waits is not None:
             pending = row["pending_open_step"]

@@ -116,7 +116,7 @@ namespace Neuralife.R4Interaction
                 "condition",condition,"fixed_dt_s",dt,"input","simulated","reason","start","ownership_v",1,"feedback_v",1)+
                 (plate?Fields("jaw_v",1,"jaw_tool",jawTool,"plate_v",1,"jaw_contact_v",1,"jaw_detach_v",1):"")+
                 (managed?Fields("archive_v",1,"object_count",objectCount,"departure_v",1,"opening_v",1):"")+
-                (motion || observed!=null?Fields("wait_v",1,"hold_gap_v",1):"")+
+                (motion || observed!=null?Fields("wait_v",1,"hold_gap_v",1,"departure_gap_v",1):"")+
                 (motion?Fields("motion_v",1):"")+(recordRest?RestRules(items):"")+(observed!=null?Fields("frame_v",1):"")+
                 (recordFeedbackStop?Fields("feedback_stop_v",1):""));
         }
@@ -228,6 +228,10 @@ namespace Neuralife.R4Interaction
                 detail+=Fields("open_request_step",state.DepartureRequest,"release_signal",d.IntendedRelease,"bound_after",d.Bound,
                     "source_fresh",d.Fresh,"prior_invalid",d.PriorLost,"step_gap",state.DepartureGap,
                     "next_owner",state.Owner,"physical_drop",d.PhysicalDrop==HandDrop.None?null:d.PhysicalDrop.ToString());
+            // The new hand can take the object on the very same step.
+            // Preserve the outgoing owner's observation independently of motion.
+            if(leaving && (motion || observed!=null))
+                detail+=Fields("last_hold_step",state.LastHoldStep);
             if(plate && kind=="release" && route!=null)
                 detail+=Fields("outside_step",route.CanSettle?route.OutsideStep:null,
                     "inside_step",route.CanSettle?route.InsideStep:null);
@@ -305,6 +309,7 @@ namespace Neuralife.R4Interaction
                 data.Append("{\"object_id\":").Append(entry.id)
                     .Append(Fields("step",state.LastObservedStep,"owner",state.Owner,"pending_open_step",state.OpeningSince,
                         "retained_missing_steps",state.RetainedMissingSteps,
+                        "departure_missing_steps",state.DepartureMissingSteps,
                         "side",state.Owner==0?"none":state.LastSide==1?"left":state.LastSide==2?"right":"none",
                         "awaiting_rest",state.AwaitingRest,"stable_steps",state.Stable,
                         "release_step",releasing?state.ReleaseStep:null,"stable_from_step",state.StableFrom,

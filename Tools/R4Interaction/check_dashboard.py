@@ -1,4 +1,4 @@
-"""Smoke check --demo, optionally followed by --exchange-demo --concurrent-demo and --gap-demo."""
+"""Smoke check --demo, optionally followed by --exchange-demo --concurrent-demo --gap-demo and --swap-demo."""
 from playwright.sync_api import sync_playwright, expect
 from pathlib import Path
 import sys, json, re, shutil
@@ -98,6 +98,25 @@ with sync_playwright() as p:
             expect(tab.locator('.event').filter(has_text="丢步后恢复持物")).to_have_count(0)
             assert tab.evaluate('document.documentElement.scrollWidth<=innerWidth')
             print(width,"PASS hold gap, fresh cancellation and loss on resumption")
+        if len(sys.argv)>5:
+            tab.close()
+            tab=page(width,errors,requests)
+            tab.set_content((Path(sys.argv[5])/'index.html').read_text(encoding='utf-8'))
+            expect(tab.locator('.run')).to_have_count(6)
+            expect(tab.locator('#holds')).to_contain_text("末步持有 2 件")
+            expect(tab.locator('#holds')).to_contain_text("脱手前缺 2 步")
+            expect(tab.locator('#holds')).to_contain_text("脱手前缺 3 步")
+            for index,tick in enumerate((10,17)):
+                tab.locator('.event').filter(has_text="丢步后失效").nth(index).click()
+                expect(tab.locator('#seek')).to_have_value(str(tick))
+                expect(tab.locator('.event.now')).to_have_count(6)
+                expect(tab.locator('#chart circle')).to_have_count(2)
+            tab.locator('.run').nth(5).click()
+            expect(tab.locator('#coverage')).to_contain_text("32 / 39")
+            expect(tab.locator('#coverage')).to_contain_text("交接 4 次")
+            expect(tab.locator('#eligibility')).to_contain_text("未更新")
+            assert tab.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            print(width,"PASS repeated swaps, two gap departures and independent hands")
         assert not errors and not requests,(errors,requests)
         print(width,"PASS layout, select, seek, replay, JSON export/import, no remote requests")
         tab.close()

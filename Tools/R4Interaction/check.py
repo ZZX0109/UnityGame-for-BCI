@@ -120,6 +120,82 @@ def check_study_exchanges(root):
 
 
 
+def check_repeated_exchanges(root):
+    from study import analyse
+    trials = list(root.glob("*/*/events.jsonl"))
+    require(len(trials)==48, "missing repeated exchanges")
+    rejected = paired = 0
+    for path in trials:
+        first, reverse, capture, pending, mode = path.parents[1].name.split("-")
+        first = int(first)
+        trial = analyse([path.parent])[0]
+        m = trial["metrics"]
+        require(m["handoffs"]==4 and m["drops"]==m["gap_departures"]==2 and
+                m["simultaneous_peak"]==2 and m["cancelled_openings"]==m["pending_openings"]==0,
+                "gap or wait counted as handoff")
+        require(m["retained_missing_steps"]==2 and m["departure_missing_steps"]==5 and
+                not m["training_eligible"] and not trial["next"]["evidence"] and
+                m["placed"]=={"stop":0,"early":1,"carry":2}[mode] and
+                (m["placed_fraction"] is None)==(mode=="stop"), "borrowed carry or training history")
+        holds = [w for w in trial["holds"] if w["id"]==101]
+        require([w["owner"] for w in holds]==[first,3-first,first,3-first] and
+                [w["departure_missing_steps"] for w in holds]==[0,2,3,0] and
+                [w["retained_missing_steps"] for w in holds]==[1,0,1,0],
+                "gap assigned to receiver")
+        require(all(w["departure_missing_steps"]==w["retained_missing_steps"]==0
+                    for w in trial["holds"] if w["id"]==102), "unrelated cup charged")
+        if capture=="True":
+            require(m["motion_expected"]-m["motion_samples"]==7 and m["motion_status"]=="partial",
+                    "motion gap bridged or double counted")
+        else:
+            require(m["motion_status"]=="off" and m["motion_samples"] is None, "invented samples")
+        losses = [d for d in trial["departures"] if d["outcome"]=="lost"]
+        require([(d["step"],d["last_hold_step"],d["missing_steps"]) for d in losses]==[(10,7,2),(17,13,3)]
+                and all(d["reason"]=="sample_gap" and d["next_owner"]==3-d["previous_owner"] and
+                        d["open_delay_ms"] is None and d["open_request_step"]==(d["step"] if pending=="True" else None)
+                        for d in losses), "invalid exchange chronology")
+        seen = set()
+        for snap in path.parents[1].glob("snapshots/*/events.jsonl"):
+            report = audit(snap.parent,archive=path.parent)
+            tick = report["last_step"]
+            seen.add(tick)
+            a,b = report["last_frame"]
+            require(a["departure_missing_steps"]=={5:0,10:2,13:2,17:5}[tick] and
+                    a["pending_open_step"]==(13 if tick==13 and pending=="True" else None) and
+                    b["departure_missing_steps"]==0 and a["owner"]==3-b["owner"], "stale snapshot at swap")
+            paired += 1
+        require(seen=={5,10,13,17}, "missing exchange snapshot")
+        data = list(map(json.loads,path.read_text().splitlines()))
+        bad_rows = []
+        for edge in (r for r in data if r["event"]=="lost"):
+            for change in (dict(last_hold_step=True),dict(last_hold_step=edge["step"]-1),
+                           dict(last_hold_step=edge["last_hold_step"]+1),
+                           dict(step_gap=False,reason="prior_contact_invalid")):
+                bad_rows.append([dict(r,**change) if r is edge else r for r in data])
+        bad_rows.append([dict(data[0],departure_gap_v=True)]+data[1:])
+        frame = [dict(x,departure_missing_steps=5-x["departure_missing_steps"]) for x in data[-1]["last_frame"]]
+        bad_rows.append(data[:-1]+[dict(data[-1],last_frame=frame)])
+        for bad in bad_rows:
+            try:
+                audit_streams(iter(bad),iter([]))
+            except ValueError as exc:
+                require("departure gap" in str(exc), str(exc))
+                rejected += 1
+            else:
+                raise AssertionError("accepted conflicting handoff evidence")
+        # The previous writer stored a loss count but no exact departure span.
+        del data[0]["departure_gap_v"]
+        for r in data:
+            r.pop("last_hold_step",None)
+        for item in data[-1]["last_frame"]:
+            del item["departure_missing_steps"]
+        old = audit_streams(iter(data),iter([]))
+        require(old["handoffs"]==4 and all(d["missing_steps"] is None for d in old["departures"]),
+                "invented legacy gap duration")
+    require(paired==192 and rejected==480, "incomplete repeated exchange checks")
+    print("PASS 48 repeated exchanges, 192 paired snapshots, 480 invalid departure records rejected")
+
+
 def check_opening_gaps(root):
     from study import analyse
     rejected = 0
@@ -1318,6 +1394,7 @@ def main():
         check_study_exchanges(Path(temp)/"cross")
         check_concurrent(Path(temp)/"concurrent")
         check_opening_gaps(Path(temp)/"gaps")
+        check_repeated_exchanges(Path(temp)/"swaps")
         check_buffers(Path(temp))
         check_dense(Path(temp)/"dense")
         check_rejection_window(Path(temp)/"refusals")

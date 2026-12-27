@@ -313,6 +313,8 @@ namespace Neuralife.R4Interaction
         public string LossReason { get; private set; }
         public Observation? Departure { get; private set; }
         public bool DepartureGap { get; private set; }
+        public int? LastHoldStep { get; private set; }
+        public int DepartureMissingSteps { get; private set; }
         public int? OpeningSince { get; private set; }
         public int? DepartureRequest { get; private set; }
         public int? CancelledOpening { get; private set; }
@@ -344,7 +346,7 @@ namespace Neuralife.R4Interaction
             lostOwner=0;
             LossReason=null;
             Departure=null;
-            DepartureRequest=null;
+            DepartureRequest=LastHoldStep=null;
             CancelledOpening=HoldGapAfter=InterruptedOpening=null;
             DepartureGap=false;
             int tick=s.FixedStep??(lastStep+1);
@@ -407,6 +409,8 @@ namespace Neuralife.R4Interaction
             {
                 Departure=s;
                 DepartureGap=gap;
+                LastHoldStep=previousStep;
+                DepartureMissingSteps+=tick-previousStep-1;
                 bool physical=s.PhysicalDrop!=HandDrop.None;
                 bool handoff=Owner<=2 && next>=1 && next<=2 && !s.PriorLost && !physical;
                 // Input alone cannot certify a clean release when a coordinator

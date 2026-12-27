@@ -52,6 +52,7 @@ def hold_windows(events, tool, last_step):
         if kind=="grab":
             window = dict(id=obj,side=row["side"],owner=row.get("owner"),start=row["step"],
                           stop=last_step+1,held_until=last_step+1,outcome="unfinished",samples=0,
+                          departure_missing_steps=0 if "departure_gap_v" in events[0] else None,
                           retained_missing_steps=0 if "hold_gap_v" in events[0] else None,
                           waits=[],cancelled=0 if tracked else None,pending_open_step=None)
             active[obj] = window
@@ -68,6 +69,8 @@ def hold_windows(events, tool, last_step):
             active[obj]["samples"] += 1
         elif kind in ("release","lost","slip") and obj in active:
             window = active.pop(obj)
+            if "last_hold_step" in row:
+                window["departure_missing_steps"] = row["step"]-row["last_hold_step"]-1
             window.update(stop=row.get("open_request_step") or row["step"],held_until=row["step"],
                           outcome="handoff" if row.get("handoff_to") else kind)
     enabled = "motion_v" in events[0]
@@ -125,6 +128,8 @@ def measure(folder):
     # A disabled trajectory cannot make a known interruption eligible.
     capture["retained_missing_steps"] = (sum(w["retained_missing_steps"] for w in windows)
                                          if "hold_gap_v" in start else None)
+    capture["departure_missing_steps"] = (sum(w["departure_missing_steps"] for w in windows)
+                                          if "departure_gap_v" in start else None)
     capture["gap_departures"] = (sum(d["reason"]=="sample_gap" for d in result["departures"])
                                  if result["departures"] is not None else None)
     usable = (result["status"]=="ended" and result["stop_reason"]=="Manual" and
@@ -265,18 +270,18 @@ def main():
     cli.add_argument("folders",nargs="*",type=Path)
     cli.add_argument("--out",type=Path,required=True,help="new directory only")
     demo = cli.add_mutually_exclusive_group()
-    demo.add_argument("--demo",action="store_true",help="generate and audit eight synthetic C# trials")
-    demo.add_argument("--exchange-demo",action="store_true",help="audit ten synthetic handoffs and motion gaps")
-    demo.add_argument("--concurrent-demo",action="store_true",help="review simultaneous holds and cancelled openings")
-    demo.add_argument("--gap-demo",action="store_true",help="review a retained hold after missed steps")
+    for flag,desc in (("--demo","generate and audit eight synthetic C# trials"),
+                      ("--exchange-demo","audit ten synthetic handoffs and motion gaps"),
+                      ("--concurrent-demo","review simultaneous holds and cancelled openings"),
+                      ("--gap-demo","review a retained hold after missed steps"),
+                      ("--swap-demo","compare repeated exchanges with missing steps on one cup")):
+        demo.add_argument(flag,dest="demo",action="store_const",const=flag,help=desc)
     args = cli.parse_args()
-    use_demo = args.demo or args.exchange_demo or args.concurrent_demo or args.gap_demo
-    if bool(args.folders)==use_demo:
+    if bool(args.folders)==bool(args.demo):
         cli.error("supply ordered trial directories or a demo flag")
     try:
-        if use_demo:
-            flag = ("--gap-demo" if args.gap_demo else "--concurrent-demo" if args.concurrent_demo else
-                    "--exchange-demo" if args.exchange_demo else "--study-demo")
+        if args.demo:
+            flag = "--study-demo" if args.demo=="--demo" else args.demo
             with tempfile.TemporaryDirectory() as d:
                 project = Path(__file__).with_name("Check.csproj")
                 subprocess.run(["dotnet","run","--project",str(project),"--",flag,d],check=True)

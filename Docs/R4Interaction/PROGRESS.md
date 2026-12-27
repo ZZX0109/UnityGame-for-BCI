@@ -374,3 +374,8 @@ check.py 通过，18439 个独立断言。新增 84 轮与 84 份配对快照，
 ## 2026-12-27 13:11:22 北京时间 · document missing-step recovery and paired offline evidence · 检查点 d71ec7a
 
 交互代码 d71ec7a 已推送并核验。记录缺步事件含义、修复前统计与 7 轮可视化复现。GitHub 暂无该提交工作流结果。未运行 Unity 或真机。恢复核对 HEAD 与干净工作树，按 README 生成四套合成报告，复查连续缺口和交接。
+
+## 2026-12-27 13:24:04 北京时间 · audit outgoing holds across repeated gaps and simultaneous hand swaps · 检查点 5d417b1
+
+新增双杯三次换手对照。修复前 48 份合成档案中有 24 份将 sample_gap 改写为 prior_contact_invalid 后仍被接受。现保留离手前最后观测步，逐物核对缺步与末帧，分开标记同手恢复和换手前失效。双手同时换杯，缺步不借用旧搬运证据。关闭位置记录也能验证。旧档案缺失的步数留空。
+check.py 通过 18775 个独立断言。48 轮换手、192 份快照配对通过，拒绝 480 份损坏输入，182 份旧格式归档可读。仓库 pytest 282 项与 181 个子测试通过，1 条 anyio 弃用警告。种子 1317 压力 640 万步通过。五套报告通过 1440 和 390 宽度离线浏览器检查。Unity 和真机用户暂缓。恢复核实远端后复跑 --swap-demo，下一项核查跨手争抢与离手窗口重合。
