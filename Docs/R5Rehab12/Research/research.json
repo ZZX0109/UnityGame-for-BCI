@@ -55,5 +55,13 @@
     "endpointMm": 300,
     "peakClosureMicrons": 0.0596
   },
-  "checks": 44312
+  "M06": {
+    "maps": 1000,
+    "oracleMatches": 3000,
+    "detours": 825,
+    "meanExtraM": 15.7098,
+    "maxExtraM": 61.4,
+    "deadEnds": 1000
+  },
+  "checks": 48315
 }
