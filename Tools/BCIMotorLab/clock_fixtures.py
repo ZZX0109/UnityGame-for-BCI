@@ -72,6 +72,13 @@ def fragmented_tail(hz,model,tail,mode,split):
         valid[-1] = False
     elif mode=="nan":
         data[start+tail//2,0] = np.nan
+    elif mode in ("power","flat_power"):
+        data[start:,names.index("C4")] = 1e13
+        if mode=="power":
+            data[-hz,0] = 8
+    elif mode=="range":
+        data[start+tail//2,-1] = 1e16
+        valid[-1] = False
     elif mode!="flat":
         raise ValueError(mode)
     cuts = {"whole":(), "cross":(start-1,start+tail//2),

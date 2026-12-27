@@ -104,10 +104,11 @@ class LogicTests
     static void FragmentedTail(string folder,int hz)
     {
         string origin=hz==250?"synthetic":"recorded";
-        foreach(string mode in new[]{"flat","invalid","short","nan"})
+        foreach(string mode in new[]{"flat","invalid","short","nan","range","power"})
         {
             string reason=mode=="flat"?"flat_channel":mode=="short"?"end":"invalid_signal";
-            int stopMs=hz==250?(mode=="nan"?1128:1148):(mode=="nan"?2158:2188);
+            bool mid=mode=="nan" || mode=="range";
+            int stopMs=hz==250?(mid?1128:1148):(mid?2158:2188);
             using var session=new MotorSession(MotorTask.Gaze,false,origin,
                 Path.Combine(folder,$"tail-{hz}-{mode}.jsonl"));
             var report=new MotorReport(session);

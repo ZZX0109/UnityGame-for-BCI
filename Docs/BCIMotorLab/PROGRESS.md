@@ -134,3 +134,9 @@ run_csharp.py 49 项通过，仅独立 .NET 和本机模拟环回。regression.p
 
 已核验远端代码 4801a49。架构与本地复测说明已区分 CSV 逐行校验、JSONL 分片校验、STOP 终止与继续读取整份文件的用途。归档 40 项专项、401 项 Python 通过、79 项 C# 通过及平台跳过项。GitHub 未返回对应工作流。Unity 与真机按用户要求暂缓。
 恢复时核对当前分支与远端，复测 test_csv_boundaries.py 和 test_fragment_faults.py。下一步关注极端数值在单位换算和显示阶段的处理。
+
+## 2026-12-27 15:13:57 北京时间 · stop on out-of-range EEG samples and spectra before inference · 检查点 d53971f
+
+首轮边界专项 63 项中有 40 项失败。修正后加测发现两种采样率的末段功率谱超界仍按 end 结束。已统一输入、显示和评价的协议数值上限，先按源单位检查每个通道及有效位，再换算。合规分片中首个异常点立即终止，CSV 不再为此读取后续坏行。完整窗及收尾短块都按恒值、频谱顺序复核，关闭显示时也生效。此上限只用于数据传输。
+83 项合成边界测试通过，计入 484 项 Python 离线回归，另 20 个子测试通过，Windows 共享锁一项跳过，anyio 弃用警告一条。独立 C# 83 项通过，含已作出一次决策并重复一次心跳后的四组新增回放。按用户要求暂缓 Unity 和真机。
+恢复时核对分支和远端，复跑 test_numeric_limits.py、run_csharp.py 和 regression.py。下一步补充停止顺序和本地复测说明。

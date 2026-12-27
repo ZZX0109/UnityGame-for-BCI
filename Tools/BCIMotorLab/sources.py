@@ -2,7 +2,6 @@
 from dataclasses import dataclass
 import csv
 import json
-from math import isfinite
 from numbers import Real
 from pathlib import Path
 from typing import Iterator, Protocol
@@ -12,6 +11,10 @@ import numpy as np
 
 from .ofner_gdf import EEG, FS
 from .synthetic import CHANNELS_32, SCHEMA, synthesize
+
+
+# Same exclusive numeric limit as MotorGate.Valid. Not a clinical threshold.
+WIRE_LIMIT = 1e16
 
 
 def json_row(line):
@@ -199,7 +202,7 @@ def _raw_csv(lines, hz, origin):
         ok.append(int(row[1]))
         # Let the decoder decide whether to stop before requesting another
         # record. Direct readers may still consume the remaining rows.
-        if (i+1) % step == 0 or not ok[-1] or not all(map(isfinite, values)):
+        if (i+1) % step == 0 or not ok[-1] or not all(abs(v) < WIRE_LIMIT for v in values):
             yield Block(origin, seq, first, hz, names, "uV", np.asarray(x), np.asarray(ok))
             seq, first = seq+1, i+1
             x, ok = [], []

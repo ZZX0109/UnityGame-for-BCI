@@ -7,21 +7,28 @@ import uuid
 import numpy as np
 
 from .decoder import Decoder, THRESHOLD
-from .sources import checked, decode_step
+from .sources import WIRE_LIMIT, checked, decode_step
 
 VERSION = "neuralife.motor/1"
 COMMANDS = ("OPEN", "CLOSE", "REST", "HOLD", "REJECT", "STOP")
 
 
-def scope(samples, history, picks, hz):
-    out = {key: samples[:, i].round(6).tolist() for key, i in zip(("c3", "c4", "cz"), picks)}
+def scope(samples, history, picks, hz, *, include=True):
+    """Return None for an unrepresentable spectrum even with display off."""
+    out = {}
+    if include:
+        out = {key: samples[:, i].round(6).tolist() for key, i in zip(("c3", "c4", "cz"), picks)}
     if len(history) >= hz:
         x = history[-hz:, picks]
         # Mean one-sided power density of three derivations, 1 Hz bins.
         w = np.hanning(hz)
         y = np.fft.rfft((x-x.mean(0))*w[:, None], axis=0)
         psd = 2*np.mean(abs(y)**2, axis=1)/(hz*(w@w))
-        out["power"] = psd[1:41].tolist()
+        band = psd[1:41]
+        if not np.all((band >= 0) & (band < WIRE_LIMIT)):
+            return None
+        if include:
+            out["power"] = band.tolist()
     return out
 
 
@@ -62,22 +69,24 @@ def decode(blocks, origin, model, *, show_scope=False, session=None):
         pos = 0
         while pos < len(b.data):
             end = min(len(b.data), pos + step-len(pending))
-            # Ofner fitting uses volts for known physical dimensions. Keep display
-            # scaling separate so the baseline sees exactly the training units.
+            # Check in source units before any scaling. A later overflow
+            # cannot hide an earlier invalid flag or move its sample clock.
             x = np.asarray(b.data[pos:end], dtype=float)
-            if model.method != "sim32" and b.unit == "uV":
-                x = x * 1e-6
-            elif model.method == "sim32" and b.unit == "V":
-                x = x * 1e6
-            valid = b.valid[pos:end]
+            bound = WIRE_LIMIT/1e6 if b.unit == "V" else WIRE_LIMIT
+            valid = np.asarray(b.valid[pos:end], bool) & (np.abs(x) < bound).all(axis=1)
             pos = end
-            bad = np.flatnonzero(~np.asarray(valid, bool) | ~np.isfinite(x).all(axis=1))
+            bad = np.flatnonzero(~valid)
             if len(bad):
                 command, quality, reason = "STOP", "lost", "invalid_signal"
                 prediction = score = None
                 t = round((count+len(pending)+int(bad[0])+1)*1000/hz)
                 yield packet()
                 return
+            # Ofner fitting uses volts for known physical dimensions.
+            if model.method != "sim32" and b.unit == "uV":
+                x = x * 1e-6
+            elif model.method == "sim32" and b.unit == "V":
+                x = x * 1e6
             pending = np.concatenate((pending, x))
             if len(pending) != step:
                 continue
@@ -85,8 +94,10 @@ def decode(blocks, origin, model, *, show_scope=False, session=None):
             count += step
             t = round(count*1000/hz)
             display, history, flat = quality_window(samples,history)
-            if flat:
-                command, quality, reason = "STOP", "lost", "flat_channel"
+            fields = scope(display, history, picks, hz, include=show_scope)
+            if flat or fields is None:
+                command, quality = "STOP", "lost"
+                reason = "flat_channel" if flat else "invalid_signal"
                 prediction = score = None
                 yield packet()
                 return
@@ -101,16 +112,18 @@ def decode(blocks, origin, model, *, show_scope=False, session=None):
                 prediction, score = result
                 command = prediction if score >= THRESHOLD else "REJECT"
                 reason = "" if command != "REJECT" else "low_score"
-            yield packet(result is not None, **(scope(display, history, picks, hz) if show_scope else {}))
+            yield packet(result is not None, **fields)
             seq += 1
     t = max(t+1, round((count+len(pending))*1000/hz))
     # A transport boundary alone never closes a window. Once the reader
     # finishes, check the unconsumed tail without padding or classifying it.
     reason = "end"
     if len(pending):
-        _, _, flat = quality_window(pending,history)
+        display, window, flat = quality_window(pending,history)
         if flat:
             quality, reason = "lost", "flat_channel"
+        elif scope(display, window, picks, hz, include=False) is None:
+            quality, reason = "lost", "invalid_signal"
     command, prediction, score = "STOP", None, None
     yield packet()
 

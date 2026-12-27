@@ -9,7 +9,7 @@ from threadpoolctl import threadpool_limits
 
 from .decoder import CLASSES, THRESHOLD, train_sim
 from .protocol import VERSION, decode
-from .sources import arrays, decode_step, json_row
+from .sources import WIRE_LIMIT, arrays, decode_step, json_row
 from .synthetic import CHANNELS_32, synthesize
 
 
@@ -52,7 +52,7 @@ def check_scope(packet):
         if key=="power" and values is None:
             continue
         require(isinstance(values,list) and len(values)==(40 if key=="power" else size)
-                and all(type(x) in (int,float) and abs(x)<1e16 and
+                and all(type(x) in (int,float) and abs(x)<WIRE_LIMIT and
                         (key!="power" or x>=0) for x in values), "invalid scope")
 
 
