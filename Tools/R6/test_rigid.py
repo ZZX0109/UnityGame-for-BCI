@@ -24,6 +24,18 @@ class Force(unittest.TestCase):
         self.assertNotEqual(t[32]["owner"], t[33]["owner"])
         self.assertFalse(transport(setup(71001), "adaptive", 0.04)["ok"])
 
+    def test_reserve(self):
+        from pressure import scored
+
+        s = setup(71009)
+        self.assertGreater(scored(s, "adaptive", 0.18)["slip_mm"], 8)
+        r = scored(s, "reserve", 0.18)
+        self.assertTrue(r["ok"])
+        self.assertLessEqual(r["peak_normal_N"], 9.6000001)
+        self.assertFalse(scored(s, "reserve", 0.04)["ok"])
+        for fault in ("air", "loss"):
+            self.assertFalse(scored(s, "reserve", 0.18, fault)["ok"])
+
     def test_single(self):
         b = Rigid()
         j = pads(b.p, 0, b.r, "key")

@@ -81,7 +81,7 @@ def wrench(graph):
     )
 
 
-def distribute(graph, requested, mu, limit):
+def distribute(graph, requested, mu, limit, *, preload=0.85):
     """Least norm increment from balanced preload, projected onto truncated cones.
     Moment rows scaled to equivalent N at 35 mm. No force outside this projection."""
     M = wrench(graph)
@@ -93,7 +93,9 @@ def distribute(graph, requested, mu, limit):
             for q in graph
         ]
     )
-    prior = (N * (caps * share)[:, None] * 0.85).ravel()
+    if not 0 <= preload <= 1:
+        raise ValueError("preload")
+    prior = (N * (caps * share)[:, None] * preload).ravel()
     goal = np.r_[requested[:3], requested[3:] / 0.035]
     # Damp to handle unobservable rotation about two collinear contacts
     inverse = M.T @ np.linalg.inv(M @ M.T + np.eye(6) * 1e-7)
@@ -111,6 +113,17 @@ def distribute(graph, requested, mu, limit):
         if norm(M @ f - goal) < 1e-5:
             break
     return f.reshape(-1, 3), norm(M @ f - goal), float(min(mu * fn - ft))
+
+
+def reserve_forces(graph, requested, mu, limit):
+    """Only spend the remaining compressive budget for a measured force deficit.
+    No object-position correction, friction boost or contact count change.
+    """
+    first = distribute(graph, requested, mu, limit)
+    if first[1] <= 1e-5:
+        return first
+    other = distribute(graph, requested, mu, limit, preload=1.0)
+    return other if other[1] < first[1] - 1e-7 else first
 
 
 def probes(graph, m, mu, limit):
@@ -154,6 +167,7 @@ class Rigid:
         side="R",
         offset=(0, 0, 0),
         angle=0,
+        reserve=False,
     ):
         if (
             not finite([mass, r, mu, offset, angle])
@@ -165,6 +179,7 @@ class Rigid:
             raise ValueError("invalid body")
         self.id = kind + "-1"
         self.kind = kind
+        self.reserve = reserve
         self.r = r
         self.h = 0.04 if kind in ("cup", "box") else 0.015
         self.rest = self.h if kind in ("cup", "box") else r
@@ -310,7 +325,8 @@ class Rigid:
             dw = clamp(twist[3:] / 0.035 - self.w, 3.0)
             # Gravity feedforward, disturbances are unknown to the controller.
             target = np.r_[self.m * (dv / DT - G), I @ dw / DT]
-            f, self.residual, self.margin = distribute(g, target, self.mu, self.limit)
+            allocate = reserve_forces if self.reserve and adapt else distribute
+            f, self.residual, self.margin = allocate(g, target, self.mu, self.limit)
             vec = M @ f.ravel()
             F += vec[:3]
             T += vec[3:] * 0.035
@@ -402,7 +418,15 @@ def plan(error, mode, slip=0, risk=0, collision=False):
 
 def transport(scene, arm, mu, trace=None, fault="", accel=1.0):
     s = scene
-    b = Rigid(s["kind"], s["mass"], s["r"], mu, s["side"], (s["dx"], 0, s["dz"]))
+    b = Rigid(
+        s["kind"],
+        s["mass"],
+        s["r"],
+        mu,
+        s["side"],
+        (s["dx"], 0, s["dz"]),
+        reserve=arm == "reserve",
+    )
     # Same pre-contact sensor estimate for both policies.
     origin = b.p.copy()
     offset = np.array([0.0, 0.0, 0.0])
@@ -438,7 +462,7 @@ def transport(scene, arm, mu, trace=None, fault="", accel=1.0):
         b.step(
             frames if close else {},
             close,
-            arm == "adaptive",
+            arm in ("adaptive", "reserve"),
             (0.3 if k == 35 and fault == "push" else 0, 0, 0),
             transfer=transfer,
         )
