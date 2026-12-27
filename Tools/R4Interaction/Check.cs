@@ -145,6 +145,11 @@ partial class Check
             TraceProbe(32768,args.Length>1?args[1]:null);
             return;
         }
+        if(args.Length>0 && args[0]=="--staggered")
+        {
+            Staggered(args[1]);
+            return;
+        }
         if(args.Length>0 && args[0]=="--jaw-demo")
         {
             JawExchanges(args[1],"synthetic-jaw-demo",true);
@@ -201,7 +206,7 @@ partial class Check
         TipSamples();
         JawInput();
         Recovery();
-        Staggered();
+        Staggered(args.Length>0?System.IO.Path.Combine(args[0],"staggered.csv"):null);
         Departures(args);
         ReleaseDelays(args);
         Detachments(args);

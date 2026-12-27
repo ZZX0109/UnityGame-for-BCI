@@ -1,4 +1,5 @@
 """Offline suite. Requires .NET 8, Python 3.9+, git and the reviewed base commit."""
+import csv
 import json
 from pathlib import Path
 import subprocess
@@ -1279,6 +1280,26 @@ def check_detachments(root):
     print(f"PASS {len(trials)} jaw faults with competing inputs, {rejected} contradictions rejected")
 
 
+def check_staggered(path):
+    seen=set()
+    counts={"owned":0,"retry_pinch":0,"":0}
+    with path.open(encoding="utf-8",newline="") as f:
+        for row in csv.DictReader(f):
+            free,contact=int(row["free_at"]),int(row["contact_at"])
+            first=1 if row["contact_gap"] in ("left","right") else contact
+            retry=row["target"]=="310" and free>1
+            reason=("owned" if first<free else "retry_pinch") if retry else ""
+            require(row["source"]=="synthetic" and row["losses"]=="1" and row["reason"]==reason,
+                    "incorrect stale closure verdict")
+            require(row["rejected_at"]==(str(first) if retry else "") and row["retry_at"]==("9" if retry else "")
+                    and int(row["acquired_at"])==(11 if retry else contact+2), "incorrect recovery step")
+            counts[reason]+=1
+            seen.add(tuple(row[k] for k in ("tool","original_hand","incoming_hand","reverse_order",
+                                            "contact_gap","free_at","contact_at","target")))
+    require(len(seen)==3200 and counts=={"owned":960,"retry_pinch":320,"":1920},"incomplete staggered cases")
+    print("PASS 3200 staggered records, 960 current claims and 320 past claims distinguished")
+
+
 def check_jaw_exchanges(root):
     from study import analyse
     trials = list(root.glob("*/*/events.jsonl"))
@@ -1478,6 +1499,7 @@ def main():
         check_detachments(Path(temp)/"detachments")
         check_jaw_loss(Path(temp)/"jaw")
         check_jaw_exchanges(Path(temp)/"jaw-exchanges")
+        check_staggered(Path(temp)/"staggered.csv")
         check_plates(Path(temp)/"plates")
         check_tool_reset(Path(temp)/"plates")
         check_settling(Path(temp)/"settling")

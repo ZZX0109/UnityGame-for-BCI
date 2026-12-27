@@ -75,18 +75,19 @@ partial class Check
             if(action=='u') grip=new HandleGrip(3-grip.Side,grip.Joint+1);
             if(action=='a') id=621-id;
             bool fresh=action!='t', opening=action=='h';
-            if(action=='p') { input.BeginGesture(grip.Side); if(input.TrySet(grip.Side,1)) requiresPress=false; }
+            bool hidden=action=='v' || action=='k';
+            if(action=='p' || action=='k') { input.BeginGesture(grip.Side); if(input.TrySet(grip.Side,1)) requiresPress=false; }
             if(action=='o') { input.BeginGesture(grip.Side); input.TrySet(grip.Side,0); requiresPress=true; }
             tick+=action=='g'?2:1;
             bool valid=input.Observe(tick,grip,fresh,opening);
             int old=clamp.Target;
             var p=new Pair{Grip=grip,Fresh=fresh && (valid || opening),HandleOpening=opening,
-                Left=action=='v'?0:id,Right=action=='x' || action=='v'?0:id,
-                HasTipBatch=action!='n' && action!='v',Gap=spec.Min,Distance=spec.Span,
+                Left=hidden?0:id,Right=action=='x' || hidden?0:id,
+                HasTipBatch=action!='n' && !hidden,Gap=spec.Min,Distance=spec.Span,
                 LeftDot=1,RightDot=1,Slip=action=='s'?.004f:.0001f,
                 Broken=action=='b' && old!=0,Pinching=input.Pinching};
-            // 'v' hides both tips while the current body is bound elsewhere.
-            bool occupied=action=='r' || action=='v';
+            // 'v' hides both tips during a claim. 'k' also starts a closure.
+            bool occupied=action=='r' || hidden;
             clamp.ObserveReservation(ref p,id,occupied);
             if(!p.Pinching) blocked=0;
             else if(occupied) blocked|=1<<(id-310);
@@ -96,7 +97,7 @@ partial class Check
             clamp.Tick(p,spec);
             if(clamp.AwaitingOpen) { input.Cancel(); requiresPress=true; }
             if(old!=0 && (!good || id!=old || !p.Pinching) && clamp.Target!=0) return "retained invalid target";
-            if(clamp.Target!=0 && (blocked & (1<<(clamp.Target-310)))!=0) return "replayed contested closure";
+            if(clamp.Dwell>0 && (blocked & (1<<(id-310)))!=0) return "replayed contested closure";
             if(clamp.Target!=0 && (requiresPress || run<3 || clamp.Target!=id)) return "stale or premature clamp";
             if(clamp.Released!=0 && (clamp.Released!=old || !good || p.Pinching || id!=old || action!='o'))
                 return "uncommanded release";
@@ -124,7 +125,7 @@ partial class Check
         Expect(Shrink("....ppx..",s=>s.Contains("px"))=="px","failure minimizer");
         var random=new Random(seed);
         const string original="..................ppppooxntburagshz";
-        string alphabet=claims?original+"vvvv":original;
+        string alphabet=claims?original+"vvkk":original;
         var steps=new char[128];
         int[] rates={50,90,100};
         for(int i=0;i<count;i++)
