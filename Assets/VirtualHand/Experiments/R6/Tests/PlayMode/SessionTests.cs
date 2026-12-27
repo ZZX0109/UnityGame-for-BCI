@@ -6,6 +6,24 @@ namespace Neuralife.R6.Tests
 {
     public class SessionTests
     {
+        [UnityTest] public IEnumerator TwoSheetsStopAndRetry()
+        {
+            var go=new GameObject("R6.1 pages");
+            var lab=go.AddComponent<R6Lab>();
+            yield return null;
+            lab.SetPageLab(false);lab.Paused=true;
+            for(int i=0;i<142;i++)lab.Single();
+            Assert.AreEqual(85,lab.PageTicks);Assert.IsFalse(lab.PagePassed);
+            lab.SetPageLab(true);lab.Paused=true;
+            for(int i=0;i<10;i++)lab.Single();
+            lab.Halt();lab.Single();
+            Assert.AreEqual(6,lab.PageTicks);Assert.IsFalse(lab.PagePassed);
+            lab.SetPageLab(true);lab.Paused=true;
+            for(int i=0;i<142;i++)lab.Single();
+            Assert.AreEqual(85,lab.PageTicks);Assert.IsTrue(lab.PagePassed);
+            Object.Destroy(go);
+            yield return null;
+        }
         [UnityTest] public IEnumerator FoldUsesSixtyHzAndStops()
         {
             var go=new GameObject("R6.1 folding");

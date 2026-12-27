@@ -49,7 +49,9 @@ def turn(
     *,
     approach=False,
     sweep=False,
-    retry=False
+    retry=False,
+    inputs=None,
+    trace=None,
 ):
     rng = random.Random(seed)
     dx, dy, spacing = (
@@ -57,6 +59,8 @@ def turn(
         rng.uniform(-0.006, 0.006),
         rng.uniform(0.002, 0.010),
     )
+    if inputs is not None:
+        dx, dy, spacing, _, _ = inputs
     top, bottom = Net("page"), Net("page")
     top.x[:, 1] += 0.004
     bottom.x[:, 0] -= spacing
@@ -86,7 +90,17 @@ def turn(
     double = False
     thick = rng.uniform(0.001, 0.004)
     friction = rng.uniform(0.1, 0.55)
+    if inputs is not None:
+        thick, friction = inputs[3:]
     peak = 0.0
+    def sample(k, stop):
+        if trace is not None:
+            trace.append((
+                [k, int(stop), *caught, len(top.pins) + len(bottom.pins), retries,
+                 int(double), int(k == 85 and not double and top.state()["turned"]), peak],
+                np.vstack([top.x, bottom.x]),
+            ))
+
     for i in range(85):
         angle = np.pi * min(1, i / 48)
         for p in (top, bottom):
@@ -99,6 +113,7 @@ def turn(
             if not p.step(targets, valid=i != loss):
                 for q in (top, bottom):
                     q.clear("pair_stop")
+                sample(i, True)
                 return dict(
                     caught=caught,
                     ok=False,
@@ -130,6 +145,7 @@ def turn(
                 top.v[j] += a * delta * 60
                 bottom.v[j] -= b * delta * 60
         double |= bool(np.min(bottom.x[bottom.grid[-1, 0, :], 0]) < -0.06)
+        sample(i + 1, False)
     return dict(
         caught=caught,
         **({"retries": retries} if retry else {}),

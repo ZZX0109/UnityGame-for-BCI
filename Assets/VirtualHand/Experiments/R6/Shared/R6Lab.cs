@@ -76,6 +76,8 @@ namespace Neuralife.R6
             public string session,source,stage,solver,contactPhase,contactReason,sequenceReason;
             public bool shaftPassed,buttonPassed,foldPassed,tactileEnabled;
             public int stableRelease;
+            public bool pagePassed,doubleTurn,pageRetry;
+            public int pageSteps,upperCaught,lowerCaught,pagePins,extraProbes;
             public int foldSteps,buttonSteps;public double strain,travelMm,depthMm,tipOffsetMm,tiltDegrees;public string socket,buttonReason;public double coverageXZ,coverage3D,stretch,peakDepthMm;
             public int recoveries; public double freeMm,reliefMm; public int nodes,bodySteps;public double forceResidual,marginN,rollDeg;
             public int step,page,link;
@@ -87,26 +89,29 @@ namespace Neuralife.R6
         public void Export(){
             var reach=Page==5&&twoLink?coupled:Page==3&&chain>0?sequence.Reach:null;
             var current=Page==3&&full?spatial:null;
-            var record=new Summary{session=Session,step=tick,page=Page,link=link,stopped=Stopped,held=fold!=null?!fold.Released:current!=null?current.Owner!="":pair.Held,
+            var record=new Summary{session=Session,step=tick,page=Page,link=link,stopped=Stopped,held=leaves!=null?leaves.Pins>0:fold!=null?!fold.Released:current!=null?current.Owner!="":pair.Held,
+                pagePassed=PagePassed,doubleTurn=leaves?.DoubleTurn??false,pageRetry=leaves!=null&&edgeRetry,
+                pageSteps=PageTicks,upperCaught=leaves?.UpperCaught??0,lowerCaught=leaves?.LowerCaught??0,
+                pagePins=leaves?.Pins??0,extraProbes=leaves?.Retries??0,
                 shaftPassed=sequence.Gauge.Passed,buttonPassed=apertureCloth?.Passed??false,
                 foldPassed=fold!=null&&!fold.Stopped&&fold.Steps==160&&fold.Released&&fold.Overlap>.5&&fold.Stretch<=.10&&fold.Peak<=.003,
                 sequenceReason=Page==3&&chain>0?sequence.Reason:"",stableRelease=sequence.StableRelease,
                 tactileEnabled=current!=null&&chain>0&&sequence.Tactile,
-                solver=apertureCloth!=null?"ButtonCloth":fold!=null?"FoldDynamics":current!=null?"ContactBody":Page==3?"Pinch3":"",
+                solver=leaves!=null?"PagePair":apertureCloth!=null?"ButtonCloth":fold!=null?"FoldDynamics":current!=null?"ContactBody":Page==3?"Pinch3":"",
                 buttonSteps=ButtonSteps,strain=apertureCloth?.Strain??0,travelMm=(apertureCloth?.Travel??0)*1000,
                 buttonReason=apertureCloth?.Reason??"",socket=full&&chain==2?sequence.Gauge.Sensor:"",
                 depthMm=sequence.Gauge.Depth*1000,tipOffsetMm=sequence.Gauge.Radial*1000,tiltDegrees=sequence.Gauge.Tilt,
                 foldSteps=FoldTicks,coverageXZ=fold?.Overlap??0,coverage3D=fold?.SpatialOverlap??0,
-                stretch=fold?.Stretch??0,peakDepthMm=(fold?.Peak??apertureCloth?.Peak??0)*1000,
+                stretch=fold?.Stretch??0,peakDepthMm=(leaves?.Peak??fold?.Peak??apertureCloth?.Peak??0)*1000,
                 contactPhase=current?.Phase??"",contactReason=current?.Reason??"",nodes=current?.Count??0,
                 bodySteps=current?.Steps??0,forceResidual=current?.Residual??0,marginN=current?.Margin??0,rollDeg=current?.Angle??0,
-                stage=fold!=null?(fold.Stopped?"abort":fold.Steps==160?"settled":fold.Released?"released":"fold"):Page==3&&chain>0?sequence.Stage:current!=null?current.Phase:Page==5?"reach":fixture.Stage,
+                stage=leaves!=null?PageStage:fold!=null?(fold.Stopped?"abort":fold.Steps==160?"settled":fold.Released?"released":"fold"):Page==3&&chain>0?sequence.Stage:current!=null?current.Phase:Page==5?"reach":fixture.Stage,
                 slipMm=(FullGrip?spatial.Slip:pair.Slip)*1000,
                 freeMm=1000*sequence.FreeTravel,reliefMm=1000*sequence.PeakRelief,recoveries=sequence.Recoveries,joule=reach!=null?reach.Positive:Page==3&&chain>0?sequence.Work:exo.Positive,
                 reachMode=reach==null?"":reach.Mode.ToString(),reachReason=reach?.Reason??"",
                 wristMm=reach?.ErrorMm??0,axisMm=reach?.AxisMm??0,peakNm=reach?.Peak??0,aidMs=reach?.ActiveMs??0,
                 source=Page==0&&local?"local replay":Page==3&&chain>0?(source==1?"optical grip / scripted pads":"desktop grip / scripted pads"):
-                    fold!=null?"scripted fold":source==1?"optical 26":"desktop"};
+                    leaves!=null?"scripted pages 106010":fold!=null?"scripted fold":source==1?"optical 26":"desktop"};
             try{
                 saved="R61-"+Session+"-"+tick+".json";
                 System.IO.File.WriteAllText(System.IO.Path.Combine(Application.persistentDataPath,saved),JsonUtility.ToJson(record,true));
@@ -131,6 +136,15 @@ namespace Neuralife.R6
         int softTask,softRemainder;
         bool react,releaseL,releaseR,lowTraction;
         FoldDynamics fold;
+        PagePair leaves;
+        bool dualPage,edgeRetry=true;
+        public int PageTicks=>leaves?.Steps??0;
+        public bool PagePassed=>leaves!=null&&leaves.Passed;
+        string PageStage=>leaves.Stopped?"abort":leaves.DoubleTurn?"lower page":leaves.Steps==85?
+            (leaves.Passed?"turned":"missed"):leaves.Pins>0?"turn":"settle";
+        public void SetPageLab(bool retry){
+            dualPage=true;edgeRetry=retry;softTask=2;source=link=chain=0;ResetLab(2);
+        }
         readonly Vector3[] netPoints=new Vector3[FoldDynamics.N*FoldDynamics.N];
         public int FoldTicks=>fold?.Steps??0;
         public void SetFoldLab(){
@@ -222,6 +236,7 @@ namespace Neuralife.R6
             cloth=softTask==0?null:new Sheet((Sheet.Kind)(softTask-1));
             if(cloth!=null)cloth.Substeps=2<<quality;
             fold=Page==2&&softTask==1&&react?new FoldDynamics(2<<quality):null;
+            leaves=Page==2&&softTask==2&&dualPage?PagePair.EdgeCase(edgeRetry):null;
             releaseL=releaseR=lowTraction=false;
             softRemainder=0;path=0;
             coupled=twoLink && Page==5?new CoupledReach((CoupledReach.Policy)reachPolicy,height):null;
@@ -237,6 +252,7 @@ namespace Neuralife.R6
         public void Halt()
         {
             clock.Stop();live?.Stop();replay?.Dispose();replay=null;Stopped=true;move=turn=grip=false;
+            leaves?.Stop();
             coupled?.Stop();spatial?.Stop();sequence?.Stop("cancel");fixture?.Stop();pair?.Stop();cloth?.Stop();fold?.Stop();apertureCloth?.Stop();signal?.Stop();door?.Move(false,false,false,0,0);foam?.Step(0,0,false);
             exo?.Step(0,0,mode,false);roll?.Step(0,0,false,.01f);
         }
@@ -279,6 +295,12 @@ namespace Neuralife.R6
                     else if((softRemainder+=60)>=100)
                     {
                         softRemainder-=100;
+                        if(leaves!=null){
+                            leaves.Step();
+                            if(leaves.Stopped)Halt();
+                            else if(leaves.Steps==85)pause=true;
+                            break;
+                        }
                         if(fold!=null){
                             if(fold.Steps>=160){pause=true;break;}
                             bool hold=fold.Steps<100;
@@ -350,7 +372,7 @@ namespace Neuralife.R6
                 if(clock.Stopped&&!Stopped){sourceError="simulation backlog";Halt();}
             }
             used=0;
-            surface.SetActive(Page==2 && softTask!=3);
+            surface.SetActive(Page==2 && softTask!=3 && leaves==null);
             if(Page==0){
                 Hand();
                 if(link==1){
@@ -446,6 +468,22 @@ namespace Neuralife.R6
         }
         void Fabric()
         {
+            if(leaves!=null){
+                var hinge=new Vector3(0,.58f,-.22f);
+                for(int layer=0;layer<2;layer++){
+                    var nodes=layer==0?leaves.Upper:leaves.Lower;
+                    var tint=layer==0?Aqua:Gold;
+                    for(int j=0;j<nodes.Length;j++){
+                        var node=hinge+4.5f*V3(nodes[j]);
+                        if(j%PagePair.N>0)Bar(node,hinge+4.5f*V3(nodes[j-1]),.009f,tint);
+                        if(j>=PagePair.N)Bar(node,hinge+4.5f*V3(nodes[j-PagePair.N]),.009f,tint);
+                        Box(node,Vector3.one*.014f,tint,Quaternion.identity);
+                    }
+                }
+                status="Pages "+PageTicks+"/85   "+PageStage+"   upper / lower "+leaves.UpperCaught+
+                    " / "+leaves.LowerCaught+"   probes +"+leaves.Retries+"   peak mm "+(1000*leaves.Peak).ToString("F2");
+                return;
+            }
             if(fold!=null){
                 var offset=new Vector3(-.45f,.58f,-.22f);
                 for(int i=0;i<netPoints.Length;i++)netPoints[i]=offset+4.5f*V3(fold.Points[i]);
@@ -743,17 +781,27 @@ namespace Neuralife.R6
                         else{react=false;ResetLab(Page);}
                     }
                 }
-                if(fold!=null){
+                if(softTask==2){
+                    bool both=GUILayout.Toggle(dualPage,"Two sheets / scripted 106010");
+                    if(both!=dualPage){dualPage=both;ResetLab(Page);}
+                }
+                if(leaves!=null){
+                    bool retry=GUILayout.Toggle(edgeRetry,"One outward retry per tip");
+                    if(retry!=edgeRetry)SetPageLab(retry);
+                    GUILayout.Label("Upper = teal, lower = gold. 60 Hz / 2 substeps / medium.");
+                }else if(fold!=null){
                     GUILayout.BeginHorizontal();
                     if(GUILayout.Button("Release L"))releaseL=true;
                     if(GUILayout.Button("Release R"))releaseR=true;
                     lowTraction=GUILayout.Toggle(lowTraction,"Slick");
                     GUILayout.EndHorizontal();
                 }else if(softTask!=0)grip=GUILayout.Toggle(grip,"Pinch both ends at start / release");
-                int q=GUILayout.Toolbar(quality,new[]{"2 steps","4 steps","8 steps"});
-                if(q!=quality){quality=q;ResetLab(Page);}
-                int nextMaterial=GUILayout.Toolbar(material,new[]{"Firm","Medium","Soft"});
-                if(nextMaterial!=material){material=nextMaterial;if(fold!=null)ResetLab(Page);}
+                if(leaves==null){
+                    int q=GUILayout.Toolbar(quality,new[]{"2 steps","4 steps","8 steps"});
+                    if(q!=quality){quality=q;ResetLab(Page);}
+                    int nextMaterial=GUILayout.Toolbar(material,new[]{"Firm","Medium","Soft"});
+                    if(nextMaterial!=material){material=nextMaterial;if(fold!=null)ResetLab(Page);}
+                }
             }
             if(Page==3)
             {
@@ -822,7 +870,7 @@ namespace Neuralife.R6
                     if(choice!=(int)mode){mode=(VirtualElbow.Mode)choice;ResetLab(Page);}
                 }
             }
-            if((Page==2&&fold==null) || Page==4 || (Page==5 && !twoLink))
+            if((Page==2&&fold==null&&leaves==null) || Page==4 || (Page==5 && !twoLink))
             {
                 GUILayout.Label(Page==2?(softTask==0?"Press / release":"Pinch first, slide, then release"):"Target");
                 input=GUILayout.HorizontalSlider(input,0,1);

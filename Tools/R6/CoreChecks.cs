@@ -32,6 +32,23 @@ static class CoreChecks
     }
     public static void Main(string[] args)
     {
+        if(args.Length==3 && args[0]=="pages"){
+            System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
+            using var output=new System.IO.StreamWriter(args[2]);
+            foreach(var line in System.IO.File.ReadLines(args[1])){
+                var r=Array.ConvertAll(line.Split(','),double.Parse);
+                var pages=new PagePair(r[1],r[2],r[3],r[4],r[5],r[6]>0);
+                for(int k=0;k<85;k++){
+                    pages.Step(k!=r[7]);
+                    output.Write(string.Join(",",r[0],k,pages.Steps,pages.Stopped?1:0,pages.UpperCaught,
+                        pages.LowerCaught,pages.Pins,pages.Retries,pages.DoubleTurn?1:0,pages.Passed?1:0,pages.Peak));
+                    foreach(var layer in new[]{pages.Upper,pages.Lower})
+                        foreach(var q in layer)output.Write(","+q.X+","+q.Y+","+q.Z);
+                    output.WriteLine();
+                }
+            }
+            return;
+        }
         if(args.Length==3 && args[0]=="fixture3"){
             System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
             using var output=new System.IO.StreamWriter(args[2]);
@@ -354,6 +371,20 @@ static class CoreChecks
         Verify(ring.Passed&&ring.Steps==49,"responsive rim "+ring.Reason);
         ring=new ButtonCloth();ring.Step(true,false,true,0);ring.Step(true,true,true,0);
         Verify(ring.Reason=="support_lost"&&ring.Steps==0,"ring interlock");
+        var spread=PagePair.EdgeCase(false);
+        for(int i=0;i<85;i++)spread.Step();
+        Verify(!spread.Passed&&spread.DoubleTurn&&spread.LowerCaught==2,"lower page");
+        spread=PagePair.EdgeCase(true);
+        for(int i=0;i<86;i++)spread.Step();
+        Verify(spread.Passed&&spread.Retries==2&&spread.Steps==85&&spread.Pins==0,"upper page");
+        foreach(int lossAt in new[]{0,46,84}){
+            spread=PagePair.EdgeCase(true);
+            for(int i=0;i<85;i++)spread.Step(i!=lossAt);
+            Verify(spread.Stopped&&!spread.Passed&&spread.Pins==0&&spread.Steps==lossAt,"page loss");
+        }
+        spread=new PagePair(double.NaN,0,.004,.002,.25,true);
+        spread.Step();
+        Verify(spread.Stopped&&spread.Steps==0&&spread.Pins==0,"invalid page input");
         var towel=new FoldDynamics();
         for(int i=0;i<160;i++)towel.Step(Math.Min(1,i/90.0),i<100,i<100,2);
         Console.WriteLine($"3D towel steps {towel.Steps} overlap {towel.Overlap} peak {towel.Peak} stretch {towel.Stretch}");
