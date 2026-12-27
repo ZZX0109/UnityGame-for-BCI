@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import numpy as np
 import fold
-from trial import Trial, finite
+from trial import Trial, finite, replay
 import body
 import mechanism
 import soft
@@ -39,6 +39,23 @@ class Lab:
         self.name = name or NAMES[module][0]
         if self.name not in NAMES[module]:
             raise ValueError(NAMES[module])
+        if (
+            not finite([scale, angle])
+            or side not in ("R", "L")
+            or level not in range(3)
+            or material not in range(3)
+        ):
+            raise ValueError("configuration")
+        self.config = dict(
+            module=module,
+            name=self.name,
+            mode=mode,
+            material=material,
+            scale=scale,
+            level=level,
+            side=side,
+            angle=angle,
+        )
         self.k = 0
         self.tr = Trial(module, self.name, condition="interactive", side=side)
         self.level = level
@@ -88,7 +105,17 @@ class Lab:
         assist = None
         observed = estimated = None
         dt = dict(A=50, B=50, C=1000 / 60, D=20, E=20, F=10)[m]
-        if not finite(u) or not u.get("valid", True) or u.get("cancel"):
+        if not isinstance(u, dict):
+            raise ValueError("control object required")
+        if not finite(u):
+            u = {"valid": False, "invalid_numeric": True}
+        if not u.get("valid", True) or u.get("cancel"):
+            if m == "B":
+                self.obj.abort("stop")
+            if m == "D":
+                self.obj.abort("stop")
+            if m == "E":
+                self.obj.solve({})
             if m == "C":
                 self.obj.clear("stop")
             if m == "F":
@@ -97,7 +124,10 @@ class Lab:
                 self.hand.reset()
                 self.window = emg.Window()
             return self.tr.log(
-                k * dt, {}, "STOP", "cancel" if u.get("cancel") else "loss"
+                k * dt,
+                dict(control=u, config=self.config),
+                "STOP",
+                "cancel" if u.get("cancel") else "loss",
             )
         if m == "A":
             label = u.get("gesture", 1 if k < 10 or k >= 30 else 2)
@@ -206,6 +236,8 @@ class Lab:
             assist = self.obj.mode
             self.finished = k >= 300
         self.k += 1
+        if k == 0:
+            state["config"] = self.config
         state["control"] = u
         return self.tr.log(
             k * dt,
@@ -221,9 +253,23 @@ class Lab:
         )
 
 
+def rerun(rows):
+    """Recompute a recorded session. Never feed saved state or labels to the solver."""
+    expected = list(replay(rows))
+    if not expected:
+        raise ValueError("empty session")
+    bench = Lab(**expected[0]["state"]["config"])
+    for row in expected:
+        actual = bench.step(row["state"]["control"])
+        if any(actual[key] != row[key] for key in actual if key != "sha"):
+            raise ValueError("result diverged at step " + str(row["sample_index"]))
+    return bench.tr
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("module", choices=NAMES)
+    p.add_argument("module", choices=NAMES, nargs="?")
+    p.add_argument("--recompute", type=Path)
     p.add_argument("name", nargs="?")
     p.add_argument("--mode", choices=exo.MODES, default="need")
     p.add_argument("--level", type=int, choices=range(3), default=0)
@@ -233,6 +279,20 @@ def main():
     p.add_argument("--angle", type=float, default=-60)
     p.add_argument("--save", type=Path)
     args = vars(p.parse_args())
+    src = args.pop("recompute")
+    if src:
+        tr = rerun(
+            json.loads(line) for line in src.read_text(encoding="utf8").splitlines()
+        )
+        print(
+            len(tr.frames),
+            "frames reproduced",
+            tr.frames[-1]["outcome"],
+            tr.identity["sha"],
+        )
+        return
+    if not args["module"]:
+        p.error("module or --recompute required")
     dest = args.pop("save")
     lab = Lab(**args)
     index = 0
@@ -258,10 +318,19 @@ def main():
             ):
                 raise ValueError("unknown command")
             steps = (
-                int(cmd[2:]) if cmd.startswith("n ") else 501 if cmd == "auto" else 1
+                int(cmd.split(maxsplit=2)[1])
+                if cmd.startswith("n ")
+                else 501
+                if cmd == "auto"
+                else 1
             )
             if not 1 <= steps <= 501:
                 raise ValueError("1..501")
+            if cmd.startswith("n "):
+                parts = cmd.split(maxsplit=2)
+                cmd = parts[2] if len(parts) == 3 else ""
+                if cmd and not cmd.startswith("{"):
+                    raise ValueError("n steps [JSON]")
             u = (
                 {"valid": False}
                 if cmd == "loss"

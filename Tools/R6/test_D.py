@@ -56,3 +56,27 @@ class Dexterity(unittest.TestCase):
             row = measure(300, kind)
             self.assertEqual(row["scored"][0]["aid"], 0)
             self.assertTrue(all(v["aid"] <= 24 for v in row["scored"]))
+
+
+class ContactGraph(unittest.TestCase):
+    def test_rotation_and_loss(self):
+        from tracking import demo
+
+        for side in ("L", "R"):
+            for case, expected in [
+                ("deep", "sustained_penetration"),
+                ("support", "palm_support"),
+                ("loss", "tracking"),
+            ]:
+                tr = demo(side, case)
+                self.assertTrue(tr.stopped)
+                self.assertEqual(tr.frames[-1]["reason"], expected)
+                self.assertIsNone(tr.frames[-1]["accepted_action"])
+            self.assertEqual(demo(side, "deep").frames[-1]["state"]["deep_ms"], 60)
+            self.assertAlmostEqual(
+                demo(side, "wrist").frames[-1]["state"]["relative"], -60
+            )
+            free = demo(side).frames[-1]
+            self.assertEqual(free["outcome"], "success")
+            self.assertAlmostEqual(free["state"]["relative"], 0)
+            self.assertEqual(set(free["state"]["contact_map"]), {"4", "10"})

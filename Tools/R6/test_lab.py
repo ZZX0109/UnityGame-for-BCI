@@ -21,3 +21,20 @@ class Controls(unittest.TestCase):
                                 break
                         self.assertTrue(lab.finished and not lab.tr.stopped)
                         self.assertEqual(len(list(replay(lab.tr.frames))), lab.k)
+
+    def test_recompute(self):
+        from lab import rerun
+
+        for m in NAMES:
+            bench = Lab(m, side="L")
+            for _ in range(4):
+                bench.step({})
+            bench.step({"valid": False})
+            if m == "B":
+                self.assertIsNone(bench.obj.owner)
+            if m == "D":
+                self.assertFalse(bench.obj.graph)
+            self.assertEqual(bench.tr.frames, rerun(bench.tr.frames).frames)
+            bench.tr.frames[1]["state"]["unexpected"] = 1
+            with self.assertRaises(ValueError):
+                rerun(bench.tr.frames)

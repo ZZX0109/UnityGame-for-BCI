@@ -1,0 +1,2767 @@
+{
+  "sha": "6444526e70623d6ab42cdc5ccb6bcfc5271ea9f8",
+  "dev": [
+    {
+      "seed": 400,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 401,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 402,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 403,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 404,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 405,
+      "both": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 406,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 407,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 408,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 409,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 410,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 411,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 412,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 413,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 414,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 415,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 416,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 417,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 418,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 419,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    }
+  ],
+  "test": [
+    {
+      "seed": 67000,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67001,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67002,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67003,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67004,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67005,
+      "both": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67006,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67007,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67008,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67009,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67010,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67011,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67012,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67013,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67014,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67015,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67016,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67017,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67018,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67019,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67020,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67021,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67022,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67023,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67024,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67025,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67026,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67027,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67028,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67029,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67030,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67031,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67032,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67033,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67034,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67035,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67036,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67037,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67038,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67039,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67040,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67041,
+      "both": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67042,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67043,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67044,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67045,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67046,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67047,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67048,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67049,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67050,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67051,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67052,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67053,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67054,
+      "both": {
+        "caught": [
+          0,
+          0
+        ],
+        "ok": false,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          0
+        ],
+        "ok": false,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67055,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67056,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67057,
+      "both": {
+        "caught": [
+          0,
+          0
+        ],
+        "ok": false,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          0
+        ],
+        "ok": false,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67058,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67059,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67060,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67061,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67062,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67063,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67064,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67065,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67066,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67067,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67068,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67069,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67070,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67071,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67072,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67073,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67074,
+      "both": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67075,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67076,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67077,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67078,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67079,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67080,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67081,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67082,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67083,
+      "both": {
+        "caught": [
+          0,
+          0
+        ],
+        "ok": false,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          0
+        ],
+        "ok": false,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67084,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67085,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67086,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67087,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67088,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67089,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67090,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67091,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67092,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67093,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67094,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67095,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67096,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67097,
+      "both": {
+        "caught": [
+          0,
+          0
+        ],
+        "ok": false,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          0,
+          0
+        ],
+        "ok": false,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67098,
+      "both": {
+        "caught": [
+          2,
+          2
+        ],
+        "ok": false,
+        "double": true,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    },
+    {
+      "seed": 67099,
+      "both": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      },
+      "nearest": {
+        "caught": [
+          2,
+          0
+        ],
+        "ok": true,
+        "double": false,
+        "stop": false,
+        "pins": 0
+      }
+    }
+  ]
+}
