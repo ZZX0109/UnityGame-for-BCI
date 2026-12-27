@@ -2,6 +2,22 @@
 
 这是独立的虚拟仿真入口。手臂和手指由现有桌面手动输入控制，物体由场景刚体和抓握宿主推进。云端已验证规则和记录格式。Unity 中的首次抓取和双果装盘待桌面仿真验证。用户已暂缓全部真机测试，本阶段只使用离线和无硬件模式。请保留失败试次。
 
+## 不启动 Unity 的离线入口
+
+在仓库根目录运行。已验证 Python 3.12、.NET 8，基线提交需在本地可读。输出使用新目录。
+
+```bash
+python Tools/R4Interaction/check.py
+python Tools/R4Interaction/study.py --demo --out MyDemo
+python Tools/R4Interaction/unity_evidence.py
+```
+
+打开 `MyDemo/index.html`，在八个合成双杯试次间切换。选事件能定位到该步，切换投影可检查运动路径，播放时能查看抓取、脱落和放稳的先后次序。两次单杯脱落也保留在列表中。旁边的 `metrics.csv` 保存逐次指标，`study.json` 含分段路径和事件。导入已有 JSON 仅供查看，页面会标记为未经重新审计。文件留在本地。
+
+分析已有目录可运行 `python Tools/R4Interaction/study.py Trial01 Trial02 --out MyStudy`。按发生顺序列出各试次目录，每个含 `events.jsonl` 和 `feedback.jsonl`。同一试次的重复快照不能当作独立试次。**记录持物轨迹** 默认关闭，启用后仅记录持有期间的虚拟物体中心。旧试次和缺采仍可查看事件，缺测的路径指标留空，交接与漏步之间不补点。
+
+比较原始、固定 40 ms 和自适应 20、40、80 ms 平滑时，使用同一条已记录路径。自适应参数只参考此前至多三轮同条件练习，下一轮目标顺序只作建议。图中接触值为模拟代理量。报告不改变抓握、辅助或评分，不能据此推断疗效。
+
 ## 打开
 
 1. 检出 `r4/interaction-tool-haptics`，通过 Unity Hub 打开仓库根目录，使用 **2022.3.62f3c1**。等待 Packages 恢复，检查 Console 的编译错误。无需连接手套、电机、脑电或眼动设备。

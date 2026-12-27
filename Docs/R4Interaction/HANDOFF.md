@@ -4,6 +4,16 @@
 
 **当前范围仅限离线和无设备的 Unity 桌面仿真。** 全部真机测试按用户要求暂缓，待明确恢复。以下保留硬件接口说明，不在本期执行。
 
+## 继续离线复测
+
+1. 核对当前分支与远端 SHA，按 [README](README.md) 的离线入口复跑。遇到问题保留种子、手侧、工具、目标和首个出错步。完整回归范围见 [验证记录](TEST_REPORT.md)。
+2. 在仓库根目录运行 `dotnet run --project Tools/R4Interaction/Check.csproj -- --stress 1123 50000 LocalFailures`。每组 128 步。出现异常时保留原序列与缩减序列，按输出中的工具标记、频率和字符串重放，例如 `dotnet run --project Tools/R4Interaction/Check.csproj -- --replay True 90 p...o`。这里的字母表示合成观察，不能用来驱动设备。
+3. 已生成 MyDemo 且本地已有 Python Playwright 和 Chromium 时，可运行 `python Tools/R4Interaction/check_dashboard.py MyDemo`。该测试将 HTML 内容送入无头页面。若使用不同浏览器，本地文件打开行为需另行核对。
+4. 用 `python Tools/R4Interaction/unity_evidence.py` 仅列源码数量。收到与检出版本一致的两份 Unity NUnit XML 后，可运行 `python Tools/R4Interaction/unity_evidence.py --edit ../oth-edit.xml --play ../oth-play.xml`。要求同一模块完整方法名及用例数量吻合、名称唯一、全部通过。检查器无法验证 XML 的来源、实际参数值、构建版本或物理结果。保留生成 XML 时的提交 SHA、编辑器版本与日志。
+5. 下一轮离线优先检查换手、工具与跨试次的分组边界，补充连续缺采后的指标可信度。Unity 桌面留待检查关节解除延迟、滑移预警频率和抓取约束。真机用户暂缓。
+
+脑电离线评估单独保留在 `r4/bci-motor-control-lab`，两套自检相互独立。
+
 ## 结构和兼容性
 
 - 新代码集中在 `Assets/VirtualHand/Experiments/R4Interaction`。Editor 菜单生成场景副本。场景内 InteractionLab 依赖现有 PhysicalGraspLabDriver。运行时不新建第二个 FixedUpdate，不调用 Physics.Simulate。物体、工具和反馈共享同一手动步。

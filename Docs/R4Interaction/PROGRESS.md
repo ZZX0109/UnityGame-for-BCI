@@ -326,3 +326,8 @@ R4.4 通过 study.py 从审计后的试次生成离线 index.html、study.json �
 ## 2026-12-27 11:40:17 · check Unity evidence against the current source inventory without launching the editor · 检查点 c8ee937
 
 R4.6 增加 unity_evidence.py。无输入仅输出 source_only 及源码清点，53 项 EditMode、9 项 PlayMode。提供两份 NUnit XML 时核对本模块用例完整名称去重、各方法个数、跳过和失败。仅给一份证据时退出非零。test_evidence.py 的两个独立测试使用内存合成 XML，覆盖两套的 16 个反例。不存在 Unity 通过结论。真机按用户要求暂缓。恢复先执行 check.py 和 pytest 并检查新工作流。
+
+## 2026-12-27 11:44:25 · document offline replay, reproducible stress and evidence limits · 检查点 e157d3a
+
+北京时间 11:44。交互代码 e157d3a 的 check.py、仓库 pytest 及独立稀疏检出复跑通过。18181 个 C# 断言，2253 个损坏变体被拒绝。仓库 281 项及 181 个子测试通过，1 条 anyio 弃用警告。压力测试另跑 640 万步。临时兼容编译 0 错误和 3 个既有警告。无头页面两种宽度通过，文件直接打开未核实。Unity 未运行，真机用户暂缓。脑电工作另在 r4/bci-motor-control-lab，已核实远端 5b84784。
+恢复先核对两树 HEAD 与远端，再依 HANDOFF.md 运行离线自检、压力和示例。下一步核对跨手交接与缺采对路径和练习建议的影响，检查远端工作流状态。
