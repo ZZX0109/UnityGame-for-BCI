@@ -9,9 +9,8 @@ else:
 
 def fixture(suite):
     root=ET.Element("test-run",result="Passed")
-    for method,count in inventory(suite).items():
-        for i in range(count):
-            ET.SubElement(root,"test-case",result="Passed",fullname=method+(f"({i})" if count>1 else ""))
+    for name in inventory(suite):
+        ET.SubElement(root,"test-case",result="Passed",fullname=name)
     return root
 
 
@@ -20,6 +19,23 @@ class Evidence(unittest.TestCase):
         for suite in SUITES:
             tree=fixture(suite)
             self.assertEqual(check_xml(suite,ET.tostring(tree))["cases"],len(tree))
+
+    def test_argument_values_and_display_formats(self):
+        tree=fixture("EditMode")
+        def rename(suffix,replacement):
+            item=next(c for c in tree if c.get("fullname").endswith(suffix))
+            item.set("fullname",item.get("fullname")[:-len(suffix)]+replacement)
+        rename("(0.00025f,1f)","(0.00025f, 1.0f)")
+        rename("(False,1)","(false, 1)")
+        rename("(Block)","(Form.Block)")
+        self.assertEqual(check_xml("EditMode",ET.tostring(tree))["cases"],53)
+        for original,replacement in (("(1)","(99)"),("(310)","(311)"),("(2,17)","(2,18)"),
+                                     ("(False,2)","(True,2)"),("(Eraser)","(Block)"),
+                                     ("(0f,-1f)","(0f,1.0f)"),("(True)",""),("(1)","(1)trailing")):
+            tree=fixture("EditMode")
+            rename(original,replacement)
+            with self.assertRaises(ValueError,msg=replacement):
+                check_xml("EditMode",ET.tostring(tree))
 
     def test_reject_incomplete_results(self):
         for suite in SUITES:

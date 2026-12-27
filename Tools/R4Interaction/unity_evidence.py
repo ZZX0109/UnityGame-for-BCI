@@ -11,6 +11,28 @@ SUITES = ("EditMode","PlayMode")
 NS = "Neuralife.R4Interaction.Tests."
 
 
+def argument(token):
+    """Normalize only the literal kinds used by the two checked-in fixtures."""
+    token = token.strip()
+    if token in ("true","True","false","False"):
+        return token.capitalize()
+    if re.fullmatch(r"[-+]?\d+",token):
+        return str(int(token))
+    if re.fullmatch(r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)[fF]?",token):
+        # NUnit displays .00025f as 0.00025f and 1f as 1.0f.
+        from decimal import Decimal
+        return format(Decimal(token.rstrip("fF")).normalize(),"f")+"f"
+    if re.fullmatch(r"(?:Form\.)?(?:Block|Eraser)",token):
+        return token.split(".")[-1]
+    raise ValueError("unsupported test argument "+token)
+
+
+def case_name(method, arguments):
+    if not arguments:
+        return method
+    return method+"("+",".join(argument(x) for x in arguments.split(","))+")"
+
+
 def inventory(suite):
     # The two current fixtures declare a single class each. Refuse a changed
     # declaration shape rather than silently losing tests from the checklist.
@@ -20,13 +42,22 @@ def inventory(suite):
         names = re.findall(r"public (?:sealed )?class (\w+)",text)
         if len(names)!=1 or f"namespace {NS[:-1]}" not in text:
             raise ValueError("review fixture declaration in "+path.name)
-        pending = 0
+        pending = []
         for line in text.splitlines():
-            pending += len(re.findall(r"\[(?:UnityTest|TestCase|Test)\b",line))
+            line = line.split("//",1)[0]
+            args = re.findall(r"\[TestCase\(([^()]*)\)\]",line)
+            if len(args)!=line.count("[TestCase"):
+                raise ValueError("review test argument syntax in "+path.name)
+            pending.extend(args)
+            pending.extend([""]*len(re.findall(r"\[(?:UnityTest|Test)\b",line)))
             method = re.search(r"public (?:void|IEnumerator) (\w+)\(",line)
             if method and pending:
-                expected[NS+names[0]+"."+method.group(1)] += pending
-                pending = 0
+                for arguments in pending:
+                    name = case_name(NS+names[0]+"."+method.group(1),arguments)
+                    if name in expected:
+                        raise ValueError("duplicate source case "+name)
+                    expected[name] += 1
+                pending.clear()
         if pending:
             raise ValueError("unmatched test attribute in "+path.name)
     if not expected:
@@ -46,11 +77,14 @@ def check_xml(suite, data):
         name = case.get("fullname","")
         if not name.startswith(NS):
             continue
-        method = name.split("(",1)[0]
+        parsed = re.fullmatch(r"([\w.]+)(?:\(([^()]*)\))?",name)
+        if not parsed:
+            raise ValueError("invalid case name "+name)
+        name = case_name(*parsed.groups())
         if name in seen or case.get("result")!="Passed" or case.get("label"):
             raise ValueError("duplicate or unsuccessful test "+name)
         seen.add(name)
-        actual[method] += 1
+        actual[name] += 1
     if actual!=expected:
         raise ValueError(f"{suite} missing {dict(expected-actual)}, unexpected {dict(actual-expected)}")
     return dict(suite=suite, cases=len(seen), status="xml_consistent")
