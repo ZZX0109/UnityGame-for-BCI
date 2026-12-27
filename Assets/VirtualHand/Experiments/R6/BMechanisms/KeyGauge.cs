@@ -5,6 +5,7 @@ namespace Neuralife.R6
     public sealed class KeyGauge
     {
         public double Angle,Peak,Intrusion,Depth,Radial,Tilt;
+        public DPoint Error;
         public bool Inserted,Turned,Returned,Withdrawn;
         public string Sensor="clear";
         public bool Passed=>Inserted&&Turned&&Returned&&Withdrawn;
@@ -17,7 +18,7 @@ namespace Neuralife.R6
         }
         public string Sense(DPoint tip,DPoint axis,double roll,bool profile=true,bool contact=true){
             if(!tip.Valid||!axis.Valid||!(Math.Abs(roll)<=180)||Math.Abs(axis.Length-1)>1e-5)return Sensor="tracking";
-            Depth=tip.Z;Radial=Math.Sqrt(tip.X*tip.X+tip.Y*tip.Y);
+            Error=new DPoint(tip.X,tip.Y,0);Depth=tip.Z;Radial=Math.Sqrt(tip.X*tip.X+tip.Y*tip.Y);
             Tilt=Math.Acos(Math.Max(-1,Math.Min(1,axis.Z)))*180/Math.PI;
             bool valid=contact&&profile&&Radial<=.005+1e-10&&Tilt<=8+1e-9;
             if(Depth>=-1e-8&&(!valid||(!Inserted&&Math.Abs(roll)>5+1e-9))){

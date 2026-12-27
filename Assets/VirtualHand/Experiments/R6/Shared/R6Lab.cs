@@ -25,7 +25,7 @@ namespace Neuralife.R6
         int link;
         Eyelet ring;
         ButtonCloth apertureCloth;
-        bool meshHole,respond=true;
+        bool meshHole,respond=true,tactile;
         public int ButtonSteps=>apertureCloth?.Steps??0;
         int level;
         int source;bool left;
@@ -75,7 +75,7 @@ namespace Neuralife.R6
         {
             public string session,source,stage,solver,contactPhase,contactReason;
             public int foldSteps,buttonSteps;public double strain,travelMm,depthMm,tipOffsetMm,tiltDegrees;public string socket,buttonReason;public double coverageXZ,coverage3D,stretch,peakDepthMm;
-            public int nodes,bodySteps;public double forceResidual,marginN,rollDeg;
+            public int recoveries; public double freeMm,reliefMm; public int nodes,bodySteps;public double forceResidual,marginN,rollDeg;
             public int step,page,link;
             public bool stopped,held;
             public double slipMm,joule,wristMm,axisMm,peakNm;
@@ -95,7 +95,8 @@ namespace Neuralife.R6
                 contactPhase=current?.Phase??"",contactReason=current?.Reason??"",nodes=current?.Count??0,
                 bodySteps=current?.Steps??0,forceResidual=current?.Residual??0,marginN=current?.Margin??0,rollDeg=current?.Angle??0,
                 stage=fold!=null?(fold.Stopped?"abort":fold.Steps==160?"settled":fold.Released?"released":"fold"):Page==3&&chain>0?sequence.Stage:current!=null?current.Phase:Page==5?"reach":fixture.Stage,
-                slipMm=(current?.Slip??pair.Slip)*1000,joule=reach!=null?reach.Positive:Page==3&&chain>0?sequence.Work:exo.Positive,
+                slipMm=(FullGrip?spatial.Slip:pair.Slip)*1000,
+                freeMm=1000*sequence.FreeTravel,reliefMm=1000*sequence.PeakRelief,recoveries=sequence.Recoveries,joule=reach!=null?reach.Positive:Page==3&&chain>0?sequence.Work:exo.Positive,
                 reachMode=reach==null?"":reach.Mode.ToString(),reachReason=reach?.Reason??"",
                 wristMm=reach?.ErrorMm??0,axisMm=reach?.AxisMm??0,peakNm=reach?.Peak??0,aidMs=reach?.ActiveMs??0,
                 source=Page==0&&local?"local replay":source==1?"optical 26":"desktop"};
@@ -218,7 +219,7 @@ namespace Neuralife.R6
             softRemainder=0;path=0;
             coupled=twoLink && Page==5?new CoupledReach((CoupledReach.Policy)reachPolicy,height):null;
             var approach=twoLink && Page==3 && chain>0?new CoupledReach(aid?CoupledReach.Policy.Trim:CoupledReach.Policy.None):null;
-            padY=0;sequence=new KeySequence(approach,full&&chain>0);
+            padY=0;sequence=new KeySequence(approach,full&&chain>0){Tactile=tactile};
             spatial=sequence.Contact??new ContactBody(cup?"cup":"key",cup?.21:.074,cup?.033:.024,
                 friction==1?.18:friction==2?.04:.52,left&&source==1,reserve:true);
             Array.Clear(fingers,0,26);padAngle=padX=padZ=0;pair=chain>0?sequence.Body:new Pinch3(cup);roll=new Roll(-60);exo=new VirtualElbow();
@@ -532,7 +533,7 @@ namespace Neuralife.R6
             if(full){
                 DrawContact();
                 if(chain>0)status=sequence.Stage+" "+sequence.Reason+" "+spatial.Phase+" slip mm "+
-                    (1000*spatial.Slip).ToString("F2")+" J "+sequence.Work.ToString("F2")+
+                    (1000*pair.Slip).ToString("F2")+" retry "+sequence.Recoveries+" J "+sequence.Work.ToString("F2")+
                     (chain==1?"":"  "+sequence.Gauge.Sensor+" depth mm "+(1000*sequence.Gauge.Depth).ToString("F1")+" angle "+sequence.Gauge.Angle.ToString("F1"));
                 return;
             }
@@ -752,8 +753,15 @@ namespace Neuralife.R6
                 int cc=GUILayout.Toolbar(chain,new[]{"D","X05 pick","X02 / unlock"});
                 if(cc!=chain){chain=cc;link=0;ResetLab(Page);}
                 if(chain>0){
+                    if(full){
+                        GUILayout.Label("Scripted pads / measured socket. Optical controls grip only.");
+                        GUILayout.BeginHorizontal();
+                        bool retry=GUILayout.Toggle(tactile,"Relief + one recovery");
+                        if(retry!=tactile){tactile=retry;ResetLab(Page);}
+                        if(source==0&&GUILayout.Button("Lose thumb for one step"))sequence.InjectOneLoss();
+                        GUILayout.EndHorizontal();
+                    }
                     GUILayout.BeginHorizontal();
-                    if(full)GUILayout.Label("Scripted pads / geometric socket. Optical controls grip only.");
                     grip=GUILayout.Toggle(grip,"Close");thumb=GUILayout.Toggle(thumb,"Thumb");boost=GUILayout.Toggle(boost,"Plan");center=GUILayout.Toggle(center,"Center");bool ex=GUILayout.Toggle(aid,"Exo");
                     bool two=GUILayout.Toggle(twoLink,"2 joints / Trim");
                     if(two!=twoLink || (two && ex!=aid)){twoLink=two;aid=ex;ResetLab(Page);}

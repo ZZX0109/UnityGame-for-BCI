@@ -293,6 +293,56 @@ static class CoreChecks
         pads[20].Z=double.NaN;
         body.Tick(pads);
         Verify(body.Reason=="tracking","nonfinite joint");
+        foreach(int outage in new[]{0,1,5}){
+            var sequence3=new KeySequence(new CoupledReach(CoupledReach.Policy.Trim),true){Tactile=true};
+            int elapsed3=0;
+            for(int i=0;i<1450&&!sequence3.End;i++){
+                bool ok=sequence3.Stage!="move"||elapsed3++>=2*outage;
+                sequence3.Tick(sequence3.Stage!="reach"&&sequence3.Stage!="open",ok,true,true,true,false);
+            }
+            Console.WriteLine($"3D recover={outage} {sequence3.Stage} {sequence3.Reason} {sequence3.Recoveries} {sequence3.Body.Slip} {sequence3.PeakRelief} {sequence3.StableRelease}");
+            Verify(outage==5?sequence3.Reason!="":sequence3.Gauge.Passed&&sequence3.Stage=="done"&&sequence3.StableRelease>=4,"settle "+outage);
+        }
+        int referenceTick=0;
+        foreach(int fps in new[]{30,72,90,120}){
+            var trial3=new KeySequence(new CoupledReach(CoupledReach.Policy.Trim),true){Tactile=true};
+            var time3=new LabClock();
+            bool injected=false;
+            for(int i=0;i<fps*14&&!trial3.End;i++)time3.Pump(1.0/fps,()=>{
+                if(!injected&&trial3.Stage=="move"){trial3.InjectOneLoss();injected=true;}
+                trial3.Tick(trial3.Stage!="reach"&&trial3.Stage!="open",true,true,true,true,false);
+            });
+            if(referenceTick==0)referenceTick=trial3.Count;
+            Console.WriteLine($"clock {fps} Hz {trial3.Count} {trial3.Stage} slip {trial3.Body.Slip} free {trial3.FreeTravel}");
+            Verify(trial3.Gauge.Passed&&trial3.Stage=="done"&&trial3.Recoveries==1&&trial3.Count==referenceTick&&
+                trial3.FreeTravel>0&&trial3.Body.Slip<=.008,"clock parity "+fps);
+        }
+        var firstStages=new System.Collections.Generic.Dictionary<string,int>();
+        var lastStages=new System.Collections.Generic.Dictionary<string,int>();
+        var scenario3=new KeySequence(new CoupledReach(CoupledReach.Policy.Trim),true){Tactile=true};
+        for(int k=0;k<1450&&!scenario3.End;k++){
+            if(!firstStages.ContainsKey(scenario3.Stage))firstStages[scenario3.Stage]=k;
+            lastStages[scenario3.Stage]=k;
+            scenario3.Tick(scenario3.Stage!="reach"&&scenario3.Stage!="open",true,true,true,true,false);
+        }
+        Verify(scenario3.Stage=="done"&&firstStages.Count>=13,"3D phase inventory");
+        foreach(var stamps in new[]{firstStages,lastStages})foreach(var item in stamps){
+            var cut3=new KeySequence(new CoupledReach(CoupledReach.Policy.Trim),true){Tactile=true};
+            for(int k=0;k<item.Value;k++)cut3.Tick(cut3.Stage!="reach"&&cut3.Stage!="open",true,true,true,true,false);
+            int execution=cut3.Contact.Steps;
+            cut3.Tick(true,true,true,true,true,false,true);
+            cut3.Tick(true,true,true,true,true,false);
+            Verify(cut3.End&&cut3.Reason=="cancel"&&cut3.Stage==item.Key&&cut3.Contact.Steps==execution&&cut3.Contact.Owner==""&&
+                cut3.Reach.ShoulderAid==0&&cut3.Reach.ElbowAid==0,"3D cancel "+item.Key);
+        }
+        Console.WriteLine($"3D cancelled at both edges of {firstStages.Count} stages");
+        var relief3=new KeySequence(null,true){Tactile=true,Stage="roll"};
+        var samples3=new DPoint[26];
+        relief3.Contact.Pads(samples3,relief3.Contact.Position,-Math.PI/5);
+        samples3[4]+=relief3.Contact.X*.0008;
+        for(int i=0;i<4;i++)relief3.Contact.Tick(samples3);
+        relief3.UpdateRelief(true);
+        Verify(Math.Abs(relief3.PeakRelief-.00005)<1e-10,"per-pad relief");
         var sensor=new KeyGauge();
         DPoint axis=new DPoint(0,0,1);
         Verify(sensor.Sense(new DPoint(.0051,0,.02),axis,0)=="blocked","radial interference");
