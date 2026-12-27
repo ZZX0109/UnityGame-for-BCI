@@ -13,6 +13,7 @@ namespace Neuralife.R4Interaction
             "grab"=>"已握住", "touch"=>"触碰", "push"=>"推动", "lift"=>"已抬升",
             "release"=>"主动释放", "placed"=>"已放稳", "lost"=>"失去持有", "slip"=>"滑脱",
             "handoff"=>"已交接", "physical_slip"=>"滑移超限脱落", "invalid_physics"=>"物理约束失效",
+            "executor_gap"=>"约束记录不连续",
             "unverified_binding"=>"持有失效，仍有绑定", "unexpected_release"=>"意外脱落",
             "prior_contact_invalid"=>"原持有手接触失效", "sample_gap"=>"采样中断",
             "tracking"=>"追踪中断", "stale_step"=>"采样过期", "dwell"=>"确认接触中",
@@ -112,7 +113,7 @@ namespace Neuralife.R4Interaction
                     foreach(var obj in props)
                     {
                         var s=obj.State;
-                        string state=s.Owner!=0?(s.Carried?"搬运":s.Lifted?"抬升":"持有"):
+                        string state=s.OpeningSince.HasValue?"等待松手确认":s.Owner!=0?(s.Carried?"搬运":s.Lifted?"抬升":"持有"):
                             s.Dropped?"脱落":s.Settled?"已放稳":s.AwaitingRest?$"等待落稳 {s.Stable}/{obj.Spec.SettleSteps}":"自由";
                         if(s.Scored && !s.Settled) state+=" · 已计分";
                         if(obj.LastBoxInside.HasValue && (obj==p || s.Owner!=0))

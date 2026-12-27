@@ -302,3 +302,9 @@ python Tools/R4Interaction/check.py 退出 0，15197 条独立断言，含双侧
 北京时间 10:57:45 恢复，连续约 14 分钟。已核对原每小时任务仍启用并更新复查重点，未创建重复任务。起点和推送前远端 96233fe，最后代码提交 781888d87092ba0fd2db16ed80e3e6e033a26e51。O/T 双向争抢、中断后的重新确认和释放证据已修复。H 模拟回归及归档检查见 TEST_REPORT.md。
 python Tools/R4Interaction/check.py、python Tools/R4Interaction/baseline.py 退出 0。6 项结构检查、15197 条独立断言、2009 个异常变体、292 份快照核对、4 个 KitchenCut 标量对照符合预期。另复读 100 份旧合成记录及 8 个反例。python -m pytest -q 退出 0，275 项通过，另有 181 个子测试通过，1 条 anyio 弃用警告。临时 dotnet build /workspace/scratch/r4only/R4.csproj --no-restore --no-incremental 退出 0，3 条宿主既有警告，0 错误。
 未找到 Unity Editor。51 个 EditMode、9 个 PlayMode 为源码计数，未实测。真机由用户暂缓，不作阻塞。恢复按 HANDOFF.md 核对进度间隔、远端和工作树后复跑自检。下一轮关注执行器记录滚动与重开试次、松手和约束解除跨步、夹持接触抖动以及切手时旧输入是否跨物体重用。
+
+## 2026-12-27 11:26:06 · freeze motion credit during delayed hand opening and audit release latency · 检查点 2f16f24
+
+北京时间 11:22:54 恢复，距上一条约 11 分钟。两工作树干净，与各自远端一致。交互起点 2f16f24，脑电 c0df6f2。复跑起点通过 15197 个断言。已在原每小时任务补充 R4.1 至 R4.6 的离线开发顺序和分支隔离，保持单 Agent。
+复现 late_motion 失败，发出松手后仍被约束的位移能补出搬运信用。现在原手和有效约束仍在时显示等待，不再增加抬升、搬运和落稳，取消松手后重算位移起点。真正失去持有仍按原丢失路径处理。事件保留请求步，报告对正常徒手释放计算延迟。执行器序列漏段或重开时，缺失的脱落证据不作正常释放。
+check.py 退出 0，15656 条规则断言，36 组跨步释放和 144 个错误时间变体通过，T/H 回归正常。新增两项 EditMode 源码，未运行 Unity。真机用户暂缓。恢复先执行 check.py，下一步检查夹持抖动及随机序列。

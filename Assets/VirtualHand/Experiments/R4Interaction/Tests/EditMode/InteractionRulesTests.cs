@@ -7,6 +7,23 @@ namespace Neuralife.R4Interaction.Tests
 {
     public class InteractionRulesTests
     {
+        [TestCase(1)]
+        [TestCase(2)]
+        public void RetainedJointCannotEarnMotionAfterOpen(int side)
+        {
+            var t=new Transfer();
+            var s=new Observation{Fresh=true,Bound=true,Owner=side,Raised=true};
+            t.Step(s,2,_=>{});
+            s.IntendedRelease=true;
+            s.X=.08f;
+            t.Step(s,2,_=>{});
+            Assert.False(t.Carried);
+            Assert.AreEqual(2,t.OpeningSince);
+            t.Step(new Observation{Fresh=true,IntendedRelease=true,Inside=true},2,_=>{});
+            Assert.AreEqual(2,t.DepartureRequest);
+            Assert.False(t.AwaitingRest);
+        }
+
         [TestCase(310)]
         [TestCase(311)]
         public void ClosingOnClampedFruitCannotStealItAfterRelease(int id)

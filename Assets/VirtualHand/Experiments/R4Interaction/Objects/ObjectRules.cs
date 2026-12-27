@@ -278,7 +278,14 @@ namespace Neuralife.R4Interaction
 
     // Only explicit physical drops are faults. Manual opening also invalidates
     // finger contacts, so a coordinator cancellation alone is not a drop.
-    public enum HandDrop { None, Slip, InvalidPhysics }
+    public enum HandDrop { None, Slip, InvalidPhysics, RecordGap }
+
+    public static class ExecutorWindow
+    {
+        // Losing already-consumed records is normal for the bounded history.
+        public static bool Missing(ulong cursor,ulong first,ulong latest) =>
+            latest<cursor || first>latest || (first>cursor && first-cursor>1);
+    }
 
     public struct Observation
     {
@@ -306,6 +313,8 @@ namespace Neuralife.R4Interaction
         public string LossReason { get; private set; }
         public Observation? Departure { get; private set; }
         public bool DepartureGap { get; private set; }
+        public int? OpeningSince { get; private set; }
+        public int? DepartureRequest { get; private set; }
         bool raised;
         public float? Peak;
         public int? MeasuredPenetrationSteps => Peak.HasValue?LongestPenetration:(int?)null;
@@ -330,6 +339,7 @@ namespace Neuralife.R4Interaction
             lostOwner=0;
             LossReason=null;
             Departure=null;
+            DepartureRequest=null;
             DepartureGap=false;
             int tick=s.FixedStep??(lastStep+1);
             if(tick<=lastStep) return;
@@ -362,6 +372,20 @@ namespace Neuralife.R4Interaction
             touched=s.Touch;
             if (Owner==0 && next==0 && touched && s.Moving && !pushed) emit("push");
             pushed=touched && s.Moving;
+            // A delayed solver acknowledgement keeps the old owner, but motion
+            // after the operator opened must never create lift/carry evidence.
+            if(Owner>=1 && Owner<=2 && s.IntendedRelease)
+            {
+                if(!OpeningSince.HasValue || gap) OpeningSince=tick;
+                if(next==Owner)
+                {
+                    trackingLift=false;
+                    if(!s.Raised && !s.Inside) Carried=false;
+                    return;
+                }
+                DepartureRequest=OpeningSince;
+            }
+            OpeningSince=null;
             if (Owner!=0 && Owner!=next)
             {
                 Departure=s;
@@ -384,6 +408,7 @@ namespace Neuralife.R4Interaction
                     Drops++;
                     LossReason=gap?"sample_gap":s.PriorLost?"prior_contact_invalid":
                         !s.Fresh?"tracking":s.PhysicalDrop==HandDrop.InvalidPhysics?"invalid_physics":
+                        s.PhysicalDrop==HandDrop.RecordGap?"executor_gap":
                         s.PhysicalDrop==HandDrop.Slip?"physical_slip":orphan?"unverified_binding":"unexpected_release";
                 }
                 emit(!lost?"release":LossReason=="physical_slip" || LossReason=="unexpected_release"?"slip":"lost");

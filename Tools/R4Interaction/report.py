@@ -468,6 +468,11 @@ class ObjectAudit:
         self.expected = None
         self.acquisitions = []
         self.drivers = {}
+        self.opening = "opening_v" in start
+        self.dt = start["fixed_dt_s"]
+        if self.opening:
+            require(type(start["opening_v"]) is int and start["opening_v"]==1 and "departure_v" in start,
+                    "opening metadata")
         self.following = None
         self.departures = None
         if "departure_v" in start:
@@ -593,15 +598,22 @@ class ObjectAudit:
                     "missing same-step acquisition after departure")
             self.following = None
         if self.departures is None or not obj or event not in ("release","slip","lost"):
-            require(not any(k in row for k in flags+("next_owner","physical_drop")), "unexpected departure fields")
+            require(not any(k in row for k in flags+("next_owner","physical_drop","open_request_step")), "unexpected departure fields")
             return
-        previous = self.drivers.pop(obj,None)
+        previous, acquired = self.drivers.pop(obj,(None,None))
         require(previous is not None and all(type(row.get(k)) is bool for k in flags), "missing departure evidence")
         signal, bound, fresh, prior, gap = (row[k] for k in flags)
+        request = row.get("open_request_step")
+        require(("open_request_step" in row)==self.opening, "unversioned or missing release timing")
+        if self.opening and signal and previous!=3:
+            require(type(request) is int and acquired<request<=tick and (not gap or request==tick),
+                    "invalid hand opening time")
+        else:
+            require(request is None, "an absent hand request cannot have a timestamp")
         following, fault = row.get("next_owner"), row.get("physical_drop")
         require(type(following) is int and 0<=following<=3 and following!=previous and
                 (not following or bound and fresh) and (not gap or prior), "invalid ownership after departure")
-        require("physical_drop" in row and fault in (None,"Slip","InvalidPhysics") and
+        require("physical_drop" in row and fault in (None,"Slip","InvalidPhysics","RecordGap") and
                 (previous!=3 or fault is None), "invalid executor drop")
         handoff = previous!=3 and following in (1,2) and not prior and fault is None
         if gap:
@@ -611,7 +623,7 @@ class ObjectAudit:
         elif not fresh:
             reason = "tracking"
         elif fault:
-            reason = "physical_slip" if fault=="Slip" else "invalid_physics"
+            reason = {"Slip":"physical_slip","InvalidPhysics":"invalid_physics","RecordGap":"executor_gap"}[fault]
         elif bound and not following:
             reason = "unverified_binding"
         elif not handoff and (not signal or following):
@@ -625,7 +637,9 @@ class ObjectAudit:
             self.following = tick,obj,following
         self.departures.append(dict(step=tick, object_id=obj, side=row["side"], previous_owner=previous,
                 next_owner=following, outcome="handoff" if handoff else event, reason=reason,
-                release_signal=signal, physical_drop=fault, bound_after=bound))
+                release_signal=signal, physical_drop=fault, bound_after=bound, open_request_step=request,
+                open_delay_ms=round((tick-request)*self.dt*1000,4)
+                    if request is not None and event=="release" and not handoff else None))
 
     def observe(self, row, tools):
         obj, event, side = row["object_id"], row["event"], row["side"]
@@ -669,7 +683,7 @@ class ObjectAudit:
                                              reference_match=ref==obj if ref else None)
             self.grabbed[obj] = person
             if self.departures is not None:
-                self.drivers[obj] = row["owner"]
+                self.drivers[obj] = row["owner"], row["step"]
             self.released.pop(obj,None)
             self.lifted.discard(obj)
         elif event == "placed":

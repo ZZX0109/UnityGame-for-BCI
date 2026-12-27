@@ -161,6 +161,7 @@ namespace Neuralife.R4Interaction
         {
             if(prior!=1 && prior!=2) return HandDrop.None;
             var records=host.executor.Records;
+            bool missing=ExecutorWindow.Missing(lastRecord,records.Count==0?0:records[0].record_sequence,LatestRecord());
             string actor=prior==1?nameof(FingerContactHand.Left):nameof(FingerContactHand.Right);
             for(int i=records.Count-1;i>=0;i--)
             {
@@ -170,7 +171,7 @@ namespace Neuralife.R4Interaction
                 if(record.terminal==nameof(PhysicalGraspTerminal.SlipDropped)) return HandDrop.Slip;
                 if(record.terminal==nameof(PhysicalGraspTerminal.InvalidPhysicsDropped)) return HandDrop.InvalidPhysics;
             }
-            return HandDrop.None;
+            return missing?HandDrop.RecordGap:HandDrop.None;
         }
 
         void Observe(PhysicalGraspLabDriver lab)

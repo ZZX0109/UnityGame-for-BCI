@@ -6,7 +6,7 @@ import sys
 import tempfile
 
 from kitchen import run as kitchen
-from report import audit, require
+from report import audit, audit_streams, require
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -44,6 +44,30 @@ def check_failed_trial(folder):
         verify(events+[release,dict(placed,seq=placed["seq"]+1)], reject=True)
     finally:
         path.write_text(original)
+
+
+def check_release_delays(root):
+    count = rejected = 0
+    for path in root.glob("*/events.jsonl"):
+        report = audit(path.parent)
+        edge, = report["departures"]
+        rows = list(map(json.loads,path.read_text().splitlines()))
+        index = next(i for i,r in enumerate(rows) if r["event"] in ("release","lost"))
+        key, tick = report["layout"], edge["step"]
+        delay = None if key in ("fault","rollover") else 0 if key=="cancel" else (tick-3)*20
+        require(edge["open_delay_ms"]==delay and bool(report["placed"])==(key in ("clean","cancel")),
+                "wrong open latency or credit")
+        count += 1
+        for invalid in (1,True,tick+1,None):
+            corrupted = [r.copy() for r in rows]
+            corrupted[index]["open_request_step"] = invalid
+            try:
+                audit_streams(iter(corrupted),iter(()))
+            except ValueError as exc:
+                require("opening time" in str(exc), "unexpected timing error")
+                rejected += 1
+    require(count==36 and rejected==144, "incomplete delay matrix")
+    print(f"PASS {count} delayed releases, {rejected} invalid timings rejected")
 
 
 def check_departures(root):
@@ -86,6 +110,8 @@ def check_departures(root):
             for key in ("source_fresh","bound_after","step_gap","prior_invalid","release_signal","physical_drop","next_owner"):
                 del rows[i][key]
             del rows[0]["departure_v"]
+            del rows[0]["opening_v"]
+            del rows[i]["open_request_step"]
             path.write_text("\n".join(map(json.dumps,rows)))
             old = audit(path.parent)
             require(old["departures"] is None and old["placed"]==report["placed"], "legacy input invented")
@@ -1066,6 +1092,7 @@ def main():
         check_dense(Path(temp)/"dense")
         check_rejection_window(Path(temp)/"refusals")
         check_departures(Path(temp)/"departures")
+        check_release_delays(Path(temp)/"delays")
         check_detachments(Path(temp)/"detachments")
         check_jaw_loss(Path(temp)/"jaw")
         check_plates(Path(temp)/"plates")
