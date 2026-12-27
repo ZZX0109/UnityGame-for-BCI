@@ -235,6 +235,55 @@ class JawAudit:
         self.tool = start["jaw_tool"]
         self.grip = self.holder = "none"
         self.change_step = self.invalidated = self.loss = self.pending = None
+        self.detachments = None
+        if "jaw_detach_v" in start:
+            require(type(start["jaw_detach_v"]) is int and start["jaw_detach_v"]==1 and
+                    "jaw_contact_v" in start and "departure_v" in start, "jaw detachment metadata")
+            self.detachments = []
+
+    def check_detachment(self, row):
+        flags = ("pinching","joint_broken","reserved")
+        event, reason = row["event"], row.get("reason")
+        if self.detachments is None or event not in ("unclamp","lost"):
+            require(not any(k in row for k in flags), "unversioned jaw detachment")
+            return
+        require(all(type(row.get(k)) is bool for k in flags+("grip_fresh","handle_opening","tip_batch"))
+                and all(k in row for k in PlateAudit.contact_fields+("slip_m",)), "missing detachment evidence")
+        left, right = row["left_tip"], row["right_tip"]
+        require((left>0 or row["left_dot"] is None) and (right>0 or row["right_dot"] is None)
+                and (left==right>0 or all(row[k] is None for k in ("contact_span_m","max_tip_depth_m","slip_m"))),
+                "geometry without matching jaw contacts")
+        owner = row.get("handle_owner")
+        require(type(owner) is int and owner=={"none":0,"left":1,"right":2}[self.grip],
+                "detachment handle disagrees with grip")
+        # Mirror Clamp.Tick in precedence order. A cancelled command alone
+        # does not prove that the user successfully opened the jaws.
+        if not row["grip_fresh"]:
+            failure = "tracking"
+        elif not owner:
+            failure = "handle_lost"
+        elif self.invalidated is not None:
+            failure = "grip_changed"
+        elif row["joint_broken"]:
+            failure = "joint_lost"
+        elif row["handle_opening"]:
+            failure = "handle_opening"
+        elif row["reserved"]:
+            failure = "owned"
+        elif not row["tip_batch"]:
+            failure = "no_batch"
+        elif min(row["left_tip"],row["right_tip"])<=0:
+            failure = "no_pair"
+        elif row["left_tip"]!=row["object_id"] or row["right_tip"]!=row["object_id"]:
+            failure = "different_targets"
+        else:
+            failure = PlateAudit.contact_failure(row,self.tool)
+        if failure:
+            require(event=="lost" and reason==failure, "incorrect jaw loss reason")
+        else:
+            require(event=="unclamp" and reason=="open" and not row["pinching"], "unverified jaw release")
+        self.detachments.append(dict(step=row["step"], object_id=row["object_id"], side=row["side"],
+                tool_id=self.tool, outcome=event, reason=reason, pinching=row["pinching"]))
 
     def observe(self, row):
         module, event, step = row["module"], row["event"], row["step"]
@@ -246,6 +295,8 @@ class JawAudit:
         if module == "O":
             if self.pending and obj == self.pending[1] and event in ("slip","lost"):
                 require((step,obj,side) == self.pending and row["tool_id"] == self.tool, "wrong loss actor")
+                if self.detachments is not None:
+                    require(row.get("release_signal") is False, "lost target claims a verified unclamp")
                 self.pending = None
             return
         if module == "H":
@@ -259,6 +310,9 @@ class JawAudit:
                         "jaw contact without a continuous grip")
             return
         require(row["tool_id"] == self.tool, "wrong tool")
+        if event in ("unclamp","lost") and "reason" in row:
+            require((event=="unclamp")==(row["reason"]=="open"), "conflicting jaw outcome and cause")
+        self.check_detachment(row)
         opening = row.get("handle_opening",False)
         require(type(opening) is bool, "invalid hand opening flag")
         if opening:
@@ -313,23 +367,30 @@ class PlateAudit:
         self.waiting = {}
         self.routes = []
 
+    @classmethod
+    def contact_failure(cls, row, tool):
+        if not all(finite(row.get(k)) and .75<=row[k]<=1.000001 for k in ("left_dot","right_dot")):
+            return "wrong_face"
+        # Allow only float conversion error at the millimetre boundaries.
+        span, gap = cls.spans_mm[tool], row["gap_mm"]
+        if not (span-.45001<=gap<=span+1.20001 and finite(row.get("contact_span_m"))
+                and abs(row["contact_span_m"]*1000-gap)<=2.00001):
+            return "spacing"
+        if not (finite(row.get("max_tip_depth_m")) and 0<=row["max_tip_depth_m"]<=.002000001):
+            return "penetration"
+        if not (finite(row.get("slip_m")) and 0<=row["slip_m"]<=.003):
+            return "slip"
+        return None
+
     def check_contact(self, row):
-        # Match Clamp.ContactFailure using the exported units. The small
-        # tolerance covers conversion of the float gap into millimetres.
-        gap = row["gap_mm"]
-        span = self.spans_mm.get(self.tool)
-        if span is not None:
-            require(span-.45001<=gap<=span+1.20001, "jaw opening outside contact range")
-        if not self.contact:
+        if self.contact:
+            require(row.get("grip_fresh") is True and self.contact_failure(row,self.tool) is None,
+                    "invalid jaw contact at transition")
+        else:
             require(not any(k in row for k in self.contact_fields), "unversioned jaw contact")
-            return
-        require(row.get("grip_fresh") is True, "stale grip at jaw transition")
-        require(all(finite(row.get(k)) and .75<=row[k]<=1.000001 for k in ("left_dot","right_dot")),
-                "wrong jaw face")
-        require(finite(row.get("contact_span_m")) and abs(row["contact_span_m"]*1000-gap)<=2.00001,
-                "jaw contact spacing")
-        require(finite(row.get("max_tip_depth_m")) and 0<=row["max_tip_depth_m"]<=.002000001,
-                "invalid jaw penetration")
+            span = self.spans_mm.get(self.tool)
+            if span is not None:
+                require(span-.45001<=row["gap_mm"]<=span+1.20001, "jaw opening outside contact range")
 
     def observe(self, row):
         step, obj, event = row["step"], row["object_id"], row["event"]
@@ -556,7 +617,7 @@ class ObjectAudit:
             reason = None
         expected = "release" if reason is None else "slip" if reason in ("physical_slip","unexpected_release") else "lost"
         require(event==expected and row.get("reason")==reason and row["valid"]==(event!="lost")
-                and row.get("handoff_to")== (following if handoff else 0), "contradictory departure")
+                and row.get("handoff_to")==(following if handoff else 0), "contradictory departure")
         if following:
             self.following = tick,obj,following
         self.departures.append(dict(step=tick, object_id=obj, side=row["side"], previous_owner=previous,
@@ -873,7 +934,7 @@ def audit_streams(main, feedback, *, rejection_limit=None):
     require(("jaw_v" in start) == ("jaw_tool" in start), "missing jaw metadata")
     jaws = JawAudit(start) if "jaw_v" in start else None
     plate = PlateAudit(start) if "plate_v" in start else None
-    require(plate or "jaw_contact_v" not in start, "jaw contact without plate metadata")
+    require(plate or not {"jaw_contact_v","jaw_detach_v"}.intersection(start), "jaw evidence without plate metadata")
     last_step = -1
     counts = Counter()
     # rows() verifies each input independently. Merge needs just one lookahead per file.
@@ -922,6 +983,7 @@ def audit_streams(main, feedback, *, rejection_limit=None):
                 condition=start["condition"], layout=start["layout"], seed=start["seed"], clock=start["clock"],
                 feedback_stop=hints.stop, cue_decisions=dict(hints.outputs) if hints.strict else None,
                 placements=objects.placements, plate_routes=plate.routes if plate else None,
+                tool_detachments=jaws.detachments if jaws else None,
                 jaw_contact_checks=sum(counts["T."+event] for event in plate.pairs)
                     if plate and plate.contact else None,
                 placed=sorted(objects.placed), handoffs=objects.handoffs, active_clamp=tools.target, events=dict(counts),

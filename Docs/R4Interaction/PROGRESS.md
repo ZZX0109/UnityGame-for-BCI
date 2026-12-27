@@ -286,3 +286,8 @@ python Tools/R4Interaction/check.py 退出 0，14777 条独立断言通过，含
 
 O 复现 unverified_binding misclassified: release。松手与无可核实持有者的残余绑定同时出现时归为 lost。按执行器新增记录的物体、原手侧和序号读取 physical_drop，滑移超限和无效物理各有原因。不会将一般手动张开产生的接触取消等同物理故障。桌面状态及 departure_v=1 报告区分主动释放、交接、滑脱和失效。T/H 原测试回归。
 python Tools/R4Interaction/check.py 退出 0，14841 条独立断言，16 份左右手记录、234 个新矛盾变体及历史协议回退通过。临时兼容编译 0 错误。扩展两侧杯子 PlayMode 源码核对实际释放证据，Unity 未执行，宿主回调时序仍待无设备仿真验证。真机用户暂缓。恢复执行 check.py，下一步检验松夹与断约束同时出现的报告。
+
+## 2026-12-27 11:07:46 · verify jaw detachment causes against grip, contact and ownership evidence · 检查点 ea7fac5
+
+T 在旧报告分别把 lost 原因改成 open、unclamp 改成 joint_lost 均会被接收。新版 jaw_detach_v=1 核对当步合夹、断约束、占用、原持柄关系和工作面。试验中发现 owned 与 O.release_signal=true 的矛盾仍被接受，现已要求 O 的脱落和夹具核实的松夹互斥。缺少匹配双侧触点时不写入虚构距离与深度。
+python Tools/R4Interaction/check.py 退出 0，15069 条独立断言。新增 76 组夹具异常，拒绝 784 个矛盾变体，原 24 组含模拟反馈的夹具过渡扩至 148 个变体。复核上轮 100 组旧日志，保留原结果、缺失字段为 null。临时兼容编译通过。未执行 Unity 和用户暂缓的真机测试。恢复执行 check.py，下一步反向复查已被夹住时的徒手请求能否在松夹后偷跑。

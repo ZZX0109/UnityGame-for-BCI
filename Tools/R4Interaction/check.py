@@ -882,7 +882,7 @@ def check_plates(root):
                 else:
                     raise AssertionError(f"accepted invalid plate evidence: {obj} {event} {key}")
             # Pre-versioned trials remain readable without reconstructing their path.
-            old_keys = {"jaw_contact_v","left_dot","right_dot","max_tip_depth_m","contact_span_m","grip_fresh"}
+            old_keys = {"jaw_detach_v","pinching","joint_broken","reserved","jaw_contact_v","left_dot","right_dot","max_tip_depth_m","contact_span_m","grip_fresh"}
             prior = [{k:v for k,v in r.items() if k not in old_keys} for r in main]
             path.write_text("\n".join(map(json.dumps,prior)))
             old = audit(folder)
@@ -898,6 +898,55 @@ def check_plates(root):
                 for layout in ("clear","lip") for mode in ("Off","Visual","Fake","Unsupported")}
     require(trials==expected and rejected==196, "plate matrix incomplete")
     print(f"PASS {len(trials)} two-pick plate trials, {rejected} corrupt routes rejected")
+
+
+def check_detachments(root):
+    trials, rejected = set(), 0
+    for path in root.glob("*/events.jsonl"):
+        original = path.read_text()
+        rows = list(map(json.loads,original.splitlines()))
+        report = audit(path.parent)
+        detach, = report["tool_detachments"]
+        departure, = report["departures"]
+        fault = report["layout"]
+        trials.add((fault,detach["tool_id"],detach["side"],detach["pinching"]))
+        require(detach["reason"]==fault and detach["outcome"]=="lost" and departure["previous_owner"]==3
+                and not departure["release_signal"] and departure["side"]==detach["side"]
+                and not report["placed"] and not report["active_clamp"], "incorrect jaw attribution")
+        takeover = fault=="owned" and detach["tool_id"]==301
+        require(len(report["acquisitions"])==(2 if takeover else 1) and report["handoffs"]==0,
+                "competing binding counted as clean handoff")
+        if takeover:
+            new = report["acquisitions"][1]
+            require(new["step"]==detach["step"] and new["side"]!=detach["side"] and
+                    new["owner"]==departure["next_owner"], "wrong hand after tool loss")
+        i = next(i for i,r in enumerate(rows) if r["module"]=="T" and r["event"]=="lost")
+        for tip in ("left","right"):
+            require((rows[i][tip+"_dot"] is not None)==(rows[i][tip+"_tip"]>0), "missing contact was filled")
+        cases = [(0,"jaw_detach_v",2),(0,"jaw_detach_v",None),(i,"reason","open"),
+                 (i,"pinching",None),(i,"joint_broken",0),(i,"reserved",None),
+                 (i,"grip_fresh",not rows[i]["grip_fresh"]),(i,"handle_owner",0),
+                 (i+1,"release_signal",True),(i+1,"physical_drop","Slip")]
+        if fault in ("no_batch","no_pair","different_targets"):
+            cases.append((i,"contact_span_m",0))
+        try:
+            for index,key,value in cases:
+                bad = [r.copy() for r in rows]
+                if value is None:
+                    del bad[index][key]
+                else:
+                    bad[index][key] = value
+                path.write_text("\n".join(map(json.dumps,bad)))
+                try:
+                    audit(path.parent)
+                except ValueError:
+                    rejected += 1
+                else:
+                    raise AssertionError(f"accepted jaw fault {fault} mutation {key}={value}")
+        finally:
+            path.write_text(original)
+    require(len(trials)==76 and rejected==784, "incomplete detachment matrix")
+    print(f"PASS {len(trials)} jaw faults with competing inputs, {rejected} contradictions rejected")
 
 
 def check_jaw_loss(root):
@@ -932,11 +981,15 @@ def check_jaw_loss(root):
                 accepted.append((scenario,"clamp","tip_batch"))
         finally:
             path.write_text(original)
+        detach, = report["tool_detachments"]
+        require(detach["outcome"]==("unclamp" if scenario=="open" else "lost"), "wrong detach outcome")
         if scenario=="open":
-            continue
-        cases = [(path,main,"lost","side",opposite),
-                 (path,main,"slip","event","release")]
-        if scenario!="broken":
+            cases = [(path,main,"unclamp",key,value) for key,value in (
+                ("reason","joint_lost"),("pinching",True),("joint_broken",True),("reserved",True))]
+        else:
+            cases = [(path,main,"lost","side",opposite), (path,main,"lost","reason","open"),
+                     (path,main,"slip","event","release")]
+        if scenario not in ("open","broken"):
             require(all(r["output"]=="no_data" and r["proxy"] is None for r in cues),
                     "contact claimed after grip interruption")
             if scenario=="hand_open":
@@ -960,7 +1013,7 @@ def check_jaw_loss(root):
             finally:
                 file.write_text(original)
     require(not accepted, f"accepted {len(accepted)} corrupt jaw records, e.g. {accepted[:4]}")
-    require(len(trials)==24 and rejected==112, "jaw matrix incomplete")
+    require(len(trials)==24 and rejected==148, "jaw matrix incomplete")
     print(f"PASS {len(trials)} jaw transitions and {rejected} rejected cross-stream mismatches")
 
 
@@ -1009,6 +1062,7 @@ def main():
         check_dense(Path(temp)/"dense")
         check_rejection_window(Path(temp)/"refusals")
         check_departures(Path(temp)/"departures")
+        check_detachments(Path(temp)/"detachments")
         check_jaw_loss(Path(temp)/"jaw")
         check_plates(Path(temp)/"plates")
         check_tool_reset(Path(temp)/"plates")
