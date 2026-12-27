@@ -20,7 +20,9 @@
 
 `254e3ac` 增加同杯连续 5 次脱落和接回测试。用 `python Tools/R4Interaction/check.py --recatch-report MyRecatch.csv` 复查左右手冷却、两次松手撤销及轨迹。带 frame_v 和 departure_v 的档案对每次脱落、抓取、抬升和释放核对当时的累计脱落值。带反馈停止记录的 v4 同步写入器要求请求及回执紧随对应观察。旧格式维持原有校验。
 
-`807fb46` 修复接手一步就脱落时，尚未确认的区域补发接触与释放提示的问题。用 `python Tools/R4Interaction/check.py --brief-report MyBrief.csv` 核对 576 组。接触区分别确认，物体层仍保留每次脱落。撤销步缺失时查 hold_gap 和训练资格。下一轮可检查多次极短接手与正常持有交替、冷却边界的缺测恢复以及停止与撤销同一步的顺序。保留 `--exit-report` 的末步试次作为对照。Unity 与真机继续按用户要求暂缓。
+`807fb46` 修复接手一步就脱落时，尚未确认的区域补发接触与释放提示的问题。用 `python Tools/R4Interaction/check.py --brief-report MyBrief.csv` 核对 576 组。接触区分别确认，物体层仍保留每次脱落。撤销步缺失时查 hold_gap 和训练资格。保留 `--exit-report` 的末步试次作为对照。Unity 与真机继续按用户要求暂缓。
+
+`31c0482` 已覆盖连续三次短暂接手、冷却到期时区域缺测、撤销松手与停止同一步。运行 `python Tools/R4Interaction/check.py --alternating-report MyAlternating.csv`，按 README 核对中间和第三次脱落。带反馈停止记录的 v4 档案中，同一接触区同一步可以先报告首次接触或稳定，再报告滑移，两条记录必须来自同一采样。后续可复查短暂接手与工具释放重叠、连续缺测跨越两次冷却，以及恢复后首次滑移的依据。Unity 和真机继续暂缓。
 
 ## 撤销与末步状态
 
