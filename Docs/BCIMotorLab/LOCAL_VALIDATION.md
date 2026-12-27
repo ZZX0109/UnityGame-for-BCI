@@ -79,13 +79,15 @@ python Tools/BCIMotorLab/run_csharp.py
 
 `run_csharp.py` 还在临时目录生成 384 份 61 路、512 Hz 记录格式的随机短流，均止于预热阶段。检查输出 `384 recorded-format stops and 6 off-clock mutations`。这只验证数据读取和终止时钟。另在 Python 以随机夹具训练 M1 与 tangent，在 2000 ms 取得首次决策、2125 ms 复核心跳、2188 ms 分别检查正常结束与无效采样。两种终止均应保留一个有效决策，STOP 本身无预测值。未使用个人脑电或设备。
 
+数值边界复跑 `python -m pytest -q Tools/BCIMotorLab/test_numeric_limits.py`，预期 83 项。包括原生 GDF、V 与 uV、负边界、最大有限浮点数、越界前后另有失效标记、非展示通道、显示开关及 CSV 后续坏行。积累满一秒采样后才检查频谱，尾部切分不改变包序列。原始幅度越界取第一处采样时刻，仅频谱异常取窗末时刻。恒值与频谱异常同时发生时应报 `flat_channel`。
+
 CSV 与分片对照可运行 `python -m pytest -q Tools/BCIMotorLab/test_csv_boundaries.py`。预期 40 项，含两个采样率各一个 600 秒合成时限对照。比较逐包决策、波形、频谱与末包。正常行内缺测或 valid=0 时，应保留首个异常点。若同一行的时钟、列数或格式损坏，应拒绝输入。STOP 只说明已消费的前缀通过相应校验，不能用来证明文件余下内容完好。
 
 分片异常专项可运行 `python -m pytest -q Tools/BCIMotorLab/test_fragment_faults.py`，预期 99 项。模拟 250 Hz 和记录格式 512 Hz 均使用程序生成的信号。第二个分片同时含错误序号和无效点时，检查命令行拒绝写出文件。合法分片的第二点先失效时，应分别在 1116 ms 和 2133 ms 报 `invalid_signal`。末尾追加的损坏行不应被读取。
 
 末块跨分片专项可运行 `python -m pytest -q Tools/BCIMotorLab/test_integrity.py -k fragmented_terminal`。两项参数化测试覆盖 250 Hz 的 1 至 24 点和 512 Hz 的 1 至 63 点短块。整段输入、跨块切分、尾部逐点输入的完整协议序列应一致。末窗恰好恒值一秒应报 `flat_channel`，少一个恒值点应报 `end`。末点无效或中间 NaN 应在首个无效点报 `invalid_signal`。
 
-在 `python Tools/BCIMotorLab/run_csharp.py` 输出中检查 8 行 `fragmented tail`。250 Hz 示例前三种末点时间为 1148 ms，中间 NaN 为 1128 ms。512 Hz 分别为 2188 和 2158 ms。每 25 ms 推进一次的报告要保留原采样时间，末包无预测或分数，停止后不能重放旧包。
+在 `python Tools/BCIMotorLab/run_csharp.py` 输出中检查 12 行 `fragmented tail`。250 Hz 下 flat、invalid、short、power 的末点为 1148 ms，中间 nan 或 range 为 1128 ms。512 Hz 分别为 2188 和 2158 ms。每 25 ms 推进一次的报告要保留原采样时间，末包无预测或分数，停止后不能重放旧包。
 
 时限专项可运行 `python -m pytest -q Tools/BCIMotorLab/test_integrity.py -k deadline`。每种采样率都以离线随机信号模拟完整 600 秒，实际运行无需等待十分钟。最后一秒整段恒值应得到 `flat_channel`。在相同恒值窗的最后一点同时标无效应得到 `invalid_signal`。全程正常应得到 `duration`。三种情况均只产生一个末尾 STOP。独立 C# 输出中分别核对 `250 Hz final flat window beats deadline`、`512 Hz final flat window beats deadline` 与相邻采样边界。
 
