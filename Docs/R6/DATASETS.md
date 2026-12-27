@@ -13,3 +13,5 @@ A/manifest.json 保存 9 个实际文件的字节数与 SHA256。查阅 CC BY 4.
 E 检查 CMU 原站 FAQ 503/403 后，另查 fairmotion 存档仓库的示例清单、数据出处与许可。仅核实来源且使用许可允许的样本才作实测，不继承代码许可。候选 CMU 公开动捕的离线分析按计划中 E1 的官方声明，不再分发。
 
 E1 只读 [fairmotion/tests/data](https://github.com/facebookresearch/fairmotion/tree/e400e564deac93bb74ffecd9c366d76b3406e217/tests/data) 下 01.asf、01_01.amc、11.asf、11_01.amc 作为匹配测试记录。BSD-3-Clause 针对 fairmotion 代码；不搬运代码或人体记录。文件头与实际比例另核。使用所给 CMU 非再分发分析授权说明。
+
+E 实跑 fairmotion e400e564 的两对数据，SHA256、字节和样本量见 E/motion.json。头部标有 Copyright (c) Facebook, Inc. and its affiliates。仅作为 CMU 格式公开测试样本，不确认上游动作类型或商业再分发权。ASF 声明 0.45 文件单位/英寸，按 CMU 约定乘 0.0254/0.45 米。无标定的映射误差 NA，足接触为高度代理。可在缓存目录另建只读检出后 git show e400e564:tests/data/01.asf 等四项导出到外部缓存，运行 python -B Tools/R6/mocap.py ../cache ../motion.json。

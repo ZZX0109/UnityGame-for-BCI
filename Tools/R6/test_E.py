@@ -1,0 +1,65 @@
+import unittest, tempfile
+from pathlib import Path
+import numpy as np
+from body import Solver, Profile, simulate, reference, MASKS, check_contacts
+from mocap import frames, rotation
+from wrist import audit, layers
+
+
+class Body(unittest.TestCase):
+    def test_pose(self):
+        for f in [0.85, 1.0, 1.14]:
+            for level in range(3):
+                tr, r = simulate(scale=f, level=level)
+                self.assertTrue(r["ok"])
+                self.assertNotIn("Lknee", tr.frames[0]["observed_mask"])
+                self.assertLess(tr.frames[-1]["state"]["drift"], 1e-8)
+        self.assertTrue(simulate(True)[0].stopped)
+        self.assertTrue(simulate()[1]["ok"])
+
+    def test_conflict(self):
+        p = Profile()
+        s = Solver(p)
+        j = reference(p, 0)
+        obs = {k: j[k] for k in MASKS[0]}
+        obs["Rwrist"] = np.array([2.0, 2.0, 2.0])
+        r = s.solve(obs)
+        self.assertTrue(r["unreachable"] and r["drift"] < 1e-6)
+        self.assertIsNone(s.solve({}))
+        self.assertIsNone(s.solve(obs))
+        j["Lknee"][1] = 1.0
+        j["Lelbow"] = j["pelvis"] + [0, 0.25, 0]
+        self.assertIn("Ltable", check_contacts(j))
+        self.assertIn("Ltorso", check_contacts(j))
+
+    def test_files(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "profile"
+            p = Profile.size(0.9)
+            p.save(f)
+            self.assertAlmostEqual(Profile.load(f).upper[0], p.upper[0])
+            with self.assertRaises(ValueError):
+                Profile(unit="cm")
+            a = f.with_suffix(".asf")
+            m = f.with_suffix(".amc")
+            a.write_text(
+                ":units\nlength 1\nangle deg\n:root\norder TX TY TZ RZ RY RX\naxis XYZ\nposition 0 0 0\norientation 0 0 0\n:bonedata\nbegin\nname arm\naxis 0 0 0 XYZ\ndirection 1 0 0\nlength 10\ndof rz\nend\n:hierarchy\nbegin\nroot arm\nend\n"
+            )
+            m.write_text(":DEGREES\n1\nroot 1 0 0 0 0 0\narm 90\n")
+            np.testing.assert_allclose(
+                next(frames(a, m))["arm"], [0.0254, 0.254, 0], atol=1e-9
+            )
+            np.testing.assert_allclose(
+                rotation("zx", [90, 90], True) @ [1, 0, 0], [0, 0, 1], atol=1e-9
+            )
+
+    def test_layers(self):
+        self.assertEqual(len(audit()), 2)
+        self.assertGreater(layers(double=True)["radius"], layers()["radius"])
+        self.assertEqual(layers()["capsule"][-1], layers(double=True)["capsule"][-1])
+
+    def test_routes(self):
+        p = Profile()
+        a, b, c = [reference(p, 1, route) for route in ["arm", "combined", "trunk"]]
+        np.testing.assert_allclose(a["Rwrist"], c["Rwrist"])
+        self.assertTrue(a["chest"][2] < b["chest"][2] < c["chest"][2])

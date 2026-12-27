@@ -1,0 +1,120 @@
+{
+  "Elena": [
+    {
+      "side": "Left",
+      "vertices": 16330,
+      "bad_sum": 0,
+      "invalid_indices": 0,
+      "bind_count": 69,
+      "diverged": 68,
+      "wrist_scales": [
+        [
+          0.99999994,
+          0.99999994,
+          0.99999994
+        ]
+      ]
+    },
+    {
+      "side": "Right",
+      "vertices": 16330,
+      "bad_sum": 0,
+      "invalid_indices": 0,
+      "bind_count": 69,
+      "diverged": 68,
+      "wrist_scales": [
+        [
+          0.99999994,
+          0.99999994,
+          0.99999994
+        ]
+      ]
+    }
+  ],
+  "proxy": [
+    {
+      "flex": 0,
+      "twist": 0,
+      "cross": false,
+      "double": false,
+      "radius": 0.032499999999999994
+    },
+    {
+      "flex": 0,
+      "twist": 0,
+      "cross": false,
+      "double": true,
+      "radius": 0.040624999999999994
+    },
+    {
+      "flex": 40,
+      "twist": 0,
+      "cross": false,
+      "double": false,
+      "radius": 0.032499999999999994
+    },
+    {
+      "flex": 40,
+      "twist": 0,
+      "cross": false,
+      "double": true,
+      "radius": 0.040624999999999994
+    },
+    {
+      "flex": -40,
+      "twist": 0,
+      "cross": false,
+      "double": false,
+      "radius": 0.032499999999999994
+    },
+    {
+      "flex": -40,
+      "twist": 0,
+      "cross": false,
+      "double": true,
+      "radius": 0.040624999999999994
+    },
+    {
+      "flex": 0,
+      "twist": 80,
+      "cross": false,
+      "double": false,
+      "radius": 0.032499999999999994
+    },
+    {
+      "flex": 0,
+      "twist": 80,
+      "cross": false,
+      "double": true,
+      "radius": 0.040624999999999994
+    },
+    {
+      "flex": 0,
+      "twist": -80,
+      "cross": false,
+      "double": false,
+      "radius": 0.032499999999999994
+    },
+    {
+      "flex": 0,
+      "twist": -80,
+      "cross": false,
+      "double": true,
+      "radius": 0.040624999999999994
+    },
+    {
+      "flex": 0,
+      "twist": 0,
+      "cross": true,
+      "double": false,
+      "radius": 0.032499999999999994
+    },
+    {
+      "flex": 0,
+      "twist": 0,
+      "cross": true,
+      "double": true,
+      "radius": 0.040624999999999994
+    }
+  ]
+}
