@@ -32,6 +32,31 @@ static class CoreChecks
     }
     public static void Main(string[] args)
     {
+        if(args.Length==1&&args[0]=="rails"){
+            System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
+            RailTrial trial=null;
+            string input;
+            Console.WriteLine("ready");
+            while((input=Console.ReadLine())!=null){
+                if(input=="new"||input=="pd")trial=new RailTrial(input=="new");
+                else {
+                    var a=Array.ConvertAll(input.Split(','),double.Parse);
+                    if(a.Length!=14)throw new ArgumentException("sensor count");
+                    var left=new RailTrial.Pad{X=a[0],H=a[1],Vx=a[2],Vh=a[3]};
+                    var right=new RailTrial.Pad{X=a[4],H=a[5],Vx=a[6],Vh=a[7]};
+                    if(!trial.End(new RailTrial.State{Left=left,Right=right,X=a[8],H=a[9],Y=a[10],
+                        Thumb=a[11],Opposing=a[12],Support=a[13]}))throw new Exception("solver stream");
+                }
+                if(trial.Done){
+                    Console.WriteLine(string.Join(",","end",trial.Passed?1:0,trial.Pilot.Reason,trial.Pilot.Release,
+                        trial.Slip,trial.Lag,trial.Moved,trial.Landing,trial.Stable,trial.Supported,trial.Open,trial.Dropped?1:0,trial.PadSlip));
+                    continue;
+                }
+                if(!trial.Begin(out var f))throw new Exception("pilot "+trial.Pilot.Reason);
+                Console.WriteLine(string.Join(",",trial.Tick,f.Lx,f.Lh,f.Rx,f.Rh,trial.TargetHeight,trial.Pilot.Release,trial.Pilot.Limit));
+            }
+            return;
+        }
         if(args.Length==1&&args[0]=="transfer"){
             System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
             TransferPilot ctl=null;
@@ -209,6 +234,16 @@ static class CoreChecks
             return;
         }
         if(args.Length>0){Compare(args);return;}
+        {
+            var rail=new RailTrial();
+            Verify(rail.Begin(out _)&&!rail.Begin(out _)&&rail.Pilot.Halted&&!rail.Passed,"no stale solve");
+            rail=new RailTrial();
+            Verify(rail.Begin(out _)&&!rail.End(new RailTrial.State{Thumb=double.NaN})&&rail.Done,"bad reaction");
+            rail=new RailTrial();
+            Verify(!rail.End(default)&&!rail.Begin(out _),"out of order");
+            rail=new RailTrial();rail.Stop();
+            Verify(!rail.Begin(out var off)&&off.Lx==0&&off.Rh==0,"rail stop");
+        }
         foreach(var policy in new[]{TransferPilot.Policy.Braked,TransferPilot.Policy.Early,TransferPilot.Policy.Rim}){
             var load=new TransferPilot(policy);
             var enc=new double[5];
