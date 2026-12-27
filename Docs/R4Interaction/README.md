@@ -7,7 +7,7 @@
 在仓库根目录运行。已验证 Python 3.12、.NET 8，基线提交需在本地可读。输出使用新目录。
 
 ```bash
-python Tools/R4Interaction/check.py --tip-report MyTips.csv --support-report MySupport.csv --exit-report MyExits.csv --loss-report MyLosses.csv
+python Tools/R4Interaction/check.py --tip-report MyTips.csv --support-report MySupport.csv --exit-report MyExits.csv --loss-report MyLosses.csv --recatch-report MyRecatch.csv
 python Tools/R4Interaction/study.py --demo --out MyDemo
 python Tools/R4Interaction/study.py --exchange-demo --out MyExchanges
 python Tools/R4Interaction/study.py --concurrent-demo --out MyHands
@@ -50,6 +50,11 @@ python Tools/R4Interaction/unity_evidence.py
 3. `zone6_output` 与 `zone7_output` 表示脱落当步的两区输出。Fake 只产生一次 simulated 回执。Unsupported 记为 unsupported，Visual 仅有视觉提示，Off 没有观察事件。空白表示该项没有记录。所有时间都是合成步号，不能用来估计设备延迟。
 
 打开 `MyStaggered.csv` 可查看 3200 组离线合夹记录。每轮从一次原目标失效开始，步号 1 是再次按下后的第一步。试次中的 `free_at` 表示 #310 解除占用的步号，`contact_at` 表示当前目标恢复双侧接触的步号。两者相差最多四步。按 `reason` 筛选可区分当步仍被占用的 `owned` 和恢复接触时已过期的按压 `retry_pinch`。正常接近时拒绝和重按栏留空。步号来自合成输入，不能换算为设备响应时间。
+
+打开 `MyRecatch.csv` 查看 192 组同杯连续接回。每轮 5 次物理滑脱、4 次重新抓住和 2 次松手撤销。左右手各自计时，两个接触区域共享同手、同物、同原因的 180 ms 冷却。第 7 和第 10 步请求松手，第 8 和第 11 步由当前持有手撤销，期间保持约束。等待步不记轨迹，撤销步恢复轨迹。没有主动释放或放稳。
+
+- 按 `condition=Fake` 和 `hz=50` 筛选。`return_interval_ms` 表示原手第 1 和第 3 次脱落之间的间隔。160 ms 时 `drop_3` 为 cooldown，180 和 200 ms 时均为 simulated。100 Hz 时对应 170、180、190 ms。被冷却抑制的事件不推迟下一次可用时间。
+- `drop_1` 至 `drop_5` 是各次脱落的提示结果。Off 无提示，Visual 仅有视觉提示，Unsupported 的有效请求由不支持回执代替。均无真实设备输出。`delayed=True` 表示首次脱落后隔一步接住。`reverse` 只反转双手和区域的读取顺序。
 
 打开 `MyLosses.csv`，按 `scenario` 对照第 6 步两只手离开原杯后的 7 种结果。每种含两种起手方向、两种处理顺序、开关轨迹与三种反馈条件，共 168 组。每次运行使用新的输出文件名。
 
