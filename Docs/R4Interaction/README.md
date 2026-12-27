@@ -14,6 +14,7 @@ python Tools/R4Interaction/study.py --concurrent-demo --out MyHands
 python Tools/R4Interaction/study.py --gap-demo --out MyGaps
 python Tools/R4Interaction/study.py --swap-demo --out MySwaps
 python Tools/R4Interaction/study.py --jaw-demo --out MyJaws
+python Tools/R4Interaction/study.py --jaw-gap-demo --out MyJawGaps
 dotnet run --project Tools/R4Interaction/Check.csproj -- --staggered MyStaggered.csv
 python Tools/R4Interaction/unity_evidence.py
 ```
@@ -33,6 +34,8 @@ python Tools/R4Interaction/unity_evidence.py
 打开 `MyJaws/index.html` 查看 24 轮合成夹取。第 1 至 12 轮是餐夹，后 12 轮是镊子。每种工具先看左手交给右手，再看左手重新握柄。每组六轮依次为无占用、原目标被占用、夹头无数据但原目标被占用、邻物被占用但没有接触、夹头接触已占用的邻物、原目标与夹头接触的邻物同时被占用。
 
 点击“换柄失效”定位第 7 步。第 6 轮中 #310 是原目标，#311 是另一件已占用物。占用不代表已经确认接手。原手只记一次脱落，换柄不会继承夹紧指令。第 10 步重新按下，点击末次“夹住”可定位到第 12 步。轨迹坐标仅用于示意，每轮结束时仍夹着物体，不计入练习历史。
+
+打开 `MyJawGaps/index.html` 查看八轮连续夹取。前四轮为餐夹，后四轮为镊子。每组依次为原手持柄、原手持柄并有占用、换手持柄、换手持柄并有占用。可先看第 4 轮，点击 #310 的两次“丢步后失效”，定位第 10、21 步。原夹头接触已失效，该步没有轨迹点，也不产生模拟反馈请求。手柄丢步单列，目标仅记两次失效。点击“夹住”检查第 4、15、26 步。只有第 29 步记为主动释放。这里只检验事件和持有状态，坐标为合成占位值，不评价抓放效果。
 
 打开 `MyStaggered.csv` 可查看 3200 组离线合夹记录。每轮从一次原目标失效开始，步号 1 是再次按下后的第一步。试次中的 `free_at` 表示 #310 解除占用的步号，`contact_at` 表示当前目标恢复双侧接触的步号。两者相差最多四步。按 `reason` 筛选可区分当步仍被占用的 `owned` 和恢复接触时已过期的按压 `retry_pinch`。正常接近时拒绝和重按栏留空。步号来自合成输入，不能换算为设备响应时间。
 

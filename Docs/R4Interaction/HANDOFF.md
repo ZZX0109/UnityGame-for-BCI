@@ -8,9 +8,9 @@
 
 1. 核对当前分支与远端 SHA，按 [README](README.md) 的离线入口复跑。遇到问题保留种子、手侧、工具、目标和首个出错步。完整回归范围见 [验证记录](TEST_REPORT.md)。
 2. 在仓库根目录运行 `dotnet run --project Tools/R4Interaction/Check.csproj -- --stress 1123 50000 LocalFailures`。每组 128 步。出现异常时保留原序列与缩减序列，按输出中的工具标记、频率和字符串重放，例如 `dotnet run --project Tools/R4Interaction/Check.csproj -- --replay True 90 p...o`。这里的字母表示合成观察，不能用来驱动设备。
-3. 已生成 MyDemo、MyExchanges、MyHands、MyGaps、MySwaps、MyJaws 且本地已有 Python Playwright 和 Chromium 时，可运行 `python Tools/R4Interaction/check_dashboard.py MyDemo MyExchanges MyHands MyGaps MySwaps MyJaws`。该测试将 HTML 内容送入无头页面。若使用不同浏览器，本地文件打开行为需另行核对。
+3. 已生成 MyDemo、MyExchanges、MyHands、MyGaps、MySwaps、MyJaws、MyJawGaps 且本地已有 Python Playwright 和 Chromium 时，可运行 `python Tools/R4Interaction/check_dashboard.py MyDemo MyExchanges MyHands MyGaps MySwaps MyJaws MyJawGaps`。该测试将 HTML 内容送入无头页面。若使用不同浏览器，本地文件打开行为需另行核对。
 4. 用 `python Tools/R4Interaction/unity_evidence.py` 仅列源码数量。收到与检出版本一致的两份 Unity NUnit XML 后，可运行 `python Tools/R4Interaction/unity_evidence.py --edit ../oth-edit.xml --play ../oth-play.xml`。要求同一模块完整方法名、参数值和数量吻合、名称唯一、全部通过。检查器目前只解析现有整数、布尔、浮点和 Form 枚举字面量，新增参数类型或修改命名规则后应先更新检查器。工具无法验证 XML 的来源、构建版本或物理结果。保留生成 XML 时的提交 SHA、编辑器版本与日志。
-5. 离线交接复测应核对第 4 轮只匹配 1 轮反向记录，第 6 轮只有 9 / 12 点且整轮指标留空。双手同步示例第 1 轮为 19/19，第 2 轮为 18/19，第 3 轮仍持两杯。丢步示例第 1 轮恢复步为 8，第 4 轮只撤销一次，第 7 轮持有失效。双杯换手示例第 6 轮正常交接 4 次、丢步失效 2 次，实采 32 / 39 点。夹具示例第 6 轮的第 7 步应分列 #310 和 #311，只记录一次脱落，第 12 步才重新夹住。争抢错步用 MyStaggered.csv 核对，重点看第 2 步解除、同一步或第 3 步才恢复双侧接触的情况。快速松夹再按的专项已覆盖接触计数、旧占用和已夹住三种状态。后续检查连续多次撤销与观测间断共同出现时的事件记录。Unity 桌面留待检查关节解除延迟、滑移预警频率和抓取约束。真机用户暂缓。
+5. 离线交接复测应核对第 4 轮只匹配 1 轮反向记录，第 6 轮只有 9 / 12 点且整轮指标留空。双手同步示例第 1 轮为 19/19，第 2 轮为 18/19，第 3 轮仍持两杯。丢步示例第 1 轮恢复步为 8，第 4 轮只撤销一次，第 7 轮持有失效。双杯换手示例第 6 轮正常交接 4 次、丢步失效 2 次，实采 32 / 39 点。夹具示例第 6 轮的第 7 步应分列 #310 和 #311，只记录一次脱落，第 12 步才重新夹住。争抢错步用 MyStaggered.csv 核对，重点看第 2 步解除、同一步或第 3 步才恢复双侧接触的情况。快速松夹再按的专项已覆盖接触计数、旧占用和已夹住三种状态。连续撤销与两次丢步已加入 MyJawGaps。后续检查两夹头交替失效、仅一侧保有接触历史时的提示及回放。Unity 桌面留待检查关节解除延迟、滑移预警频率和抓取约束。真机用户暂缓。
 
 脑电离线评估单独保留在 `r4/bci-motor-control-lab`，两套自检相互独立。
 
@@ -46,6 +46,9 @@
 - `plate_v=1` 仅用于新版夹具试次。报告按同一物体和手侧配对 T.clamp 与 O.grab、T.tool_lift 与 O.lift、T.unclamp 与 O.release。O.release 中的 `outside_step` 是最后一步在外且抬高，`inside_step` 是第一步完整入盘。两者应满足 抬升步 ≤ 盘外步 < 入盘步 < 松夹步。无有效越沿时两者为 null。O.placed 的 `stable_steps` 为 16，最早在松夹当步开始累计。快照可能尚未放稳。旧版没有越沿步号，报告不补写。本审计只核对已记录的事件，无法从步号独立重建两步之间的轨迹或证明数据来源。
 
 ### 连续夹取与同物争抢
+
+- 持有时丢步且宿主确认原手脱落，观察器仅在同侧、同夹具、同物体、同夹头区之前确实持有时记录一次无测量的 drop。区 6、7 分开记录，不发请求，不携带原间距、滑移或位置。无持有史的区不补事件。对旧版无提示的归档不反推反馈。
+- 分析页按步号、物体与原持有侧合并夹具与物体失效。若物体离手证据为 sample_gap，时间线标出缺步，tool_reason 保留原夹具原因。gap_departures 和 causes 只统计目标，handle_gap_departures 单列手柄失效。任一丢步失效均排除练习更新。旧格式没有离手记录时保留空值。
 
 - 夹具每步先调用 `Clamp.ObserveInput`，再逐物调用 `ObserveReservation`，最后 `Tick`。只有持柄方的有效输入从合夹降至 90% 或以下，并在同一观测间隔再次超过 96%，才设置本步 Reclosed。若尚未夹住，清空前一请求的计数和争抢记忆，再检查当前占用。已夹住时保持原有约束检查和脱落优先级。
 - `dotnet run --project Tools/R4Interaction/Check.csproj -- --stress-rapid 1406 50000 LocalFailures` 同时覆盖争抢和快速操作。用 `--replay True 90 .ppq..o` 检查两步接触后重新计数。q 表示步内松夹再按，j 表示同时缺少接触且目标被占用，y 表示回拖至 90.1% 再拉满。
