@@ -33,9 +33,17 @@ namespace Neuralife.R4Interaction
         public int Side,Id,Zone,Tool;
         public float? Gap,Slip,X,Y,Z;
         public bool Held,Dropped;
+        // The ownership edge is newer than the departing patch's load sample.
+        // Contact distance can still be valid as the old hand moves away.
+        internal void ResolveDrop()
+        {
+            if(!Dropped) return;
+            Held=false;
+            Slip=null;
+        }
         public bool Valid => Gap.HasValue && !float.IsNaN(Gap.Value) && !float.IsInfinity(Gap.Value);
         public float? Proxy => !Valid || Gap<-.002f?null:(float?)Math.Max(0,Math.Min(1,
-            (.002f-Gap.Value)/.004f+(Held?.18f:0)));
+            (.002f-Gap.Value)/.004f+(Held && !Dropped ? .18f : 0)));
     }
 
     // Display priority only. The observer still evaluates every object independently.
@@ -62,6 +70,7 @@ namespace Neuralife.R4Interaction
                 }
                 if(!sample.Valid || best.Valid && sample.Gap>best.Gap) return;
             }
+            sample.ResolveDrop();
             best=sample;
             Status=status;
             Multiple=false;
@@ -206,6 +215,7 @@ namespace Neuralife.R4Interaction
                 Emit(step,new PatchSample{Side=p.Side,Id=p.Id,Zone=p.Zone,Tool=p.Tool},"drop",false);
                 return PatchStatus.Drop;
             }
+            p.ResolveDrop();
             // Displacement is a magnitude. Invalid values are missing, never zero.
             if (!(p.Slip>=0 && p.Slip<float.PositiveInfinity)) p.Slip=null;
             bool dropped=p.Dropped && h.Held;

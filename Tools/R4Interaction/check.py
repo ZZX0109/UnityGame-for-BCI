@@ -997,6 +997,115 @@ def check_settling(root):
     print(f"PASS {len(seen)} release histories and {rejected} rejected settling mutations")
 
 
+def check_double_loss(root):
+    from collections import Counter
+    from study import measure
+
+    trials, rows, snapshots = {}, [], set()
+    attempts, accepted = Counter(), Counter()
+    errors = {"hidden_catch":"undeclared same-step acquisition", "held_drop":"departing patch still marked held",
+              "wrong_hand":"drop without matching departure"}
+
+    def corrupt(kind, main, feedback):
+        attempts[kind] += 1
+        try:
+            audit_streams(iter(main),iter(feedback))
+        except ValueError as exc:
+            require(errors[kind] in str(exc), f"{kind} failed for the wrong reason: {exc}")
+            return
+        accepted[kind] += 1
+
+    for path in root.glob("*/events.jsonl"):
+        data, hints = read_pair(path.parent)
+        study = measure(path.parent)
+        stats = study["metrics"]
+        trials[stats["trial_id"]] = path.parent
+        _, hand, reverse, motion, scenario = stats["layout"].split("-")
+        mode = stats["condition"]
+        losses = {"clean":0,"mixed":1}.get(scenario,2)
+        caught = {"swap":2,"late":2,"clean":2,"one":1,"mixed":1}.get(scenario,0)
+        departures = {r["object_id"]:r for r in study["departures"]}
+        require(len(departures)==2 and stats["drops"]==losses and stats["simultaneous_peak"]==2 and
+                stats["unfinished_holds"]==caught and stats["handoffs"]==(2 if scenario=="clean" else 0) and
+                stats["placed"]==0 and stats["usable"]==(caught==0), "dual trial outcome changed")
+        cause = "tracking" if scenario=="tracking" else "physical_slip"
+        require(study["causes"]==({cause:losses} if losses else {}), "loss cause collapsed across objects")
+        for obj in (101,102):
+            old = int(hand) if obj==101 else 3-int(hand)
+            side = "left" if old==1 else "right"
+            loss = obj-101<losses
+            catch = obj-101<caught
+            immediate = catch and scenario!="late"
+            d = departures[obj]
+            outcome = "handoff" if scenario=="clean" else "release" if not loss else (
+                "lost" if scenario=="tracking" else "slip")
+            require(d["side"]==side and d["last_hold_step"]==5 and d["step"]==6 and
+                    d["outcome"]==outcome and d["next_owner"]==(3-old if immediate else 0),
+                    "departure assigned to the incoming hand")
+            holds = [w for w in study["holds"] if w["id"]==obj]
+            require(len(holds)==1+catch and holds[0]["side"]==side and holds[0]["stop"]==6 and
+                    holds[0]["outcome"]==outcome and (not catch or
+                    holds[1]["start"]==(6 if immediate else 7) and holds[1]["owner"]==3-old),
+                    "hold windows overlap or skip the catch")
+            actual = [(s["side"],s["points"][0][0],s["points"][-1][0]) for s in study["segments"] if s["id"]==obj]
+            expected = [(w["side"],w["start"],w["stop"]-1) for w in holds] if motion=="True" else []
+            require(actual==expected, "trajectory crosses the ownership boundary")
+            cues = [h for h in hints if h["object_id"]==obj and h["event"]=="observation"
+                    and h["reason"] in ("drop","release")]
+            require([(h["step"],h["side"],h["reason"],h["held"]) for h in cues]==(
+                [] if scenario=="tracking" else [(6,side,"drop" if loss else "release",False)]*2),
+                "wrong, missing or duplicate departure cue")
+            if not loss:
+                continue
+            require(all(h["proxy"]==.5 and h["slip_m"] is None for h in cues),
+                    "stale load contaminated the departure cue")
+
+            if immediate:
+                # The grab still exists. A loss that says nobody took over
+                # must not allow an undeclared acquisition at the same tick.
+                corrupt("hidden_catch",[dict(r,next_owner=0,bound_after=False)
+                        if r["event"]=="slip" and r["object_id"]==obj else r for r in data],hints)
+            if cues:
+                # Preserve the entire request/receipt chain and recompute the
+                # proxy so a stale hold cannot be caught by arithmetic alone.
+                changed = []
+                for r in hints:
+                    if r["object_id"]==obj and r.get("reason")=="drop":
+                        r = dict(r,held=True,proxy=.68) if r["event"]=="observation" else dict(r,amplitude=.3316)
+                    changed.append(r)
+                corrupt("held_drop",data,changed)
+                corrupt("wrong_hand",data,[dict(r,side="left" if old==2 else "right")
+                        if r["object_id"]==obj and r.get("reason")=="drop" else r for r in hints])
+
+        requests = sum(r["step"]==6 and r["event"]=="request" for r in hints)
+        require(requests==(0 if mode=="Visual" or scenario=="tracking" else losses), "wrong loss request count")
+        rows.append(dict(source="synthetic",scenario=scenario,condition=mode,side_101=hand,reverse=reverse,
+                         motion=motion,drops=stats["drops"],handoffs=stats["handoffs"],caught=caught,
+                         next_101=departures[101]["next_owner"],next_102=departures[102]["next_owner"],
+                         loss_requests=requests,motion_samples=stats["motion_samples"]))
+
+    for path in root.glob("snapshots/*/events.jsonl"):
+        trial = read_pair(path.parent)[0][0]["trial_id"]
+        snap = audit(path.parent,trials[trial])
+        step = snap["last_step"]
+        snapshots.add((trial,step))
+        _, hand, _, _, scenario = snap["layout"].split("-")
+        for item in snap["last_frame"]:
+            i = item["object_id"]-101
+            old = int(hand) if i==0 else 3-int(hand)
+            catch = scenario in ("clean","swap") or scenario=="late" and step>=7 or (
+                i==0 and scenario in ("one","mixed"))
+            loss = scenario!="clean" and (i==0 or scenario!="mixed")
+            require(item["owner"]==(old if step<6 else 3-old if catch else 0) and
+                    item["drops"]==int(step>=6 and loss), "snapshot changed after the catch")
+    require(len(rows)==len(trials)==168 and snapshots=={(t,s) for t in trials for s in (5,6,7)},
+            "incomplete dual loss matrix")
+    require(attempts==dict(hidden_catch=96,held_drop=216,wrong_hand=216) and not accepted,
+            f"dual loss accepted {dict(accepted)} of {dict(attempts)}")
+    print(f"PASS {len(rows)} dual trials, {len(snapshots)} paired snapshots, {sum(attempts.values())} contradictions rejected")
+    return sorted(rows,key=lambda r:(r["scenario"],r["condition"],r["side_101"],r["reverse"],r["motion"]))
+
+
 def check_exit_feedback(root):
     trials, groups, rows = {}, set(), []
     rejected = attempted = 0
@@ -2074,8 +2183,9 @@ def main():
     cli.add_argument("--tip-report",type=Path,help="write audited synthetic jaw trials to a new CSV after all checks pass")
     cli.add_argument("--support-report",type=Path,help="write audited synthetic slip support trials to a new CSV")
     cli.add_argument("--exit-report",type=Path,help="write audited synthetic final-step trials to a new CSV")
+    cli.add_argument("--loss-report",type=Path,help="write audited synthetic two-hand loss trials to a new CSV")
     args=cli.parse_args()
-    outputs=[path.resolve() for path in (args.tip_report,args.support_report,args.exit_report) if path]
+    outputs=[path.resolve() for path in (args.tip_report,args.support_report,args.exit_report,args.loss_report) if path]
     if len(outputs)!=len(set(outputs)) or any(path.exists() for path in outputs):
         cli.error("report paths must be distinct and unused")
     subprocess.run([sys.executable, str(HERE/"baseline.py")], cwd=ROOT, check=True)
@@ -2111,6 +2221,7 @@ def main():
         check_pairs(Path(temp))
         check_feedback_stops(Path(temp)/"stops")
         exit_rows=check_exit_feedback(Path(temp)/"exit-feedback")
+        loss_rows=check_double_loss(Path(temp)/"double-loss")
         check_handoffs(Path(temp)/"exchange")
         check_hand_gap_feedback(Path(temp)/"hand-loss")
         check_cooldown(Path(temp)/"cooldown")
@@ -2176,7 +2287,8 @@ def main():
         check_failed_trial(Path(temp)/reports["Off"]["trial_id"])
         print(f"PASS 4 condition comparisons, 1 loss variant retained, {len(cases)+2} corrupted streams rejected")
     kitchen()
-    for path, rows in ((args.tip_report,tip_rows),(args.support_report,support_rows),(args.exit_report,exit_rows)):
+    for path, rows in ((args.tip_report,tip_rows),(args.support_report,support_rows),(args.exit_report,exit_rows),
+                       (args.loss_report,loss_rows)):
         if path:
             with path.open("x",encoding="utf-8-sig",newline="") as f:
                 writer=csv.DictWriter(f,fieldnames=list(rows[0]))

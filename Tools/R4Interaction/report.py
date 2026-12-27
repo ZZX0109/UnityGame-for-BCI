@@ -192,6 +192,7 @@ class FeedbackAudit:
                     source = (row["object_id"],row["side"],row["tool_id"],row["zone"]>=6)
                     require(source in self.drop_sources and self.drop_sources[source]<row["seq"],
                             "drop without matching departure")
+                    require(not row["held"], "departing patch still marked held")
             self.drop_sources.clear()
         # Commit observations together. A region read earlier in this same
         # step cannot establish or erase the preceding step's evidence.
@@ -695,6 +696,7 @@ class ObjectAudit:
             require(type(start["opening_v"]) is int and start["opening_v"]==1 and "departure_v" in start,
                     "opening metadata")
         self.following = None
+        self.departed_at = {}
         self.departures = None
         if "departure_v" in start:
             require(type(start["departure_v"]) is int and start["departure_v"]==1 and
@@ -886,6 +888,10 @@ class ObjectAudit:
             require(event=="grab" and (tick,obj,row.get("owner"))==self.following,
                     "missing same-step acquisition after departure")
             self.following = None
+        elif event=="grab":
+            # A grab after a loss needs the same explicit next_owner as a
+            # clean handoff. A later step is a new, independent acquisition.
+            require(self.departed_at.get(obj)!=tick, "undeclared same-step acquisition")
         if self.departures is None or not obj or event not in ("release","slip","lost"):
             require(not any(k in row for k in flags+("next_owner","physical_drop","open_request_step","last_hold_step")), "unexpected departure fields")
             return
@@ -948,6 +954,7 @@ class ObjectAudit:
         expected = "release" if reason is None else "slip" if reason in ("physical_slip","unexpected_release") else "lost"
         require(event==expected and row.get("reason")==reason and row["valid"]==(event!="lost")
                 and row.get("handoff_to")==(following if handoff else 0), "contradictory departure")
+        self.departed_at[obj] = tick
         if following:
             self.following = tick,obj,following
         self.departures.append(dict(step=tick, object_id=obj, side=row["side"], previous_owner=previous,
