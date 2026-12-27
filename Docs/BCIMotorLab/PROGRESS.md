@@ -112,3 +112,9 @@ run_csharp.py 49 项通过，仅独立 .NET 和本机模拟环回。regression.p
 
 已核验远端代码 89e0d5c，补充末块质量窗、对照条件及 8 组 SDK 文件回放的时间预期。1044 条离线流的分片对照和完整回归结果见 TEST_REPORT。未收到该提交的 GitHub 工作流记录。Unity 与真机均按用户要求暂缓。
 恢复时先核对分支与远端，按 LOCAL_VALIDATION 的 fragmented_terminal、deadline 和 run_csharp.py 复跑，下一步复查尾部分片元数据错误与信号异常同现的处理。
+
+## 2026-12-27 13:55:50 北京时间 · reject malformed raw EEG fragments before interpreting invalid samples · 检查点 680eb5b
+
+从 680eb5b 恢复。初次 61 例中 25 项失败。JSON 序号 true 被加一后等于第二片内部序号，终端误报 invalid_signal 并写出文件。其他畸形头部会触发非预期的类型或属性异常。现先核实原始会话、序号、起点和采样率，再读取矩阵。元数据或结构错误拒绝该片，不为不可信时钟编造停止时间。合法分片在首个无效点停止，后续损坏行不会覆盖它。
+99 条新增测试计入实验台 193 项及完整回归 361 项通过，另 20 个子测试、1 个平台跳过和 1 条 anyio 弃用警告。独立 C# 79 项通过。36 秒合成演示评价与上次逐字段一致。未使用个人数据或设备，按用户要求暂缓 Unity 和真机。
+恢复时运行 python -m pytest -q Tools/BCIMotorLab/test_fragment_faults.py 及 regression.py，后续复查有效终止后的截断和多种文件分块读取的一致性。

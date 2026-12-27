@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 import csv
 import json
+from numbers import Real
 from pathlib import Path
 from typing import Iterator, Protocol
 
@@ -53,6 +54,11 @@ class Live(Protocol):
 
 
 def canonical(names):
+    if isinstance(names, str):
+        raise ValueError("expected channel names")
+    names = tuple(names)
+    if not all(isinstance(n, str) for n in names):
+        raise ValueError("expected channel names")
     known = {n.casefold(): n for n in (*CHANNELS_32, *EEG)}
     result = tuple(known.get(n.strip().casefold(), n.strip()) for n in names)
     if not all(result) or len(set(n.casefold() for n in result)) != len(result):
@@ -60,14 +66,24 @@ def canonical(names):
     return result
 
 
+def _clock(seq, first, hz, expected_seq, expected_first):
+    # JSON booleans compare equal to 0/1 and become integers after +1.
+    # Validate the wire values before changing the sequence numbering.
+    if (type(seq) is not int or seq != expected_seq or type(first) is not int
+            or first != expected_first or not isinstance(hz, Real)
+            or not 100 <= hz <= 4096 or int(hz) != hz):
+        raise ValueError("invalid stream clock or sequence")
+
+
 def checked(blocks, origin):
     identity = stamp = None
     first = 0
     for seq, b in enumerate(blocks, 1):
-        if (type(b.seq) is not int or type(b.first) is not int or b.origin != origin or b.seq != seq or b.first != first or not 100 <= b.hz <= 4096
-                or int(b.hz) != b.hz or b.unit not in ("uV", "V", "GDF:0", "GDF:512")
-                or not 1 <= len(b.names) <= 256 or b.names != canonical(b.names)
-                or not len(b.data) or b.data.shape != (len(b.data), len(b.names))
+        _clock(b.seq, b.first, b.hz, seq, first)
+        if (b.origin != origin or b.unit not in ("uV", "V", "GDF:0", "GDF:512")
+                or not isinstance(b.names, tuple) or not 1 <= len(b.names) <= 256 or b.names != canonical(b.names)
+                or not isinstance(b.data, np.ndarray) or b.data.ndim != 2 or not len(b.data)
+                or b.data.shape[1] != len(b.names) or not isinstance(b.valid, np.ndarray)
                 or b.valid.shape != (len(b.data),) or not np.isin(b.valid, (0, 1)).all()):
             raise ValueError("invalid stream, clock, sequence, shape or units")
         current = (b.hz, b.names, b.unit)
@@ -121,6 +137,31 @@ def gdf_signal(raw, path):
     return raw.get_data(picks=list(range(61))), unit
 
 
+def _raw_jsonl(lines, origin):
+    synthetic = origin == "synthetic"
+    schema = SCHEMA if synthetic else "neuralife.raw/1"
+    session, first = None, 0
+    for seq, line in enumerate(lines):
+        row = json_row(line)
+        sid = row.get("session_id")
+        if (row.get("schema") != schema or row.get("synthetic") is not synthetic
+                or not isinstance(sid, str) or not sid.strip() or (session is not None and sid != session)):
+            raise ValueError("not a single raw EEG stream")
+        session = sid
+        hz = row.get("sample_rate_hz")
+        _clock(row.get("sequence"), row.get("first_sample"), hz, seq, first)
+        if not all(isinstance(row.get(k), list) for k in ("channel_names", "values_uv", "valid")):
+            raise ValueError("missing raw EEG arrays")
+        names = canonical(row["channel_names"])
+        try:
+            data = np.asarray(row["values_uv"], dtype=float)
+            valid = np.asarray(row["valid"])
+        except (TypeError, OverflowError, ValueError) as exc:
+            raise ValueError("malformed raw EEG arrays") from exc
+        yield Block(origin, seq+1, first, hz, names, "uV", data, valid)
+        first += len(data)
+
+
 def recorded(path: Path, *, hz=None, origin="recorded"):
     if origin not in ("synthetic", "recorded"):
         raise ValueError("file is never live")
@@ -146,18 +187,7 @@ def recorded(path: Path, *, hz=None, origin="recorded"):
             yield from arrays(x, ok, hz, header[2:], origin)
     elif ext == ".jsonl":
         with path.open(encoding="utf-8-sig") as f:
-            session = None
-            for line in f:
-                row = json_row(line)
-                synthetic = origin == "synthetic"
-                if (row.get("schema") != (SCHEMA if synthetic else "neuralife.raw/1")
-                        or row.get("synthetic") is not synthetic or not row.get("session_id")
-                        or row["session_id"] != (session or row["session_id"])):
-                    raise ValueError("not a single raw EEG stream")
-                session = row["session_id"]
-                yield Block(origin, row["sequence"]+1, row["first_sample"], row["sample_rate_hz"],
-                            canonical(row["channel_names"]), "uV",
-                            np.asarray(row["values_uv"], float), np.asarray(row["valid"]))
+            yield from _raw_jsonl(f, origin)
     elif ext == ".gdf" and origin == "recorded":
         with mne.io.read_raw_gdf(path, preload=False, verbose="ERROR") as raw:
             data, unit = gdf_signal(raw, path)
