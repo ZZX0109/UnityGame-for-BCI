@@ -1,0 +1,140 @@
+{
+  "objects": 128,
+  "pybullet": 202010061,
+  "results": {
+    "no_thumb/pinch/box": {
+      "no_lift": 64
+    },
+    "no_thumb/pinch/cylinder": {
+      "no_lift": 64
+    },
+    "no_thumb/tripod/box": {
+      "no_lift": 64
+    },
+    "no_thumb/tripod/cylinder": {
+      "no_lift": 64
+    },
+    "no_thumb/wrap/box": {
+      "no_lift": 64
+    },
+    "no_thumb/wrap/cylinder": {
+      "no_lift": 64
+    },
+    "normal/pinch/box": {
+      "placed": 53,
+      "release": 10,
+      "unstable": 1
+    },
+    "normal/pinch/cylinder": {
+      "placed": 61,
+      "release": 2,
+      "unsupported": 1
+    },
+    "normal/tripod/box": {
+      "placed": 58,
+      "release": 6
+    },
+    "normal/tripod/cylinder": {
+      "placed": 60,
+      "release": 4
+    },
+    "normal/wrap/box": {
+      "placed": 60,
+      "release": 4
+    },
+    "normal/wrap/cylinder": {
+      "no_lift": 1,
+      "placed": 61,
+      "release": 2
+    },
+    "parked/pinch/box": {
+      "no_lift": 42,
+      "placed": 18,
+      "release": 4
+    },
+    "parked/pinch/cylinder": {
+      "no_lift": 32,
+      "placed": 28,
+      "release": 4
+    },
+    "parked/tripod/box": {
+      "no_lift": 41,
+      "placed": 20,
+      "release": 3
+    },
+    "parked/tripod/cylinder": {
+      "no_lift": 32,
+      "placed": 27,
+      "release": 5
+    },
+    "parked/wrap/box": {
+      "no_lift": 41,
+      "placed": 18,
+      "release": 5
+    },
+    "parked/wrap/cylinder": {
+      "no_lift": 33,
+      "placed": 14,
+      "release": 17
+    },
+    "reduced/pinch/box": {
+      "no_lift": 47,
+      "placed": 4,
+      "release": 13
+    },
+    "reduced/pinch/cylinder": {
+      "no_lift": 47,
+      "placed": 3,
+      "release": 14
+    },
+    "reduced/tripod/box": {
+      "no_lift": 47,
+      "placed": 2,
+      "release": 14,
+      "unstable": 1
+    },
+    "reduced/tripod/cylinder": {
+      "no_lift": 51,
+      "placed": 2,
+      "release": 9,
+      "unstable": 2
+    },
+    "reduced/wrap/box": {
+      "no_lift": 48,
+      "placed": 7,
+      "release": 9
+    },
+    "reduced/wrap/cylinder": {
+      "no_lift": 45,
+      "placed": 3,
+      "release": 15,
+      "unsupported": 1
+    },
+    "slick/pinch/box": {
+      "no_lift": 64
+    },
+    "slick/pinch/cylinder": {
+      "no_lift": 61,
+      "unstable": 3
+    },
+    "slick/tripod/box": {
+      "no_lift": 64
+    },
+    "slick/tripod/cylinder": {
+      "no_lift": 64
+    },
+    "slick/wrap/box": {
+      "no_lift": 64
+    },
+    "slick/wrap/cylinder": {
+      "no_lift": 64
+    }
+  },
+  "retries": {
+    "ineligible": 357,
+    "no_lift": 1,
+    "placed": 3,
+    "release": 2
+  },
+  "trials": 1920
+}
