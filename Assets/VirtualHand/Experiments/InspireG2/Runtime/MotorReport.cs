@@ -61,6 +61,9 @@ namespace Neuralife.G2
         public int? hz, channels, falseTriggers;
         public int decisions, rejects;
         public int?[] drops = new int?[3];
+        // Only complete lane absences on recorded active frames. No active
+        // frames means no coverage denominator, so counts remain unknown.
+        public int?[] missingFrames = new int?[3], longestMissingRun = new int?[3];
         public int[] attempts = new int[3], successes = new int[3];
         public double?[] graspRate = new double?[3], peakPenetrationMm = new double?[3];
     }
@@ -103,12 +106,18 @@ namespace Neuralife.G2
         sealed class LaneTracker
         {
             double baseline, prior;
+            int missingRun, lastFrameMs;
             int? onset;
             bool priorGrip, inheritedGrip;
             bool closing, responded, complete, awaitingGrip, attempt, releasing, held, invalid, wasDropped, released;
 
             public void Add(int i, MotorSummary s, MotorTick row, MotorLane lane, bool edge, bool wrap)
             {
+                if (row.ms-lastFrameMs!=25) missingRun=0;
+                lastFrameMs=row.ms;
+                missingRun=lane==null ? missingRun+1 : 0;
+                s.missingFrames[i]=(s.missingFrames[i]??0)+(lane==null?1:0);
+                s.longestMissingRun[i]=Math.Max(s.longestMissingRun[i]??0,missingRun);
                 bool close=row.command=="CLOSE" || row.command=="HOLD";
                 // A new decision can reaffirm the same physical closure. Match
                 // MotorGate.ClosingSince without erasing an earlier loss.
@@ -224,6 +233,14 @@ namespace Neuralife.G2
             row.gazeConfirmed=m.Task==MotorTask.Gaze && row.decision?m.Fusion:null;
             row.dispatchMs=duplicate?null:m.DelayMs;
             if (duplicate) return;
+            // The caller provides positional model feedback, never a compacted
+            // list. Omitted trailing lanes are absent. Check the shape before
+            // advancing any tracker, counters or target annotations.
+            if (!stopped && row.lanes!=null)
+            {
+                if (row.lanes.Length>trackers.Length) throw new ArgumentException("extra_model_lane",nameof(row));
+                if (row.lanes.Length<trackers.Length) Array.Resize(ref row.lanes,trackers.Length);
+            }
             var s=Summary;
             s.model=p?.model; s.hz=p?.hz; s.channels=p?.channels; s.unit=p?.unit;
             s.termination=m.Gate.Termination;
@@ -315,7 +332,7 @@ namespace Neuralife.G2
         public string Export(string root)
         {
             var s=Summary;
-            string folder=Path.Combine(root,s.session+"-"+Ticks.Count+"-"+Guid.NewGuid().ToString("N").Substring(0,6));
+            string folder=Path.Combine(root,s.session+"-"+Ticks.Count+"-"+Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(folder);
             using var csv=new StreamWriter(Path.Combine(folder,"frames.csv"),false,new UTF8Encoding(true));
             using var json=new StreamWriter(Path.Combine(folder,"results.json"),false,new UTF8Encoding(false));
@@ -347,13 +364,13 @@ td,th{border-bottom:1px solid #284453;text-align:left;padding:8px}th{color:#75ca
 <h1>Neuralife　运动控制实验</h1><small>仅右手虚拟仿真　·　无硬件反馈　·　— 表示缺测　·　时间单位 ms</small>");
             html.Write($"<p>{H(s.session)}　{H(s.task)}　{H(s.origin)} {H(s.historyRun??"")} / {H(s.model)}　腕部辅助 {H(s.assisted)}　结束 {H(s.termination)}</p>");
             html.Write($"<p>决策 <b>{s.decisions}</b>　拒判 <b>{s.rejects}</b>　错误触发 <b>{H(s.falseTriggers)}</b>　目标来源 {H(s.targets)}</p>");
-            html.Write("<h2>独立模拟反馈</h2><table><tr><th>模型<th>抓握成功 / 请求<th>成功率<th>脱手<th>最大代理穿透 mm");
+            html.Write("<h2>独立模拟反馈</h2><table><tr><th>模型<th>抓握成功 / 请求<th>成功率<th>脱手<th>最大代理穿透 mm<th>缺测步数<th>最长连续缺测步数");
             for(int i=0;i<3;i++)
             {
                 string ratio=s.attempts[i]>0?$"{s.successes[i]} / {s.attempts[i]}":"—";
-                html.Write($"<tr><td>{Names[i]}<td>{ratio}<td>{H(s.graspRate[i]?.ToString("P1"))}<td>{H(s.drops[i])}<td>{H(s.peakPenetrationMm[i]?.ToString("F3"))}");
+                html.Write($"<tr><td>{Names[i]}<td>{ratio}<td>{H(s.graspRate[i]?.ToString("P1"))}<td>{H(s.drops[i])}<td>{H(s.peakPenetrationMm[i]?.ToString("F3"))}<td>{H(s.missingFrames[i])}<td>{H(s.longestMissingRun[i])}");
             }
-            html.Write("</table><p>成功要求稳定抓持后按指令释放并回到张手区间，全程无脱手和几何失效。未完成请求计入分母。</p>");
+            html.Write("</table><p>成功要求稳定抓持后按指令释放并回到张手区间，全程无脱手和几何失效。未完成请求计入分母。</p><p>缺测按已记录的活动帧统计，仅计该模型整路反馈缺失的步数。停止帧不参与统计。</p>");
             if(s.pairedSession!=null)
             {
                 html.Write($"<h2>同一输入序列的辅助对照</h2><small>配对试次 {H(s.pairedSession)} · 成功率 / 脱手次数</small><table><tr><th>模型<th>上次辅助 {H(!s.assisted)}<th>本次辅助 {H(s.assisted)}");

@@ -322,3 +322,9 @@ run_csharp.py 49 项通过，仅独立 .NET 和本机模拟环回。regression.p
 
 代码 d732231 已推送并核对远端，未查到对应 GitHub 推送工作流。记录 69 对匹配对照、142 对不同输入、STOP 优先和复跑方式。末步输入标识仅用于内存中的配对，导出不含未执行决策，也不证明原始信号相同。
 恢复先核对工作树与远端，再按 LOCAL_VALIDATION.md 核对 masked stop、history stops 和 reclose。下一步检查多步缺测与手动提前终止下的重复导出。Unity 和真机按用户要求暂缓。
+
+## 2026-12-28 01:35:46 北京时间 · Keep missing model feedback explicit through interrupted exports · 检查点 77662e7
+
+从 77662e7 起核对本地两树、基线、远端及上轮失败记录。84 组 SDK 合成回放叠加连续缺测和提前停止。空数组在计算极差时异常，只传前一或两路时访问越界。修复前 36 组异常。修复后按模型位置保留尾部空值，超出三路的活动帧在更改报告前拒绝。仅处理虚拟模型反馈，未改脑电通道或解码。
+新增每路整帧缺测总步数和最长连续步数，跳步打断连续性，STOP 不参与计数。使用完整随机标识区分导出目录。84 组各执行 3 次导出，停止后重复导出的 CSV、JSON、HTML 逐字节一致。独立 C# 129 项通过。Python 865 项及 20 个子测试通过，跳过 1 项 Windows 共享锁，anyio 弃用警告 1 条。Unity 和真机按用户要求暂缓。
+恢复先核对工作树和远端，运行 python Tools/BCIMotorLab/run_csharp.py 检查 interrupt exports 行，再补充字段口径和交接记录。

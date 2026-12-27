@@ -825,6 +825,109 @@ class LogicTests
         Check(commands==0 && clocks==0 && metadata==0,"compare every masked input before pairing");
     }
 
+    static void InterruptedExports(string file)
+    {
+        const string csv="R2_INTENT,0,SIM\n0,0,REST\n1,100,CLOSE\n2,200,HOLD\n3,300,REJECT\n"+
+                         "4,400,CLOSE\n5,500,OPEN\n6,600,STOP\n";
+        string root=Path.GetDirectoryName(file);
+        int cases=0, failed=0, changed=0, coverage=0, terminal=0;
+        foreach(string reason in new[]{"manual_stop","manual_takeover","timeout"})
+        foreach(int end in new[]{150,175,200,275})
+        foreach(string shape in new[]{"left","middle","right","none","zero","one","two"})
+        {
+            bool Missing(int i) => shape switch {
+                "left"=>i==0, "middle"=>i==1, "right"=>i==2, "one"=>i>=1, "two"=>i==2, _=>true };
+            using var m=new MotorSession(MotorTask.Assistance,true,"history",sdk:new SdkHistory(csv,"interrupted",true));
+            var log=new MotorReport(m);
+            cases++;
+            try
+            {
+                for(int t=0;t<=end;t+=25)
+                {
+                    m.Step(t);
+                    bool gap=t>=125 && t<=175 || t>=250;
+                    var lanes=Enumerable.Range(0,3).Select(i=>gap && Missing(i)?null:new MotorLane{
+                        state="virtual",geometry=true,closure=t>=125?1:0,grip=t>=125,dropped=false
+                    }).ToArray();
+                    if(gap) lanes=shape switch { "none"=>null, "zero"=>Array.Empty<MotorLane>(),
+                        "one"=>lanes.Take(1).ToArray(), "two"=>lanes.Take(2).ToArray(), _=>lanes };
+                    log.Add(m,new MotorTick{ms=t,lanes=lanes});
+                    log.Add(m,new MotorTick{ms=t,lanes=null});
+                }
+            }
+            catch(Exception e) when(e is IndexOutOfRangeException || e is InvalidOperationException){failed++;continue;}
+            string active=log.Export(root);
+            m.Gate.Stop(reason);
+            log.Add(m,new MotorTick{ms=end,lanes=Array.Empty<MotorLane>(),wristRequestMm=7});
+            string stopped=log.Export(root);
+            m.Step(end+25);
+            log.Add(m,new MotorTick{ms=end+25});
+            if(log.PairWith(null)) throw new Exception("paired incomplete trial");
+            string repeated=log.Export(root);
+            if(new[]{active,stopped,repeated}.Distinct().Count()!=3 ||
+               new[]{"results.json","frames.csv","report.html"}.Any(name=>
+                   !File.ReadAllBytes(Path.Combine(stopped,name)).SequenceEqual(File.ReadAllBytes(Path.Combine(repeated,name)))))
+                changed++;
+            using var before=System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(active,"results.json")));
+            using var after=System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(repeated,"results.json")));
+            var frames=after.RootElement.GetProperty("frames");
+            var summary=after.RootElement.GetProperty("summary");
+            var stop=frames[frames.GetArrayLength()-1];
+            var lines=File.ReadAllLines(Path.Combine(repeated,"frames.csv"));
+            var html=File.ReadAllText(Path.Combine(repeated,"report.html"));
+            if(before.RootElement.GetProperty("frames").GetArrayLength()!=end/25+1 ||
+               frames.GetArrayLength()!=end/25+2 || lines.Length!=1+3*frames.GetArrayLength() ||
+               log.Events.Count(t=>t.command=="STOP")!=1 || stop.GetProperty("ms").GetInt32()!=end ||
+               stop.GetProperty("reason").GetString()!=reason || !html.Contains(reason) ||
+               stop.GetProperty("lanes").ValueKind!=System.Text.Json.JsonValueKind.Null ||
+               log.Summary.decisions!=1 || log.Summary.attempts.Any(n=>n!=1) ||
+               log.Summary.successes.Any(n=>n!=0)) terminal++;
+            int total=end==150?2:end==275?5:3, longest=Math.Min(3,total);
+            if(!summary.TryGetProperty("missingFrames",out var count) ||
+               !summary.TryGetProperty("longestMissingRun",out var run) || !html.Contains("连续缺测") ||
+               Enumerable.Range(0,3).Any(i=>count[i].GetInt32()!=(Missing(i)?total:0) ||
+                                            run[i].GetInt32()!=(Missing(i)?longest:0))) coverage++;
+            for(int t=125;t<=Math.Min(end,175);t+=25)
+            {
+                var tick=frames[t/25];
+                var lanes=tick.GetProperty("lanes");
+                if(tick.GetProperty("deviation").ValueKind!=System.Text.Json.JsonValueKind.Null)
+                    throw new Exception("gap has a deviation");
+                for(int i=0;i<3;i++)
+                {
+                    var cells=lines[1+3*(t/25)+i].Split(',');
+                    bool absent=lanes.ValueKind==System.Text.Json.JsonValueKind.Null ||
+                        lanes[i].ValueKind==System.Text.Json.JsonValueKind.Null;
+                    if(absent!=Missing(i) || (cells[23]=="")!=absent || cells[33]!="")
+                        throw new Exception("shifted model or invented closure");
+                }
+            }
+        }
+        using(var m=new MotorSession(MotorTask.Assistance,true,"history",sdk:new SdkHistory(csv,"shape",true)))
+        {
+            var log=new MotorReport(m);
+            m.Step(0);
+            bool rejected=false;
+            try { log.Add(m,new MotorTick{ms=0,lanes=new MotorLane[4]}); }
+            catch(ArgumentException ex) when(ex.Message.Contains("extra_model_lane")) { rejected=true; }
+            if(!rejected || log.Ticks.Count!=0 || log.Summary.missingFrames.Any(n=>n.HasValue))
+                throw new Exception("invalid model count advanced the report");
+            log.Add(m,new MotorTick{ms=0});
+            m.Step(50);
+            log.Add(m,new MotorTick{ms=50});
+            if(log.Summary.missingFrames.Any(n=>n!=2) || log.Summary.longestMissingRun.Any(n=>n!=1))
+                throw new Exception("missing run bridged a skipped simulation step");
+            var empty=new MotorReport(m);
+            m.Gate.Stop("manual_stop");
+            empty.Add(m,new MotorTick{ms=50});
+            if(empty.Summary.missingFrames.Any(n=>n.HasValue) || empty.Summary.longestMissingRun.Any(n=>n.HasValue))
+                throw new Exception("STOP alone invented coverage");
+        }
+        Console.WriteLine($"interrupt exports={cases} exceptions={failed} changes={changed} terminal={terminal} gaps={coverage}");
+        Check(failed==0 && changed==0 && terminal==0,"partial feedback survives early STOP and repeat export");
+        Check(coverage==0,"measure missing model runs once per active frame, excluding STOP");
+    }
+
     static void ReportWrites(string file)
     {
         int cases=0, counts=0, frames=0, events=0, terminal=0, samples=0, files=0;
@@ -1255,6 +1358,7 @@ class LogicTests
         RecloseAndStop(args[0]);
         HistoryBoundary(args[0]);
         MaskedStop(args[0]);
+        InterruptedExports(args[0]);
         ReportWrites(args[0]);
         RepeatedPresetSteps();
         var takeover = new MotorGate("new","external");
