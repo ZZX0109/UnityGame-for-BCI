@@ -72,10 +72,7 @@ namespace Neuralife.R4Interaction
             if(handle.Grip.Valid && !opening && !authorized) toolFresh=false;
             // The callback runs before this tick's PhysX integration. Only consume
             // the most recently completed collision batch, once.
-            bool hasBatch=jaws.Current;
-            leftTip=hasBatch?jaws.Tips[0]:default;
-            rightTip=hasBatch?jaws.Tips[1]:default;
-            jaws.Clear();
+            bool hasBatch=jaws.TryTake(out leftTip,out rightTip);
             DeskProp target=null;
             if(leftTip.Id>0)
                 foreach(var prop in props)

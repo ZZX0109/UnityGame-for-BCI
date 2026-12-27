@@ -75,7 +75,7 @@ namespace Neuralife.R4Interaction
                         for(int j=0;j<2;j++)
                         {
                             var tip=j==0?leftTip:rightTip;
-                            var s=jawFeedback.Sample(side,p.Spec.Id,toolId,6+j,p.State,tip.Id,tip.Depth,
+                            var s=jawFeedback.Sample(side,p.Spec.Id,toolId,6+j,p.State,tip.WorkingFace?tip.Id:0,tip.Depth,
                                 pair.Right==pair.Left?pair.Slip:(float?)null);
                             if(s.Valid) Locate(ref s,tip.World,s.Gap.Value);
                             ReadPatch(s);

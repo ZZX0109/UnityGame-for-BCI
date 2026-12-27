@@ -148,6 +148,7 @@ partial class Check
         Tools();
         Feedback(args);
         DisplayFeedback();
+        TipSamples();
         JawInput();
         JawLoss(args);
         PlateTrials(args);

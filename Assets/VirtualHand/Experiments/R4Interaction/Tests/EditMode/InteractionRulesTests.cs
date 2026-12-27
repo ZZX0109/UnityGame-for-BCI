@@ -195,6 +195,31 @@ namespace Neuralife.R4Interaction.Tests
             finally { Object.DestroyImmediate(root); }
         }
 
+        [Test]
+        public void ExpiredOrConsumedTipBatchCannotSupportClosure()
+        {
+            var clock=new TipBatchClock();
+            Assert.True(clock.Note(1,out bool first) && first);
+            Assert.True(clock.Note(1,out first) && !first);
+            Assert.True(clock.Consume(1.02,.02));
+            Assert.False(clock.Note(1,out _));
+            Assert.False(clock.Consume(1.02,.02));
+            Assert.True(clock.Note(1.02,out _));
+            Assert.False(clock.Consume(1.06,.02));
+        }
+
+        [TestCase(.00025f,1f)] [TestCase(0f,-1f)]
+        public void ProximityAndBackFacesNeverSupplyJawFeedback(float separation,float dot)
+        {
+            var tip=new TipContact();
+            tip.Include(310,separation,dot,1,2,3);
+            Assert.False(tip.WorkingFace);
+            tip.Include(310,-.0005f,1,2,3,4);
+            Assert.True(tip.WorkingFace);
+            tip.Include(311,0,1,2,3,4);
+            Assert.False(tip.WorkingFace);
+        }
+
         [TestCase(Form.Block)] [TestCase(Form.Eraser)]
         public void DesktopBoxMustFitAtItsSolvedOrientation(Form form)
         {

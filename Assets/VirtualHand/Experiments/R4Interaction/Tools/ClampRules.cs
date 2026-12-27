@@ -170,6 +170,61 @@ namespace Neuralife.R4Interaction
         }
     }
 
+    // PhysX may report separated pairs inside the contact offset. Those are
+    // proximity samples, not evidence that a working face touched the object.
+    public struct TipContact
+    {
+        public int Id { get; private set; }
+        public float X,Y,Z,Dot,Depth;
+        float pointDepth;
+        public bool WorkingFace => Id>0 && Facing(Dot);
+        public static bool Facing(float dot) => dot>=.75f && dot<=1.000001f;
+
+        public void Include(int id,float separation,float facing,float x,float y,float z)
+        {
+            if(Id<0 || id<=0 || !(separation<=0 && separation>float.NegativeInfinity &&
+                Math.Abs(facing)<=1.000001f && Math.Abs(x)<float.PositiveInfinity &&
+                Math.Abs(y)<float.PositiveInfinity && Math.Abs(z)<float.PositiveInfinity)) return;
+            if(Id!=0 && Id!=id) { this=default; Id=-1; return; }
+            // Retain worst penetration even if another point has a better normal.
+            // Resolve equal faces independently of contact callback order.
+            float depth=-separation;
+            bool earlier=x<X || x==X && (y<Y || y==Y && z<Z);
+            if(Id==0 || facing>Dot || facing==Dot && (depth>pointDepth || depth==pointDepth && earlier))
+            {
+                Id=id; Dot=facing; X=x; Y=y; Z=z; pointDepth=depth;
+            }
+            Depth=Math.Max(Depth,depth);
+        }
+    }
+
+    // One completed collision batch is available to the following fixed step.
+    // Keep the last timestamp after consumption so a late callback cannot refill it.
+    public struct TipBatchClock
+    {
+        double timestamp;
+        bool seen, pending;
+        public bool Note(double time,out bool first)
+        {
+            first=false;
+            if(!(time>=0 && time<double.PositiveInfinity) || seen && time<timestamp) return false;
+            if(seen && time==timestamp) return pending;
+            first=seen=pending=true;
+            timestamp=time;
+            return true;
+        }
+
+        public bool Current(double now,double interval) =>
+            pending && interval>0 && Math.Abs(now-timestamp-interval)<interval*.1;
+
+        public bool Consume(double now,double interval)
+        {
+            bool current=Current(now,interval);
+            pending=false;
+            return current;
+        }
+    }
+
     public struct Pair
     {
         public int Left,Right;
@@ -241,7 +296,7 @@ namespace Neuralife.R4Interaction
             if(!p.HasTipBatch) return "no_batch";
             if(p.Left<=0 || p.Right<=0) return "no_pair";
             if(p.Left!=p.Right || Target!=0 && p.Left!=Target) return "different_targets";
-            if(!(p.LeftDot>=.75f && p.RightDot>=.75f)) return "wrong_face";
+            if(!TipContact.Facing(p.LeftDot) || !TipContact.Facing(p.RightDot)) return "wrong_face";
             if(!(p.Gap>=s.Min-.0001f && p.Gap<=s.Span+.0012f &&
                  p.Distance>=p.Gap-.002f && p.Distance<=p.Gap+.002f)) return "spacing";
             if(!(p.Penetration>=0 && p.Penetration<=.002f)) return "penetration";

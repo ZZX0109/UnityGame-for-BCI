@@ -245,3 +245,9 @@ python Tools/R4Interaction/check.py 退出 0，10729 条断言通过。新增 24
 北京时间 09:03:03 恢复，本次连续运行约 12 分钟，未满一小时。已复核 r4/interaction-tool-haptics、HEAD、工作树、git diff --stat、git diff --check、进度、失败样例和远端。最后代码提交 d32bbee69640651e2db84cc7e3c8761942ae957f，推送前远端 110e324，审查基线仍为 6ffc1f0。所有改动限三个 R4Interaction 目录。O 修复积木和普通橡皮的边角越界计分，T 复用相同的投影检查，H 与 O/T 在重试时保留原步记录，支持快照与正式归档配对。失败复现、测量方法和恢复命令见 TEST_REPORT.md 与 HANDOFF.md。
 最终 python Tools/R4Interaction/check.py、python Tools/R4Interaction/baseline.py 退出 0。6 项结构、10729 条独立断言、760 个异常变体、292 份快照配对和 4 个切片对照符合预期。python -m pytest -q 退出 0，275 项通过、0 失败、0 跳过，另有 181 个子测试通过和 1 条 anyio 弃用警告。dotnet build /workspace/scratch/r4only/R4.csproj --no-restore --no-incremental 退出 0，3 条既有宿主警告，0 错误。
 Unity Editor 缺失。41 个 EditMode 和 9 个 PlayMode 仅统计源码，物理抓放、连续装盘、界面、旧任务和性能均待桌面仿真。真机由用户暂缓。下次恢复按 HANDOFF.md 核对实际分支与远端、工作树、空档，复跑 check.py。优先检查多物密集接触时的选择证据、夹头碰撞时序，以及长试次报告在大量拒绝事件下的开销。
+
+## 2026-12-27 10:06:56 · consume jaw batches once and exclude separated or invalid working faces · 检查点 1205734
+
+北京时间 10:03:44 恢复，距上次 09:14:51 约 49 分钟。已核对工作树、远端、实际 HEAD、差异、进度及失败记录、包依赖与上传规格。未发现适用的 AGENTS.md。开发分支起点 1205734386d14ab79311fa6521268c66eb46894b 与远端一致，基线仍为 6ffc1f0。工作树干净，起点 check.py 通过 10729 条断言。空档未补记。
+T/H 根据旧的碰撞点转换方法向 Clamp 输入两侧各有 0.25 mm 正间隙的合成样本，餐夹及镊子均在三步后错误取得 #310。现区分临近与有效接触，过滤非有限测量和无效法线，保留最深穿入，等强点按固定顺序取样。每批仅允许下一物理步读取一次，迟到回调不能填回已经消费的批次，夹头背面不提供接触代理。
+python Tools/R4Interaction/check.py 退出 0，11380 条独立断言、28 组夹头与模拟反馈序列、3 种固定步长通过。760 个异常变体及 O 回归符合预期。临时兼容编译通过。新增 3 条 EditMode 源码，扩充 PlayMode 双夹头用例。缺 Unity 2022.3.62f3c1 Editor，未执行 PhysX 验证，正间隙过滤在接触抖动时的容差仍待桌面观察。真机用户暂缓。恢复从本提交复跑 check.py，下一步检查密集接触与重复拒绝事件的记录。

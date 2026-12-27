@@ -6,9 +6,12 @@ namespace Neuralife.R4Interaction
     {
         public struct Patch
         {
-            public int Id;
-            public Vector3 World;
-            public float Dot, Depth;
+            internal TipContact Contact;
+            public int Id => Contact.Id;
+            public Vector3 World => new Vector3(Contact.X,Contact.Y,Contact.Z);
+            public float Dot => Contact.Dot;
+            public float Depth => Contact.Depth;
+            public bool WorkingFace => Contact.WorkingFace;
         }
         public readonly Patch[] Tips=new Patch[2];
         readonly Collider[] pads=new Collider[2], arms=new Collider[2];
@@ -43,18 +46,28 @@ namespace Neuralife.R4Interaction
                 arm.localScale=new Vector3(Vector3.Distance(anchor,end),.009f,spec.Thickness);
             }
         }
-        double collisionTime=double.NegativeInfinity;
-        public void Clear() { Tips[0]=Tips[1]=default; }
-        public bool Current => System.Math.Abs(Time.fixedTimeAsDouble-collisionTime-Time.fixedDeltaTime)
-                               <Time.fixedDeltaTime*.1;
-
+        TipBatchClock clock;
+        public bool Current => clock.Current(Time.fixedTimeAsDouble,Time.fixedDeltaTime);
+        public void Clear()
+        {
+            clock=default;
+            Tips[0]=Tips[1]=default;
+        }
+        public bool TryTake(out Patch left,out Patch right)
+        {
+            bool current=clock.Consume(Time.fixedTimeAsDouble,Time.fixedDeltaTime);
+            left=current?Tips[0]:default;
+            right=current?Tips[1]:default;
+            Tips[0]=Tips[1]=default;
+            return current;
+        }
 
         void OnCollisionEnter(Collision hit) => OnCollisionStay(hit);
         void OnCollisionStay(Collision hit)
         {
             if(!hit.rigidbody || !hit.rigidbody.TryGetComponent<DeskProp>(out var item) || !item.Spec.ToolTarget) return;
-            if(collisionTime!=Time.fixedTimeAsDouble) Clear();
-            collisionTime=Time.fixedTimeAsDouble;
+            if(!clock.Note(Time.fixedTimeAsDouble,out bool first)) return;
+            if(first) Tips[0]=Tips[1]=default;
             for(int i=0;i<hit.contactCount;i++)
             {
                 var c=hit.GetContact(i);
@@ -65,13 +78,7 @@ namespace Neuralife.R4Interaction
                 var point=transform.InverseTransformPoint(c.point);
                 if(Mathf.Abs(point.x+spec.Reach)>spec.Pad*.5f ||
                     Mathf.Abs(point.y-spec.OffsetY)>spec.PadHeight*.5f) continue;
-                var prior=Tips[j];
-                if(prior.Id!=0 && prior.Id!=item.Spec.Id) { Tips[j]=new Patch{Id=-1}; continue; }
-                float depth=Mathf.Max(prior.Depth,-c.separation);
-                if(prior.Id==0 || facing>prior.Dot)
-                    prior=new Patch{Id=item.Spec.Id,World=c.point,Dot=facing};
-                prior.Depth=depth;
-                Tips[j]=prior;
+                Tips[j].Contact.Include(item.Spec.Id,c.separation,facing,c.point.x,c.point.y,c.point.z);
             }
         }
     }

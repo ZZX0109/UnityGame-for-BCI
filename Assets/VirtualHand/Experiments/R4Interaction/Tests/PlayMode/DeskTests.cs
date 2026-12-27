@@ -113,6 +113,11 @@ namespace Neuralife.R4Interaction.Tests
                 yield return new WaitForFixedUpdate();
                 Assert.Zero(jaws.Tips[0].Id);
                 Assert.Zero(jaws.Tips[1].Id);
+                // Within the physics contact offset, but without actual overlap.
+                jaws.SetGap(spec.Span+.0005f);
+                Physics.SyncTransforms();
+                for(int n=0;n<3;n++) yield return new WaitForFixedUpdate();
+                Assert.False(jaws.Tips.Any(t=>t.WorkingFace));
                 jaws.SetGap(spec.Min);
                 Physics.SyncTransforms();
                 for(int n=0;n<4;n++) yield return new WaitForFixedUpdate();
