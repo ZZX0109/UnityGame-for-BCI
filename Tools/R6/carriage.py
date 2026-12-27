@@ -7,12 +7,33 @@ from scene import setup, Sensors
 from trial import ROOT, dump, revision
 
 
+def digit(sign):
+    """Lower corner contact on the finger only. Distances in metres."""
+    roots = [-0.0017, 0.0017]
+    toes = [[sign * (0.006 + 0.00012 - 0.00027), y, 0.00055 - 0.043] for y in roots]
+    # The shank ends 1 mm above the table. Thin struts join both tips to it.
+    stems = [[sign * 0.00492, y, -0.0423] for y in roots]
+    return p.createCollisionShapeArray(
+        shapeTypes=[p.GEOM_SPHERE] * 5 + [p.GEOM_BOX] * 3,
+        radii=[0.006] * 3 + [0.00027] * 2 + [0] * 3,
+        halfExtents=[[0, 0, 0]] * 5
+        + [[0.004, 0.003, 0.021]]
+        + [[0.001, 0.00025, 0.00035]] * 2,
+        collisionFramePositions=[[0, 0, z] for z in (0.010, -0.010, -0.036)]
+        + toes
+        + [[0, 0, -0.021]]
+        + stems,
+    )
+
+
 def mount(mode, pad_type="flat", preposition=0.0):
     # Two convex pads fixed to one finger link. No joints or constraints on the object.
-    scale = 0.72 if pad_type in ("compact", "cradle") else 1.0
+    scale = 0.72 if pad_type in ("compact", "cradle", "toe") else 1.0
     offsets = [scale * y for y in base.GRASPS[mode]]
     opposing = offsets + [0.060 + 0.017 * k for k in range(4 - len(offsets))]
-    if pad_type == "flat":
+    if pad_type == "toe":
+        pad = digit(-1)
+    elif pad_type == "flat":
         pad = p.createCollisionShape(p.GEOM_BOX, halfExtents=(0.006, 0.007, 0.016))
     elif pad_type in ("twin", "compact", "cradle"):
         pad = p.createCollisionShapeArray(
@@ -23,6 +44,8 @@ def mount(mode, pad_type="flat", preposition=0.0):
     else:
         raise ValueError("unknown pad type")
     shapes = [pad] * 5
+    if pad_type == "toe":
+        shapes[0] = digit(1)
     if pad_type == "cradle":
         # Two parallel columns on the thumb restrain lateral rolling. On a pinch
         # the opposite pad has the same shape. Other digits retain 12 mm width.
@@ -179,11 +202,22 @@ def lift(
     isolate_unused=False,
     scene_factory=setup,
     preposition=0.0,
+    substeps=1,
+    proximity=False,
+    interpolate=True,
 ):
     start = time.process_time()
     old, obj, plane, meta = scene_factory(seed, mode, condition)
     p.removeBody(old)
+    if substeps not in (1, 2, 4):
+        raise ValueError("physics subdivisions")
+    if substeps != 1:
+        p.setPhysicsEngineParameter(fixedTimeStep=1 / (240 * substeps))
     rig = mount(mode, pad_type, preposition)
+    min_clearance = math.inf
+    tip_depth = all_depth = 0.0
+    gain = 1 / (1 + 1.5 * substeps) if interpolate else 1 - 0.6 ** (1 / substeps)
+    previous = [0.0] * 8
     n = len(base.GRASPS[mode])
     # Parked links retain their mass but cannot catch a tipping box after a drop.
     # All three geometry arms use the same mask. Historical runs stay unchanged.
@@ -254,15 +288,48 @@ def lift(
             ctl.allocate(joint, cmd, forces)
         if sum(forces[4 : 4 + n]) > 9.6000001:
             raise ValueError("motor budget")
-        p.setJointMotorControlArray(
-            rig,
-            indices,
-            p.POSITION_CONTROL,
-            targetPositions=cmd,
-            forces=forces,
-            positionGains=[0.4] * 8,
-        )
-        p.stepSimulation()
+        if proximity and k < 64 and not ctl.stop and ctl.release < 0:
+            # Short range near-field sensor. Never use object dimensions or ground truth
+            # labels. Slow the approach only, keep loaded fingers under force control.
+            for i in range(3, 4 + n):
+                d = min(
+                    (pt[8] for pt in p.getClosestPoints(rig, obj, 0.003, linkIndexA=i)),
+                    default=0.003,
+                )
+                if 0.00001 < d < 0.003:
+                    cmd[i] = min(cmd[i], joint[i] + max(0.00047, 1.12 * d))
+        for sub in range(substeps):
+            dest = cmd
+            if substeps > 1 and interpolate and sub + 1 < substeps:
+                dest = [
+                    a + (b - a) * (sub + 1) / substeps for a, b in zip(previous, cmd)
+                ]
+            p.setJointMotorControlArray(
+                rig,
+                indices,
+                p.POSITION_CONTROL,
+                targetPositions=dest,
+                forces=forces,
+                positionGains=[gain] * 8,
+            )
+            p.stepSimulation()
+            if pad_type == "toe":
+                stage = p.getJointState(rig, 2)[0] + preposition
+                min_clearance = min(min_clearance, stage + 0.00025)
+                for point in p.getContactPoints(rig, obj):
+                    if point[9] > LIMIT:
+                        all_depth = max(all_depth, -point[8])
+                        if point[5][2] - stage < 0.001:
+                            tip_depth = max(tip_depth, -point[8])
+            if audit and sub < substeps - 1:
+                floor_contact += int(
+                    any(pt[9] > LIMIT for pt in p.getContactPoints(rig, plane))
+                )
+                stray += sum(
+                    pt[9] > LIMIT and not 3 <= pt[3] <= 3 + n
+                    for pt in p.getContactPoints(rig, obj)
+                )
+        previous = cmd
         x, y, h = [q[0] for q in p.getJointStates(rig, indices[:3])]
         pos, orientation = p.getBasePositionAndOrientation(obj)
         active = set()
@@ -363,6 +430,16 @@ def lift(
     return dict(
         meta,
         arm=controller.__name__,
+        **(
+            dict(
+                substeps=substeps,
+                clearance_mm=min_clearance * 1000,
+                tip_mm=tip_depth * 1000,
+                all_depth_mm=all_depth * 1000,
+            )
+            if pad_type == "toe"
+            else {}
+        ),
         **(
             dict(
                 pad=pad_type,
