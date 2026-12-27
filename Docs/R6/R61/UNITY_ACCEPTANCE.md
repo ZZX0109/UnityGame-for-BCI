@@ -65,3 +65,17 @@ if ($LASTEXITCODE -ne 0 -or !(Test-Path $env:NEURALIFE_R61_EXE)) { throw "Build 
 在 F 或 X04 勾选 Coupled shoulder + elbow，选 Low、Mid、High 和 None、Fixed、Need、Bounded、Trim、Settle 或 Fast。切换时重开会话，100 Hz 运行 301 步后自动暂停。检查腕误差、正功、介入时间，导出核对 wristMm、axisMm、peakNm、aidMs 与 reachMode。目标是终点不超过 35 mm、每轴不超过 2 Nm、正功不超过 10 J，未达到应显示 missed。X04 去掉胸部参考要立即停止。此模式使用固定 88% 合成输入与坐姿参考，不读取电机。关掉复选框恢复单肘模型及拖动对照。
 
 在 X05 或 Unlock 勾 2 joints / Trim，Exo 勾选时使用 Trim，取消时使用无辅助。切换这两项会重开。等进入 contact 再 Close，直至 open 时取消 Close。若 301 步未达到，须显示 endpoint 并禁止抓取。达到后撤销肩肘辅助，把接触许可交给原 C# 抓握模型。对比过早勾选、安全停止、重开后 session 变化。该模式只用腕误差把关，后续指垫和锁是桌面简化模型，不具有完整 Python 物理。复验 EditMode 的 ShoulderElbowHandoff 和 PlayMode 的 ShoulderElbowResetAndHalt。上述交互、编辑器测试和构建均待签收。
+
+## 八项续作的优先复测
+
+下列模式是新增加的可选路径。上表的旧路径保留。首次运行先在 Editor 确认编译无错，执行上面的 EditMode、PlayMode 与独立播放器检查。重点看 FoldUsesSixtyHzAndStops 和 3D 抓取的更新、停止、重开。桌面控制面板可滚动。切模式会重开，请先 Export。核对 Application.persistentDataPath 下 R61-{session}-{tick}.json 的输入源、停止原因和判定，切勿把录制中的用户动作与脚本轨迹混记。
+
+1. **D 抓取。** 在 D 勾 3D contact solver / 50 Hz。先用 Keyboard / mouse，选择 Pinch、Tripod 或 Wrap。试钥匙和 Cup instead of key，依次选择 Normal、Reduced、Slick。勾 Thumb contact、Close，观察稳定接触后上推高度，勾 Move 横移，试 Roll 和 Boost。下降回桌后才松 Close。检查接触数、受力残差、摩擦裕量、滑移、释放。分别去拇指、空中松手和失追，落下或明确停止才合理。不可仅因接近而持有。单独切 Optical 26 时以首个有效指垫中点标定，需实际提供关节，禁用陈旧输入。此路径与 PyBullet 对照夹具分别登记。
+2. **取放和开锁。** 选 X05 pick、X02 或 Unlock，启用 3D contact solver、2 joints / Trim、Exo、Plan、Center、Thumb 以及 Relief + one recovery。Close 在 reach 阶段关闭，contact 后开启，到 open 再关。脚本给指垫路径，光学模式只给握放。逐步核查取放和开锁，导出 slipMm、freeMm、stableRelease，滑移 ≤8 mm，回桌且稳定后才能成功。逐个重开，试关闭 Center、提前握、移动中连续失去 Thumb。均应失败。另在移动段仅点击一次 Lose thumb for one step，核对有限重抓、自由位移计费及最终回正拔出。单步和连续失接要区别记录。14 阶段各首末一次 Stop / signal loss，停止后继续执行步数必须是 0。对应脚本时钟参考见 [八项实测](DEEP.md)，手工操作耗时单记。
+3. **C 毛巾。** Towel 下选 Two-way 7 x 7 / scripted 160 ticks。Soft、4 steps 开始，60 Hz，第 160 步暂停，查看覆盖和峰值穿透。重开改成 2 / 8 steps，再逐次试 Release L / R、Slick。要求双角 4、8 子步松手 60 步后按原覆盖和穿透线判定。2 子步、丢角、极滑不可误报成功。指垫按预设目标走，布反力参与求解。
+4. **X03。** 选 Deformable annulus / 200 Hz，初始偏移滑块调到 9 mm，开启 Limited rim response。勾 Contact、Grip、Profile / edge、Support、Twist、Advance。检查剪开一次，再保持支撑和推进 49 步。检查孔缘应变、轴向穿过和支撑。重置后在相同偏移关反馈或中途去支撑，不应通过。此处剪刀仍是独立机构。
+5. 每组先验证单步、暂停和重置，复核会话号变化、无旧抓握残留、取消后不可续跑。检查 30 / 72 / 90 / 120 Hz 输入重放是否出现首个分歧。记录实际帧耗时、分配、异常帧和现场遮挡，未取得的数值填 NA。通过 .NET 回归不能签收这些项目。
+
+### C14 双层翻页
+
+在 C 选择 Page，勾 Two sheets / scripted 106010。青色为上页，金色为下页，来自同一组几何、间距和材料。勾选 One outward retry per tip 应在第 85 个 60 Hz 步后暂停，导出 solver 应为 PagePair，upperCaught=2、lowerCaught=0、extraProbes=2、pagePins=0、pagePassed=true。关掉该选项重跑应抓到下页，doubleTurn=true、pagePassed=false。开启重试后分别在开始、翻动中途、结束前停止。停止应解除挂点，继续按 Step 不能增加 pageSteps，Reset 应新建会话。核对 PlayMode 的 TwoSheetsStopAndRetry。这里重播预设的两张 4×4 网格，固定 2 子步，非手指追踪。关掉双层选项保留单页手动入口。

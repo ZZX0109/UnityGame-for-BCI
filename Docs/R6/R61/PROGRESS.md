@@ -58,3 +58,17 @@ M6.2 15:17–15:35 +08。9941e06 复原 PyBullet 3.2.7 的 1200 行旧判定，�
 - 7af59d3 的 --real 在本地 13 个缓存文件复现通过。两种 parity 各 341 点，停止后 0 动作。reach_parity 对照 42,140 点通过。8a8e365 的 23 任务 92 变体、review.py --followup --verify 16 条轨迹通过内容注入。均退出 0。file:// 直接导航被 ERR_BLOCKED_BY_ADMINISTRATOR 拦截，未签收。8a8e365 复查 65000 与启动一致。85035 同样输入先因 sustained_penetration 中止，加 --relief 后完整恢复。
 - 原比较组经 2478980、1cbc4ac、7310c50 三次 compare，各 3,700 条的 trial_id、输入哈希、成败、原因与 R61-holdout 逐条相同。另复算旧 X03 56/100 与 100/100。续作 2,316 份文件、6,900 条策略结果复建一致，故意修改 79000 的输入被拒绝。合成包解压复验 2,497 项校验和及两张 CSV 一致。确认分组只用新种子，旧失败用于回归。沿用原 UCI 人员分组、GRABMyo 第 2 日和 CMU 01/11，没有按测试标签下令。首轮和退步样本均保留。
 - 抽查 85035 拇指 2.986→3.014 mm 持续压入，减压修正后完成。F 的 82068/82070 和 X03 绕孔反例均在测试。仍未解决的包括三四点隐藏误差、宏 F1、极滑、独立引擎重物和实录时长。Zenodo 三项 HTTP 403。没有 Unity 2022.3.62f3c1、Win64 或 PICO 运行环境。下一步获得有授权的完整时序及编辑器环境后按 HANDOFF.md 重放 65000，优先核验旧失效、有效抓放和安全停机。不得将云端仿真视作患者验收。
+
+## 第二次续作恢复检查 · 2026-12-27T19:18:23+08:00
+
+实际开始 19:18:23，单调时钟 68644.27 s。读上一轮末两条、HANDOFF、状态和附件，空档没有代填巡检。分支 r6/six-modules 干净，HEAD 与远端 e6db6a9c9a0b07ba0bcadc964ec50488132d1326 相同，无旧实验待续。首次满小时检查计划 20:18:23，单调时间 72244.27 s。初检和基线见 BASELINE.md。预期先解决 D16 的重物滑移、极滑拒绝和 E13 稀疏输入，再把实际求解路径接入 U13，依次处理残余离线项，不改原验收线。
+
+## 第二次续作交接检查 · 2026-12-27T20:14:36+08:00
+
+- 实际交接巡检 20:14:36，北京时间。单调时钟 72017.50 s，运行 56 分 13 秒。未到本次首个完整间隔。恢复 1 次，满小时 0 次，交接 1 次。没有正在写入的未完成实验。若恢复，先复核远端与本地，再做一次当前检查。
+- git status -sb、git rev-parse HEAD、git ls-remote origin、git diff --check、对 e6db6a9 差异和 preflight 均核验。此前 19 个实现提交逐个推送、复核，末次被测代码 f95c20bc03c473ea1df6f628646986fbc640273d 与远端相同。41 个改动文件限 Tools/R6、Assets/VirtualHand/Experiments/R6 和 Docs/R6/R61。main 仍为 a73a3a6。当前仅本次汇总、交接和证据待提交。交付 SHA 按会话回执核实。
+- D16 经 load_guard、carriage、traction_check、deep_review 和 deep_audit 核对 1560 个不同物体与 18360 次确认仿真，含轻物诊断。E13/14/16 用 gait 和 travel_study。A12 用 gain_net。C11–14 和 X03 用 fold_contact、pages、cloth_hole、touch_study。U13/15、X02/03/05 以 ContactBody、KeyGauge、FoldDynamics、ButtonCloth、PagePair、KeySequence、R6Lab 和四个 parity 入口复测。其余 A–F 和 X01/04 沿用已有路径做回归，详见 DEEP.md。
+- 末次代码 check.py --all --report ../r61deep/complete 与标准 unittest discover 退出 0。发现、实际开始、通过与独立执行的唯一 ID 相同，各 105，子测试 137，0 失败、0 跳过。含正常、边界、丢失、暂停、重开、取消与联动。124 项独立 C# 检查通过，30/72/90/120 Hz 结果一致，开锁 14 个阶段首尾逐项取消。25 个 C# 文件语法检查通过。四套跨语言复核合计 35591 步，未超容差。最后再次检查刚体、锁与孔、折叠，除版本和命令外与阶段结果完全一致。check.py --real 用 13 份缓存校验原 A/E 指标，退出 0。65000 两次复测与起点相同。traction_check.py 极滑停机锁存和重开正常。
+- 92 项 Chromium 内容交互通过。抓握和开锁回放分别检查 6 对和 16 条。云端直接 file:// 路径被 ERR_BLOCKED_BY_ADMINISTRATOR 拦截，未签收。缺 Unity Editor、授权和 PICO，未做 EditMode、PlayMode、Win64、头显或实物验证。旧 F 数据访问问题仍在。
+- 旧 UCI、CMU 只用于已知集回归，未用隐藏关节驱动控制。肌电细分知道第一次误闭合，属事后分析，不能作独立证明。A12 旧 F1 0.84671→0.85405，漏段 3→2，误闭合 0，P95 退步。三四点世界误差 113.62、87.19 mm。新主批 D 低摩擦 699→701，25 转成、23 转败。极滑 2→2，无误持。抽查最差放回 110231，209.14 g 方盒第 128 步滑移过 8 mm，最终 13.499 mm，整段按失败。试次输入哈希、分母、冻结顺序与各次退步见 deep/audit.json、PROTOCOL.md 和 FAILURES.md。双层翻页沿用同一批合成记录，不重复计算新数据。
+- 下一目标是在相同夹力、行程和 8 mm 上限下解决重物回程滑移，重点复核 110231 和外指冲击 104248。先按 HANDOFF.md 跑 python -B Tools/R6/r61.py replay --task X05 --seed 65000 --report ../R61-resume-new，预期两臂 2700 ms 均提前闭合。现场前先按 UNITY_ACCEPTANCE.md 运行隔离工程，不将脚本成功当作实录。

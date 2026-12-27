@@ -1,0 +1,112 @@
+{
+  "pair": [
+    "responsive",
+    "coast"
+  ],
+  "n": 100,
+  "before": 95,
+  "after": 100,
+  "cells": {
+    "00": 0,
+    "01": 5,
+    "10": 0,
+    "11": 95
+  },
+  "pp": 5.0,
+  "ci95_pp": [
+    1.0,
+    9.0
+  ],
+  "regressions": [],
+  "recovered": [
+    106052,
+    106061,
+    106062,
+    106063,
+    106067
+  ],
+  "peak_strain": [
+    0.1285823962660808,
+    0.06516370290625018
+  ],
+  "mean_travel_mm": 2.0498240097883946,
+  "negative": [
+    {
+      "ok": false,
+      "reason": "support_lost",
+      "cut": 1,
+      "steps": 13,
+      "peak": 0.0,
+      "max_strain": 0.0,
+      "direction": 0,
+      "aid": 0.0
+    },
+    {
+      "ok": false,
+      "reason": "support_lost",
+      "cut": 1,
+      "steps": 49,
+      "peak": 0.0001466699937693501,
+      "max_strain": 0.01858484095273849,
+      "direction": 1,
+      "aid": 0.0015
+    },
+    {
+      "ok": false,
+      "reason": "reverse",
+      "cut": 1,
+      "steps": 49,
+      "peak": 0.00015623468681374118,
+      "max_strain": 0.04054853304339057,
+      "direction": -1,
+      "aid": 0.0015
+    },
+    {
+      "ok": false,
+      "reason": "incomplete",
+      "cut": 1,
+      "steps": 49,
+      "peak": 0.0001466699937693501,
+      "max_strain": 0.01858484095273849,
+      "direction": 1,
+      "aid": 0.0015
+    },
+    {
+      "ok": false,
+      "reason": "outside_aperture",
+      "cut": 1,
+      "steps": 49,
+      "peak": 0.0030477368738171242,
+      "max_strain": 1.300329688641988,
+      "direction": 1,
+      "aid": 0.005
+    },
+    {
+      "ok": false,
+      "reason": "outside_aperture",
+      "cut": 1,
+      "steps": 49,
+      "peak": 0.005553290506346739,
+      "max_strain": 1.4931075428892089,
+      "direction": 1,
+      "aid": 0.0
+    },
+    {
+      "ok": false,
+      "reason": "outside_aperture",
+      "cut": 1,
+      "steps": 49,
+      "peak": 0.0,
+      "max_strain": 0.0,
+      "direction": 1,
+      "aid": 0.0
+    }
+  ],
+  "sha": "0362cb5edb03672387c2095cbc4cf32643ba1607",
+  "cmd": [
+    "Tools/R6/touch_study.py",
+    "../r61deep/hole2",
+    "follow",
+    "hole"
+  ]
+}

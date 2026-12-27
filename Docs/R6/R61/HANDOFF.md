@@ -1,6 +1,19 @@
 # R6.1 交接
 
-## 当前交接 · 2026-12-27 19 时
+## 当前交接 · 2026-12-27 20 时
+
+从 e6db6a9c9a0b07ba0bcadc964ec50488132d1326 起，末次被测、推送且远端核实的实现是 f95c20bc03c473ea1df6f628646986fbc640273d。同分支 r6/six-modules，完整交付的文档提交在会话回执核对。先看 [八项结果](DEEP.md)、[运行记录](PROGRESS.md)、STATUS.csv。下次先检查本地与远端差异、有无在跑实验和已生成目录，再从仓库根执行以下命令，目录必须为新路径。
+
+~~~bash
+python -B Tools/R6/r61.py replay --task X05 --seed 65000 --report ../R61-resume-new
+python -B Tools/R6/page_parity.py ../R61-resume-pages
+~~~
+
+第一条两臂应在 2700 ms 以 early_closure 停止，第二条应复核双翻、触边重试、失追后 0 步继续执行。最快演示是打开 grasp-review.html，选重物恢复、再选新增失败。回到公司按 [验收步骤](UNITY_ACCEPTANCE.md) 跑 Editor、Win64 与 PICO，先隔离测信号丢失和停止。未启动真实执行器。低摩擦、极滑和三四点均保留未达标。A12 仅在旧集显示分型数值达线，无独立泛化结论。实录全链仍 0/5。请勿将合成的开锁结果当作患者效果。
+
+回滚先关 Two sheets、Two-way、Deformable annulus、3D contact solver 等对应开关。仿真保留 Brake 和旧解算器。需撤销代码时在干净树检查 git log --oneline e6db6a9..HEAD，逐项检查依赖后由新到旧 git revert 单个提交再回归，不重写历史。无自动合并。
+
+## 历史交接 · 2026-12-27 19 时
 
 本次从 ca504753b7fca4909fa0d9427cc5140e39e51fea 继续。已测试和同步的末次代码为 8a8e3653107c104c013311bb17133ed99f22fe7d，当前分支 r6/six-modules。测试、算法差距与回公司所需资料见 [续作清单](FOLLOWUP.md)。清单提交的 SHA 以会话回执为准。未合并。下次先核对工作树、远端 SHA、STATUS 和 PROGRESS 末两条，再从仓库根执行以下命令，使用新的报告目录。
 

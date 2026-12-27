@@ -1,0 +1,2350 @@
+{
+  "sha": "f95c20bc03c473ea1df6f628646986fbc640273d",
+  "cmd": [
+    "deep_audit.py",
+    "/workspace/r61deep",
+    "/workspace/r61deep/finalAudit.json"
+  ],
+  "objects": 1560,
+  "audit": {
+    "guard_reduced": {
+      "n": 900,
+      "sha": "5fbde3b629681f5a7fc264965a039b884e811b11",
+      "ci95_pp": [
+        0.4444444444444444,
+        6.666666666666667
+      ],
+      "cells": {
+        "11": 498,
+        "00": 264,
+        "01": 85,
+        "10": 53
+      },
+      "Preload": {
+        "strict": 551,
+        "accepted": 557,
+        "drop": 2,
+        "refuse": 304,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 179,
+          "tripod": 194,
+          "wrap": 178
+        },
+        "failure": {
+          "drift": 99,
+          "slip": 237,
+          "unsupported": 3,
+          "placed": 6,
+          "release": 2,
+          "missing_support": 2
+        },
+        "above_static": 0,
+        "max_reaction": 46.89,
+        "reaction_over_12": 99,
+        "reaction_over_20": 13,
+        "peak_id": [
+          46.89,
+          94066,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 46.89
+      },
+      "LoadGuard": {
+        "strict": 583,
+        "accepted": 590,
+        "drop": 5,
+        "refuse": 240,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 208,
+          "tripod": 200,
+          "wrap": 175
+        },
+        "failure": {
+          "drift": 133,
+          "slip": 168,
+          "placed": 7,
+          "unsupported": 2,
+          "missing_support": 6,
+          "lost_contact": 1
+        },
+        "above_static": 0,
+        "max_reaction": 41.016,
+        "reaction_over_12": 106,
+        "reaction_over_20": 14,
+        "peak_id": [
+          41.016,
+          94004,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 41.016
+      }
+    },
+    "guard_reduced_heavy": {
+      "n": 264,
+      "sha": "5fbde3b629681f5a7fc264965a039b884e811b11",
+      "ci95_pp": [
+        13.636363636363635,
+        26.89393939393939
+      ],
+      "cells": {
+        "00": 201,
+        "01": 53,
+        "11": 10
+      },
+      "Preload": {
+        "strict": 10,
+        "accepted": 13,
+        "drop": 0,
+        "refuse": 249,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 2,
+          "tripod": 0,
+          "wrap": 8
+        },
+        "failure": {
+          "slip": 214,
+          "drift": 37,
+          "placed": 3
+        },
+        "above_static": 0,
+        "max_reaction": 33.664,
+        "reaction_over_12": 43,
+        "reaction_over_20": 2,
+        "peak_id": [
+          33.664,
+          94194,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 33.664
+      },
+      "LoadGuard": {
+        "strict": 63,
+        "accepted": 67,
+        "drop": 0,
+        "refuse": 177,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 24,
+          "tripod": 15,
+          "wrap": 24
+        },
+        "failure": {
+          "slip": 153,
+          "drift": 39,
+          "placed": 4,
+          "missing_support": 4,
+          "lost_contact": 1
+        },
+        "above_static": 0,
+        "max_reaction": 34.981,
+        "reaction_over_12": 44,
+        "reaction_over_20": 2,
+        "peak_id": [
+          34.981,
+          94194,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 34.981
+      }
+    },
+    "guard_slick": {
+      "n": 900,
+      "sha": "5fbde3b629681f5a7fc264965a039b884e811b11",
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "cells": {
+        "00": 900
+      },
+      "Preload": {
+        "strict": 0,
+        "accepted": 0,
+        "drop": 0,
+        "refuse": 900,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 0,
+          "tripod": 0,
+          "wrap": 0
+        },
+        "failure": {
+          "slip": 643,
+          "drift": 257
+        },
+        "above_static": 843,
+        "max_reaction": 37.606,
+        "reaction_over_12": 144,
+        "reaction_over_20": 15,
+        "peak_id": [
+          37.606,
+          94170,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 37.606
+      },
+      "LoadGuard": {
+        "strict": 0,
+        "accepted": 0,
+        "drop": 0,
+        "refuse": 897,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 0,
+          "tripod": 0,
+          "wrap": 0
+        },
+        "failure": {
+          "slip": 695,
+          "drift": 202,
+          "missing_support": 1,
+          "lost_contact": 2
+        },
+        "above_static": 843,
+        "max_reaction": 35.158,
+        "reaction_over_12": 135,
+        "reaction_over_20": 17,
+        "peak_id": [
+          35.158,
+          94012,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 35.158
+      }
+    },
+    "guard_slick_heavy": {
+      "n": 264,
+      "sha": "5fbde3b629681f5a7fc264965a039b884e811b11",
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "cells": {
+        "00": 264
+      },
+      "Preload": {
+        "strict": 0,
+        "accepted": 0,
+        "drop": 0,
+        "refuse": 264,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 0,
+          "tripod": 0,
+          "wrap": 0
+        },
+        "failure": {
+          "slip": 199,
+          "drift": 65
+        },
+        "above_static": 264,
+        "max_reaction": 37.606,
+        "reaction_over_12": 35,
+        "reaction_over_20": 2,
+        "peak_id": [
+          37.606,
+          94170,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 37.606
+      },
+      "LoadGuard": {
+        "strict": 0,
+        "accepted": 0,
+        "drop": 0,
+        "refuse": 264,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 0,
+          "tripod": 0,
+          "wrap": 0
+        },
+        "failure": {
+          "slip": 215,
+          "drift": 47,
+          "lost_contact": 2
+        },
+        "above_static": 264,
+        "max_reaction": 28.977,
+        "reaction_over_12": 30,
+        "reaction_over_20": 3,
+        "peak_id": [
+          28.977,
+          94170,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 28.977
+      }
+    },
+    "light_slick": {
+      "n": 180,
+      "sha": "5fbde3b629681f5a7fc264965a039b884e811b11",
+      "ci95_pp": [
+        0.5555555555555556,
+        10.555555555555555
+      ],
+      "cells": {
+        "00": 169,
+        "01": 10,
+        "10": 1
+      },
+      "Preload": {
+        "strict": 1,
+        "accepted": 1,
+        "drop": 0,
+        "refuse": 179,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 0,
+          "tripod": 0,
+          "wrap": 1
+        },
+        "failure": {
+          "slip": 109,
+          "drift": 70
+        },
+        "above_static": 0,
+        "max_reaction": 35.458,
+        "reaction_over_12": 45,
+        "reaction_over_20": 4,
+        "peak_id": [
+          35.458,
+          95248,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 35.458
+      },
+      "LoadGuard": {
+        "strict": 10,
+        "accepted": 10,
+        "drop": 0,
+        "refuse": 160,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 6,
+          "tripod": 2,
+          "wrap": 2
+        },
+        "failure": {
+          "slip": 93,
+          "drift": 74,
+          "missing_support": 3
+        },
+        "above_static": 0,
+        "max_reaction": 26.856,
+        "reaction_over_12": 35,
+        "reaction_over_20": 5,
+        "peak_id": [
+          26.856,
+          95324,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 26.856
+      }
+    },
+    "carry_reduced": {
+      "n": 900,
+      "sha": "699edfaae6a40351f492b84ef7d41a07d0898073",
+      "ci95_pp": [
+        54.666666666666664,
+        63.66666666666667
+      ],
+      "cells": {
+        "01": 534,
+        "00": 331,
+        "11": 33,
+        "10": 2
+      },
+      "LoadGuard": {
+        "strict": 35,
+        "accepted": 52,
+        "drop": 3,
+        "refuse": 199,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 3,
+          "tripod": 1,
+          "wrap": 31
+        },
+        "failure": {
+          "drift": 358,
+          "transfer": 311,
+          "lag_or_slip": 17,
+          "missing_support": 3,
+          "slip": 173,
+          "lost_contact": 3
+        },
+        "above_static": 0,
+        "max_reaction": 36.88425181321928,
+        "reaction_over_12": 134,
+        "reaction_over_20": 26,
+        "peak_id": [
+          36.88425181321928,
+          103220,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 36.88425181321928,
+        "cpu_ms": 42.49403026,
+        "mean_refusal_slip_mm": 10.01722460250593,
+        "early_vs_success": 0,
+        "worst_accepted": {
+          "seed": 103152,
+          "mode": "wrap",
+          "condition": "reduced",
+          "shape": "cylinder",
+          "width_mm": 57.786,
+          "mass_g": 248.992,
+          "mu": 0.18,
+          "arm": "LoadGuard",
+          "stop": "",
+          "abort_tick": -1,
+          "accepted": true,
+          "strict": false,
+          "outcome": "lag_or_slip",
+          "refuse": false,
+          "drop": false,
+          "false_hold": false,
+          "stable": 32,
+          "lag_mm": 0.5865343613025431,
+          "slip_mm": 14.474445225809026,
+          "moved_mm": 25.940684821759763,
+          "landing_mm": 5.030542208571099,
+          "release": 218,
+          "supported": 7,
+          "opened": 10,
+          "mean_limit": 6.891008415054314,
+          "peak_reaction": 14.65221479096809,
+          "cpu_ms": 52.66988700000752
+        }
+      },
+      "Differential": {
+        "strict": 567,
+        "accepted": 706,
+        "drop": 3,
+        "refuse": 169,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 196,
+          "tripod": 201,
+          "wrap": 170
+        },
+        "failure": {
+          "lag_or_slip": 139,
+          "missing_support": 9,
+          "drift": 29,
+          "slip": 146,
+          "lost_contact": 2,
+          "unsupported": 5,
+          "transfer": 3
+        },
+        "above_static": 0,
+        "max_reaction": 36.88425181321928,
+        "reaction_over_12": 112,
+        "reaction_over_20": 18,
+        "peak_id": [
+          36.88425181321928,
+          103220,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 36.88425181321928,
+        "cpu_ms": 45.248086672222335,
+        "mean_refusal_slip_mm": 11.024564696918352,
+        "early_vs_success": 0,
+        "worst_accepted": {
+          "seed": 103167,
+          "mode": "wrap",
+          "condition": "reduced",
+          "shape": "box",
+          "width_mm": 64.43,
+          "mass_g": 216.888,
+          "mu": 0.18,
+          "arm": "Differential",
+          "stop": "",
+          "abort_tick": -1,
+          "accepted": true,
+          "strict": false,
+          "outcome": "lag_or_slip",
+          "refuse": false,
+          "drop": false,
+          "false_hold": false,
+          "stable": 32,
+          "lag_mm": 6.373560272263982,
+          "slip_mm": 15.325994283861643,
+          "moved_mm": 33.43147926352623,
+          "landing_mm": 1.469107806186894,
+          "release": 218,
+          "supported": 7,
+          "opened": 10,
+          "mean_limit": 6.965833730438787,
+          "peak_reaction": 11.927467664413197,
+          "cpu_ms": 56.15673399999821
+        }
+      }
+    },
+    "carry_reduced_heavy": {
+      "n": 276,
+      "sha": "699edfaae6a40351f492b84ef7d41a07d0898073",
+      "ci95_pp": [
+        13.043478260869565,
+        26.08695652173913
+      ],
+      "cells": {
+        "00": 212,
+        "01": 55,
+        "11": 7,
+        "10": 2
+      },
+      "LoadGuard": {
+        "strict": 9,
+        "accepted": 17,
+        "drop": 1,
+        "refuse": 152,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 0,
+          "tripod": 0,
+          "wrap": 9
+        },
+        "failure": {
+          "lag_or_slip": 8,
+          "missing_support": 1,
+          "transfer": 32,
+          "slip": 158,
+          "drift": 66,
+          "lost_contact": 2
+        },
+        "above_static": 0,
+        "max_reaction": 32.77040483639969,
+        "reaction_over_12": 45,
+        "reaction_over_20": 7,
+        "peak_id": [
+          32.77040483639969,
+          103144,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 32.77040483639969,
+        "cpu_ms": 36.197396960145085,
+        "mean_refusal_slip_mm": 9.55478247176046,
+        "early_vs_success": 0,
+        "worst_accepted": {
+          "seed": 103152,
+          "mode": "wrap",
+          "condition": "reduced",
+          "shape": "cylinder",
+          "width_mm": 57.786,
+          "mass_g": 248.992,
+          "mu": 0.18,
+          "arm": "LoadGuard",
+          "stop": "",
+          "abort_tick": -1,
+          "accepted": true,
+          "strict": false,
+          "outcome": "lag_or_slip",
+          "refuse": false,
+          "drop": false,
+          "false_hold": false,
+          "stable": 32,
+          "lag_mm": 0.5865343613025431,
+          "slip_mm": 14.474445225809026,
+          "moved_mm": 25.940684821759763,
+          "landing_mm": 5.030542208571099,
+          "release": 218,
+          "supported": 7,
+          "opened": 10,
+          "mean_limit": 6.891008415054314,
+          "peak_reaction": 14.65221479096809,
+          "cpu_ms": 52.66988700000752
+        }
+      },
+      "Differential": {
+        "strict": 62,
+        "accepted": 139,
+        "drop": 0,
+        "refuse": 124,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 19,
+          "tripod": 25,
+          "wrap": 18
+        },
+        "failure": {
+          "missing_support": 7,
+          "lag_or_slip": 77,
+          "slip": 123,
+          "lost_contact": 2,
+          "drift": 3,
+          "unsupported": 1,
+          "transfer": 1
+        },
+        "above_static": 0,
+        "max_reaction": 30.404498657277113,
+        "reaction_over_12": 47,
+        "reaction_over_20": 2,
+        "peak_id": [
+          30.404498657277113,
+          103266,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 30.404498657277113,
+        "cpu_ms": 39.69713946376819,
+        "mean_refusal_slip_mm": 10.488856025518302,
+        "early_vs_success": 0,
+        "worst_accepted": {
+          "seed": 103167,
+          "mode": "wrap",
+          "condition": "reduced",
+          "shape": "box",
+          "width_mm": 64.43,
+          "mass_g": 216.888,
+          "mu": 0.18,
+          "arm": "Differential",
+          "stop": "",
+          "abort_tick": -1,
+          "accepted": true,
+          "strict": false,
+          "outcome": "lag_or_slip",
+          "refuse": false,
+          "drop": false,
+          "false_hold": false,
+          "stable": 32,
+          "lag_mm": 6.373560272263982,
+          "slip_mm": 15.325994283861643,
+          "moved_mm": 33.43147926352623,
+          "landing_mm": 1.469107806186894,
+          "release": 218,
+          "supported": 7,
+          "opened": 10,
+          "mean_limit": 6.965833730438787,
+          "peak_reaction": 11.927467664413197,
+          "cpu_ms": 56.15673399999821
+        }
+      }
+    },
+    "carry_slick": {
+      "n": 900,
+      "sha": "699edfaae6a40351f492b84ef7d41a07d0898073",
+      "ci95_pp": [
+        0.0,
+        0.33333333333333337
+      ],
+      "cells": {
+        "00": 899,
+        "01": 1
+      },
+      "LoadGuard": {
+        "strict": 0,
+        "accepted": 1,
+        "drop": 0,
+        "refuse": 893,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 0,
+          "tripod": 0,
+          "wrap": 0
+        },
+        "failure": {
+          "slip": 878,
+          "drift": 16,
+          "lost_contact": 4,
+          "transfer": 1,
+          "lag_or_slip": 1
+        },
+        "above_static": 858,
+        "max_reaction": 43.962814911166575,
+        "reaction_over_12": 215,
+        "reaction_over_20": 26,
+        "peak_id": [
+          43.962814911166575,
+          103056,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 43.962814911166575,
+        "cpu_ms": 23.261784398888842,
+        "mean_refusal_slip_mm": 5.758524995177446,
+        "early_vs_success": 0,
+        "worst_accepted": {
+          "seed": 103240,
+          "mode": "wrap",
+          "condition": "slick",
+          "shape": "cylinder",
+          "width_mm": 46.186,
+          "mass_g": 58.44,
+          "mu": 0.04,
+          "arm": "LoadGuard",
+          "stop": "",
+          "abort_tick": -1,
+          "accepted": true,
+          "strict": false,
+          "outcome": "lag_or_slip",
+          "refuse": false,
+          "drop": false,
+          "false_hold": false,
+          "stable": 32,
+          "lag_mm": 0.5630567398991482,
+          "slip_mm": 11.333061639095309,
+          "moved_mm": 28.625609398157543,
+          "landing_mm": 7.793188904987081,
+          "release": 218,
+          "supported": 6,
+          "opened": 10,
+          "mean_limit": 6.925288718084616,
+          "peak_reaction": 28.19049153687192,
+          "cpu_ms": 60.67865099998926
+        }
+      },
+      "Differential": {
+        "strict": 1,
+        "accepted": 3,
+        "drop": 0,
+        "refuse": 893,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 0,
+          "tripod": 0,
+          "wrap": 1
+        },
+        "failure": {
+          "slip": 879,
+          "drift": 12,
+          "lag_or_slip": 2,
+          "lost_contact": 3,
+          "missing_support": 2,
+          "transfer": 1
+        },
+        "above_static": 858,
+        "max_reaction": 43.962814911166575,
+        "reaction_over_12": 215,
+        "reaction_over_20": 26,
+        "peak_id": [
+          43.962814911166575,
+          103056,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 43.962814911166575,
+        "cpu_ms": 23.121134407777888,
+        "mean_refusal_slip_mm": 5.872218193798112,
+        "early_vs_success": 0,
+        "worst_accepted": {
+          "seed": 103007,
+          "mode": "pinch",
+          "condition": "slick",
+          "shape": "box",
+          "width_mm": 70.395,
+          "mass_g": 50.849,
+          "mu": 0.04,
+          "arm": "Differential",
+          "stop": "",
+          "abort_tick": -1,
+          "accepted": true,
+          "strict": false,
+          "outcome": "lag_or_slip",
+          "refuse": false,
+          "drop": false,
+          "false_hold": false,
+          "stable": 32,
+          "lag_mm": 4.866315206402981,
+          "slip_mm": 11.311857459701535,
+          "moved_mm": 32.23450692633255,
+          "landing_mm": 0.22592525516199607,
+          "release": 218,
+          "supported": 7,
+          "opened": 10,
+          "mean_limit": 7.140082081249514,
+          "peak_reaction": 9.63236913838097,
+          "cpu_ms": 35.65860000000009
+        }
+      }
+    },
+    "carry_slick_heavy": {
+      "n": 276,
+      "sha": "699edfaae6a40351f492b84ef7d41a07d0898073",
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "cells": {
+        "00": 276
+      },
+      "LoadGuard": {
+        "strict": 0,
+        "accepted": 0,
+        "drop": 0,
+        "refuse": 276,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 0,
+          "tripod": 0,
+          "wrap": 0
+        },
+        "failure": {
+          "slip": 274,
+          "lost_contact": 2
+        },
+        "above_static": 276,
+        "max_reaction": 37.38808001795497,
+        "reaction_over_12": 31,
+        "reaction_over_20": 8,
+        "peak_id": [
+          37.38808001795497,
+          103266,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 37.38808001795497,
+        "cpu_ms": 22.36243424275343,
+        "mean_refusal_slip_mm": 3.161369457692601,
+        "early_vs_success": 0
+      },
+      "Differential": {
+        "strict": 0,
+        "accepted": 0,
+        "drop": 0,
+        "refuse": 276,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 0,
+          "tripod": 0,
+          "wrap": 0
+        },
+        "failure": {
+          "slip": 274,
+          "lost_contact": 2
+        },
+        "above_static": 276,
+        "max_reaction": 34.5382054437265,
+        "reaction_over_12": 30,
+        "reaction_over_20": 6,
+        "peak_id": [
+          34.5382054437265,
+          103012,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 34.5382054437265,
+        "cpu_ms": 22.238004702898646,
+        "mean_refusal_slip_mm": 3.552948056568463,
+        "early_vs_success": 0
+      }
+    },
+    "brake_reduced": {
+      "n": 900,
+      "sha": "a074e0692abb8c1aa4c6d67f21e926192b34083a",
+      "ci95_pp": [
+        11.444444444444445,
+        16.0
+      ],
+      "cells": {
+        "11": 559,
+        "00": 194,
+        "01": 135,
+        "10": 12
+      },
+      "Differential": {
+        "strict": 571,
+        "accepted": 729,
+        "drop": 3,
+        "refuse": 137,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 206,
+          "tripod": 203,
+          "wrap": 162
+        },
+        "failure": {
+          "lag_or_slip": 158,
+          "slip": 111,
+          "missing_support": 16,
+          "drift": 38,
+          "lost_contact": 4,
+          "unsupported": 2
+        },
+        "above_static": 0,
+        "max_reaction": 53.06171842671393,
+        "reaction_over_12": 113,
+        "reaction_over_20": 19,
+        "peak_id": [
+          53.06171842671393,
+          104248,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 53.06171842671393,
+        "cpu_ms": 46.93103365333327,
+        "mean_refusal_slip_mm": 10.577833908838285,
+        "early_vs_success": 0,
+        "worst_accepted": {
+          "seed": 104037,
+          "mode": "wrap",
+          "condition": "reduced",
+          "shape": "box",
+          "width_mm": 55.936,
+          "mass_g": 209.053,
+          "mu": 0.18,
+          "arm": "Differential",
+          "stop": "",
+          "abort_tick": -1,
+          "accepted": true,
+          "strict": false,
+          "outcome": "lag_or_slip",
+          "refuse": false,
+          "drop": false,
+          "false_hold": false,
+          "stable": 32,
+          "lag_mm": 6.682621999731151,
+          "slip_mm": 17.450936630604854,
+          "moved_mm": 33.25722923905268,
+          "landing_mm": 0.7125699337223373,
+          "release": 218,
+          "supported": 7,
+          "opened": 10,
+          "mean_limit": 6.94285812354906,
+          "peak_reaction": 10.21996835422581,
+          "cpu_ms": 58.20525199999693
+        }
+      },
+      "Brake": {
+        "strict": 694,
+        "accepted": 754,
+        "drop": 3,
+        "refuse": 114,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 212,
+          "tripod": 233,
+          "wrap": 249
+        },
+        "failure": {
+          "lag_or_slip": 60,
+          "slip": 117,
+          "unsupported": 6,
+          "drift": 10,
+          "lost_contact": 4,
+          "missing_support": 9
+        },
+        "above_static": 0,
+        "max_reaction": 52.49052162271229,
+        "reaction_over_12": 100,
+        "reaction_over_20": 18,
+        "peak_id": [
+          52.49052162271229,
+          104248,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 52.49052162271229,
+        "cpu_ms": 47.402062008888805,
+        "mean_refusal_slip_mm": 9.80141473858009,
+        "early_vs_success": 0,
+        "worst_accepted": {
+          "seed": 104067,
+          "mode": "tripod",
+          "condition": "reduced",
+          "shape": "box",
+          "width_mm": 71.948,
+          "mass_g": 225.999,
+          "mu": 0.18,
+          "arm": "Brake",
+          "stop": "",
+          "abort_tick": -1,
+          "accepted": true,
+          "strict": false,
+          "outcome": "lag_or_slip",
+          "refuse": false,
+          "drop": false,
+          "false_hold": false,
+          "stable": 32,
+          "lag_mm": 7.711865207278172,
+          "slip_mm": 14.071127109578702,
+          "moved_mm": 33.10975923269361,
+          "landing_mm": 2.4872987658847303,
+          "release": 218,
+          "supported": 7,
+          "opened": 10,
+          "mean_limit": 7.088335825998253,
+          "peak_reaction": 9.83896001899944,
+          "cpu_ms": 40.38612199999747
+        }
+      }
+    },
+    "brake_reduced_heavy": {
+      "n": 267,
+      "sha": "a074e0692abb8c1aa4c6d67f21e926192b34083a",
+      "ci95_pp": [
+        12.734082397003746,
+        20.59925093632959
+      ],
+      "cells": {
+        "11": 55,
+        "00": 162,
+        "01": 47,
+        "10": 3
+      },
+      "Differential": {
+        "strict": 58,
+        "accepted": 149,
+        "drop": 1,
+        "refuse": 100,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 21,
+          "tripod": 19,
+          "wrap": 18
+        },
+        "failure": {
+          "lag_or_slip": 91,
+          "slip": 96,
+          "drift": 11,
+          "missing_support": 8,
+          "lost_contact": 3
+        },
+        "above_static": 0,
+        "max_reaction": 28.884685123989403,
+        "reaction_over_12": 52,
+        "reaction_over_20": 3,
+        "peak_id": [
+          28.884685123989403,
+          104156,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 28.884685123989403,
+        "cpu_ms": 42.254681131086144,
+        "mean_refusal_slip_mm": 9.551574067946785,
+        "early_vs_success": 0,
+        "worst_accepted": {
+          "seed": 104037,
+          "mode": "wrap",
+          "condition": "reduced",
+          "shape": "box",
+          "width_mm": 55.936,
+          "mass_g": 209.053,
+          "mu": 0.18,
+          "arm": "Differential",
+          "stop": "",
+          "abort_tick": -1,
+          "accepted": true,
+          "strict": false,
+          "outcome": "lag_or_slip",
+          "refuse": false,
+          "drop": false,
+          "false_hold": false,
+          "stable": 32,
+          "lag_mm": 6.682621999731151,
+          "slip_mm": 17.450936630604854,
+          "moved_mm": 33.25722923905268,
+          "landing_mm": 0.7125699337223373,
+          "release": 218,
+          "supported": 7,
+          "opened": 10,
+          "mean_limit": 6.94285812354906,
+          "peak_reaction": 10.21996835422581,
+          "cpu_ms": 58.20525199999693
+        }
+      },
+      "Brake": {
+        "strict": 102,
+        "accepted": 154,
+        "drop": 1,
+        "refuse": 95,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 30,
+          "tripod": 31,
+          "wrap": 41
+        },
+        "failure": {
+          "lag_or_slip": 52,
+          "slip": 98,
+          "drift": 8,
+          "lost_contact": 3,
+          "missing_support": 3,
+          "unsupported": 1
+        },
+        "above_static": 0,
+        "max_reaction": 28.450770749539004,
+        "reaction_over_12": 38,
+        "reaction_over_20": 3,
+        "peak_id": [
+          28.450770749539004,
+          104156,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 28.450770749539004,
+        "cpu_ms": 43.74982740074905,
+        "mean_refusal_slip_mm": 9.354466213900425,
+        "early_vs_success": 0,
+        "worst_accepted": {
+          "seed": 104067,
+          "mode": "tripod",
+          "condition": "reduced",
+          "shape": "box",
+          "width_mm": 71.948,
+          "mass_g": 225.999,
+          "mu": 0.18,
+          "arm": "Brake",
+          "stop": "",
+          "abort_tick": -1,
+          "accepted": true,
+          "strict": false,
+          "outcome": "lag_or_slip",
+          "refuse": false,
+          "drop": false,
+          "false_hold": false,
+          "stable": 32,
+          "lag_mm": 7.711865207278172,
+          "slip_mm": 14.071127109578702,
+          "moved_mm": 33.10975923269361,
+          "landing_mm": 2.4872987658847303,
+          "release": 218,
+          "supported": 7,
+          "opened": 10,
+          "mean_limit": 7.088335825998253,
+          "peak_reaction": 9.83896001899944,
+          "cpu_ms": 40.38612199999747
+        }
+      }
+    },
+    "brake_slick": {
+      "n": 900,
+      "sha": "a074e0692abb8c1aa4c6d67f21e926192b34083a",
+      "ci95_pp": [
+        0.1111111111111111,
+        0.8888888888888888
+      ],
+      "cells": {
+        "00": 896,
+        "01": 4
+      },
+      "Differential": {
+        "strict": 0,
+        "accepted": 4,
+        "drop": 0,
+        "refuse": 889,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 0,
+          "tripod": 0,
+          "wrap": 0
+        },
+        "failure": {
+          "slip": 873,
+          "missing_support": 4,
+          "drift": 12,
+          "transfer": 1,
+          "lost_contact": 6,
+          "lag_or_slip": 4
+        },
+        "above_static": 846,
+        "max_reaction": 36.70824082495152,
+        "reaction_over_12": 212,
+        "reaction_over_20": 23,
+        "peak_id": [
+          36.70824082495152,
+          104156,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 36.70824082495152,
+        "cpu_ms": 23.78243594333341,
+        "mean_refusal_slip_mm": 5.70039718442031,
+        "early_vs_success": 0,
+        "worst_accepted": {
+          "seed": 104227,
+          "mode": "pinch",
+          "condition": "slick",
+          "shape": "box",
+          "width_mm": 39.109,
+          "mass_g": 50.776,
+          "mu": 0.04,
+          "arm": "Differential",
+          "stop": "",
+          "abort_tick": -1,
+          "accepted": true,
+          "strict": false,
+          "outcome": "lag_or_slip",
+          "refuse": false,
+          "drop": false,
+          "false_hold": false,
+          "stable": 32,
+          "lag_mm": 7.033145034169748,
+          "slip_mm": 13.218470693821244,
+          "moved_mm": 32.23416270910757,
+          "landing_mm": 0.5390210096709054,
+          "release": 218,
+          "supported": 7,
+          "opened": 10,
+          "mean_limit": 6.830592234297907,
+          "peak_reaction": 12.754280550026277,
+          "cpu_ms": 34.584100999992984
+        }
+      },
+      "Brake": {
+        "strict": 4,
+        "accepted": 14,
+        "drop": 0,
+        "refuse": 881,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 0,
+          "tripod": 0,
+          "wrap": 4
+        },
+        "failure": {
+          "slip": 869,
+          "missing_support": 3,
+          "drift": 8,
+          "lost_contact": 6,
+          "lag_or_slip": 10
+        },
+        "above_static": 846,
+        "max_reaction": 36.0551539322146,
+        "reaction_over_12": 199,
+        "reaction_over_20": 21,
+        "peak_id": [
+          36.0551539322146,
+          104156,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 36.0551539322146,
+        "cpu_ms": 24.112534287778022,
+        "mean_refusal_slip_mm": 5.137281143906982,
+        "early_vs_success": 0,
+        "worst_accepted": {
+          "seed": 104176,
+          "mode": "pinch",
+          "condition": "slick",
+          "shape": "cylinder",
+          "width_mm": 68.73,
+          "mass_g": 50.081,
+          "mu": 0.04,
+          "arm": "Brake",
+          "stop": "",
+          "abort_tick": -1,
+          "accepted": true,
+          "strict": false,
+          "outcome": "lag_or_slip",
+          "refuse": false,
+          "drop": false,
+          "false_hold": false,
+          "stable": 32,
+          "lag_mm": 0.4307307923533399,
+          "slip_mm": 15.545197552525009,
+          "moved_mm": 32.23305836112282,
+          "landing_mm": 0.22093662875820733,
+          "release": 218,
+          "supported": 7,
+          "opened": 10,
+          "mean_limit": 7.097497276319638,
+          "peak_reaction": 10.432918007288684,
+          "cpu_ms": 27.786998999999923
+        }
+      }
+    },
+    "brake_slick_heavy": {
+      "n": 267,
+      "sha": "a074e0692abb8c1aa4c6d67f21e926192b34083a",
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "cells": {
+        "00": 267
+      },
+      "Differential": {
+        "strict": 0,
+        "accepted": 0,
+        "drop": 0,
+        "refuse": 267,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 0,
+          "tripod": 0,
+          "wrap": 0
+        },
+        "failure": {
+          "slip": 263,
+          "lost_contact": 4
+        },
+        "above_static": 267,
+        "max_reaction": 36.70824082495152,
+        "reaction_over_12": 31,
+        "reaction_over_20": 2,
+        "peak_id": [
+          36.70824082495152,
+          104156,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 36.70824082495152,
+        "cpu_ms": 22.845389805243773,
+        "mean_refusal_slip_mm": 3.505626618733966,
+        "early_vs_success": 0
+      },
+      "Brake": {
+        "strict": 0,
+        "accepted": 0,
+        "drop": 0,
+        "refuse": 267,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 0,
+          "tripod": 0,
+          "wrap": 0
+        },
+        "failure": {
+          "slip": 263,
+          "lost_contact": 4
+        },
+        "above_static": 267,
+        "max_reaction": 36.0551539322146,
+        "reaction_over_12": 29,
+        "reaction_over_20": 2,
+        "peak_id": [
+          36.0551539322146,
+          104156,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 36.0551539322146,
+        "cpu_ms": 23.33171757303414,
+        "mean_refusal_slip_mm": 2.7600563775274973,
+        "early_vs_success": 0
+      }
+    },
+    "edge_reduced": {
+      "n": 900,
+      "sha": "c6ad8696b1b2ed060be0dabd23a96184b2340e60",
+      "ci95_pp": [
+        -1.7777777777777777,
+        0.4444444444444444
+      ],
+      "cells": {
+        "11": 686,
+        "00": 190,
+        "01": 9,
+        "10": 15
+      },
+      "Brake": {
+        "strict": 701,
+        "accepted": 754,
+        "drop": 1,
+        "refuse": 123,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 216,
+          "tripod": 237,
+          "wrap": 248
+        },
+        "failure": {
+          "slip": 121,
+          "drift": 13,
+          "lag_or_slip": 53,
+          "lost_contact": 4,
+          "missing_support": 7,
+          "unsupported": 1
+        },
+        "above_static": 0,
+        "max_reaction": 36.73780432629549,
+        "reaction_over_12": 94,
+        "reaction_over_20": 18,
+        "peak_id": [
+          36.73780432629549,
+          108060,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 36.73780432629549,
+        "cpu_ms": 44.10642478888876,
+        "mean_refusal_slip_mm": 10.198198251452867,
+        "early_vs_success": 0,
+        "worst_accepted": {
+          "seed": 108087,
+          "mode": "pinch",
+          "condition": "reduced",
+          "shape": "box",
+          "width_mm": 62.478,
+          "mass_g": 237.03,
+          "mu": 0.18,
+          "arm": "Brake",
+          "stop": "",
+          "abort_tick": -1,
+          "accepted": true,
+          "strict": false,
+          "outcome": "lag_or_slip",
+          "refuse": false,
+          "drop": false,
+          "false_hold": false,
+          "stable": 32,
+          "lag_mm": 7.751138578238191,
+          "slip_mm": 14.407513567477078,
+          "moved_mm": 33.055758673195704,
+          "landing_mm": 1.0581308823187143,
+          "release": 218,
+          "supported": 7,
+          "opened": 10,
+          "mean_limit": 7.027457238266625,
+          "peak_reaction": 9.777612454479847,
+          "edge_relief": 0.0,
+          "cpu_ms": 36.69805499999512
+        }
+      },
+      "EdgeRelief": {
+        "strict": 695,
+        "accepted": 745,
+        "drop": 1,
+        "refuse": 132,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 216,
+          "tripod": 237,
+          "wrap": 242
+        },
+        "failure": {
+          "slip": 133,
+          "drift": 13,
+          "lag_or_slip": 50,
+          "missing_support": 8,
+          "unsupported": 1
+        },
+        "above_static": 0,
+        "max_reaction": 26.481685137125545,
+        "reaction_over_12": 20,
+        "reaction_over_20": 2,
+        "peak_id": [
+          26.481685137125545,
+          108274,
+          "wrap"
+        ],
+        "relief_active": 150,
+        "wrap_peak": 26.481685137125545,
+        "cpu_ms": 42.43435243999958,
+        "mean_refusal_slip_mm": 10.106425804670534,
+        "early_vs_success": 0,
+        "worst_accepted": {
+          "seed": 108087,
+          "mode": "pinch",
+          "condition": "reduced",
+          "shape": "box",
+          "width_mm": 62.478,
+          "mass_g": 237.03,
+          "mu": 0.18,
+          "arm": "EdgeRelief",
+          "stop": "",
+          "abort_tick": -1,
+          "accepted": true,
+          "strict": false,
+          "outcome": "lag_or_slip",
+          "refuse": false,
+          "drop": false,
+          "false_hold": false,
+          "stable": 32,
+          "lag_mm": 7.751138578238191,
+          "slip_mm": 14.407513567477078,
+          "moved_mm": 33.055758673195704,
+          "landing_mm": 1.0581308823187143,
+          "release": 218,
+          "supported": 7,
+          "opened": 10,
+          "mean_limit": 7.027457238266625,
+          "peak_reaction": 9.777612454479847,
+          "edge_relief": 0.0,
+          "cpu_ms": 34.122414000002266
+        }
+      }
+    },
+    "edge_reduced_heavy": {
+      "n": 261,
+      "sha": "c6ad8696b1b2ed060be0dabd23a96184b2340e60",
+      "ci95_pp": [
+        -6.896551724137931,
+        -0.38314176245210724
+      ],
+      "cells": {
+        "11": 88,
+        "01": 5,
+        "00": 154,
+        "10": 14
+      },
+      "Brake": {
+        "strict": 102,
+        "accepted": 148,
+        "drop": 1,
+        "refuse": 102,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 30,
+          "tripod": 33,
+          "wrap": 39
+        },
+        "failure": {
+          "lag_or_slip": 46,
+          "slip": 103,
+          "drift": 6,
+          "lost_contact": 2,
+          "missing_support": 2
+        },
+        "above_static": 0,
+        "max_reaction": 23.266741489663254,
+        "reaction_over_12": 32,
+        "reaction_over_20": 2,
+        "peak_id": [
+          23.266741489663254,
+          108276,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 23.266741489663254,
+        "cpu_ms": 41.53415953256664,
+        "mean_refusal_slip_mm": 9.84001751828033,
+        "early_vs_success": 0,
+        "worst_accepted": {
+          "seed": 108087,
+          "mode": "pinch",
+          "condition": "reduced",
+          "shape": "box",
+          "width_mm": 62.478,
+          "mass_g": 237.03,
+          "mu": 0.18,
+          "arm": "Brake",
+          "stop": "",
+          "abort_tick": -1,
+          "accepted": true,
+          "strict": false,
+          "outcome": "lag_or_slip",
+          "refuse": false,
+          "drop": false,
+          "false_hold": false,
+          "stable": 32,
+          "lag_mm": 7.751138578238191,
+          "slip_mm": 14.407513567477078,
+          "moved_mm": 33.055758673195704,
+          "landing_mm": 1.0581308823187143,
+          "release": 218,
+          "supported": 7,
+          "opened": 10,
+          "mean_limit": 7.027457238266625,
+          "peak_reaction": 9.777612454479847,
+          "edge_relief": 0.0,
+          "cpu_ms": 36.69805499999512
+        }
+      },
+      "EdgeRelief": {
+        "strict": 93,
+        "accepted": 136,
+        "drop": 1,
+        "refuse": 114,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 30,
+          "tripod": 33,
+          "wrap": 30
+        },
+        "failure": {
+          "slip": 116,
+          "lag_or_slip": 43,
+          "missing_support": 3,
+          "drift": 6
+        },
+        "above_static": 0,
+        "max_reaction": 22.6355737348829,
+        "reaction_over_12": 16,
+        "reaction_over_20": 1,
+        "peak_id": [
+          22.6355737348829,
+          108066,
+          "wrap"
+        ],
+        "relief_active": 43,
+        "wrap_peak": 22.6355737348829,
+        "cpu_ms": 38.211296927202106,
+        "mean_refusal_slip_mm": 9.49286651425035,
+        "early_vs_success": 0,
+        "worst_accepted": {
+          "seed": 108087,
+          "mode": "pinch",
+          "condition": "reduced",
+          "shape": "box",
+          "width_mm": 62.478,
+          "mass_g": 237.03,
+          "mu": 0.18,
+          "arm": "EdgeRelief",
+          "stop": "",
+          "abort_tick": -1,
+          "accepted": true,
+          "strict": false,
+          "outcome": "lag_or_slip",
+          "refuse": false,
+          "drop": false,
+          "false_hold": false,
+          "stable": 32,
+          "lag_mm": 7.751138578238191,
+          "slip_mm": 14.407513567477078,
+          "moved_mm": 33.055758673195704,
+          "landing_mm": 1.0581308823187143,
+          "release": 218,
+          "supported": 7,
+          "opened": 10,
+          "mean_limit": 7.027457238266625,
+          "peak_reaction": 9.777612454479847,
+          "edge_relief": 0.0,
+          "cpu_ms": 34.122414000002266
+        }
+      }
+    },
+    "edge_slick": {
+      "n": 900,
+      "sha": "c6ad8696b1b2ed060be0dabd23a96184b2340e60",
+      "ci95_pp": [
+        -0.5555555555555556,
+        0.0
+      ],
+      "cells": {
+        "00": 898,
+        "10": 2
+      },
+      "Brake": {
+        "strict": 2,
+        "accepted": 4,
+        "drop": 0,
+        "refuse": 888,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 0,
+          "tripod": 0,
+          "wrap": 2
+        },
+        "failure": {
+          "slip": 883,
+          "missing_support": 4,
+          "drift": 6,
+          "lost_contact": 3,
+          "lag_or_slip": 2
+        },
+        "above_static": 849,
+        "max_reaction": 42.018404465151846,
+        "reaction_over_12": 204,
+        "reaction_over_20": 24,
+        "peak_id": [
+          42.018404465151846,
+          108130,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 42.018404465151846,
+        "cpu_ms": 22.79987815111118,
+        "mean_refusal_slip_mm": 5.132438156231485,
+        "early_vs_success": 0,
+        "worst_accepted": {
+          "seed": 108033,
+          "mode": "wrap",
+          "condition": "slick",
+          "shape": "box",
+          "width_mm": 68.943,
+          "mass_g": 53.114,
+          "mu": 0.04,
+          "arm": "Brake",
+          "stop": "",
+          "abort_tick": -1,
+          "accepted": true,
+          "strict": false,
+          "outcome": "lag_or_slip",
+          "refuse": false,
+          "drop": false,
+          "false_hold": false,
+          "stable": 32,
+          "lag_mm": 5.768409296641082,
+          "slip_mm": 11.867221251670655,
+          "moved_mm": 32.549601322747506,
+          "landing_mm": 0.4264482049678102,
+          "release": 218,
+          "supported": 7,
+          "opened": 10,
+          "mean_limit": 7.079759388341066,
+          "peak_reaction": 9.63011827650151,
+          "edge_relief": 0.0,
+          "cpu_ms": 65.80690500000053
+        }
+      },
+      "EdgeRelief": {
+        "strict": 0,
+        "accepted": 2,
+        "drop": 0,
+        "refuse": 889,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 0,
+          "tripod": 0,
+          "wrap": 0
+        },
+        "failure": {
+          "slip": 884,
+          "missing_support": 4,
+          "drift": 10,
+          "lag_or_slip": 2
+        },
+        "above_static": 849,
+        "max_reaction": 25.00065152661039,
+        "reaction_over_12": 150,
+        "reaction_over_20": 9,
+        "peak_id": [
+          25.00065152661039,
+          108168,
+          "wrap"
+        ],
+        "relief_active": 150,
+        "wrap_peak": 25.00065152661039,
+        "cpu_ms": 22.228606814444277,
+        "mean_refusal_slip_mm": 5.102327891828788,
+        "early_vs_success": 0,
+        "worst_accepted": {
+          "seed": 108033,
+          "mode": "wrap",
+          "condition": "slick",
+          "shape": "box",
+          "width_mm": 68.943,
+          "mass_g": 53.114,
+          "mu": 0.04,
+          "arm": "EdgeRelief",
+          "stop": "",
+          "abort_tick": -1,
+          "accepted": true,
+          "strict": false,
+          "outcome": "lag_or_slip",
+          "refuse": false,
+          "drop": false,
+          "false_hold": false,
+          "stable": 32,
+          "lag_mm": 5.768409296641082,
+          "slip_mm": 11.867221251670655,
+          "moved_mm": 32.549601322747506,
+          "landing_mm": 0.4264482049678102,
+          "release": 218,
+          "supported": 7,
+          "opened": 10,
+          "mean_limit": 7.079759388341066,
+          "peak_reaction": 9.63011827650151,
+          "edge_relief": 0.0,
+          "cpu_ms": 64.67507600000033
+        }
+      }
+    },
+    "edge_slick_heavy": {
+      "n": 261,
+      "sha": "c6ad8696b1b2ed060be0dabd23a96184b2340e60",
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "cells": {
+        "00": 261
+      },
+      "Brake": {
+        "strict": 0,
+        "accepted": 0,
+        "drop": 0,
+        "refuse": 261,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 0,
+          "tripod": 0,
+          "wrap": 0
+        },
+        "failure": {
+          "slip": 259,
+          "lost_contact": 2
+        },
+        "above_static": 261,
+        "max_reaction": 29.153937935994065,
+        "reaction_over_12": 29,
+        "reaction_over_20": 2,
+        "peak_id": [
+          29.153937935994065,
+          108214,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 29.153937935994065,
+        "cpu_ms": 22.097589662835528,
+        "mean_refusal_slip_mm": 2.8272903881008005,
+        "early_vs_success": 0
+      },
+      "EdgeRelief": {
+        "strict": 0,
+        "accepted": 0,
+        "drop": 0,
+        "refuse": 261,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 0,
+          "tripod": 0,
+          "wrap": 0
+        },
+        "failure": {
+          "slip": 261
+        },
+        "above_static": 261,
+        "max_reaction": 15.811250596422035,
+        "reaction_over_12": 7,
+        "reaction_over_20": 0,
+        "peak_id": [
+          15.811250596422035,
+          108214,
+          "wrap"
+        ],
+        "relief_active": 43,
+        "wrap_peak": 15.811250596422035,
+        "cpu_ms": 21.66395415708781,
+        "mean_refusal_slip_mm": 2.8528029211937254,
+        "early_vs_success": 0
+      }
+    },
+    "traction_reduced": {
+      "n": 900,
+      "sha": "c8e01a17b5bbd46218fc66b6248155fbad4671a4",
+      "ci95_pp": [
+        -1.3333333333333335,
+        1.7777777777777777
+      ],
+      "cells": {
+        "11": 676,
+        "01": 25,
+        "00": 176,
+        "10": 23
+      },
+      "Brake": {
+        "strict": 699,
+        "accepted": 754,
+        "drop": 2,
+        "refuse": 126,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 206,
+          "tripod": 238,
+          "wrap": 255
+        },
+        "failure": {
+          "lag_or_slip": 55,
+          "unsupported": 5,
+          "slip": 120,
+          "missing_support": 9,
+          "drift": 8,
+          "lost_contact": 4
+        },
+        "above_static": 0,
+        "max_reaction": 30.163462239865197,
+        "reaction_over_12": 89,
+        "reaction_over_20": 15,
+        "peak_id": [
+          30.163462239865197,
+          110140,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 30.163462239865197,
+        "cpu_ms": 50.0651115822222,
+        "mean_refusal_slip_mm": 9.866797472665821,
+        "early_vs_success": 0,
+        "worst_accepted": {
+          "seed": 110287,
+          "mode": "tripod",
+          "condition": "reduced",
+          "shape": "box",
+          "width_mm": 68.496,
+          "mass_g": 208.696,
+          "mu": 0.18,
+          "arm": "Brake",
+          "stop": "",
+          "abort_tick": -1,
+          "accepted": true,
+          "strict": false,
+          "outcome": "lag_or_slip",
+          "refuse": false,
+          "drop": false,
+          "false_hold": false,
+          "stable": 32,
+          "lag_mm": 8.187320741778782,
+          "slip_mm": 13.887856672749825,
+          "moved_mm": 33.02754221909609,
+          "landing_mm": 2.0149973862006845,
+          "release": 218,
+          "supported": 7,
+          "opened": 10,
+          "mean_limit": 7.057700905048144,
+          "peak_reaction": 9.928614837659879,
+          "edge_relief": 0.0,
+          "cpu_ms": 40.94866900001648
+        }
+      },
+      "Traction": {
+        "strict": 701,
+        "accepted": 744,
+        "drop": 2,
+        "refuse": 125,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 206,
+          "tripod": 236,
+          "wrap": 259
+        },
+        "failure": {
+          "slip": 125,
+          "lag_or_slip": 43,
+          "drift": 7,
+          "missing_support": 12,
+          "transfer_interlock": 2,
+          "unsupported": 6,
+          "lost_contact": 4
+        },
+        "above_static": 0,
+        "max_reaction": 30.163462239865197,
+        "reaction_over_12": 93,
+        "reaction_over_20": 13,
+        "peak_id": [
+          30.163462239865197,
+          110140,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 30.163462239865197,
+        "cpu_ms": 50.42790024999987,
+        "mean_refusal_slip_mm": 10.536518658463546,
+        "early_vs_success": 0,
+        "worst_accepted": {
+          "seed": 110231,
+          "mode": "pinch",
+          "condition": "reduced",
+          "shape": "box",
+          "width_mm": 75.248,
+          "mass_g": 209.14,
+          "mu": 0.18,
+          "arm": "Traction",
+          "stop": "",
+          "abort_tick": -1,
+          "accepted": true,
+          "strict": false,
+          "outcome": "lag_or_slip",
+          "refuse": false,
+          "drop": false,
+          "false_hold": false,
+          "stable": 32,
+          "lag_mm": 8.021491947830715,
+          "slip_mm": 13.498870931542827,
+          "moved_mm": 32.931433620299345,
+          "landing_mm": 1.3629654389731125,
+          "release": 218,
+          "supported": 7,
+          "opened": 10,
+          "mean_limit": 7.130406118103245,
+          "peak_reaction": 10.228302331232555,
+          "edge_relief": 0.0,
+          "cpu_ms": 30.581415000000334
+        }
+      }
+    },
+    "traction_reduced_heavy": {
+      "n": 240,
+      "sha": "c8e01a17b5bbd46218fc66b6248155fbad4671a4",
+      "ci95_pp": [
+        -0.8333333333333334,
+        6.666666666666667
+      ],
+      "cells": {
+        "11": 77,
+        "01": 14,
+        "00": 142,
+        "10": 7
+      },
+      "Brake": {
+        "strict": 84,
+        "accepted": 133,
+        "drop": 0,
+        "refuse": 103,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 22,
+          "tripod": 26,
+          "wrap": 36
+        },
+        "failure": {
+          "lag_or_slip": 49,
+          "slip": 100,
+          "drift": 3,
+          "lost_contact": 3,
+          "missing_support": 1
+        },
+        "above_static": 0,
+        "max_reaction": 22.790082614293958,
+        "reaction_over_12": 33,
+        "reaction_over_20": 2,
+        "peak_id": [
+          22.790082614293958,
+          110070,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 22.790082614293958,
+        "cpu_ms": 43.986654879166544,
+        "mean_refusal_slip_mm": 9.213033453668837,
+        "early_vs_success": 0,
+        "worst_accepted": {
+          "seed": 110287,
+          "mode": "tripod",
+          "condition": "reduced",
+          "shape": "box",
+          "width_mm": 68.496,
+          "mass_g": 208.696,
+          "mu": 0.18,
+          "arm": "Brake",
+          "stop": "",
+          "abort_tick": -1,
+          "accepted": true,
+          "strict": false,
+          "outcome": "lag_or_slip",
+          "refuse": false,
+          "drop": false,
+          "false_hold": false,
+          "stable": 32,
+          "lag_mm": 8.187320741778782,
+          "slip_mm": 13.887856672749825,
+          "moved_mm": 33.02754221909609,
+          "landing_mm": 2.0149973862006845,
+          "release": 218,
+          "supported": 7,
+          "opened": 10,
+          "mean_limit": 7.057700905048144,
+          "peak_reaction": 9.928614837659879,
+          "edge_relief": 0.0,
+          "cpu_ms": 40.94866900001648
+        }
+      },
+      "Traction": {
+        "strict": 91,
+        "accepted": 129,
+        "drop": 0,
+        "refuse": 98,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 25,
+          "tripod": 26,
+          "wrap": 40
+        },
+        "failure": {
+          "slip": 98,
+          "lag_or_slip": 38,
+          "transfer_interlock": 2,
+          "lost_contact": 3,
+          "drift": 4,
+          "missing_support": 2,
+          "unsupported": 2
+        },
+        "above_static": 0,
+        "max_reaction": 23.507891155993917,
+        "reaction_over_12": 34,
+        "reaction_over_20": 2,
+        "peak_id": [
+          23.507891155993917,
+          110070,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 23.507891155993917,
+        "cpu_ms": 44.78090619166637,
+        "mean_refusal_slip_mm": 9.655094680847368,
+        "early_vs_success": 0,
+        "worst_accepted": {
+          "seed": 110231,
+          "mode": "pinch",
+          "condition": "reduced",
+          "shape": "box",
+          "width_mm": 75.248,
+          "mass_g": 209.14,
+          "mu": 0.18,
+          "arm": "Traction",
+          "stop": "",
+          "abort_tick": -1,
+          "accepted": true,
+          "strict": false,
+          "outcome": "lag_or_slip",
+          "refuse": false,
+          "drop": false,
+          "false_hold": false,
+          "stable": 32,
+          "lag_mm": 8.021491947830715,
+          "slip_mm": 13.498870931542827,
+          "moved_mm": 32.931433620299345,
+          "landing_mm": 1.3629654389731125,
+          "release": 218,
+          "supported": 7,
+          "opened": 10,
+          "mean_limit": 7.130406118103245,
+          "peak_reaction": 10.228302331232555,
+          "edge_relief": 0.0,
+          "cpu_ms": 30.581415000000334
+        }
+      }
+    },
+    "traction_slick": {
+      "n": 900,
+      "sha": "c8e01a17b5bbd46218fc66b6248155fbad4671a4",
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "cells": {
+        "00": 898,
+        "11": 2
+      },
+      "Brake": {
+        "strict": 2,
+        "accepted": 6,
+        "drop": 0,
+        "refuse": 890,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 0,
+          "tripod": 0,
+          "wrap": 2
+        },
+        "failure": {
+          "slip": 884,
+          "drift": 5,
+          "lost_contact": 4,
+          "lag_or_slip": 4,
+          "transfer_interlock": 1
+        },
+        "above_static": 864,
+        "max_reaction": 34.28957496433739,
+        "reaction_over_12": 201,
+        "reaction_over_20": 16,
+        "peak_id": [
+          34.28957496433739,
+          110196,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 34.28957496433739,
+        "cpu_ms": 25.918605381111053,
+        "mean_refusal_slip_mm": 5.401297708465338,
+        "early_vs_success": 0,
+        "worst_accepted": {
+          "seed": 110279,
+          "mode": "pinch",
+          "condition": "slick",
+          "shape": "box",
+          "width_mm": 77.676,
+          "mass_g": 51.635,
+          "mu": 0.04,
+          "arm": "Brake",
+          "stop": "",
+          "abort_tick": -1,
+          "accepted": true,
+          "strict": false,
+          "outcome": "lag_or_slip",
+          "refuse": false,
+          "drop": false,
+          "false_hold": false,
+          "stable": 32,
+          "lag_mm": 6.556710633820788,
+          "slip_mm": 12.394495938799825,
+          "moved_mm": 32.2468374167305,
+          "landing_mm": 0.46142270333243635,
+          "release": 218,
+          "supported": 7,
+          "opened": 10,
+          "mean_limit": 7.203678712604628,
+          "peak_reaction": 9.63733294198098,
+          "edge_relief": 0.0,
+          "cpu_ms": 32.43037699999718
+        }
+      },
+      "Traction": {
+        "strict": 2,
+        "accepted": 5,
+        "drop": 0,
+        "refuse": 891,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 0,
+          "tripod": 0,
+          "wrap": 2
+        },
+        "failure": {
+          "slip": 255,
+          "traction_shortfall": 627,
+          "drift": 4,
+          "lost_contact": 4,
+          "lag_or_slip": 3,
+          "transfer_interlock": 4,
+          "missing_support": 1
+        },
+        "above_static": 864,
+        "max_reaction": 34.5044428263628,
+        "reaction_over_12": 160,
+        "reaction_over_20": 14,
+        "peak_id": [
+          34.5044428263628,
+          110120,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 34.5044428263628,
+        "cpu_ms": 25.376702290000217,
+        "mean_refusal_slip_mm": 3.5709790707391367,
+        "early_vs_success": 0,
+        "worst_accepted": {
+          "seed": 110279,
+          "mode": "pinch",
+          "condition": "slick",
+          "shape": "box",
+          "width_mm": 77.676,
+          "mass_g": 51.635,
+          "mu": 0.04,
+          "arm": "Traction",
+          "stop": "",
+          "abort_tick": -1,
+          "accepted": true,
+          "strict": false,
+          "outcome": "lag_or_slip",
+          "refuse": false,
+          "drop": false,
+          "false_hold": false,
+          "stable": 32,
+          "lag_mm": 6.594046966883184,
+          "slip_mm": 12.38751020755032,
+          "moved_mm": 32.239853068520816,
+          "landing_mm": 2.4383684638028025,
+          "release": 218,
+          "supported": 7,
+          "opened": 10,
+          "mean_limit": 7.203362620203306,
+          "peak_reaction": 9.644051228837515,
+          "edge_relief": 0.0,
+          "cpu_ms": 38.37519999999017
+        }
+      }
+    },
+    "traction_slick_heavy": {
+      "n": 240,
+      "sha": "c8e01a17b5bbd46218fc66b6248155fbad4671a4",
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "cells": {
+        "00": 240
+      },
+      "Brake": {
+        "strict": 0,
+        "accepted": 0,
+        "drop": 0,
+        "refuse": 240,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 0,
+          "tripod": 0,
+          "wrap": 0
+        },
+        "failure": {
+          "slip": 237,
+          "lost_contact": 3
+        },
+        "above_static": 240,
+        "max_reaction": 28.82964913711723,
+        "reaction_over_12": 29,
+        "reaction_over_20": 2,
+        "peak_id": [
+          28.82964913711723,
+          110070,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 28.82964913711723,
+        "cpu_ms": 24.197671370833543,
+        "mean_refusal_slip_mm": 2.7669344679907497,
+        "early_vs_success": 0
+      },
+      "Traction": {
+        "strict": 0,
+        "accepted": 0,
+        "drop": 0,
+        "refuse": 240,
+        "false_hold": 0,
+        "modes": {
+          "pinch": 0,
+          "tripod": 0,
+          "wrap": 0
+        },
+        "failure": {
+          "slip": 14,
+          "traction_shortfall": 223,
+          "lost_contact": 3
+        },
+        "above_static": 240,
+        "max_reaction": 28.77131855186059,
+        "reaction_over_12": 24,
+        "reaction_over_20": 2,
+        "peak_id": [
+          28.77131855186059,
+          110070,
+          "wrap"
+        ],
+        "relief_active": 0,
+        "wrap_peak": 28.77131855186059,
+        "cpu_ms": 23.396969929166865,
+        "mean_refusal_slip_mm": 1.4908972545999672,
+        "early_vs_success": 0
+      }
+    },
+    "pages": {
+      "cells": {
+        "11": 88,
+        "00": 10,
+        "01": 2
+      },
+      "extra_probes": 0
+    },
+    "pages2": {
+      "cells": {
+        "11": 90,
+        "01": 10
+      },
+      "extra_probes": 144
+    },
+    "hole": {
+      "cells": {
+        "11": 49,
+        "01": 42,
+        "00": 9
+      },
+      "extra_probes": 0
+    },
+    "hole2": {
+      "cells": {
+        "11": 95,
+        "01": 5
+      },
+      "extra_probes": 0
+    }
+  }
+}

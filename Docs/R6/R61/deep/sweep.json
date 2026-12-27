@@ -1,0 +1,68 @@
+{
+  "pair": [
+    "approach",
+    "sweep"
+  ],
+  "n": 100,
+  "before": 88,
+  "after": 90,
+  "cells": {
+    "00": 10,
+    "01": 2,
+    "10": 0,
+    "11": 88
+  },
+  "pp": 2.0,
+  "ci95_pp": [
+    0.0,
+    5.0
+  ],
+  "regressions": [],
+  "recovered": [
+    101071,
+    101083
+  ],
+  "double": [
+    9,
+    9
+  ],
+  "loss": [
+    {
+      "caught": [
+        2,
+        0
+      ],
+      "ok": false,
+      "double": false,
+      "stop": true,
+      "pins": 0
+    },
+    {
+      "caught": [
+        2,
+        0
+      ],
+      "ok": false,
+      "double": false,
+      "stop": true,
+      "pins": 0
+    },
+    {
+      "caught": [
+        2,
+        0
+      ],
+      "ok": false,
+      "double": false,
+      "stop": true,
+      "pins": 0
+    }
+  ],
+  "sha": "0571f6cbec7196a43918772aa6edca958c9c4bc4",
+  "cmd": [
+    "Tools/R6/touch_study.py",
+    "../r61deep/pages",
+    "confirm",
+    "page"
+  ]
+}

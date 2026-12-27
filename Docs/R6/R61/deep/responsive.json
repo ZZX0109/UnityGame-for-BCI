@@ -1,0 +1,149 @@
+{
+  "pair": [
+    "passive",
+    "responsive"
+  ],
+  "n": 100,
+  "before": 49,
+  "after": 91,
+  "cells": {
+    "00": 9,
+    "01": 42,
+    "10": 0,
+    "11": 49
+  },
+  "pp": 42.0,
+  "ci95_pp": [
+    32.0,
+    52.0
+  ],
+  "regressions": [],
+  "recovered": [
+    101001,
+    101002,
+    101003,
+    101004,
+    101007,
+    101009,
+    101012,
+    101014,
+    101018,
+    101019,
+    101023,
+    101025,
+    101027,
+    101029,
+    101030,
+    101035,
+    101036,
+    101041,
+    101043,
+    101044,
+    101045,
+    101051,
+    101052,
+    101054,
+    101055,
+    101056,
+    101057,
+    101059,
+    101061,
+    101063,
+    101064,
+    101065,
+    101069,
+    101074,
+    101075,
+    101076,
+    101081,
+    101083,
+    101085,
+    101089,
+    101091,
+    101095
+  ],
+  "peak_strain": [
+    0.39535779231571055,
+    0.13819989181141112
+  ],
+  "mean_travel_mm": 1.7948362765075194,
+  "negative": [
+    {
+      "ok": false,
+      "reason": "support_lost",
+      "cut": 1,
+      "steps": 13,
+      "peak": 0.0,
+      "max_strain": 0.0,
+      "direction": 0,
+      "aid": 0.0
+    },
+    {
+      "ok": false,
+      "reason": "support_lost",
+      "cut": 1,
+      "steps": 49,
+      "peak": 0.0001466699937693501,
+      "max_strain": 0.01858484095273849,
+      "direction": 1,
+      "aid": 0.001
+    },
+    {
+      "ok": false,
+      "reason": "reverse",
+      "cut": 1,
+      "steps": 49,
+      "peak": 0.00015623468681374118,
+      "max_strain": 0.04054853304339057,
+      "direction": -1,
+      "aid": 0.001
+    },
+    {
+      "ok": false,
+      "reason": "incomplete",
+      "cut": 1,
+      "steps": 49,
+      "peak": 0.0001466699937693501,
+      "max_strain": 0.01858484095273849,
+      "direction": 1,
+      "aid": 0.001
+    },
+    {
+      "ok": false,
+      "reason": "outside_aperture",
+      "cut": 1,
+      "steps": 49,
+      "peak": 0.0030477368738171242,
+      "max_strain": 1.300329688641988,
+      "direction": 1,
+      "aid": 0.005
+    },
+    {
+      "ok": false,
+      "reason": "outside_aperture",
+      "cut": 1,
+      "steps": 49,
+      "peak": 0.005553290506346739,
+      "max_strain": 1.4931075428892089,
+      "direction": 1,
+      "aid": 0.0
+    },
+    {
+      "ok": false,
+      "reason": "outside_aperture",
+      "cut": 1,
+      "steps": 49,
+      "peak": 0.0,
+      "max_strain": 0.0,
+      "direction": 1,
+      "aid": 0.0
+    }
+  ],
+  "sha": "0571f6cbec7196a43918772aa6edca958c9c4bc4",
+  "cmd": [
+    "Tools/R6/touch_study.py",
+    "../r61deep/hole",
+    "confirm",
+    "hole"
+  ]
+}

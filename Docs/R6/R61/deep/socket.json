@@ -1,0 +1,16 @@
+{
+  "sha": "f95c20bc03c473ea1df6f628646986fbc640273d",
+  "cmd": [
+    "port_parity.py",
+    "/workspace/r61deep/checked-port"
+  ],
+  "input_sha256": "7dfc438f5ef440adcbd99be6b3c3cc1e28b1007fcccc6a240de2e47afa3c2c6b",
+  "steps": 1410,
+  "disagreement": 0,
+  "first": null,
+  "max_mm_deg_strain": [
+    6.566793369754027e-14,
+    0.0,
+    1.9984014443252818e-15
+  ]
+}
