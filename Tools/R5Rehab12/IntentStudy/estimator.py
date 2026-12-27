@@ -24,7 +24,7 @@ TRANSITION = np.array([[stay,turn,via_rest],[turn,stay,via_rest],
                        [(1-stay)/2,(1-stay)/2,stay]])
 
 
-def features(windows, reference=None):
+def features(windows, reference=None, bases=BASIS):
     """Batch version for training, single trailing window in the streaming path.
     4 resolutions x 2 spatial pools x 5 statistics. No absolute phase features.
     """
@@ -34,7 +34,7 @@ def features(windows, reference=None):
     columns=[]
     if reference is None:
         reference={}
-    for n,basis in BASIS.items():
+    for n,basis in bases.items():
         amplitude=np.abs(windows[:,:,-n:]@basis)*2/n
         for size in (3,6):
             power=np.maximum(amplitude[:,:size].mean(axis=1),1e-6)
@@ -115,8 +115,11 @@ class Online:
                     scores=np.maximum(scores,0.)
         return softmax(scores)
 
+    def vector(self,window):
+        return features(window[ELECTRODES][None],self.reference)[0]
+
     def predict(self,window):
-        vector=features(window[ELECTRODES][None],self.reference)[0]
+        vector=self.vector(window)
         raw=self.probabilities(vector)
         if self.mode in ('linear_filter','filtered'):
             weighted=raw*(self.posterior@TRANSITION)

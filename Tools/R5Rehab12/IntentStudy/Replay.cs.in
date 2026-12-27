@@ -1,0 +1,96 @@
+// Standalone trial harness, built alongside the pinned R4 and R5 sources.
+// Only packets and an independently randomized object displacement cross this boundary.
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using System.Text.Json;
+using Neuralife.G2;
+using Neuralife.Rehab;
+
+internal static class Replay
+{
+    static readonly JsonSerializerOptions Json=new JsonSerializerOptions {IncludeFields=true};
+    static void Require(bool ok,string message)
+    {
+        if (!ok) throw new InvalidDataException(message);
+    }
+
+    static object Arm(MotorPacket[] packets,int offsetMm, double assistance)
+    {
+        string session=packets[0].session;
+        var gate=new MotorGate(session,"synthetic");
+        var m=new Imagery(session,"synthetic.motor"){Offset=offsetMm/1000.0,Assist=assistance,Playback=true};
+        var actions=new List<int>();
+        int? halt=null;
+        int? firstContact=null;
+        int? firstRelease=null;
+        int last=-1;
+        int priorCount=0;
+        foreach(var p in packets)
+        {
+            if(m.Locked || m.Done)break;
+            int ms=p.tMs;
+            if(!gate.Receive(p) || !gate.CheckClock(ms))
+            {
+                m.Halt(gate.Termination);
+                halt=ms;
+                break;
+            }
+            Require(ms>last && ms%100==0,"invalid processing clock");
+            last=ms;
+            bool holding=m.Holding;
+            m.Frame=ms/25;
+            m.Time=ms;
+            m.ProcessMs=ms;
+            m.Tick(ms,new Intent(session,p.seq,ms,p.command,p.decision,p.prediction));
+            if(m.Actions!=priorCount)
+            {
+                Require(p.decision && p.score>=.60 && p.command==((priorCount%2)==0?"CLOSE":"OPEN"),
+                        "ineligible or inconsistent action");
+                if(m.Holding)firstContact??=ms;
+                if(holding && m.Placed)firstRelease??=ms;
+                actions.Add(ms);
+                priorCount=m.Actions;
+            }
+            if(holding && p.command=="REJECT" && p.decision)
+                Require(m.Locked && m.Reason=="rejected_during_grip","suppressed rejection");
+            if(m.Locked)halt=ms;
+        }
+        Require((m.Done || m.Locked) && !m.Holding,"unterminated action");
+        int completedActions=m.Actions;
+        m.Tick(last+100,new Intent(session,m.Sequence,last+100,"CLOSE"));
+        Require(m.Actions==completedActions,"action after termination");
+        return new {assist=assistance, status=m.Done?"placed":m.Reason, actions,
+                    firstContact,firstRelease,halt,rejects=m.Rejects,decisions=m.Decisions};
+    }
+
+    static void Main()
+    {
+        // These are the exact R5.1 duration-study boundaries inside this disposable process.
+        int[] saved=(int[])Imagery.Boundaries.Clone();
+        Require(saved.SequenceEqual(new[]{100,300,500,800,1000}),"unexpected R5 defaults");
+        try
+        {
+            Array.Copy(new[]{100,300,500,4800,5000},Imagery.Boundaries,5);
+            string line;
+            while((line=Console.ReadLine())!=null)
+            {
+                int pos=line.IndexOf('\t');
+                int index=int.Parse(line.Substring(0,pos));
+                var packets=JsonSerializer.Deserialize<MotorPacket[]>(line.Substring(pos+1),Json);
+                int offset=new Random(87000+index).Next(-25,26);
+                var validate=new MotorGate(packets[0].session,"synthetic");
+                for(int i=0;i<packets.Length;i++)
+                {
+                    bool pass=validate.Receive(packets[i]);
+                    Require(i==packets.Length-1 ? !pass && validate.Last==packets[i] &&
+                        validate.Last.command=="STOP" : pass,"invalid motor stream");
+                }
+                Console.WriteLine(JsonSerializer.Serialize(new {offset,
+                    off=Arm(packets,offset,0),fixed50=Arm(packets,offset,.5)}));
+            }
+        }
+        finally {Array.Copy(saved,Imagery.Boundaries,5);}
+    }
+}

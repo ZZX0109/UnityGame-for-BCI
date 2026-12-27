@@ -30,7 +30,7 @@ class Trial:
         return 'REST'
 
 
-def paired(identity, shifted=False):
+def paired(identity, shifted=False, *, drift_source=False):
     """Reproduce IntentLab's old crop and matched idle control, with independent new seeds.
     In the stress arm, alter durations and crop position without cutting or joining events.
     """
@@ -42,7 +42,8 @@ def paired(identity, shifted=False):
     else:
         rest, act, lead = 1., 2., 1.
     start = round((2*rest+act-lead)*HZ)
-    stop = start + 1550
+    # 1525 samples at speed 1.02 require source indices through ceil(1524*1.02).
+    stop = start + (1556 if drift_source else 1550)
     rng = np.random.default_rng([422,identity])
     gain = np.exp(rng.normal(0,.16,len(NAMES)))
     rho = rng.uniform(.72,.97)
@@ -88,11 +89,12 @@ def negative(identity):
 
 def nuisance(trial,identity):
     """Smooth 2% rhythm drift via time compression. Advanced labels used only in scoring."""
-    # Use the 6.2 s source prefix for a 6.1 s input followed by its protocol end.
+    # Use the 6.224 s source prefix for a 6.1 s input followed by its protocol end.
     xp=np.arange(len(trial.samples))
     speed=1.02
     grid=np.arange(1525)*speed
-    assert grid[-1]<=xp[-1]
+    if grid[-1]>xp[-1]:
+        raise ValueError('insufficient samples for drift, extrapolation forbidden')
     signal=np.stack([np.interp(grid,xp,channel) for channel in trial.samples.T],axis=1)
     rng=np.random.default_rng([5262,identity])
     # Extra band-limited interference common to both task and idle controls.
