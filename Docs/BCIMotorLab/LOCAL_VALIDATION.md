@@ -79,6 +79,8 @@ python Tools/BCIMotorLab/run_csharp.py
 
 `run_csharp.py` 还在临时目录生成 384 份 61 路、512 Hz 记录格式的随机短流，均止于预热阶段。检查输出 `384 recorded-format stops and 6 off-clock mutations`。这只验证数据读取和终止时钟。另在 Python 以随机夹具训练 M1 与 tangent，在 2000 ms 取得首次决策、2125 ms 复核心跳、2188 ms 分别检查正常结束与无效采样。两种终止均应保留一个有效决策，STOP 本身无预测值。未使用个人脑电或设备。
 
+发布时效专项运行 `python -m pytest -q Tools/BCIMotorLab/test_live_freshness.py`，预期 93 项。时钟和套接字都换成内存替身。检查片内起步、分片拼接、编码延迟、发送前时钟倒退以及波形开关。在新增样本年龄恰好 250 ms 时允许决策或心跳，超出 1 ns 就拒绝。合法末片包含缺测点时可见一次 2250 ms 的 STOP。若该片已过期或末点来自未来，最后一条应为 2125 ms 心跳。
+
 时钟专项运行 `python -m pytest -q Tools/BCIMotorLab/test_live_clock.py`，预期 90 项。使用生成的 61 通道 512 Hz 序列、虚拟时钟和内存发布替身，无须设备。首包在 0 ms，首次决策在 2000 ms，重复心跳在 2125 ms。末片首点若与前片末点重合，即使同时出现无效标记也应拒绝该片，不得多写 STOP。上片最后一点之后 1 ns 属于允许的边界，合法时钟下比较缺测、NaN 和有效性标志的逐包结果。
 
 数组与有效性专项运行 `python -m pytest -q Tools/BCIMotorLab/test_array_validity.py`，预期 82 项。数据由程序生成，live 只构造内存 Block。对照同一信号用 NaN 和遮蔽电极标记缺测时的逐包结果。末片同时出现缺测电极和未知有效性标记时应拒绝整片。按单点拆分，若后一片才有未知标记，应保留前一片已确认的 STOP。
