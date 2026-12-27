@@ -14,9 +14,7 @@ def generate(task, seed):
         return rigid.setup(seed) if task != "Droll" else dict(phase_rng=seed * 342 + 77)
     if task.startswith("X0") and task not in ("X01", "X03"):
         return unlock.scenario(seed)
-    from extra import scenario
-
-    return scenario(task, seed)
+    raise ValueError("unregistered scene")
 
 
 def execute(task, s, a, seed, trace=None):
@@ -34,9 +32,7 @@ def execute(task, s, a, seed, trace=None):
     if task in ("X02", "X05", "X05_key_unlock"):
         a, _, c = a.partition("+")
         return unlock.trial(s, a, c == "center", task, trace=trace)
-    from extra import run
-
-    return run(task, s, a, seed, trace)
+    raise ValueError("unregistered trial")
 
 
 def write(path, rows):
@@ -117,6 +113,13 @@ def compare(path, config):
                     strategy=arm,
                     valid=True,
                     outcome=state,
+                    sample_ms=20 * (r["steps"] - 1),
+                    terminal=True,
+                    phase=r.get("stage", "complete" if r["ok"] else "evaluation"),
+                    accepted_action=(r.get("times") or {}).get("accepted"),
+                    assist=r.get("aid", 0),
+                    first_contact_ms=(r.get("times") or {}).get("contact"),
+                    sim_id=task + "-" + str(seed),
                     cpu_ms=1000 * (time.process_time() - start_cpu),
                     **r,
                 )

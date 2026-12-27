@@ -97,10 +97,13 @@ def trial(
     guided=False,
     stream_id="synthetic",
     force_open=-1,
+    *,
+    approach=None,
+    regrasp=False,
 ):
     mode = "need" if policy in ("exo", "both") else "none"
     planner = policy in ("plan", "both")
-    r, wr = reach(s, mode, fault)
+    r, wr = approach if approach is not None else reach(s, mode, fault)
     # Key centre is the origin of a translated task frame with a horizontal supporting table.
     key = Rigid(angle=-36)
     center = key.p.copy()
@@ -127,6 +130,7 @@ def trial(
     travel = 0
     work = 0.0
     missing = False
+    retry_pad = 0
     onset = 10 if fault == "early" else s["onset"]
     if signals is None:
         signals = {onset + math.ceil(evidence() / AT): "close", 414: "open"}
@@ -209,7 +213,22 @@ def trial(
             reason = "insufficient_contact" if pending else "no_fresh_close"
         if opened and phase != "place":
             enter("fall", k) if phase != "fall" else None
-        if phase == "lift":
+        pad_correction = 0.0
+        if regrasp and retry_pad and not opened:
+            # Hold the prescribed trajectory, not the object. Observe load and settle
+            # the fingers through a bounded impedance move before resuming.
+            if (
+                any(":thumb:" in q["source"] for q in key.graph)
+                and len(key.graph) >= 2
+                and all(q["confidence"] >= 0.7 for q in key.graph)
+            ):
+                # Quantized simulated tactile location. No use of the target pose.
+                residual = np.round((key.p - center) * 1000) / 1000
+                shift[:] = clamp(residual * 0.25, 0.0008)
+                pad_correction = norm(shift)
+            u -= 1
+            retry_pad -= 1
+        elif phase == "lift":
             shift[1] = 0.084 / 28
             if u > 28:
                 enter("move", k)
@@ -296,6 +315,8 @@ def trial(
         key.step(frames, grip_active, planner, (push, 0, 0))
         if key.graph and times["contact"] is None:
             times["contact"] = elapsed
+        if regrasp and held and not opened and not key.owner and not missing:
+            retry_pad = 7
         if key.reason:
             reason = key.reason
         elif pending and key.owner:
@@ -336,6 +357,7 @@ def trial(
                     event=event,
                     action=action,
                     aid_deg=assist,
+                    pad_correction_mm=pad_correction * 1000,
                     retries=controller.retries,
                     reason=reason,
                 )

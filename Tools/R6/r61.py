@@ -36,7 +36,7 @@ def demo(a, path):
         raise ValueError("other tasks: use lab.py")
     n = 0
     print(
-        "Enter/run, off, on, push, thumb, early, retry, open, stop [tick], reset, quit"
+        "Enter/run, off, on, push, thumb, early, retry, recover, regrasp, open, stop [tick], reset, quit"
     )
     policy = "both"
     for line in sys.stdin:
@@ -61,6 +61,7 @@ def demo(a, path):
             "single",
             "profile",
             "recover",
+            "regrasp",
         ):
             print("unknown command")
             continue
@@ -73,9 +74,14 @@ def demo(a, path):
             policy,
             policy != "none",
             a.task,
-            "early" if command == "retry" else command,
+            (
+                "early"
+                if command == "retry"
+                else "recover" if command == "regrasp" else command
+            ),
             t,
             cancel=int(value or 180) if command == "stop" else -1,
+            regrasp=command == "regrasp",
             guided=command == "retry",
             force_open=int(value or 165) if command == "open" else -1,
         )

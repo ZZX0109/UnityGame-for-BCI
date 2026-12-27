@@ -19,6 +19,18 @@ class Chain(unittest.TestCase):
                 self.assertIsNone(rows[-1]["action"])
                 self.assertFalse(rows[-1]["state"]["aid"] or rows[-1]["state"]["owner"])
 
+    def test_regrasp(self):
+        s = scenario(71004)
+        self.assertFalse(trial(s, fault="recover")["ok"])
+        t = []
+        v = trial(s, fault="recover", trace=t, regrasp=True)
+        self.assertTrue(v["recovered"])
+        self.assertLessEqual(max(z.get("pad_correction_mm", 0) for z in t), 0.8)
+        self.assertFalse(trial(s, fault="thumb", regrasp=True)["ok"])
+        self.assertEqual(
+            trial(s, fault="recover", cancel=163, regrasp=True)["reason"], "cancel"
+        )
+
     def test_negative(self):
         s = scenario(71004)
         for fault in (

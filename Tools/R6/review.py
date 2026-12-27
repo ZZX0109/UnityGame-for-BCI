@@ -17,7 +17,8 @@ def build(path):
         ("重新握拳", dict(fault="early", guided=True)),
         ("空中放手", dict(fault="air")),
         ("取消", dict(cancel=220)),
-        ("重抓后深穿", dict(fault="recover")),
+        ("原重抓失败", dict(fault="recover")),
+        ("受限重抓", dict(fault="recover", regrasp=True)),
     ]:
         t = []
         s = scenario(71004)
@@ -50,7 +51,7 @@ def verify(path):
         errors = []
         page.on("pageerror", lambda x: errors.append(str(x)))
         page.set_content(path.read_text(), timeout=30000)
-        for i in range(7):
+        for i in range(8):
             page.locator("#cases button").nth(i).click()
             page.locator("#next").click()
             assert page.evaluate("count") == 1
