@@ -53,3 +53,7 @@ python -m pytest -q Tools/BCIMotorLab 通过 32 项，1 条 anyio 弃用警告�
 
 R4.5 使用原 sim32、M1、tangent 输出的独立决策，校验身份、版本、采样域、时间及停止优先级。拒判比较阈值 0.5 至 0.9，原算法仍为 0.6。目标只在解码后读入，眼动只产生预览事件。可选等序回归只拟合另一会话的预测正确率，不回写控制。合成演示种子 42 与 43，均在训练种子范围外。
 python -m pytest -q Tools/BCIMotorLab 通过 43 项，检查改标签不改预览、不计心跳、会话复用、缺测、重复、断流、过期眼动和连续确认。未使用受试者数据及实体设备。恢复执行 regression.py 和 run_csharp.py，见 LOCAL_VALIDATION.md。
+
+## 2026-12-27 11:42:51 北京时间 · document offline evaluation, independent calibration and regression results · 检查点 6443b34
+
+补充五份说明并核对变更路径。常规 98 项与 6 组旧脚本合计 211 项通过，另有 20 个子测试。Windows 文件锁用例在 Linux 跳过。独立 C# 34 项通过。新示例只使用合成输入，176 次独立决策，原阈值接受 157 次、拒判 19 次，4 次眼动预览。Unity 未运行，真机用户暂缓。下一步从此分支执行 LOCAL_VALIDATION.md 离线入口，复核标签末端覆盖和跨会话隔离，禁止把合成结果视为临床表现。

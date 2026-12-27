@@ -66,6 +66,21 @@ Python 的 `sources.Live` 需要场地提供的只读迭代器，输出 `Block("
 
 选择 **实时只读** 并开始，复制新会话号。适配器应预先就绪，避免切换程序导致 Unity 失焦。调用 `Tools.BCIMotorLab.protocol.publish_live(source, model, session, show_scope=False)`。只向 127.0.0.1:17540 的虚拟实验台发布。不要连接执行设备。每次重新开始都要取新会话号。离开窗口、暂停或断开后验证旧会话无效。
 
+## 离线阈值和融合预览
+
+不需要 Unity 或硬件。以下命令在仓库根目录运行。示例仅需 Python 测试依赖。
+
+```bash
+python -m Tools.BCIMotorLab.evaluate --demo --out evaluation.json
+python -m Tools.BCIMotorLab.evaluate --input BCILocal/demo.motor.jsonl --out coverage.json
+```
+
+第二条使用原始信号经过本项目解码后生成的 synthetic 或 recorded JSONL。没有标签时仍输出独立决策、接受、拒判和覆盖率，正确率和校准误差保留 null。若有与该会话匹配的独立目标表，追加 `--targets 文件 --label-source synthetic`。人工标注和任务计划分别使用 annotation、plan。合成流不能用 annotation。表格无表头，列为毫秒、OPEN / CLOSE / REST，严格递增。第一条之前不作对错判定。标签由评估器在预测结束后读取，不传给解码器。
+
+- 可选 `--gaze gaze.csv` 使用同一时钟的两列无表头文件，分别为毫秒和正整数目标编号。第二列为空代表丢失。相邻有效观察间隔最长 200 ms，连续驻留至少 800 ms，且连续两次独立 CLOSE 决策达到 0.60，才记录单次预览。目标变更、过期或拒判会撤销对应确认。不会修改任何指令。
+- 可选 `--calibration 另一会话.motor.jsonl 另一会话.targets.csv` 只对最高分类分数进行等序回归。必须属于相同输入域和模型，使用独立会话且目标文件分开。工具能拒绝同一会话和完全重复的决策流，无法证明来源、受试者或原始窗口独立。请使用预先分离的训练、校准和测试集。原阈值不会自动调整。
+- 评价 JSON 不含原始波形或完整参考表。眼动事件含目标编号和相对时间，按研究资料本地保管。
+
 ## 二、执行测试
 
 ```powershell

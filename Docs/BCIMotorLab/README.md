@@ -2,6 +2,14 @@
 
 本轮在 HandSyncLab 场景中增加一个可退出的实验模式。只驱动右手虚拟模型。原有七个实验入口、Elena 单手历史回放和 R2 结果均保留。所有接触、抬腕、触觉和弯曲响应均为软件仿真，不能用于判断治疗效果。
 
+## 无 Unity 离线入口
+
+```bash
+python -m Tools.BCIMotorLab.evaluate --demo --out evaluation.json
+```
+
+在已安装测试依赖的环境中运行，输出文件须为新路径。示例从合成 32 通道信号开始，保留原分类器和 0.60 拒判阈值，另外计算阈值对照、独立会话校准与眼动目标预览。不会向 Unity 或设备发送数据。指标属于合成实验。详见 [本地验证](LOCAL_VALIDATION.md)。真机测试由用户暂缓。
+
 ## 五分钟上手
 
 1. 在仓库根目录切到 `r4/bci-motor-control-lab`。用 Unity Hub 和 **2022.3.62f3c1** 打开工程，等待包解析。打开 `Assets/VirtualHand/Experiments/InspireG2/HandSyncLab.unity`，进入 Play。
