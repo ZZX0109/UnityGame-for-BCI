@@ -7,7 +7,7 @@
 在仓库根目录运行。已验证 Python 3.12、.NET 8，基线提交需在本地可读。输出使用新目录。
 
 ```bash
-python Tools/R4Interaction/check.py --tip-report MyTips.csv
+python Tools/R4Interaction/check.py --tip-report MyTips.csv --support-report MySupport.csv
 python Tools/R4Interaction/study.py --demo --out MyDemo
 python Tools/R4Interaction/study.py --exchange-demo --out MyExchanges
 python Tools/R4Interaction/study.py --concurrent-demo --out MyHands
@@ -49,6 +49,12 @@ python Tools/R4Interaction/unity_evidence.py
 3. `zone6_output` 与 `zone7_output` 表示脱落当步的两区输出。Fake 只产生一次 simulated 回执。Unsupported 记为 unsupported，Visual 仅有视觉提示，Off 没有观察事件。空白表示该项没有记录。所有时间都是合成步号，不能用来估计设备延迟。
 
 打开 `MyStaggered.csv` 可查看 3200 组离线合夹记录。每轮从一次原目标失效开始，步号 1 是再次按下后的第一步。试次中的 `free_at` 表示 #310 解除占用的步号，`contact_at` 表示当前目标恢复双侧接触的步号。两者相差最多四步。按 `reason` 筛选可区分当步仍被占用的 `owned` 和恢复接触时已过期的按压 `retry_pinch`。正常接近时拒绝和重按栏留空。步号来自合成输入，不能换算为设备响应时间。
+
+打开 `MySupport.csv` 查看三处接触中两处提供滑移依据、第三处恢复的 864 组模拟记录。自检全部通过后才写 CSV，请使用未占用的输出路径。区域 0、2、5 分别为拇指、中指和掌面。`incoming` 为恢复区，`order` 为读取顺序，`prior_regions_lost` 表示两个原区域是否都在恢复当步失去接触。
+
+- 筛选 `incoming=5`、`scenario=lower`。上一步拇指缺位移，中指已恢复读数。六种顺序均应为 `continued_from=2`、`output=continuing`。即使当步两个原区域同时失去接触也一样。
+- `observed_mask` 和 `memory_mask` 用编号对应的位表示上一步仍有滑移读数的区域和只保留一步记忆的区域。上例分别为 4 和 1。0 表示集合为空。优先使用有读数的区域，同类选编号较小者。
+- `both` 的两个原区域都只缺一步，`fallback` 的低编号区域已连续缺两步。两种情形都应标记 `prior_slip_missing=True`。`expired` 的两个区域都连续缺两步，冷却已到期，产生一次新请求，依据和两列集合均留空。各区域的读数由独立逻辑测试生成，场景中的手指可共用物体位移。
 
 打开 `MySlip.csv` 查看 2304 组合成滑移输入。接触按拇指、中指、掌面的顺序轮换，`order` 只改变程序读取三个区域的先后。作为文本导入该列以保留 025 等开头的零。把同一条件下的六种顺序放在一起，`middle_requests` 与 `palm_requests` 应分别一致。这两列仅统计各次轮换达到滑移进入阈值当步的请求。
 
