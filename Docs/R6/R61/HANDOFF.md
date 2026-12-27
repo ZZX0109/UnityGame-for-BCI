@@ -1,6 +1,6 @@
 # R6.1 交接
 
-只继续 r6/six-modules。先读 STATUS.csv 和 PROGRESS.md 最后两条。先看 git status -sb 和 git ls-remote origin refs/heads/r6/six-modules。首次读取远端 7b52d06，接纳 R6 尾批的 e09b7e7 后开始。**被测和已同步实现 e822a7df0e5082e0ec6c90c33bedd3811a3b4072**，统计与验收步骤见 eb2ef96。最终报告提交以会话回执为准。未合并。第 1 次检查在 15:36:46 +08 读钟，长批次都已落盘，无需重启。
+只继续 r6/six-modules。先读 STATUS.csv 和 PROGRESS.md 最后两条。先看 git status -sb 和 git ls-remote origin refs/heads/r6/six-modules。首次读取远端 7b52d06，接纳 R6 尾批的 e09b7e7 后开始。**被测和已同步实现 0eb3af6e696c3d6ee212e7ec347e9ee4d29b12a1**，首批统计与验收步骤见 eb2ef96，实录持续监测为后续新增。最终报告提交以会话回执为准。未合并。第 1 次检查在 15:36:46 +08 读钟，长批次都已落盘，无需重启。
 
 从仓库根目录执行，使用全新报告目录。环境见 [BASELINE](BASELINE.md) 和 [测试环境与各 ID](evidence/tests.json)。需要 Python 3.12、NumPy、SciPy、scikit-learn、Playwright、Chromium 和 .NET 8 SDK，PyBullet 对照单独用 Python 3.11。恢复的第一条行为验证命令如下。
 
@@ -13,3 +13,64 @@ python -B Tools/R6/r61.py demo --task X05_key_unlock --source synthetic --couple
 65000 的原始两臂应在 2700 ms 提前闭合中止。演示输入 run、off、on、early、retry、open、stop 417、recover、regrasp、quit。见 [验收路线](UNITY_ACCEPTANCE.md)。优先在指定 Editor 检查程序集、播放和独立构建，再去现场。外部人体记录、模型许可和 SDK 见 [数据登记](DATASETS.md)。
 
 回滚实验条件可关闭 Exo、Plan、Center、重抓与制动，或回到旧 lab.py 操作。需要撤销代码时先在干净工作树按 git log --oneline e09b7e7..HEAD 从新到旧检查依赖，使用 git revert <独立提交>，保留历史并重测。期间不改写历史，不碰主分支。各确认批次使用各自冻结实现，只重放指定版本，不用当前版本覆盖历史证据。
+
+## 复现索引
+
+先看 [结果](RESULTS.md) 和 [失败复现](FAILURES.md)。STATUS 中“离线通过”仅覆盖该行已运行的离线入口。M06 为离线交付核对。A15 与 E15 的运行界面、U11–14 和所有现场项目仍待验。当前实现关闭了实录输入单次脉冲长期维持的问题。原 4 号误触样本仍保留在 day.json。禁止用脚本替代缺失的实测后半段。
+
+命令从仓库根目录执行，目录名可换成新的兄弟目录。缓存组织见 DATASETS。各命令保留其打印的代码版本。新目录的 mkdir 如已存在请换名。
+
+```bash
+python -B -m unittest discover -s Tools/R6 -p 'test_*.py' -v
+python -B Tools/R6/check.py --real ../R61-cache --report ../recheck-real
+python -B Tools/R6/core_check.py --syntax
+python -B Tools/R6/r61.py parity --report ../recheck-parity
+python -B Tools/R6/legacy.py ../recheck-legacy.json
+python -B Tools/R6/historical.py ../recheck-history.json
+python -B Tools/R6/sparse.py ../R61-cache ../recheck-pose.json
+python -B Tools/R6/mask_audit.py ../R61-cache ../recheck-mask.json
+python -B Tools/R6/temporal.py ../R61-cache ../recheck-emg
+python -B Tools/R6/features.py ../R61-cache ../recheck-features.json
+python -B Tools/R6/r61.py compare --config Docs/R6/R61/dev.json --report ../recheck-dev
+python -B Tools/R6/r61.py compare --config Docs/R6/R61/frozen.json --report ../recheck-main
+mkdir ../recheck
+python -B Tools/R6/fabric_study.py ../recheck/Cgrid grid
+python -B Tools/R6/fabric_study.py ../recheck/Ctest confirm
+python -B Tools/R6/coupled.py ../recheck/Ftest confirm
+python -B Tools/R6/transfer.py ../recheck/xd diagnostic
+python -B Tools/R6/transfer.py ../recheck/xtest confirm
+python -B Tools/R6/transfer.py ../recheck/landtest land-confirm
+python -B Tools/R6/finger_plan.py ../recheck/searchtest confirm
+```
+
+重算边界表时，在 Tools/R6 通过 Python 运行以下代码。
+
+```python
+from pathlib import Path
+from socket6 import boundaries
+from bench import write
+write(Path("../../../recheck-boundaries.csv"), boundaries("key")+boundaries("driver"))
+```
+
+Unity 会话的回放用本地文件。旧 lab 命令 `python -B Tools/R6/lab.py B key --save ../demo-key.jsonl` 依次输入 auto 和 quit，生成带编号的文件。用 `python -B Tools/R6/lab.py --recompute ../demo-key-0.jsonl` 验证 8 帧。原始数据和模型只留在本地。连续实录的新结果位于 recheck-emg/day.json 的 sustained_door 和 monitored_combo。
+
+竖直复验请以独立 Python 3.11.18、NumPy 1.26.4、PyBullet 3.2.7 运行下方前两条，再切回主环境执行最后一条。
+
+```bash
+python -B Tools/R6/pad_transfer.py ../recheck/pbold legacy
+python -B Tools/R6/pad_transfer.py ../recheck/pbtest confirm
+python -B Tools/R6/ledger.py ../recheck-main ../recheck ../recheck-scores
+```
+
+## 从交付包直接复核
+
+把 evidence.zip 解压到仓库外的 ../R61-evidence，执行下列命令。原始合成批次各自带 SHA，不能用新的时间和版本号要求重新仿真逐字节一致。直接从归档重建应逐字节相同。
+
+```bash
+python -B Tools/R6/ledger.py ../R61-evidence/R61-holdout ../R61-evidence ../verify-ledger
+git diff --no-index ../R61-evidence/ledger ../verify-ledger
+```
+
+ledger/trials.csv 为 7,100 条策略记录，ledger/files.json 记录 2,101 个输入文件的散列。paired-traces 有 5 组制动前后重放。key-review.html 使用 71004 的八条合成轨迹，无需服务器。SHA256SUMS 供包内文件核查。
+
+首次确认 B/D/X 由 672e3fc 执行，C 与 F 分别 ae4cd4d、6abd6eb，PyBullet 9941e06，耦合 827cec6，指位 3382a6f，制动 98a29e8。当前命令用于回归。a812655 把带角度退回改为下令前拦截，因此 77098 失败原因会变化。新批次若要作盲测需再冻结独立输入，不能改名复用。

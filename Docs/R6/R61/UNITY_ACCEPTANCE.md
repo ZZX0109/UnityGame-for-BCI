@@ -21,7 +21,7 @@ python -B Tools/R6/r61.py demo --task X05_key_unlock --source synthetic --couple
 
 | 顺序 | 操作与应见结果 | 能力边界 |
 |---|---|---|
-| A、X01 | Synthetic fist 后看波形与判定。Inject gap 后旧握拳不能触发。重开后切 Local 8ch replay。X01 有握持再 Turn lever 和 Pull door，单独拉门不解锁 | 实录文件是本地时序回放。没有文件时应拒绝并说明来源。无连续握力真值 |
+| A、X01 | Synthetic fist 后看波形与判定。Inject gap 后旧握拳不能触发。重开后切 Local 8ch replay。本地实录 X01 的 decision 表示分类，confirmed 表示又连续接受了 200 ms。收到原始流间隔超过 20 ms 时必须停。X01 有握持再 Turn lever 和 Pull door，单独拉门不解锁 | 实录文件是本地时序回放。没有文件时应拒绝并说明来源。无连续握力真值 |
 | E、F、X04 | 选择 3/4/6，切 Input、IK / bind、Skin、Proxy，拖 Target。F 同目标切 None、Fixed、Need、Bounded 看叠图和正功。X04 去掉胸参考应停 | 桌面默认合成估计与单肘模型。E 可在 Inspector 绑定 measuredWrist、可读 SkinnedMeshRenderer wristMesh 和 wristProxy。缺网格应显示不可用。叠图不能替代 Python 全身验证 |
 | D | 先 Close，双侧接触后上移滑块，观察 held 与 slip。切杯或钥匙，改 Slick、Boost、Roll。抬起后去掉 Thumb contact 或松手，应滑移、落下或拒绝持有。回桌再抓 | 受限指垫模型。无设备时由用户给合拢和目标高度 |
 | B | Door、Drawer、Key、Driver、Shears 分别切换。先勾 Contact、Grip、Support，再 Advance 和相应 Twist。故意关 Center，观察偏位退回。重开启用 Center。去掉 Profile / edge 或 Support 不得伪造成功 | 五种简化机构，X03 是独立弹性孔缘代理。实物接触和衣料穿扣待验 |

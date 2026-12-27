@@ -1,5 +1,5 @@
 {
-  "sha": "e822a7df0e5082e0ec6c90c33bedd3811a3b4072",
+  "sha": "0eb3af6e696c3d6ee212e7ec347e9ee4d29b12a1",
   "tests": {
     "A": {
       "discovered": 7,
@@ -869,21 +869,44 @@
       "skip_reasons": []
     },
     "temporal": {
-      "discovered": 2,
+      "discovered": 4,
       "ids": [
+        "test_temporal.Temporal.test_clock",
         "test_temporal.Temporal.test_resets",
-        "test_temporal.Temporal.test_sources"
+        "test_temporal.Temporal.test_sources",
+        "test_temporal.Temporal.test_stream"
       ],
-      "run": 2,
+      "run": 4,
       "started": [
+        "test_temporal.Temporal.test_clock",
         "test_temporal.Temporal.test_resets",
-        "test_temporal.Temporal.test_sources"
+        "test_temporal.Temporal.test_sources",
+        "test_temporal.Temporal.test_stream"
       ],
       "passed": [
+        "test_temporal.Temporal.test_clock",
         "test_temporal.Temporal.test_resets",
-        "test_temporal.Temporal.test_sources"
+        "test_temporal.Temporal.test_sources",
+        "test_temporal.Temporal.test_stream"
       ],
-      "subtests": [],
+      "subtests": [
+        [
+          "test_temporal.Temporal.test_clock (ms=1000)",
+          true
+        ],
+        [
+          "test_temporal.Temporal.test_clock (ms=950)",
+          true
+        ],
+        [
+          "test_temporal.Temporal.test_clock (ms=nan)",
+          true
+        ],
+        [
+          "test_temporal.Temporal.test_clock (ms=1250)",
+          true
+        ]
+      ],
       "failed": [],
       "skipped": 0,
       "skip_reasons": []

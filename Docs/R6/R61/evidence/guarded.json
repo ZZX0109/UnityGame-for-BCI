@@ -1,0 +1,946 @@
+{
+  "sha": "0eb3af6e696c3d6ee212e7ec347e9ee4d29b12a1",
+  "links": {
+    "zero": [
+      {
+        "person": 2,
+        "record": "session2_participant2_gesture16_trial1",
+        "sustained_door": {
+          "ok": true,
+          "reason": "",
+          "grasp": 1150.390625,
+          "response": 1700.1953125,
+          "miss": false,
+          "false_unlock": false,
+          "steps": 31,
+          "aid": 0
+        },
+        "monitored_combo": {
+          "ok": false,
+          "reason": "wrist_or_signal_loss",
+          "stage": "lower",
+          "entries": {
+            "reach": 0,
+            "contact": 1700,
+            "lift": 2500,
+            "move": 3080,
+            "roll": 3640,
+            "align": 4560,
+            "insert": 4980,
+            "turn": 5180,
+            "return": 5860,
+            "withdraw": 6540,
+            "lower": 6800
+          },
+          "times": {
+            "reachable": 0,
+            "wrist": 1200,
+            "contact": 1700,
+            "decision": 2460,
+            "accepted": 2500
+          },
+          "steps": 353,
+          "aid": 1.1170842555574458,
+          "plan_deg": 15.100997884073314,
+          "center_mm": 5.367583664129747,
+          "retries": 1,
+          "slip_mm": 1.3820295564453595,
+          "angle": 0.00023689175242725468,
+          "depth": 0.020000000000000087,
+          "turned": true,
+          "returned": true,
+          "recovered": false,
+          "object_id": "key-1",
+          "source": "GRABMyo monitored 200 ms + scripted open"
+        }
+      },
+      {
+        "person": 2,
+        "record": "session2_participant2_gesture17_trial1",
+        "sustained_door": {
+          "ok": false,
+          "reason": "no_close",
+          "grasp": null,
+          "response": null,
+          "miss": false,
+          "false_unlock": false,
+          "steps": 96,
+          "aid": 0
+        },
+        "monitored_combo": {
+          "ok": false,
+          "reason": "no_fresh_close",
+          "stage": "contact",
+          "entries": {
+            "reach": 0,
+            "contact": 1700
+          },
+          "times": {
+            "reachable": 0,
+            "wrist": 1200,
+            "contact": 1700,
+            "decision": null,
+            "accepted": null
+          },
+          "steps": 177,
+          "aid": 1.1170842555574458,
+          "plan_deg": 0.0,
+          "center_mm": 0.0,
+          "retries": 0,
+          "slip_mm": 0.0,
+          "angle": -36.0,
+          "depth": 0.0,
+          "turned": false,
+          "returned": false,
+          "recovered": false,
+          "object_id": "key-1",
+          "source": "GRABMyo monitored 200 ms + scripted open"
+        }
+      },
+      {
+        "person": 3,
+        "record": "session2_participant3_gesture16_trial1",
+        "sustained_door": {
+          "ok": true,
+          "reason": "",
+          "grasp": 1150.390625,
+          "response": 1700.1953125,
+          "miss": false,
+          "false_unlock": false,
+          "steps": 31,
+          "aid": 0
+        },
+        "monitored_combo": {
+          "ok": false,
+          "reason": "wrist_or_signal_loss",
+          "stage": "lower",
+          "entries": {
+            "reach": 0,
+            "contact": 1700,
+            "lift": 2500,
+            "move": 3080,
+            "roll": 3640,
+            "align": 4560,
+            "insert": 4980,
+            "turn": 5180,
+            "return": 5860,
+            "withdraw": 6540,
+            "lower": 6800
+          },
+          "times": {
+            "reachable": 0,
+            "wrist": 1200,
+            "contact": 1700,
+            "decision": 2460,
+            "accepted": 2500
+          },
+          "steps": 353,
+          "aid": 1.1170842555574458,
+          "plan_deg": 15.100997884073314,
+          "center_mm": 5.367583664129747,
+          "retries": 1,
+          "slip_mm": 1.3820295564453595,
+          "angle": 0.00023689175242725468,
+          "depth": 0.020000000000000087,
+          "turned": true,
+          "returned": true,
+          "recovered": false,
+          "object_id": "key-1",
+          "source": "GRABMyo monitored 200 ms + scripted open"
+        }
+      },
+      {
+        "person": 3,
+        "record": "session2_participant3_gesture17_trial1",
+        "sustained_door": {
+          "ok": false,
+          "reason": "no_close",
+          "grasp": null,
+          "response": null,
+          "miss": false,
+          "false_unlock": false,
+          "steps": 96,
+          "aid": 0
+        },
+        "monitored_combo": {
+          "ok": false,
+          "reason": "no_fresh_close",
+          "stage": "contact",
+          "entries": {
+            "reach": 0,
+            "contact": 1700
+          },
+          "times": {
+            "reachable": 0,
+            "wrist": 1200,
+            "contact": 1700,
+            "decision": null,
+            "accepted": null
+          },
+          "steps": 177,
+          "aid": 1.1170842555574458,
+          "plan_deg": 0.0,
+          "center_mm": 0.0,
+          "retries": 0,
+          "slip_mm": 0.0,
+          "angle": -36.0,
+          "depth": 0.0,
+          "turned": false,
+          "returned": false,
+          "recovered": false,
+          "object_id": "key-1",
+          "source": "GRABMyo monitored 200 ms + scripted open"
+        }
+      },
+      {
+        "person": 4,
+        "record": "session2_participant4_gesture16_trial1",
+        "sustained_door": {
+          "ok": true,
+          "reason": "",
+          "grasp": 1400.390625,
+          "response": 1700.1953125,
+          "miss": false,
+          "false_unlock": false,
+          "steps": 31,
+          "aid": 0
+        },
+        "monitored_combo": {
+          "ok": false,
+          "reason": "wrist_or_signal_loss",
+          "stage": "return",
+          "entries": {
+            "reach": 0,
+            "contact": 1700,
+            "lift": 3360,
+            "move": 3940,
+            "roll": 4500,
+            "align": 5420,
+            "insert": 5840,
+            "turn": 6040,
+            "return": 6720
+          },
+          "times": {
+            "reachable": 0,
+            "wrist": 1200,
+            "contact": 1700,
+            "decision": 3320,
+            "accepted": 3360
+          },
+          "steps": 353,
+          "aid": 1.1170842555574458,
+          "plan_deg": 15.101028173772898,
+          "center_mm": 5.444977710174312,
+          "retries": 1,
+          "slip_mm": 0.9831055321860084,
+          "angle": 35.99583137851529,
+          "depth": 0.0200000000000001,
+          "turned": true,
+          "returned": false,
+          "recovered": false,
+          "object_id": "key-1",
+          "source": "GRABMyo monitored 200 ms + scripted open"
+        }
+      },
+      {
+        "person": 4,
+        "record": "session2_participant4_gesture17_trial1",
+        "sustained_door": {
+          "ok": false,
+          "reason": "no_close",
+          "grasp": null,
+          "response": null,
+          "miss": false,
+          "false_unlock": false,
+          "steps": 96,
+          "aid": 0
+        },
+        "monitored_combo": {
+          "ok": false,
+          "reason": "no_fresh_close",
+          "stage": "contact",
+          "entries": {
+            "reach": 0,
+            "contact": 1700
+          },
+          "times": {
+            "reachable": 0,
+            "wrist": 1200,
+            "contact": 1700,
+            "decision": null,
+            "accepted": null
+          },
+          "steps": 177,
+          "aid": 1.1170842555574458,
+          "plan_deg": 0.0,
+          "center_mm": 0.0,
+          "retries": 0,
+          "slip_mm": 0.0,
+          "angle": -36.0,
+          "depth": 0.0,
+          "turned": false,
+          "returned": false,
+          "recovered": false,
+          "object_id": "key-1",
+          "source": "GRABMyo monitored 200 ms + scripted open"
+        }
+      },
+      {
+        "person": 5,
+        "record": "session2_participant5_gesture16_trial1",
+        "sustained_door": {
+          "ok": true,
+          "reason": "",
+          "grasp": 1150.390625,
+          "response": 1700.1953125,
+          "miss": false,
+          "false_unlock": false,
+          "steps": 31,
+          "aid": 0
+        },
+        "monitored_combo": {
+          "ok": false,
+          "reason": "wrist_or_signal_loss",
+          "stage": "lower",
+          "entries": {
+            "reach": 0,
+            "contact": 1700,
+            "lift": 2500,
+            "move": 3080,
+            "roll": 3640,
+            "align": 4560,
+            "insert": 4980,
+            "turn": 5180,
+            "return": 5860,
+            "withdraw": 6540,
+            "lower": 6800
+          },
+          "times": {
+            "reachable": 0,
+            "wrist": 1200,
+            "contact": 1700,
+            "decision": 2460,
+            "accepted": 2500
+          },
+          "steps": 353,
+          "aid": 1.1170842555574458,
+          "plan_deg": 15.100997884073314,
+          "center_mm": 5.367583664129747,
+          "retries": 1,
+          "slip_mm": 1.3820295564453595,
+          "angle": 0.00023689175242725468,
+          "depth": 0.020000000000000087,
+          "turned": true,
+          "returned": true,
+          "recovered": false,
+          "object_id": "key-1",
+          "source": "GRABMyo monitored 200 ms + scripted open"
+        }
+      },
+      {
+        "person": 5,
+        "record": "session2_participant5_gesture17_trial1",
+        "sustained_door": {
+          "ok": false,
+          "reason": "no_close",
+          "grasp": null,
+          "response": null,
+          "miss": false,
+          "false_unlock": false,
+          "steps": 96,
+          "aid": 0
+        },
+        "monitored_combo": {
+          "ok": false,
+          "reason": "no_fresh_close",
+          "stage": "contact",
+          "entries": {
+            "reach": 0,
+            "contact": 1700
+          },
+          "times": {
+            "reachable": 0,
+            "wrist": 1200,
+            "contact": 1700,
+            "decision": null,
+            "accepted": null
+          },
+          "steps": 177,
+          "aid": 1.1170842555574458,
+          "plan_deg": 0.0,
+          "center_mm": 0.0,
+          "retries": 0,
+          "slip_mm": 0.0,
+          "angle": -36.0,
+          "depth": 0.0,
+          "turned": false,
+          "returned": false,
+          "recovered": false,
+          "object_id": "key-1",
+          "source": "GRABMyo monitored 200 ms + scripted open"
+        }
+      },
+      {
+        "person": 6,
+        "record": "session2_participant6_gesture16_trial1",
+        "sustained_door": {
+          "ok": true,
+          "reason": "",
+          "grasp": 1150.390625,
+          "response": 1700.1953125,
+          "miss": false,
+          "false_unlock": false,
+          "steps": 31,
+          "aid": 0
+        },
+        "monitored_combo": {
+          "ok": false,
+          "reason": "wrist_or_signal_loss",
+          "stage": "lower",
+          "entries": {
+            "reach": 0,
+            "contact": 1700,
+            "lift": 2600,
+            "move": 3180,
+            "roll": 3740,
+            "align": 4660,
+            "insert": 5080,
+            "turn": 5280,
+            "return": 5960,
+            "withdraw": 6640,
+            "lower": 6900
+          },
+          "times": {
+            "reachable": 0,
+            "wrist": 1200,
+            "contact": 1700,
+            "decision": 2560,
+            "accepted": 2600
+          },
+          "steps": 353,
+          "aid": 1.1170842555574458,
+          "plan_deg": 15.100997884013307,
+          "center_mm": 5.367583463958095,
+          "retries": 1,
+          "slip_mm": 1.3820277863523573,
+          "angle": 0.0002344013615331225,
+          "depth": 0.0200000000000001,
+          "turned": true,
+          "returned": true,
+          "recovered": false,
+          "object_id": "key-1",
+          "source": "GRABMyo monitored 200 ms + scripted open"
+        }
+      },
+      {
+        "person": 6,
+        "record": "session2_participant6_gesture17_trial1",
+        "sustained_door": {
+          "ok": false,
+          "reason": "no_close",
+          "grasp": null,
+          "response": null,
+          "miss": false,
+          "false_unlock": false,
+          "steps": 96,
+          "aid": 0
+        },
+        "monitored_combo": {
+          "ok": false,
+          "reason": "no_fresh_close",
+          "stage": "contact",
+          "entries": {
+            "reach": 0,
+            "contact": 1700
+          },
+          "times": {
+            "reachable": 0,
+            "wrist": 1200,
+            "contact": 1700,
+            "decision": null,
+            "accepted": null
+          },
+          "steps": 177,
+          "aid": 1.1170842555574458,
+          "plan_deg": 0.0,
+          "center_mm": 0.0,
+          "retries": 0,
+          "slip_mm": 0.0,
+          "angle": -36.0,
+          "depth": 0.0,
+          "turned": false,
+          "returned": false,
+          "recovered": false,
+          "object_id": "key-1",
+          "source": "GRABMyo monitored 200 ms + scripted open"
+        }
+      }
+    ],
+    "day1": [
+      {
+        "person": 2,
+        "record": "session2_participant2_gesture16_trial1",
+        "sustained_door": {
+          "ok": false,
+          "reason": "no_turn",
+          "grasp": 1650.390625,
+          "response": null,
+          "miss": true,
+          "false_unlock": false,
+          "steps": 96,
+          "aid": 0
+        },
+        "monitored_combo": {
+          "ok": false,
+          "reason": "no_fresh_close",
+          "stage": "contact",
+          "entries": {
+            "reach": 0,
+            "contact": 1700
+          },
+          "times": {
+            "reachable": 0,
+            "wrist": 1200,
+            "contact": 1700,
+            "decision": null,
+            "accepted": null
+          },
+          "steps": 177,
+          "aid": 1.1170842555574458,
+          "plan_deg": 0.0,
+          "center_mm": 0.0,
+          "retries": 0,
+          "slip_mm": 0.0,
+          "angle": -36.0,
+          "depth": 0.0,
+          "turned": false,
+          "returned": false,
+          "recovered": false,
+          "object_id": "key-1",
+          "source": "GRABMyo monitored 200 ms + scripted open"
+        }
+      },
+      {
+        "person": 2,
+        "record": "session2_participant2_gesture17_trial1",
+        "sustained_door": {
+          "ok": false,
+          "reason": "no_close",
+          "grasp": null,
+          "response": null,
+          "miss": false,
+          "false_unlock": false,
+          "steps": 96,
+          "aid": 0
+        },
+        "monitored_combo": {
+          "ok": false,
+          "reason": "no_fresh_close",
+          "stage": "contact",
+          "entries": {
+            "reach": 0,
+            "contact": 1700
+          },
+          "times": {
+            "reachable": 0,
+            "wrist": 1200,
+            "contact": 1700,
+            "decision": null,
+            "accepted": null
+          },
+          "steps": 177,
+          "aid": 1.1170842555574458,
+          "plan_deg": 0.0,
+          "center_mm": 0.0,
+          "retries": 0,
+          "slip_mm": 0.0,
+          "angle": -36.0,
+          "depth": 0.0,
+          "turned": false,
+          "returned": false,
+          "recovered": false,
+          "object_id": "key-1",
+          "source": "GRABMyo monitored 200 ms + scripted open"
+        }
+      },
+      {
+        "person": 3,
+        "record": "session2_participant3_gesture16_trial1",
+        "sustained_door": {
+          "ok": true,
+          "reason": "",
+          "grasp": 1150.390625,
+          "response": 1700.1953125,
+          "miss": false,
+          "false_unlock": false,
+          "steps": 31,
+          "aid": 0
+        },
+        "monitored_combo": {
+          "ok": false,
+          "reason": "wrist_or_signal_loss",
+          "stage": "lower",
+          "entries": {
+            "reach": 0,
+            "contact": 1700,
+            "lift": 2500,
+            "move": 3080,
+            "roll": 3640,
+            "align": 4560,
+            "insert": 4980,
+            "turn": 5180,
+            "return": 5860,
+            "withdraw": 6540,
+            "lower": 6800
+          },
+          "times": {
+            "reachable": 0,
+            "wrist": 1200,
+            "contact": 1700,
+            "decision": 2460,
+            "accepted": 2500
+          },
+          "steps": 353,
+          "aid": 1.1170842555574458,
+          "plan_deg": 15.100997884073314,
+          "center_mm": 5.367583664129747,
+          "retries": 1,
+          "slip_mm": 1.3820295564453595,
+          "angle": 0.00023689175242725468,
+          "depth": 0.020000000000000087,
+          "turned": true,
+          "returned": true,
+          "recovered": false,
+          "object_id": "key-1",
+          "source": "GRABMyo monitored 200 ms + scripted open"
+        }
+      },
+      {
+        "person": 3,
+        "record": "session2_participant3_gesture17_trial1",
+        "sustained_door": {
+          "ok": false,
+          "reason": "no_close",
+          "grasp": null,
+          "response": null,
+          "miss": false,
+          "false_unlock": false,
+          "steps": 96,
+          "aid": 0
+        },
+        "monitored_combo": {
+          "ok": false,
+          "reason": "no_fresh_close",
+          "stage": "contact",
+          "entries": {
+            "reach": 0,
+            "contact": 1700
+          },
+          "times": {
+            "reachable": 0,
+            "wrist": 1200,
+            "contact": 1700,
+            "decision": null,
+            "accepted": null
+          },
+          "steps": 177,
+          "aid": 1.1170842555574458,
+          "plan_deg": 0.0,
+          "center_mm": 0.0,
+          "retries": 0,
+          "slip_mm": 0.0,
+          "angle": -36.0,
+          "depth": 0.0,
+          "turned": false,
+          "returned": false,
+          "recovered": false,
+          "object_id": "key-1",
+          "source": "GRABMyo monitored 200 ms + scripted open"
+        }
+      },
+      {
+        "person": 4,
+        "record": "session2_participant4_gesture16_trial1",
+        "sustained_door": {
+          "ok": true,
+          "reason": "",
+          "grasp": 1150.390625,
+          "response": 1700.1953125,
+          "miss": false,
+          "false_unlock": false,
+          "steps": 31,
+          "aid": 0
+        },
+        "monitored_combo": {
+          "ok": false,
+          "reason": "wrist_or_signal_loss",
+          "stage": "return",
+          "entries": {
+            "reach": 0,
+            "contact": 1700,
+            "lift": 3100,
+            "move": 3680,
+            "roll": 4240,
+            "align": 5160,
+            "insert": 5580,
+            "turn": 5780,
+            "return": 6460
+          },
+          "times": {
+            "reachable": 0,
+            "wrist": 1200,
+            "contact": 1700,
+            "decision": 3060,
+            "accepted": 3100
+          },
+          "steps": 353,
+          "aid": 1.1170842555574458,
+          "plan_deg": 15.100997883712967,
+          "center_mm": 5.367582463110051,
+          "retries": 1,
+          "slip_mm": 1.30671399135977,
+          "angle": 9.998691112312628,
+          "depth": 0.020000000000000046,
+          "turned": true,
+          "returned": false,
+          "recovered": false,
+          "object_id": "key-1",
+          "source": "GRABMyo monitored 200 ms + scripted open"
+        }
+      },
+      {
+        "person": 4,
+        "record": "session2_participant4_gesture17_trial1",
+        "sustained_door": {
+          "ok": false,
+          "reason": "no_close",
+          "grasp": null,
+          "response": null,
+          "miss": false,
+          "false_unlock": false,
+          "steps": 96,
+          "aid": 0
+        },
+        "monitored_combo": {
+          "ok": false,
+          "reason": "no_fresh_close",
+          "stage": "contact",
+          "entries": {
+            "reach": 0,
+            "contact": 1700
+          },
+          "times": {
+            "reachable": 0,
+            "wrist": 1200,
+            "contact": 1700,
+            "decision": null,
+            "accepted": null
+          },
+          "steps": 177,
+          "aid": 1.1170842555574458,
+          "plan_deg": 0.0,
+          "center_mm": 0.0,
+          "retries": 0,
+          "slip_mm": 0.0,
+          "angle": -36.0,
+          "depth": 0.0,
+          "turned": false,
+          "returned": false,
+          "recovered": false,
+          "object_id": "key-1",
+          "source": "GRABMyo monitored 200 ms + scripted open"
+        }
+      },
+      {
+        "person": 5,
+        "record": "session2_participant5_gesture16_trial1",
+        "sustained_door": {
+          "ok": true,
+          "reason": "",
+          "grasp": 1150.390625,
+          "response": 1700.1953125,
+          "miss": false,
+          "false_unlock": false,
+          "steps": 31,
+          "aid": 0
+        },
+        "monitored_combo": {
+          "ok": false,
+          "reason": "wrist_or_signal_loss",
+          "stage": "lower",
+          "entries": {
+            "reach": 0,
+            "contact": 1700,
+            "lift": 2500,
+            "move": 3080,
+            "roll": 3640,
+            "align": 4560,
+            "insert": 4980,
+            "turn": 5180,
+            "return": 5860,
+            "withdraw": 6540,
+            "lower": 6800
+          },
+          "times": {
+            "reachable": 0,
+            "wrist": 1200,
+            "contact": 1700,
+            "decision": 2460,
+            "accepted": 2500
+          },
+          "steps": 353,
+          "aid": 1.1170842555574458,
+          "plan_deg": 15.100997884073314,
+          "center_mm": 5.367583664129747,
+          "retries": 1,
+          "slip_mm": 1.3820295564453595,
+          "angle": 0.00023689175242725468,
+          "depth": 0.020000000000000087,
+          "turned": true,
+          "returned": true,
+          "recovered": false,
+          "object_id": "key-1",
+          "source": "GRABMyo monitored 200 ms + scripted open"
+        }
+      },
+      {
+        "person": 5,
+        "record": "session2_participant5_gesture17_trial1",
+        "sustained_door": {
+          "ok": false,
+          "reason": "no_close",
+          "grasp": null,
+          "response": null,
+          "miss": false,
+          "false_unlock": false,
+          "steps": 96,
+          "aid": 0
+        },
+        "monitored_combo": {
+          "ok": false,
+          "reason": "no_fresh_close",
+          "stage": "contact",
+          "entries": {
+            "reach": 0,
+            "contact": 1700
+          },
+          "times": {
+            "reachable": 0,
+            "wrist": 1200,
+            "contact": 1700,
+            "decision": null,
+            "accepted": null
+          },
+          "steps": 177,
+          "aid": 1.1170842555574458,
+          "plan_deg": 0.0,
+          "center_mm": 0.0,
+          "retries": 0,
+          "slip_mm": 0.0,
+          "angle": -36.0,
+          "depth": 0.0,
+          "turned": false,
+          "returned": false,
+          "recovered": false,
+          "object_id": "key-1",
+          "source": "GRABMyo monitored 200 ms + scripted open"
+        }
+      },
+      {
+        "person": 6,
+        "record": "session2_participant6_gesture16_trial1",
+        "sustained_door": {
+          "ok": true,
+          "reason": "",
+          "grasp": 1150.390625,
+          "response": 1700.1953125,
+          "miss": false,
+          "false_unlock": false,
+          "steps": 31,
+          "aid": 0
+        },
+        "monitored_combo": {
+          "ok": false,
+          "reason": "wrist_or_signal_loss",
+          "stage": "lower",
+          "entries": {
+            "reach": 0,
+            "contact": 1700,
+            "lift": 2600,
+            "move": 3180,
+            "roll": 3740,
+            "align": 4660,
+            "insert": 5080,
+            "turn": 5280,
+            "return": 5960,
+            "withdraw": 6640,
+            "lower": 6900
+          },
+          "times": {
+            "reachable": 0,
+            "wrist": 1200,
+            "contact": 1700,
+            "decision": 2560,
+            "accepted": 2600
+          },
+          "steps": 353,
+          "aid": 1.1170842555574458,
+          "plan_deg": 15.100997884013307,
+          "center_mm": 5.367583463958095,
+          "retries": 1,
+          "slip_mm": 1.3820277863523573,
+          "angle": 0.0002344013615331225,
+          "depth": 0.0200000000000001,
+          "turned": true,
+          "returned": true,
+          "recovered": false,
+          "object_id": "key-1",
+          "source": "GRABMyo monitored 200 ms + scripted open"
+        }
+      },
+      {
+        "person": 6,
+        "record": "session2_participant6_gesture17_trial1",
+        "sustained_door": {
+          "ok": false,
+          "reason": "no_close",
+          "grasp": null,
+          "response": null,
+          "miss": false,
+          "false_unlock": false,
+          "steps": 96,
+          "aid": 0
+        },
+        "monitored_combo": {
+          "ok": false,
+          "reason": "no_fresh_close",
+          "stage": "contact",
+          "entries": {
+            "reach": 0,
+            "contact": 1700
+          },
+          "times": {
+            "reachable": 0,
+            "wrist": 1200,
+            "contact": 1700,
+            "decision": null,
+            "accepted": null
+          },
+          "steps": 177,
+          "aid": 1.1170842555574458,
+          "plan_deg": 0.0,
+          "center_mm": 0.0,
+          "retries": 0,
+          "slip_mm": 0.0,
+          "angle": -36.0,
+          "depth": 0.0,
+          "turned": false,
+          "returned": false,
+          "recovered": false,
+          "object_id": "key-1",
+          "source": "GRABMyo monitored 200 ms + scripted open"
+        }
+      }
+    ]
+  }
+}

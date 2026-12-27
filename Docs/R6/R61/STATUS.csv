@@ -26,7 +26,7 @@ A11,离线通过,day.json
 A12,未达目标,day.json
 A13,离线通过,day.json
 A14,离线通过,day.json
-A15,已实现待测,day.json
+A15,已实现待测,evidence/parity.json
 C11,离线通过,Tools/R6/fabric_study.py
 C12,离线通过,Tools/R6/fabric_study.py
 C13,离线通过,Tools/R6/fabric_study.py
@@ -35,7 +35,7 @@ F11,离线通过,Tools/R6/coupled.py
 F12,离线通过,Tools/R6/coupled.py
 F13,离线通过,Tools/R6/coupled.py
 F14,阻塞,DATASETS.md
-X01,离线通过,day.json
+X01,离线通过,evidence/guarded.json
 X02,离线通过,Tools/R6/unlock.py
 X03,离线通过,Tools/R6/fabric_study.py
 X04,离线通过,Tools/R6/unlock.py
@@ -52,5 +52,5 @@ M02,离线通过,Tools/R6/rigid.py
 M03,离线通过,boundaries.csv
 M04,离线通过,Tools/R6/unlock.py
 M05,离线通过,Tools/R6/coupled.py
-M06,进行中,HANDOFF.md
-X05_key_unlock,未达目标,evidence/coupling.json
+M06,离线通过,HANDOFF.md
+X05_key_unlock,未达目标,RESULTS.md
