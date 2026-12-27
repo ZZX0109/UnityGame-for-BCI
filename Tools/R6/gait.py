@@ -25,6 +25,9 @@ class SupportIK(Sparse):
         self.neutral_y = cfg["head"][1]
         self.initial = {k: v.copy() for k, v in self.bind.items()}
 
+    def bend(self, fw, motion):
+        return 0.09 * fw + 0.60 * motion * self.away
+
     def solve(self, obs, confidence=1.0):
         if (
             not {"head", "Lwrist", "Rwrist"} <= set(obs)
@@ -44,7 +47,8 @@ class SupportIK(Sparse):
             else 1 / 120
         )
         self.last_clock = self.last_ms
-        if self.tracking is None or self.lost or dt > 0.08:
+        reset = self.tracking is None or self.lost or dt > 0.08
+        if reset:
             self.vel.fill(0)
             self.away.fill(0)
         else:
@@ -65,7 +69,7 @@ class SupportIK(Sparse):
             # Ignore wrist offsets in quasi-static reaching. Travel direction still
             # requires agreement with the tracked wrist axis before aligning yaw.
             motion = np.clip((speed / s - 0.45) / 0.65, 0, 1) if self.dynamic else 1.0
-            bend = 0.09 * fw + 0.60 * motion * self.away
+            bend = self.bend(fw, motion)
             # Keep a fixed trunk length while bending.
             trunk = (
                 np.array(
@@ -146,6 +150,63 @@ class SupportIK(Sparse):
             flags=check_contacts(j, prev),
             estimated_legs=True,
         )
+        return r
+
+
+class TravelIK(SupportIK):
+    """Short horizon forward lean. No side detection from a hidden stance foot."""
+
+    def __init__(self, cfg, *, stance=True):
+        super().__init__(cfg)
+        self.stance = stance
+        self.planted = {}
+
+    def bend(self, fw, motion):
+        return 0.09 * fw + 0.075 * min(1.6, length(self.vel) / self.scale) * unit(
+            self.vel
+        )
+
+    def solve(self, obs, confidence=1.0):
+        before = self.prev
+        reset = (
+            self.tracking is None
+            or self.lost
+            or (self.last_clock is not None and self.last_ms - self.last_clock > 80)
+        )
+        r = super().solve(obs, confidence)
+        if not r or not r.get("estimated_legs") or reset:
+            self.planted.clear()
+            return r
+        j = r["joints"]
+        if self.stance:
+            for i, name in enumerate("LR"):
+                hip = j[name + "hip"]
+                goal = j[name + "ankle"]
+                # Smooth short stance intervals with a bounded world-space anchor.
+                # Do not force a flat global floor in a multi-level scene.
+                fixed = self.planted.get(name, goal)
+                radius = 0.055 * self.scale
+                delta = goal - fixed
+                fixed = goal - unit(delta) * min(radius, length(delta))
+                self.planted[name] = fixed.copy()
+                target = goal + 0.65 * confidence * (fixed - goal)
+                a, b = self.p.thigh[i], self.p.shin[i]
+                mid, end, _ = chain(hip, target, a, b, np.cross(self.left, Y))
+                for k in ("toe", "heel"):
+                    j[name + k] += end - goal
+                j[name + "knee"], j[name + "ankle"] = mid, end
+                r["angles"][name + "knee"] = float(
+                    np.rad2deg(
+                        np.arccos(np.clip(unit(mid - hip) @ unit(end - mid), -1, 1))
+                    )
+                )
+                r["drift"] = max(
+                    r["drift"], abs(length(mid - hip) - a), abs(length(end - mid) - b)
+                )
+            r.update(
+                flags=check_contacts(j, before),
+                limits=sum(a > 155.00001 for a in r["angles"].values()),
+            )
         return r
 
 

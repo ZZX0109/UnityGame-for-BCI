@@ -1,7 +1,8 @@
 import unittest
 import numpy as np
 from sparse import Sparse, calibration
-from gait import SupportIK
+from gait import SupportIK, TravelIK
+from travel_study import ambiguity
 from body import MASKS
 
 
@@ -23,6 +24,22 @@ class GaitTests(unittest.TestCase):
                 ),
             )
         )
+
+    def test_ambiguous_and_mask_switch(self):
+        for q in ambiguity():
+            self.assertEqual(q["visible"], 0)
+            if q["pitch"] >= 20:
+                self.assertGreater(q["one_frame_bound_mm"], 80)
+        q = self.pose(4)
+        m = TravelIK(calibration([q]))
+        for k in range(5):
+            m.feed(k * 10, q)
+        self.assertEqual(len(m.planted), 2)
+        m.feed(50, self.pose(6))
+        self.assertFalse(m.planted)
+        self.assertFalse(m.feed(60, {})["control"])
+        self.assertFalse(m.feed(70, q)["control"])
+        self.assertFalse(m.planted)
 
     def test_causal(self):
         obs = self.pose()
