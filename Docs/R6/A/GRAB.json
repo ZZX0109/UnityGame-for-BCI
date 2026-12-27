@@ -1,0 +1,234 @@
+{
+  "sha": "e36959b854f3a8e4e6b4a603d5b9dc72d8234f3f",
+  "total_s": 0.21263633699999218,
+  "stats": [
+    {
+      "truncated_tail": false,
+      "person": 1,
+      "session": 1,
+      "file": "session1_participant1_gesture16_trial1",
+      "n": 10240,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        0.48828125,
+        0.48828125,
+        0.48828125,
+        0.48828125
+      ],
+      "labels": [
+        2
+      ],
+      "channels": 28
+    },
+    {
+      "truncated_tail": false,
+      "person": 1,
+      "session": 1,
+      "file": "session1_participant1_gesture17_trial1",
+      "n": 10240,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        0.48828125,
+        0.48828125,
+        0.48828125,
+        0.48828125
+      ],
+      "labels": [
+        1
+      ],
+      "channels": 28
+    },
+    {
+      "truncated_tail": false,
+      "person": 1,
+      "session": 2,
+      "file": "session2_participant1_gesture16_trial1",
+      "n": 10240,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        0.48828125,
+        0.48828125,
+        0.48828125,
+        0.48828125
+      ],
+      "labels": [
+        2
+      ],
+      "channels": 28
+    },
+    {
+      "truncated_tail": false,
+      "person": 1,
+      "session": 2,
+      "file": "session2_participant1_gesture17_trial1",
+      "n": 10240,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        0.48828125,
+        0.48828125,
+        0.48828125,
+        0.48828125
+      ],
+      "labels": [
+        1
+      ],
+      "channels": 28
+    }
+  ],
+  "read_s": 0.011970054000016717,
+  "without7": 1,
+  "[1, 2]": {
+    "test": {
+      "rms": {
+        "subjects": 1,
+        "files": 2,
+        "windows": 192,
+        "macroF1": 1.0,
+        "personF1": [
+          1.0
+        ],
+        "trial_correct_n_reject": [
+          [
+            96,
+            96,
+            0
+          ],
+          [
+            96,
+            96,
+            0
+          ]
+        ],
+        "confusion_true_by_prediction_reject_first": [
+          [
+            0,
+            96,
+            0
+          ],
+          [
+            0,
+            0,
+            96
+          ]
+        ],
+        "recall": [
+          1.0,
+          1.0
+        ],
+        "rejected": 0,
+        "rest_starts": 0,
+        "rest_min": 0.0833251953125,
+        "starts_per_min": 0.0,
+        "switch_p50_p95_ms": [
+          200.1953125,
+          200.1953125
+        ],
+        "missed": 0,
+        "segments": 2
+      },
+      "linear": {
+        "subjects": 1,
+        "files": 2,
+        "windows": 192,
+        "macroF1": 1.0,
+        "personF1": [
+          1.0
+        ],
+        "trial_correct_n_reject": [
+          [
+            96,
+            96,
+            0
+          ],
+          [
+            96,
+            96,
+            0
+          ]
+        ],
+        "confusion_true_by_prediction_reject_first": [
+          [
+            0,
+            96,
+            0
+          ],
+          [
+            0,
+            0,
+            96
+          ]
+        ],
+        "recall": [
+          1.0,
+          1.0
+        ],
+        "rejected": 0,
+        "rest_starts": 0,
+        "rest_min": 0.0833251953125,
+        "starts_per_min": 0.0,
+        "switch_p50_p95_ms": [
+          200.1953125,
+          200.1953125
+        ],
+        "missed": 0,
+        "segments": 2
+      },
+      "stable": {
+        "subjects": 1,
+        "files": 2,
+        "windows": 192,
+        "macroF1": 0.9947643979057592,
+        "personF1": [
+          0.9947643979057592
+        ],
+        "trial_correct_n_reject": [
+          [
+            95,
+            96,
+            1
+          ],
+          [
+            95,
+            96,
+            1
+          ]
+        ],
+        "confusion_true_by_prediction_reject_first": [
+          [
+            1,
+            95,
+            0
+          ],
+          [
+            1,
+            0,
+            95
+          ]
+        ],
+        "recall": [
+          0.9895833333333334,
+          0.9895833333333334
+        ],
+        "rejected": 2,
+        "rest_starts": 0,
+        "rest_min": 0.0833251953125,
+        "starts_per_min": 0.0,
+        "switch_p50_p95_ms": [
+          250.0,
+          250.0
+        ],
+        "missed": 0,
+        "segments": 2
+      }
+    },
+    "inference_scoring_s": 0.009443894000014552
+  }
+}

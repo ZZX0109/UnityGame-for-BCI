@@ -1,0 +1,3512 @@
+{
+  "sha": "e36959b854f3a8e4e6b4a603d5b9dc72d8234f3f",
+  "total_s": 27.176075819999994,
+  "stats": [
+    {
+      "truncated_tail": false,
+      "person": 1,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/01/1_raw_data_13-12_22.03.16.txt",
+      "n": 63196,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        12.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 1,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/01/2_raw_data_13-13_22.03.16.txt",
+      "n": 57974,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        10.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 2,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/02/1_raw_data_14-19_22.03.16.txt",
+      "n": 72322,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        9.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 2,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/02/2_raw_data_14-21_22.03.16.txt",
+      "n": 64104,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        10.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 3,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/03/1_raw_data_09-32_11.04.16.txt",
+      "n": 56568,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        18.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 3,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/03/2_raw_data_09-34_11.04.16.txt",
+      "n": 49217,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        9.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 4,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/04/1_raw_data_18-02_24.04.16.txt",
+      "n": 59107,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        6.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 4,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/04/2_raw_data_18-03_24.04.16.txt",
+      "n": 55091,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        8.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 5,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/05/1_raw_data_10-28_30.03.16.txt",
+      "n": 57118,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        9.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 5,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/05/2_raw_data_10-29_30.03.16.txt",
+      "n": 50130,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        9.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 6,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/06/1_raw_data_10-38_11.04.16.txt",
+      "n": 51078,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        10.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 6,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/06/2_raw_data_10-40_11.04.16.txt",
+      "n": 48541,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        9.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 7,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/07/1_raw_data_18-48_22.03.16.txt",
+      "n": 68697,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        15.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 7,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/07/2_raw_data_18-50_22.03.16.txt",
+      "n": 63943,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        13.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 8,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/08/1_raw_data_12-14_23.03.16.txt",
+      "n": 60280,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        10.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 8,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/08/2_raw_data_12-16_23.03.16.txt",
+      "n": 57668,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        10.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 9,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/09/1_raw_data_12-41_23.03.16.txt",
+      "n": 62770,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        9.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 9,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/09/2_raw_data_12-43_23.03.16.txt",
+      "n": 64877,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        10.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 10,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/10/1_raw_data_11-08_21.03.16.txt",
+      "n": 61641,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        10.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 10,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/10/2_raw_data_11-10_21.03.16.txt",
+      "n": 61448,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        10.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 11,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/11/1_raw_data_13-11_18.03.16.txt",
+      "n": 74681,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        9.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 11,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/11/2_raw_data_13-13_18.03.16.txt",
+      "n": 72645,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        9.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 12,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/12/1_raw_data_11-35_28.03.16.txt",
+      "n": 65920,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        10.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 12,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/12/2_raw_data_11-36_28.03.16.txt",
+      "n": 62631,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        9.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 13,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/13/1_raw_data_13-26_21.03.16.txt",
+      "n": 75676,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        11.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 13,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/13/2_raw_data_13-29_21.03.16.txt",
+      "n": 77564,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        9.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 14,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/14/1_raw_data_09-50_15.04.16.txt",
+      "n": 52821,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        12.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 14,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/14/2_raw_data_09-51_15.04.16.txt",
+      "n": 48182,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        10.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 15,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/15/1_raw_data_08-49_13.04.16.txt",
+      "n": 53553,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 1,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        36.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 15,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/15/2_raw_data_08-51_13.04.16.txt",
+      "n": 51843,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        16.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 16,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/16/1_raw_data_12-12_25.04.16.txt",
+      "n": 55489,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        10.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 16,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/16/2_raw_data_12-14_25.04.16.txt",
+      "n": 50012,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        18.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 17,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/17/1_raw_data_11-19_23.03.16.txt",
+      "n": 65227,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        11.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 17,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/17/2_raw_data_11-20_23.03.16.txt",
+      "n": 66858,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        9.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 18,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/18/1_raw_data_12-35_21.03.16.txt",
+      "n": 62354,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        9.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 18,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/18/2_raw_data_12-37_21.03.16.txt",
+      "n": 66958,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        10.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 19,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/19/1_raw_data_12-10_26.04.16.txt",
+      "n": 58818,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 1,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        24.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 19,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/19/2_raw_data_12-11_26.04.16.txt",
+      "n": 51088,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        13.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 20,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/20/1_raw_data_11-41_22.03.16.txt",
+      "n": 65349,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        11.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 20,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/20/2_raw_data_11-43_22.03.16.txt",
+      "n": 62504,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        9.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 21,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/21/1_raw_data_20-28_24.04.16.txt",
+      "n": 62365,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        9.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 21,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/21/2_raw_data_20-30_24.04.16.txt",
+      "n": 56882,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        16.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 22,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/22/1_raw_data_12-37_28.03.16.txt",
+      "n": 61788,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        9.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 22,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/22/2_raw_data_12-39_28.03.16.txt",
+      "n": 57841,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        8.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 23,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/23/1_raw_data_13-18_05.04.16.txt",
+      "n": 60135,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        8.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 23,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/23/2_raw_data_13-19_05.04.16.txt",
+      "n": 55484,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        8.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 24,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/24/1_raw_data_10-16_12.04.16.txt",
+      "n": 61968,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        18.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 24,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/24/2_raw_data_10-17_12.04.16.txt",
+      "n": 54972,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        10.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 25,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/25/1_raw_data_14-51_24.04.16.txt",
+      "n": 62681,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        5.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 25,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/25/2_raw_data_14-53_24.04.16.txt",
+      "n": 54066,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        11.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 26,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/26/1_raw_data_10-22_29.03.16.txt",
+      "n": 56151,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        10.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 26,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/26/2_raw_data_10-23_29.03.16.txt",
+      "n": 50003,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        13.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 27,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/27/1_raw_data_12-19_06.04.16.txt",
+      "n": 56688,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        16.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 27,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/27/2_raw_data_12-20_06.04.16.txt",
+      "n": 50111,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        11.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 28,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/28/1_raw_data_12-10_15.04.16.txt",
+      "n": 50513,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        12.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 28,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/28/2_raw_data_12-11_15.04.16.txt",
+      "n": 47253,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        12.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 29,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/29/1_raw_data_10-17_15.04.16.txt",
+      "n": 53904,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        13.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 29,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/29/2_raw_data_10-18_15.04.16.txt",
+      "n": 52083,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        8.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 30,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/30/1_raw_data_09-49_21.03.16.txt",
+      "n": 77878,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        11.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 30,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/30/2_raw_data_09-50_21.03.16.txt",
+      "n": 70683,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        10.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 31,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/31/1_raw_data_11-15_11.04.16.txt",
+      "n": 44927,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        12.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 31,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/31/2_raw_data_11-16_11.04.16.txt",
+      "n": 46096,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        10.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 32,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/32/1_raw_data_12-04_27.04.16.txt",
+      "n": 62719,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        12.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 32,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/32/2_raw_data_12-06_27.04.16.txt",
+      "n": 60211,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 1,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        48.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 33,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/33/1_raw_data_09-49_12.04.16.txt",
+      "n": 59017,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        11.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 33,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/33/2_raw_data_09-50_12.04.16.txt",
+      "n": 53088,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        10.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": true,
+      "person": 34,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/34/1_raw_data_10-51_07.04.16.txt",
+      "n": 79764,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 6,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        13827.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 34,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/34/2_raw_data_10-53_07.04.16.txt",
+      "n": 51438,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        10.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 35,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/35/1_raw_data_10-03_13.04.16.txt",
+      "n": 50417,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        17.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 35,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/35/2_raw_data_10-05_13.04.16.txt",
+      "n": 49084,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        11.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 36,
+      "session": 1,
+      "file": "EMG_data_for_gestures-master/36/1_raw_data_13-03_15.04.16.txt",
+      "n": 52390,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 1,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        27.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    },
+    {
+      "truncated_tail": false,
+      "person": 36,
+      "session": 2,
+      "file": "EMG_data_for_gestures-master/36/2_raw_data_13-04_15.04.16.txt",
+      "n": 49364,
+      "duplicate": 0,
+      "backwards": 0,
+      "gap20": 0,
+      "positive_ms": [
+        1.0,
+        1.0,
+        1.0,
+        9.0
+      ],
+      "labels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "channels": 8
+    }
+  ],
+  "read_s": 4.796714116999794,
+  "without7": 34,
+  "[1, 2]": {
+    "dev": {
+      "rms": {
+        "subjects": 6,
+        "files": 12,
+        "windows": 1676,
+        "macroF1": 0.8760081284139244,
+        "personF1": [
+          1.0,
+          1.0,
+          0.9964753335401799,
+          0.8478415841584158,
+          0.4858260019550342,
+          0.9259058508299158
+        ],
+        "trial_correct_n_reject": [
+          [
+            152,
+            152,
+            0
+          ],
+          [
+            127,
+            127,
+            0
+          ],
+          [
+            178,
+            178,
+            0
+          ],
+          [
+            131,
+            131,
+            0
+          ],
+          [
+            149,
+            149,
+            0
+          ],
+          [
+            134,
+            135,
+            0
+          ],
+          [
+            83,
+            101,
+            0
+          ],
+          [
+            109,
+            125,
+            0
+          ],
+          [
+            75,
+            128,
+            0
+          ],
+          [
+            76,
+            135,
+            0
+          ],
+          [
+            161,
+            166,
+            0
+          ],
+          [
+            131,
+            149,
+            0
+          ]
+        ],
+        "confusion_true_by_prediction_reject_first": [
+          [
+            0,
+            869,
+            1
+          ],
+          [
+            0,
+            169,
+            637
+          ]
+        ],
+        "recall": [
+          0.9988505747126437,
+          0.7903225806451613
+        ],
+        "rejected": 0,
+        "rest_starts": 1,
+        "rest_min": 0.73175,
+        "starts_per_min": 1.366586949094636,
+        "switch_p50_p95_ms": [
+          29.0,
+          48.0
+        ],
+        "missed": 0,
+        "segments": 48
+      },
+      "linear": {
+        "subjects": 6,
+        "files": 12,
+        "windows": 1676,
+        "macroF1": 0.9855040728561292,
+        "personF1": [
+          1.0,
+          1.0,
+          1.0,
+          0.9740591888929485,
+          0.9627882599580713,
+          0.9761769882857547
+        ],
+        "trial_correct_n_reject": [
+          [
+            152,
+            152,
+            0
+          ],
+          [
+            127,
+            127,
+            0
+          ],
+          [
+            178,
+            178,
+            0
+          ],
+          [
+            131,
+            131,
+            0
+          ],
+          [
+            149,
+            149,
+            0
+          ],
+          [
+            135,
+            135,
+            0
+          ],
+          [
+            92,
+            101,
+            7
+          ],
+          [
+            125,
+            125,
+            0
+          ],
+          [
+            123,
+            128,
+            5
+          ],
+          [
+            126,
+            135,
+            4
+          ],
+          [
+            159,
+            166,
+            0
+          ],
+          [
+            148,
+            149,
+            1
+          ]
+        ],
+        "confusion_true_by_prediction_reject_first": [
+          [
+            8,
+            853,
+            9
+          ],
+          [
+            9,
+            5,
+            792
+          ]
+        ],
+        "recall": [
+          0.9804597701149426,
+          0.9826302729528535
+        ],
+        "rejected": 17,
+        "rest_starts": 1,
+        "rest_min": 0.73175,
+        "starts_per_min": 1.366586949094636,
+        "switch_p50_p95_ms": [
+          29.0,
+          48.0
+        ],
+        "missed": 0,
+        "segments": 48
+      },
+      "stable": {
+        "subjects": 6,
+        "files": 12,
+        "windows": 1676,
+        "macroF1": 0.9657214317787579,
+        "personF1": [
+          1.0,
+          0.9986225895316805,
+          1.0,
+          0.9463850174216027,
+          0.8813933521403164,
+          0.9679276315789473
+        ],
+        "trial_correct_n_reject": [
+          [
+            152,
+            152,
+            0
+          ],
+          [
+            127,
+            127,
+            0
+          ],
+          [
+            177,
+            178,
+            1
+          ],
+          [
+            131,
+            131,
+            0
+          ],
+          [
+            149,
+            149,
+            0
+          ],
+          [
+            135,
+            135,
+            0
+          ],
+          [
+            78,
+            101,
+            23
+          ],
+          [
+            125,
+            125,
+            0
+          ],
+          [
+            104,
+            128,
+            24
+          ],
+          [
+            110,
+            135,
+            22
+          ],
+          [
+            158,
+            166,
+            1
+          ],
+          [
+            144,
+            149,
+            5
+          ]
+        ],
+        "confusion_true_by_prediction_reject_first": [
+          [
+            15,
+            848,
+            7
+          ],
+          [
+            61,
+            3,
+            742
+          ]
+        ],
+        "recall": [
+          0.9747126436781609,
+          0.9205955334987593
+        ],
+        "rejected": 76,
+        "rest_starts": 0,
+        "rest_min": 0.73175,
+        "starts_per_min": 0.0,
+        "switch_p50_p95_ms": [
+          29.0,
+          76.59999999999994
+        ],
+        "missed": 0,
+        "segments": 48
+      }
+    },
+    "test": {
+      "rms": {
+        "subjects": 6,
+        "files": 12,
+        "windows": 1686,
+        "macroF1": 0.9750428159509443,
+        "personF1": [
+          1.0,
+          0.8592953002192161,
+          1.0,
+          0.9967840339175844,
+          1.0,
+          0.9941775615688659
+        ],
+        "trial_correct_n_reject": [
+          [
+            142,
+            142,
+            0
+          ],
+          [
+            123,
+            123,
+            0
+          ],
+          [
+            141,
+            155,
+            0
+          ],
+          [
+            122,
+            151,
+            0
+          ],
+          [
+            136,
+            136,
+            0
+          ],
+          [
+            146,
+            146,
+            0
+          ],
+          [
+            165,
+            166,
+            0
+          ],
+          [
+            145,
+            145,
+            0
+          ],
+          [
+            124,
+            124,
+            0
+          ],
+          [
+            141,
+            141,
+            0
+          ],
+          [
+            134,
+            135,
+            1
+          ],
+          [
+            121,
+            122,
+            0
+          ]
+        ],
+        "confusion_true_by_prediction_reject_first": [
+          [
+            1,
+            850,
+            0
+          ],
+          [
+            0,
+            45,
+            790
+          ]
+        ],
+        "recall": [
+          0.9988249118683902,
+          0.9461077844311377
+        ],
+        "rejected": 1,
+        "rest_starts": 0,
+        "rest_min": 0.7144666666666667,
+        "starts_per_min": 0.0,
+        "switch_p50_p95_ms": [
+          23.5,
+          41.65
+        ],
+        "missed": 0,
+        "segments": 48
+      },
+      "linear": {
+        "subjects": 6,
+        "files": 12,
+        "windows": 1686,
+        "macroF1": 0.9949477120578666,
+        "personF1": [
+          1.0,
+          1.0,
+          0.9716167742777017,
+          1.0,
+          1.0,
+          0.9980694980694981
+        ],
+        "trial_correct_n_reject": [
+          [
+            142,
+            142,
+            0
+          ],
+          [
+            123,
+            123,
+            0
+          ],
+          [
+            155,
+            155,
+            0
+          ],
+          [
+            151,
+            151,
+            0
+          ],
+          [
+            124,
+            136,
+            9
+          ],
+          [
+            145,
+            146,
+            1
+          ],
+          [
+            166,
+            166,
+            0
+          ],
+          [
+            145,
+            145,
+            0
+          ],
+          [
+            124,
+            124,
+            0
+          ],
+          [
+            141,
+            141,
+            0
+          ],
+          [
+            134,
+            135,
+            1
+          ],
+          [
+            122,
+            122,
+            0
+          ]
+        ],
+        "confusion_true_by_prediction_reject_first": [
+          [
+            11,
+            837,
+            3
+          ],
+          [
+            0,
+            0,
+            835
+          ]
+        ],
+        "recall": [
+          0.9835487661574618,
+          1.0
+        ],
+        "rejected": 11,
+        "rest_starts": 2,
+        "rest_min": 0.7144666666666667,
+        "starts_per_min": 2.7992908463189323,
+        "switch_p50_p95_ms": [
+          23.5,
+          41.65
+        ],
+        "missed": 0,
+        "segments": 48
+      },
+      "stable": {
+        "subjects": 6,
+        "files": 12,
+        "windows": 1686,
+        "macroF1": 0.9922437239861401,
+        "personF1": [
+          0.998220640569395,
+          0.9970238095238095,
+          0.9620938628158845,
+          1.0,
+          1.0,
+          0.9961240310077519
+        ],
+        "trial_correct_n_reject": [
+          [
+            141,
+            142,
+            1
+          ],
+          [
+            123,
+            123,
+            0
+          ],
+          [
+            155,
+            155,
+            0
+          ],
+          [
+            149,
+            151,
+            2
+          ],
+          [
+            117,
+            136,
+            19
+          ],
+          [
+            144,
+            146,
+            2
+          ],
+          [
+            166,
+            166,
+            0
+          ],
+          [
+            145,
+            145,
+            0
+          ],
+          [
+            124,
+            124,
+            0
+          ],
+          [
+            141,
+            141,
+            0
+          ],
+          [
+            133,
+            135,
+            2
+          ],
+          [
+            122,
+            122,
+            0
+          ]
+        ],
+        "confusion_true_by_prediction_reject_first": [
+          [
+            24,
+            827,
+            0
+          ],
+          [
+            2,
+            0,
+            833
+          ]
+        ],
+        "recall": [
+          0.9717978848413631,
+          0.9976047904191617
+        ],
+        "rejected": 26,
+        "rest_starts": 0,
+        "rest_min": 0.7144666666666667,
+        "starts_per_min": 0.0,
+        "switch_p50_p95_ms": [
+          24.0,
+          42.65
+        ],
+        "missed": 0,
+        "segments": 48
+      }
+    },
+    "inference_scoring_s": 0.3702341520000232
+  },
+  "[1, 2, 3, 4, 5, 6, 7]": {
+    "dev": {
+      "rms": {
+        "subjects": 6,
+        "files": 12,
+        "windows": 5103,
+        "macroF1": 0.16401680449007786,
+        "personF1": [
+          0.22412387938060307,
+          0.220591843861189,
+          0.18133117636528784,
+          0.1427093511121329,
+          0.08313907820383344,
+          0.13220549801742082
+        ],
+        "trial_correct_n_reject": [
+          [
+            152,
+            438,
+            0
+          ],
+          [
+            127,
+            377,
+            0
+          ],
+          [
+            178,
+            436,
+            0
+          ],
+          [
+            131,
+            393,
+            0
+          ],
+          [
+            149,
+            428,
+            0
+          ],
+          [
+            134,
+            437,
+            0
+          ],
+          [
+            83,
+            332,
+            0
+          ],
+          [
+            109,
+            361,
+            0
+          ],
+          [
+            75,
+            427,
+            0
+          ],
+          [
+            76,
+            439,
+            0
+          ],
+          [
+            161,
+            535,
+            0
+          ],
+          [
+            131,
+            500,
+            0
+          ]
+        ],
+        "confusion_true_by_prediction_reject_first": [
+          [
+            0,
+            869,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            169,
+            637,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            498,
+            330,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            9,
+            812,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            35,
+            778,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            142,
+            688,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            32,
+            103,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "recall": [
+          0.9988505747126437,
+          0.7903225806451613,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rejected": 0,
+        "rest_starts": 1,
+        "rest_min": 0.73175,
+        "starts_per_min": 1.366586949094636,
+        "switch_p50_p95_ms": [
+          29.0,
+          48.0
+        ],
+        "missed": 100,
+        "segments": 148
+      },
+      "linear": {
+        "subjects": 6,
+        "files": 12,
+        "windows": 5103,
+        "macroF1": 0.6441095622524285,
+        "personF1": [
+          0.8452124068773613,
+          0.6318039803938181,
+          0.9325130396579958,
+          0.5741953974845473,
+          0.5360184896057949,
+          0.3449140594950535
+        ],
+        "trial_correct_n_reject": [
+          [
+            323,
+            438,
+            42
+          ],
+          [
+            347,
+            377,
+            23
+          ],
+          [
+            292,
+            436,
+            67
+          ],
+          [
+            244,
+            393,
+            41
+          ],
+          [
+            379,
+            428,
+            38
+          ],
+          [
+            397,
+            437,
+            32
+          ],
+          [
+            142,
+            332,
+            136
+          ],
+          [
+            214,
+            361,
+            88
+          ],
+          [
+            168,
+            427,
+            186
+          ],
+          [
+            231,
+            439,
+            180
+          ],
+          [
+            187,
+            535,
+            182
+          ],
+          [
+            154,
+            500,
+            171
+          ]
+        ],
+        "confusion_true_by_prediction_reject_first": [
+          [
+            84,
+            732,
+            0,
+            1,
+            0,
+            53,
+            0,
+            0
+          ],
+          [
+            163,
+            0,
+            614,
+            1,
+            0,
+            0,
+            28,
+            0
+          ],
+          [
+            356,
+            24,
+            10,
+            346,
+            0,
+            32,
+            59,
+            1
+          ],
+          [
+            110,
+            0,
+            6,
+            0,
+            602,
+            46,
+            57,
+            0
+          ],
+          [
+            185,
+            0,
+            0,
+            0,
+            184,
+            435,
+            9,
+            0
+          ],
+          [
+            231,
+            0,
+            5,
+            205,
+            30,
+            0,
+            349,
+            10
+          ],
+          [
+            57,
+            0,
+            0,
+            0,
+            34,
+            0,
+            44,
+            0
+          ]
+        ],
+        "recall": [
+          0.8413793103448276,
+          0.7617866004962779,
+          0.4178743961352657,
+          0.7332521315468941,
+          0.5350553505535055,
+          0.42048192771084336,
+          0.0
+        ],
+        "rejected": 1186,
+        "rest_starts": 0,
+        "rest_min": 0.73175,
+        "starts_per_min": 0.0,
+        "switch_p50_p95_ms": [
+          35.0,
+          863.05
+        ],
+        "missed": 18,
+        "segments": 148
+      },
+      "stable": {
+        "subjects": 6,
+        "files": 12,
+        "windows": 5103,
+        "macroF1": 0.6144012781953266,
+        "personF1": [
+          0.8268156404682658,
+          0.6053748051579418,
+          0.922327393904015,
+          0.519368528707734,
+          0.49359534010226586,
+          0.3189259608317369
+        ],
+        "trial_correct_n_reject": [
+          [
+            303,
+            438,
+            88
+          ],
+          [
+            336,
+            377,
+            38
+          ],
+          [
+            275,
+            436,
+            100
+          ],
+          [
+            231,
+            393,
+            66
+          ],
+          [
+            369,
+            428,
+            53
+          ],
+          [
+            389,
+            437,
+            43
+          ],
+          [
+            110,
+            332,
+            186
+          ],
+          [
+            200,
+            361,
+            120
+          ],
+          [
+            153,
+            427,
+            224
+          ],
+          [
+            202,
+            439,
+            219
+          ],
+          [
+            168,
+            535,
+            241
+          ],
+          [
+            129,
+            500,
+            234
+          ]
+        ],
+        "confusion_true_by_prediction_reject_first": [
+          [
+            122,
+            715,
+            0,
+            0,
+            0,
+            33,
+            0,
+            0
+          ],
+          [
+            218,
+            0,
+            574,
+            0,
+            0,
+            0,
+            14,
+            0
+          ],
+          [
+            449,
+            14,
+            6,
+            302,
+            0,
+            19,
+            38,
+            0
+          ],
+          [
+            182,
+            0,
+            2,
+            0,
+            563,
+            37,
+            37,
+            0
+          ],
+          [
+            248,
+            0,
+            0,
+            0,
+            162,
+            398,
+            5,
+            0
+          ],
+          [
+            313,
+            0,
+            3,
+            168,
+            27,
+            0,
+            313,
+            6
+          ],
+          [
+            80,
+            0,
+            0,
+            0,
+            23,
+            0,
+            32,
+            0
+          ]
+        ],
+        "recall": [
+          0.8218390804597702,
+          0.7121588089330024,
+          0.3647342995169082,
+          0.6857490864799025,
+          0.48954489544895446,
+          0.37710843373493974,
+          0.0
+        ],
+        "rejected": 1612,
+        "rest_starts": 0,
+        "rest_min": 0.73175,
+        "starts_per_min": 0.0,
+        "switch_p50_p95_ms": [
+          36.0,
+          929.0
+        ],
+        "missed": 27,
+        "segments": 148
+      }
+    },
+    "test": {
+      "rms": {
+        "subjects": 6,
+        "files": 12,
+        "windows": 5084,
+        "macroF1": 0.19312921535461494,
+        "personF1": [
+          0.22083879423328964,
+          0.1632986375560633,
+          0.22160275319567355,
+          0.17368779822767552,
+          0.21077098551501283,
+          0.16857632339997486
+        ],
+        "trial_correct_n_reject": [
+          [
+            142,
+            402,
+            0
+          ],
+          [
+            123,
+            378,
+            0
+          ],
+          [
+            141,
+            462,
+            0
+          ],
+          [
+            122,
+            531,
+            0
+          ],
+          [
+            136,
+            396,
+            0
+          ],
+          [
+            146,
+            413,
+            0
+          ],
+          [
+            165,
+            477,
+            0
+          ],
+          [
+            145,
+            466,
+            0
+          ],
+          [
+            124,
+            373,
+            0
+          ],
+          [
+            141,
+            432,
+            0
+          ],
+          [
+            134,
+            386,
+            1
+          ],
+          [
+            121,
+            368,
+            0
+          ]
+        ],
+        "confusion_true_by_prediction_reject_first": [
+          [
+            1,
+            850,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            45,
+            790,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            202,
+            643,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            4,
+            856,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            163,
+            694,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            167,
+            669,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "recall": [
+          0.9988249118683902,
+          0.9461077844311377,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          null
+        ],
+        "rejected": 1,
+        "rest_starts": 0,
+        "rest_min": 0.7144666666666667,
+        "starts_per_min": 0.0,
+        "switch_p50_p95_ms": [
+          23.5,
+          41.65
+        ],
+        "missed": 96,
+        "segments": 144
+      },
+      "linear": {
+        "subjects": 6,
+        "files": 12,
+        "windows": 5084,
+        "macroF1": 0.8172230271793198,
+        "personF1": [
+          0.7500997382199958,
+          0.985145798079763,
+          0.7245703524878112,
+          0.9344092911557181,
+          0.7932616437950518,
+          0.7158513393375779
+        ],
+        "trial_correct_n_reject": [
+          [
+            309,
+            402,
+            40
+          ],
+          [
+            284,
+            378,
+            31
+          ],
+          [
+            440,
+            462,
+            20
+          ],
+          [
+            525,
+            531,
+            6
+          ],
+          [
+            263,
+            396,
+            101
+          ],
+          [
+            316,
+            413,
+            44
+          ],
+          [
+            437,
+            477,
+            34
+          ],
+          [
+            413,
+            466,
+            37
+          ],
+          [
+            333,
+            373,
+            14
+          ],
+          [
+            296,
+            432,
+            23
+          ],
+          [
+            264,
+            386,
+            71
+          ],
+          [
+            263,
+            368,
+            48
+          ]
+        ],
+        "confusion_true_by_prediction_reject_first": [
+          [
+            30,
+            816,
+            0,
+            0,
+            0,
+            5,
+            0,
+            0
+          ],
+          [
+            74,
+            0,
+            717,
+            29,
+            0,
+            0,
+            15,
+            0
+          ],
+          [
+            95,
+            0,
+            41,
+            696,
+            0,
+            2,
+            11,
+            0
+          ],
+          [
+            80,
+            0,
+            4,
+            0,
+            688,
+            23,
+            61,
+            4
+          ],
+          [
+            94,
+            0,
+            0,
+            0,
+            61,
+            702,
+            0,
+            0
+          ],
+          [
+            96,
+            0,
+            7,
+            200,
+            8,
+            0,
+            524,
+            1
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "recall": [
+          0.9588719153936546,
+          0.858682634730539,
+          0.8236686390532545,
+          0.8,
+          0.8191365227537923,
+          0.6267942583732058,
+          null
+        ],
+        "rejected": 469,
+        "rest_starts": 0,
+        "rest_min": 0.7144666666666667,
+        "starts_per_min": 0.0,
+        "switch_p50_p95_ms": [
+          24.0,
+          446.1999999999987
+        ],
+        "missed": 5,
+        "segments": 144
+      },
+      "stable": {
+        "subjects": 6,
+        "files": 12,
+        "windows": 5084,
+        "macroF1": 0.8005250726617659,
+        "personF1": [
+          0.7298192800177395,
+          0.9808720023250629,
+          0.6970603313837366,
+          0.9186106652636091,
+          0.781407965227959,
+          0.6953801917524881
+        ],
+        "trial_correct_n_reject": [
+          [
+            289,
+            402,
+            76
+          ],
+          [
+            270,
+            378,
+            56
+          ],
+          [
+            435,
+            462,
+            27
+          ],
+          [
+            520,
+            531,
+            11
+          ],
+          [
+            247,
+            396,
+            131
+          ],
+          [
+            302,
+            413,
+            69
+          ],
+          [
+            418,
+            477,
+            58
+          ],
+          [
+            398,
+            466,
+            61
+          ],
+          [
+            326,
+            373,
+            24
+          ],
+          [
+            284,
+            432,
+            50
+          ],
+          [
+            254,
+            386,
+            95
+          ],
+          [
+            250,
+            368,
+            67
+          ]
+        ],
+        "confusion_true_by_prediction_reject_first": [
+          [
+            38,
+            810,
+            0,
+            0,
+            0,
+            3,
+            0,
+            0
+          ],
+          [
+            119,
+            0,
+            689,
+            21,
+            0,
+            0,
+            6,
+            0
+          ],
+          [
+            130,
+            0,
+            34,
+            675,
+            0,
+            1,
+            5,
+            0
+          ],
+          [
+            140,
+            0,
+            1,
+            0,
+            657,
+            13,
+            47,
+            2
+          ],
+          [
+            158,
+            0,
+            0,
+            0,
+            44,
+            655,
+            0,
+            0
+          ],
+          [
+            140,
+            0,
+            2,
+            182,
+            5,
+            0,
+            507,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "recall": [
+          0.9518213866039953,
+          0.8251497005988024,
+          0.7988165680473372,
+          0.763953488372093,
+          0.764294049008168,
+          0.6064593301435407,
+          null
+        ],
+        "rejected": 725,
+        "rest_starts": 0,
+        "rest_min": 0.7144666666666667,
+        "starts_per_min": 0.0,
+        "switch_p50_p95_ms": [
+          23.0,
+          346.3499999999999
+        ],
+        "missed": 10,
+        "segments": 144
+      }
+    },
+    "inference_scoring_s": 0.3221039289999794
+  }
+}

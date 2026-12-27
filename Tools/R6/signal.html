@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><title>R6 · 肌电回放</title>
+<style>body{background:#0b1724;color:#d2e6ed;font:16px system-ui;margin:5%}h1{font-weight:500}select,button{padding:10px;border:none;border-radius:6px;background:#235368;color:white;margin:4px}canvas,input{width:100%}input{accent-color:#65ebc5}small{color:#8fc0ce}</style>
+<h1>肌电回放 · R6</h1><select id="rec"></select><button id="play">播放 / 暂停</button><button id="step">单步</button><button id="reset">重置</button><label><input style="width:auto" type="checkbox" id="assist" checked>预设腕角</label>
+<canvas width="1150" height="380" id="screen"></canvas><input id="seek" type="range" min="0" value="0"><p id="note"></p>
+<small>显示 50 ms 末样本与去直流 RMS 电极活动代理。标签仅用于对照。rest_release 表示静息映射松开。重新选择同名 CH3 平线记录可复现断流保护，拖动仅浏览历史。</small>
+<script>
+const data=/*DATA*/,ctx=screenCanvas(),$=id=>document.getElementById(id);
+function screenCanvas(){return document.querySelector('canvas').getContext('2d')}
+let a,timer,k=0;
+for(let key in data)$('rec').add(new Option(key,key));
+function draw(){
+ let [ms,x,o,y]=a[k];$('seek').value=k;ctx.clearRect(0,0,1150,380);
+ ctx.fillStyle='#daeeff';ctx.font='17px monospace';
+ for(let c=0;c<8;c++){
+ let h=40+c*40;ctx.fillText('CH'+(c+1),0,h);ctx.beginPath();ctx.strokeStyle='#66d6cf';
+ for(let i=Math.max(0,k-85);i<=k;i++)ctx.lineTo(390-4*(k-i),h-5-Math.min(16,Math.max(-16,a[i][1][c]*85000)));
+ ctx.stroke();ctx.fillStyle='#e5b77c';ctx.fillRect(405,h-14,Math.min(92,(o.rms?.[c]||0)*700000),10);ctx.fillStyle='#d7edf3';
+ }
+ ctx.save();ctx.translate(680,230);ctx.fillStyle='#408595';ctx.fillRect(-35,0,70,145);ctx.rotate($('assist').checked?(o.wrist?.[0]||0)*Math.PI/180:0);
+ ctx.fillStyle='#82c9cd';ctx.fillRect(-60,-95,120,112);
+ for(let i=0;i<5;i++){ctx.save();ctx.translate(-73+i*30,i===0?-28:-90);if(!i)ctx.rotate(-.9);
+ for(let j=0;j<3;j++){ctx.rotate(o.closure*.86);ctx.fillRect(-11,-34,22,32);ctx.translate(0,-34)}ctx.restore()}ctx.restore();
+ let lines=[ms+' ms',o.stop?'STOP '+o.stop:'有效', '预测  '+(o.prediction??'—'),'接受  '+(o.action||'—'),'闭合  '+o.closure.toFixed(2),'标签轨  '+y,'腕辅助  '+($('assist').checked?(o.wrist||'—'):'关闭')];
+ lines.forEach((s,i)=>ctx.fillText(s,860,55+40*i));$('note').textContent=$('rec').value;
+}
+function pause(){clearTimeout(timer);timer=null}
+function next(){if(k+1<a.length){let dt=a[k+1][0]-a[k][0];timer=setTimeout(()=>{k++;draw();next()},dt)}else pause()}
+$('rec').onchange=$('reset').onclick=()=>{pause();a=data[$('rec').value];k=0;$('seek').max=a.length-1;draw()};
+$('seek').oninput=e=>{pause();k=+e.target.value;draw()};$('assist').onchange=draw;
+$('step').onclick=()=>{pause();k=Math.min(k+1,a.length-1);draw()};$('play').onclick=()=>timer?pause():next();$('rec').onchange();
+</script>

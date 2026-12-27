@@ -1,0 +1,38 @@
+{
+  "uci.zip": [
+    17699840,
+    "e82247b6478e5a1c5ad621c1f2cc1bb878547c51f01f4e6226abb2a4819ce4ee"
+  ],
+  "session1_participant1_gesture16_trial1.dat": [
+    655360,
+    "cb419b513c756966bc803c729ca68743f3188571d9efda8cfe00a86b92149861"
+  ],
+  "session1_participant1_gesture16_trial1.hea": [
+    3100,
+    "414b699ae5858e89b636260ab022016cb89010504301d74850575daab53e5ec2"
+  ],
+  "session1_participant1_gesture17_trial1.dat": [
+    655360,
+    "6f954b66c34c1d5b0de348879bb05c79f49c5e2e91d0f6e7e3e7624811353a93"
+  ],
+  "session1_participant1_gesture17_trial1.hea": [
+    3103,
+    "aed261955a348275e791a8a24bbbdb272f5aa7936615e6fe938912ef75a935bf"
+  ],
+  "session2_participant1_gesture16_trial1.dat": [
+    655360,
+    "1fcc71bbd3fa4e62c2088467dcd5589721ace6c134d2c8f8aaa6f5314d7bc1a2"
+  ],
+  "session2_participant1_gesture16_trial1.hea": [
+    3084,
+    "ac1d5e949036b35117bd615142312c52eac39955c8f7ed36953740a1308906cc"
+  ],
+  "session2_participant1_gesture17_trial1.dat": [
+    655360,
+    "bf055525be65c40a00f14e2d97e9ca7967ba4a8bfff147e0dd277b84d3ad3788"
+  ],
+  "session2_participant1_gesture17_trial1.hea": [
+    3111,
+    "3ae0b3c3640738a1fb8957880fb8d27b94ad4ff27e8ec88fc4f0170bdc138e00"
+  ]
+}

@@ -7,3 +7,5 @@
 * D3 仅引用本库 R5 固定回归统计，绝不当盲测。
 * [CMU Graphics Lab Motion Capture Database](https://mocap.cs.cmu.edu/) NSF EIA-0196217。拟用 01/07 骨架与步行 .asf/.amc，轴顺序随文件，约数 MB，按官网 FAQ 复核后仅用于离线运动分析。
 * [AndyData](https://zenodo.org/records/1472214) 待查文件、大小和许可，仅在允许时分析配对运动趋势。其余候选不默认导入，尤其不使用受限的 ARCTIC、PartNet-Mobility、ContactPose、公司数据或厂商模型。
+
+A/manifest.json 保存 9 个实际文件的字节数与 SHA256。查阅 CC BY 4.0 署名和修改说明后运行 python -B Tools/R6/acquire.py --cc-by-4 ../cache。A 使用去直流窗口统计和标准化回归，未发布权重。PhysioNet 的实际目录为 participant 而非介绍中的 subject。按 MotionSequence.txt，16 握拳，17 静息。头文件映射 1–16、18–23、26–31，校验 16 位交织格式、首值与校验和。
