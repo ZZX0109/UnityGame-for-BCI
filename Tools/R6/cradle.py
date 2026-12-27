@@ -71,13 +71,13 @@ def single(k, mode, cond, arm, trace=None):
 
 
 def worker(args):
-    folder, k, sha = args
+    folder, k, sha, groups, config_hash, runner = args
     p.connect(p.DIRECT)
     try:
         rows = [
-            [single(k, m, c, a) for a in arms]
+            [runner(k, m, c, a) for a in arms]
             for m in MODES
-            for c, arms in GROUPS.items()
+            for c, arms in groups.items()
         ]
     finally:
         p.disconnect()
@@ -86,7 +86,7 @@ def worker(args):
         dict(
             rows=rows,
             sha=sha,
-            config=HASH,
+            config=config_hash,
             seed=k,
             input_hash=scene_hash(k),
             inputs=inputs(k),
@@ -105,7 +105,9 @@ def run(dest, split):
     meta = dict(sha=sha, cmd=sys.argv, config=CONFIG, seeds=ids)
     dump(folder / "manifest.json", meta)
     with ProcessPoolExecutor(3) as pool:
-        for i, _ in enumerate(pool.map(worker, [(folder, k, sha) for k in ids]), 1):
+        for i, _ in enumerate(
+            pool.map(worker, [(folder, k, sha, GROUPS, HASH, single) for k in ids]), 1
+        ):
             if i % 20 == 0:
                 print(i, flush=True)
     dump(
