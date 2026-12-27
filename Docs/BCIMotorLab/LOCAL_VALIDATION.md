@@ -79,6 +79,8 @@ python Tools/BCIMotorLab/run_csharp.py
 
 `run_csharp.py` 还在临时目录生成 384 份 61 路、512 Hz 记录格式的随机短流，均止于预热阶段。检查输出 `384 recorded-format stops and 6 off-clock mutations`。这只验证数据读取和终止时钟。另在 Python 以随机夹具训练 M1 与 tangent，在 2000 ms 取得首次决策、2125 ms 复核心跳、2188 ms 分别检查正常结束与无效采样。两种终止均应保留一个有效决策，STOP 本身无预测值。未使用个人脑电或设备。
 
+时钟专项运行 `python -m pytest -q Tools/BCIMotorLab/test_live_clock.py`，预期 90 项。使用生成的 61 通道 512 Hz 序列、虚拟时钟和内存发布替身，无须设备。首包在 0 ms，首次决策在 2000 ms，重复心跳在 2125 ms。末片首点若与前片末点重合，即使同时出现无效标记也应拒绝该片，不得多写 STOP。上片最后一点之后 1 ns 属于允许的边界，合法时钟下比较缺测、NaN 和有效性标志的逐包结果。
+
 数组与有效性专项运行 `python -m pytest -q Tools/BCIMotorLab/test_array_validity.py`，预期 82 项。数据由程序生成，live 只构造内存 Block。对照同一信号用 NaN 和遮蔽电极标记缺测时的逐包结果。末片同时出现缺测电极和未知有效性标记时应拒绝整片。按单点拆分，若后一片才有未知标记，应保留前一片已确认的 STOP。
 
 数值边界复跑 `python -m pytest -q Tools/BCIMotorLab/test_numeric_limits.py`，预期 83 项。包括原生 GDF、V 与 uV、负边界、最大有限浮点数、越界前后另有失效标记、非展示通道、显示开关及 CSV 后续坏行。积累满一秒采样后才检查频谱，尾部切分不改变包序列。原始幅度越界取第一处采样时刻，仅频谱异常取窗末时刻。恒值与频谱异常同时发生时应报 `flat_channel`。
