@@ -47,7 +47,7 @@ def read_skin():
     return pos, weights, indices, bind, ibm, names
 
 
-def deform(flex=0.0, twist=0.0, scale=1.0, cross=False):
+def deform(flex=0.0, twist=0.0, scale=1.0, cross=False, fist=False):
     pos, w, ids, bind, inverse, names = read_skin()
     pulse = names.index("pulse.R_01")
     hand = names.index("hand.R_02")
@@ -64,6 +64,12 @@ def deform(flex=0.0, twist=0.0, scale=1.0, cross=False):
         trans = np.eye(4)
         trans[:3, :3] = spin @ (bend if j != pulse else np.eye(3)) * scale
         trans[:3, 3] = pivot - trans[:3, :3] @ pivot
+        if fist and j != pulse and j != hand:
+            # Synthetic shared finger curl about metacarpal plane.
+            curl = Rotation.from_rotvec(normal * 0.9).as_matrix()
+            origin = pivot + 0.45 * (pivot - root)
+            trans[:3, 3] += trans[:3, :3] @ (origin - curl @ origin)
+            trans[:3, :3] = trans[:3, :3] @ curl
         target[j] = trans @ bind[j]
     x = np.c_[pos, np.ones(len(pos))]
     transforms = target @ inverse

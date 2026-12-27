@@ -82,6 +82,7 @@ namespace Neuralife.R6
         void OnDisable() { Halt(); }
         void OnDestroy()
         {
+            if(baked)Destroy(baked);
             if(mesh) Destroy(mesh);
             foreach(var mat in materials) if(mat) Destroy(mat);
         }
@@ -227,6 +228,38 @@ namespace Neuralife.R6
             for(int i=-1;i<=1;i+=2) Box(p+new Vector3(0,0,.12f*i),new Vector3(.2f,.22f,.1f),i==1||thumb?Aqua:Slate,Quaternion.identity);
             status="Palm angle "+roll.PalmDegrees.ToString("F1")+" deg   "+(Mathf.Abs(roll.PalmDegrees)<=5 && !roll.Dropped?"Aligned":"Adjust");
         }
+        public SkinnedMeshRenderer wristMesh;
+        public Transform measuredWrist;
+        public Collider wristProxy;
+        bool measured=true,bones=true,skinLayer=true,collision=true;
+        void Wrist(Vector3 target, Vector3 w)
+        {
+            if(measured)Box(measuredWrist?measuredWrist.position:target,Vector3.one*.04f,Gold,Quaternion.identity);
+            if(collision)
+            {
+                Bounds b=wristProxy?wristProxy.bounds:new Bounds(w,Vector3.one*.075f);
+                for(int axis=0;axis<3;axis++){
+                    Vector3 dir=Vector3.zero;dir[axis]=b.extents[axis];
+                    Bar(b.center-dir,b.center+dir,.005f,Aqua);
+                }
+            }
+            if(!wristMesh || !wristMesh.sharedMesh){status+=" | skin unavailable";return;}
+            var mesh=wristMesh.sharedMesh;
+            if(!mesh.isReadable){status+=" | skin unreadable";return;}
+            if(bones){
+                foreach(var bind in mesh.bindposes)
+                    Box(wristMesh.transform.TransformPoint(bind.inverse.MultiplyPoint3x4(Vector3.zero)),Vector3.one*.005f,Slate,Quaternion.identity);
+            }
+            Vector3 size=wristMesh.transform.lossyScale;
+            status+=" | scale "+size.ToString("F3");
+            if(!skinLayer)return;
+            if(!baked)baked=new Mesh();
+            wristMesh.BakeMesh(baked);
+            var points=baked.vertices;
+            for(int i=0;i<points.Length;i+=Math.Max(1,points.Length/80))
+                Box(wristMesh.transform.TransformPoint(points[i]),Vector3.one*.003f,White,Quaternion.identity);
+        }
+        Mesh baked;
         void Body()
         {
             Vector3 hip=new Vector3(0,.53f,0),neck=hip+Vector3.up*.5f;
@@ -247,8 +280,10 @@ namespace Neuralife.R6
             {
                 Vector3 target=shoulder+new Vector3(.05f,-.28f,-.25f-.4f*flexion);
                 bool ok=Arm.Solve(shoulder,target,new Vector3(1,-1,0),.3f,.26f,out e,out w);
-                Box(target,Vector3.one*.07f,Gold,Quaternion.identity);
+
                 status=(ok?"Estimated":"Unreachable")+"  residual mm "+(1000*Vector3.Distance(w,target)).ToString("F1");
+                Wrist(target,w);
+                if(!bones)return;
             }
             else
             {
@@ -294,6 +329,15 @@ namespace Neuralife.R6
             {
                 thumb=GUILayout.Toggle(thumb,"Thumb contact");
                 turn=GUILayout.Toggle(turn,"Roll key");
+            }
+            if(Page==4)
+            {
+                GUILayout.BeginHorizontal();
+                measured=GUILayout.Toggle(measured,"Input");
+                bones=GUILayout.Toggle(bones,"IK / bind");
+                skinLayer=GUILayout.Toggle(skinLayer,"Skin");
+                collision=GUILayout.Toggle(collision,"Proxy");
+                GUILayout.EndHorizontal();
             }
             if(Page==5)
             {

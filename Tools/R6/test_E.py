@@ -95,3 +95,76 @@ class Axis(unittest.TestCase):
         )
         self.assertIsNone(solver.solve({**frame, "Lknee": neutral["Lknee"]}))
         self.assertIsNone(solver.solve(frame))
+
+
+class SparseChecks(unittest.TestCase):
+    def test_visible(self):
+        import sparse, json
+
+        o = {
+            k: np.array(v)
+            for k, v in dict(
+                head=[0, 1.6, 0],
+                pelvis=[0, 0.95, 0],
+                Lwrist=[0.28, 1.18, 0.26],
+                Rwrist=[-0.28, 1.18, 0.26],
+            ).items()
+        }
+        profile = json.loads(json.dumps(sparse.calibration([o], side="L")))
+        s = sparse.Sparse(profile)
+        self.assertTrue(s.feed(0, o)["control"])
+        self.assertIsNotNone(s.feed(20, {}, 0)["display"])
+        self.assertIsNone(s.feed(100, {}, 0)["display"])
+        self.assertFalse(
+            s.feed(200, dict(o, Lwrist=o["Rwrist"], Rwrist=o["Lwrist"]))["control"]
+        )
+        self.assertEqual(
+            [s.feed(k, o)["control"] for k in (220, 240, 260)], [False, False, True]
+        )
+        np.testing.assert_array_equal(o["pelvis"], [0, 0.95, 0])
+        with self.assertRaises(ValueError):
+            sparse.calibration([dict(o, chest=o["head"])])
+        with self.assertRaises(ValueError):
+            s.feed(260, o)
+
+    def test_fk(self):
+        import sparse
+
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "L.asf"
+            f.write_text(""":units
+length 1
+angle deg
+:root
+order TX TY TZ RZ RY RX
+axis XYZ
+position 0 0 0
+orientation 0 0 90
+:bonedata
+begin
+name a
+direction 1 0 0
+axis 0 90 0 XYZ
+length 1
+dof rx rz
+end
+begin
+name b
+direction -1 0 0
+axis 0 0 0 XYZ
+length 2
+end
+:hierarchy
+begin
+root a
+a b
+end
+""")
+            m = f.with_suffix(".amc")
+            m.write_text(":RADIANS\n1\nroot 1 0 0 0 0 0\na 1.5707963267948966 0\n")
+            v = next(frames(f, m))
+            np.testing.assert_allclose(v["a"], [0.0508, 0, 0], atol=1e-8)
+            np.testing.assert_allclose(v["b"], [0, 0, 0], atol=1e-8)
+            np.testing.assert_allclose(
+                sparse.independent(f, m, 0)["a"], v["a"], atol=1e-8
+            )

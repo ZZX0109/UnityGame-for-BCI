@@ -34,6 +34,13 @@ def rotation(order, angles, degrees):
     return r
 
 
+def metres(length_unit):
+    unit = float(length_unit)
+    if not np.isfinite(unit) or unit <= 0:
+        raise ValueError("invalid file scale")
+    return 0.0254 / unit
+
+
 def parse(path):
     section = None
     units = {}
@@ -66,7 +73,7 @@ def parse(path):
                 parents[child] = key
     if set(parents) != set(bones) or units["angle"] not in ("deg", "rad"):
         raise ValueError("skeleton")
-    factor = 0.0254 / float(units["length"])
+    factor = metres(units["length"])
     for b in bones.values():
         b["vector"] = np.array(b["direction"], float) * float(b["length"][0]) * factor
         b["basis"] = rotation(
@@ -95,6 +102,8 @@ def frames(asf, amc):
                 raise ValueError("frame")
             raw.append({})
         else:
+            if not raw or k in raw[-1]:
+                raise ValueError("duplicate channel")
             raw[-1][k] = list(map(float, v))
     if degrees is None or not raw:
         raise ValueError("angle units")
