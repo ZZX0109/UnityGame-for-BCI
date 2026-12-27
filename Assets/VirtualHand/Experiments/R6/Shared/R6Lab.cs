@@ -65,7 +65,7 @@ namespace Neuralife.R6
         public void ResetLab(int page)
         {
             Page=Mathf.Clamp(page,0,5);
-            signal=new EmgWindow();door=new Hinge();foam=new Compression();
+            fixture=new Fixture((Fixture.Tool)tool,.018);signal=new EmgWindow();door=new Hinge();foam=new Compression();
             cloth=softTask==0?null:new Sheet((Sheet.Kind)(softTask-1));
             softRemainder=0;path=0;
             padY=0;pair=new Pinch3(cup);roll=new Roll(-60);exo=new VirtualElbow();
@@ -75,7 +75,7 @@ namespace Neuralife.R6
         public void Halt()
         {
             Stopped=true;move=turn=grip=false;
-            pair?.Stop();cloth?.Stop();signal?.Stop();door?.Move(false,false,false,0,0);foam?.Step(0,0,false);
+            fixture?.Stop();pair?.Stop();cloth?.Stop();signal?.Stop();door?.Move(false,false,false,0,0);foam?.Step(0,0,false);
             exo?.Step(0,0,mode,false);roll?.Step(0,0,false,.01f);
         }
         void OnApplicationFocus(bool focus) { if (!focus) Halt(); }
@@ -99,7 +99,7 @@ namespace Neuralife.R6
                         if(!signal.Feed(ms,sample)) { Halt();return; }
                     }
                     break;
-                case 1: door.Move(true,contact,grip,turn ? .8f : 0,move ? .003f : 0);break;
+                case 1: if(tool!=0)fixture.Step(contact,grip,move,turn,center,correctProfile,thumb);else door.Move(true,contact,grip,turn ? .8f : 0,move ? .003f : 0);break;
                 case 2:
                     if(softTask==0)foam.Step(input*.025,new[]{.00002,.0002,.002}[material],true);
                     else if((softRemainder+=60)>=100)
@@ -180,8 +180,20 @@ namespace Neuralife.R6
             }
             status="Synthetic 8ch RMS  |  closure "+curl.ToString("F2");
         }
+        Fixture fixture;
+        int tool;
+        bool center,correctProfile=true;
         void Door()
         {
+            if(tool!=0){
+                Vector3 tip=new Vector3((float)fixture.Offset*8,.7f+(float)fixture.Progress, (float)fixture.Depth*8);
+                var r=Quaternion.Euler(0,0,(float)fixture.Angle);
+                Box(new Vector3(0,.7f,.25f),new Vector3(.45f,.32f,.035f),Slate,Quaternion.identity);
+                Box(tip,new Vector3(.31f,.08f,.08f),Gold,r);
+                Bar(tip,tip+Vector3.back*.4f,.04f,Aqua);
+                status=fixture.Stage+"   retries "+fixture.Retries+"  offset mm "+(fixture.Offset*1000).ToString("F1")+"  angle "+fixture.Angle+"   "+(fixture.Done?"done":"");
+                return;
+            }
             Vector3 axis=new Vector3(-.42f,.8f,0);
             Quaternion rot=Quaternion.Euler(0,door.Angle,0);
             Box(axis+rot*Vector3.right*.45f,new Vector3(.9f,1.48f,.06f),Slate,rot);
@@ -333,10 +345,19 @@ namespace Neuralife.R6
             if(Page==0)grip=GUILayout.Toggle(grip,"Synthetic fist");
             if(Page==1)
             {
-                contact=GUILayout.Toggle(contact,"Handle contact (off = panel)");
+                int b=GUILayout.Toolbar(tool,new[]{"Door","Drawer","Key","Driver","Shears"});
+                if(b!=tool){tool=b;ResetLab(Page);}
+                GUILayout.BeginHorizontal();
+                contact=GUILayout.Toggle(contact,"Contact");
                 grip=GUILayout.Toggle(grip,"Grip");
                 turn=GUILayout.Toggle(turn,"Twist");
-                move=GUILayout.Toggle(move,"Pull");
+                move=GUILayout.Toggle(move,"Advance");
+                GUILayout.EndHorizontal();
+                GUILayout.BeginHorizontal();
+                center=GUILayout.Toggle(center,"Center");
+                correctProfile=GUILayout.Toggle(correctProfile,"Profile / edge");
+                thumb=GUILayout.Toggle(thumb,"Support");
+                GUILayout.EndHorizontal();
             }
             if(Page==2)
             {

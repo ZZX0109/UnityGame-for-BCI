@@ -55,6 +55,7 @@ class Machine:
         self.stop = ""
         self.last = None
         self.limit = 0
+        self.deposited = False
         self.reject = 0
         self.prev = None
         self.jams = 0
@@ -177,7 +178,21 @@ class Machine:
                 self.jams += 1
                 return "jam"
             self.q = self.clamp(self.q + pull, self.j.maximum * self.scale)
-            if self.q >= self.j.threshold and u.get("place") and self.support:
+            # In drawer coordinates, accept a released object within the tray volume.
+            if "parcel" in u:
+                x, y, z = u["parcel"]
+                self.deposited = bool(
+                    abs(x) < 0.10 * self.scale
+                    and 0 <= y < 0.04
+                    and abs(z) < 0.09 * self.scale
+                    and u.get("released")
+                )
+            if (
+                self.q >= self.j.threshold
+                and u.get("place")
+                and self.support
+                and self.deposited
+            ):
                 self.phase = "loaded"
             self.done = self.phase == "loaded" and self.q <= 0.005
         elif self.kind == "key":
@@ -276,7 +291,7 @@ def commands(kind, mirror=1):
             dict(pull=0.09),
             dict(pull=0.09),
             dict(side="L"),
-            dict(place=True),
+            dict(place=True, parcel=[0, 0.01, 0], released=True),
             dict(pull=-0.09),
             dict(pull=-0.09),
         ]

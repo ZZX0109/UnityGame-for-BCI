@@ -49,6 +49,14 @@ static class CoreChecks
             grid=new Sheet(kind);grid.Step(0,true,1);
             Verify(!grid.Step(0,true,1,false) && !grid.Held && !grid.Step(0,true,1),"C loss "+kind);
         }
+        var fix=new Fixture(Fixture.Tool.Key,.018);
+        for(int i=0;i<150;i++)fix.Step(true,true,true,true,true);
+        Verify(fix.Turned&&fix.Retries==2,"key retry");
+        fix.Step(true,true,false,false,false);
+        Verify(!fix.Done&&fix.Depth>=.02,"return before extraction");
+        for(int i=0;i<100;i++)fix.Step(true,true,true,false,false);
+        for(int i=0;i<50;i++)fix.Step(true,true,false,false,false);
+        Verify(fix.Done,"return and extract");
         var p3=new Pinch3();
         for(int n=0;n<20;n++)p3.Tick(.01,true,true,0,.001*n,0,0,.1,0,0,true);
         Verify(p3.Held&&p3.Y>.019,"D independent lift");

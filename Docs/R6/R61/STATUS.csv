@@ -17,11 +17,11 @@ D13,离线通过,Tools/R6/rigid.py
 D14,离线通过,Tools/R6/rigid.py
 D15,已实现待测,Tools/R6/rigid.py
 D16,未达目标,Tools/R6/rigid.py
-B11,未开始,HANDOFF.md
-B12,未开始,HANDOFF.md
-B13,未开始,HANDOFF.md
-B14,未开始,HANDOFF.md
-B15,未开始,HANDOFF.md
+B11,离线通过,boundaries.csv
+B12,离线通过,boundaries.csv
+B13,离线通过,boundaries.csv
+B14,离线通过,boundaries.csv
+B15,离线通过,boundaries.csv
 A11,未开始,HANDOFF.md
 A12,未开始,HANDOFF.md
 A13,未开始,HANDOFF.md
@@ -49,7 +49,7 @@ U16,未开始,HANDOFF.md
 M00,离线通过,BASELINE.md
 M01,离线通过,pose.json
 M02,离线通过,Tools/R6/rigid.py
-M03,未开始,HANDOFF.md
+M03,离线通过,boundaries.csv
 M04,未开始,HANDOFF.md
 M05,未开始,HANDOFF.md
 M06,未开始,HANDOFF.md
