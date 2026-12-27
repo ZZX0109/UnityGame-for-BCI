@@ -630,6 +630,74 @@ def read_pair(parent):
             for name in ("events.jsonl","feedback.jsonl")]
 
 
+def check_slip_support(root):
+    rows, groups = [], {}
+    rejected = 0
+    mask_keys = ("slip_observed_mask","slip_memory_mask")
+    for path in root.glob("*/events.jsonl"):
+        data, hints = read_pair(path.parent)
+        result = audit(path.parent)
+        _, side, hz, zone, order, fault, lose = result["layout"].split("-")
+        incoming = int(zone)
+        low, high = sorted({0,2,5}-{incoming})
+        a, b = 1<<low, 1<<high
+        observed, memory, witness = {
+            "measured": (a|b,0,low), "lower": (b,a,high), "higher": (a,b,low),
+            "both": (0,a|b,low), "fallback": (0,b,high), "expired": (None,None,None),
+        }[fault]
+        row, = (r for r in hints if r["event"]=="observation" and r["zone"]==incoming and r["reason"]=="slip")
+        continued = witness is not None
+        require(result["feedback_v"]==4 and row["step"]==5+int(hz)*180//1000 and
+                row["continued_from"]==witness and ("prior_slip_missing" in row)==(observed==0) and
+                (row.get(mask_keys[0]),row.get(mask_keys[1]))==(observed,memory) and
+                row["output"]==("continuing" if continued else "request"), "wrong slip support")
+        # v3 picked the lowest active ID even with only one-step memory.
+        legacy = [{k:v for k,v in r.items() if k not in mask_keys} for r in hints]
+        if fault=="lower":
+            legacy[hints.index(row)].update(continued_from=low,prior_slip_missing=True)
+        old = [dict(data[0],feedback_v=3),*data[1:]]
+        require(audit_streams(iter(old),iter(legacy))["cue_decisions"]==result["cue_decisions"],
+                "v3 archive feedback changed")
+
+        if continued:
+            wrong_flag = dict(row,prior_slip_missing=True)
+            if observed==0:
+                del wrong_flag["prior_slip_missing"]
+            invalid = [
+                {k:v for k,v in row.items() if k not in mask_keys},
+                dict(row,slip_observed_mask=observed | (1<<incoming)),
+                dict(row,slip_memory_mask=memory | a,slip_observed_mask=observed | a),
+                dict(row,slip_observed_mask=-1), dict(row,slip_memory_mask=False),
+                dict(row,slip_observed_mask=0,slip_memory_mask=0), wrong_flag,
+                dict(row,slip_observed_mask=observed | (1<<7)),
+            ]
+            if fault!="fallback":
+                invalid.append(dict(row,continued_from=high if witness==low else low))
+        else:
+            invalid = [dict(row,slip_observed_mask=a,slip_memory_mask=0)]
+        for altered in invalid:
+            try:
+                audit_streams(iter(data),(altered if r is row else r for r in hints))
+            except ValueError as exc:
+                require("continuity" in str(exc) or "supporting region" in str(exc),str(exc))
+                rejected += 1
+            else:
+                raise AssertionError("accepted invalid slip support")
+        key = (side,hz,zone,fault,lose)
+        groups.setdefault(key,set()).add(order)
+        rows.append(dict(input="synthetic",side=row["side"],hz=int(hz),incoming=incoming,
+                         order=">".join(order),scenario=fault,prior_regions_lost=lose,
+                         step=row["step"],observed_mask=observed,memory_mask=memory,
+                         continued_from=witness,prior_slip_missing=row.get("prior_slip_missing"),
+                         output=row["output"]))
+    orders = {"025","052","205","250","502","520"}
+    require(len(rows)==864 and len(groups)==144 and all(g==orders for g in groups.values())
+            and rejected==6480, "incomplete slip support matrix")
+    print("PASS 864 slip support archives, 864 v3 controls, 6480 corrupted records rejected")
+    return sorted(rows,key=lambda r:(r["side"],r["hz"],r["incoming"],r["order"],
+                                     r["scenario"],r["prior_regions_lost"]))
+
+
 def check_slip_continuity(root):
     cases = marked = rejected = 0
     for path in root.glob("*/events.jsonl"):
@@ -685,7 +753,7 @@ def check_regions(root):
         rows = [r for r in hints if r.get("output")=="continuing"]
         offset, continuous, sliding = result["layout"].split("-",2)[2].rsplit("-",2)
         expected = 2 + (sliding=="True") if continuous=="True" and int(offset)>=0 else 0
-        require(len(rows)==expected and result["feedback_v"]==3, "incomplete region recovery")
+        require(len(rows)==expected and result["feedback_v"]==4, "incomplete region recovery")
         if not rows:
             # v2 has the same cooldown rule but no continuity field.
             earlier = [dict(data[0],feedback_v=2), *data[1:]]
@@ -726,7 +794,7 @@ def check_cooldown(root):
             expected += [("right","request"),("right","cooldown")]
         side = "right" if scenario=="swap" else "left"
         expected += [(side,"request" if ready else "cooldown"),(side,"cooldown")]
-        require(report["feedback_v"]==3 and [(r["side"],r["output"]) for r in cues]==expected,
+        require(report["feedback_v"]==4 and [(r["side"],r["output"]) for r in cues]==expected,
                 "unexpected rebind cue order")
         require(report["cue_decisions"]["request"]==1+(scenario=="return")+ready,
                 "duplicate request on rebind")
@@ -1860,9 +1928,11 @@ def check_streaming(folder, fake, scored):
 def main():
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--tip-report",type=Path,help="write audited synthetic jaw trials to a new CSV after all checks pass")
+    cli.add_argument("--support-report",type=Path,help="write audited synthetic slip support trials to a new CSV")
     args=cli.parse_args()
-    if args.tip_report and args.tip_report.exists():
-        cli.error("tip report already exists")
+    outputs=[path.resolve() for path in (args.tip_report,args.support_report) if path]
+    if len(outputs)!=len(set(outputs)) or any(path.exists() for path in outputs):
+        cli.error("report paths must be distinct and unused")
     subprocess.run([sys.executable, str(HERE/"baseline.py")], cwd=ROOT, check=True)
     subprocess.run([sys.executable, str(HERE/"test_study.py")], cwd=ROOT, check=True)
     subprocess.run([sys.executable, str(HERE/"test_evidence.py")], cwd=ROOT, check=True)
@@ -1900,6 +1970,7 @@ def main():
         check_cooldown(Path(temp)/"cooldown")
         check_regions(Path(temp)/"regions")
         check_slip_continuity(Path(temp)/"slip-continuity")
+        support_rows=check_slip_support(Path(temp)/"support")
         check_cues(Path(temp)/"decisions")
         check_archives(Path(temp)/"archives"/"published")
         reports = {r["condition"]:r for r in (audit(path.parent) for path in Path(temp).glob("*/events.jsonl"))}
@@ -1958,11 +2029,12 @@ def main():
         check_failed_trial(Path(temp)/reports["Off"]["trial_id"])
         print(f"PASS 4 condition comparisons, 1 loss variant retained, {len(cases)+2} corrupted streams rejected")
     kitchen()
-    if args.tip_report:
-        with args.tip_report.open("x",encoding="utf-8-sig",newline="") as f:
-            writer=csv.DictWriter(f,fieldnames=list(tip_rows[0]))
-            writer.writeheader()
-            writer.writerows(tip_rows)
+    for path, rows in ((args.tip_report,tip_rows),(args.support_report,support_rows)):
+        if path:
+            with path.open("x",encoding="utf-8-sig",newline="") as f:
+                writer=csv.DictWriter(f,fieldnames=list(rows[0]))
+                writer.writeheader()
+                writer.writerows(rows)
     print("PASS offline checks (no Unity, hardware or physical outcomes)")
 
 

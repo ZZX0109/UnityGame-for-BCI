@@ -294,9 +294,9 @@ namespace Neuralife.R4Interaction
 
         // A new region can confirm the same ongoing object-level cue
         // after its cooldown expires. Keep the observation, not a new pulse.
-        int? ContinuingZone(int step,PatchSample p,string reason,out bool priorSlipMissing)
+        int? ContinuingZone(int step,PatchSample p,string reason,out int observedMask,out int memoryMask)
         {
-            priorSlipMissing=false;
+            observedMask=memoryMask=0;
             Activity cue=reason switch { "first"=>Activity.Touch, "stable"=>Activity.Stable,
                                          "slip"=>Activity.Slide, _=>Activity.None };
             if(cue==Activity.None) return null;
@@ -306,9 +306,15 @@ namespace Neuralife.R4Interaction
                     continue;
                 var prior=other.Last==step?other.Prior:other.Last==step-1?other.Active:Activity.None;
                 if((prior & cue)==0) continue;
-                priorSlipMissing=cue==Activity.Slide && (prior & Activity.SlipMissing)!=0;
-                return zone;
+                if(cue!=Activity.Slide) return zone;
+                if((prior & Activity.SlipMissing)!=0) memoryMask|=1<<zone;
+                else observedMask|=1<<zone;
             }
+            // A one-step hold bridges a missing displacement only when
+            // no region has a reading. Break ties by the lowest zone ID.
+            int candidates=observedMask!=0?observedMask:memoryMask;
+            for(int zone=0;zone<8;zone++)
+                if((candidates & (1<<zone))!=0) return zone;
             return null;
         }
 
@@ -316,13 +322,13 @@ namespace Neuralife.R4Interaction
         {
             var key=(p.Side,p.Id,reason);
             int? continuing=null;
-            bool priorSlipMissing=false;
+            int observedMask=0,memoryMask=0;
             string output=!valid?"no_data":reason=="release"?"silent":
                 mode==FeedbackMode.Visual?"visual":
                 recent.TryGetValue(key,out int then) && InCooldown(step-then)?"cooldown":"request";
             if(output=="request")
             {
-                continuing=ContinuingZone(step,p,reason,out priorSlipMissing);
+                continuing=ContinuingZone(step,p,reason,out observedMask,out memoryMask);
                 if(continuing.HasValue) output="continuing";
             }
             int source=trace.Event(step,"H","observation",p.Side,p.Id,p.Tool,valid,
@@ -330,7 +336,8 @@ namespace Neuralife.R4Interaction
                     "gap_m",p.Gap,"slip_m",p.Slip,"continued_from",continuing,
                     "proxy",valid?p.Proxy:null,"x",p.X,"y",p.Y,"z",p.Z,"measurement",null,
                     "algorithm","gap-v1","latency_us",null,"latency_basis","no_sensor_clock")+
-                (priorSlipMissing?Trace.Fields("prior_slip_missing",true):""));
+                ((observedMask|memoryMask)!=0?Trace.Fields("slip_observed_mask",observedMask,"slip_memory_mask",memoryMask):"")+
+                (observedMask==0 && memoryMask!=0?Trace.Fields("prior_slip_missing",true):""));
             if(output!="request") { ShowReceipt(step,p,reason,output); return; }
             recent[key]=step;
             float amplitude=Math.Min(.45f,.08f+.37f*p.Proxy.Value);

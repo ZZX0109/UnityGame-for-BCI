@@ -72,7 +72,7 @@ class FeedbackAudit:
         self.version = start.get("feedback_v")
         self.strict = "feedback_v" in start
         if self.strict:
-            require(type(self.version) is int and self.version in (1,2,3), "unknown feedback format")
+            require(type(self.version) is int and self.version in (1,2,3,4), "unknown feedback format")
         self.stop = None
         self.lifecycle = "feedback_stop_v" in start
         if self.lifecycle:
@@ -98,6 +98,25 @@ class FeedbackAudit:
         single, = struct.unpack("f", struct.pack("f", boundary))
         return self.dt < boundary and self.dt != single
 
+    def slip_support(self, row, witness):
+        keys = ("slip_observed_mask","slip_memory_mask")
+        if self.version!=4 or row["reason"]!="slip" or witness is None:
+            require(all(k not in row for k in keys), "unexpected slip continuity masks")
+            return
+        observed, memory = (row.get(k) for k in keys)
+        require(all(type(m) is int and 0 <= m < 256 for m in (observed,memory)),
+                "invalid slip continuity masks")
+        candidates = observed | memory
+        require(candidates and not (observed & memory) and not (candidates & (1<<row["zone"])),
+                "conflicting slip continuity masks")
+        for zone in range(8):
+            if candidates & (1<<zone):
+                require((row["side"],row["object_id"],row["tool_id"],zone,"slip") in self.confirmed,
+                        "unconfirmed supporting region")
+        preferred = observed or memory
+        require(witness == (preferred & -preferred).bit_length()-1 and
+                ("prior_slip_missing" in row) == (observed==0), "incorrect slip continuity priority")
+
     def decision(self, row):
         reason, gap = row["reason"], row["gap_m"]
         require(row.get("algorithm") == "gap-v1" and type(row.get("held")) is bool,
@@ -107,17 +126,18 @@ class FeedbackAudit:
         require(key not in self.observed, "duplicate zone cue")
         self.observed.add(key)
         witness = row.get("continued_from")
-        if self.version == 3:
+        if self.version in (3,4):
             require("continued_from" in row, "missing continuity evidence")
         if "prior_slip_missing" in row:
             require(row["prior_slip_missing"] is True and reason=="slip" and witness is not None,
                     "invalid slip memory")
         if witness is not None:
-            require(self.version == 3 and type(witness) is int and 0 <= witness <= 7
+            require(self.version in (3,4) and type(witness) is int and 0 <= witness <= 7
                     and witness != row["zone"] and row["valid"] and reason in ("first","stable","slip")
                     and (row["side"],row["object_id"],row["tool_id"],witness,reason) in self.confirmed,
                     "unconfirmed supporting region")
             require(row["output"]=="continuing", "inconsistent continuity evidence")
+        self.slip_support(row,witness)
         if not row["valid"]:
             require(reason in ("drop","invalid") and (gap is None or finite(gap) and gap <= -.002),
                     "missing contact marked as measured")
@@ -164,7 +184,7 @@ class FeedbackAudit:
             self.hand_gaps.clear()
         # Commit observations together. A region read earlier in this same
         # step cannot establish or erase the preceding step's evidence.
-        if self.version == 3:
+        if self.version in (3,4):
             for row in self.anchors.values():
                 target = (row["side"],row["object_id"],row["tool_id"],row["zone"])
                 reason = row["reason"]
