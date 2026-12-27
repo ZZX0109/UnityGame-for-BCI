@@ -28,7 +28,7 @@ python -B -m unittest -v
 python lab.py --out sim-01 demo --physics
 ```
 
-`sim-01` 还包含可直接加载的 MJCF、`simulation.json` 和物理校验图。Unity 导出与对比命令见 [Unity 独立回放](Unity.md)。若工作站限制本地 HTML，可在生成目录用 `python -m http.server 8000 --bind 127.0.0.1` 查看获准的测试样例。
+`sim-01` 还包含可直接加载的 MJCF、`simulation.json`、两端共用的 `pinch-drive.csv` 和物理校验图。Unity 导出与对比命令见 [Unity 独立回放](Unity.md)。若工作站限制本地 HTML，可在生成目录用 `python -m http.server 8000 --bind 127.0.0.1` 查看获准的测试样例。
 
 ## 一条可复算的设计对照
 

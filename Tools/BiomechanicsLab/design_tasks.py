@@ -186,7 +186,7 @@ def physics_cases(folder, unity=None):
     result = run(Arm(), Path(folder))
     raw = json.dumps(result, allow_nan=False)
     (Path(folder) / "simulation.json").write_text(raw, encoding="utf-8")
-    paired = compare(result, unity) if unity is not None else None
+    paired = compare(result, unity, require_exports=True) if unity is not None else None
     return dict(
         engine=result["engine"],
         version=result["mujoco_version"],

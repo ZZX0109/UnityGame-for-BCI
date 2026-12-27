@@ -338,13 +338,17 @@ svg{width:48%;background:#f6f9fa;border-radius:12px;font-size:13px;margin:1%}
         body.append(curve([p[2] for p in sim["pd"]["samples_t_q_error"]], "时间扫描 · 末端误差 m"))
         body.append(
             table(
-                "摩擦|双侧接触 s|失去双侧接触 s|峰值滑移 m|提前掉落",
+                "摩擦|双侧接触 s|首次失去双侧接触 s|首次重新接触 s|抬升至释放间不足双垫的步数|达到 25 mm|保持窗峰差 m|双侧接触时峰差 m|提前掉落",
                 [
                     (
                         r["friction"],
                         r["first_dual_contact_s"],
                         r["first_loss_after_lift_start_s"],
+                        r["first_dual_recontact_s"],
+                        r["nondual_steps_lift_to_release"],
+                        r["raised_25mm"],
                         r["peak_hold_slip_m"],
+                        r["peak_dual_hold_slip_m"],
                         r["drop_before_release"],
                     )
                     for r in sim["contacts"]
@@ -354,14 +358,18 @@ svg{width:48%;background:#f6f9fa;border-radius:12px;font-size:13px;margin:1%}
         if sim["paired"] is not None:
             body.append(
                 table(
-                    "摩擦|排除原因|接触差 s|失握差 s|滑移差 m|事件分歧",
+                    "摩擦|排除原因|首次单垫或双垫差 s|双侧接触差 s|失握差 s|保持窗峰差变化 m|双侧接触时峰差变化 m|双引擎接触数分歧步数|Unity 重叠与接触分歧步数|事件分歧",
                     [
                         (
                             r.get("friction"),
                             r.get("excluded"),
+                            r.get("delta_first_pad_s"),
                             r.get("delta_first_contact_s"),
                             r.get("delta_first_loss_s"),
                             r.get("delta_peak_slip_m"),
+                            r.get("delta_peak_dual_slip_m"),
+                            r.get("pad_count_difference_steps"),
+                            r.get("unity", {}).get("overlap_disagreement_steps"),
                             r.get("event_discrepancies"),
                         )
                         for r in sim["paired"]
@@ -417,6 +425,8 @@ def main(args=None):
     except (KeyError, ValueError, TypeError, ImportError, OSError, ArithmeticError) as exc:
         parser.error(str(exc))
     print(opt.out / "index.html")
+    if opt.unity and any("excluded" in r for r in result["physics"]["paired"]):
+        raise SystemExit(2)
 
 
 if __name__ == "__main__":

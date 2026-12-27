@@ -1,5 +1,6 @@
 """Command line entry point. Run from this folder, no network or GUI needed."""
 import argparse
+import hashlib
 import json
 import math
 from dataclasses import asdict, replace
@@ -104,9 +105,17 @@ def main(args=None):
         result = dict(model=VERSION, arm=asdict(arm), path_parameters=[asdict(p) for p in PATHS],
                       origin=opt.action)
         if opt.action == "compare":
-            reference = json.loads(opt.simulation.read_text(encoding="utf-8"))
-            other = json.loads(opt.unity.read_text(encoding="utf-8-sig"))
-            result = {"paired": compare(reference, other)}
+            raw_mj, raw_unity = opt.simulation.read_bytes(), opt.unity.read_bytes()
+            reference = json.loads(raw_mj.decode("utf-8"))
+            other = json.loads(raw_unity.decode("utf-8-sig"))
+            result = dict(
+                paired=compare(reference, other, require_exports=True),
+                mujoco_sha256=hashlib.sha256(raw_mj).hexdigest(),
+                unity_sha256=hashlib.sha256(raw_unity).hexdigest(),
+                mujoco_version=reference.get("mujoco_version"),
+                unity_version=other.get("version"),
+                drive_sha256=reference.get("drive_sha256"),
+            )
         elif opt.action == "trace":
             result.update(analyze(opt.motion, opt.loads, arm))
         else:

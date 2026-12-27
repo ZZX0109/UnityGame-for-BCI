@@ -1,5 +1,5 @@
 """Headless numerical checks. Requires the optional mujoco dependency."""
-from math import cos, degrees, dist, pi, radians, sqrt
+from math import degrees, dist, radians, sqrt
 from pathlib import Path
 
 import mujoco as mj
@@ -7,6 +7,7 @@ import numpy as np
 
 from elbow import G, MAX_Q, scenario
 from comparison import SCENE, metrics
+from pinch_drive import SHA256, command, decode, drive_bytes, save
 
 
 def hinge_xml(arm):
@@ -112,19 +113,15 @@ def pinch_xml(mu):
     </mujoco>"""
 
 
-def command(t):
-    def ramp(start, duration):
-        return .5 - .5*cos(pi*min(1, max(0, (t-start)/duration)))
-    return -0.004*(ramp(.05, .15) - ramp(.85, .12)), .035*ramp(.30, .30)
-
-
 def pinch(mu):
+    return _pinch(mu, decode(drive_bytes()))
+
+
+def _pinch(mu, drive):
     model = mj.MjModel.from_xml_string(pinch_xml(mu))
     d = mj.MjData(model)
     contacts, trajectory = [], []
-    for i in range(1200):
-        t = i / 1000
-        x, z = command(t)
+    for i, (t, x, z) in enumerate(drive):
         d.qfrc_applied[:4] = 950*(np.array([x, z, x, z])-d.qpos[:4])-10*d.qvel[:4]
         d.qfrc_applied[1:4:2] += .04*G
         mj.mj_step(model, d)
@@ -149,9 +146,11 @@ def pinch(mu):
 
 def run(arm, folder):
     folder = Path(folder)
+    drive = save(folder)
     (folder / "hinge.xml").write_text(hinge_xml(arm), encoding="utf-8")
     for mu in (.1, .4, .8):
         (folder / f"pinch_{mu}.xml").write_text(pinch_xml(mu), encoding="utf-8")
     return dict(engine="MuJoCo", scene=SCENE, mujoco_version=mj.__version__,
+                drive_sha256=SHA256, pad_observation="MuJoCo contact list",
                 static=hinge_check(arm), pd=track(arm),
-                pinch=[pinch(mu) for mu in (.1, .4, .8)])
+                pinch=[_pinch(mu, drive) for mu in (.1, .4, .8)])
