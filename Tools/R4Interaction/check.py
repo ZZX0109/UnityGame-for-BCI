@@ -599,6 +599,52 @@ def check_contact_evidence(visual):
     print(f"PASS {len(cases)} invalid contact reasons rejected")
 
 
+def check_cooldown(root):
+    trials = {}
+    rejected = legacy = 0
+    for path in root.glob("*/events.jsonl"):
+        report = audit(path.parent)
+        clock, scenario = report["layout"].split("-")
+        data = list(map(json.loads, path.read_text().splitlines()))
+        hints = list(map(json.loads, path.with_name("feedback.jsonl").read_text().splitlines()))
+        trials[clock, scenario] = data, hints
+        ready = scenario=="swap" or not clock.endswith("_early")
+        cues = [r for r in hints if r["event"]=="observation" and r["reason"]=="first"]
+        expected = [("left","request"),("left","cooldown")]
+        if scenario=="return":
+            expected += [("right","request"),("right","cooldown")]
+        side = "right" if scenario=="swap" else "left"
+        expected += [(side,"request" if ready else "cooldown"),(side,"cooldown")]
+        require(report["feedback_v"]==2 and [(r["side"],r["output"]) for r in cues]==expected,
+                "unexpected rebind cue order")
+        require(report["cue_decisions"]["request"]==1+(scenario=="return")+ready,
+                "duplicate request on rebind")
+        changed = (dict(r,output="cooldown" if ready else "request") if r is cues[-2] else r for r in hints)
+        try:
+            audit_streams(iter(data), changed)
+        except ValueError as exc:
+            require("cue output" in str(exc),str(exc))
+            rejected += 1
+    # The same float step was slightly below 180 ms under the v1 rule.
+    # Use a suppressed control whose integer microsecond timestamps match.
+    for scenario in ("return","rebind","chatter"):
+        data, hints = trials["double_early", scenario]
+        dt = trials["50_exact", scenario][0][0]["fixed_dt_s"]
+        for version in (1,2):
+            trial = [dict(data[0],feedback_v=version,fixed_dt_s=dt), *data[1:]]
+            if version==1:
+                require(audit_streams(iter(trial),iter(hints))["feedback_v"]==1,"legacy cooldown changed")
+                legacy += 1
+            else:
+                try:
+                    audit_streams(iter(trial),iter(hints))
+                except ValueError as exc:
+                    require("cue output" in str(exc),str(exc))
+                    rejected += 1
+    require((len(trials),rejected,legacy)==(48,51,3),"incomplete cooldown matrix")
+    print("PASS 48 rebind archives, 51 incorrect cooldown decisions rejected, 3 legacy controls")
+
+
 def check_cues(root):
     path, = root.glob("*/feedback.jsonl")
     report = audit(path.parent)
@@ -1743,6 +1789,7 @@ def main():
         check_pairs(Path(temp))
         check_feedback_stops(Path(temp)/"stops")
         check_handoffs(Path(temp)/"exchange")
+        check_cooldown(Path(temp)/"cooldown")
         check_cues(Path(temp)/"decisions")
         check_archives(Path(temp)/"archives"/"published")
         reports = {r["condition"]:r for r in (audit(path.parent) for path in Path(temp).glob("*/events.jsonl"))}

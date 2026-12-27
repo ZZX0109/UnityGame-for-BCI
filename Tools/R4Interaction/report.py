@@ -6,6 +6,7 @@ from heapq import merge
 from itertools import chain
 import json
 import math
+import struct
 import sys
 from pathlib import Path
 
@@ -68,9 +69,10 @@ class FeedbackAudit:
     def __init__(self, start):
         self.condition = start["condition"]
         self.dt = start["fixed_dt_s"]
+        self.version = start.get("feedback_v")
         self.strict = "feedback_v" in start
         if self.strict:
-            require(type(start["feedback_v"]) is int and start["feedback_v"] == 1, "unknown feedback format")
+            require(type(self.version) is int and self.version in (1,2), "unknown feedback format")
         self.stop = None
         self.lifecycle = "feedback_stop_v" in start
         if self.lifecycle:
@@ -83,6 +85,16 @@ class FeedbackAudit:
         self.expected = set()
         self.recent = {}
         self.outputs = Counter()
+
+    def in_cooldown(self, steps):
+        if self.version == 1:
+            return steps*self.dt < .18
+        if steps <= 0:
+            return True
+        # Match the C# single-precision step at an exact boundary only.
+        boundary = .18/steps
+        single, = struct.unpack("f", struct.pack("f", boundary))
+        return self.dt < boundary and self.dt != single
 
     def decision(self, row):
         reason, gap = row["reason"], row["gap_m"]
@@ -111,7 +123,7 @@ class FeedbackAudit:
         if self.condition == "Visual":
             return "visual"
         key = (row["side"],row["object_id"],reason)
-        if key in self.recent and (row["step"]-self.recent[key])*self.dt < .18:
+        if key in self.recent and self.in_cooldown(row["step"]-self.recent[key]):
             return "cooldown"
         self.recent[key] = row["step"]
         self.expected.add(row["seq"])
@@ -1251,7 +1263,7 @@ def audit_streams(main, feedback, *, rejection_limit=None):
                 acquisitions=objects.acquisitions, departures=objects.departures, last_totals=objects.totals,
                 object_summaries=list(objects.summaries.values()) if objects.summaries else None,
                 condition=start["condition"], layout=start["layout"], seed=start["seed"], clock=start["clock"],
-                feedback_stop=hints.stop, cue_decisions=dict(hints.outputs) if hints.strict else None,
+                feedback_v=hints.version, feedback_stop=hints.stop, cue_decisions=dict(hints.outputs) if hints.strict else None,
                 placements=objects.placements, plate_routes=plate.routes if plate else None,
                 tool_detachments=jaws.detachments if jaws else None, jaw_slip_v=start.get("jaw_slip_v"),
                 jaw_contact_checks=sum(counts["T."+event] for event in plate.pairs)

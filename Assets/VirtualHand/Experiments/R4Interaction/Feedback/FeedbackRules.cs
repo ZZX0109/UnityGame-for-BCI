@@ -264,12 +264,22 @@ namespace Neuralife.R4Interaction
             Receipts[hand]=receipt;
         }
 
+        bool InCooldown(int elapsedSteps)
+        {
+            if(elapsedSteps<=0) return true;
+            // The host supplies a float step. At 50 Hz, 9 * .02f is a
+            // few ns short of 180 ms. Recognize only the exact float
+            // representation of the boundary, without a general epsilon.
+            double boundary=.18/elapsedSteps;
+            return dt<boundary && dt!=(float)boundary;
+        }
+
         void Emit(int step,PatchSample p,string reason,bool valid)
         {
             var key=(p.Side,p.Id,reason);
             string output=!valid?"no_data":reason=="release"?"silent":
                 mode==FeedbackMode.Visual?"visual":
-                recent.TryGetValue(key,out int then) && (step-then)*dt<.18?"cooldown":"request";
+                recent.TryGetValue(key,out int then) && InCooldown(step-then)?"cooldown":"request";
             int source=trace.Event(step,"H","observation",p.Side,p.Id,p.Tool,valid,
                 Trace.Fields("zone",p.Zone,"reason",reason,"output",output,"held",p.Held,
                     "gap_m",p.Gap,"slip_m",p.Slip,
