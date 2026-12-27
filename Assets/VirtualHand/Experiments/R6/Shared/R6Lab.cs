@@ -94,6 +94,7 @@ namespace Neuralife.R6
             public int aidMs;
         }
         public void Export(){
+            if(railPanel){ExportRail();return;}
             var reach=Page==5&&twoLink?coupled:Page==3&&chain>0?sequence.Reach:null;
             var current=Page==3&&full?spatial:null;
             var record=new Summary{session=Session,step=tick,page=Page,link=link,stopped=Stopped,held=leaves!=null?leaves.Pins>0:fold!=null?!fold.Released:current!=null?current.Owner!="":pair.Held,
@@ -147,6 +148,7 @@ namespace Neuralife.R6
             }catch(Exception e){saved=e.GetType().Name;}
         }
         public void Single(){
+            if(railPanel){if(railPaused)rail?.Step();return;}
             if(!pause||Stopped)return;
             pause=false;Advance();pause=true;
         }
@@ -260,6 +262,7 @@ namespace Neuralife.R6
         }
         public void ResetLab(int page)
         {
+            CloseRail();
             Page=Mathf.Clamp(page,0,5);
             pilot?.Stop();
             pilot=Page==1&&link==0&&usePilot&&(tool==2||tool==3)?
@@ -290,15 +293,18 @@ namespace Neuralife.R6
         }
         public void Halt()
         {
+            rail?.Stop();
             clock.Stop();live?.Stop();replay?.Dispose();replay=null;Stopped=true;move=turn=grip=false;
             pilot?.Stop();fingerRun?.Stop();leaves?.Stop();
             coupled?.Stop();spatial?.Stop();sequence?.Stop("cancel");fixture?.Stop();pair?.Stop();cloth?.Stop();fold?.Stop();apertureCloth?.Stop();signal?.Stop();door?.Move(false,false,false,0,0);foam?.Step(0,0,false);
             exo?.Step(0,0,mode,false);roll?.Step(0,0,false,.01f);
         }
         void OnApplicationFocus(bool focus) { if (!focus) Halt(); }
-        void OnDisable() { Halt(); }
+        void OnApplicationPause(bool suspended){if(suspended&&railPanel)Halt();}
+        void OnDisable() { Halt();CloseRail(); }
         void OnDestroy()
         {
+            CloseRail();
             if(baked)Destroy(baked);
             if(mesh) Destroy(mesh);
             foreach(var mat in materials) if(mat) Destroy(mat);
@@ -421,6 +427,7 @@ namespace Neuralife.R6
         }
         void Update()
         {
+            if(railPanel){UpdateRail();return;}
             if(Input.GetKeyDown(KeyCode.Escape))Halt();
             else if(Input.GetKeyDown(KeyCode.R))ResetLab(Page);
             else if(!Stopped){
@@ -853,10 +860,106 @@ namespace Neuralife.R6
             Bar(shoulder,e,.07f,White);Bar(e,w,.065f,White);Box(w,Vector3.one*.075f,Aqua,Quaternion.identity);
         }
         Vector2 panelScroll;
+        NativeTransfer rail;
+        bool railPanel,railPaused,compensate=true;
+        float nextMass=.14f,nextWidth=.054f;
+        int nextSurface,railPreset;
+        // Paired validation inputs only. No commands, contacts or trajectories.
+        static readonly float[,] RailFixtures={
+            {.2375539365f,.0673369999f,-.0035001093f,.0028974261f},
+            {.2516040426f,.0530467686f,-.0006708709f,-.0022014095f},
+            {.2226067253f,.0675450952f,-.0014217174f,-.0037664916f}
+        };
+        string railMessage="",railRun="";
+        readonly float[] railMu={.55f,.18f,.04f};
+        void CloseRail(){
+            rail?.Dispose();rail=null;railPanel=false;
+        }
+        void StartRail(){
+            Halt();CloseRail();railPanel=true;railPaused=true;railMessage="";
+            try{
+                int i=railPreset-1;
+                float dx=0,dz=0;
+                if(i>=0){
+                    nextMass=RailFixtures[i,0];nextWidth=RailFixtures[i,1];
+                    dx=RailFixtures[i,2];dz=RailFixtures[i,3];
+                }
+                rail=new NativeTransfer(nextMass,railMu[nextSurface],nextWidth,dx,dz,compensate);
+                railRun=string.Format("{0:F0} g   {1:F0} mm   mu {2:F2}   {3}",nextMass*1000,
+                    nextWidth*1000,railMu[nextSurface],compensate?"load compensation":"position");
+            }catch(Exception e){railMessage=e.Message;}
+        }
+        void ExportRail(){
+            if(rail==null)return;
+            try{
+                var path=System.IO.Path.Combine(Application.persistentDataPath,
+                    "rail-"+rail.Id+"-"+rail.Trial.Tick+".csv");
+                System.IO.File.WriteAllText(path,rail.Csv());
+                railMessage=path;
+            }catch(Exception e){railMessage=e.Message;}
+        }
+        void UpdateRail(){
+            used=0;surface.SetActive(false);
+            if(Input.GetKeyDown(KeyCode.Escape))Halt();
+            else if(Input.GetKeyDown(KeyCode.R))StartRail();
+            else if(rail!=null){
+                if(Input.GetKeyDown(KeyCode.P))railPaused=!railPaused;
+                if(Input.GetKeyDown(KeyCode.Period))Single();
+                if(!railPaused)rail.Pump(Time.unscaledDeltaTime);
+            }
+            if(rail!=null){
+                // Collider-free display copies follow the local physics world.
+                var origin=new Vector3(.46f,.17f,.12f);
+                const float scale=8f;
+                Box(origin+Vector3.down*.04f,new Vector3(1.9f,.08f,1.25f),Slate,Quaternion.identity);
+                Box(origin+rail.Position*scale,new Vector3(rail.Width,.08f,.082f)*scale,Gold,rail.Rotation);
+                var size=new Vector3(.012f,.032f,.014f)*scale;
+                Box(origin+rail.Left*scale,size,Aqua,Quaternion.identity);
+                Box(origin+rail.Right*scale,size,Aqua,Quaternion.identity);
+            }
+            for(int i=used;i<shapes.Count;i++)shapes[i].gameObject.SetActive(false);
+        }
+        void RailGUI(){
+            GUILayout.Label("D  /  Native PhysX   |   240 Hz   |   isolated simulation");
+            if(rail!=null){
+                var t=rail.Trial;
+                var state=t.Pilot.Reason!=""?t.Pilot.Reason:t.Done?(t.Passed?"PASS":"FAIL"):
+                    railPaused?"paused":"running";
+                GUILayout.Label(railRun+"   |   "+t.Tick+"/264   "+state);
+                GUILayout.Label(string.Format("Left {0:F2} N    Right {1:F2} N    Table {2:F2} N",rail.Thumb,rail.Opposing,rail.Support));
+                GUILayout.Label(string.Format("Travel {0:F2} mm    Slip {1:F2} mm    Depth {2:F2} mm",
+                    t.Moved*1000,Math.Max(t.Slip,t.PadSlip)*1000,rail.PeakDepth*1000));
+                GUILayout.Label("Stable "+t.Stable+"/32    Supported "+t.Supported+"/7    Release "+t.Pilot.Release+"    Open "+t.Open+"/10");
+                GUILayout.BeginHorizontal();
+                GUI.enabled=!t.Done;
+                if(GUILayout.Button(railPaused?"Run":"Pause"))railPaused=!railPaused;
+                if(GUILayout.Button("Stop"))Halt();
+                GUI.enabled=railPaused&&!t.Done;
+                if(GUILayout.Button("Step"))Single();
+                GUI.enabled=true;
+                if(GUILayout.Button("Export CSV"))ExportRail();
+                GUILayout.EndHorizontal();
+            }
+            GUILayout.Label("Next trial / mass and geometry");
+            railPreset=GUILayout.Toolbar(railPreset,new[]{"Custom","131008","131013","131039"});
+            if(railPreset==0){
+                GUILayout.Label((nextMass*1000).ToString("F0")+" g   /   "+(nextWidth*1000).ToString("F0")+" mm");
+                nextMass=GUILayout.HorizontalSlider(nextMass,.05f,.26f);
+                nextWidth=GUILayout.HorizontalSlider(nextWidth,.039f,.078f);
+            }
+            nextSurface=GUILayout.Toolbar(nextSurface,new[]{"0.55","0.18","0.04"});
+            compensate=GUILayout.Toggle(compensate,"Load compensation and smooth return");
+            GUILayout.BeginHorizontal();
+            if(GUILayout.Button("Reset trial"))StartRail();
+            if(GUILayout.Button("Back to D"))ResetLab(3);
+            GUILayout.EndHorizontal();
+            GUILayout.Label(railMessage);
+        }
         void OnGUI()
         {
             GUILayout.BeginArea(new Rect(12,12,Mathf.Min(Screen.width-24,680),Mathf.Min(Screen.height-24,475)),GUI.skin.box);
             panelScroll=GUILayout.BeginScrollView(panelScroll);
+            if(railPanel){RailGUI();GUILayout.EndScrollView();GUILayout.EndArea();return;}
             int page=GUILayout.Toolbar(Page,Names);
             if(page!=Page){link=0;source=0;chain=0;ResetLab(page);}
             int l=GUILayout.Toolbar(link,new[]{"Lab","X01","X02","X03","X04","X05","Unlock"});
@@ -954,6 +1057,7 @@ namespace Neuralife.R6
             }
             if(Page==3)
             {
+                if(link==0 && source==0 && GUILayout.Button("Native PhysX / box transfer"))StartRail();
                 bool enabled3=GUILayout.Toggle(full,"3D contact solver / 50 Hz");
                 if(enabled3!=full){full=enabled3;ResetLab(Page);}
                 int cc=GUILayout.Toolbar(chain,new[]{"D","X05 pick","X02 / unlock"});
