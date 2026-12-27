@@ -62,6 +62,6 @@ if ($LASTEXITCODE -ne 0 -or !(Test-Path $env:NEURALIFE_R61_EXE)) { throw "Build 
 
 ## 续作肩肘耦合入口
 
-在 F 或 X04 勾选 Coupled shoulder + elbow，选 Low、Mid、High 和 None、Fixed、Need、Bounded、Trim 或 Settle。切换时重开会话，100 Hz 运行 301 步后自动暂停。检查腕误差、正功、介入时间，导出核对 wristMm、axisMm、peakNm、aidMs 与 reachMode。目标是终点不超过 35 mm、每轴不超过 2 Nm、正功不超过 10 J，未达到应显示 missed。X04 去掉胸部参考要立即停止。此模式使用固定 88% 合成输入与坐姿参考，不读取电机。关掉复选框恢复单肘模型及拖动对照。
+在 F 或 X04 勾选 Coupled shoulder + elbow，选 Low、Mid、High 和 None、Fixed、Need、Bounded、Trim、Settle 或 Fast。切换时重开会话，100 Hz 运行 301 步后自动暂停。检查腕误差、正功、介入时间，导出核对 wristMm、axisMm、peakNm、aidMs 与 reachMode。目标是终点不超过 35 mm、每轴不超过 2 Nm、正功不超过 10 J，未达到应显示 missed。X04 去掉胸部参考要立即停止。此模式使用固定 88% 合成输入与坐姿参考，不读取电机。关掉复选框恢复单肘模型及拖动对照。
 
 在 X05 或 Unlock 勾 2 joints / Trim，Exo 勾选时使用 Trim，取消时使用无辅助。切换这两项会重开。等进入 contact 再 Close，直至 open 时取消 Close。若 301 步未达到，须显示 endpoint 并禁止抓取。达到后撤销肩肘辅助，把接触许可交给原 C# 抓握模型。对比过早勾选、安全停止、重开后 session 变化。该模式只用腕误差把关，后续指垫和锁是桌面简化模型，不具有完整 Python 物理。复验 EditMode 的 ShoulderElbowHandoff 和 PlayMode 的 ShoulderElbowResetAndHalt。上述交互、编辑器测试和构建均待签收。

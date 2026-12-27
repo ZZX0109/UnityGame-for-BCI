@@ -631,7 +631,7 @@ namespace Neuralife.R6
                 if(two!=twoLink){twoLink=two;ResetLab(Page);}
                 if(twoLink){
                     int h=GUILayout.Toolbar(height,new[]{"Low","Mid","High"});
-                    int policy=GUILayout.Toolbar(reachPolicy,new[]{"None","Fixed","Need","Bounded","Trim","Settle"});
+                    int policy=GUILayout.Toolbar(reachPolicy,new[]{"None","Fixed","Need","Bounded","Trim","Settle","Fast"});
                     if(h!=height||policy!=reachPolicy)SetReach(h,(CoupledReach.Policy)policy);
                 }else{
                     int choice=GUILayout.Toolbar((int)mode,new[]{"None","Fixed","Need","Teach","Bounded"});

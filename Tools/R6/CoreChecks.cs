@@ -138,7 +138,7 @@ static class CoreChecks
         Verify(!bounded.Stopped&&bounded.Positive<=10&&bounded.Positive>0,"F gated");
         bounded.Step(1.4,1.4,VirtualElbow.Mode.Bounded,false);
         Verify(bounded.Stopped&&bounded.Aid==0,"F revoke");
-        foreach(var policy in new[]{CoupledReach.Policy.Trim,CoupledReach.Policy.Settle}){
+        foreach(var policy in new[]{CoupledReach.Policy.Trim,CoupledReach.Policy.Settle,CoupledReach.Policy.Fast}){
             var f=new CoupledReach(policy);
             for(int n=0;n<=300;n++)f.Step();
             Verify(f.Reached && f.Positive>0 && f.Positive<10 && f.Peak<=2,"coupled "+policy);

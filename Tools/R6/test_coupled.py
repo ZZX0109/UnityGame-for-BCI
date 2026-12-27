@@ -61,6 +61,26 @@ class Dynamics(unittest.TestCase):
             self.assertFalse(run(s, "settle", fault, trace)["ok"])
             self.assertFalse(trace[-1]["aid"].any())
 
+    def test_joint_residual(self):
+        for i in (82068, 82070):
+            self.assertFalse(run(scene(i), "settle")["ok"])
+            v = run(scene(i), "fast")
+            self.assertTrue(v["ok"])
+            self.assertLessEqual(v["peak"], 2)
+        for fault in (
+            "zero",
+            "reverse",
+            "cancel",
+            "delay",
+            "jam",
+            "axis",
+            "sensor",
+            "move",
+        ):
+            t = []
+            self.assertFalse(run(scene(71001), "fast", fault, t)["ok"])
+            self.assertFalse(t[-1]["aid"].any())
+
     def test_bias_control(self):
         s = scene(71001)
         self.assertFalse(run(s)["ok"])

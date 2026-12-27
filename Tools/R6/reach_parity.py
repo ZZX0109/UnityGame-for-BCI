@@ -15,7 +15,7 @@ def compare(out):
         raise ValueError("outside repo")
     path.mkdir(exist_ok=False)
     expected = []
-    models = ("none", "fixed", "need", "bounded", "trim", "settle")
+    models = ("none", "fixed", "need", "bounded", "trim", "settle", "fast")
     with (path / "scenarios.csv").open("w") as f:
         writer = csv.writer(f)
         case = 0

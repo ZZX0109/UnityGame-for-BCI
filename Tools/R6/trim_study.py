@@ -19,6 +19,13 @@ def summary(rows, arms, seeds):
         same = [r for r in rows if r[i]["ok"] and r[j]["ok"]]
         if same:
             v["both_success_J"] = [np.mean([r[k]["aid"] for r in same]) for k in (i, j)]
+            work = np.asarray([r[j]["aid"] - r[i]["aid"] for r in same])
+            indices = np.random.default_rng(630).integers(
+                len(work), size=(5000, len(work))
+            )
+            v["paired_change_J_ci95"] = np.percentile(
+                work[indices].mean(axis=1), [2.5, 97.5]
+            )
 
     def metrics(rr):
         return dict(
@@ -68,9 +75,10 @@ def run(dest, task, split):
         "relief",
         "relief_fixed",
         "relief_normal",
+        "economy",
     ):
         raise ValueError(task)
-    reach = task in ("F", "effort")
+    reach = task in ("F", "effort", "economy")
     scene = coupled.scene if reach else unlock.scenario
     start = {
         "effort": 82000,
@@ -82,8 +90,12 @@ def run(dest, task, split):
         "relief": 88000,
         "relief_fixed": 89000,
         "relief_normal": 90000,
+        "economy": 91000,
     }.get(task, 79000)
-    seeds = {"dev": range(71000, 71020), "confirm": range(start, start + 100)}[split]
+    seeds = {
+        "dev": range(71000, 71020),
+        "confirm": range(start, start + (300 if task == "economy" else 100)),
+    }[split]
     previous = [71000, 72000, 75000, 77000] if split == "confirm" else []
     previous.extend(
         v
@@ -100,6 +112,8 @@ def run(dest, task, split):
         if reach
         else ["bounded", "bounded+axis", "trim", "trim+axis"]
     )
+    if task == "economy":
+        arms = ["trim", "settle", "fast"]
     if task == "effort":
         arms = ["bounded", "trim", "settle"]
     if task in ("jitter", "corner"):

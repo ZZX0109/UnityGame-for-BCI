@@ -58,25 +58,30 @@ class Arm(Plant):
                 6 * err * np.clip(1 - speed / 1.8, 0, 1),
                 0,
             )
-        if self.policy in ("bounded", "trim", "settle"):
+        if self.policy in ("bounded", "trim", "settle", "fast"):
             self.stall = np.where((speed < 0.52) & active, self.stall + DT, 0.0)
             allowed = active & (err * u > 0) & (abs(err) > 0.025) & (self.stall >= 0.06)
             cmd = np.where(allowed, 11 * err - 0.55 * self.velocity, 0.0)
-            if self.policy in ("trim", "settle"):
+            if self.policy in ("trim", "settle", "fast"):
                 # Correct static tracking offset only after initiated motion has stalled.
                 # Do not keep winding against saturation or carry bias across intent changes.
                 same = active & (err * u > 0) & (self.bias * u >= 0)
                 self.bias = np.where(same, self.bias, 0.0)
                 add = allowed & (abs(cmd + self.bias) < 2.0) & (speed < 0.22)
-                if self.policy == "settle":
+                if self.policy in ("settle", "fast"):
                     add &= (self.target_still >= 6) & (abs(err) > 0.045)
                 self.bias = np.clip(
-                    self.bias + np.where(add, 12 * DT * err, 0.0), -0.85, 0.85
+                    self.bias
+                    + np.where(
+                        add, (18 if self.policy == "fast" else 12) * DT * err, 0.0
+                    ),
+                    -0.85,
+                    0.85,
                 )
                 cmd += self.bias
             cmd = np.where(cmd * u > 0, cmd, 0.0)
         self.aid += np.clip(np.clip(cmd, -2, 2) - self.aid, -0.06, 0.06)
-        if self.policy in ("bounded", "trim", "settle"):
+        if self.policy in ("bounded", "trim", "settle", "fast"):
             self.aid = np.where(active & (self.aid * u > 0), self.aid, 0.0)
         self.early += int(self.start_ms is None and np.any(self.aid))
         self.peak = max(self.peak, max(abs(self.aid)))

@@ -14,7 +14,7 @@ namespace Neuralife.R6.Tests
             Assert.AreEqual(185,calls);
             Assert.AreNotEqual(c.Session,new LabClock().Session);
         }
-        [TestCase(CoupledReach.Policy.Trim)] [TestCase(CoupledReach.Policy.Settle)]
+        [TestCase(CoupledReach.Policy.Trim)] [TestCase(CoupledReach.Policy.Settle)] [TestCase(CoupledReach.Policy.Fast)]
         public void ShoulderElbowHandoff(CoupledReach.Policy policy)
         {
             var reach=new CoupledReach(policy);

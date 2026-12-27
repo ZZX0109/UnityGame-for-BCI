@@ -5,7 +5,7 @@ namespace Neuralife.R6
     // Scripted planar right arm, SI, fixed 10 ms. No device IO or actuation.
     public sealed class CoupledReach
     {
-        public enum Policy { None, Fixed, Need, Bounded, Trim, Settle }
+        public enum Policy { None, Fixed, Need, Bounded, Trim, Settle, Fast }
         const double Dt = .01, Rad = Math.PI/180, Home = 20*Rad;
         readonly double strength, scale, offset, tilt, phase, aGoal, bGoal;
         public readonly Policy Mode;
@@ -59,7 +59,7 @@ namespace Neuralife.R6
                 previous=estimate;
                 double error=goal-estimate, speed=Math.Sign(error)*rate, cmd=0;
                 bool active=Math.Abs(user)>.03, aligned=active && error*user>0;
-                bool bounded=mode==Policy.Bounded || mode==Policy.Trim || mode==Policy.Settle;
+                bool bounded=mode==Policy.Bounded || mode==Policy.Trim || mode==Policy.Settle || mode==Policy.Fast;
                 if(mode==Policy.Fixed && active) cmd=.42*Math.Sign(user);
                 if(mode==Policy.Need && aligned && Math.Abs(error)>.035)
                     cmd=6*error*Math.Max(0,Math.Min(1,1-speed/1.8));
@@ -71,7 +71,7 @@ namespace Neuralife.R6
                         if(!aligned || bias*user<0) bias=0;
                         if(allow && Math.Abs(cmd+bias)<2 && speed<.22 &&
                            (mode==Policy.Trim || (still>=6 && Math.Abs(error)>.045)))
-                            bias=Limit(bias+12*Dt*error,.85);
+                            bias=Limit(bias+(mode==Policy.Fast?18:12)*Dt*error,.85);
                         cmd+=bias;
                     }
                     if(cmd*user<=0) cmd=0;
