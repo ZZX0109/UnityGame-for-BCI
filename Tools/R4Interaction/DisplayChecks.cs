@@ -31,10 +31,27 @@ partial class Check
             s.Held=false; s.Dropped=true; s.Gap=null;
             Expect(observer.Observe(12,s)==PatchStatus.Drop && s.Proxy==null,"drop without invented intensity");
             Expect(observer.Observe(13,s)==PatchStatus.NoData,"unobserved after drop");
+            s.Dropped=false;
             s.Gap=-.003f;
+            int prior=log.Sequence, accepted=observer.AcceptedCount;
             Expect(observer.Observe(14,s)==PatchStatus.Penetrating && s.Proxy==null,"warn on deep penetration");
+            Expect(log.Sequence==prior+1 && observer.LastHint[side-1]=="invalid  #101" &&
+                observer.Receipts[side-1]=="no_data","deep contact after missing must update the warning");
+            observer.Observe(15,s);
+            observer.Observe(16,s);
+            Expect(log.Sequence==prior+1,"one warning per uninterrupted deep contact");
+            s.Gap=float.NegativeInfinity;
+            Expect(observer.Observe(17,s)==PatchStatus.NoData && log.Sequence==prior+1,"nonfinite depth is missing");
+            s.Gap=-.004f;
+            observer.Observe(18,s);
+            Expect(log.Sequence==prior+2 && observer.AcceptedCount==accepted,"new deep contact with no request");
+            observer.Observe(20,s);
+            Expect(log.Sequence==prior+3 && observer.AcceptedCount==accepted,"step gap ends a warning episode");
+            s.Gap=-.002f;
+            Expect(observer.Observe(21,s)==PatchStatus.Pending,"valid boundary restarts dwell");
+            Expect(observer.Observe(22,s)==PatchStatus.Touch,"new contact requires two valid samples");
             observer.Stop();
-            Expect(observer.Observe(15,s)==PatchStatus.NoData,"no display after stop");
+            Expect(observer.Observe(23,s)==PatchStatus.NoData,"no display after stop");
         }
         foreach(bool reverse in new[]{false,true})
         {

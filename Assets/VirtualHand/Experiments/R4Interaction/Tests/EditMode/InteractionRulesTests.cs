@@ -278,6 +278,27 @@ namespace Neuralife.R4Interaction.Tests
         }
 
         [Test]
+        public void DeepContactAfterMissingSampleWarnsOnceWithoutARequest()
+        {
+            var trace=new Trace("edit",17,"missing","Fake",.02);
+            var observer=new HintObserver(trace,FeedbackMode.Fake,.02);
+            var s=new PatchSample{Side=1,Id=101,Zone=5};
+            Assert.AreEqual(PatchStatus.NoData,observer.Observe(1,s));
+            int before=trace.Sequence;
+            s.Gap=-.003f;
+            Assert.AreEqual(PatchStatus.Penetrating,observer.Observe(2,s));
+            Assert.AreEqual(PatchStatus.Penetrating,observer.Observe(3,s));
+            Assert.AreEqual(before+1,trace.Sequence);
+            Assert.AreEqual("no_data",observer.Receipts[0]);
+            Assert.Zero(observer.AcceptedCount);
+            Assert.IsNull(s.Proxy);
+            s.Gap=0;
+            Assert.AreEqual(PatchStatus.Pending,observer.Observe(4,s));
+            Assert.AreEqual(PatchStatus.Touch,observer.Observe(5,s));
+            Assert.AreEqual(1,observer.Fake.Received.Count);
+        }
+
+        [Test]
         public void DelayedOtherHandCannotRewindFeedback()
         {
             var log=new Trace("edit",17,"test","Fake",.02);

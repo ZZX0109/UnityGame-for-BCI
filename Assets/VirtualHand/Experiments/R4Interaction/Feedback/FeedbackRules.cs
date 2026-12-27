@@ -100,7 +100,7 @@ namespace Neuralife.R4Interaction
     {
         sealed class History
         {
-            public bool Contact,Stable,Slip,Missing,Held,Released;
+            public bool Contact,Stable,Slip,Penetrating,Held,Released;
             public int Count,StableCount,Last,Tool;
             public void ForgetContact()
             {
@@ -177,19 +177,22 @@ namespace Neuralife.R4Interaction
             var key=(p.Side,p.Id,p.Zone);
             if(!state.TryGetValue(key,out var h)) state[key]=h=new History();
             if(step<=h.Last) return PatchStatus.NoData;
-            if(step!=h.Last+1) h.ForgetContact();
+            if(step!=h.Last+1) { h.ForgetContact(); h.Penetrating=false; }
             h.Last=step;
             h.Tool=p.Tool;
             bool dropped=p.Dropped && h.Held;
             if(!p.Valid || p.Gap<-.002f)
             {
-                if(!h.Missing && (h.Contact && !h.Released || p.Gap<-.002f))
+                // A finite over-penetration is a new warning even after a missing sample.
+                // Neither condition can supply a command intensity.
+                bool deep=p.Valid;
+                if(deep ? !h.Penetrating : h.Contact && !h.Released)
                     Emit(step,p,dropped?"drop":"invalid",false);
-                h.Missing=true;
+                h.Penetrating=deep;
                 h.ForgetContact();
                 return p.Valid?PatchStatus.Penetrating:dropped?PatchStatus.Drop:PatchStatus.NoData;
             }
-            h.Missing=false;
+            h.Penetrating=false;
             if(dropped) Emit(step,p,"drop",true);
             bool released=h.Held && !p.Held;
             bool near=p.Gap<=(h.Contact?.0025f:.001f);
