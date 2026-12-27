@@ -1,0 +1,2645 @@
+{
+  "sha": "672e3fcc3544c27cacc5f46003823fac25c07bed",
+  "manifest": [
+    {
+      "file": "session1_participant1_gesture16_trial1.dat",
+      "bytes": 655360,
+      "sha256": "cb419b513c756966bc803c729ca68743f3188571d9efda8cfe00a86b92149861",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 1,
+        "session": 1,
+        "file": "session1_participant1_gesture16_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          2
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session1_participant1_gesture16_trial1.hea",
+      "bytes": 3100,
+      "sha256": "414b699ae5858e89b636260ab022016cb89010504301d74850575daab53e5ec2",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 1,
+        "session": 1,
+        "file": "session1_participant1_gesture16_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          2
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session1_participant1_gesture17_trial1.dat",
+      "bytes": 655360,
+      "sha256": "6f954b66c34c1d5b0de348879bb05c79f49c5e2e91d0f6e7e3e7624811353a93",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 1,
+        "session": 1,
+        "file": "session1_participant1_gesture17_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          1
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session1_participant1_gesture17_trial1.hea",
+      "bytes": 3103,
+      "sha256": "aed261955a348275e791a8a24bbbdb272f5aa7936615e6fe938912ef75a935bf",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 1,
+        "session": 1,
+        "file": "session1_participant1_gesture17_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          1
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session2_participant1_gesture16_trial1.dat",
+      "bytes": 655360,
+      "sha256": "1fcc71bbd3fa4e62c2088467dcd5589721ace6c134d2c8f8aaa6f5314d7bc1a2",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 1,
+        "session": 2,
+        "file": "session2_participant1_gesture16_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          2
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session2_participant1_gesture16_trial1.hea",
+      "bytes": 3084,
+      "sha256": "ac1d5e949036b35117bd615142312c52eac39955c8f7ed36953740a1308906cc",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 1,
+        "session": 2,
+        "file": "session2_participant1_gesture16_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          2
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session2_participant1_gesture17_trial1.dat",
+      "bytes": 655360,
+      "sha256": "bf055525be65c40a00f14e2d97e9ca7967ba4a8bfff147e0dd277b84d3ad3788",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 1,
+        "session": 2,
+        "file": "session2_participant1_gesture17_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          1
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session2_participant1_gesture17_trial1.hea",
+      "bytes": 3111,
+      "sha256": "3ae0b3c3640738a1fb8957880fb8d27b94ad4ff27e8ec88fc4f0170bdc138e00",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 1,
+        "session": 2,
+        "file": "session2_participant1_gesture17_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          1
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session1_participant2_gesture16_trial1.dat",
+      "bytes": 655360,
+      "sha256": "0b0486aace25c7454a2427720e51eb8b3364bf44c300767eb59e40749d7f1ec4",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 2,
+        "session": 1,
+        "file": "session1_participant2_gesture16_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          2
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session1_participant2_gesture16_trial1.hea",
+      "bytes": 3100,
+      "sha256": "b10d87700fbe47f04e8c0f46e2195ee175863ad1632dbf30e4f93f68a2bb7afb",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 2,
+        "session": 1,
+        "file": "session1_participant2_gesture16_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          2
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session1_participant2_gesture17_trial1.dat",
+      "bytes": 655360,
+      "sha256": "1374f6a492d913415060671fc6d8e429102f5060639f4289b03ea2d369ecaec9",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 2,
+        "session": 1,
+        "file": "session1_participant2_gesture17_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          1
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session1_participant2_gesture17_trial1.hea",
+      "bytes": 3082,
+      "sha256": "f9802b69a9471b5b8d6ae314dc5784054ee79be2676605928ebf70d944114043",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 2,
+        "session": 1,
+        "file": "session1_participant2_gesture17_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          1
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session2_participant2_gesture16_trial1.dat",
+      "bytes": 655360,
+      "sha256": "5594d4b8a4f4b2eae4bcb48932949914a094d7eec6efec39d451efb6e3c6d583",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 2,
+        "session": 2,
+        "file": "session2_participant2_gesture16_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          2
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session2_participant2_gesture16_trial1.hea",
+      "bytes": 3106,
+      "sha256": "05b11be8c3da95b881aa33a765b2d01426df19709bf28cc53f601ec0b4caf203",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 2,
+        "session": 2,
+        "file": "session2_participant2_gesture16_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          2
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session2_participant2_gesture17_trial1.dat",
+      "bytes": 655360,
+      "sha256": "177a3946b00efd330236dc67d1e2147f8322b708cd846bebd6e50edb7db8e20f",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 2,
+        "session": 2,
+        "file": "session2_participant2_gesture17_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          1
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session2_participant2_gesture17_trial1.hea",
+      "bytes": 3089,
+      "sha256": "a91579156e10c44dcbe2c11bd3c44b75ab5a617e47a7b219e145ed84a27c4195",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 2,
+        "session": 2,
+        "file": "session2_participant2_gesture17_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          1
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session1_participant3_gesture16_trial1.dat",
+      "bytes": 655360,
+      "sha256": "07746875c5ae13f67d984ec9ff5c5f8a7dca0b6612c27960a0b29d1eb741aace",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 3,
+        "session": 1,
+        "file": "session1_participant3_gesture16_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          2
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session1_participant3_gesture16_trial1.hea",
+      "bytes": 3099,
+      "sha256": "c39fb8767fef8d8f7ca293391c98b0c31766404dbe7a4a860ad030a253bca292",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 3,
+        "session": 1,
+        "file": "session1_participant3_gesture16_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          2
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session1_participant3_gesture17_trial1.dat",
+      "bytes": 655360,
+      "sha256": "3d2d589d4877827c2cacb45b28e9f051c4303cb55d421b99028c5f92a07f8fad",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 3,
+        "session": 1,
+        "file": "session1_participant3_gesture17_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          1
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session1_participant3_gesture17_trial1.hea",
+      "bytes": 3093,
+      "sha256": "f077742120121801fe131f90a7f5a11296f4fffbfdf12efc6f1b9712e502d34c",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 3,
+        "session": 1,
+        "file": "session1_participant3_gesture17_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          1
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session2_participant3_gesture16_trial1.dat",
+      "bytes": 655360,
+      "sha256": "258fd4a3037eaecd9d62f30a4069eb8870027292c6a0c00deca974841e0b1ef6",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 3,
+        "session": 2,
+        "file": "session2_participant3_gesture16_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          2
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session2_participant3_gesture16_trial1.hea",
+      "bytes": 3097,
+      "sha256": "e3307c62df487da045ec34ed20ebb65428852c6f94055b09186adf48c82cf6e3",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 3,
+        "session": 2,
+        "file": "session2_participant3_gesture16_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          2
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session2_participant3_gesture17_trial1.dat",
+      "bytes": 655360,
+      "sha256": "abbf766fd5a5a4d15429dd5cd437d21e8fe95d6331db08761ed400c659e1838e",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 3,
+        "session": 2,
+        "file": "session2_participant3_gesture17_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          1
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session2_participant3_gesture17_trial1.hea",
+      "bytes": 3149,
+      "sha256": "f735434aa97156b518346bce5e67bed0a9386d07fdc8a99cf7e0855efaa9a645",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 3,
+        "session": 2,
+        "file": "session2_participant3_gesture17_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          1
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session1_participant4_gesture16_trial1.dat",
+      "bytes": 655360,
+      "sha256": "3f09ef66633fdf6e2286610f79945d5b9dd3a61270835bb1ab16f4b358f0f420",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 4,
+        "session": 1,
+        "file": "session1_participant4_gesture16_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          2
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session1_participant4_gesture16_trial1.hea",
+      "bytes": 3097,
+      "sha256": "d94e4b5f3567b5079a8212274a299493623fa0123e2e4ed1a157da3c72ba9110",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 4,
+        "session": 1,
+        "file": "session1_participant4_gesture16_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          2
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session1_participant4_gesture17_trial1.dat",
+      "bytes": 655360,
+      "sha256": "e1463aad10e45f0ed97c5c23643d2028f2417af2dfde07660a48918f7629bf10",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 4,
+        "session": 1,
+        "file": "session1_participant4_gesture17_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          1
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session1_participant4_gesture17_trial1.hea",
+      "bytes": 3118,
+      "sha256": "1823171708171d0ea0de2bf5f2891a54a6553846e8119357450a99681b44aa9c",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 4,
+        "session": 1,
+        "file": "session1_participant4_gesture17_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          1
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session2_participant4_gesture16_trial1.dat",
+      "bytes": 655360,
+      "sha256": "240fc0d39e0a266d13cad7b9d8c08ce9944738eb5773edd92b88560980f2137e",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 4,
+        "session": 2,
+        "file": "session2_participant4_gesture16_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          2
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session2_participant4_gesture16_trial1.hea",
+      "bytes": 3099,
+      "sha256": "ad55d874a01f56bf2f64926e34aa9640752145df98115e912d87b64f16411bae",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 4,
+        "session": 2,
+        "file": "session2_participant4_gesture16_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          2
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session2_participant4_gesture17_trial1.dat",
+      "bytes": 655360,
+      "sha256": "713bf4c04a4a2d01be0dea84d3adf1e47cf41eec3de48ff29c4297302f188283",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 4,
+        "session": 2,
+        "file": "session2_participant4_gesture17_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          1
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session2_participant4_gesture17_trial1.hea",
+      "bytes": 3091,
+      "sha256": "07c20424f3de17d4f15bf129743c70d0d886aab91ecc7e91adbe2963d8a5699c",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 4,
+        "session": 2,
+        "file": "session2_participant4_gesture17_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          1
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session1_participant5_gesture16_trial1.dat",
+      "bytes": 655360,
+      "sha256": "2735e182fe5c55ddfdb0e8c6ecd656ed328083f008a1531784ddc001f3de9393",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 5,
+        "session": 1,
+        "file": "session1_participant5_gesture16_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          2
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session1_participant5_gesture16_trial1.hea",
+      "bytes": 3112,
+      "sha256": "65540d04bd4d66a90379faa6a81d59bca990e0cc1621774e1245515939d5d679",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 5,
+        "session": 1,
+        "file": "session1_participant5_gesture16_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          2
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session1_participant5_gesture17_trial1.dat",
+      "bytes": 655360,
+      "sha256": "ad88445ea3a62b80e496ab3bfc4e4112d449ba8e336eb93526ce5dce65c5a67c",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 5,
+        "session": 1,
+        "file": "session1_participant5_gesture17_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          1
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session1_participant5_gesture17_trial1.hea",
+      "bytes": 3155,
+      "sha256": "b14c80232d604546e5ea4deade859808dc639c433b2292b8f96afbc95b985af6",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 5,
+        "session": 1,
+        "file": "session1_participant5_gesture17_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          1
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session2_participant5_gesture16_trial1.dat",
+      "bytes": 655360,
+      "sha256": "a8cd415e0ae5d92698bbf3ad902a9830f7b0e7bed93c90acbee590fe3a76b918",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 5,
+        "session": 2,
+        "file": "session2_participant5_gesture16_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          2
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session2_participant5_gesture16_trial1.hea",
+      "bytes": 3098,
+      "sha256": "6d1a00e3a874d70f2152b6dbcadedaf7d6a64e14df6c11089df240a68972702f",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 5,
+        "session": 2,
+        "file": "session2_participant5_gesture16_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          2
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session2_participant5_gesture17_trial1.dat",
+      "bytes": 655360,
+      "sha256": "a11d43be0469463b8e7d21283b9e7860b3b96b5e6971446373acbacc638c6122",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 5,
+        "session": 2,
+        "file": "session2_participant5_gesture17_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          1
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session2_participant5_gesture17_trial1.hea",
+      "bytes": 3201,
+      "sha256": "b47dd06bd37cab76f8ebe18777996741b87769437aa5680ca413356c66bb58fa",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 5,
+        "session": 2,
+        "file": "session2_participant5_gesture17_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          1
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session1_participant6_gesture16_trial1.dat",
+      "bytes": 655360,
+      "sha256": "bb8f8ecd0fcf42137938ba6ba6ce362794a5506f521a918eaa86bbea312e8ccc",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 6,
+        "session": 1,
+        "file": "session1_participant6_gesture16_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          2
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session1_participant6_gesture16_trial1.hea",
+      "bytes": 3083,
+      "sha256": "f9272696f5217b02ff1d132329392d3c620f7fe4f4dbef18bb10cf2437438a04",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 6,
+        "session": 1,
+        "file": "session1_participant6_gesture16_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          2
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session1_participant6_gesture17_trial1.dat",
+      "bytes": 655360,
+      "sha256": "d5cb05bbeb131e136113277bd5b6b53cd33a724e2b5c0656f79ba653ff89bf22",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 6,
+        "session": 1,
+        "file": "session1_participant6_gesture17_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          1
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session1_participant6_gesture17_trial1.hea",
+      "bytes": 3092,
+      "sha256": "2b3c56f992d9e7513719762d06f90511ee2383087c8115702ee6b78336340e95",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 6,
+        "session": 1,
+        "file": "session1_participant6_gesture17_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          1
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session2_participant6_gesture16_trial1.dat",
+      "bytes": 655360,
+      "sha256": "3307a098d6a0b3065a8d156694073b9f1b73fbb5e4ab3f0fe26ace560560b421",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 6,
+        "session": 2,
+        "file": "session2_participant6_gesture16_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          2
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session2_participant6_gesture16_trial1.hea",
+      "bytes": 3085,
+      "sha256": "ec8877faf29810864c5b0ebc8170b2eac7e1f0a32d281a1deb0fce521bfcd416",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 6,
+        "session": 2,
+        "file": "session2_participant6_gesture16_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          2
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session2_participant6_gesture17_trial1.dat",
+      "bytes": 655360,
+      "sha256": "a2c56cc7776d609d53c67708947c25da4f9426c3aabdd0e2cef17bc0f9d681cd",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 6,
+        "session": 2,
+        "file": "session2_participant6_gesture17_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          1
+        ],
+        "channels": 28
+      }
+    },
+    {
+      "file": "session2_participant6_gesture17_trial1.hea",
+      "bytes": 3100,
+      "sha256": "dca5b91697d931d7994f7fdeacc69c4eba18c084e526464409422b02e317ef35",
+      "valid_windows": 96,
+      "stats": {
+        "truncated_tail": false,
+        "person": 6,
+        "session": 2,
+        "file": "session2_participant6_gesture17_trial1",
+        "n": 10240,
+        "duplicate": 0,
+        "backwards": 0,
+        "gap20": 0,
+        "positive_ms": [
+          0.48828125,
+          0.48828125,
+          0.48828125,
+          0.48828125
+        ],
+        "labels": [
+          1
+        ],
+        "channels": 28
+      }
+    }
+  ],
+  "results": {
+    "zero": {
+      "subjects": 5,
+      "files": 10,
+      "windows": 960,
+      "macroF1": 0.9798978905518745,
+      "personF1": [
+        0.9973821989528796,
+        0.9973821989528796,
+        0.9151966873706003,
+        0.9973821989528796,
+        0.9921461685301336
+      ],
+      "trial_correct_n_reject": [
+        [
+          95,
+          96,
+          1
+        ],
+        [
+          96,
+          96,
+          0
+        ],
+        [
+          95,
+          96,
+          1
+        ],
+        [
+          96,
+          96,
+          0
+        ],
+        [
+          79,
+          96,
+          2
+        ],
+        [
+          96,
+          96,
+          0
+        ],
+        [
+          95,
+          96,
+          1
+        ],
+        [
+          96,
+          96,
+          0
+        ],
+        [
+          94,
+          96,
+          1
+        ],
+        [
+          96,
+          96,
+          0
+        ]
+      ],
+      "confusion_true_by_prediction_reject_first": [
+        [
+          0,
+          480,
+          0
+        ],
+        [
+          6,
+          16,
+          458
+        ]
+      ],
+      "recall": [
+        1.0,
+        0.9541666666666667
+      ],
+      "rejected": 6,
+      "rest_starts": 0,
+      "rest_min": 0.4166259765625,
+      "starts_per_min": 0.0,
+      "switch_p50_p95_ms": [
+        225.09765625,
+        712.7929687499992
+      ],
+      "missed": 0,
+      "segments": 10,
+      "people": {
+        "2": {
+          "recall": [
+            1.0,
+            0.9895833333333334
+          ],
+          "macroF1": 0.9973821989528796,
+          "rest_min": 0.0833251953125,
+          "starts_per_min": 0.0,
+          "switch_p50_p95_ms": [
+            225.09765625,
+            247.509765625
+          ],
+          "missed": 0,
+          "rejected": 1,
+          "windows": 192,
+          "rest_starts": 0,
+          "segments": 2,
+          "reject_rate": 0.005208333333333333
+        },
+        "3": {
+          "recall": [
+            1.0,
+            0.9895833333333334
+          ],
+          "macroF1": 0.9973821989528796,
+          "rest_min": 0.0833251953125,
+          "starts_per_min": 0.0,
+          "switch_p50_p95_ms": [
+            225.09765625,
+            247.509765625
+          ],
+          "missed": 0,
+          "rejected": 1,
+          "windows": 192,
+          "rest_starts": 0,
+          "segments": 2,
+          "reject_rate": 0.005208333333333333
+        },
+        "4": {
+          "recall": [
+            1.0,
+            0.8229166666666666
+          ],
+          "macroF1": 0.9151966873706003,
+          "rest_min": 0.0833251953125,
+          "starts_per_min": 0.0,
+          "switch_p50_p95_ms": [
+            625.244140625,
+            1007.7880859375
+          ],
+          "missed": 0,
+          "rejected": 2,
+          "windows": 192,
+          "rest_starts": 0,
+          "segments": 2,
+          "reject_rate": 0.010416666666666666
+        },
+        "5": {
+          "recall": [
+            1.0,
+            0.9895833333333334
+          ],
+          "macroF1": 0.9973821989528796,
+          "rest_min": 0.0833251953125,
+          "starts_per_min": 0.0,
+          "switch_p50_p95_ms": [
+            225.09765625,
+            247.509765625
+          ],
+          "missed": 0,
+          "rejected": 1,
+          "windows": 192,
+          "rest_starts": 0,
+          "segments": 2,
+          "reject_rate": 0.005208333333333333
+        },
+        "6": {
+          "recall": [
+            1.0,
+            0.9791666666666666
+          ],
+          "macroF1": 0.9921461685301336,
+          "rest_min": 0.0833251953125,
+          "starts_per_min": 0.0,
+          "switch_p50_p95_ms": [
+            250.244140625,
+            295.2880859375
+          ],
+          "missed": 0,
+          "rejected": 1,
+          "windows": 192,
+          "rest_starts": 0,
+          "segments": 2,
+          "reject_rate": 0.005208333333333333
+        }
+      },
+      "ci95_person_f1": [
+        0.9470236859189629,
+        0.9973821989528796
+      ],
+      "ci95_recall": [
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.8875,
+          0.9895833333333334
+        ]
+      ],
+      "reject_rate": 0.00625,
+      "links": [
+        {
+          "person": 2,
+          "record": "session2_participant2_gesture16_trial1",
+          "door": {
+            "ok": true,
+            "reason": "",
+            "grasp": 1150.390625,
+            "response": 1700.1953125,
+            "miss": false,
+            "false_unlock": false,
+            "steps": 31,
+            "aid": 0
+          },
+          "combo": {
+            "ok": true,
+            "reason": "",
+            "stage": "done",
+            "entries": {
+              "reach": 0,
+              "contact": 1700,
+              "lift": 2300,
+              "move": 2880,
+              "roll": 3440,
+              "align": 4360,
+              "insert": 4780,
+              "turn": 4980,
+              "return": 5660,
+              "withdraw": 6340,
+              "lower": 6600,
+              "place": 7180,
+              "done": 8340
+            },
+            "times": {
+              "reachable": 0,
+              "wrist": 1200,
+              "contact": 1700,
+              "decision": 2260,
+              "accepted": 2300
+            },
+            "steps": 418,
+            "aid": 1.1170842555574458,
+            "plan_deg": 15.100997884193887,
+            "center_mm": 5.367584064475375,
+            "retries": 1,
+            "slip_mm": 4.382041918042513,
+            "angle": 0.0002712306181306531,
+            "depth": 0.0200000000000001,
+            "turned": true,
+            "returned": true,
+            "recovered": false,
+            "object_id": "key-1",
+            "source": "GRABMyo replay close + scripted open"
+          }
+        },
+        {
+          "person": 2,
+          "record": "session2_participant2_gesture17_trial1",
+          "door": {
+            "ok": false,
+            "reason": "no_close",
+            "grasp": null,
+            "response": null,
+            "miss": false,
+            "false_unlock": false,
+            "steps": 96,
+            "aid": 0
+          },
+          "combo": {
+            "ok": false,
+            "reason": "no_fresh_close",
+            "stage": "contact",
+            "entries": {
+              "reach": 0,
+              "contact": 1700
+            },
+            "times": {
+              "reachable": 0,
+              "wrist": 1200,
+              "contact": 1700,
+              "decision": null,
+              "accepted": null
+            },
+            "steps": 177,
+            "aid": 1.1170842555574458,
+            "plan_deg": 0.0,
+            "center_mm": 0.0,
+            "retries": 0,
+            "slip_mm": 0.0,
+            "angle": -36.0,
+            "depth": 0.0,
+            "turned": false,
+            "returned": false,
+            "recovered": false,
+            "object_id": "key-1",
+            "source": "GRABMyo replay close + scripted open"
+          }
+        },
+        {
+          "person": 3,
+          "record": "session2_participant3_gesture16_trial1",
+          "door": {
+            "ok": true,
+            "reason": "",
+            "grasp": 1150.390625,
+            "response": 1700.1953125,
+            "miss": false,
+            "false_unlock": false,
+            "steps": 31,
+            "aid": 0
+          },
+          "combo": {
+            "ok": true,
+            "reason": "",
+            "stage": "done",
+            "entries": {
+              "reach": 0,
+              "contact": 1700,
+              "lift": 2300,
+              "move": 2880,
+              "roll": 3440,
+              "align": 4360,
+              "insert": 4780,
+              "turn": 4980,
+              "return": 5660,
+              "withdraw": 6340,
+              "lower": 6600,
+              "place": 7180,
+              "done": 8340
+            },
+            "times": {
+              "reachable": 0,
+              "wrist": 1200,
+              "contact": 1700,
+              "decision": 2260,
+              "accepted": 2300
+            },
+            "steps": 418,
+            "aid": 1.1170842555574458,
+            "plan_deg": 15.100997884193887,
+            "center_mm": 5.367584064475375,
+            "retries": 1,
+            "slip_mm": 4.382041918042513,
+            "angle": 0.0002712306181306531,
+            "depth": 0.0200000000000001,
+            "turned": true,
+            "returned": true,
+            "recovered": false,
+            "object_id": "key-1",
+            "source": "GRABMyo replay close + scripted open"
+          }
+        },
+        {
+          "person": 3,
+          "record": "session2_participant3_gesture17_trial1",
+          "door": {
+            "ok": false,
+            "reason": "no_close",
+            "grasp": null,
+            "response": null,
+            "miss": false,
+            "false_unlock": false,
+            "steps": 96,
+            "aid": 0
+          },
+          "combo": {
+            "ok": false,
+            "reason": "no_fresh_close",
+            "stage": "contact",
+            "entries": {
+              "reach": 0,
+              "contact": 1700
+            },
+            "times": {
+              "reachable": 0,
+              "wrist": 1200,
+              "contact": 1700,
+              "decision": null,
+              "accepted": null
+            },
+            "steps": 177,
+            "aid": 1.1170842555574458,
+            "plan_deg": 0.0,
+            "center_mm": 0.0,
+            "retries": 0,
+            "slip_mm": 0.0,
+            "angle": -36.0,
+            "depth": 0.0,
+            "turned": false,
+            "returned": false,
+            "recovered": false,
+            "object_id": "key-1",
+            "source": "GRABMyo replay close + scripted open"
+          }
+        },
+        {
+          "person": 4,
+          "record": "session2_participant4_gesture16_trial1",
+          "door": {
+            "ok": true,
+            "reason": "",
+            "grasp": 1150.390625,
+            "response": 1700.1953125,
+            "miss": false,
+            "false_unlock": false,
+            "steps": 31,
+            "aid": 0
+          },
+          "combo": {
+            "ok": true,
+            "reason": "",
+            "stage": "done",
+            "entries": {
+              "reach": 0,
+              "contact": 1700,
+              "lift": 3100,
+              "move": 3680,
+              "roll": 4240,
+              "align": 5160,
+              "insert": 5580,
+              "turn": 5780,
+              "return": 6460,
+              "withdraw": 7140,
+              "lower": 7400,
+              "place": 7980,
+              "done": 8340
+            },
+            "times": {
+              "reachable": 0,
+              "wrist": 1200,
+              "contact": 1700,
+              "decision": 3060,
+              "accepted": 3100
+            },
+            "steps": 418,
+            "aid": 1.1170842555574458,
+            "plan_deg": 15.100997883712967,
+            "center_mm": 5.367582463110051,
+            "retries": 1,
+            "slip_mm": 4.382037222569856,
+            "angle": 0.0002527875771047354,
+            "depth": 0.020000000000000046,
+            "turned": true,
+            "returned": true,
+            "recovered": false,
+            "object_id": "key-1",
+            "source": "GRABMyo replay close + scripted open"
+          }
+        },
+        {
+          "person": 4,
+          "record": "session2_participant4_gesture17_trial1",
+          "door": {
+            "ok": false,
+            "reason": "no_close",
+            "grasp": null,
+            "response": null,
+            "miss": false,
+            "false_unlock": false,
+            "steps": 96,
+            "aid": 0
+          },
+          "combo": {
+            "ok": false,
+            "reason": "no_fresh_close",
+            "stage": "contact",
+            "entries": {
+              "reach": 0,
+              "contact": 1700
+            },
+            "times": {
+              "reachable": 0,
+              "wrist": 1200,
+              "contact": 1700,
+              "decision": null,
+              "accepted": null
+            },
+            "steps": 177,
+            "aid": 1.1170842555574458,
+            "plan_deg": 0.0,
+            "center_mm": 0.0,
+            "retries": 0,
+            "slip_mm": 0.0,
+            "angle": -36.0,
+            "depth": 0.0,
+            "turned": false,
+            "returned": false,
+            "recovered": false,
+            "object_id": "key-1",
+            "source": "GRABMyo replay close + scripted open"
+          }
+        },
+        {
+          "person": 5,
+          "record": "session2_participant5_gesture16_trial1",
+          "door": {
+            "ok": true,
+            "reason": "",
+            "grasp": 1150.390625,
+            "response": 1700.1953125,
+            "miss": false,
+            "false_unlock": false,
+            "steps": 31,
+            "aid": 0
+          },
+          "combo": {
+            "ok": true,
+            "reason": "",
+            "stage": "done",
+            "entries": {
+              "reach": 0,
+              "contact": 1700,
+              "lift": 2300,
+              "move": 2880,
+              "roll": 3440,
+              "align": 4360,
+              "insert": 4780,
+              "turn": 4980,
+              "return": 5660,
+              "withdraw": 6340,
+              "lower": 6600,
+              "place": 7180,
+              "done": 8340
+            },
+            "times": {
+              "reachable": 0,
+              "wrist": 1200,
+              "contact": 1700,
+              "decision": 2260,
+              "accepted": 2300
+            },
+            "steps": 418,
+            "aid": 1.1170842555574458,
+            "plan_deg": 15.100997884193887,
+            "center_mm": 5.367584064475375,
+            "retries": 1,
+            "slip_mm": 4.382041918042513,
+            "angle": 0.0002712306181306531,
+            "depth": 0.0200000000000001,
+            "turned": true,
+            "returned": true,
+            "recovered": false,
+            "object_id": "key-1",
+            "source": "GRABMyo replay close + scripted open"
+          }
+        },
+        {
+          "person": 5,
+          "record": "session2_participant5_gesture17_trial1",
+          "door": {
+            "ok": false,
+            "reason": "no_close",
+            "grasp": null,
+            "response": null,
+            "miss": false,
+            "false_unlock": false,
+            "steps": 96,
+            "aid": 0
+          },
+          "combo": {
+            "ok": false,
+            "reason": "no_fresh_close",
+            "stage": "contact",
+            "entries": {
+              "reach": 0,
+              "contact": 1700
+            },
+            "times": {
+              "reachable": 0,
+              "wrist": 1200,
+              "contact": 1700,
+              "decision": null,
+              "accepted": null
+            },
+            "steps": 177,
+            "aid": 1.1170842555574458,
+            "plan_deg": 0.0,
+            "center_mm": 0.0,
+            "retries": 0,
+            "slip_mm": 0.0,
+            "angle": -36.0,
+            "depth": 0.0,
+            "turned": false,
+            "returned": false,
+            "recovered": false,
+            "object_id": "key-1",
+            "source": "GRABMyo replay close + scripted open"
+          }
+        },
+        {
+          "person": 6,
+          "record": "session2_participant6_gesture16_trial1",
+          "door": {
+            "ok": true,
+            "reason": "",
+            "grasp": 1150.390625,
+            "response": 1700.1953125,
+            "miss": false,
+            "false_unlock": false,
+            "steps": 31,
+            "aid": 0
+          },
+          "combo": {
+            "ok": true,
+            "reason": "",
+            "stage": "done",
+            "entries": {
+              "reach": 0,
+              "contact": 1700,
+              "lift": 2360,
+              "move": 2940,
+              "roll": 3500,
+              "align": 4420,
+              "insert": 4840,
+              "turn": 5040,
+              "return": 5720,
+              "withdraw": 6400,
+              "lower": 6660,
+              "place": 7240,
+              "done": 8340
+            },
+            "times": {
+              "reachable": 0,
+              "wrist": 1200,
+              "contact": 1700,
+              "decision": 2320,
+              "accepted": 2360
+            },
+            "steps": 418,
+            "aid": 1.1170842555574458,
+            "plan_deg": 15.100997884157819,
+            "center_mm": 5.367583944371359,
+            "retries": 1,
+            "slip_mm": 4.382041564799266,
+            "angle": 0.0002698473891687335,
+            "depth": 0.020000000000000087,
+            "turned": true,
+            "returned": true,
+            "recovered": false,
+            "object_id": "key-1",
+            "source": "GRABMyo replay close + scripted open"
+          }
+        },
+        {
+          "person": 6,
+          "record": "session2_participant6_gesture17_trial1",
+          "door": {
+            "ok": false,
+            "reason": "no_close",
+            "grasp": null,
+            "response": null,
+            "miss": false,
+            "false_unlock": false,
+            "steps": 96,
+            "aid": 0
+          },
+          "combo": {
+            "ok": false,
+            "reason": "no_fresh_close",
+            "stage": "contact",
+            "entries": {
+              "reach": 0,
+              "contact": 1700
+            },
+            "times": {
+              "reachable": 0,
+              "wrist": 1200,
+              "contact": 1700,
+              "decision": null,
+              "accepted": null
+            },
+            "steps": 177,
+            "aid": 1.1170842555574458,
+            "plan_deg": 0.0,
+            "center_mm": 0.0,
+            "retries": 0,
+            "slip_mm": 0.0,
+            "angle": -36.0,
+            "depth": 0.0,
+            "turned": false,
+            "returned": false,
+            "recovered": false,
+            "object_id": "key-1",
+            "source": "GRABMyo replay close + scripted open"
+          }
+        }
+      ]
+    },
+    "day1": {
+      "subjects": 5,
+      "files": 10,
+      "windows": 960,
+      "macroF1": 0.9536661394189441,
+      "personF1": [
+        0.9088548211443411,
+        0.9973821989528796,
+        0.8752386595562578,
+        0.9973821989528796,
+        0.9894728184883625
+      ],
+      "trial_correct_n_reject": [
+        [
+          77,
+          96,
+          4
+        ],
+        [
+          96,
+          96,
+          0
+        ],
+        [
+          95,
+          96,
+          1
+        ],
+        [
+          96,
+          96,
+          0
+        ],
+        [
+          83,
+          96,
+          13
+        ],
+        [
+          70,
+          96,
+          22
+        ],
+        [
+          95,
+          96,
+          1
+        ],
+        [
+          96,
+          96,
+          0
+        ],
+        [
+          93,
+          96,
+          2
+        ],
+        [
+          96,
+          96,
+          0
+        ]
+      ],
+      "confusion_true_by_prediction_reject_first": [
+        [
+          22,
+          454,
+          4
+        ],
+        [
+          21,
+          16,
+          443
+        ]
+      ],
+      "recall": [
+        0.9458333333333333,
+        0.9229166666666667
+      ],
+      "rejected": 43,
+      "rest_starts": 1,
+      "rest_min": 0.4166259765625,
+      "starts_per_min": 2.400234397890419,
+      "switch_p50_p95_ms": [
+        250.0,
+        647.7294921874995
+      ],
+      "missed": 0,
+      "segments": 10,
+      "people": {
+        "2": {
+          "recall": [
+            1.0,
+            0.8020833333333334
+          ],
+          "macroF1": 0.9088548211443411,
+          "rest_min": 0.0833251953125,
+          "starts_per_min": 0.0,
+          "switch_p50_p95_ms": [
+            225.09765625,
+            247.509765625
+          ],
+          "missed": 0,
+          "rejected": 4,
+          "windows": 192,
+          "rest_starts": 0,
+          "segments": 2,
+          "reject_rate": 0.020833333333333332
+        },
+        "3": {
+          "recall": [
+            1.0,
+            0.9895833333333334
+          ],
+          "macroF1": 0.9973821989528796,
+          "rest_min": 0.0833251953125,
+          "starts_per_min": 0.0,
+          "switch_p50_p95_ms": [
+            225.09765625,
+            247.509765625
+          ],
+          "missed": 0,
+          "rejected": 1,
+          "windows": 192,
+          "rest_starts": 0,
+          "segments": 2,
+          "reject_rate": 0.005208333333333333
+        },
+        "4": {
+          "recall": [
+            0.7291666666666666,
+            0.8645833333333334
+          ],
+          "macroF1": 0.8752386595562578,
+          "rest_min": 0.0833251953125,
+          "starts_per_min": 12.001171989452095,
+          "switch_p50_p95_ms": [
+            625.244140625,
+            827.6123046875
+          ],
+          "missed": 0,
+          "rejected": 35,
+          "windows": 192,
+          "rest_starts": 1,
+          "segments": 2,
+          "reject_rate": 0.18229166666666666
+        },
+        "5": {
+          "recall": [
+            1.0,
+            0.9895833333333334
+          ],
+          "macroF1": 0.9973821989528796,
+          "rest_min": 0.0833251953125,
+          "starts_per_min": 0.0,
+          "switch_p50_p95_ms": [
+            225.09765625,
+            247.509765625
+          ],
+          "missed": 0,
+          "rejected": 1,
+          "windows": 192,
+          "rest_starts": 0,
+          "segments": 2,
+          "reject_rate": 0.005208333333333333
+        },
+        "6": {
+          "recall": [
+            1.0,
+            0.96875
+          ],
+          "macroF1": 0.9894728184883625,
+          "rest_min": 0.0833251953125,
+          "starts_per_min": 0.0,
+          "switch_p50_p95_ms": [
+            275.146484375,
+            342.6025390625
+          ],
+          "missed": 0,
+          "rejected": 2,
+          "windows": 192,
+          "rest_starts": 0,
+          "segments": 2,
+          "reject_rate": 0.010416666666666666
+        }
+      },
+      "ci95_person_f1": [
+        0.9063905997531988,
+        0.9958003228599761
+      ],
+      "ci95_recall": [
+        [
+          0.8375,
+          1.0
+        ],
+        [
+          0.8520833333333334,
+          0.9854166666666666
+        ]
+      ],
+      "reject_rate": 0.04479166666666667,
+      "links": [
+        {
+          "person": 2,
+          "record": "session2_participant2_gesture16_trial1",
+          "door": {
+            "ok": true,
+            "reason": "",
+            "grasp": 1400.390625,
+            "response": 1700.1953125,
+            "miss": false,
+            "false_unlock": false,
+            "steps": 31,
+            "aid": 0
+          },
+          "combo": {
+            "ok": true,
+            "reason": "",
+            "stage": "done",
+            "entries": {
+              "reach": 0,
+              "contact": 1700,
+              "lift": 2300,
+              "move": 2880,
+              "roll": 3440,
+              "align": 4360,
+              "insert": 4780,
+              "turn": 4980,
+              "return": 5660,
+              "withdraw": 6340,
+              "lower": 6600,
+              "place": 7180,
+              "done": 8340
+            },
+            "times": {
+              "reachable": 0,
+              "wrist": 1200,
+              "contact": 1700,
+              "decision": 2260,
+              "accepted": 2300
+            },
+            "steps": 418,
+            "aid": 1.1170842555574458,
+            "plan_deg": 15.100997884193887,
+            "center_mm": 5.367584064475375,
+            "retries": 1,
+            "slip_mm": 4.382041918042513,
+            "angle": 0.0002712306181306531,
+            "depth": 0.0200000000000001,
+            "turned": true,
+            "returned": true,
+            "recovered": false,
+            "object_id": "key-1",
+            "source": "GRABMyo replay close + scripted open"
+          }
+        },
+        {
+          "person": 2,
+          "record": "session2_participant2_gesture17_trial1",
+          "door": {
+            "ok": false,
+            "reason": "no_close",
+            "grasp": null,
+            "response": null,
+            "miss": false,
+            "false_unlock": false,
+            "steps": 96,
+            "aid": 0
+          },
+          "combo": {
+            "ok": false,
+            "reason": "no_fresh_close",
+            "stage": "contact",
+            "entries": {
+              "reach": 0,
+              "contact": 1700
+            },
+            "times": {
+              "reachable": 0,
+              "wrist": 1200,
+              "contact": 1700,
+              "decision": null,
+              "accepted": null
+            },
+            "steps": 177,
+            "aid": 1.1170842555574458,
+            "plan_deg": 0.0,
+            "center_mm": 0.0,
+            "retries": 0,
+            "slip_mm": 0.0,
+            "angle": -36.0,
+            "depth": 0.0,
+            "turned": false,
+            "returned": false,
+            "recovered": false,
+            "object_id": "key-1",
+            "source": "GRABMyo replay close + scripted open"
+          }
+        },
+        {
+          "person": 3,
+          "record": "session2_participant3_gesture16_trial1",
+          "door": {
+            "ok": true,
+            "reason": "",
+            "grasp": 1150.390625,
+            "response": 1700.1953125,
+            "miss": false,
+            "false_unlock": false,
+            "steps": 31,
+            "aid": 0
+          },
+          "combo": {
+            "ok": true,
+            "reason": "",
+            "stage": "done",
+            "entries": {
+              "reach": 0,
+              "contact": 1700,
+              "lift": 2300,
+              "move": 2880,
+              "roll": 3440,
+              "align": 4360,
+              "insert": 4780,
+              "turn": 4980,
+              "return": 5660,
+              "withdraw": 6340,
+              "lower": 6600,
+              "place": 7180,
+              "done": 8340
+            },
+            "times": {
+              "reachable": 0,
+              "wrist": 1200,
+              "contact": 1700,
+              "decision": 2260,
+              "accepted": 2300
+            },
+            "steps": 418,
+            "aid": 1.1170842555574458,
+            "plan_deg": 15.100997884193887,
+            "center_mm": 5.367584064475375,
+            "retries": 1,
+            "slip_mm": 4.382041918042513,
+            "angle": 0.0002712306181306531,
+            "depth": 0.0200000000000001,
+            "turned": true,
+            "returned": true,
+            "recovered": false,
+            "object_id": "key-1",
+            "source": "GRABMyo replay close + scripted open"
+          }
+        },
+        {
+          "person": 3,
+          "record": "session2_participant3_gesture17_trial1",
+          "door": {
+            "ok": false,
+            "reason": "no_close",
+            "grasp": null,
+            "response": null,
+            "miss": false,
+            "false_unlock": false,
+            "steps": 96,
+            "aid": 0
+          },
+          "combo": {
+            "ok": false,
+            "reason": "no_fresh_close",
+            "stage": "contact",
+            "entries": {
+              "reach": 0,
+              "contact": 1700
+            },
+            "times": {
+              "reachable": 0,
+              "wrist": 1200,
+              "contact": 1700,
+              "decision": null,
+              "accepted": null
+            },
+            "steps": 177,
+            "aid": 1.1170842555574458,
+            "plan_deg": 0.0,
+            "center_mm": 0.0,
+            "retries": 0,
+            "slip_mm": 0.0,
+            "angle": -36.0,
+            "depth": 0.0,
+            "turned": false,
+            "returned": false,
+            "recovered": false,
+            "object_id": "key-1",
+            "source": "GRABMyo replay close + scripted open"
+          }
+        },
+        {
+          "person": 4,
+          "record": "session2_participant4_gesture16_trial1",
+          "door": {
+            "ok": true,
+            "reason": "",
+            "grasp": 1150.390625,
+            "response": 1700.1953125,
+            "miss": false,
+            "false_unlock": false,
+            "steps": 31,
+            "aid": 0
+          },
+          "combo": {
+            "ok": true,
+            "reason": "",
+            "stage": "done",
+            "entries": {
+              "reach": 0,
+              "contact": 1700,
+              "lift": 2900,
+              "move": 3480,
+              "roll": 4040,
+              "align": 4960,
+              "insert": 5380,
+              "turn": 5580,
+              "return": 6260,
+              "withdraw": 6940,
+              "lower": 7200,
+              "place": 7780,
+              "done": 8340
+            },
+            "times": {
+              "reachable": 0,
+              "wrist": 1200,
+              "contact": 1700,
+              "decision": 2860,
+              "accepted": 2900
+            },
+            "steps": 418,
+            "aid": 1.1170842555574458,
+            "plan_deg": 15.100997883832848,
+            "center_mm": 5.367582863447096,
+            "retries": 1,
+            "slip_mm": 4.38203840005506,
+            "angle": 0.00025739833493593873,
+            "depth": 0.020000000000000046,
+            "turned": true,
+            "returned": true,
+            "recovered": false,
+            "object_id": "key-1",
+            "source": "GRABMyo replay close + scripted open"
+          }
+        },
+        {
+          "person": 4,
+          "record": "session2_participant4_gesture17_trial1",
+          "door": {
+            "ok": false,
+            "reason": "no_turn",
+            "grasp": 1550.29296875,
+            "response": null,
+            "miss": false,
+            "false_unlock": false,
+            "steps": 96,
+            "aid": 0
+          },
+          "combo": {
+            "ok": false,
+            "reason": "air_drop",
+            "stage": "fall",
+            "entries": {
+              "reach": 0,
+              "contact": 1700,
+              "lift": 3500,
+              "move": 4080,
+              "roll": 4640,
+              "align": 5560,
+              "insert": 5980,
+              "turn": 6180,
+              "return": 6860,
+              "withdraw": 7540,
+              "lower": 7800,
+              "fall": 8280
+            },
+            "times": {
+              "reachable": 0,
+              "wrist": 1200,
+              "contact": 1700,
+              "decision": 3460,
+              "accepted": 3500
+            },
+            "steps": 416,
+            "aid": 1.1170842555574458,
+            "plan_deg": 15.101083729533574,
+            "center_mm": 5.5381510840597175,
+            "retries": 1,
+            "slip_mm": 1.2541115231342512,
+            "angle": 0.00021085792676549324,
+            "depth": 0.020000000000000073,
+            "turned": true,
+            "returned": true,
+            "recovered": false,
+            "object_id": "key-1",
+            "source": "GRABMyo replay close + scripted open"
+          }
+        },
+        {
+          "person": 5,
+          "record": "session2_participant5_gesture16_trial1",
+          "door": {
+            "ok": true,
+            "reason": "",
+            "grasp": 1150.390625,
+            "response": 1700.1953125,
+            "miss": false,
+            "false_unlock": false,
+            "steps": 31,
+            "aid": 0
+          },
+          "combo": {
+            "ok": true,
+            "reason": "",
+            "stage": "done",
+            "entries": {
+              "reach": 0,
+              "contact": 1700,
+              "lift": 2300,
+              "move": 2880,
+              "roll": 3440,
+              "align": 4360,
+              "insert": 4780,
+              "turn": 4980,
+              "return": 5660,
+              "withdraw": 6340,
+              "lower": 6600,
+              "place": 7180,
+              "done": 8340
+            },
+            "times": {
+              "reachable": 0,
+              "wrist": 1200,
+              "contact": 1700,
+              "decision": 2260,
+              "accepted": 2300
+            },
+            "steps": 418,
+            "aid": 1.1170842555574458,
+            "plan_deg": 15.100997884193887,
+            "center_mm": 5.367584064475375,
+            "retries": 1,
+            "slip_mm": 4.382041918042513,
+            "angle": 0.0002712306181306531,
+            "depth": 0.0200000000000001,
+            "turned": true,
+            "returned": true,
+            "recovered": false,
+            "object_id": "key-1",
+            "source": "GRABMyo replay close + scripted open"
+          }
+        },
+        {
+          "person": 5,
+          "record": "session2_participant5_gesture17_trial1",
+          "door": {
+            "ok": false,
+            "reason": "no_close",
+            "grasp": null,
+            "response": null,
+            "miss": false,
+            "false_unlock": false,
+            "steps": 96,
+            "aid": 0
+          },
+          "combo": {
+            "ok": false,
+            "reason": "no_fresh_close",
+            "stage": "contact",
+            "entries": {
+              "reach": 0,
+              "contact": 1700
+            },
+            "times": {
+              "reachable": 0,
+              "wrist": 1200,
+              "contact": 1700,
+              "decision": null,
+              "accepted": null
+            },
+            "steps": 177,
+            "aid": 1.1170842555574458,
+            "plan_deg": 0.0,
+            "center_mm": 0.0,
+            "retries": 0,
+            "slip_mm": 0.0,
+            "angle": -36.0,
+            "depth": 0.0,
+            "turned": false,
+            "returned": false,
+            "recovered": false,
+            "object_id": "key-1",
+            "source": "GRABMyo replay close + scripted open"
+          }
+        },
+        {
+          "person": 6,
+          "record": "session2_participant6_gesture16_trial1",
+          "door": {
+            "ok": true,
+            "reason": "",
+            "grasp": 1150.390625,
+            "response": 1700.1953125,
+            "miss": false,
+            "false_unlock": false,
+            "steps": 31,
+            "aid": 0
+          },
+          "combo": {
+            "ok": true,
+            "reason": "",
+            "stage": "done",
+            "entries": {
+              "reach": 0,
+              "contact": 1700,
+              "lift": 2400,
+              "move": 2980,
+              "roll": 3540,
+              "align": 4460,
+              "insert": 4880,
+              "turn": 5080,
+              "return": 5760,
+              "withdraw": 6440,
+              "lower": 6700,
+              "place": 7280,
+              "done": 8340
+            },
+            "times": {
+              "reachable": 0,
+              "wrist": 1200,
+              "contact": 1700,
+              "decision": 2360,
+              "accepted": 2400
+            },
+            "steps": 418,
+            "aid": 1.1170842555574458,
+            "plan_deg": 15.100997884133678,
+            "center_mm": 5.367583864302146,
+            "retries": 1,
+            "slip_mm": 4.382041329303568,
+            "angle": 0.0002689252366271469,
+            "depth": 0.02000000000000006,
+            "turned": true,
+            "returned": true,
+            "recovered": false,
+            "object_id": "key-1",
+            "source": "GRABMyo replay close + scripted open"
+          }
+        },
+        {
+          "person": 6,
+          "record": "session2_participant6_gesture17_trial1",
+          "door": {
+            "ok": false,
+            "reason": "no_close",
+            "grasp": null,
+            "response": null,
+            "miss": false,
+            "false_unlock": false,
+            "steps": 96,
+            "aid": 0
+          },
+          "combo": {
+            "ok": false,
+            "reason": "no_fresh_close",
+            "stage": "contact",
+            "entries": {
+              "reach": 0,
+              "contact": 1700
+            },
+            "times": {
+              "reachable": 0,
+              "wrist": 1200,
+              "contact": 1700,
+              "decision": null,
+              "accepted": null
+            },
+            "steps": 177,
+            "aid": 1.1170842555574458,
+            "plan_deg": 0.0,
+            "center_mm": 0.0,
+            "retries": 0,
+            "slip_mm": 0.0,
+            "angle": -36.0,
+            "depth": 0.0,
+            "turned": false,
+            "returned": false,
+            "recovered": false,
+            "object_id": "key-1",
+            "source": "GRABMyo replay close + scripted open"
+          }
+        }
+      ]
+    }
+  }
+}

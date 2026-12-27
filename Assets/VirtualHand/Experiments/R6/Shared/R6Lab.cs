@@ -36,6 +36,34 @@ namespace Neuralife.R6
         readonly double[] sample=new double[8];
         readonly Vector3[] top=new Vector3[25];
 
+        System.IO.StreamReader replay;
+        Causal live;
+        bool local,faultA;
+        string sourceError="";
+        double[] packet;
+        double firstMs;
+        void StartReplay(){
+            replay?.Dispose();replay=null;packet=null;live=null;sourceError="";
+            if(!local||Page!=0)return;
+            try{
+                replay=System.IO.File.OpenText(System.IO.Path.Combine(Application.persistentDataPath,"r61-local.csv"));
+                live=Causal.Read(replay);
+                packet=Causal.Parse(replay.ReadLine(),9);firstMs=packet[0];
+            }catch(Exception e){sourceError=e.GetType().Name+" / r61-local.csv";Halt();}
+        }
+        void ReplayTick(){
+            try{
+                if(packet==null){sourceError="end of local record";Halt();return;}
+                int count=0;
+                while(packet!=null && packet[0]-firstMs<=tick*10+9){
+                    if(++count>256||faultA){sourceError="signal loss";Halt();return;}
+                    live.Feed(packet);
+                    if(live.Stopped){sourceError="gap / flat / clock";Halt();return;}
+                    string line=replay.ReadLine();
+                    packet=line==null?null:Causal.Parse(line,9);
+                }
+            }catch(Exception e){sourceError=e.GetType().Name;Halt();}
+        }
         void Start()
         {
             shader=Shader.Find("Universal Render Pipeline/Lit");
@@ -70,11 +98,11 @@ namespace Neuralife.R6
             softRemainder=0;path=0;
             padY=0;sequence=new KeySequence();pair=chain>0?sequence.Body:new Pinch3(cup);roll=new Roll(-60);exo=new VirtualElbow();
             Stopped=pause=grip=turn=move=false;thumb=contact=true;
-            input=flexion=accumulator=0;tick=0;status="";
+            input=flexion=accumulator=0;tick=0;status="";faultA=false;StartReplay();
         }
         public void Halt()
         {
-            Stopped=true;move=turn=grip=false;
+            live?.Stop();replay?.Dispose();replay=null;Stopped=true;move=turn=grip=false;
             sequence?.Stop("cancel");fixture?.Stop();pair?.Stop();cloth?.Stop();signal?.Stop();door?.Move(false,false,false,0,0);foam?.Step(0,0,false);
             exo?.Step(0,0,mode,false);roll?.Step(0,0,false,.01f);
         }
@@ -92,6 +120,8 @@ namespace Neuralife.R6
             switch(Page)
             {
                 case 0:
+                    if(local){ReplayTick();break;}
+                    if(faultA){Halt();return;}
                     for(int j=0;j<10;j++)
                     {
                         int ms=tick*10+j;
@@ -162,7 +192,7 @@ namespace Neuralife.R6
         }
         void Hand()
         {
-            float curl=(float)signal.Closure;
+            float curl=local?(live!=null&&live.Decision==2?1:0):(float)signal.Closure;
             Box(new Vector3(0,.68f,0),new Vector3(.56f,.55f,.14f),Slate,Quaternion.identity);
             Bar(new Vector3(0,-.06f,0),new Vector3(0,.53f,0),.26f,White);
             for(int i=0;i<5;i++)
@@ -176,9 +206,10 @@ namespace Neuralife.R6
             }
             for(int i=0;i<8;i++)
             {
-                float value=(float)signal.Rms[i]*4800;
+                float value=local?(live==null?0:Mathf.Min(.5f,(float)live.Features[i]*10)):(float)signal.Rms[i]*4800;
                 Box(new Vector3(.48f+i*.068f,.46f+.5f*value,0),new Vector3(.04f,.01f+value,.04f),Gold,Quaternion.identity);
             }
+            if(local){status=live==null?sourceError:"Local replay  class "+live.Prediction+" accepted "+live.Decision+" p "+live.Confidence.ToString("F2")+"  ms "+live.Last;return;}
             status="Synthetic 8ch RMS  |  closure "+curl.ToString("F2");
         }
         Fixture fixture;
@@ -342,14 +373,21 @@ namespace Neuralife.R6
             GUILayout.BeginArea(new Rect(12,12,Mathf.Min(Screen.width-24,630),260),GUI.skin.box);
             int page=GUILayout.Toolbar(Page,Names);
             if(page!=Page) ResetLab(page);
-            GUILayout.Label("R6   |   OFFLINE   |   "+(Stopped?"STOP / reset required":status));
+            GUILayout.Label("R6   |   OFFLINE   |   "+(Stopped?"STOP / reset required "+sourceError:status));
             GUILayout.BeginHorizontal();
             if(GUILayout.Button("Reset")) ResetLab(Page);
             if(GUILayout.Button("Stop / signal loss")) Halt();
             if(GUILayout.Button(pause?"Resume":"Pause")) pause=!pause;
             GUILayout.EndHorizontal();
             GUI.enabled=!Stopped;
-            if(Page==0)grip=GUILayout.Toggle(grip,"Synthetic fist");
+            if(Page==0){
+                GUI.enabled=true;
+                bool read=GUILayout.Toggle(local,"Local 8ch replay (r61-local.csv)");
+                if(read!=local){local=read;ResetLab(Page);}
+                GUI.enabled=!Stopped;
+                if(!local)grip=GUILayout.Toggle(grip,"Synthetic fist");
+                if(GUILayout.Button("Inject gap"))faultA=true;
+            }
             if(Page==1)
             {
                 int b=GUILayout.Toolbar(tool,new[]{"Door","Drawer","Key","Driver","Shears"});

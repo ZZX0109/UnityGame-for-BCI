@@ -61,6 +61,8 @@ def train(rows, classes):
 
 
 def predict(r, m, method):
+    if callable(method):
+        return method(r, m)
     x = r["x"]
     h = Hand(m)
     if method == "rms":

@@ -45,10 +45,43 @@ def build(out, folder=None, people=(31,)):
     )
 
 
+def export_local(path, folder=None):
+    """Single licensed local file for the offline viewer. Never commit."""
+    import csv
+
+    path = Path(path).resolve()
+    if path.is_relative_to(ROOT):
+        raise ValueError("local data outside repository")
+    if folder:
+        data = list(uci(Path(folder) / "uci.zip"))
+        m = train([extract(r) for r in data if split(r) == "train"], list(range(1, 8)))
+        r = next(a for a in data if a.person == 31 and a.session == 1)
+    else:
+        r = synthetic(7)
+        m = fit_fixture()
+    z, linear = m.model.steps[0][1], m.model.steps[1][1]
+    if list(linear.classes_) != list(range(1, 8)):
+        raise ValueError("7 classes required")
+    with path.open("x", newline="") as f:
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(["r61.local.8x7"])
+        w.writerow(z.mean_)
+        w.writerow(z.scale_)
+        for vec, b in zip(linear.coef_, linear.intercept_):
+            w.writerow([*vec, b])
+        w.writerow([0.32, 0.27, 1, 0.54])
+        for t, x in zip(r.t, r.x):
+            w.writerow([t, *x])
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("out")
     p.add_argument("--data")
     p.add_argument("--people", type=int, nargs="+", default=[31])
+    p.add_argument("--unity", action="store_true")
     a = p.parse_args()
-    build(a.out, a.data, a.people)
+    if a.unity:
+        export_local(a.out, a.data)
+    else:
+        build(a.out, a.data, a.people)

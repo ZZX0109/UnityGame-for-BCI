@@ -10,6 +10,20 @@ static class CoreChecks
     }
     public static void Main()
     {
+        var sampleWeights=new double[7][];
+        var sampleScale=new double[24];
+        for(int i=0;i<7;i++)sampleWeights[i]=new double[25];
+        sampleWeights[1][24]=4;
+        for(int i=0;i<24;i++)sampleScale[i]=1;
+        var causal=new Causal(new double[24],sampleScale,sampleWeights,new[]{.32,.27,1,.54});
+        for(int n=0;n<260;n++){
+            var channel=new double[9];channel[0]=n;
+            for(int j=1;j<9;j++) channel[j]=Math.Sin(n+j);
+            causal.Feed(channel);
+        }
+        Verify(causal.Decision==2,"A cohort gate");
+        causal.Feed(new double[9]);
+        Verify(causal.Stopped&&causal.Decision==0,"A stale");
         var signal=new EmgWindow();
         var v=new double[8];
         for(int i=0;i<1500;i++)
