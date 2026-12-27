@@ -29,14 +29,21 @@ namespace Neuralife.G2
         public bool Decision { get; private set; }
         public string Target { get; private set; }
         public int AppliedMs { get; private set; }
-        public int? DelayMs => Gate.Last == null || Gate.Last.tMs>AppliedMs ? null : AppliedMs-Gate.Last.tMs;
+        public int? DelayMs => !Decision || Gate.Stopped || Gate.Last == null || Gate.Last.tMs>AppliedMs
+            ? null : AppliedMs-Gate.Last.tMs;
         readonly List<MotorPacket> rows;
         readonly SdkHistory history;
         UdpClient receiver;
+        readonly Func<byte[]> readLive;
+        readonly Func<long> utcNowMs;
         int next;
         readonly Queue<MotorPacket> pending = new Queue<MotorPacket>();
 
         public MotorSession(MotorTask task, bool assist, string origin, string path = null, SdkHistory sdk = null)
+            : this(task,assist,origin,path,sdk,null,null) { }
+
+        internal MotorSession(MotorTask task,bool assist,string origin,string path,SdkHistory sdk,
+                              Func<byte[]> readLive,Func<long> utcNowMs)
         {
             Task = task;
             Assisted = assist && Wrap;
@@ -51,7 +58,9 @@ namespace Neuralife.G2
             else if (origin == "live")
             {
                 Duration = 600000;
-                receiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, 17540));
+                if (readLive == null) receiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, 17540));
+                this.readLive = readLive ?? ReadDatagram;
+                this.utcNowMs = utcNowMs ?? (() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             }
             else
             {
@@ -61,18 +70,21 @@ namespace Neuralife.G2
             Gate = new MotorGate(rows?[0].session ?? Id, origin);
         }
 
+        byte[] ReadDatagram()
+        {
+            // Poll distinguishes an empty datagram from an empty socket.
+            if (!receiver.Client.Poll(0,SelectMode.SelectRead)) return null;
+            IPEndPoint endpoint = null;
+            return receiver.Receive(ref endpoint);
+        }
+
         void Poll(int ms)
         {
             // Inspect even the packets after a not-yet-due sample. STOP preempts
             // every queued confirmation, including an earlier CLOSE in this tick.
-            void Reject(string reason) => Gate.RejectLiveBatch(pending,ms,
-                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),reason);
-            // Available reports zero for an empty datagram as well as an
-            // empty socket. An invalid datagram must not hide a queued STOP.
-            while (receiver.Client.Poll(0,SelectMode.SelectRead))
+            void Reject(string reason) => Gate.CheckLiveBatch(pending,ms,utcNowMs(),reason);
+            while (readLive() is byte[] data)
             {
-                IPEndPoint endpoint = null;
-                var data = receiver.Receive(ref endpoint);
                 MotorPacket p;
                 try { p = Wire.Decode<MotorPacket>(new UTF8Encoding(false, true).GetString(data)); }
                 catch (Exception ex) when (ex is DecoderFallbackException || ex is SerializationException)
@@ -82,18 +94,25 @@ namespace Neuralife.G2
                 { Reject("session_or_clock"); return; }
                 if (p.command == "STOP")
                 {
-                    Gate.PreemptLiveStop(pending,p,ms,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                    Gate.PreemptLiveStop(pending,p,ms,utcNowMs());
                     return;
                 }
                 if (pending.Count >= 3 || p.seq != (Gate.Last?.seq ?? -1)+1+pending.Count)
                 { Reject("live_sequence"); return; }
                 pending.Enqueue(p);
+                // A future send time must not become valid by waiting in the queue.
+                if (!Gate.CheckLiveBatch(pending,ms,utcNowMs())) return;
             }
-            if (pending.Count==0 || pending.Peek().tMs>ms) return;
+            if (pending.Count==0) return;
+            // Recheck the complete prefix on the dispatch clock. Do not let
+            // a newly arrived decision reset an already expired watchdog.
+            long now=utcNowMs();
+            if (!Gate.CheckLiveBatch(pending,ms,now) || pending.Peek().tMs>ms) return;
             var due=pending.Dequeue();
-            if (ms-due.tMs > MotorGate.Timeout || pending.Count>0 && pending.Peek().tMs<=ms)
+            if (pending.Count>0 && pending.Peek().tMs<=ms)
             { Gate.Stop("late_packet"); return; }
-            Gate.Receive(due, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            if (Gate.Last!=null && !Gate.CheckClock(ms)) return;
+            Gate.Receive(due,now);
         }
 
         // Separate evaluation schedule. This string is never read by the motion controller.

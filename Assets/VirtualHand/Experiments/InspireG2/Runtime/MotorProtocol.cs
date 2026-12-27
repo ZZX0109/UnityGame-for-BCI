@@ -182,9 +182,13 @@ namespace Neuralife.G2
             return probe;
         }
 
-        internal void RejectLiveBatch(IEnumerable<MotorPacket> pending,int ms,long nowUtcMs,string error)
+        // The head may be due while a later heartbeat is still ahead of
+        // the host clock. Validate that heartbeat without applying either.
+        internal bool CheckLiveBatch(IEnumerable<MotorPacket> pending,int ms,long nowUtcMs,string error=null)
         {
-            if (!Stopped) Stop(ProbePending(pending,ms,nowUtcMs).Termination ?? error);
+            if (Stopped) return false;
+            string failure=ProbePending(pending,ms,nowUtcMs).Termination ?? error;
+            return failure==null || Stop(failure);
         }
 
         internal void PreemptLiveStop(IEnumerable<MotorPacket> pending,MotorPacket stop,int ms,long nowUtcMs)

@@ -115,6 +115,119 @@ class LogicTests
               $"multi-heartbeat stops={trials} wrong causes={wrong} wrong evidence={evidence} exceptions={exceptions}");
     }
 
+    // All timestamps are explicit. No socket, sleep or model is involved.
+    static void QueueBoundaries()
+    {
+        int cases=0, wrong=0, escaped=0, evidence=0, delays=0;
+        foreach(bool split in new[]{false,true})
+        foreach(int age in new[]{249,250,251})
+        foreach(int elapsed in new[]{249,250,251})
+        foreach(string tail in new[]{"single","pair","drift","lost"})
+        foreach(string end in new[]{"none","end","bad"})
+        {
+            long now=7000;
+            var packets=new System.Collections.Generic.Queue<byte[]>();
+            using var live=new MotorSession(MotorTask.Gaze,false,"live",null,null,
+                () => packets.Count==0?null:packets.Dequeue(),()=>now);
+            var report=new MotorReport(live);
+            MotorPacket Beat(int n) => new MotorPacket {
+                session=live.Id,origin="live",model="M1",unit="uV",channels=61,hz=512,
+                seq=n,tMs=n*125,command="REST",reason="warmup",sentMs=now
+            };
+            void Send(MotorPacket p) =>
+                packets.Enqueue(System.Text.Encoding.UTF8.GetBytes(Neuralife.Sdk.Wire.Encode(p)));
+            for(int n=0;n<=15;n++)
+            {
+                now=7000+n*125;
+                Send(Beat(n));
+                live.Step(n*125);
+            }
+            if(live.Gate.Last?.seq!=15 || live.Gate.Stopped) throw new Exception("queue warmup");
+            if(live.DelayMs.HasValue) delays++;
+            var close=Beat(16);
+            close.sentMs=10000-age;
+            close.command=close.prediction="CLOSE"; close.score=.8; close.reason=""; close.decision=true;
+            Send(close);
+            if(split) { now=9800; live.Step(1950); }
+            now=10000;
+            if(tail!="single")
+            {
+                var beat=Beat(17);
+                beat.command=beat.prediction="CLOSE"; beat.reason=""; beat.score=tail=="drift"?.7:.8;
+                if(tail=="lost") beat.quality="lost";
+                Send(beat);
+            }
+            int seq=tail=="single"?17:18, source=(seq-1)*125+1;
+            if(end!="none")
+            {
+                var stop=Beat(seq);
+                stop.tMs=source; stop.command="STOP"; stop.reason="end"; stop.decision=end=="bad";
+                Send(stop);
+            }
+            string expected=age>250?"stale_live":tail=="drift"?"heartbeat_changed":tail=="lost"?"signal_lost":
+                end=="bad"?"invalid_stop":end=="end"?"end":tail=="pair" && elapsed>=250?"late_packet":
+                elapsed>250?"signal_timeout":null;
+            int ms=1875+elapsed;
+            live.Step(ms);
+            var tick=new MotorTick{ms=ms};
+            report.Add(live,tick);
+            bool applied=expected==null, terminal=expected=="end";
+            if(live.Gate.Termination!=expected || report.Summary.termination!=expected ||
+               !applied && tick.reason!=expected) wrong++;
+            if(tick.seq!=(terminal?seq:applied?16:15) || tick.sourceMs!=(terminal?source:applied?2000:1875) ||
+               tick.quality!=(terminal || applied?"ok":"stopped")) evidence++;
+            if(tick.dispatchMs!=(applied?ms-2000:(int?)null) || live.DelayMs!=tick.dispatchMs) delays++;
+            if(tick.command!=(applied?"CLOSE":"STOP") || tick.decision!=applied ||
+               report.Summary.decisions!=(applied?1:0) || !applied && (live.Gate.ClosingSince!=-1 ||
+               tick.prediction!=null || tick.score!=null || live.Fusion || live.Gate.Receive(close,now))) escaped++;
+            cases++;
+        }
+        Check(cases==216 && wrong+escaped+evidence+delays==0,
+              $"queue boundaries={cases} wrong causes={wrong} action errors={escaped} evidence errors={evidence} delay errors={delays}");
+    }
+
+    static void ReceiptClock()
+    {
+        // Delivery and dispatch have separate UTC readings. Advance time
+        // either between polls or as the last datagram finishes decoding.
+        foreach(bool split in new[]{false,true})
+        foreach(int sent in new[]{9001,9000,8999,9101,9251})
+        {
+            long now=8750;
+            int reads=0;
+            var bytes=new System.Collections.Generic.Queue<byte[]>();
+            byte[] Read()
+            {
+                if(bytes.Count>0) { reads++; return bytes.Dequeue(); }
+                if(!split && reads==2) now=9250;
+                return null;
+            }
+            using var live=new MotorSession(MotorTask.Sync,false,"live",null,null,Read,()=>now);
+            void Send(int seq,int stamp)
+            {
+                var packet=new MotorPacket { session=live.Id, origin="live", model="M1", unit="uV",
+                    hz=512,channels=61,seq=seq,tMs=seq*125,command="REST",reason="warmup",sentMs=stamp };
+                bytes.Enqueue(System.Text.Encoding.UTF8.GetBytes(Neuralife.Sdk.Wire.Encode(packet)));
+            }
+            Send(0,8750);
+            live.Step(0);
+            now=9100;
+            Send(1,sent);
+            if(split)
+            {
+                live.Step(25);
+                if(live.Gate.Stopped!=(sent>now) || live.Gate.Last?.seq!=0)
+                    throw new Exception("early heartbeat acceptance");
+                now=9250;
+            }
+            live.Step(125);
+            bool ok=sent==9000 || sent==9001;
+            Check(live.Gate.Last?.seq==(ok?1:0) && live.Gate.Termination==(ok?null:"stale_live") &&
+                  !live.Decision && !live.DelayMs.HasValue && reads==2,
+                  $"receipt/dispatch UTC split={split} sent={sent}");
+        }
+    }
+
     static void LiveBurst()
     {
         MotorPacket Row(int seq, long sent) => new MotorPacket {
@@ -399,6 +512,8 @@ class LogicTests
         LiveBurst();
         QueuedStops();
         HeartbeatStops();
+        QueueBoundaries();
+        ReceiptClock();
         var takeover = new MotorGate("new","external");
         takeover.Receive(P(0)); takeover.Stop("manual");
         Check(!takeover.Receive(P(1,"CLOSE")) && takeover.Command=="STOP", "manual takeover");
