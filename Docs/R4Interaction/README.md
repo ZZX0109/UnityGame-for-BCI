@@ -20,6 +20,7 @@ dotnet run --project Tools/R4Interaction/Check.csproj -- --regrip MyRegrip.csv
 dotnet run --project Tools/R4Interaction/Check.csproj -- --cooldown MyCooldown.csv
 dotnet run --project Tools/R4Interaction/Check.csproj -- --multi-contact MyMulti.csv
 dotnet run --project Tools/R4Interaction/Check.csproj -- --regions MyRegions.csv
+dotnet run --project Tools/R4Interaction/Check.csproj -- --slip-continuity MySlip.csv
 python Tools/R4Interaction/unity_evidence.py
 ```
 
@@ -48,6 +49,12 @@ python Tools/R4Interaction/unity_evidence.py
 3. `zone6_output` 与 `zone7_output` 表示脱落当步的两区输出。Fake 只产生一次 simulated 回执。Unsupported 记为 unsupported，Visual 仅有视觉提示，Off 没有观察事件。空白表示该项没有记录。所有时间都是合成步号，不能用来估计设备延迟。
 
 打开 `MyStaggered.csv` 可查看 3200 组离线合夹记录。每轮从一次原目标失效开始，步号 1 是再次按下后的第一步。试次中的 `free_at` 表示 #310 解除占用的步号，`contact_at` 表示当前目标恢复双侧接触的步号。两者相差最多四步。按 `reason` 筛选可区分当步仍被占用的 `owned` 和恢复接触时已过期的按压 `retry_pinch`。正常接近时拒绝和重按栏留空。步号来自合成输入，不能换算为设备响应时间。
+
+打开 `MySlip.csv` 查看 2304 组合成滑移输入。接触按拇指、中指、掌面的顺序轮换，`order` 只改变程序读取三个区域的先后。作为文本导入该列以保留 025 等开头的零。把同一条件下的六种顺序放在一起，`middle_requests` 与 `palm_requests` 应分别一致。这两列仅统计各次轮换达到滑移进入阈值当步的请求。
+
+- 筛选 Fake、50 Hz、`step_delta=9`。持续滑移 intact 和单步缺测 missing、nan、infinite、negative 都应为 0、0。接触仍有效时，缺失位移的当步只显示持有，恢复后按已有滑移状态判断。
+- 连续两步缺测 twice、实测低于退出阈值 exit 或原区域接触失效 contact 应为 1、1。若步差改为 8，中指恢复仍在 180 ms 冷却内，这三组应为 0、1。
+- 关闭与视觉模式不产生请求。请求数只代表离线规则输出。另有 960 组覆盖双侧、掌指、餐夹与镊子夹头的临界位移及复位断言，仅在终端报告。
 
 打开 `MyRegions.csv` 对照 3072 组同物区域恢复。按 `reverse` 分组可比较正反读取顺序。另有 96 组同一步切换和 3840 组并发提示断言，仅在命令行报告。
 
