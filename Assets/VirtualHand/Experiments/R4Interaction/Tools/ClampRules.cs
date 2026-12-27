@@ -119,14 +119,7 @@ namespace Neuralife.R4Interaction
             if(!(d2<float.PositiveInfinity && size>0 && size<float.PositiveInfinity && support<float.PositiveInfinity))
                 return PlateZone.Unknown;
             if(d2-support>Outer*Math.Sqrt(d2)) return PlateZone.Outside;
-            for(int i=-1;i<=1;i+=2)
-            for(int j=-1;j<=1;j+=2)
-            for(int k=-1;k<=1;k+=2)
-            {
-                float dx=x+i*ax+j*bx+k*cx, dz=z+i*az+j*bz+k*cz;
-                if(dx*dx+dz*dz>Inner*Inner) return PlateZone.Lip;
-            }
-            return PlateZone.Inside;
+            return DropZone.ContainsBox(Inner,x,z,ax,az,bx,bz,cx,cz)?PlateZone.Inside:PlateZone.Lip;
         }
     }
 

@@ -14,6 +14,7 @@ namespace Neuralife.R4Interaction
         public readonly Transfer State=new Transfer();
         public Collider Support;
         public bool OnBase, Bound, Fresh;
+        public bool? LastBoxInside { get; internal set; }
         public HandleGrip Grip;
         public readonly PlateRoute Route=new PlateRoute();
         public int Hand;
@@ -34,15 +35,28 @@ namespace Neuralife.R4Interaction
         public bool Supported(float bottom,float baseY) => OnBase && Mathf.Abs(bottom-baseY)<.002f &&
             (!Spec.Wrap || Vector3.Dot(transform.up,Vector3.up)>.96f);
 
+        void BoxAxes(out Vector3 a,out Vector3 b,out Vector3 c)
+        {
+            // Use the solved Rigidbody rotation even with rendering interpolation.
+            var rotation=Body.rotation;
+            a=rotation*new Vector3(Spec.Width*.5f,0,0);
+            b=rotation*new Vector3(0,Spec.Height*.5f,0);
+            c=rotation*new Vector3(0,0,Spec.Depth*.5f);
+        }
+
+        public bool InsideDeskZone(Vector2 offset)
+        {
+            if(Spec.Shape!=Form.Block && Spec.Shape!=Form.Eraser)
+                return offset.magnitude+Spec.Width*.5f<=DropZone.DesktopRadius;
+            BoxAxes(out var a,out var b,out var c);
+            return DropZone.ContainsBox(DropZone.DesktopRadius,offset.x,offset.y,a.x,a.z,b.x,b.z,c.x,c.z);
+        }
+
         public PlateZone Footprint(Vector2 offset)
         {
             if(Spec.Shape==Form.Fruit) return PlateGeometry.Sphere(offset.x,offset.y,Spec.Width*.5f);
             if(Spec.Shape!=Form.Eraser) return PlateZone.Unknown;
-            // The local box and the Rigidbody share their center and axes.
-            var rotation=Body.rotation;
-            var a=rotation*new Vector3(Spec.Width*.5f,0,0);
-            var b=rotation*new Vector3(0,Spec.Height*.5f,0);
-            var c=rotation*new Vector3(0,0,Spec.Depth*.5f);
+            BoxAxes(out var a,out var b,out var c);
             return PlateGeometry.Box(offset.x,offset.y,a.x,a.z,b.x,b.z,c.x,c.z);
         }
 

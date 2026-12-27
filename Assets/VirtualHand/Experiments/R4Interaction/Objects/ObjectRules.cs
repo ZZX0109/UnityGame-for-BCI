@@ -62,6 +62,29 @@ namespace Neuralife.R4Interaction
         }
     }
 
+    public static class DropZone
+    {
+        public const float DesktopRadius=.058f;
+
+        // Project all corners of the rotated box onto the tabletop. A disk is
+        // convex, so containing those eight points contains the full footprint.
+        public static bool ContainsBox(float radius,float x,float z,
+            float ax,float az,float bx,float bz,float cx,float cz)
+        {
+            float r2=radius*radius;
+            if(!(radius>0 && r2<float.PositiveInfinity && ax*ax+az*az+bx*bx+bz*bz+cx*cx+cz*cz>0))
+                return false;
+            for(int i=-1;i<=1;i+=2)
+            for(int j=-1;j<=1;j+=2)
+            for(int k=-1;k<=1;k+=2)
+            {
+                float dx=x+i*ax+j*bx+k*cx, dz=z+i*az+j*bz+k*cz;
+                if(!(dx*dx+dz*dz<=r2)) return false;
+            }
+            return true;
+        }
+    }
+
     public sealed class Registry
     {
         readonly HashSet<int> ids=new HashSet<int>();

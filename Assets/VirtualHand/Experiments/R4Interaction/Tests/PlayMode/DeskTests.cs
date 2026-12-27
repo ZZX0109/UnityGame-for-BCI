@@ -52,6 +52,9 @@ namespace Neuralife.R4Interaction.Tests
                 int step=lab.Step;
                 yield return new WaitForFixedUpdate();
                 Assert.AreEqual(step+1,lab.Step);
+                var boxes=Object.FindObjectsOfType<DeskProp>().Where(p=>p.LastBoxInside.HasValue).ToArray();
+                Assert.AreEqual(i==1?3:i==2?7:0,boxes.Length);
+                Assert.True(boxes.All(p=>p.Spec.Shape==Form.Block || p.Spec.Shape==Form.Eraser));
                 lab.StopTrial();
                 yield return null;
                 Assert.IsNull(host.contactDriver.ManualCandidateSelector);

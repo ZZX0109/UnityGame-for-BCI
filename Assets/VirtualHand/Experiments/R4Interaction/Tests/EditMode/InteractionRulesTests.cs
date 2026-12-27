@@ -195,6 +195,24 @@ namespace Neuralife.R4Interaction.Tests
             finally { Object.DestroyImmediate(root); }
         }
 
+        [TestCase(Form.Block)] [TestCase(Form.Eraser)]
+        public void DesktopBoxMustFitAtItsSolvedOrientation(Form form)
+        {
+            var root=new GameObject();
+            try
+            {
+                var target=DeskProp.Make(new Item(103,form,0,0),root.transform,Vector3.zero,null);
+                Assert.False(target.InsideDeskZone(new Vector2(.038f,0)));
+                Assert.True(target.InsideDeskZone(new Vector2(.035f,0)));
+                target.Body.rotation=Quaternion.Euler(0,45,0);
+                Assert.False(target.InsideDeskZone(new Vector2(.035f,0)));
+                Assert.True(target.InsideDeskZone(new Vector2(.032f,0)));
+                target.Body.rotation=Quaternion.Euler(0,0,45);
+                Assert.False(target.InsideDeskZone(new Vector2(.032f,0)));
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
         [Test]
         public void RotatingEraserChangesItsProjectedRimClearance()
         {

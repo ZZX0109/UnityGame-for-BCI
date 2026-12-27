@@ -104,6 +104,8 @@ namespace Neuralife.R4Interaction
                         string state=s.Owner!=0?(s.Carried?"搬运":s.Lifted?"抬升":"持有"):
                             s.Dropped?"脱落":s.Settled?"已放稳":s.AwaitingRest?$"等待落稳 {s.Stable}/{obj.Spec.SettleSteps}":"自由";
                         if(s.Scored && !s.Settled) state+=" · 已计分";
+                        if(obj.LastBoxInside.HasValue && (obj==p || s.Owner!=0))
+                            state+=obj.LastBoxInside.Value?" · 已入圈":" · 未完全入圈";
                         string depth=s.Peak.HasValue?$"{s.Peak.Value*1000:F2} mm / {s.LongestPenetration} 步":"—";
                         GUILayout.Label($"#{obj.Spec.Id} {state}  穿入峰值 {depth}");
                     }

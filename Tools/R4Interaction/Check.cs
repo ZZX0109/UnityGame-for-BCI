@@ -154,6 +154,7 @@ partial class Check
         SettlementTrials(args);
         FrameTrials(args);
         FeedbackStops(args);
+        DesktopBoxes();
         LayoutProbe();
         if(args.Length>0)
         {

@@ -73,7 +73,7 @@ namespace Neuralife.R4Interaction
             var table=host.DeskTable.bounds;
             front=new Vector3(table.center.x,table.max.y,table.min.z);
             goal=front+new Vector3(0,0,.135f);
-            radius=.058f;
+            radius=DropZone.DesktopRadius;
             baseY=front.y;
             root=new GameObject("NL-OTH trial");
             try
@@ -218,7 +218,9 @@ namespace Neuralife.R4Interaction
             Vector3 at=body.position;
             var flat=new Vector2(at.x-goal.x,at.z-goal.z);
             float bottom=p.Bottom;
-            bool inside=toolId==0 && flat.magnitude+p.Spec.Width*.5f<=radius;
+            bool inside=toolId==0 && p.InsideDeskZone(flat);
+            if(toolId==0 && (p.Spec.Shape==Form.Block || p.Spec.Shape==Form.Eraser))
+                p.LastBoxInside=inside;
             bool elevated=bottom>front.y+(toolId!=0?Rim:.005f);
             bool released=prior==3 ? clamp.Released==id : prior!=0 && !host.contactDriver.ManualIntent[prior-1];
             bool moved=false;
