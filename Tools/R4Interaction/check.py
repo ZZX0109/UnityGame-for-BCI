@@ -79,6 +79,46 @@ def check_study(root):
     print("PASS 8 study trials and 40 invalid motion samples rejected")
 
 
+def check_study_exchanges(root):
+    from study import analyse
+    paths = sorted(root.glob("*/*/events.jsonl"))
+    batch = analyse(path.parent for path in paths)
+    require(len(batch)==10, "missing exchange studies")
+    metrics = [trial["metrics"] for trial in batch]
+    require([m["placed"] for m in metrics]==[1]*9+[0] and all(m["handoffs"]==1 for m in metrics),
+            "sampling changed the scored result")
+    require(all(len(t["holds"])==2 and t["holds"][0]["stop"]==t["holds"][1]["start"]==7
+                and t["holds"][0]["side"]!=t["holds"][1]["side"]
+                and sum(e["event"]=="handoff" for e in t["timeline"])==1 for t in batch),
+            "giver and receiver intervals not disjoint")
+    require([t["trend"]["matches"] for t in batch]==[1,2,3,1,4,4,4,4,1,4]
+            and [t["comparison"]["adaptive"]["tau_ms"] for t in batch[:5]]==[40,40,40,40,20],
+            "reversed hands, capture mode or incomplete runs affected history")
+    require([m["motion_coverage"] for m in metrics]==[1]*5+[.75,.5,0,None,1] and
+            all(m["length_mm"]==100 and m["motion_expected"]==12 and m["open_delay_ms"]==40
+                for m in metrics[:5]), "release delay treated as missing, or handoff joined")
+    require([m["motion_status"] for m in metrics[5:9]]==["partial","partial","missing","off"]
+            and metrics[8]["motion_samples"] is None and metrics[9]["unfinished_holds"]==1
+            and [m["training_eligible"] for m in metrics]==[True]*5+[False]*3+[True,False],
+            "incomplete trial used as training evidence")
+    require([len(t["segments"]) for t in batch[5:9]]==[3,1,0,0] and
+            all(v["length_mm"] is None and v["efficiency"] is None
+                for t in batch[5:9] for v in t["comparison"].values()), "partial path treated as a full trial")
+    for path in paths[:5]:
+        data = list(map(json.loads,path.read_text().splitlines()))
+        # All three requests overlap a real position emitted for the same hold.
+        for tick in (8,10,12):
+            bad = [dict(row,open_request_step=tick) if row["event"]=="release" and row["step"]==15
+                   else row for row in data]
+            try:
+                audit_streams(iter(bad), iter([]))
+            except ValueError as exc:
+                require("motion during opening" in str(exc), "unexpected overlap failure")
+            else:
+                raise AssertionError("accepted motion during opening")
+    print("PASS 10 study exchanges with gaps and reversed holders, 15 overlapping openings rejected")
+
+
 def check_drift(root):
     seen, bad = set(), 0
     for path in root.glob("*/events.jsonl"):
@@ -1144,6 +1184,7 @@ def main():
         subprocess.run(["dotnet","run","--project",str(HERE/"Check.csproj"),"--",temp,revision],
                        cwd=ROOT, check=True)
         check_study(Path(temp)/"study")
+        check_study_exchanges(Path(temp)/"cross")
         check_buffers(Path(temp))
         check_dense(Path(temp)/"dense")
         check_rejection_window(Path(temp)/"refusals")

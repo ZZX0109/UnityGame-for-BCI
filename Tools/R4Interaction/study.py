@@ -41,6 +41,48 @@ def trajectory(runs, dt, tau_ms=0):
                 shift_rms_mm=round(math.sqrt(error2/points)*1000,4) if points else None)
 
 
+def hold_windows(events, tool, last_step):
+    """Each fixed step belongs to at most one holder of an object. Stop is exclusive."""
+    windows, active = [], {}
+    for row in events:
+        obj, kind = row["object_id"], row["event"]
+        if row["module"]!="O" or obj==tool or not obj:
+            continue
+        if kind=="grab":
+            window = dict(id=obj,side=row["side"],owner=row.get("owner"),start=row["step"],
+                          stop=last_step+1,outcome="unfinished",samples=0)
+            active[obj] = window
+            windows.append(window)
+        elif kind=="motion":
+            active[obj]["samples"] += 1
+        elif kind in ("release","lost","slip") and obj in active:
+            window = active.pop(obj)
+            window.update(stop=row.get("open_request_step") or row["step"],
+                          outcome="handoff" if row.get("handoff_to") else kind)
+    enabled = "motion_v" in events[0]
+    for window in windows:
+        expected = window["stop"]-window["start"]
+        window["expected"] = expected if enabled else None
+        if not enabled:
+            window["samples"] = None
+        else:
+            require(0<=window["samples"]<=expected, "motion outside hold")
+    return windows
+
+
+def coverage(windows, enabled):
+    status, samples, expected = "off", None, None
+    if enabled:
+        expected = sum(w["expected"] for w in windows)
+        samples = sum(w["samples"] for w in windows)
+        status = ("no_hold" if not expected else "missing" if not samples else
+                  "complete" if samples==expected else "partial")
+    return dict(motion_status=status,motion_samples=samples,motion_expected=expected,
+                motion_coverage=samples/expected if expected else None,
+                unfinished_holds=sum(w["outcome"]=="unfinished" for w in windows),
+                handoffs=sum(w["outcome"]=="handoff" for w in windows))
+
+
 def measure(folder):
     # Audit exactly the two in-memory streams used for analysis.
     events = list(rows(folder/"events.jsonl",False))
@@ -55,6 +97,7 @@ def measure(folder):
     drops = sum(r["drops"] for r in summaries if r["object_id"]!=tool) if summaries else None
     depths = [s["peak_m"] for s in summaries or [] if s["peak_m"] is not None and s["object_id"]!=tool]
     timing = [r["open_delay_ms"] for r in result["departures"] or [] if r["open_delay_ms"] is not None]
+    windows = hold_windows(events,tool,result["last_step"])
     track, segments, timeline = {}, [], []
     for event in events:
         obj = event["object_id"]
@@ -71,6 +114,8 @@ def measure(folder):
         elif kind in ("grab","lift","release","lost","slip","placed","clamp","unclamp","slip_warning","rejected"):
             if kind in ("grab","lost","release","slip"):
                 track.pop(obj,None)
+            if kind=="release" and event.get("handoff_to"):
+                kind="handoff"
             timeline.append(dict(t=event["step"],id=obj,event=kind,side=event["side"],reason=event.get("reason")))
     zones = defaultdict(list)
     for h in hints:
@@ -87,11 +132,12 @@ def measure(folder):
                    placed_fraction=len(result["placed"])/len(objects) if usable else None,
                    peak_mm=round(max(depths)*1000,4) if depths else None,
                    open_delay_ms=median(timing) if timing else None)
+    metrics.update(coverage(windows,"motion_v" in start))
     causes = Counter(r["reason"] for r in result["tool_detachments"] or [] if r["outcome"]=="lost")
     causes.update(r["reason"] for r in result["departures"] or [] if r["reason"] and r["previous_owner"]!=3)
     roster = [r["id"] for r in start.get("settle_rules",[]) if r["id"]!=tool]
     actors = sorted({(a["object_id"],a["side"]) for a in result["acquisitions"] if a["object_id"]!=tool})
-    return dict(metrics=metrics, actors=actors, roster=roster, targets=objects, segments=segments, timeline=timeline, zones=matrix,
+    return dict(metrics=metrics, holds=windows, actors=actors, roster=roster, targets=objects, segments=segments, timeline=timeline, zones=matrix,
                 causes=dict(causes), departures=result["departures"], tool_detachments=result["tool_detachments"])
 
 
@@ -114,7 +160,7 @@ def plan(prior, seed, tool, roster):
 
 
 def analyse(folders):
-    batch, seen, history = [], set(), defaultdict(list)
+    batch, seen, history, durations = [], set(), defaultdict(list), defaultdict(list)
     for folder in folders:
         trial = measure(Path(folder))
         m = trial["metrics"]
@@ -122,20 +168,32 @@ def analyse(folders):
         seen.add(m["trial_id"])
         # Do not pool trials with different rosters, clock, source or cue condition.
         group = tuple(m[k] for k in ("source","clock","build","tool","condition","layout","seed","dt"))
-        group += (tuple(trial["roster"]),tuple(trial["actors"]))
-        prior = history[group]
-        runs = [seg["points"] for seg in trial["segments"]]
+        # Same-step acquisition order depends on scene enumeration. Use only
+        # the initial grip(s) to select a prior before observing the next move.
+        by_step = defaultdict(list)
+        for hold in trial["holds"]:
+            by_step[hold["start"]].append((hold["id"],hold["side"],hold["owner"]))
+        route = tuple(tuple(sorted(grips)) for grips in by_step.values())
+        group += (tuple(trial["roster"]),m["motion_status"]!="off")
+        prior = history[group+route[:1]]
+        # Elapsed-time comparisons also require the same handoff direction
+        # and target order. Never treat a partial path as a full-trial metric.
+        matched = durations[group+route]
+        runs = [seg["points"] for seg in trial["segments"]] if m["motion_status"]=="complete" else []
         counts = len(trial["roster"])
         before = plan(prior,m["seed"],m["tool"],trial["roster"])
         trial["comparison"] = {name:trajectory(runs,m["dt"],tau)
                                for name,tau in (("off",0),("fixed",40),("adaptive",before["tau_ms"]))}
         m.update(trial["comparison"]["off"])
-        if m["usable"] and counts and m["acquired"]==counts and m["wrong"] is not None:
+        m["training_eligible"] = bool(m["usable"] and counts and m["acquired"]==counts
+                and m["wrong"] is not None and m["drops"] is not None and not m["unfinished_holds"]
+                and m["motion_status"] in ("complete","off"))
+        if m["training_eligible"]:
             prior.append(m)
-        trial["next"] = plan(prior,m["seed"],m["tool"],trial["roster"]) if counts else None
-        # Durations describe workload only. Require matching tasks and complete outcomes.
-        matched = [r for r in prior if r["placed_fraction"]==1 and r["acquired"]==counts]
-        times = [r["duration_s"] for r in matched[-6:]]
+            if m["placed_fraction"]==1:
+                matched.append(m["duration_s"])
+        trial["next"] = plan(prior,m["seed"],m["tool"],trial["roster"]) if counts and route else None
+        times = matched[-6:]
         trial["trend"] = dict(matches=len(matched), durations_s=times,
             duration_cv=round(pstdev(times)/mean(times),4) if len(times)>=3 and mean(times)>0 else None,
             duration_ratio=round(median(times[3:])/median(times[:3]),4)

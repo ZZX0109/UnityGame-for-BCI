@@ -626,6 +626,11 @@ class ObjectAudit:
                     "invalid hand opening time")
         else:
             require(request is None, "an absent hand request cannot have a timestamp")
+        if self.motion is not None:
+            # The old hold ends before the first pending opening step. A new
+            # owner may emit a position later on the same handoff tick.
+            stop = request if request is not None else tick
+            require(self.motion.get(obj,0)<stop, "motion during opening or after departure")
         following, fault = row.get("next_owner"), row.get("physical_drop")
         require(type(following) is int and 0<=following<=3 and following!=previous and
                 (not following or bound and fresh) and (not gap or prior), "invalid ownership after departure")

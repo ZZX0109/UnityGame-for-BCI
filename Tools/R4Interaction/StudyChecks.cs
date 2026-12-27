@@ -57,4 +57,36 @@ partial class Check
             log.Export(Path.Combine(root,trial.ToString("D2")));
         }
     }
+
+    // Same cup and both hands in every trial. Only the giver, sample gaps and
+    // final state change. The receiver owns the transition step exclusively.
+    static void StudyExchanges(string root,string revision)
+    {
+        for(int trial=1;trial<=10;trial++)
+        {
+            int giver=trial==4?2:1;
+            var item=Item.Layout(2,17)[0];
+            var log=new Trace(revision,17,"exchange","Off",.02,"fixture",1,items:new[]{item},motion:trial!=9);
+            var state=new Transfer();
+            var edges=new List<string>();
+            for(int step=1;step<=34;step++)
+            {
+                bool held=step<15 || trial==10;
+                int side=step<7?giver:3-giver;
+                var sample=new Observation{FixedStep=step,Owner=held?side:0,Fresh=true,Bound=held,
+                    Raised=held,Inside=step>=12,Still=!held,Supported=!held,X=step*.01f,
+                    IntendedRelease=trial!=10 && step>=13,Depth=0};
+                edges.Clear();
+                state.Step(sample,item.SettleSteps,edges.Add);
+                foreach(var edge in edges)
+                    log.ObjectEvent(step,edge,state,side,item.Id,0,0,0,0,reference:item.Id);
+                bool missing=trial==6 && step>=3 && step<=5 || trial==7 && step>=7 || trial==8;
+                log.Motion(step,state,item.Id,0,missing?float.NaN:sample.X,0,0);
+            }
+            Expect(state.Scored==(trial!=10) && state.Drops==0,"exchange sample coverage affected score");
+            log.ObjectSummary(34,item.Id,0,state);
+            log.Finish(34,TrialStop.Manual);
+            log.Export(Path.Combine(root,trial.ToString("D2")));
+        }
+    }
 }
