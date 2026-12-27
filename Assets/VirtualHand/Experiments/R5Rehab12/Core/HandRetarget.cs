@@ -3,17 +3,17 @@ using System.Numerics;
 
 namespace Neuralife.Rehab
 {
-    // XR order: palm, wrist, thumb[4], index..little[5 each]. The wrist pose
+    // Unity XR Hands 1.4 ToIndex order: wrist, palm, thumb[4], index..little[5 each]. The wrist pose
     // is body-local. The other poses are relative to their anatomical parent.
     public sealed class HandRetarget
     {
-        public const int Count=26;
+        public const int Wrist=0,Palm=1,Count=26;
         public const uint All=(1u<<Count)-1;
         public static int Parent(int i)
         {
             if(i<0 || i>=Count) throw new ArgumentOutOfRangeException(nameof(i));
-            if(i==1) return -1;
-            if(i==0 || i==2 || (i>=6 && (i-6)%5==0)) return 1;
+            if(i==Wrist) return -1;
+            if(i==Palm || i==2 || (i>=6 && (i-6)%5==0)) return Wrist;
             return i-1;
         }
 
@@ -30,6 +30,28 @@ namespace Neuralife.Rehab
         public bool CanScore=>Ready==All && Stopped==null;
 
         static bool Valid(Pose p)=>p.P.Length()<3 && Math.Abs(p.Q.LengthSquared()-1)<.001;
+        // Convert a body-space frame to the parent-local representation required by Push.
+        // Source and destination may alias. Validate in parent order before rewriting in reverse.
+        public static uint Localize(Pose[] body,uint tracked,Pose[] output)
+        {
+            if(body==null || output==null || body.Length!=Count || output.Length!=Count)
+                throw new ArgumentException("joint_count");
+            tracked&=All;
+            for(int i=0;i<Count;i++)
+            {
+                int parent=Parent(i);
+                if(!Valid(body[i]) || parent>=0 && (tracked&(1u<<parent))==0)tracked&=~(1u<<i);
+            }
+            for(int i=Count-1;i>=0;i--)
+            {
+                if((tracked&(1u<<i))==0) {output[i]=default;continue;}
+                if(i==Wrist){output[i]=body[i];continue;}
+                var parent=body[Parent(i)];
+                var inv=Quaternion.Inverse(parent.Q);
+                output[i]=new Pose(Vector3.Transform(body[i].P-parent.P,inv),inv*body[i].Q);
+            }
+            return tracked;
+        }
         static Pose[] Bind(Pose[] poses)
         {
             if(poses==null || poses.Length!=Count || Array.Exists(poses,p=>!Valid(p)))
@@ -50,13 +72,13 @@ namespace Neuralife.Rehab
         // Joint excursion limits are simulation rig limits, not measured human ROM.
         static float Limit(int i)
         {
-            if(i==0 || i==5 || i>=10 && (i-10)%5==0) return 0;
+            if(i==Palm || i==5 || i>=10 && (i-10)%5==0) return 0;
             if(i<=4) return i==2?50:65;
             switch((i-6)%5) { case 0:return 18; case 1:return 90; case 2:return 100; default:return 75; }
         }
         Pose Retarget(int i,Pose p)
         {
-            if(i==1)return p.Reflect(plane);
+            if(i==Wrist)return p.Reflect(plane);
             var q=Mirror.Bone(p.Q,from[i].Q,to[i].Q,i>=2 && i<=5);
             float max=Limit(i);
             float t=(float)Math.Min(1,max/Math.Max(1e-6,Pose.Angle(to[i].Q,q)));
@@ -69,14 +91,13 @@ namespace Neuralife.Rehab
             if(Stopped!=null)return;
             if(side!=sourceSide) {Stop("side_changed");return;}
             if(ms<0 || ms<=last || last>=0 && ms-last>120) {Stop("clock_or_gap");return;}
-            if(sample==null || sample.Length!=Count || (tracked&2)==0 || !Valid(sample[1]))
+            if(sample==null || sample.Length!=Count || (tracked&(1u<<Wrist))==0 || !Valid(sample[Wrist]))
             {Stop("wrist_lost");return;}
             var dt=(ms-last)*.001f;
             last=ms;uint prior=Available;
             Available=0;
-            for(int j=0;j<Count;j++)
+            for(int i=0;i<Count;i++)
             {
-                int i=j<2?1-j:j; // parent before child
                 int parent=Parent(i);uint bit=1u<<i;
                 if((tracked&bit)==0 || !Valid(sample[i]) || parent>=0 && (Available&(1u<<parent))==0)
                 {
