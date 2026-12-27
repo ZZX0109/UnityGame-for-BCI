@@ -61,11 +61,27 @@ class Evidence(unittest.TestCase):
             json.loads(f.read_text(encoding="utf-8-sig"))["name"]
             for f in (ROOT / "Assets/VirtualHand/Experiments").rglob("*.asmdef")
         }
+        # The optical adapter spans the runtime and the embedded core package.
+        # Verify both concrete definitions, not a string exception to the graph.
+        runtime = ROOT / "Assets/VirtualHand/Scripts/VirtualHand.Runtime.asmdef"
+        core = ROOT / (
+            "Packages/com.neuralife.upper-limb-core/Runtime/"
+            "Neuralife.UpperLimb.Core.asmdef"
+        )
+        for path in (runtime, core):
+            spec = json.loads(path.read_text(encoding="utf-8-sig"))
+            self.assertNotIn(spec["name"], names)
+            self.assertFalse(spec["includePlatforms"])
+            self.assertFalse(spec["excludePlatforms"])
+            names.add(spec["name"])
+        dependencies = json.loads(runtime.read_text(encoding="utf-8-sig"))["references"]
+        self.assertIn(json.loads(core.read_text(encoding="utf-8-sig"))["name"], dependencies)
         for f in ASSET.rglob("*.asmdef"):
             for dep in json.loads(f.read_text())["references"]:
                 self.assertTrue(
                     dep in names
-                    or dep in ["UnityEngine.TestRunner", "UnityEditor.TestRunner"]
+                    or dep in ["UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+                    f"{f} references missing assembly {dep}",
                 )
         for f in ASSET.rglob("*.cs"):
             self.assertNotRegex(
