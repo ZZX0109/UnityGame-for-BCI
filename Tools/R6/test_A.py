@@ -54,3 +54,10 @@ class Signals(unittest.TestCase):
             list(replay(rows))
         tr = Trial("A", "bad")
         self.assertIsNone(tr.log(1, dict(x=np.nan), action="grip")["accepted_action"])
+
+    def test_anti_replay_after_rollback(self):
+        w = Window()
+        w.feed(100, np.ones(8))
+        self.assertIsInstance(w.feed(99, np.ones(8)), str)
+        self.assertIsInstance(w.feed(100, np.ones(8)), str)
+        self.assertIsNone(w.feed(101, np.ones(8)))

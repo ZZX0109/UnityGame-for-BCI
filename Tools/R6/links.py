@@ -33,6 +33,8 @@ def x01(fault="", baseline=False, seed=1):
         )
         if m.stop or m.done:
             break
+    if not m.stop and not m.done:
+        tr.frames[-1]["outcome"] = "failed"
     return tr
 
 
@@ -67,6 +69,8 @@ def x02(fault="", baseline=False, seed=1):
         )
         if m.stop:
             break
+    if not m.stop and not m.done:
+        tr.frames[-1]["outcome"] = "failed"
     return tr
 
 

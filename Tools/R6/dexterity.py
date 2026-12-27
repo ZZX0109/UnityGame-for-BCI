@@ -1,6 +1,6 @@
 """Reduced planar rolling model, separate palm-relative and world angles."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, asdict
 from mechanism import Key
 from trial import Trial, finite
 
@@ -35,11 +35,13 @@ class Palm:
         self.age = 0
         self.penetration = 0
         self.touch = 0
+        self.lost = []
         self.pivot = set()
 
     def abort(self, why):
         self.stop = why
         self.obj.dropped = True
+        self.lost = list(self.graph)
         self.graph = {}
         return "STOP"
 
@@ -83,6 +85,9 @@ class Palm:
                     [(p.speed, p.force) for p in pads.values()],
                 ]
             )
+            or mass <= 0
+            or mu < 0
+            or not finite(asdict(self.obj))
             or abs(wrist - self.wrist) > 28
             or abs(move) > 0.01
             or abs(aid) > 2
@@ -173,6 +178,8 @@ class Palm:
             travel=self.travel,
             slip=self.slip,
             contacts=self.graph,
+            lost=self.lost,
+            palm_support=False,
             switches=self.switches,
             aid=self.aid,
             phase=self.phase,

@@ -39,3 +39,10 @@ class Dexterity(unittest.TestCase):
         self.assertIn("thumb", tr.frames[-1]["state"]["contacts"])
         self.assertNotEqual(tr.frames[-1]["outcome"], "success")
         self.assertTrue(run("key", "no_thumb").stopped)
+
+    def test_invalid_physics_stops(self):
+        from dexterity import Palm, drive
+
+        p = Palm()
+        self.assertEqual(drive(p, 0, mass=0), "STOP")
+        self.assertFalse(p.score())

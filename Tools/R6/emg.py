@@ -145,13 +145,19 @@ class Window:
             or len(x) != self.n
             or not np.isfinite(x).all()
         )
-        if bad or self.last is not None and not 0 < t - self.last <= 20:
+        if (
+            bad
+            or self.last is not None
+            and (t <= self.last or (self.buf and t - self.last > 20))
+        ):
             self.buf.clear()
-            self.last = None
+            # Keep a high-water mark: a rollback cannot make stale packets fresh.
+            if np.isfinite(t) and t >= 0:
+                self.last = max(t, self.last if self.last is not None else t)
             return "invalid" if bad else "clock_or_gap"
         if not self.buf:
             self.due = t + 200
-        self.buf.append((t, x))
+        self.buf.append((t, np.array(x, copy=True)))
         self.last = t
         while self.buf[0][0] <= t - 200:
             self.buf.popleft()
@@ -296,6 +302,13 @@ def demo(fault=False, baseline=False, seed=1):
         )
         if tr.stopped:
             break
+    if not tr.stopped:
+        closed = max(f["state"]["closure"] for f in tr.frames)
+        tr.frames[-1]["outcome"] = (
+            "success"
+            if closed >= 0.8 and tr.frames[-1]["state"]["closure"] <= 0.05
+            else "failed"
+        )
     return tr
 
 

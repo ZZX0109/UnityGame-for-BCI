@@ -17,10 +17,13 @@ def compare(rows, key="ok"):
     )
 
 
-def run(folder):
+def run(folder, confirm=False):
     folder = Path(folder)
     folder.mkdir(exist_ok=True, parents=True)
-    for phase, seeds in [("dev", range(20)), ("test", range(62000, 62100))]:
+    for phase, seeds in [
+        ("dev", range(120, 140) if confirm else range(20)),
+        ("test", range(63000, 63100) if confirm else range(62000, 62100)),
+    ]:
         stores = {}
         for seed in seeds:
             r = random.Random(seed)
@@ -115,4 +118,4 @@ def run(folder):
 
 
 if __name__ == "__main__":
-    run(sys.argv[1])
+    run(sys.argv[1], "--confirm" in sys.argv)

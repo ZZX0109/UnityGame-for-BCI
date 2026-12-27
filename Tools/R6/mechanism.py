@@ -75,6 +75,8 @@ class Machine:
 
     def abort(self, why):
         self.stop = why
+        self.drive = 0
+        self.candidate = None
         self.owner = self.support = self.prev = None
         self.dwell = 0
         self.unlock = False
@@ -104,8 +106,8 @@ class Machine:
         self.hand = part == "handle" and distance <= self.scale * 0.022
         self.tool = False
         self.drive = 0
-        if self.done:
-            return "complete"
+        if self.done and grip:
+            return "settled"
         if self.owner and side != self.owner:
             self.support = side if self.hand and grip else None
             if not (self.support and u.get("transfer") and u.get("giver_open")):
@@ -137,7 +139,9 @@ class Machine:
             self.dwell = 0
             self.reject += 1
             return "no_handle"
-        if self.kind == "key" and (self.key.dropped or self.key.holder != side):
+        if self.kind == "key" and (
+            self.key.dropped or self.key.holder != side or not finite(asdict(self.key))
+        ):
             return self.abort("key_lost")
         if not self.owner:
             self.dwell = self.dwell + 1 if self.candidate == side else 1
@@ -159,6 +163,8 @@ class Machine:
                 self.wrong_unlock += 1
             return "free_body"
         if self.kind == "door":
+            if not aligned:
+                return "misaligned"
             self.turn = self.clamp(self.turn + delta, 55)
             if self.turn >= 30 and aligned:
                 self.unlock = True
@@ -324,6 +330,18 @@ def run(kind="door", fault=False, baseline=False, scale=1, mirror=1, bias=0, cas
         )
         if m.done or m.stop:
             break
+    if not m.done and not m.stop:
+        tr.frames[-1]["outcome"] = "failed"
+    if kind == "door" and m.done:
+        for i in range(2):
+            ev = m.step(k + 1 + i, grip=False)
+            tr.log(
+                (k + 1 + i) * 50,
+                dict(**m.state(), input={"grip": False}),
+                ev,
+                action=None,
+                outcome="success" if m.owner is None else "running",
+            )
     return tr
 
 
