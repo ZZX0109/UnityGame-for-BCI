@@ -81,6 +81,24 @@ class Brake(Differential):
         return cmd
 
 
+class EdgeRelief(Brake):
+    """When the outer pads advance beyond the stalled middle pair, avoid grazing a side wall."""
+
+    factor = 0.0
+
+    def allocate(self, positions, cmd, forces):
+        middle = 0.5 * (positions[5] + positions[6])
+        excess = max(positions[4], positions[7]) - middle
+        self.factor = max(self.factor, base.smooth((excess - 0.003) / 0.003))
+        if self.factor:
+            for k in (4, 7):
+                cmd[k] = min(cmd[k], max(0.0, middle + 0.007))
+                share = forces[k] * self.factor * 0.9
+                forces[k] -= share
+                forces[5] += share * 0.5
+                forces[6] += share * 0.5
+
+
 def lift(seed, mode, condition, controller, trace, align=True):
     start = time.process_time()
     old, obj, plane, meta = setup(seed, mode, condition)
@@ -141,6 +159,10 @@ def lift(seed, mode, condition, controller, trace, align=True):
         forces = (
             [80.0, 80.0, 80.0, thumb_limit] + [other_limit / n] * n + [2.0] * (4 - n)
         )
+        if n == 4 and isinstance(ctl, EdgeRelief) and not ctl.stop and ctl.release < 0:
+            ctl.allocate(joint, cmd, forces)
+        if sum(forces[4 : 4 + n]) > 9.6000001:
+            raise ValueError("motor budget")
         p.setJointMotorControlArray(
             rig,
             indices,
@@ -193,6 +215,7 @@ def lift(seed, mode, condition, controller, trace, align=True):
                     target=cmd,
                     load=action.load,
                     correction=delta,
+                    motor_limits=forces[3 : 4 + n],
                     sensors=last._asdict(),
                     release=ctl.release,
                     stop=ctl.stop,
@@ -233,6 +256,7 @@ def lift(seed, mode, condition, controller, trace, align=True):
         opened=open_frames,
         mean_limit=charge / 264,
         peak_reaction=reaction,
+        edge_relief=getattr(ctl, "factor", 0.0),
         cpu_ms=(time.process_time() - start) * 1e3,
     )
 
@@ -247,6 +271,8 @@ def run(path, split):
         "confirm": range(103000, 103300),
         "brake-dev": range(102000, 102020),
         "brake": range(104000, 104300),
+        "edge-dev": range(107000, 107020),
+        "edge": range(108000, 108300),
     }[split]
     controllers = (
         (Differential, Brake)
@@ -258,6 +284,9 @@ def run(path, split):
         if split.startswith("brake")
         else ("guard", "differential")
     )
+    if split.startswith("edge"):
+        controllers = (Brake, EdgeRelief)
+        arms = ("brake", "relief")
     blocks = []
     examples = set()
     seen = set()
