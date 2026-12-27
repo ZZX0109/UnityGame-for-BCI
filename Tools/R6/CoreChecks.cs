@@ -32,6 +32,29 @@ static class CoreChecks
     }
     public static void Main(string[] args)
     {
+        if(args.Length==3 && args[0]=="fixture3"){
+            System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
+            using var output=new System.IO.StreamWriter(args[2]);
+            KeyGauge gauge=null;ButtonCloth aperture=null;
+            foreach(var line in System.IO.File.ReadLines(args[1])){
+                var r=Array.ConvertAll(line.Split(','),double.Parse);
+                if(r[1]==0){gauge=new KeyGauge();aperture=new ButtonCloth();}
+                if(r[2]==0){
+                    aperture.Step(r[3]>0,r[4]>0,r[5]>0,r[6],r[7]>0);
+                    output.Write(string.Join(",",r[0],r[1],aperture.Steps,aperture.Reason,aperture.Shift,aperture.Strain,aperture.Peak));
+                    for(int i=0;i<24;i++){
+                        var q=aperture.Points[i];output.Write(","+q.X+","+q.Y+","+q.Z);
+                    }
+                    output.WriteLine();
+                }else{
+                    var tip=new DPoint(r[3],r[4],r[5]);
+                    var direction=new DPoint(Math.Sin(r[6]),0,Math.Cos(r[6]));
+                    string sensed=gauge.Sense(tip,direction,r[7],r[8]>0,r[9]>0);
+                    output.WriteLine(string.Join(",",r[0],r[1],sensed,gauge.Passed?1:0,gauge.Angle,gauge.Peak,gauge.Intrusion));
+                }
+            }
+            return;
+        }
         if(args.Length==3 && args[0]=="fold"){
             System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
             using var output=new System.IO.StreamWriter(args[2]);
@@ -236,7 +259,7 @@ static class CoreChecks
             for(int i=0;i<1450&&!full.End;i++)
                 full.Tick(full.Stage!="reach"&&full.Stage!="open",true,true,true,true,pick);
             Console.WriteLine($"3D pick={pick} {full.Stage} {full.Reason} {full.Count} {full.Body.Slip} {full.Contact.Angle} {full.Contact.Phase}");
-            Verify(full.Stage=="done"&&full.Contact.Phase=="release"&&full.Turned!=pick,"3D key");
+            Verify(full.Stage=="done"&&full.Contact.Phase=="release"&&full.Turned!=pick&&(pick||full.Gauge.Passed),"3D key");
         }
         foreach(string fault in new[]{"thumb","off","cancel","drop"}){
             var full=new KeySequence(new CoupledReach(CoupledReach.Policy.Trim),true);
@@ -270,6 +293,17 @@ static class CoreChecks
         pads[20].Z=double.NaN;
         body.Tick(pads);
         Verify(body.Reason=="tracking","nonfinite joint");
+        var sensor=new KeyGauge();
+        DPoint axis=new DPoint(0,0,1);
+        Verify(sensor.Sense(new DPoint(.0051,0,.02),axis,0)=="blocked","radial interference");
+        Verify(sensor.Sense(new DPoint(0,0,.02),axis,0)=="engaged","insert");
+        sensor.Sense(new DPoint(0,0,.02),axis,10);
+        Verify(sensor.Sense(new DPoint(0,0,.01),axis,10)=="extraction_lock","extraction");
+        var ring=new ButtonCloth();
+        for(int k=0;k<50;k++)ring.Step(true,true,true,.009);
+        Verify(ring.Passed&&ring.Steps==49,"responsive rim "+ring.Reason);
+        ring=new ButtonCloth();ring.Step(true,false,true,0);ring.Step(true,true,true,0);
+        Verify(ring.Reason=="support_lost"&&ring.Steps==0,"ring interlock");
         var towel=new FoldDynamics();
         for(int i=0;i<160;i++)towel.Step(Math.Min(1,i/90.0),i<100,i<100,2);
         Console.WriteLine($"3D towel steps {towel.Steps} overlap {towel.Overlap} peak {towel.Peak} stretch {towel.Stretch}");

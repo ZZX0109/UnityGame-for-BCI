@@ -13,7 +13,9 @@ namespace Neuralife.R6
         public readonly CoupledReach Reach;
         public double Work => Reach==null ? Arm.Positive : Reach.Positive;
         public readonly ContactBody Contact;
+        public readonly KeyGauge Gauge=new KeyGauge();
         readonly DPoint[] pads=new DPoint[26];
+        public DPoint Pad(int i)=>pads[i];
         double commanded=-Math.PI/5;
         int halfTick;
         public KeySequence(CoupledReach reach=null,bool full=false){
@@ -45,6 +47,14 @@ namespace Neuralife.R6
             }
             if(Contact!=null&&++halfTick%2!=0)return;
             if(Stage!="contact"&&!grip&&Stage!="open")Stage="drop";
+            bool gauge=Contact!=null&&!pickOnly;
+            if(gauge){
+                string sensor=Gauge.Read(Contact,Offset);
+                if(sensor=="extraction_lock"||sensor=="rotation_jump"||sensor=="tracking"||
+                    sensor=="blocked"&&(Stage=="turn"||Stage=="return"||Stage=="withdraw"||Stage=="insert")){
+                    Stop(sensor);return;
+                }
+            }
             switch(Stage){
                 case "contact": if(Body.Held) Stage="lift";break;
                 case "lift": if(Body.Y>=.08)Stage="move";else vy=.10;break;
@@ -56,8 +66,8 @@ namespace Neuralife.R6
                     else Stop("orientation");
                     break;
                 case "approach":
-                    if(Body.Z<.0199)vz=.10;
-                    else if(Math.Abs(Body.X-.07+Offset)>.005||Math.Abs(degrees)>5){
+                    if(gauge?Gauge.Sensor=="clear":Body.Z<.0199)vz=.10;
+                    else if(gauge?Gauge.Sensor=="blocked":Math.Abs(Body.X-.07+Offset)>.005||Math.Abs(degrees)>5){
                         if(++Retries>3)Stop("retry limit");else Stage="retreat";
                     }else Stage="insert";
                     break;
@@ -69,10 +79,10 @@ namespace Neuralife.R6
                     double err=Body.X-.07+Offset;
                     if(Math.Abs(err)<.001)Stage="approach";else vx=-Math.Sign(err)*.08;
                     break;
-                case "insert": if(Body.Z>=.04)Stage="turn";else vz=.10;break;
-                case "turn": if(degrees>=62){Turned=true;Stage="return";}else w=1.2;break;
-                case "return": if(Math.Abs(degrees)<=1)Stage="withdraw";else w=-1.2;break;
-                case "withdraw": if(Body.Z<.014)Stage="lower";else vz=-.10;break;
+                case "insert": if(gauge?Gauge.Sensor=="engaged":Body.Z>=.04)Stage="turn";else vz=.10;break;
+                case "turn": if(gauge?Gauge.Angle>=62:degrees>=62){Turned=true;Stage="return";}else w=1.2;break;
+                case "return": if(gauge?Gauge.Returned&&Math.Abs(Gauge.Angle)<=1:Math.Abs(degrees)<=1)Stage="withdraw";else w=-1.2;break;
+                case "withdraw": if(gauge?Gauge.Passed:Body.Z<.014)Stage="lower";else vz=-.10;break;
                 case "lower": if(Body.Y<=1e-6)Stage="open";else vy=-.10;break;
                 case "open": if(!grip&&Body.Y<=1e-6&&(Contact==null||Contact.Phase=="release")){Stage="done";End=true;}break;
                 case "drop": if(Body.Y<=0)Stop("dropped");break;

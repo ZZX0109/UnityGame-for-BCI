@@ -24,6 +24,9 @@ namespace Neuralife.R6
         public bool Paused { get=>pause;set=>pause=value; }
         int link;
         Eyelet ring;
+        ButtonCloth apertureCloth;
+        bool meshHole,respond=true;
+        public int ButtonSteps=>apertureCloth?.Steps??0;
         int level;
         int source;bool left;
         public XRHandsPoseProvider optical;
@@ -71,7 +74,7 @@ namespace Neuralife.R6
         [Serializable] class Summary
         {
             public string session,source,stage,solver,contactPhase,contactReason;
-            public int foldSteps;public double coverageXZ,coverage3D,stretch,peakDepthMm;
+            public int foldSteps,buttonSteps;public double strain,travelMm,depthMm,tipOffsetMm,tiltDegrees;public string socket,buttonReason;public double coverageXZ,coverage3D,stretch,peakDepthMm;
             public int nodes,bodySteps;public double forceResidual,marginN,rollDeg;
             public int step,page,link;
             public bool stopped,held;
@@ -83,9 +86,12 @@ namespace Neuralife.R6
             var reach=Page==5&&twoLink?coupled:Page==3&&chain>0?sequence.Reach:null;
             var current=Page==3&&full?spatial:null;
             var record=new Summary{session=Session,step=tick,page=Page,link=link,stopped=Stopped,held=current!=null?current.Owner!="":pair.Held,
-                solver=fold!=null?"FoldDynamics":current!=null?"ContactBody":Page==3?"Pinch3":"",
+                solver=apertureCloth!=null?"ButtonCloth":fold!=null?"FoldDynamics":current!=null?"ContactBody":Page==3?"Pinch3":"",
+                buttonSteps=ButtonSteps,strain=apertureCloth?.Strain??0,travelMm=(apertureCloth?.Travel??0)*1000,
+                buttonReason=apertureCloth?.Reason??"",socket=full&&chain==2?sequence.Gauge.Sensor:"",
+                depthMm=sequence.Gauge.Depth*1000,tipOffsetMm=sequence.Gauge.Radial*1000,tiltDegrees=sequence.Gauge.Tilt,
                 foldSteps=FoldTicks,coverageXZ=fold?.Overlap??0,coverage3D=fold?.SpatialOverlap??0,
-                stretch=fold?.Stretch??0,peakDepthMm=(fold?.Peak??0)*1000,
+                stretch=fold?.Stretch??0,peakDepthMm=(fold?.Peak??apertureCloth?.Peak??0)*1000,
                 contactPhase=current?.Phase??"",contactReason=current?.Reason??"",nodes=current?.Count??0,
                 bodySteps=current?.Steps??0,forceResidual=current?.Residual??0,marginN=current?.Margin??0,rollDeg=current?.Angle??0,
                 stage=fold!=null?(fold.Stopped?"abort":fold.Steps==160?"settled":fold.Released?"released":"fold"):Page==3&&chain>0?sequence.Stage:current!=null?current.Phase:Page==5?"reach":fixture.Stage,
@@ -218,12 +224,12 @@ namespace Neuralife.R6
             Array.Clear(fingers,0,26);padAngle=padX=padZ=0;pair=chain>0?sequence.Body:new Pinch3(cup);roll=new Roll(-60);exo=new VirtualElbow();
             comparison=new[]{new VirtualElbow(),new VirtualElbow(),new VirtualElbow()};
             Stopped=pause=grip=turn=move=false;thumb=contact=true;
-            clock=new LabClock();ring=new Eyelet();input=flexion=0;measuredReady=false;missed=0;stamp=-1;requireFresh=true;trackingOrigin=null;saved="";tick=0;status="";faultA=false;StartReplay();
+            clock=new LabClock();ring=new Eyelet();apertureCloth=link==3&&Page==1&&meshHole?new ButtonCloth():null;input=flexion=0;measuredReady=false;missed=0;stamp=-1;requireFresh=true;trackingOrigin=null;saved="";tick=0;status="";faultA=false;StartReplay();
         }
         public void Halt()
         {
             clock.Stop();live?.Stop();replay?.Dispose();replay=null;Stopped=true;move=turn=grip=false;
-            coupled?.Stop();spatial?.Stop();sequence?.Stop("cancel");fixture?.Stop();pair?.Stop();cloth?.Stop();fold?.Stop();signal?.Stop();door?.Move(false,false,false,0,0);foam?.Step(0,0,false);
+            coupled?.Stop();spatial?.Stop();sequence?.Stop("cancel");fixture?.Stop();pair?.Stop();cloth?.Stop();fold?.Stop();apertureCloth?.Stop();signal?.Stop();door?.Move(false,false,false,0,0);foam?.Step(0,0,false);
             exo?.Step(0,0,mode,false);roll?.Step(0,0,false,.01f);
         }
         void OnApplicationFocus(bool focus) { if (!focus) Halt(); }
@@ -255,7 +261,10 @@ namespace Neuralife.R6
                 case 1:
                     if(tool!=0)fixture.Step(contact,grip,move,turn,center,correctProfile,thumb);
                     else door.Move(true,contact,grip,turn ? .8f : 0,move ? .003f : 0);
-                    if(link==3)ring.Tick(fixture.Cuts==1,thumb,move,.012*input);
+                    if(apertureCloth!=null){
+                        for(int i=0;i<2;i++)apertureCloth.Step(fixture.Cuts==1,thumb,move,.012*input,respond);
+                        if(apertureCloth.Done)pause=true;
+                    }else if(link==3)ring.Tick(fixture.Cuts==1,thumb,move,.012*input);
                     break;
                 case 2:
                     if(softTask==0)foam.Step(input*.025,new[]{.00002,.0002,.002}[material],true);
@@ -400,6 +409,18 @@ namespace Neuralife.R6
                 Bar(tip,tip+Vector3.back*.4f,.04f,Aqua);
                 if(link==3){
                     var ctr=new Vector3(0,1.18f,0);
+                    if(apertureCloth!=null){
+                        var c=apertureCloth;
+                        for(int i=0;i<120;i++){
+                            var a=ctr+9*V3(c.Points[i]);
+                            Bar(a,ctr+9*V3(c.Points[i/24*24+(i+1)%24]),.006f,i<24?Gold:White);
+                            if(i>=24&&i%3==0)Bar(a,ctr+9*V3(c.Points[i-24]),.005f,Slate);
+                        }
+                        Box(ctr+9*V3(c.Center),Vector3.one*.18f,Aqua,Quaternion.identity);
+                        status="Cut "+fixture.Cuts+"  cloth "+c.Steps+"/49 "+(c.Passed?"through":c.Reason)+
+                            "  strain "+c.Strain.ToString("P1")+"  peak mm "+(1000*c.Peak).ToString("F2");
+                        return;
+                    }
                     for(int i=0;i<24;i++)Box(ctr+Quaternion.Euler(0,0,15*i)*Vector3.right*(float)ring.Radius*9,Vector3.one*.025f,White,Quaternion.identity);
                     Box(ctr+new Vector3(.108f*input,0,(float)ring.Z*9),Vector3.one*.11f,Aqua,Quaternion.identity);
                     status="Eyelet proxy  cut "+fixture.Cuts+" / "+(ring.Crossed?"through":ring.Blocked?"blocked":ring.AtPlane?"clear far lip":"ready");return;
@@ -480,12 +501,16 @@ namespace Neuralife.R6
             var shift=new Vector3(0,.45f-(float)spatial.Rest*5,0);
             var p=shift+5*V3(spatial.Position);
             var rot=Quaternion.LookRotation(V3(spatial.Z),V3(spatial.Y));
-            if(cup)Box(p,new Vector3(.33f,.4f,.33f),Gold,rot);
+            if(cup&&chain==0)Box(p,new Vector3(.33f,.4f,.33f),Gold,rot);
             else{
                 Box(p,new Vector3(.24f,.24f,.15f),Gold,rot);
-                Bar(p,p+rot*new Vector3(.35f,0,0),.07f,Gold);
+                Bar(p,p+rot*new Vector3(0,0,.35f),.07f,Gold);
             }
-            if(source==1&&measuredReady||source==0&&spatial.Steps>0){
+            if(chain>0){
+                if(chain==2)Box(new Vector3((float)(.07-sequence.Offset)*5,.85f,.45f),new Vector3(.16f,.12f,.05f),Slate,Quaternion.identity);
+                if(spatial.Steps>0)for(int i=4;i<=14;i+=5)
+                    if(i!=4||thumb)Box(shift+5*V3(sequence.Pad(i)),Vector3.one*.055f,White,Quaternion.identity);
+            }else if(source==1&&measuredReady||source==0&&spatial.Steps>0){
                 for(int i=0;i<26;i++){
                     if(source==0&&(i%5!=4||i/5>=gripMode+2||(!thumb&&i==4)))continue;
                     Box(shift+5*V3(fingers[i]),Vector3.one*.055f,Slate,Quaternion.identity);
@@ -504,7 +529,13 @@ namespace Neuralife.R6
         bool cup,slick,boost;
         void Key()
         {
-            if(FullGrip){DrawContact();return;}
+            if(full){
+                DrawContact();
+                if(chain>0)status=sequence.Stage+" "+sequence.Reason+" "+spatial.Phase+" slip mm "+
+                    (1000*spatial.Slip).ToString("F2")+" J "+sequence.Work.ToString("F2")+
+                    (chain==1?"":"  "+sequence.Gauge.Sensor+" depth mm "+(1000*sequence.Gauge.Depth).ToString("F1")+" angle "+sequence.Gauge.Angle.ToString("F1"));
+                return;
+            }
             Vector3 pos=new Vector3((float)pair.X*5,.45f+5*(float)pair.Y,5*(float)pair.Z);
             Quaternion spin=Quaternion.Euler(0,0,(float)pair.Rad*Mathf.Rad2Deg);
             if(pair.Cup) Box(pos,new Vector3(.33f,.4f,.33f),Gold,spin);
@@ -670,7 +701,15 @@ namespace Neuralife.R6
             {
                 int b=GUILayout.Toolbar(tool,new[]{"Door","Drawer","Key","Driver","Shears"});
                 if(b!=tool){link=0;tool=b;ResetLab(Page);}
-                if(link==3)input=GUILayout.HorizontalSlider(input,0,1);
+                if(link==3){
+                    bool deform=GUILayout.Toggle(meshHole,"Deformable annulus / 200 Hz");
+                    if(meshHole!=deform){meshHole=deform;ResetLab(Page);}
+                    if(ButtonSteps==0){
+                        if(meshHole)respond=GUILayout.Toggle(respond,"Limited rim response");
+                        input=GUILayout.HorizontalSlider(input,0,1);
+                    }
+                    GUILayout.Label("Initial offset mm "+(12*input).ToString("F2"));
+                }
                 GUILayout.BeginHorizontal();
                 contact=GUILayout.Toggle(contact,"Contact");
                 grip=GUILayout.Toggle(grip,"Grip");

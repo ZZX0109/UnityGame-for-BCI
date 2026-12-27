@@ -4,6 +4,17 @@ namespace Neuralife.R6.Tests
 {
     public class R6Tests
     {
+        [Test] public void ApertureRequiresACutAndContinuousSupport()
+        {
+            var c=new ButtonCloth();
+            c.Step(false,true,true,.004);
+            Assert.Zero(c.Steps);
+            for(int i=0;i<48;i++)c.Step(true,true,true,.004);
+            c.Step(true,false,true,.004);
+            c.Step(true,true,true,.004);
+            Assert.IsFalse(c.Passed);
+            Assert.AreEqual("support_lost",c.Reason);
+        }
         [Test] public void ContactsReleaseAndLatch()
         {
             var body=new ContactBody(reserve:true);

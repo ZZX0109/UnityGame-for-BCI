@@ -64,6 +64,8 @@ if __name__ == "__main__":
             "Pinch3",
             "ContactBody",
             "FoldDynamics",
+            "ButtonCloth",
+            "KeyGauge",
             "VirtualElbow",
             "CoupledReach",
         ]
