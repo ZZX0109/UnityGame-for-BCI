@@ -20,6 +20,7 @@ dotnet run --project Tools/R4Interaction/Check.csproj -- --regrip MyRegrip.csv
 dotnet run --project Tools/R4Interaction/Check.csproj -- --cooldown MyCooldown.csv
 dotnet run --project Tools/R4Interaction/Check.csproj -- --multi-contact MyMulti.csv
 dotnet run --project Tools/R4Interaction/Check.csproj -- --regions MyRegions.csv
+dotnet run --project Tools/R4Interaction/Check.csproj -- --region-tools MyRegionTools.csv
 dotnet run --project Tools/R4Interaction/Check.csproj -- --slip-continuity MySlip.csv
 python Tools/R4Interaction/unity_evidence.py
 ```
@@ -61,6 +62,12 @@ python Tools/R4Interaction/unity_evidence.py
 - 筛选 Fake、50 Hz、`step_delta=9`。持续滑移 intact 和单步缺测 missing、nan、infinite、negative 都应为 0、0。接触仍有效时，缺失位移的当步只显示持有，恢复后按已有滑移状态判断。
 - 连续两步缺测 twice、实测低于退出阈值 exit 或原区域接触失效 contact 应为 1、1。若步差改为 8，中指恢复仍在 180 ms 冷却内，这三组应为 0、1。
 - 关闭与视觉模式不产生请求。请求数只代表离线规则输出。另有 960 组覆盖双侧、掌指、餐夹与镊子夹头的临界位移及复位断言，仅在终端报告。
+
+打开 `MyRegionTools.csv` 查看 2880 组观察器输入。区域 6 在 `switch_step` 改用另一工具编号，区域 7 在首次接触、滑移和稳定时分别检查连续性。301 代表餐夹，302 代表镊子。手侧 1 为左，2 为右。宿主通常每轮只用一种工具，逐区切换编号用于离线检查输入顺序。
+
+- 固定其余条件，只切换 `reverse`。1440 对的请求数和摘要应相同。`boundary_offset` 为首次接触相对 180 ms 冷却边界的步数差。三个 `_step_summary` 字段保存该步的手侧摘要，滑移与稳定同时发生时会显示同一结果。单个事件的输出可用自检的日志审核核对。
+- 筛选 50 Hz、原工具和恢复区工具均为 301、`boundary_offset=0`、`switch_step=slip_step=stable_step=13`。当 `prior=memory` 时原区域仅缺一次位移，请求总数应为 0。改为 `gap` 时原区域漏掉整个上一步，滑移和稳定分别发出一次模拟请求。换成另一工具的历史不能用于延续。
+- `requests` 只统计从首次确认至稳定确认的请求，未计入预热阶段。生成 CSV 请使用新文件名。
 
 打开 `MyRegions.csv` 对照 3072 组同物区域恢复。按 `reverse` 分组可比较正反读取顺序。另有 96 组同一步切换和 3840 组并发提示断言，仅在命令行报告。
 
