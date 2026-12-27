@@ -7,10 +7,21 @@ from scene import setup, Sensors
 from trial import ROOT, dump, revision
 
 
-def mount(mode):
-    offsets = base.GRASPS[mode]
+def mount(mode, pad_type="flat"):
+    # Two convex pads fixed to one finger link. No joints or constraints on the object.
+    scale = 0.72 if pad_type == "compact" else 1.0
+    offsets = [scale * y for y in base.GRASPS[mode]]
     opposing = offsets + [0.060 + 0.017 * k for k in range(4 - len(offsets))]
-    pad = p.createCollisionShape(p.GEOM_BOX, halfExtents=(0.006, 0.007, 0.016))
+    if pad_type == "flat":
+        pad = p.createCollisionShape(p.GEOM_BOX, halfExtents=(0.006, 0.007, 0.016))
+    elif pad_type in ("twin", "compact"):
+        pad = p.createCollisionShapeArray(
+            shapeTypes=[p.GEOM_SPHERE] * 2,
+            radii=[0.006] * 2,
+            collisionFramePositions=[[0, 0, 0.010], [0, 0, -0.010]],
+        )
+    else:
+        raise ValueError("unknown pad type")
     rig = p.createMultiBody(
         baseMass=0,
         baseCollisionShapeIndex=-1,
@@ -140,12 +151,28 @@ class EdgeRelief(Brake):
                 forces[6] += share * 0.5
 
 
-def lift(seed, mode, condition, controller, trace, align=True):
+def lift(
+    seed,
+    mode,
+    condition,
+    controller,
+    trace,
+    align=True,
+    *,
+    pad_type="flat",
+    audit=False,
+    isolate_unused=False,
+):
     start = time.process_time()
     old, obj, plane, meta = setup(seed, mode, condition)
     p.removeBody(old)
-    rig = mount(mode)
+    rig = mount(mode, pad_type)
     n = len(base.GRASPS[mode])
+    # Parked links retain their mass but cannot catch a tipping box after a drop.
+    # All three geometry arms use the same mask. Historical runs stay unchanged.
+    if isolate_unused:
+        for link in range(4 + n, 8):
+            p.setCollisionFilterGroupMask(rig, link, 0, 0)
     ctl = controller()
     indices = tuple(range(8))
     last = Sensors(0, 0, 0, 0, 0)
@@ -161,6 +188,11 @@ def lift(seed, mode, condition, controller, trace, align=True):
     origin = None
     cross = False
     arrival = None
+    max_depth = max_tilt = off_axis = 0.0
+    min_contacts = n + 1
+    contact_frames = 0
+    stray = floor_contact = 0
+    first_over = None
     for k in range(264):
         joint = [q[0] for q in p.getJointStates(rig, indices)]
         if k == 1 and align:
@@ -214,11 +246,25 @@ def lift(seed, mode, condition, controller, trace, align=True):
         )
         p.stepSimulation()
         x, y, h = [q[0] for q in p.getJointStates(rig, indices[:3])]
-        pos = p.getBasePositionAndOrientation(obj)[0]
+        pos, orientation = p.getBasePositionAndOrientation(obj)
+        active = set()
+        if audit:
+            tilt = math.degrees(
+                math.acos(max(-1, min(1, 1 - 2 * sum(q * q for q in orientation[:2]))))
+            )
+            max_tilt = max(tilt, max_tilt)
+            floor_contact += int(
+                any(pt[9] > LIMIT for pt in p.getContactPoints(rig, plane))
+            )
         thumb = opp = 0.0
         for point in p.getContactPoints(rig, obj):
             if point[9] <= LIMIT:
                 continue
+            if audit:
+                active.add(point[3])
+                stray += int(not 3 <= point[3] <= 3 + n)
+                max_depth = max(max_depth, -point[8])
+                off_axis = max(off_axis, abs(point[7][2]))
             if point[3] == 3:
                 thumb += point[9]
             elif 4 <= point[3] <= 3 + n:
@@ -236,12 +282,17 @@ def lift(seed, mode, condition, controller, trace, align=True):
             anchor = (last.x, last.y, z - h)
         if anchor and (ctl.release < 0 or k < ctl.release):
             slip = max(slip, math.dist(anchor, (last.x, last.y, z - h)))
+            if slip > 0.008 and first_over is None:
+                first_over = k
         if z > 0.05 and not on:
             high = True
         if high and on and k < 150:
             drop = True
         if 118 <= k < 150:
             stable += int(z > 0.05 and last.both and not on)
+            if audit:
+                min_contacts = min(min_contacts, len(active))
+                contact_frames += int(len(active) == n + 1)
             lag = max(lag, 0.064 - z)
         if 211 <= k < 218:
             supported += int(on and last.both)
@@ -261,6 +312,17 @@ def lift(seed, mode, condition, controller, trace, align=True):
                     release=ctl.release,
                     stop=ctl.stop,
                     slip=slip,
+                    **(
+                        dict(
+                            tick_s=(k + 1) / 240,
+                            active=sorted(active),
+                            tilt=tilt,
+                            rotation=orientation,
+                            penetration_m=max_depth,
+                        )
+                        if audit
+                        else {}
+                    ),
                 )
             )
     moved = arrival[0] - origin[0]
@@ -279,6 +341,21 @@ def lift(seed, mode, condition, controller, trace, align=True):
     return dict(
         meta,
         arm=controller.__name__,
+        **(
+            dict(
+                pad=pad_type,
+                peak_mm=max_depth * 1000,
+                tilt_deg=max_tilt,
+                max_vertical_normal=off_axis,
+                inactive_hits=stray,
+                floor_hits=floor_contact,
+                first_over=first_over,
+                min_contacts=min_contacts,
+                all_frames=contact_frames,
+            )
+            if audit
+            else {}
+        ),
         stop=ctl.stop,
         abort_tick=ctl.stop_tick,
         accepted=not ctl.stop and not any(b for b, _ in failures[:-1]),
