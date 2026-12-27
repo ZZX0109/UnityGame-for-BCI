@@ -1,7 +1,7 @@
 """离线仲裁器。只接收已解码意图、眼动候选和手部观测，无设备或网络输出。
 
-同一虚拟时刻的输入须一次提交给 Gate.step，包含停止事件。超时仅检查已提交的
-样本，不提供实时看门狗。时效与置信度是演示参数。每次控制只授权一个模拟步。
+同一虚拟时刻调用一次 Gate.step 提交整批输入（包含停止事件），无输入时可调用
+Gate.tick。没有后台看门狗。时效与置信度是演示参数。每次只授权一个模拟步。
 """
 from dataclasses import dataclass
 import math
@@ -25,15 +25,29 @@ def _number(x):
 
 
 class Gate:
-    """每批数据共用时钟。只有明确启用的 EEG/EMG 意图可驱动模拟手。"""
+    """控制通道按源独立计时。只接受连续序号的已解码 EEG/EMG 开合意图。
 
-    def __init__(self, session, controls=("EMG",), ttl_ms=250, threshold=0.6):
+    confirm_ms 是同源同方向连续达到进入阈值的采样时间跨度（含边界）。
+    已确认后可维持至 hold_threshold，低于它、静息或冲突则撤销。
+    timeout_ms 默认等于 ttl_ms。每个已启用且已出现的控制源独立监测，
+    超过末次采样 + timeout_ms 时锁止，不允许迟到包补救。
+    首包之前不监测断流。重开用 reset(新会话号)，不会继承确认或时钟。
+    """
+
+    def __init__(self, session, controls=("EMG",), ttl_ms=250, threshold=0.6,
+                 *, confirm_ms=0, hold_threshold=None, timeout_ms=None):
         self.controls = frozenset(controls)
         if not self.controls <= {"EEG", "EMG"}:
             raise ValueError("只允许 EEG/EMG 控制")
         if not (_number(ttl_ms) and _number(threshold) and threshold <= 1):
             raise ValueError("参数无效")
         self.ttl, self.threshold = ttl_ms, threshold
+        self.hold_threshold = threshold if hold_threshold is None else hold_threshold
+        self.timeout_ms = ttl_ms if timeout_ms is None else timeout_ms
+        if not (_number(confirm_ms) and _number(self.hold_threshold)
+                and self.hold_threshold <= threshold and _number(self.timeout_ms)):
+            raise ValueError("确认时间、维持阈值或断流时限无效")
+        self.confirm_ms = confirm_ms
         self.used = set()
         self.reset(session)
 
@@ -46,36 +60,70 @@ class Gate:
         self.clock = -1
         self.stopped = False
 
+        self.intent = {}  # source -> (action, first_sample_ms, confirmed)
+        self.stop_reason = ""
+
+    def tick(self, t_ms):
+        """仅推进虚拟时钟，不累积确认证据或重放上一步动作。"""
+        return self.step(t_ms, ())
+
+    def _latch(self, reason):
+        self.stop_reason = self.stop_reason or reason
+        self.intent.clear()
+        self.stopped = True
+
+    def _observe(self, p):
+        """返回当前包是否支持其方向、是否已确认以及拒判理由。"""
+        previous, since, confirmed = self.intent.get(p.source, (None, None, False))
+        if p.action not in ("CLOSE", "OPEN"):
+            self.intent.pop(p.source, None)
+            return False, False, "无开合意图，撤销确认"
+        if p.action != previous:
+            since, confirmed = p.sample_ms, False
+        if p.confidence < (self.hold_threshold if confirmed else self.threshold):
+            self.intent.pop(p.source, None)
+            return False, False, "低于维持阈值" if confirmed else "低于进入阈值"
+        span = p.sample_ms - since
+        confirmed = span >= self.confirm_ms
+        self.intent[p.source] = (p.action, since, confirmed)
+        return True, confirmed, f"持续确认中 {span:g}/{self.confirm_ms:g} ms"
+
     def step(self, t_ms, packets):
         batch = list(packets)
         if not _number(t_ms):
-            self.stopped = True
+            self._latch("时间无效")
             raise ValueError("时间无效，已锁止")
         if not all(isinstance(p, Packet) for p in batch):
-            self.stopped = True
+            self._latch("需要 Packet")
             raise TypeError("需要 Packet，已锁止")
         current = [p for p in batch if p.session == self.session]
 
         def out(result, reason, action="NONE", used=None):
-            sources = current or batch if used is None else used
+            sources = (current or batch) if used is None else used
             return dict(t_ms=t_ms, source=" + ".join(f"{p.source}·{p.origin}"
                         for p in sources) or "无输入", action=action,
                         result=result, reason=reason, session=self.session)
 
         def stop(reason):
-            self.stopped = True
+            self._latch(reason)
             return out("锁止", reason, "STOP")
 
         if self.stopped:
-            return out("拒绝", "已锁止，需新会话")
+            return out("拒绝", f"已锁止，需新会话（{self.stop_reason}）")
         if any(p.action in ("STOP", "cancel") for p in current):
             return stop("停止优先，同步动作全部撤销")
-        if not current:
-            return out("拒绝", "旧会话" if batch else "无输入")
+        # 旧会话不推进时钟，也不会刷新当前会话。
+        if batch and not current:
+            return out("拒绝", "旧会话")
         if t_ms <= self.clock:
             return stop("时钟回退或重复提交同一步")
         self.clock = t_ms
-        accepted = []
+        for source in sorted(self.controls):
+            if source in self.latest and t_ms - self.latest[source][1] > self.timeout_ms:
+                return stop(f"{source} 断流，超过 {self.timeout_ms:g} ms")
+        if not current:
+            return out("拒绝", "无输入，时钟已推进")
+        votes, accepted, reasons = set(), {}, {}
         for p in current:
             if p.source not in ("EEG", "EMG", "GAZE", "HAND"):
                 return stop("未知来源")
@@ -86,27 +134,40 @@ class Gate:
             seq, sample = self.latest.get(p.source, (-1, -1))
             if type(p.seq) is not int or p.seq <= seq or p.sample_ms <= sample:
                 return stop("重复或乱序输入")
+            if p.source in self.controls:
+                if seq >= 0 and p.seq != seq + 1:
+                    return stop(f"{p.source} 控制序号缺失")
+                if t_ms - p.sample_ms > self.timeout_ms:
+                    return stop(f"{p.source} 控制样本已超过断流时限")
+                supported, ready, reasons[p.source] = self._observe(p)
+                if supported:
+                    votes.add(p.action)
+                # 同源批内最后一条静息或低可信包撤销本批较早意图。
+                if ready:
+                    accepted[p.source] = p
+                else:
+                    accepted.pop(p.source, None)
             self.latest[p.source] = p.seq, p.sample_ms
-            if p.source in self.controls and p.confidence >= self.threshold:
-                if p.action in ("CLOSE", "OPEN"):
-                    accepted.append(p)
-        if len({p.action for p in accepted}) > 1:
+        if len(votes) > 1:
+            self.intent.clear()
             return out("拒绝", "握放意图冲突，等待新证据")
         if accepted:
-            return out("模拟执行", "仅授权此步，无硬件输出", accepted[0].action, accepted)
-        if not any(p.source in self.controls for p in current):
+            return out("模拟执行", "仅授权此步，无硬件输出",
+                       next(iter(accepted.values())).action, accepted.values())
+        if not reasons:
             return out("仅观察", "来源无执行权限")
-        return out("拒绝", "未确认开合意图或置信度不足")
+        return out("拒绝", "、".join(f"{s} {r}" for s, r in reasons.items()))
 
 
-def replay_r6(rows, source="EMG"):
+def replay_r6(rows, source="EMG", **timing):
     """输入单条 r6.trial/1 试次的已解析行。source 由调用者根据记录指定。
     accepted_action 仅将开合映射到演示指令。静息、腕部动作、标签不可触发开合。
-    仅重评仲裁，不重做识别、轨迹、抓握判定或原试次评分。
+    仅重评仲裁，不重做识别、轨迹、抓握判定或原试次评分。可传 Gate 的时间参数。
+    回放只读取已接受的开合动作，置信度按 1 处理，不拿上游原始预测替代。
     """
     if source not in ("EEG", "EMG", "GAZE", "HAND"):
         raise ValueError("需明确输入类型")
-    gate = Gate("replay", controls=[source] if source in ("EMG", "EEG") else [])
+    gate = Gate("replay", controls=[source] if source in ("EMG", "EEG") else [], **timing)
     identity_keys = ("run_id", "trial_id", "module", "source", "source_version",
                      "condition", "side", "clock_id", "sha")
     result = []
@@ -162,6 +223,22 @@ def demo_cases():
     rows.append(gate.step(140, [p("EMG", 3, 140, "CLOSE")]))
     rows.append(gate.step(160, [Packet("S2", "EEG", 0, 160, "OPEN")]))
     rows.append(gate.step(500, [Packet("S2", "EMG", 0, 200, "CLOSE")]))
+    return rows
+
+
+def confirmation_cases():
+    """合成对照，展示持续确认、迟滞、超时边界、拒绝补包与重开。"""
+    g = Gate("T1", threshold=.65, hold_threshold=.45, confirm_ms=100, timeout_ms=120)
+
+    def sample(t, seq, confidence):
+        return g.step(t, [Packet(g.session, "EMG", seq, t, "CLOSE", confidence)])
+
+    rows = [sample(0, 0, .8), sample(50, 1, .68), sample(100, 2, .65),
+            sample(150, 3, .45), sample(200, 4, .44), sample(250, 5, .59),
+            g.tick(370), g.tick(371), sample(380, 6, .9)]
+    g.reset("T2")
+    rows.extend([sample(400, 0, .9), sample(450, 1, .9), sample(500, 2, .9),
+                 sample(550, 4, .9)])
     return rows
 
 
