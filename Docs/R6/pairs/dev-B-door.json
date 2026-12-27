@@ -1,0 +1,695 @@
+{
+  "sha": "26bd115b0fc409cbb821c0155172a1eeaa98019d",
+  "first_seed": 0,
+  "summary": {
+    "n": 20,
+    "before": 0,
+    "after": 17,
+    "changes": {
+      "0->0": 3,
+      "0->1": 17
+    }
+  },
+  "rows": [
+    [
+      {
+        "ok": false,
+        "held": true,
+        "stop": false,
+        "ms": 550,
+        "offset": 0.022056749847322678,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 0.0,
+        "free": [
+          0.6,
+          36.0
+        ]
+      },
+      {
+        "ok": false,
+        "held": true,
+        "stop": false,
+        "ms": 550,
+        "offset": 0.022056749847322678,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 0.0,
+        "free": [
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    [
+      {
+        "ok": false,
+        "held": true,
+        "stop": false,
+        "ms": 550,
+        "offset": 0.011756686764507758,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 0.0,
+        "free": [
+          0.6,
+          36.0
+        ]
+      },
+      {
+        "ok": true,
+        "held": true,
+        "stop": false,
+        "ms": 400,
+        "offset": 0.011756686764507758,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 46.44592909117455,
+        "free": [
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    [
+      {
+        "ok": false,
+        "held": true,
+        "stop": false,
+        "ms": 550,
+        "offset": 0.019603930204556468,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 0.0,
+        "free": [
+          0.6,
+          36.0
+        ]
+      },
+      {
+        "ok": true,
+        "held": true,
+        "stop": false,
+        "ms": 450,
+        "offset": 0.019603930204556468,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 47.520401844743944,
+        "free": [
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    [
+      {
+        "ok": false,
+        "held": true,
+        "stop": false,
+        "ms": 550,
+        "offset": 0.0062421520056921975,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 0.0,
+        "free": [
+          0.6,
+          36.0
+        ]
+      },
+      {
+        "ok": true,
+        "held": true,
+        "stop": false,
+        "ms": 450,
+        "offset": 0.0062421520056921975,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 59.64773909172823,
+        "free": [
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    [
+      {
+        "ok": false,
+        "held": true,
+        "stop": false,
+        "ms": 550,
+        "offset": 0.010618411444207991,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 0.0,
+        "free": [
+          0.6,
+          36.0
+        ]
+      },
+      {
+        "ok": true,
+        "held": true,
+        "stop": false,
+        "ms": 450,
+        "offset": 0.010618411444207991,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 59.68839521582707,
+        "free": [
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    [
+      {
+        "ok": false,
+        "held": true,
+        "stop": false,
+        "ms": 550,
+        "offset": 0.014169291147153443,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 0.0,
+        "free": [
+          0.6,
+          36.0
+        ]
+      },
+      {
+        "ok": true,
+        "held": true,
+        "stop": false,
+        "ms": 450,
+        "offset": 0.014169291147153443,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 52.46953602476249,
+        "free": [
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    [
+      {
+        "ok": false,
+        "held": true,
+        "stop": false,
+        "ms": 550,
+        "offset": 0.0007183378593146258,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 0.0,
+        "free": [
+          0.6,
+          36.0
+        ]
+      },
+      {
+        "ok": true,
+        "held": true,
+        "stop": false,
+        "ms": 450,
+        "offset": 0.0007183378593146258,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 49.8151685683451,
+        "free": [
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    [
+      {
+        "ok": false,
+        "held": true,
+        "stop": false,
+        "ms": 550,
+        "offset": 0.005048472171687673,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 0.0,
+        "free": [
+          0.6,
+          36.0
+        ]
+      },
+      {
+        "ok": true,
+        "held": true,
+        "stop": false,
+        "ms": 450,
+        "offset": 0.005048472171687673,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 57.881337747171244,
+        "free": [
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    [
+      {
+        "ok": false,
+        "held": true,
+        "stop": false,
+        "ms": 550,
+        "offset": 0.017936116864758742,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 0.0,
+        "free": [
+          0.6,
+          36.0
+        ]
+      },
+      {
+        "ok": false,
+        "held": true,
+        "stop": false,
+        "ms": 550,
+        "offset": 0.017936116864758742,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 0.0,
+        "free": [
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    [
+      {
+        "ok": false,
+        "held": true,
+        "stop": false,
+        "ms": 550,
+        "offset": 0.0111775477629163,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 0.0,
+        "free": [
+          0.6,
+          36.0
+        ]
+      },
+      {
+        "ok": true,
+        "held": true,
+        "stop": false,
+        "ms": 450,
+        "offset": 0.0111775477629163,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 55.23038849696475,
+        "free": [
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    [
+      {
+        "ok": false,
+        "held": true,
+        "stop": false,
+        "ms": 550,
+        "offset": 0.0008370396215589201,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 0.0,
+        "free": [
+          0.6,
+          36.0
+        ]
+      },
+      {
+        "ok": true,
+        "held": true,
+        "stop": false,
+        "ms": 450,
+        "offset": 0.0008370396215589201,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 53.328130359601005,
+        "free": [
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    [
+      {
+        "ok": false,
+        "held": true,
+        "stop": false,
+        "ms": 550,
+        "offset": 0.0023120486112208627,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 0.0,
+        "free": [
+          0.6,
+          36.0
+        ]
+      },
+      {
+        "ok": true,
+        "held": true,
+        "stop": false,
+        "ms": 450,
+        "offset": 0.0023120486112208627,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 55.42422970546645,
+        "free": [
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    [
+      {
+        "ok": false,
+        "held": true,
+        "stop": false,
+        "ms": 550,
+        "offset": 0.017155183059582347,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 0.0,
+        "free": [
+          0.6,
+          36.0
+        ]
+      },
+      {
+        "ok": true,
+        "held": true,
+        "stop": false,
+        "ms": 450,
+        "offset": 0.017155183059582347,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 55.021018668249084,
+        "free": [
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    [
+      {
+        "ok": false,
+        "held": true,
+        "stop": false,
+        "ms": 550,
+        "offset": 0.007296466909846762,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 0.0,
+        "free": [
+          0.6,
+          36.0
+        ]
+      },
+      {
+        "ok": true,
+        "held": true,
+        "stop": false,
+        "ms": 450,
+        "offset": 0.007296466909846762,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 59.20494454830828,
+        "free": [
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    [
+      {
+        "ok": false,
+        "held": true,
+        "stop": false,
+        "ms": 550,
+        "offset": 0.010986469125104488,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 0.0,
+        "free": [
+          0.6,
+          36.0
+        ]
+      },
+      {
+        "ok": true,
+        "held": true,
+        "stop": false,
+        "ms": 400,
+        "offset": 0.010986469125104488,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 46.922678546117375,
+        "free": [
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    [
+      {
+        "ok": false,
+        "held": true,
+        "stop": false,
+        "ms": 550,
+        "offset": 0.0010232111463516769,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 0.0,
+        "free": [
+          0.6,
+          36.0
+        ]
+      },
+      {
+        "ok": true,
+        "held": true,
+        "stop": false,
+        "ms": 450,
+        "offset": 0.0010232111463516769,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 47.39683175114162,
+        "free": [
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    [
+      {
+        "ok": false,
+        "held": true,
+        "stop": false,
+        "ms": 550,
+        "offset": 0.01032319506992604,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 0.0,
+        "free": [
+          0.6,
+          36.0
+        ]
+      },
+      {
+        "ok": true,
+        "held": true,
+        "stop": false,
+        "ms": 450,
+        "offset": 0.01032319506992604,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 57.138627504109586,
+        "free": [
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    [
+      {
+        "ok": false,
+        "held": true,
+        "stop": false,
+        "ms": 550,
+        "offset": 0.022103749167546087,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 0.0,
+        "free": [
+          0.6,
+          36.0
+        ]
+      },
+      {
+        "ok": false,
+        "held": true,
+        "stop": false,
+        "ms": 550,
+        "offset": 0.022103749167546087,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 0.0,
+        "free": [
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    [
+      {
+        "ok": false,
+        "held": true,
+        "stop": false,
+        "ms": 550,
+        "offset": 0.007941134247959999,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 0.0,
+        "free": [
+          0.6,
+          36.0
+        ]
+      },
+      {
+        "ok": true,
+        "held": true,
+        "stop": false,
+        "ms": 400,
+        "offset": 0.007941134247959999,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 45.655822052589556,
+        "free": [
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    [
+      {
+        "ok": false,
+        "held": true,
+        "stop": false,
+        "ms": 550,
+        "offset": 0.0005516017196764873,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 0.0,
+        "free": [
+          0.6,
+          36.0
+        ]
+      },
+      {
+        "ok": true,
+        "held": true,
+        "stop": false,
+        "ms": 450,
+        "offset": 0.0005516017196764873,
+        "penetration": 0.0,
+        "limit": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "end": 51.594891996496415,
+        "free": [
+          0.0,
+          0.0
+        ]
+      }
+    ]
+  ]
+}

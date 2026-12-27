@@ -1,0 +1,60 @@
+using NUnit.Framework;
+using UnityEngine;
+namespace Neuralife.R6.Tests
+{
+    public class R6Tests
+    {
+        [Test] public void MissingTimeIsTerminal()
+        {
+            var grip=new EmgWindow();
+            Assert.IsTrue(grip.Feed(0,new double[8]));
+            Assert.IsFalse(grip.Feed(2,new double[8]));
+            Assert.IsFalse(grip.Feed(3,new double[8]));
+        }
+        [Test] public void HandleOnly()
+        {
+            var d=new Hinge();
+            for(int i=0;i<40;i++)d.Move(true,false,true,10,.05f);
+            Assert.IsFalse(d.Unlocked);
+            for(int i=0;i<15;i++)d.Move(true,true,true,10,.05f);
+            Assert.Greater(d.Angle,45);
+        }
+        [Test] public void GridMeshAndUnload()
+        {
+            var pad=new Compression();
+            pad.Step(.02,.0002,true);
+            Assert.Less(pad.Y[12],.041);
+            var mesh=new Mesh();
+            try
+            {
+                var p=new Vector3[25];
+                for(int i=0;i<25;i++)p[i]=new Vector3(i/5,(float)pad.Y[i],i%5);
+                Surface.UpdateMesh(mesh,p,5);
+                Assert.AreEqual(96,mesh.triangles.Length);
+                for(int i=0;i<100;i++)pad.Step(0,.0002,true);
+                Assert.AreEqual(.06,pad.Y[12],.004);
+            }
+            finally { Object.DestroyImmediate(mesh); }
+        }
+        [Test] public void LostThumb()
+        {
+            var r=new Roll(20);r.Step(0,0,false,.01f);r.Step(.1f,0,true,.01f);
+            Assert.AreEqual(20,r.PalmDegrees);
+            Assert.IsTrue(r.Dropped);
+        }
+        [Test] public void ReachKeepsLengths()
+        {
+            Assert.IsFalse(Arm.Solve(Vector3.zero,Vector3.right,Vector3.down,.30f,.26f,out var e,out var w));
+            Assert.AreEqual(.30,e.magnitude,1e-5);
+            Assert.AreEqual(.26,(e-w).magnitude,1e-5);
+        }
+        [Test] public void MisalignmentIsTerminal()
+        {
+            var p=new VirtualElbow();
+            p.Step(1,2,VirtualElbow.Mode.Fixed,true,.1);
+            p.Step(1,2,VirtualElbow.Mode.Fixed,true);
+            Assert.IsTrue(p.Stopped);
+            Assert.AreEqual(0,p.Aid);
+        }
+    }
+}

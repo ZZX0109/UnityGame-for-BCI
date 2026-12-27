@@ -1,0 +1,271 @@
+"""Interactive offline bench. Empty line advances a tick, JSON replaces selected inputs."""
+
+import argparse, json
+from pathlib import Path
+import numpy as np
+from trial import Trial, finite
+import body, mechanism, soft, dexterity, exo, emg
+
+NAMES = {
+    "A": ["hand"],
+    "B": list(mechanism.JOINTS),
+    "C": ["sponge", "towel", "page", "rope"],
+    "D": list(dexterity.GOAL),
+    "E": ["reach"],
+    "F": list(exo.TARGETS),
+}
+
+
+class Lab:
+    def __init__(
+        self,
+        module,
+        name=None,
+        mode="need",
+        material=1,
+        scale=1.0,
+        level=0,
+        side="R",
+        angle=-60,
+    ):
+        self.m = module
+        self.name = name or NAMES[module][0]
+        if self.name not in NAMES[module]:
+            raise ValueError(NAMES[module])
+        self.k = 0
+        self.tr = Trial(module, self.name, condition="interactive", side=side)
+        self.level = level
+        self.finished = False
+        self.side = side
+        if module == "A":
+            self.model = emg.fit_fixture()
+            self.hand = emg.Hand(self.model)
+            self.window = emg.Window()
+        if module == "B":
+            self.obj = mechanism.Machine(
+                self.name, scale, 1 if side == "R" else -1, mechanism.Key(holder=side)
+            )
+            self.cmd = mechanism.commands(self.name, self.obj.sign)
+        if module == "C":
+            self.obj = soft.Net(self.name, material=material)
+        if module == "D":
+            self.obj = dexterity.Palm(
+                self.name, angle if self.name == "key" else 0, side
+            )
+        if module == "E":
+            self.obj = body.Solver(body.Profile.size(scale))
+        if module == "F":
+            self.obj = exo.Plant(
+                body.Profile.size(scale),
+                mode,
+                side,
+                device_side=side,
+                elbow_only=self.name == "lift",
+            )
+            if self.name == "home":
+                self.obj.q = np.deg2rad(exo.TARGETS["mid"])
+
+    def step(self, u):
+        if self.finished or self.tr.stopped:
+            raise ValueError("terminal; reset")
+        k = self.k
+        m = self.m
+        ev = ""
+        reason = ""
+        action = None
+        pred = None
+        assist = None
+        observed = estimated = None
+        dt = dict(A=50, B=50, C=1000 / 60, D=20, E=20, F=10)[m]
+        if not finite(u) or not u.get("valid", True) or u.get("cancel"):
+            if m == "C":
+                self.obj.clear("stop")
+            if m == "F":
+                self.obj.freeze("stop")
+            if m == "A":
+                self.hand.reset()
+                self.window = emg.Window()
+            return self.tr.log(
+                k * dt, {}, "STOP", "cancel" if u.get("cancel") else "loss"
+            )
+        if m == "A":
+            label = u.get("gesture", 1 if k < 10 or k >= 30 else 2)
+            block = emg.synthetic(123 + k, [label], 50).x
+            if u.get("flat"):
+                block[:, 2] = 0
+            state = dict(closure=self.hand.closed)
+            for j, x in enumerate(block):
+                value = self.window.feed(k * 50 + j, x)
+                if isinstance(value, str):
+                    reason = value
+                    self.hand.reset()
+                    break
+                if value is not None:
+                    p, c = self.model.infer(value[None])
+                    state = self.hand.apply(int(p[0]), c[0], value)
+                    state["rms"] = value[:8].tolist()
+                    action = state["action"]
+                    pred = state["prediction"]
+            self.finished = k >= 44
+        elif m == "B":
+            default = self.cmd[k] if k < len(self.cmd) else dict(grip=True)
+            default = dict(
+                default,
+                side=("L" if default.get("side") == "R" else "R")
+                if self.side == "L" and "side" in default
+                else default.get("side", self.side),
+            )
+            args = {**default, **u}
+            ev = self.obj.step(k, **args)
+            state = self.obj.state()
+            action = self.obj.owner
+            reason = self.obj.stop
+            self.finished = self.obj.done
+        elif m == "C":
+            args = soft.motion(self.obj, k, fold=u.get("fold", False))
+            if u.get("release"):
+                self.obj.pins.clear()
+                args["targets"] = {}
+            for key in ("depth", "center", "targets", "capsules", "palm"):
+                if key in u:
+                    args[key] = u[key]
+            self.obj.step(**args)
+            state = self.obj.state()
+            reason = self.obj.stop
+            action = list(self.obj.pins)
+            assist = "one-way"
+            self.finished = k >= 84
+        elif m == "D":
+            args = dexterity.input_at(
+                self.name, k, self.obj.start, self.side, fault=u.get("fault", "")
+            )
+            if "speed" in u:
+                args["pads"]["thumb"].speed = u["speed"]
+            for key in (
+                "move",
+                "aid",
+                "release",
+                "table",
+                "mu",
+                "mass",
+                "offset",
+                "wrist",
+                "cross",
+                "support",
+                "insert",
+            ):
+                if key in u:
+                    args[key] = u[key]
+            ev = self.obj.step(k, **args)
+            reason = self.obj.stop
+            state = self.obj.state()
+            action = ev
+            self.finished = k >= (23 if self.name == "button" else 31)
+            state["strict"] = self.obj.score()
+        elif m == "E":
+            j = body.reference(self.obj.p, min(1, k / 30), u.get("route", "combined"))
+            obs = {s: j[s] for s in body.MASKS[u.get("level", self.level)]}
+            if "wrist" in u:
+                obs["Rwrist"] = np.asarray(u["wrist"])
+            state = self.obj.solve(obs)
+            if state is None:
+                reason = "invalid wrist"
+                state = {}
+            else:
+                observed = list(obs)
+                estimated = sorted(state["joints"].keys() - obs.keys())
+                ev = "unreachable" if state["unreachable"] else "estimate"
+            self.finished = k >= 30
+        else:
+            g, v = exo.schedule(self.obj, self.name, k, u.get("strength", 0.88))
+            if "goal" in u:
+                g = np.deg2rad(u["goal"])
+            self.obj.step(k, g, v, stuck=u.get("jam", False))
+            state = self.obj.state(
+                self.obj.geometry(np.deg2rad(exo.TARGETS[self.name]))[1]
+            )
+            reason = self.obj.stop
+            assist = self.obj.mode
+            self.finished = k >= 300
+        self.k += 1
+        state["control"] = u
+        return self.tr.log(
+            k * dt,
+            state,
+            "STOP" if reason else ev,
+            reason,
+            pred,
+            action,
+            assist,
+            observed,
+            estimated,
+            outcome="end" if self.finished else "running",
+        )
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("module", choices=NAMES)
+    p.add_argument("name", nargs="?")
+    p.add_argument("--mode", choices=exo.MODES, default="need")
+    p.add_argument("--level", type=int, choices=range(3), default=0)
+    p.add_argument("--material", type=int, choices=range(3), default=1)
+    p.add_argument("--scale", type=float, default=1.0)
+    p.add_argument("--side", choices=["L", "R"], default="R")
+    p.add_argument("--angle", type=float, default=-60)
+    p.add_argument("--save", type=Path)
+    args = vars(p.parse_args())
+    dest = args.pop("save")
+    lab = Lab(**args)
+    index = 0
+    print(
+        "Enter advances one step | JSON overrides | n 10 | auto | loss | stop | reset | quit"
+    )
+    while True:
+        try:
+            cmd = input(f"{lab.name} {lab.k}> ").strip()
+        except EOFError:
+            cmd = "quit"
+        if cmd in ["quit", "reset"]:
+            if dest and lab.tr.frames:
+                lab.tr.save(dest.with_name(dest.stem + f"-{index}.jsonl"))
+            if cmd == "quit":
+                break
+            lab = Lab(**args)
+            index += 1
+            continue
+        try:
+            steps = (
+                int(cmd[2:]) if cmd.startswith("n ") else 501 if cmd == "auto" else 1
+            )
+            if not 1 <= steps <= 501:
+                raise ValueError("1..501")
+            u = (
+                {"valid": False}
+                if cmd == "loss"
+                else {"cancel": True}
+                if cmd == "stop"
+                else json.loads(cmd)
+                if cmd.startswith("{")
+                else {}
+            )
+            for _ in range(steps):
+                f = lab.step(u)
+                if lab.finished or lab.tr.stopped:
+                    break
+            state = {
+                k: v for k, v in f["state"].items() if k not in ["particles", "joints"]
+            }
+            print(
+                f["sample_ms"],
+                f["event"],
+                f["reason"],
+                state,
+                "RESET" if lab.finished or lab.tr.stopped else "",
+            )
+        except (ValueError, TypeError, IndexError, KeyError) as e:
+            print("input error", e)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,270 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Neuralife.R6
+{
+    // One accumulator for the whole lab. Rendering never advances the simulation.
+    public sealed class R6Lab : MonoBehaviour
+    {
+        [Range(0,5)] public int Page;
+        public bool Stopped { get; private set; }
+        static readonly string[] Names={"A  EMG","B  Door","C  Sponge","D  Key","E  Body","F  Exo"};
+        static readonly Color Aqua=new Color(.2f,.88f,.78f), Gold=new Color(1,.66f,.26f),
+            Slate=new Color(.25f,.42f,.52f), White=new Color(.83f,.95f,1);
+        readonly List<Transform> shapes=new List<Transform>();
+        readonly List<Material> materials=new List<Material>();
+        int used,tick,material=1;
+        float accumulator,input,flexion;
+        bool pause,grip,contact=true,move,turn,thumb=true;
+        string status="";
+        EmgWindow signal;
+        Hinge door;
+        Compression foam;
+        Roll roll;
+        VirtualElbow exo;
+        VirtualElbow.Mode mode=VirtualElbow.Mode.Need;
+        Mesh mesh;
+        GameObject surface;
+        Camera view;
+        Shader shader;
+        readonly double[] sample=new double[8];
+        readonly Vector3[] top=new Vector3[25];
+
+        void Start()
+        {
+            shader=Shader.Find("Universal Render Pipeline/Lit");
+            if (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline==null || !shader)
+                shader=Shader.Find("Standard");
+            view=new GameObject("R6 view").AddComponent<Camera>();
+            view.transform.SetParent(transform,false);
+            view.orthographic=true;view.orthographicSize=1.08f;
+            view.transform.position=new Vector3(1.5f,1.35f,-3);
+            view.transform.LookAt(new Vector3(-.21f,.75f,0));
+            view.clearFlags=CameraClearFlags.SolidColor;view.backgroundColor=new Color(.045f,.13f,.16f);
+            var lightSource=new GameObject("Lab light").AddComponent<Light>();
+            lightSource.transform.SetParent(transform,false);
+            lightSource.type=LightType.Directional;lightSource.intensity=1.45f;
+            lightSource.transform.rotation=Quaternion.Euler(44,-30,0);
+            surface=new GameObject("XPBD top");
+            surface.transform.SetParent(transform,false);
+            mesh=new Mesh { name="R6 compression" };
+            surface.AddComponent<MeshFilter>().sharedMesh=mesh;
+            surface.AddComponent<MeshRenderer>().sharedMaterial=CreateMaterial(Aqua);
+            ResetLab(Page);
+        }
+        Material CreateMaterial(Color color)
+        {
+            var m=new Material(shader) { color=color };materials.Add(m);return m;
+        }
+        public void ResetLab(int page)
+        {
+            Page=Mathf.Clamp(page,0,5);
+            signal=new EmgWindow();door=new Hinge();foam=new Compression();
+            roll=new Roll(-60);exo=new VirtualElbow();
+            Stopped=pause=grip=turn=move=false;thumb=contact=true;
+            input=flexion=accumulator=0;tick=0;status="";
+        }
+        public void Halt()
+        {
+            Stopped=true;move=turn=grip=false;
+            signal?.Stop();door?.Move(false,false,false,0,0);foam?.Step(0,0,false);
+            exo?.Step(0,0,mode,false);roll?.Step(0,0,false,.01f);
+        }
+        void OnApplicationFocus(bool focus) { if (!focus) Halt(); }
+        void OnDisable() { Halt(); }
+        void OnDestroy()
+        {
+            if(mesh) Destroy(mesh);
+            foreach(var mat in materials) if(mat) Destroy(mat);
+        }
+        public void Advance()
+        {
+            if(Stopped || pause) return;
+            switch(Page)
+            {
+                case 0:
+                    for(int j=0;j<10;j++)
+                    {
+                        int ms=tick*10+j;
+                        for(int c=0;c<8;c++) sample[c]=Math.Sin((.22+.015*c)*ms)*(grip ? .00011 : .000014);
+                        if(!signal.Feed(ms,sample)) { Halt();return; }
+                    }
+                    break;
+                case 1: door.Move(true,contact,grip,turn ? .8f : 0,move ? .003f : 0);break;
+                case 2: foam.Step(input*.025,new[]{.00002,.0002,.002}[material],true);break;
+                case 3: roll.Step(turn ? .015f : 0,turn?-.015f:0,thumb,.01f);if(roll.Dropped) Halt();break;
+                case 4: flexion=Mathf.MoveTowards(flexion,input,.018f);break;
+                case 5:
+                    double goal=Math.PI/9+input*1.45;
+                    exo.Step(goal,.88*3*(goal-Math.PI/9),mode,true);
+                    if(exo.Stopped) Halt();
+                    break;
+            }
+            tick++;
+        }
+        void Update()
+        {
+            if(!pause && !Stopped)
+            {
+                accumulator+=Time.unscaledDeltaTime;
+                if(accumulator>.25f) Halt();
+                while(!Stopped && accumulator>=.01f){Advance();accumulator-=.01f;}
+            }
+            used=0;
+            surface.SetActive(Page==2);
+            if(Page==0) Hand();
+            else if(Page==1) Door();
+            else if(Page==2) Sponge();
+            else if(Page==3) Key();
+            else Body();
+            for(int i=used;i<shapes.Count;i++)shapes[i].gameObject.SetActive(false);
+        }
+        void Box(Vector3 p,Vector3 size,Color color,Quaternion rotation)
+        {
+            if (used==shapes.Count)
+            {
+                var g=GameObject.CreatePrimitive(PrimitiveType.Cube);
+                g.transform.SetParent(transform,false);
+                Destroy(g.GetComponent<Collider>());
+                g.GetComponent<Renderer>().sharedMaterial=CreateMaterial(color);
+                shapes.Add(g.transform);
+            }
+            Transform t=shapes[used++];
+            t.gameObject.SetActive(true);t.SetPositionAndRotation(p,rotation);t.localScale=size;
+            t.GetComponent<Renderer>().sharedMaterial.color=color;
+        }
+        void Bar(Vector3 a,Vector3 b,float width,Color c)
+        {
+            Box((a+b)*.5f,new Vector3(width,width,(b-a).magnitude),c,Quaternion.FromToRotation(Vector3.forward,b-a));
+        }
+        void Hand()
+        {
+            float curl=(float)signal.Closure;
+            Box(new Vector3(0,.68f,0),new Vector3(.56f,.55f,.14f),Slate,Quaternion.identity);
+            Bar(new Vector3(0,-.06f,0),new Vector3(0,.53f,0),.26f,White);
+            for(int i=0;i<5;i++)
+            {
+                Vector3 p=new Vector3((i-2)*.14f,i==0 ? .67f : .95f,0);
+                for(int j=0;j<3;j++)
+                {
+                    Vector3 end=p+Quaternion.Euler(-(j+1)*curl*68,0,i==0?52:0)*Vector3.up*(i==0 ? .13f : .18f);
+                    Bar(p,end,.09f,Aqua);p=end;
+                }
+            }
+            for(int i=0;i<8;i++)
+            {
+                float value=(float)signal.Rms[i]*4800;
+                Box(new Vector3(.48f+i*.068f,.46f+.5f*value,0),new Vector3(.04f,.01f+value,.04f),Gold,Quaternion.identity);
+            }
+            status="Synthetic 8ch RMS  |  closure "+curl.ToString("F2");
+        }
+        void Door()
+        {
+            Vector3 axis=new Vector3(-.42f,.8f,0);
+            Quaternion rot=Quaternion.Euler(0,door.Angle,0);
+            Box(axis+rot*Vector3.right*.45f,new Vector3(.9f,1.48f,.06f),Slate,rot);
+            Bar(axis-Vector3.up*.78f,axis+Vector3.up*.78f,.06f,White);
+            Vector3 h=axis+rot*new Vector3(.77f,0,-.12f);
+            Bar(h,h+rot*Quaternion.Euler(0,0,door.Lever)*Vector3.left*.23f,.052f,door.Unlocked?Aqua:Gold);
+            status=(door.Unlocked?"Unlocked":"Locked")+"  lever "+door.Lever.ToString("F1")+"  door "+door.Angle.ToString("F1");
+        }
+        void Sponge()
+        {
+            for(int i=0;i<25;i++)
+            {
+                float y=(float)foam.Y[i]*9;
+                var p=new Vector3((i/5-2)*.24f,.37f+y,(i%5-2)*.24f);
+                top[i]=p;
+                Box(p-Vector3.up*(y*.5f+.006f),new Vector3(.227f,y,.227f),Slate,Quaternion.identity);
+            }
+            Surface.UpdateMesh(mesh,top,5);
+            Bar(new Vector3(0,1.53f,0),top[12],.16f,Gold);
+            status="One-way XPBD columns  |  depth mm "+((.06-foam.Y[12])*1000).ToString("F2");
+        }
+        void Key()
+        {
+            Vector3 p=new Vector3(0,.84f,0);
+            Quaternion q=Quaternion.Euler(0,0,roll.PalmDegrees);
+            Bar(p-q*Vector3.right*.36f,p+q*Vector3.right*.52f,.10f,Gold);
+            Box(p-q*Vector3.right*.37f,new Vector3(.27f,.3f,.08f),Gold,q);
+            Bar(p+q*Vector3.right*.46f,p+q*new Vector3(.46f,-.16f,0),.09f,Gold);
+            for(int i=-1;i<=1;i+=2) Box(p+new Vector3(0,0,.12f*i),new Vector3(.2f,.22f,.1f),i==1||thumb?Aqua:Slate,Quaternion.identity);
+            status="Palm angle "+roll.PalmDegrees.ToString("F1")+" deg   "+(Mathf.Abs(roll.PalmDegrees)<=5 && !roll.Dropped?"Aligned":"Adjust");
+        }
+        void Body()
+        {
+            Vector3 hip=new Vector3(0,.53f,0),neck=hip+Vector3.up*.5f;
+            Bar(hip,neck,.24f,Slate);
+            Box(neck+Vector3.up*.16f,Vector3.one*.18f,White,Quaternion.identity);
+            Box(hip-Vector3.up*.09f,new Vector3(.5f,.05f,.5f),Slate,Quaternion.identity);
+            for(int i=-1;i<=1;i+=2)
+            {
+                var h=hip+Vector3.right*(i*.095f);var knee=h-Vector3.forward*.42f;
+                Bar(h,knee,.1f,White);Bar(knee,knee-Vector3.up*.43f,.08f,White);
+                Bar(knee-Vector3.up*.43f,knee-Vector3.up*.43f-Vector3.forward*.18f,.06f,Slate);
+            }
+            var shoulder=neck+Vector3.right*.19f;
+            Bar(neck-Vector3.right*.19f,shoulder,.11f,Slate);
+            Bar(neck-Vector3.right*.19f,hip-Vector3.right*.25f,.072f,White);
+            Vector3 e,w;
+            if(Page==4)
+            {
+                Vector3 target=shoulder+new Vector3(.05f,-.28f,-.25f-.4f*flexion);
+                bool ok=Arm.Solve(shoulder,target,new Vector3(1,-1,0),.3f,.26f,out e,out w);
+                Box(target,Vector3.one*.07f,Gold,Quaternion.identity);
+                status=(ok?"Estimated":"Unreachable")+"  residual mm "+(1000*Vector3.Distance(w,target)).ToString("F1");
+            }
+            else
+            {
+                e=shoulder-Vector3.up*.30f;
+                w=e+Quaternion.Euler((float)exo.Angle*Mathf.Rad2Deg,0,0)*Vector3.down*.26f;
+                var off=Vector3.right*.075f;
+                Bar(shoulder+off,e+off,.055f,Aqua);Bar(e+off,w+off,.055f,Aqua);
+                Bar(e-off,e+off,.05f,Gold);
+                Box((shoulder+e)*.5f,new Vector3(.18f,.05f,.14f),Slate,Quaternion.identity);
+                Box((e+w)*.5f,new Vector3(.18f,.05f,.14f),Slate,Quaternion.Euler((float)exo.Angle*Mathf.Rad2Deg,0,0));
+                status=mode+" virtual elbow  |  aid Nm "+exo.Aid.ToString("F2")+"  W+ J "+exo.Positive.ToString("F2");
+            }
+            Bar(shoulder,e,.07f,White);Bar(e,w,.065f,White);Box(w,Vector3.one*.075f,Aqua,Quaternion.identity);
+        }
+        void OnGUI()
+        {
+            GUILayout.BeginArea(new Rect(12,12,Mathf.Min(Screen.width-24,630),260),GUI.skin.box);
+            int page=GUILayout.Toolbar(Page,Names);
+            if(page!=Page) ResetLab(page);
+            GUILayout.Label("R6   |   OFFLINE   |   "+(Stopped?"STOP / reset required":status));
+            GUILayout.BeginHorizontal();
+            if(GUILayout.Button("Reset")) ResetLab(Page);
+            if(GUILayout.Button("Stop / signal loss")) Halt();
+            if(GUILayout.Button(pause?"Resume":"Pause")) pause=!pause;
+            GUILayout.EndHorizontal();
+            GUI.enabled=!Stopped;
+            if(Page==0)grip=GUILayout.Toggle(grip,"Synthetic fist");
+            if(Page==1)
+            {
+                contact=GUILayout.Toggle(contact,"Handle contact (off = panel)");
+                grip=GUILayout.Toggle(grip,"Grip");
+                turn=GUILayout.Toggle(turn,"Twist");
+                move=GUILayout.Toggle(move,"Pull");
+            }
+            if(Page==2) material=GUILayout.Toolbar(material,new[]{"Firm","Medium","Soft"});
+            if(Page==3)
+            {
+                thumb=GUILayout.Toggle(thumb,"Thumb contact");
+                turn=GUILayout.Toggle(turn,"Roll key");
+            }
+            if(Page==5)
+            {
+                int choice=GUILayout.Toolbar((int)mode,new[]{"None","Fixed","Need","Teach"});
+                if(choice!=(int)mode){mode=(VirtualElbow.Mode)choice;ResetLab(Page);}
+            }
+            if(Page==2 || Page>=4)
+            {
+                GUILayout.Label(Page==2?"Press / release":"Target");
+                input=GUILayout.HorizontalSlider(input,0,1);
+            }
+            GUI.enabled=true;GUILayout.EndArea();
+        }
+    }
+}

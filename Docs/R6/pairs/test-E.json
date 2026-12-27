@@ -1,0 +1,1814 @@
+{
+  "sha": "26bd115b0fc409cbb821c0155172a1eeaa98019d",
+  "first_seed": 62000,
+  "summary": {
+    "n": 100,
+    "before": 100,
+    "after": 100,
+    "changes": {
+      "1->1": 100
+    }
+  },
+  "rows": [
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.020284507292313715,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007860919277808796
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.004878617891395559,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007860919277808796
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.0028104019160836314,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007559128310754319
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0028104019160836314,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007559128310754319
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.0031298367864491332,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.008418311176451589
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0031298367864491332,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.008418311176451589
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.018315011420259947,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007097674312324282
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.004404935308921792,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007097674312324322
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.0032806240222384873,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007941494774598401
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0032806240222384873,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007941494774598401
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.009441139414240391,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006782340538611008
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.006958913331060518,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0.0005085442184521449,
+        "jump": 0.006782340538611008
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.010918228902918738,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006722960915961984
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0037537403960957345,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006722960915961984
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.018360820255591936,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007471198092948917
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.012358237273890594,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0.001083044047798909,
+        "jump": 0.007471198092948917
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.0023785319059637625,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006717405490575178
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.002378531905963772,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006717405490575178
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.002797197755319296,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007523613125227946
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.002797197755319296,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007523613125227946
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.009506698207905888,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.0068294367676179964
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.007007235672590512,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0.0005120755237347785,
+        "jump": 0.0068294367676179964
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.003473468837668013,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.008408319404199454
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.003473468837668013,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.008408319404199454
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.0029830865862186164,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007221237903533004
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0029830865862186164,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007221237903533004
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.002762713167086498,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007802403049940025
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.002762713167086498,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007802403049940025
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.0029222204305747548,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007073897564097898
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0029222204305747548,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007073897564097898
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.002787242428739655,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007871678133656728
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.002787242428739655,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007871678133656728
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.009871048664371015,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006753504209458576
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0033937147180868234,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006753504209458587
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.0031517533306987503,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007629534026727107
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0031517533306987503,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007629534026727107
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.01353581856282364,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.00833475648592498
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.004653680499399544,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.00833475648592498
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.0023786517998769354,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.0063978515168865305
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0023786517998769354,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.0063978515168865305
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.009653253837346377,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.00693471963053353
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.007115259490342526,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0.0005199696999314551,
+        "jump": 0.00693471963053353
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.02254554125482864,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007863430429551803
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.005422418171265228,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007863430429551803
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.017895851014629236,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007281997542101947
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.012045277388390502,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0.0010556170504303353,
+        "jump": 0.007281997542101947
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.01907392681346936,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006652601275826778
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0045874617150115345,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006652601275826829
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.011491063738339875,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007075687190899077
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0039506838089084255,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007075687190899129
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.0024344986923372546,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006548062710327753
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0024344986923372633,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006548062710327753
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.00273336943684454,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007719531033740819
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.00273336943684454,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007719531033740819
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.011600215667062796,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007936553450587996
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.003988210774847895,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007936553450588038
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.0028695526567147777,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006946403267871547
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0028695526567148037,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006946403267871547
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.010729514952286467,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007707885778146886
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.007908554398069643,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0.000577942190701175,
+        "jump": 0.007707885778146886
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.010760244565289248,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007729961365727983
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.007931204705855663,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0.0005795974323348774,
+        "jump": 0.007729961365727983
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.0025392696176381882,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006829864705641602
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0025392696176382073,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006829864705641602
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.010843125591193825,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006676715628940085
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.003727919510894572,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006676715628940085
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.002661052053142592,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007515293626151018
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.002661052053142592,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007515293626151018
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.0030566918655581385,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.00739941618220657
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0030566918655581385,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.00739941618220657
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.0025041087344447924,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007072057229747761
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.002504108734444813,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007072057229747761
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.011556706044324459,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.0071161068103714345
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.003973251954150513,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.0071161068103714345
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.002618037919063839,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007041727533477403
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.002618037919063848,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007041727533477403
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.02098332451045076,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.008538320831198319
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.014123383350273666,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0.0012377368983368386,
+        "jump": 0.008538320831198319
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.012983885460580515,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007994900570867663
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.004463923204488969,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007994900570867663
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.0027469124959858546,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007757779089025266
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0027469124959858546,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007757779089025266
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.011477249038067553,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007067180711430444
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.00394593424751592,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007067180711430444
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.017245052051706886,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006683029573582314
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.004147599853676745,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006683029573582314
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.0103526159403625,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.0063746815499000345
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.003559279898428815,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.0063746815499000345
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.010924361179010616,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.00672673689948992
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0037558487025519116,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.00672673689948992
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.011888470927870968,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.008540458389437436
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.008762802369076424,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0.0006403690159989539,
+        "jump": 0.008540458389437476
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.018341022481978483,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007107754461353909
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.00441119121788944,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007107754461353909
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.019525293017978767,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.0075666985684219945
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.004696019601538314,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.0075666985684219945
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.020880273500980942,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.0072826185971388725
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.005021905359156455,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.0072826185971388725
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.02066909442656843,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.008009959546526868
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.004971114773224522,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.008009959546526868
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.018600266766996186,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006487398197284525
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.004473541946398814,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006487398197284525
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.017603402285566675,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006821902173294075
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.004233786510177718,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006821902173294075
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.002679872923517187,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007208044931029708
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.002679872923517187,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007208044931029708
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.017027077059126948,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006928484886937448
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.011460526024888439,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0.0010043709487698171,
+        "jump": 0.00692848488693746
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.017445109954024162,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007098586577584664
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.011741894157222165,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0.0010290293263531258,
+        "jump": 0.007098586577584623
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.00275309760512982,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007775246959024889
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.00275309760512982,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007775246959024889
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.0035426112287745776,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.008575694249336753
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0035426112287745776,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.008575694249336753
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.01995794650094185,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006960929527174698
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.004800076899669398,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006960929527174698
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.015450263208887465,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.00628686384458474
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.01039920962252992,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0.0009113599159719099,
+        "jump": 0.00628686384458474
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.00996020178935771,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006814500363500181
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0034243659976740492,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006814500363500181
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.01220080786222844,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007512716131001317
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.004194697303443253,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007512716131001328
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.010295975382837656,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.0063398048077211
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0035398065982508494,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.0063398048077211375
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.016784464727441013,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006829763546355409
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.011297229357375262,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0.0009900600499048728,
+        "jump": 0.006829763546355472
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.017092880413560444,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006624058017280645
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.004111001120183925,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006624058017280645
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.024394209452256222,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.008508208640617455
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.005867040543071206,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.008508208640617517
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.0033841178429684813,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.00819202504900927
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0033841178429684813,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.00819202504900927
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.0234642156308921,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.008183845537884565
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0056433681397728705,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.008183845537884565
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.002902425611168164,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.00819697633130853
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.002902425611168164,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.00819697633130853
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.018004460312409744,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.00732619173207597
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.012118379758188693,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0.0010620235536180633,
+        "jump": 0.00732619173207597
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.002626424772005028,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007417499903958876
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.002626424772005028,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007417499903958876
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.01638680195172636,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006350429197398935
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.003941182501126901,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006350429197398935
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.002429073240729176,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006860143386502916
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.002429073240729176,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006860143386502916
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.01915558118044675,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006681080673448612
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.004607100370755343,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006681080673448612
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.0030883421970750095,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.0074760329906710015
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0030883421970750095,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.0074760329906710015
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.011929569449502119,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.008161888390343056
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.004101444213049479,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.008161888390343056
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.01192506750914957,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.008158808284656684
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0040998964239792445,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.008158808284656684
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.013890676391365793,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.008553262191678575
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.004775682353153822,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.008553262191678575
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.010900763328868707,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006712206390410484
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.003747735646476037,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006712206390410495
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.012050209691263292,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.00824442717707856
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.00414292091709371,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.00824442717707856
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.021599822127017092,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.008370647396491045
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.005194963681457396,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.008370647396491087
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.0025859595796617054,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006259901881469855
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0025859595796617054,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006259901881469855
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.0025487086775697475,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.0071980155581081165
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0025487086775697475,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.0071980155581081165
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.010094790767870239,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007251911623130171
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.007440709321889716,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0.0005437529577988487,
+        "jump": 0.007251911623130171
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.0024321695849776155,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006868888024236427
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0024321695849776246,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006868888024236427
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.009852692652143894,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.0067409455229339894
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0033874038314750006,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.00674094552293403
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.012141910245113937,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.008307166212969985
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0041744480151601,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.008307166212969985
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.010779302100533229,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.00774365194778386
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.007945251711227348,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0.0005806239609074115,
+        "jump": 0.00774365194778386
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.002441721425770171,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006567489671454322
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0024417214257701813,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006567489671454322
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.01025469650152201,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007015985671281451
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0035256147173443413,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007015985671281451
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.01560213319707283,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.00634866123436963
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.01050142974791925,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0.0009203182241767638,
+        "jump": 0.006348661234369655
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.020938657472806974,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.0073029817499000215
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.005035947262438442,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.0073029817499000215
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.002687801319976117,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.00759083840713374
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.002687801319976117,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.00759083840713374
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.010566522948329753,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.0075907953267298055
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.007788415590726138,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0.0005691626739893207,
+        "jump": 0.0075907953267298055
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.009886089848620765,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.0071019847294613945
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.007286879201874836,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0.0005325113437082973,
+        "jump": 0.0071019847294613945
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.012535608828791704,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.008576524123413936
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.004309803510138032,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.008576524123413936
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.0023406855760534006,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006610520590818049
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.002340685576053423,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.006610520590818049
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.0028336661949677966,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.00800278726924256
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0028336661949677966,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.00800278726924256
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.01062410786868359,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.007632163272122016
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.00783086051737492,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0.0005722644689137857,
+        "jump": 0.007632163272122016
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.014002465743871814,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.008622097114851774
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0048141160782649494,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.008622097114851774
+      }
+    ],
+    [
+      {
+        "ok": true,
+        "mpjpe": 0.0035048423500195604,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.008484266109067648
+      },
+      {
+        "ok": true,
+        "mpjpe": 0.0035048423500195604,
+        "max_wrist": 0.0,
+        "tracked": 31,
+        "foot_slip": 0,
+        "jump": 0.008484266109067648
+      }
+    ]
+  ]
+}

@@ -1,0 +1,115 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Neuralife · R6 离线实验</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:28px 4vw 40px;background:#eef2f1;color:#172c32;font:15px/1.6 system-ui,sans-serif;max-width:1480px}
+header,.group,nav,.line{display:flex;gap:9px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}b{font-size:19px;letter-spacing:.02em}small,.muted{color:#5e7476}small{letter-spacing:.05em}
+nav{margin:26px 0 22px;border-bottom:1px solid #cad6d4;padding-bottom:18px}button,select{font:inherit;border:1px solid #c9d7d7;border-radius:9px;background:#fff;padding:8px 13px;color:inherit;cursor:pointer}button:hover{border-color:#1f847e}button.on,button.primary{background:#146b64;border-color:#146b64;color:white}button.warn{background:#9e412b;color:white}
+h1{font-size:27px;line-height:1.3;margin:0 0 4px}main{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(270px,1fr);gap:16px;margin-top:18px}section,aside{border:1px solid #dde5e3;background:white;border-radius:17px;overflow:hidden}aside{padding:19px;min-width:0}.line{justify-content:space-between}.info{padding:15px 19px}.foot{margin:16px 0;font-size:13px}
+canvas{width:100%;display:block;background:#10292f}input[type=range]{width:100%;accent-color:#19736b;margin:15px 0}
+#detail{font:13px/1.65 ui-monospace,monospace;white-space:pre-wrap;word-break:break-word;max-height:300px;overflow:auto}
+#event{border-radius:7px;background:#e5f4ed;color:#156457;padding:6px 12px;margin:14px 0}#event.bad{background:#ffebe2;color:#9c3f2a}
+#origin{font-size:13px;overflow-wrap:anywhere}.stamp{font:13px monospace}code{font-size:12px;word-break:break-all}
+@media(max-width:800px){main{grid-template-columns:1fr}body{padding:15px}nav{margin:15px 0}button,select{padding:7px 10px}h1{font-size:22px}.group{margin-top:7px}}
+</style>
+<header><b>Neuralife <span class="muted"> / R6</span></b><small>离线轨迹回放　·　仅仿真　·　无设备连接</small></header>
+<nav id="nav"></nav><div class="line"><div><h1 id="title">正在载入本地数据…</h1><span id="subtitle" class="muted"></span></div>
+<div class="group"><select id="task" aria-label="任务"></select><button id="bad">故障输入</button><button id="base">基线</button></div></div>
+<main><section><canvas id="plot" width="900" height="520"></canvas><div class="info">
+<div class="line"><div class="group"><button class="primary" id="play">播放</button><button id="back">上一步</button><button id="next">下一步</button><button id="reset">复位</button></div>
+<span class="stamp" id="clock"></span></div>
+<input type="range" min="0" id="seek" value="0" aria-label="时间"><div class="line"><span id="hint"></span><select id="speed" aria-label="速率"><option value=".25">0.25 ×</option><option value="1" selected>1 ×</option><option value="2">2 ×</option></select></div>
+</div></section><aside><b>事件与输入</b><div id="event"></div><div id="origin"></div><p id="inspect" class="muted"></p><div id="detail"></div></aside></main>
+<p class="foot muted">空间键播放 / 暂停，方向键逐帧。轨迹来自合成输入与模拟器。图示采用米、度、毫秒，画面按任务缩放。真实数据统计与手动控制见同版验收说明。<br><code>REVISION</code></p>
+<script>
+const $=s=>document.getElementById(s),ctx=$('plot').getContext('2d'),mint='#78ebc0',gold='#f7bd72',ink='#dae9e8',dim='#4b747c',coral='#ff795a';
+let data,group='A',row,frames,k=0,timer,bad=0,base=0,hits=[];
+const labels={A:'肌电',B:'机构',C:'柔性',D:'掌内',E:'人体',F:'外骨骼',X01:'握门',X02:'插钥匙',X03:'剪纸与穿扣',X04:'辅助伸手',X05:'取钥匙'};
+const line=(a,b,color=ink,w=4)=>{ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.lineCap='round';ctx.strokeStyle=color;ctx.lineWidth=w;ctx.stroke()};
+function dot(p,r,c){ctx.fillStyle=c;ctx.beginPath();ctx.arc(...p,r,0,Math.PI*2);ctx.fill()}
+function txt(s,x,y,color=ink,n=20){ctx.fillStyle=color;ctx.font=n+'px system-ui';ctx.fillText(s,x,y)}
+function frame(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
+function lever(x,y,length,deg,c,w=10){let a=deg*Math.PI/180;line([x,y],[x+length*Math.cos(a),y+length*Math.sin(a)],c,w)}
+function hand(o,x,y){
+ frame(x-42,y,84,130,dim);frame(x-67,y-100,134,120,'#468c8b');
+ for(let i=0;i<5;i++){let a=i?-.1:-.87;let p=[x-75+i*35,y-(i?98:28)];for(let j=0;j<3;j++){a+=o.closure*.83;let q=[p[0]+Math.sin(a)*38,p[1]-Math.cos(a)*38];line(p,q,mint,21);dot(p,6,dim);p=q}}
+}
+function body(j,x,ghost,obs){
+ const pt=p=>[x+225*(p[0]+.58*p[2]),425-270*p[1]+18*p[2]];
+ for(let path of ['pelvis spine chest head',...['L','R'].flatMap(s=>['chest '+['clavicle','shoulder','elbow','wrist','hand'].map(i=>s+i).join(' '),'pelvis '+['hip','knee','ankle','heel','toe'].map(i=>s+i).join(' ')])]){
+ let prev;for(let key of path.split(' ')){if(!j[key])continue;let p=pt(j[key]);if(prev)line(prev,p,ghost?dim:'#678b94',ghost?6:9);prev=p}
+ }
+ for(let [name,v] of Object.entries(j)){let p=pt(v);dot(p,name=='head'?16:6,ghost?dim:obs?.includes(name)?mint:gold);if(!ghost)hits.push({name,p,v})}
+ return pt
+}
+function series(read,x,y,w,h,color,scale=1){
+ let prev;frames.forEach((f,i)=>{let v=read(f.state);if(!Number.isFinite(v))return;
+ let p=[x+w*i/Math.max(1,frames.length-1),y-h*v/scale];if(prev)line(prev,p,i<=k?color:dim,3);if(i==k)dot(p,5,color);prev=p})
+}
+function mech(s){
+ const q=s.q;
+ if(s.kind=='door'){
+  line([145,175],[145,400],dim,15);line([145,190],[615,190],dim,3);lever(145,190,460,q*.52,mint,22);
+  let a=q*.52*Math.PI/180,p=[145+375*Math.cos(a),190+375*Math.sin(a)];dot(p,14,ink);lever(...p,95,s.handle,gold,13);
+  txt(s.unlocked?'已解锁':'锁定',705,235,s.unlocked?mint:gold,26);txt('门轴 '+q.toFixed(1)+'°',705,276);txt('把手 '+s.handle.toFixed(1)+'°',705,307)
+ }else if(s.kind=='drawer'){
+  frame(120,125,470,245,dim);frame(145+q*900,148,430,198,mint);frame(520+q*900,211,22,70,'#144549');txt(s.phase,150,406)
+ }else if(s.kind=='scissors'){for(let i of [-1,1]){lever(393,260,250,q*.5*i,ink,16);lever(393,260,-159,q*.5*i,gold,17)}
+  line([572,125],[572,390],s.cuts?coral:mint,24);dot([393,260],13,dim);txt('有效切线 '+s.cuts,660,250)
+ }else{frame(555,125,65,258,dim);let x=381+q*2300;line([x-108,255],[x+165,255],ink,22);dot([x-108,255],51,gold);lever(x-108,255,42,s.handle,dim,9);txt('深度 '+(q*1000).toFixed(2)+' mm',630,210);txt(s.handle.toFixed(1)+'°',630,246)}
+}
+function draw(){
+ hits=[];const f=frames[k],s=f.state,o=s.emg||s;ctx.clearRect(0,0,900,520);
+ for(let i=0;i<900;i+=36)for(let j=0;j<520;j+=36)dot([i,j],1,'#23444a');
+ txt(group+'   /   '+row.title,30,43,ink,22);txt((base?row.base:'实验组')+'  ·  '+(bad?'故障':'正常输入'),651,43,bad?coral:mint,17);
+ if(s.joints){
+ if(s.reference){body(s.reference,235,true);txt('完整参考',181,465);body(s.joints,635,false,f.observed_mask);txt('观测 / 估计',584,465)}
+ else{
+ let p=body(s.joints,265,false,f.observed_mask);
+ for(let key of ['Rshoulder','Relbow']){let a=p(s.joints[key]),b=p(key=='Rshoulder'?s.elbow:s.wrist);line(a,b,'#4faad8',12);dot(a,7,ink)}
+ dot(p(s.target),14,coral);dot(p(s.wrist),9,mint);
+ txt('腕部误差 · m',540,124);series(v=>v.error,540,238,290,95,mint,.75);txt('肩 / 肘辅助 · Nm',540,292);
+ line([540,390],[830,390],dim,2);[0,1].forEach(i=>series(v=>v.assist_Nm?.[i],540,390,290,69,[gold,mint][i],2))
+ if(s.phase)txt(s.phase+'   '+(s.emg?.action||''),253,478,gold)
+ }
+ }else if(s.particles){
+ let n=s.cfg.n,pts=s.particles.map(p=>[330+(p[0]+.5*p[2])*1440,315-1520*p[1]+p[2]*620]);
+ if(s.kind=='rope')dot([330,315],52,dim);
+ pts.forEach((p,i)=>{if(i&&(s.kind=='rope'||i%n))line(pts[i-1],p,mint,4);if(i>=n&&s.kind!='rope'&&(s.kind!='sponge'||Math.floor(i/n)%n))line(pts[i-n],p,dim);if(s.kind=='sponge'&&i>=n*n)line(pts[i-n*n],p,dim);dot(p,4,gold)});
+ if(s.kind=='sponge'){txt('压缩 · mm',596,141);series(v=>v.compression*1000,590,251,239,110,mint,20)}
+ txt('单向耦合   /   '+s.pins.length+' 个抓点',30,476)
+ }else if(s.q!==undefined){mech(s);txt('持有方  '+(s.owner||'—')+'    '+(s.emg?.action||''),32,472,mint)}
+ else if(s.relative!==undefined){
+ hand({closure:.17},392,315);let x=382+s.travel*2000;
+ lever(x,245,133,s.relative,gold,22);lever(x,245,-65,s.relative,gold,22);dot([x,245],14,ink);
+ txt('相对掌心  '+s.relative.toFixed(1)+'°',613,174);txt('接触',613,230);
+ Object.keys(s.contacts).forEach((v,i)=>txt(v,613,269+30*i,mint))
+ }else if(o.closure!==undefined){
+ hand(o,556,307);(o.rms||[]).forEach((v,i)=>{txt('CH '+(i+1),42,107+41*i,ink,17);frame(102,94+41*i,222,10,dim);frame(102,94+41*i,Math.min(222,v*2e6),10,mint)});
+ txt('闭合  '+Math.round(o.closure*100)+'%',693,215);txt(o.action||'拒判 / 停止',693,259,gold);series(v=>v.closure,660,381,184,80,mint)
+ }else txt('追踪中断，已停止',320,260,coral,28);
+ if(!f.valid){frame(0,478,900,42,'#863a2f');txt('STOP   '+f.reason,32,507,'white')}
+ $('clock').textContent=Math.round(f.sample_ms)+' ms  ·  '+(k+1)+' / '+frames.length;$('seek').value=k;
+ $('event').className=f.valid?'':'bad';$('event').textContent=[f.event,f.reason,f.outcome].filter(Boolean).join('  /  ');
+ $('origin').textContent='来源 '+f.source+' v'+f.source_version+'　对象 '+f.object_id+'　辅助 '+JSON.stringify(f.assist||'无')+'　接受 '+(f.accepted_action||'—');
+ $('inspect').textContent=s.joints?'点击关节检查坐标与来源。青色为观测点，橙色为模型估计。':'';
+ $('detail').textContent=Object.entries(s).filter(([key])=>!['particles','joints','reference'].includes(key)).map(([key,v])=>key+'  '+JSON.stringify(v,(a,b)=>typeof b=='number'?+b.toFixed(5):b)).join('\n');
+}
+function stop(){clearTimeout(timer);timer=null;$('play').textContent='播放'}
+function start(){if(k>=frames.length-1){stop();return}timer=setTimeout(()=>{k++;draw();start()},(frames[k+1].sample_ms-frames[k].sample_ms)/+$('speed').value);$('play').textContent='暂停'}
+function select(){
+ stop();row=data[+$('task').value];frames=row.variants[2*base+bad];k=0;$('seek').max=frames.length-1;
+ $('title').textContent=row.title;$('subtitle').textContent='实验组与基线对照　/　'+row.base;$('bad').className=bad?'warn':'';$('base').className=base?'on':'';
+ $('hint').textContent='末帧　'+[frames.at(-1).event,frames.at(-1).reason,frames.at(-1).outcome].filter(Boolean).join(' · ');draw()
+}
+function choose(id){
+ group=id;bad=base=0;$('task').replaceChildren();data.forEach((r,i)=>{if(r.id==id)$('task').add(new Option(r.title,i))});
+ for(let b of $('nav').children)b.className=b.dataset.id==id?'on':'';select()
+}
+$('plot').onclick=e=>{let r=e.target.getBoundingClientRect(),x=(e.clientX-r.left)*900/r.width,y=(e.clientY-r.top)*520/r.height;
+let h=hits.find(o=>Math.hypot(o.p[0]-x,o.p[1]-y)<14);if(h){let f=frames[k];$('inspect').textContent=h.name+' '+(f.observed_mask?.includes(h.name)?'观测':'估计')+' '+h.v.map(t=>t.toFixed(3)).join(', ')+' m  '+(f.state.angles?.[h.name]?.toFixed(1)??'—')+'°  残差 '+(f.state.errors?.[h.name]?.toFixed(4)??'NA')}};
+$('bad').onclick=()=>{bad^=1;select()};$('base').onclick=()=>{base^=1;select()};
+$('task').onchange=$('reset').onclick=select;$('play').onclick=()=>{if(timer)return stop();if(k==frames.length-1)k=0;draw();start()};
+$('seek').oninput=e=>{stop();k=+e.target.value;draw()};$('back').onclick=()=>{stop();k=Math.max(k-1,0);draw()};$('next').onclick=()=>{stop();k=Math.min(k+1,frames.length-1);draw()};
+document.onkeydown=e=>{if(['INPUT','SELECT'].includes(e.target.tagName))return;let b={Space:'play',ArrowRight:'next',ArrowLeft:'back'}[e.code];if(b){e.preventDefault();$(b).click()}};
+(async()=>{let bytes=Uint8Array.from(atob('PAYLOAD'),c=>c.charCodeAt(0));data=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+for(let [id,title] of Object.entries(labels)){let b=document.createElement('button');b.dataset.id=id;b.textContent=id+' '+title;b.onclick=()=>choose(id);$('nav').append(b)}choose('A')})().catch(e=>$('title').textContent=e.message)
+</script></html>

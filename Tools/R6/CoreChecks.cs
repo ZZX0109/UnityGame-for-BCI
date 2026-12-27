@@ -1,0 +1,45 @@
+using System;
+using Neuralife.R6;
+static class CoreChecks
+{
+    static int passed;
+    static void Verify(bool ok,string name)
+    {
+        if(!ok) throw new Exception(name);
+        passed++;
+    }
+    public static void Main()
+    {
+        var signal=new EmgWindow();
+        var v=new double[8];
+        for(int i=0;i<1500;i++)
+        {
+            for(int j=0;j<8;j++) v[j]=(i%2==0?-1:1)*(i<800?.00008:.00001);
+            if (!signal.Feed(i,v)) throw new Exception("synthetic");
+            if (i==799) Verify(signal.Closure>.9 && signal.Output.Hand.Aperture<.05,"A close");
+        }
+        Verify(signal.Closure<.01,"A release");
+        Verify(!signal.Feed(1502,v) && !signal.Feed(1503,v),"A gap");
+        var door=new Hinge();
+        for(int i=0;i<9;i++) door.Move(true,false,true,20,.1f);
+        Verify(!door.Unlocked && door.Angle==0,"B panel");
+        for(int i=0;i<12;i++) door.Move(true,true,true,12,.1f);
+        Verify(door.Unlocked && door.Angle>=45,"B open");
+        var pad=new Compression();
+        for(int i=0;i<30;i++)pad.Step(.02,.0002,true);
+        Verify(pad.Y[12]<=.041,"C press");
+        for(int i=0;i<80;i++)pad.Step(0,.0002,true);
+        Verify(Math.Abs(pad.Y[12]-.06)<.004,"C release");
+        var key=new Roll(-60);
+        for(int i=0;i<20;i++)key.Step(.031416f,-.031416f,true,.02f);
+        Verify(Math.Abs(key.PalmDegrees)<1,"D roll");
+        key.Step(0,0,false,.02f);
+        Verify(key.Dropped,"D drop");
+        var arm=new VirtualElbow();
+        for(int i=0;i<120;i++)arm.Step(1.3,2.5,VirtualElbow.Mode.Need,true);
+        Verify(arm.Positive>0 && arm.Angle>1,"F lift");
+        arm.Step(1,2,VirtualElbow.Mode.Need,true,.03);
+        Verify(arm.Stopped && arm.Aid==0 && arm.Speed==0,"F axis");
+        Console.WriteLine(passed+" pure C# checks passed, Unity not invoked");
+    }
+}
