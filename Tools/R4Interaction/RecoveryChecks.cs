@@ -118,7 +118,7 @@ partial class Check
             {
                 int handPick=Pick(step);
                 var p=pair;
-                foreach(int k in order) p.CheckReservation(k,step==3 && k==handPick,clamp.Target);
+                foreach(int k in order) clamp.ObserveReservation(ref p,k,step==3 && k==handPick);
                 clamp.Tick(p,tool);
                 Expect(clamp.Target==0 && (step!=3 || handPick==id && clamp.Reason=="owned"),
                     "host claim preempts jaws and cannot be inherited on release");
@@ -129,7 +129,7 @@ partial class Check
             for(int j=0;j<3;j++)
             {
                 var p=pair;
-                p.CheckReservation(other,true,0);
+                clamp.ObserveReservation(ref p,other,true);
                 clamp.Tick(p,tool);
             }
             Expect(clamp.Target==id,"unrelated hand binding never blocks jaws");

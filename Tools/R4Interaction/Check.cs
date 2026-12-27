@@ -175,9 +175,9 @@ partial class Check
             StudyBatch(args[1],"synthetic-study-demo");
             return;
         }
-        if(args.Length>0 && args[0]=="--stress")
+        if(args.Length>0 && (args[0]=="--stress" || args[0]=="--stress-claims"))
         {
-            Stress(int.Parse(args[1]),int.Parse(args[2]),args.Length>3?args[3]:null);
+            Stress(int.Parse(args[1]),int.Parse(args[2]),args.Length>3?args[3]:null,args[0]=="--stress-claims");
             return;
         }
         if(args.Length>0 && args[0]=="--replay")
@@ -188,6 +188,7 @@ partial class Check
             return;
         }
         Stress(1710,2048);
+        Stress(1348,2048,claims:true);
         SlipChecks(args);
         Objects();
         RepeatPlacements();
@@ -200,6 +201,7 @@ partial class Check
         TipSamples();
         JawInput();
         Recovery();
+        Staggered();
         Departures(args);
         ReleaseDelays(args);
         Detachments(args);

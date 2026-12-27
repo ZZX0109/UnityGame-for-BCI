@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Neuralife.R4Interaction
 {
@@ -287,9 +288,20 @@ namespace Neuralife.R4Interaction
         int candidate;
         HandleGrip holder;
         bool interlocked;
+        // Bindings can outlast both contact patches. Remember which bodies
+        // were occupied during this closure without claiming they still are.
+        readonly HashSet<int> contested=new HashSet<int>();
+
+        public void ObserveReservation(ref Pair pair,int id,bool bound)
+        {
+            pair.CheckReservation(id,bound,Target);
+            if(pair.Pinching && Target==0 && bound && id>0) contested.Add(id);
+        }
+
         public bool AwaitingOpen => interlocked;
         public void Reset()
         {
+            contested.Clear();
             Released=Target=Dwell=candidate=0;
             holder=default;
             Reason="reset";
@@ -298,6 +310,8 @@ namespace Neuralife.R4Interaction
         public void Tick(Pair p, ToolSpec s)
         {
             Released=0;
+            if(!p.Pinching) contested.Clear();
+            bool retry=Target==0 && p.HasTipBatch && (contested.Contains(p.Left) || contested.Contains(p.Right));
             // User input describes the desired gap. Judge the completed physics
             // batch first, even if opening and a failure arrive in the same tick.
             string problem=
@@ -306,14 +320,15 @@ namespace Neuralife.R4Interaction
                 candidate!=0 && !p.Grip.Matches(holder)?"grip_changed":
                 p.Broken?"joint_lost":
                 p.HandleOpening?"handle_opening":
-                p.Reserved?"owned":null;
+                p.Reserved?"owned":
+                retry?"retry_pinch":null;
             if(problem==null && (Target!=0 || p.Pinching))
                 problem=ContactFailure(p,s);
             if(problem!=null)
             {
                 // An incomplete approach may continue. Once dwell starts, a
                 // break or substitution must end the gesture just like a loss.
-                if(candidate!=0 || p.Reserved && p.Pinching || !p.Grip.Valid || !p.Fresh || p.HandleOpening)
+                if(candidate!=0 || retry || p.Reserved && p.Pinching || !p.Grip.Valid || !p.Fresh || p.HandleOpening)
                     interlocked=true;
                 Clear(problem);
                 return;

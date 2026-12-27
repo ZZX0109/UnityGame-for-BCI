@@ -53,7 +53,7 @@ partial class Check
                 for(int n=1;n<=2;n++)
                 {
                     int id=items[reverse?3-n:n].Id;
-                    pair.CheckReservation(id,Bound(id),old);
+                    clamp.ObserveReservation(ref pair,id,Bound(id));
                 }
                 void Tool(string kind,int actor,int obj,string why,bool ok=true) =>
                     log.ToolEvent(step,kind,actor,obj,tool,ok,pair,clamp.Target,why);

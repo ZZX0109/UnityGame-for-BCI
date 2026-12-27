@@ -86,7 +86,7 @@ namespace Neuralife.R4Interaction
             foreach(var prop in props)
             {
                 if(!prop.Spec.ToolTarget) continue;
-                pair.CheckReservation(prop.Spec.Id,prop.Bound,clamped);
+                clamp.ObserveReservation(ref pair,prop.Spec.Id,prop.Bound);
                 if(prop.Spec.Id==pair.Left) target=prop;
             }
             if(target)
