@@ -1,4 +1,10 @@
-import argparse, sys, subprocess, unittest, csv, re, collections, shutil
+import argparse
+import sys
+import subprocess
+import unittest
+import csv
+import re
+import collections
 from pathlib import Path
 from trial import BASE, ROOT, DOC, dump, revision
 
@@ -75,21 +81,111 @@ def preflight():
     print(revision(), len(paths), "paths scoped, inventory and GUIDs OK", flush=True)
 
 
+def environment():
+    import shutil
+    import importlib.metadata
+
+    versions = {}
+    for pkg in ("numpy", "scipy", "scikit-learn", "playwright", "pybullet"):
+        try:
+            versions[pkg] = importlib.metadata.version(pkg)
+        except importlib.metadata.PackageNotFoundError:
+            versions[pkg] = None
+    for cmd in ("dotnet", "Unity", "blender", "chromium"):
+        versions[cmd] = shutil.which(cmd)
+    return versions
+
+
+def real(folder, report):
+    import hashlib
+    import json
+    import study
+    import mocap
+
+    folder = folder.resolve()
+    require(not folder.is_relative_to(ROOT), "external data cache required")
+    manifest = json.loads((DOC / "A/manifest.json").read_text())
+    manifest.update(json.loads((DOC / "E/motion.json").read_text())["files"])
+    for name, (size, sha) in manifest.items():
+        f = folder / name
+        require(f.is_file(), f"{name} missing. See Docs/R6/DATASETS.md")
+        require(
+            f.stat().st_size == size
+            and hashlib.sha256(f.read_bytes()).hexdigest() == sha,
+            name + " checksum",
+        )
+    study.run(folder, report)
+    mocap.run(folder, report / "motion.json")
+    for f in ["GRAB", "UCI"]:
+        ref = json.loads((DOC / "A" / (f + ".json")).read_text())
+        actual = json.loads((report / (f + ".json")).read_text())
+        for key in ref:
+            if key.startswith("["):
+                require(ref[key]["test"] == actual[key]["test"], f + " regression")
+    import numpy as np
+
+    ref = json.loads((DOC / "E/motion.json").read_text())
+    actual = json.loads((report / "motion.json").read_text())
+    for subject in ["01", "11"]:
+        require(len(actual[subject]) == 6, "masks")
+        for a, b in zip(actual[subject], ref[subject]):
+            for metric in (
+                "world_m",
+                "root_m",
+                "wrist_m",
+                "max_drift_m",
+                "n",
+                "hidden",
+            ):
+                require(
+                    np.isclose(a[metric], b[metric], rtol=1e-7, atol=1e-9),
+                    "motion regression " + metric,
+                )
+
+
 def main():
     ap = argparse.ArgumentParser()
     g = ap.add_mutually_exclusive_group(required=True)
     for mode in ["preflight", "integration", "all"]:
         g.add_argument("--" + mode, action="store_true")
     g.add_argument("--module", choices=list("ABCDEF"))
+    g.add_argument(
+        "--real", type=Path, help="external cache with UCI, GRABMyo and motion files"
+    )
     ap.add_argument("--fixtures", action="store_true")
     ap.add_argument("--report", type=Path)
     a = ap.parse_args()
+    if a.real and a.fixtures:
+        ap.error("choose real data or fixtures")
+    if a.report:
+        require(
+            not a.report.resolve().is_relative_to(ROOT),
+            "write report outside repository",
+        )
+        a.report.mkdir(parents=True, exist_ok=True)
+    if a.real:
+        if not a.report:
+            ap.error("--real requires --report")
+        real(a.real, a.report)
+        print("13 files hashed; A and E metrics reproduced")
+        return
     if a.preflight or a.all:
         preflight()
     if a.preflight:
         return
     results = {}
-    for m in "ABCDEFX" if a.all else a.module or "X":
+    env = environment()
+    not_run = [
+        "Unity EditMode, PlayMode and Win64 (separate editor gate)",
+        "hardware (deferred)",
+        "F07 (Zenodo file access)",
+        "A/E real inputs (separate --real)",
+        "PyBullet rerun (separate Python 3.11)",
+        "Blender export (separate command)",
+    ]
+    if a.all:
+        print("Tools", env, flush=True)
+    for m in (list("ABCDEFX") + ["lab", "evidence"]) if a.all else [a.module or "X"]:
         suite = unittest.defaultTestLoader.discover(str(HERE), pattern=f"test_{m}.py")
         n = suite.countTestCases()
         require(n > 0, "no tests " + m)
@@ -100,9 +196,38 @@ def main():
             failed=[t.id() for t, _ in result.failures + result.errors],
             skipped=len(result.skipped),
         )
+    if a.all:
+        if env["dotnet"] and not a.fixtures:
+            subprocess.run(
+                [sys.executable, "-B", str(HERE / "core_check.py")], check=True
+            )
+        else:
+            not_run.append("pure C# (.NET SDK required outside fixture mode)")
+        if a.report:
+            from report import build
+
+            build(a.report / "index.html", a.report / "traces")
+            if env["playwright"] and env["chromium"]:
+                subprocess.run(
+                    [
+                        sys.executable,
+                        "-B",
+                        str(HERE / "browser_test.py"),
+                        str(a.report / "index.html"),
+                        str(DOC / "A/signal.html"),
+                    ],
+                    check=True,
+                )
+            else:
+                not_run.append("browser (Playwright and Chromium required)")
+        else:
+            not_run.append("HTML generation and browser (--report missing)")
+        print("Not run by this command:", *not_run, sep="\n")
     if a.report:
-        a.report.mkdir(parents=True, exist_ok=True)
-        dump(a.report / "tests.json", dict(sha=revision(), tests=results))
+        dump(
+            a.report / "tests.json",
+            dict(sha=revision(), tests=results, environment=env, not_run=not_run),
+        )
     if any(r["failed"] for r in results.values()):
         sys.exit(1)
 

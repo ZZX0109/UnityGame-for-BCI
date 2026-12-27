@@ -1,4 +1,5 @@
-import unittest, tempfile
+import unittest
+import tempfile
 from pathlib import Path
 import numpy as np
 from body import Solver, Profile, simulate, reference, MASKS, check_contacts

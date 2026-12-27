@@ -1,6 +1,7 @@
 """Forward kinematics for fully specified CMU-style ASF/AMC rotations."""
 
-import sys, hashlib
+import sys
+import hashlib
 from pathlib import Path
 import numpy as np
 from scipy.spatial.transform import Rotation

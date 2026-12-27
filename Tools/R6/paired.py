@@ -1,10 +1,14 @@
 """Run engineering comparisons on identical inputs. Never count a safety stop as success."""
 
-import sys, random, time
+import sys
+import random
 from collections import Counter
 from pathlib import Path
 from trial import revision, dump
-import mechanism, dexterity, body, exo
+import mechanism
+import dexterity
+import body
+import exo
 
 
 def compare(rows, key="ok"):

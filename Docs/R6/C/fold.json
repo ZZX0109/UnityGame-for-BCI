@@ -1,0 +1,2527 @@
+{
+  "sha": "0b22eacde989b4c8a29f0cc553801925a30aad7e",
+  "dev": [
+    {
+      "seed": 140,
+      "duration": 102,
+      "offset": 0.005947119128109508,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736974548634403,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082052511998113,
+          "collision": 1.5433661293418055e-13,
+          "peak": 2.3615003268834256e-10,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 141,
+      "duration": 94,
+      "offset": 0.004459340575955813,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736922256128477,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082051244898688,
+          "collision": 1.540417099432645e-13,
+          "peak": 1.2541604733906642e-10,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 142,
+      "duration": 96,
+      "offset": 0.0030892133331525476,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736931228288359,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082051161796407,
+          "collision": 1.5396104530163157e-13,
+          "peak": 1.3977332832815215e-10,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 143,
+      "duration": 83,
+      "offset": 0.005622406000247141,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736869458294173,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082051026813871,
+          "collision": 1.5382140006181544e-13,
+          "peak": 6.29263707113692e-11,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 144,
+      "duration": 92,
+      "offset": -0.007435503667069043,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736915444621408,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.039640610070384774,
+          "collision": 4.8875198846451764e-06,
+          "peak": 2.9331867807447058e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 145,
+      "duration": 102,
+      "offset": 0.0048971916941124,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736969452284683,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.040820520247803804,
+          "collision": 1.543331434872286e-13,
+          "peak": 1.6578241036901975e-10,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 146,
+      "duration": 82,
+      "offset": -0.005762630865177929,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09737033438386589,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.03964060787571699,
+          "collision": 4.887499565409299e-06,
+          "peak": 0.000149852330733731,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 147,
+      "duration": 97,
+      "offset": 0.0022805468021389903,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736942546996019,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082051082640281,
+          "collision": 1.539072688738763e-13,
+          "peak": 1.2710507733132426e-10,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 148,
+      "duration": 90,
+      "offset": 0.0032466244263685117,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736895158894066,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082050910307333,
+          "collision": 1.5378063406012998e-13,
+          "peak": 2.87852675723288e-11,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 149,
+      "duration": 80,
+      "offset": -0.00643027910569659,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09737128097692027,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04025316971499704,
+          "collision": 8.509675003866464e-06,
+          "peak": 8.521913740018681e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 150,
+      "duration": 88,
+      "offset": 0.006323346543186687,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736886987734605,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082051248695362,
+          "collision": 1.5400094394157904e-13,
+          "peak": 4.93707271245758e-11,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 151,
+      "duration": 100,
+      "offset": -0.0014461164658091889,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.0973694665053435,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082050564407336,
+          "collision": 1.5347098591966812e-13,
+          "peak": 3.7659881751278546e-07,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 152,
+      "duration": 102,
+      "offset": -0.0017367921319510508,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736955197750419,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.040820505236711435,
+          "collision": 1.5353430332654128e-13,
+          "peak": 1.759575155250298e-07,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 153,
+      "duration": 93,
+      "offset": -0.006789325471237019,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736923844415468,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.03964061010791098,
+          "collision": 4.887518394921034e-06,
+          "peak": 1.733122273198367e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 154,
+      "duration": 84,
+      "offset": 0.005158451547880713,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736874636856663,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082051018779653,
+          "collision": 1.5381185908269757e-13,
+          "peak": 6.065214042810796e-11,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 155,
+      "duration": 96,
+      "offset": 4.3144886420553447e-05,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736923859771918,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082050498665479,
+          "collision": 1.5345363868490836e-13,
+          "peak": 1.2682942320332846e-07,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 156,
+      "duration": 93,
+      "offset": -0.0013182759417358393,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736909287142104,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082052734229347,
+          "collision": 1.53256747570385e-13,
+          "peak": 2.1070280987659125e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 157,
+      "duration": 97,
+      "offset": -0.0001455633372306319,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736928638887243,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.040820505025733755,
+          "collision": 1.5349787413354576e-13,
+          "peak": 1.667465794347872e-08,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 158,
+      "duration": 99,
+      "offset": 0.007106901525913541,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.0973695978582021,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082052729752306,
+          "collision": 1.5409722109449575e-13,
+          "peak": 2.606310219727126e-10,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 159,
+      "duration": 90,
+      "offset": -0.0052701143416717805,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736907303248032,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.039640609932135806,
+          "collision": 4.887517976422465e-06,
+          "peak": 1.8451094954295352e-05,
+          "ok": true
+        }
+      ]
+    }
+  ],
+  "test": [
+    {
+      "seed": 64000,
+      "duration": 89,
+      "offset": 0.0033864822033316186,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736889266535842,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.040820508499604724,
+          "collision": 1.537277249941127e-13,
+          "peak": 2.959268333851961e-11,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64001,
+      "duration": 92,
+      "offset": 0.004768214455582053,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736906123255196,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.0408205119126015,
+          "collision": 1.5398012725986732e-13,
+          "peak": 1.2051851790845225e-10,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64002,
+      "duration": 93,
+      "offset": -0.003451169439512748,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736911227552336,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.03964060450875362,
+          "collision": 4.8874772774869235e-06,
+          "peak": 2.5960918871215447e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64003,
+      "duration": 92,
+      "offset": -0.00640265363524664,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736918480448087,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.03964061015627918,
+          "collision": 4.887518494248698e-06,
+          "peak": 1.7487721775935085e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64004,
+      "duration": 86,
+      "offset": 0.004822193305478312,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.0973687366913707,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.040820510624515416,
+          "collision": 1.5386390078697687e-13,
+          "peak": 9.463106340201755e-11,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64005,
+      "duration": 100,
+      "offset": 0.005915179111904716,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736962831900087,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082052296680527,
+          "collision": 1.5417962045960465e-13,
+          "peak": 2.1449450549049232e-10,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64006,
+      "duration": 80,
+      "offset": 0.002212632282338308,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736911613463728,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.040820526783096556,
+          "collision": 1.5325848229386096e-13,
+          "peak": 2.1157018797383735e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64007,
+      "duration": 100,
+      "offset": 0.0023614576108924815,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.097369551960228,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082051240225715,
+          "collision": 1.540564550928103e-13,
+          "peak": 1.4856322682471612e-10,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64008,
+      "duration": 96,
+      "offset": -0.0020730149671600966,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.0973692486574913,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.040820524290406945,
+          "collision": 1.532411350591012e-13,
+          "peak": 2.005392068526405e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64009,
+      "duration": 99,
+      "offset": -0.001974821783766449,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736939959578605,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.040820509521863224,
+          "collision": 1.5337037195806147e-13,
+          "peak": 8.388764749384277e-06,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64010,
+      "duration": 96,
+      "offset": -0.0012921086195598992,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.0973692269343811,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082051080775417,
+          "collision": 1.5332526914768607e-13,
+          "peak": 1.045725306147386e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64011,
+      "duration": 96,
+      "offset": -0.007856124158844898,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736938114633031,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.03964060993276086,
+          "collision": 4.8875177897514735e-06,
+          "peak": 1.696930758129673e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64012,
+      "duration": 81,
+      "offset": 0.0026292550426465916,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736902336441311,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082051172602541,
+          "collision": 1.5332960595637601e-13,
+          "peak": 1.3262247640821907e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64013,
+      "duration": 87,
+      "offset": -0.0008023737846797373,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736911952554106,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082057444623044,
+          "collision": 1.5667502017979729e-13,
+          "peak": 2.851701736810309e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64014,
+      "duration": 80,
+      "offset": 0.0065181541330073586,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736876394585225,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.040820509608184175,
+          "collision": 1.5374680695234844e-13,
+          "peak": 2.4971040860077842e-11,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64015,
+      "duration": 84,
+      "offset": -0.007621092154596642,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09737032121326328,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04025292720356721,
+          "collision": 8.50739006442048e-06,
+          "peak": 8.249970867493361e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64016,
+      "duration": 94,
+      "offset": 0.0028289045905307217,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736916597238254,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082051122292074,
+          "collision": 1.5397492308943939e-13,
+          "peak": 1.3016331762427669e-10,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64017,
+      "duration": 98,
+      "offset": 0.006784368492827344,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736955270102832,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.0408205238488657,
+          "collision": 1.5424727467516774e-13,
+          "peak": 2.3029857187939484e-10,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64018,
+      "duration": 88,
+      "offset": -0.0010233198734378064,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736900021243677,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082057106335135,
+          "collision": 1.56097357262297e-13,
+          "peak": 2.8264068209333214e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64019,
+      "duration": 82,
+      "offset": -0.007023793938986969,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09737069793845499,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04025254713011206,
+          "collision": 8.503790132370972e-06,
+          "peak": 8.702548790631877e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64020,
+      "duration": 83,
+      "offset": -0.0002884065790554292,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736907183673904,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.03964058894066347,
+          "collision": 4.887422092066454e-06,
+          "peak": 2.799761749809268e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64021,
+      "duration": 98,
+      "offset": -0.005718479032003742,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736937220716069,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.03964061036557376,
+          "collision": 4.88751916284582e-06,
+          "peak": 2.1111207991380936e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64022,
+      "duration": 79,
+      "offset": -0.003878681195938375,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09737090556401728,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.03964061069895619,
+          "collision": 4.8875210655434376e-06,
+          "peak": 2.8841256776684053e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64023,
+      "duration": 78,
+      "offset": -0.0041824788934160095,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09737132291018757,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.039640610316711955,
+          "collision": 4.887515271152429e-06,
+          "peak": 8.54300500030148e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64024,
+      "duration": 86,
+      "offset": 0.0015381167937120136,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736907267865447,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082050896845013,
+          "collision": 1.5344930187621841e-13,
+          "peak": 1.000846122005232e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64025,
+      "duration": 97,
+      "offset": -0.00020338649825138357,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736928446968873,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082050500567247,
+          "collision": 1.5348659843095191e-13,
+          "peak": 5.2164739569593443e-08,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64026,
+      "duration": 94,
+      "offset": 0.006224385069928794,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736930238230279,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082051767346906,
+          "collision": 1.539593105781556e-13,
+          "peak": 8.478778963649791e-11,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64027,
+      "duration": 98,
+      "offset": -0.002132044017644789,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736930696529211,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082051375933915,
+          "collision": 1.5333567748854193e-13,
+          "peak": 1.4218430120157242e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64028,
+      "duration": 97,
+      "offset": -0.006440376508219117,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736933057066555,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.039640609788876624,
+          "collision": 4.887518321053039e-06,
+          "peak": 1.923689946547666e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64029,
+      "duration": 83,
+      "offset": -0.002330797096761158,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736940035836805,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.0396406099993063,
+          "collision": 4.887516889912243e-06,
+          "peak": 2.035571283567298e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64030,
+      "duration": 89,
+      "offset": 0.003940755683251505,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.0973689085155971,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082051088443306,
+          "collision": 1.5390379942692434e-13,
+          "peak": 1.2314750608144465e-10,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64031,
+      "duration": 102,
+      "offset": 0.0001379830474069997,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736961559646895,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082051117149277,
+          "collision": 1.5399747449462708e-13,
+          "peak": 1.1883132672307894e-10,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64032,
+      "duration": 98,
+      "offset": 0.006722470999033928,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736955212462028,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082052361143651,
+          "collision": 1.5417875309786666e-13,
+          "peak": 2.2697214073497118e-10,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64033,
+      "duration": 91,
+      "offset": 0.0053154100959557325,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736900011673133,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082051221567262,
+          "collision": 1.5400267866505502e-13,
+          "peak": 1.057842320684177e-10,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64034,
+      "duration": 93,
+      "offset": 0.0019143562504005621,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736910913088215,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082050703174045,
+          "collision": 1.5365746869333563e-13,
+          "peak": 3.1666298923316294e-11,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64035,
+      "duration": 83,
+      "offset": -0.0012116432435121264,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.0973691955057785,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.03964061038727307,
+          "collision": 4.887510815355586e-06,
+          "peak": 2.3807279756433986e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64036,
+      "duration": 94,
+      "offset": 0.004943242852507893,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736923336174885,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082051361396144,
+          "collision": 1.541379870961812e-13,
+          "peak": 8.33147171044879e-11,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64037,
+      "duration": 101,
+      "offset": -0.004258914245404949,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.0973694773479914,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082055565021547,
+          "collision": 1.5444763523664307e-13,
+          "peak": 2.6309862824658477e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64038,
+      "duration": 86,
+      "offset": -0.0022986333286286785,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736904552334491,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.03964061071903169,
+          "collision": 4.887517512962465e-06,
+          "peak": 2.2275950562163256e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64039,
+      "duration": 90,
+      "offset": 0.0010474223160895808,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736894998702428,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082050630716716,
+          "collision": 1.5334001429723187e-13,
+          "peak": 7.203458988330746e-07,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64040,
+      "duration": 99,
+      "offset": 0.0009150817195283899,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736949399559691,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.040820511256756564,
+          "collision": 1.5398619879203324e-13,
+          "peak": 1.2004341444493694e-10,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64041,
+      "duration": 95,
+      "offset": 0.005856086294377883,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736935109675215,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082051750757176,
+          "collision": 1.5393502444949192e-13,
+          "peak": 1.1263704205455305e-10,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64042,
+      "duration": 88,
+      "offset": -0.002641582520165173,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736902517238333,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.03964061038712807,
+          "collision": 4.887513044792707e-06,
+          "peak": 2.327968320671534e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64043,
+      "duration": 92,
+      "offset": 0.004423035997628479,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736912215494664,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082051149048538,
+          "collision": 1.5393936125818186e-13,
+          "peak": 1.407551106918925e-10,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64044,
+      "duration": 95,
+      "offset": 0.0004674803067859258,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736919339441208,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082050501611434,
+          "collision": 1.5346317966402623e-13,
+          "peak": 3.275800994784889e-08,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64045,
+      "duration": 102,
+      "offset": 0.001122703554859798,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736961004976807,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.040820511688728134,
+          "collision": 1.5405818981628627e-13,
+          "peak": 1.3883734353153931e-10,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64046,
+      "duration": 87,
+      "offset": 0.0005222020573664686,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736899354122563,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.040820520718592324,
+          "collision": 1.5321251212174758e-13,
+          "peak": 1.8708664288067355e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64047,
+      "duration": 83,
+      "offset": 0.00036224992804876135,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736899462123794,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.040820573087317236,
+          "collision": 1.5648159851222587e-13,
+          "peak": 2.8417840484089643e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64048,
+      "duration": 92,
+      "offset": 0.0016307941624758484,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736904181571848,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082050535674919,
+          "collision": 1.534952720483318e-13,
+          "peak": 1.3821109361156214e-10,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64049,
+      "duration": 88,
+      "offset": -0.0024406932509682218,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736902309389217,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.039640609332113996,
+          "collision": 4.887504321937804e-06,
+          "peak": 2.439961539507131e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64050,
+      "duration": 94,
+      "offset": -0.006230059763191195,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736930828838286,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.039640609861694376,
+          "collision": 4.887518089072805e-06,
+          "peak": 1.8370248076118e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64051,
+      "duration": 84,
+      "offset": 0.00024930080191325026,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736895999651995,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082056600954065,
+          "collision": 1.5547372417268335e-13,
+          "peak": 2.7861807233716188e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64052,
+      "duration": 86,
+      "offset": 0.00682187291187835,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736876170033071,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.040820512072145876,
+          "collision": 1.5395410640772766e-13,
+          "peak": 3.0543473132638166e-11,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64053,
+      "duration": 78,
+      "offset": -0.00016510825931764436,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.0973699818728877,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.0396406108990619,
+          "collision": 4.887516239165425e-06,
+          "peak": 2.2654453736594728e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64054,
+      "duration": 99,
+      "offset": 0.0032948199441641575,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736952375483465,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082051379791163,
+          "collision": 1.5417788573612867e-13,
+          "peak": 1.1529683978384053e-10,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64055,
+      "duration": 96,
+      "offset": 0.0014845329582982517,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736930401820709,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.040820508887219775,
+          "collision": 1.5380752227400762e-13,
+          "peak": 3.0019942261205745e-11,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64056,
+      "duration": 97,
+      "offset": -0.0055167488161444265,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736934921473539,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.03964061015856912,
+          "collision": 4.887517525999779e-06,
+          "peak": 2.0772650017694683e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64057,
+      "duration": 102,
+      "offset": -0.007744555894852983,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.0973695135989674,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.03964060977891126,
+          "collision": 4.8875185353668485e-06,
+          "peak": 1.9300358937717962e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64058,
+      "duration": 80,
+      "offset": -0.0033802264470138826,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.0973703882835506,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.03964061074922198,
+          "collision": 4.88752045212093e-06,
+          "peak": 1.7363190418254355e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64059,
+      "duration": 100,
+      "offset": 7.929086814938494e-05,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736946876560548,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082050788878089,
+          "collision": 1.537710930810121e-13,
+          "peak": 3.12873494473509e-11,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64060,
+      "duration": 99,
+      "offset": 0.0038643070247946897,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736953502560719,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082051520692476,
+          "collision": 1.5406165926323823e-13,
+          "peak": 1.90308966502295e-10,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64061,
+      "duration": 91,
+      "offset": -0.0034536016020210846,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736919858984461,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.03964061053144596,
+          "collision": 4.887513815061972e-06,
+          "peak": 2.297834567929931e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64062,
+      "duration": 92,
+      "offset": -0.0017752753444200626,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736908402193634,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.040820555551923654,
+          "collision": 1.5445804357749893e-13,
+          "peak": 2.6462866335600146e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64063,
+      "duration": 99,
+      "offset": -0.0030633583317285903,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736936409544206,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082052874473385,
+          "collision": 1.5328450314600062e-13,
+          "peak": 2.1370329171687026e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64064,
+      "duration": 99,
+      "offset": -0.0025094195234081256,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736939940503464,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082051552688104,
+          "collision": 1.5332613650942406e-13,
+          "peak": 1.5519767942553594e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64065,
+      "duration": 87,
+      "offset": 0.0038675177734777133,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736877134298738,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082050811469018,
+          "collision": 1.536826221837373e-13,
+          "peak": 3.008671350251957e-11,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64066,
+      "duration": 100,
+      "offset": -0.006112417841649991,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736942278567007,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.039640610322423164,
+          "collision": 4.887515371029133e-06,
+          "peak": 2.2449393450368546e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64067,
+      "duration": 81,
+      "offset": -0.000932315264200444,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736945248540962,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.03964061078484238,
+          "collision": 4.887516468284232e-06,
+          "peak": 2.2719749390128115e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64068,
+      "duration": 93,
+      "offset": -0.002540783986014935,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.0973691469899336,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082058042868142,
+          "collision": 1.5850255136173885e-13,
+          "peak": 2.836640186620453e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64069,
+      "duration": 87,
+      "offset": 0.0006559965132111305,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736893601062335,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.040820517354146935,
+          "collision": 1.5326542118776487e-13,
+          "peak": 1.7180411067870167e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64070,
+      "duration": 88,
+      "offset": 0.0014902296791230365,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736886598840155,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082050658953862,
+          "collision": 1.533087892746643e-13,
+          "peak": 1.7238000082093335e-06,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64071,
+      "duration": 93,
+      "offset": -0.006487652473612563,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736924357566279,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.03964061003665065,
+          "collision": 4.887518142252488e-06,
+          "peak": 1.7713461795389185e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64072,
+      "duration": 101,
+      "offset": 0.00677824202086201,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736969710792875,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082052769490474,
+          "collision": 1.5430191846466101e-13,
+          "peak": 2.736348075210726e-10,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64073,
+      "duration": 95,
+      "offset": 0.0069125531573208995,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736937907708243,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082051989336466,
+          "collision": 1.542125802056482e-13,
+          "peak": 1.6149990893221666e-10,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64074,
+      "duration": 82,
+      "offset": -0.005113722963067457,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09737026297589813,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.0396406102913589,
+          "collision": 4.887519234603524e-06,
+          "peak": 4.0760529661215857e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64075,
+      "duration": 79,
+      "offset": 0.002764230146243947,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736919957441748,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.040820519327436244,
+          "collision": 1.532038385043677e-13,
+          "peak": 1.8169565867458964e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64076,
+      "duration": 83,
+      "offset": -0.0017259581317724476,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736926413559743,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.039640610745420135,
+          "collision": 4.887519217099297e-06,
+          "peak": 2.1556033214329556e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64077,
+      "duration": 87,
+      "offset": -0.004924393492541311,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736921992957548,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.03964061020649634,
+          "collision": 4.887518470307779e-06,
+          "peak": 1.7846633047587622e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64078,
+      "duration": 80,
+      "offset": 0.00337846678517326,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736904898499832,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082050710713725,
+          "collision": 1.5348573106921393e-13,
+          "peak": 6.794820210942638e-06,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64079,
+      "duration": 95,
+      "offset": 0.000993946209405537,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736917066974793,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.040820505891386194,
+          "collision": 1.53555120008253e-13,
+          "peak": 1.1098195799863486e-10,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64080,
+      "duration": 83,
+      "offset": 0.005142781424224214,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736869389812464,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.040820508481347106,
+          "collision": 1.5369389788633114e-13,
+          "peak": 2.850271494519996e-11,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64081,
+      "duration": 102,
+      "offset": -0.006194168552571017,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.0973695115484916,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.039640606990656746,
+          "collision": 4.8874907077160745e-06,
+          "peak": 2.5161340717149913e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64082,
+      "duration": 97,
+      "offset": -0.005624391792008895,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736934674659459,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.039640609940267524,
+          "collision": 4.88751706821406e-06,
+          "peak": 2.0681263384508472e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64083,
+      "duration": 97,
+      "offset": -0.003163064295519139,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736927715986288,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082055611079838,
+          "collision": 1.5449360540875645e-13,
+          "peak": 2.6433566145852606e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64084,
+      "duration": 102,
+      "offset": -0.007580091726081466,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736949138857076,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.03964060978330464,
+          "collision": 4.887518389553799e-06,
+          "peak": 1.9586966266734417e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64085,
+      "duration": 94,
+      "offset": -0.005411753887796042,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736915025399484,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.039640609838825114,
+          "collision": 4.887518286321273e-06,
+          "peak": 1.956648070473941e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64086,
+      "duration": 87,
+      "offset": -0.003630474549546959,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736906091109643,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.039640609758847534,
+          "collision": 4.88751684673671e-06,
+          "peak": 1.98500398158781e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64087,
+      "duration": 99,
+      "offset": -0.003873169342469728,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736935623308174,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.0408205646841604,
+          "collision": 1.5524213858864044e-13,
+          "peak": 2.7201374559127772e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64088,
+      "duration": 96,
+      "offset": 0.0049115584142437035,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736941225353113,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082051535402953,
+          "collision": 1.5406946551888012e-13,
+          "peak": 2.1984912241396204e-10,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64089,
+      "duration": 81,
+      "offset": -0.004993164837480976,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09737045993155724,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.03964061031647259,
+          "collision": 4.887517388034619e-06,
+          "peak": 6.365863721130918e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64090,
+      "duration": 78,
+      "offset": -0.0063038596579697,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09737184715449909,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04025307580942816,
+          "collision": 8.509141290528183e-06,
+          "peak": 5.7109903371722545e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64091,
+      "duration": 100,
+      "offset": 0.0010191961099988937,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736954511089002,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082051168398637,
+          "collision": 1.5402956687893266e-13,
+          "peak": 1.2641697150900244e-10,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64092,
+      "duration": 84,
+      "offset": 0.005654214697618804,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.0973687607802376,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082051034001877,
+          "collision": 1.5384395146700314e-13,
+          "peak": 5.427289867521168e-11,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64093,
+      "duration": 80,
+      "offset": -0.0021766840880073825,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736983155084245,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.03964061023675569,
+          "collision": 4.887517589509741e-06,
+          "peak": 1.9273564368095866e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64094,
+      "duration": 81,
+      "offset": -0.000816428704918634,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.0973694583462077,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.03964061066822988,
+          "collision": 4.887514014462364e-06,
+          "peak": 2.3298273150588675e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64095,
+      "duration": 89,
+      "offset": -0.0033100394763368544,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736907862811361,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.03964061051889356,
+          "collision": 4.8875194345902526e-06,
+          "peak": 2.1247264756392437e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64096,
+      "duration": 91,
+      "offset": -0.001788084871083534,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736904188651163,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082057116882987,
+          "collision": 1.5609909198577299e-13,
+          "peak": 2.8015045833353763e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64097,
+      "duration": 97,
+      "offset": -0.006353661136837296,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736933237553069,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.03964060977953521,
+          "collision": 4.887518334970725e-06,
+          "peak": 1.9369576303237754e-05,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64098,
+      "duration": 97,
+      "offset": 0.0012559051446351475,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736934713629686,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082050932430592,
+          "collision": 1.5384568619047911e-13,
+          "peak": 2.951691668862111e-11,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "seed": 64099,
+      "duration": 81,
+      "offset": 0.005327253603558671,
+      "pair": [
+        {
+          "overlap": 0.0,
+          "stretch": 0.09736886109363785,
+          "collision": 0.0,
+          "peak": 0,
+          "ok": false
+        },
+        {
+          "overlap": 1.0,
+          "stretch": 0.04082050641476709,
+          "collision": 1.5352042553873346e-13,
+          "peak": 6.201594619781314e-11,
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

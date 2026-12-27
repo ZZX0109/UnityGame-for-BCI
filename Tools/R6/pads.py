@@ -1,6 +1,8 @@
 """Use the unmodified R5 physics and controller. The evaluator alone reads mass."""
 
-import sys, csv, collections
+import sys
+import csv
+import collections
 from pathlib import Path
 from trial import ROOT, dump, revision
 

@@ -3,7 +3,10 @@
 from pathlib import Path
 from collections import deque
 from dataclasses import dataclass
-import json, re, zipfile, hashlib
+import json
+import re
+import zipfile
+import hashlib
 import numpy as np
 from sklearn.preprocessing import StandardScaler
 from sklearn.linear_model import LogisticRegression

@@ -125,7 +125,7 @@ def x03(fault="", baseline=False, seed=1):
 
 def x04(fault="", baseline=False, seed=1, mode=None):
     from exo import Plant, schedule, TARGETS
-    from body import Solver, Profile, MASKS, length
+    from body import Solver, Profile, MASKS
     import numpy as np
 
     mode = mode or ("none" if baseline else "need")
@@ -196,7 +196,6 @@ def x05(fault="", baseline=False, seed=1, mode=None):
     phase = "reach"
     tick = 0
     decision = {}
-    ev = ""
     key_pos = target.copy()
     for k in range(601):
         ms = k * 10
@@ -240,7 +239,7 @@ def x05(fault="", baseline=False, seed=1, mode=None):
                 if decision.get("closure", 0) < 0.45:
                     p.freeze("dropped")
                 elif k % 2 == 0:
-                    ev = drive(palm, tick, "manual" if baseline else "plan", error=0.09)
+                    drive(palm, tick, "manual" if baseline else "plan", error=0.09)
                     tick += 1
                     if palm.stop:
                         p.freeze(palm.stop)

@@ -1,6 +1,9 @@
 """Explicit opt-in download of CC BY 4.0 input files. Keep cache outside the repository."""
 
-import argparse, subprocess, hashlib, json
+import argparse
+import subprocess
+import hashlib
+import json
 from trial import ROOT, DOC
 from pathlib import Path
 

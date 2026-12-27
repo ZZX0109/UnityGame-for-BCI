@@ -1,6 +1,8 @@
 """Single clock, immutable input identity, separate truth. All units m, degrees, ms."""
 
-import json, math, subprocess
+import json
+import math
+import subprocess
 from pathlib import Path
 from functools import lru_cache
 

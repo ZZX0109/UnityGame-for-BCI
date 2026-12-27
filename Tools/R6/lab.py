@@ -1,15 +1,22 @@
 """Interactive offline bench. Empty line advances a tick, JSON replaces selected inputs."""
 
-import argparse, json
+import argparse
+import json
 from pathlib import Path
 import numpy as np
+import fold
 from trial import Trial, finite
-import body, mechanism, soft, dexterity, exo, emg
+import body
+import mechanism
+import soft
+import dexterity
+import exo
+import emg
 
 NAMES = {
     "A": ["hand"],
     "B": list(mechanism.JOINTS),
-    "C": ["sponge", "towel", "page", "rope"],
+    "C": ["sponge", "towel", "page", "rope", "fold"],
     "D": list(dexterity.GOAL),
     "E": ["reach"],
     "F": list(exo.TARGETS),
@@ -47,7 +54,11 @@ class Lab:
             )
             self.cmd = mechanism.commands(self.name, self.obj.sign)
         if module == "C":
-            self.obj = soft.Net(self.name, material=material)
+            self.obj = (
+                fold.Cloth()
+                if self.name == "fold"
+                else soft.Net(self.name, material=material)
+            )
         if module == "D":
             self.obj = dexterity.Palm(
                 self.name, angle if self.name == "key" else 0, side
@@ -121,6 +132,13 @@ class Lab:
             action = self.obj.owner
             reason = self.obj.stop
             self.finished = self.obj.done
+        elif m == "C" and self.name == "fold":
+            fold.fold_step(self.obj, k, offset=u.get("offset", 0.0))
+            state = dict(self.obj.state(), **self.obj.metrics())
+            reason = self.obj.stop
+            action = list(self.obj.pins)
+            self.finished = k >= 159
+            assist = "two corners"
         elif m == "C":
             args = soft.motion(self.obj, k, fold=u.get("fold", False))
             if u.get("release"):

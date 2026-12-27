@@ -1,10 +1,12 @@
 """Run only on local, licensed files. No raw samples in summary."""
 
-import hashlib, time, sys
+import hashlib
+import time
+import sys
 from pathlib import Path
 import numpy as np
 from sklearn.metrics import confusion_matrix, f1_score
-from emg import Linear, Hand, windows, uci, grab, feature
+from emg import Linear, Hand, windows, uci, grab
 from trial import dump, revision
 
 

@@ -1,4 +1,5 @@
-import unittest, itertools
+import unittest
+import itertools
 from mechanism import Machine, run, JOINTS, commands
 
 

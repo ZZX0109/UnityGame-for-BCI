@@ -1,6 +1,7 @@
 """Optional headless offline UI acceptance. Chromium + Playwright, no external resources."""
 
-import sys, shutil
+import sys
+import shutil
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -10,7 +11,7 @@ def main(index, signal):
         browser = pw.chromium.launch(
             executable_path=shutil.which("chromium"), headless=True
         )
-        p = browser.new_page(viewport={"width": 1280, "height": 840})
+        p = browser.new_page(viewport={"width": 1280, "height": 920})
         errors = []
         p.on("pageerror", lambda e: errors.append(str(e)))
         p.set_content(Path(index).read_text(encoding="utf8"))
@@ -35,7 +36,7 @@ def main(index, signal):
             }
             return count
         }""")
-        assert count == 84
+        assert count == 92
         p.locator('[data-id="E"]').click()
         p.locator("#play").click()
         p.wait_for_function("k>0")
@@ -54,7 +55,7 @@ def main(index, signal):
         )
         assert p.evaluate("a[k][2].stop==='flat_or_sparse'")
         assert not errors, errors
-        print("84 replay variants, navigation, mobile width, A fault and playback OK")
+        print("92 replay variants, navigation, mobile width, A fault and playback OK")
         browser.close()
 
 

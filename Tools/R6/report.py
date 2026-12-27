@@ -1,8 +1,18 @@
 """Self-contained, offline replay of actual simulator traces."""
 
-import gzip, base64, json, sys
+import gzip
+import base64
+import json
+import sys
 from pathlib import Path
-import emg, mechanism, soft, dexterity, body, exo, links
+import emg
+import mechanism
+import soft
+import dexterity
+import body
+import exo
+import links
+import fold
 from trial import replay, revision
 
 
@@ -26,6 +36,7 @@ def cases():
             lambda fault, base: soft.simulate(name, fault, base)[0],
             "单子步",
         )
+    yield "C", "双角对折", lambda f, b: fold.run(f, b)[0], "双子步"
     for name, title in zip(dexterity.GOAL, ["掌内钥匙", "翻硬币", "转笔", "扣纽扣"]):
         yield (
             "D",
@@ -40,6 +51,14 @@ def cases():
         )
     yield "E", "坐姿估计", body.demo, "双骨 IK"
     yield "F", "辅助伸手", exo.demo, "无辅助"
+    yield (
+        "F",
+        "固定辅助",
+        lambda f, b: exo.simulate("none" if b else "fixed", fault="axis" if f else "")[
+            0
+        ],
+        "无辅助",
+    )
     for fn, title, failure, base in [
         (links.x01, "肌电开合＋辅助腕轨迹", "loss", "单窗线性"),
         (links.x02, "同一钥匙换姿与插入", "drop", "预设手控"),

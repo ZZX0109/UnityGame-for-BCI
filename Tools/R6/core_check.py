@@ -1,6 +1,7 @@
 """Build only pure C# simulation code against the original R5 core."""
 
-import tempfile, subprocess
+import tempfile
+import subprocess
 from pathlib import Path
 from xml.sax.saxutils import escape
 from trial import ROOT

@@ -1,7 +1,8 @@
 from soft import simulate
 from trial import dump, revision
 from itertools import product
-import random, sys
+import random
+import sys
 from pathlib import Path
 
 

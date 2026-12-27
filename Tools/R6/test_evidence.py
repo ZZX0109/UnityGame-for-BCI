@@ -1,0 +1,74 @@
+"""Verify evidence shape, provenance and scoring, including negative results."""
+
+import unittest
+import csv
+import json
+from trial import ROOT, DOC, finite
+from paired import compare
+from check import ASSET
+
+
+class Evidence(unittest.TestCase):
+    def test_budgets(self):
+        for folder, start in [("pairs", 62000), ("confirm", 63000)]:
+            for phase, n in [("dev", 20), ("test", 100)]:
+                files = list((DOC / folder).glob(phase + "-*.json"))
+                self.assertEqual(len(files), 11)
+                for f in files:
+                    v = json.loads(f.read_text())
+                    self.assertEqual(len(v["rows"]), n)
+                    self.assertEqual(v["summary"], compare(v["rows"]))
+                    self.assertTrue(finite(v))
+                    if phase == "test":
+                        self.assertEqual(v["first_seed"], start)
+        for name, n in [("dev", 20), ("test", 100)]:
+            self.assertEqual(
+                len(json.loads((DOC / "C" / (name + ".json")).read_text())["pairs"]), n
+            )
+            with (DOC / "D" / (name + ".csv")).open() as f:
+                rows = list(csv.DictReader(f))
+            self.assertEqual(len(rows), 12 * n)
+            for a, b in zip(rows[::2], rows[1::2]):
+                for key in (
+                    "seed",
+                    "mass_g",
+                    "mu",
+                    "width_mm",
+                    "mode",
+                    "shape",
+                    "condition",
+                ):
+                    self.assertEqual(a[key], b[key])
+                self.assertEqual((a["arm"], b["arm"]), ("original", "adaptive"))
+                self.assertFalse(b["stop"] and int(b["accepted"]))
+
+    def test_source(self):
+        a = json.loads((DOC / "A/UCI.json").read_text())
+        self.assertEqual(len(a["stats"]), 72)
+        self.assertEqual(a["without7"], 34)
+        for key in ["[1, 2]", "[1, 2, 3, 4, 5, 6, 7]"]:
+            for row in a[key]["test"].values():
+                cm = row["confusion_true_by_prediction_reject_first"]
+                self.assertEqual(sum(sum(x) for x in cm), row["windows"])
+                self.assertEqual(sum(x[0] for x in cm), row["rejected"])
+                self.assertEqual(row["subjects"], 6)
+        self.assertTrue(
+            (ROOT / "ProjectSettings/ProjectVersion.txt")
+            .read_text()
+            .startswith("m_EditorVersion: 2022.3.62f3c1")
+        )
+        names = {
+            json.loads(f.read_text(encoding="utf-8-sig"))["name"]
+            for f in (ROOT / "Assets/VirtualHand/Experiments").rglob("*.asmdef")
+        }
+        for f in ASSET.rglob("*.asmdef"):
+            for dep in json.loads(f.read_text())["references"]:
+                self.assertTrue(
+                    dep in names
+                    or dep in ["UnityEngine.TestRunner", "UnityEditor.TestRunner"]
+                )
+        for f in ASSET.rglob("*.cs"):
+            self.assertNotRegex(
+                f.read_text(),
+                r"SerialPort|System.Net|DllImport|UnityWebRequest|SendHaptic",
+            )

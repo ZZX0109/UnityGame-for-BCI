@@ -1,6 +1,8 @@
 """Build a private offline viewer. Export only synthetic records to version control."""
 
-import argparse, json, copy
+import argparse
+import json
+import copy
 from pathlib import Path
 from emg import uci, fit_fixture, synthetic, stream
 from study import extract, train, split

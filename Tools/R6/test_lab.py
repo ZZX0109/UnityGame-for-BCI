@@ -8,16 +8,16 @@ class Controls(unittest.TestCase):
         for m, names in NAMES.items():
             for task in names:
                 with self.subTest(task=task):
-                    l = Lab(m, task)
-                    l.step({})
-                    self.assertFalse(l.step(dict(cancel=True))["valid"])
+                    lab = Lab(m, task)
+                    lab.step({})
+                    self.assertFalse(lab.step(dict(cancel=True))["valid"])
                     with self.assertRaises(ValueError):
-                        l.step({})
+                        lab.step({})
                     for _ in range(2):
-                        l = Lab(m, task)
+                        lab = Lab(m, task)
                         for i in range(350):
-                            l.step({})
-                            if l.finished or l.tr.stopped:
+                            lab.step({})
+                            if lab.finished or lab.tr.stopped:
                                 break
-                        self.assertTrue(l.finished and not l.tr.stopped)
-                        self.assertEqual(len(list(replay(l.tr.frames))), l.k)
+                        self.assertTrue(lab.finished and not lab.tr.stopped)
+                        self.assertEqual(len(list(replay(lab.tr.frames))), lab.k)

@@ -1,7 +1,7 @@
 """Passive, gravity-balanced virtual plant. No device backends. Internal SI/radians."""
 
 import numpy as np
-from body import Profile, reference, unit, length, check_contacts
+from body import Profile, reference, unit, length
 from trial import Trial, finite
 
 MODES = ("none", "fixed", "need", "teach")
