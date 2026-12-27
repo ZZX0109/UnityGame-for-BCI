@@ -5,6 +5,36 @@ using Neuralife.R4Interaction;
 
 partial class Check
 {
+    static void JawReceipts()
+    {
+        foreach(int hand in new[]{1,2})
+        foreach(int tool in new[]{301,302})
+        foreach(int live in new[]{6,7})
+        foreach(bool reverse in new[]{false,true})
+        foreach(bool bothHeld in new[]{false,true})
+        foreach(bool bothVisible in new[]{false,true})
+        {
+            var log=new Trace("test",17,"jaw-receipts","Fake",.02,"fixture");
+            var observer=new HintObserver(log,FeedbackMode.Fake,.02);
+            for(int tick=1;tick<=3;tick++)
+            for(int i=0;i<2;i++)
+            {
+                int zone=reverse?7-i:6+i;
+                bool visible=tick<3?bothHeld || zone==live:bothVisible || zone==live;
+                var patch=new PatchSample{Side=hand,Tool=tool,Id=310,Zone=zone,
+                    Gap=visible?0f:(float?)null,Held=tick<3 && visible,Dropped=tick==3};
+                var status=observer.Observe(tick,patch);
+                if(tick==3)
+                    Expect((status==PatchStatus.Drop)==(bothHeld || zone==live),
+                           "jaw drop credited without prior hold");
+            }
+            Expect(observer.Fake.Received.Count==2 && observer.Receipts[hand-1]=="simulated" &&
+                   observer.LastHint[hand-1]=="drop  #310" && observer.Receipts[2-hand]=="silent",
+                   $"jaw receipt hidden by second tip live={live} bothHeld={bothHeld} bothVisible={bothVisible} reverse={reverse}");
+            observer.Stop();
+        }
+    }
+
     static void Feedback(string[] args)
     {
         var trace=new Trace("test",17,"contact","Fake",.02,"fixture");
@@ -41,6 +71,7 @@ partial class Check
         Expect(recorder.Recorder.Received.All(c=>c.DoseNormalized && c.Dose<=.45 && c.DoseUnit==null),"normalized");
         Expect(!new Measurement(MeasureSource.Simulated,"fixture","proxy",true,.5,1).Calibrated,"no calibration spoof");
 
+        JawReceipts();
         FeedbackFaults();
         FeedbackWindow();
         var ordered=new HintObserver(new Trace("test",17,"delayed","Fake",.02),FeedbackMode.Fake,.02);

@@ -241,7 +241,7 @@ class JawAudit:
         self.tool = start["jaw_tool"]
         self.grip = self.holder = "none"
         self.change_step = self.invalidated = self.loss = self.pending = self.gap_step = None
-        self.detachments = None
+        self.detachments = self.detached = None
         self.target = 0
         self.receiver = None
         self.claims = "jaw_claim_v" in start
@@ -310,11 +310,32 @@ class JawAudit:
             require(event=="lost" and reason==failure, "incorrect jaw loss reason")
         else:
             require(event=="unclamp" and reason=="open" and not row["pinching"], "unverified jaw release")
+        self.detached = row
         self.detachments.append(dict(step=row["step"], object_id=row["object_id"], side=row["side"],
                 tool_id=self.tool, outcome=event, reason=reason, pinching=row["pinching"],
                 handle_owner=owner, reserved=row["reserved"], reserved_ids=reserved_ids,
                 tether_reserved=row.get("tether_reserved"),
                 left_reserved=row.get("left_reserved"),right_reserved=row.get("right_reserved")))
+
+    def check_tip(self, row):
+        # Detachment rows have same-step tip IDs and face normals. Old logs
+        # without those fields do not establish which tip was in contact.
+        edge = self.detached
+        if edge is None or edge["step"]!=row["step"]:
+            return
+        require(row.get("held") is False, "jaw tip still held after detachment")
+        if row["gap_m"] is None:
+            require(all(row.get(k) is None for k in ("slip_m","x","y","z")),
+                    "missing jaw tip carries measurements")
+            return
+        prefix = "left" if row["zone"]==6 else "right"
+        dot = edge[prefix+"_dot"]
+        require(edge["grip_fresh"] and not edge["handle_opening"] and self.change_step!=row["step"]
+                and self.grip==row["side"]!="none" and edge["tip_batch"]
+                and edge[prefix+"_tip"]==row["object_id"] and finite(dot) and .75<=dot<=1.000001,
+                "jaw tip not supported by working face")
+        if edge["left_tip"]!=edge["right_tip"]:
+            require(row.get("slip_m") is None, "unpaired jaw tip reports slip")
 
     def observe(self, row):
         module, event, step = row["module"], row["event"], row["step"]
@@ -350,6 +371,7 @@ class JawAudit:
                 require(row["valid"] is False and row["reason"] in ("drop","invalid")
                         and row.get("held") is False and all(k in row and row[k] is None
                         for k in ("gap_m","slip_m","proxy","x","y","z")), "jaw gap carries contact evidence")
+            self.check_tip(row)
             if row["reason"] == "drop":
                 require(self.loss == (step,obj,side) and self.pending is None, "orphan jaw drop")
             if row["valid"]:

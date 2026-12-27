@@ -960,12 +960,16 @@ def check_retries(root):
     print("PASS 240 retried snapshots and 96 final archives matched both original streams byte for byte")
 
 
+def object_tool_history(data):
+    """Exclude stream bookkeeping only. ArchiveAudit checks both stream counts separately."""
+    ignore={"condition","feedback_stop_v","feedback_count","seq","trial_id"}
+    return [{k:v for k,v in row.items() if k not in ignore} for row in data]
+
+
 def check_frame_feedback(root):
     """A simulated stop during lift must not change any subsequent O/T evidence."""
     def normalized(path):
-        ignore = {"condition", "feedback_stop_v", "feedback_count", "seq", "trial_id"}
-        return [{k:v for k,v in json.loads(line).items() if k not in ignore}
-                for line in path.read_text().splitlines()]
+        return object_tool_history(map(json.loads,path.read_text().splitlines()))
 
     controls, finals, copies, matrix = {}, {}, set(), set()
     for path in (root/"frames").rglob("events.jsonl"):
@@ -1300,6 +1304,76 @@ def check_staggered(path):
     print("PASS 3200 staggered records, 960 current claims and 320 past claims distinguished")
 
 
+def check_alternating_tips(root):
+    from study import analyse
+    trials=list(root.glob("*/*/events.jsonl"))
+    comparisons={}
+    snapshots=rejected=0
+    for path in trials:
+        tool,hand,kept,reverse,free,mode=path.parents[1].name.split("-")
+        tool,hand,kept=int(tool),int(hand),int(kept)
+        side="left" if hand==1 else "right"
+        trial=analyse([path.parent])[0]
+        m=trial["metrics"]
+        require(m["condition"]==mode and m["tool"]==tool and m["drops"]==1 and m["placed"]==0
+                and trial["causes"]=={"no_pair":1}, "alternating tip score or loss")
+        target=[(e["t"],e["event"]) for e in trial["timeline"] if e["id"]==310]
+        require(target==[(4,"clamp"),(4,"grab"),(6,"lost"),(16,"clamp"),(16,"grab"),
+                         (18,"unclamp"),(18,"release")], "unexpected alternating tip recovery")
+        data=list(map(json.loads,path.read_text().splitlines()))
+        hints=list(map(json.loads,path.with_name("feedback.jsonl").read_text().splitlines()))
+        # An indicator cannot change the grip, ownership, motion or scoring.
+        key=tool,hand,kept,free
+        group=comparisons.setdefault(key,{})
+        require(data[-1]["feedback_count"]==len(hints),"incorrect alternating feedback count")
+        group[reverse,mode]=object_tool_history(data)
+        seen=set()
+        for snap in path.parents[1].glob("snapshots/*/events.jsonl"):
+            report=audit(snap.parent,archive=path.parent)
+            step=report["last_step"]
+            seen.add(step)
+            require({r["object_id"]:r["owner"] for r in report["last_frame"]}==
+                    {tool:hand,310:3 if step==16 else 0}, "premature one-tip hold")
+            snapshots+=1
+        require(seen=={6,12,16},"missing one-tip snapshot")
+        if mode=="Off":
+            require(not hints,"output while off")
+            continue
+        loss,=[r for r in data if r["event"]=="lost" and r["module"]=="T"]
+        at=[h for h in hints if h["step"]==6]
+        cues=[h for h in at if h["event"]=="observation"]
+        require(len(cues)==2 and {r["zone"] for r in cues}=={6,7} and
+                all(r["reason"]=="drop" and r["side"]==side and r["object_id"]==310 and
+                    r["valid"]==(r["zone"]==kept) for r in cues), "drop assigned to the wrong tip")
+        outputs=[r for r in at if r["event"]!="observation"]
+        expected=[] if mode=="Visual" else ["request","simulated" if mode=="Fake" else "unsupported"]
+        require([r["event"] for r in outputs]==expected and all(r["zone"]==kept for r in outputs)
+                and not any(6<r["step"]<13 and r["event"]=="request" for r in hints),
+                "missing tip or stale contact generated a command")
+        active,=[r for r in cues if r["valid"]]
+        missing,=[r for r in cues if not r["valid"]]
+        dot="left_dot" if kept==6 else "right_dot"
+        for row,change in [(loss,{dot:.1}),(active,dict(slip_m=.001)),(missing,dict(x=.01)),
+                           (missing,dict(held=True)),(missing,dict(gap_m=-.003)),(None,None)]:
+            # Flip both zones together, including their requests and receipts.
+            main=(dict(r,**change) if r is row else r for r in data)
+            feedback=(dict(r,zone=13-r["zone"]) if row is None and r["step"]==6 else
+                      dict(r,**change) if r is row else r for r in hints)
+            try:
+                audit_streams(main,feedback)
+            except ValueError as exc:
+                require("jaw tip" in str(exc),str(exc))
+                rejected+=1
+            else:
+                raise AssertionError("accepted contradictory jaw tip evidence")
+    require(len(trials)==192 and len(comparisons)==24 and snapshots==576 and rejected==864,
+            "incomplete alternating tip regression")
+    for group in comparisons.values():
+        require(len(group)==8 and all(rows==group["False","Off"] for rows in group.values()),
+                "feedback or tip order changed object/tool history")
+    print("PASS 192 alternating tip trials, 576 paired snapshots, 864 contradictory jaw records rejected")
+
+
 def check_jaw_gaps(root):
     from study import analyse
     trials = list(root.glob("*/*/events.jsonl"))
@@ -1558,6 +1632,7 @@ def main():
         check_jaw_loss(Path(temp)/"jaw")
         check_jaw_exchanges(Path(temp)/"jaw-exchanges")
         check_jaw_gaps(Path(temp)/"jaw-gaps")
+        check_alternating_tips(Path(temp)/"alternating")
         check_staggered(Path(temp)/"staggered.csv")
         check_plates(Path(temp)/"plates")
         check_tool_reset(Path(temp)/"plates")

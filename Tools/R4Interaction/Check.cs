@@ -235,6 +235,7 @@ partial class Check
             RepeatedExchanges(System.IO.Path.Combine(args[0],"swaps"),args[1]);
             JawExchanges(System.IO.Path.Combine(args[0],"jaw-exchanges"),args[1]);
             JawGaps(System.IO.Path.Combine(args[0],"jaw-gaps"),args[1]);
+            AlternatingTips(System.IO.Path.Combine(args[0],"alternating"),args[1]);
             RejectionProbe(256,System.IO.Path.Combine(args[0],"refusals"));
             RetryProbe(1024,128,System.IO.Path.Combine(args[0],"retry-probe"));
             TraceProbe(512,System.IO.Path.Combine(args[0],"contact-probe"));

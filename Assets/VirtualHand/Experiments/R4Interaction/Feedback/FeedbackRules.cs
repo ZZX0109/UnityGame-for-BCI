@@ -123,6 +123,7 @@ namespace Neuralife.R4Interaction
         public readonly RecordingFeedbackSink Recorder=new RecordingFeedbackSink();
         public readonly RecordingFeedbackSink Fake=new RecordingFeedbackSink(FeedbackModality.Haptic);
         bool stopped;
+        readonly (int Step,int Tool,int Id,string Reason,int Rank)[] lastJaw=new (int,int,int,string,int)[2];
         public readonly string[] LastHint={"—","—"};
         public readonly string[] Receipts={"silent","silent"};
         public HintObserver(Trace trace,FeedbackMode mode,double dt,IPulse pulse=null)
@@ -247,21 +248,32 @@ namespace Neuralife.R4Interaction
             return true;
         }
 
+        void ShowReceipt(int step,PatchSample p,string reason,string receipt)
+        {
+            // The two jaws share one hand readout. For the same event, prefer
+            // its actual result to the other tip's cooldown or missing sample.
+            int hand=p.Side-1;
+            var prior=lastJaw[hand];
+            int rank=receipt=="no_data"?0:receipt=="cooldown"?1:2;
+            if(p.Zone>=6 && prior.Step==step && prior.Id==p.Id && prior.Tool==p.Tool &&
+               prior.Reason==reason && prior.Rank>rank) return;
+            lastJaw[hand]=p.Zone>=6?(step,p.Tool,p.Id,reason,rank):default;
+            LastHint[hand]=reason+"  #"+p.Id;
+            Receipts[hand]=receipt;
+        }
+
         void Emit(int step,PatchSample p,string reason,bool valid)
         {
             var key=(p.Side,p.Id,reason);
             string output=!valid?"no_data":reason=="release"?"silent":
                 mode==FeedbackMode.Visual?"visual":
                 recent.TryGetValue(key,out int then) && (step-then)*dt<.18?"cooldown":"request";
-            LastHint[p.Side-1]=reason+"  #"+p.Id;
-            // A suppressed or invalid cue must never inherit another cue's receipt.
-            Receipts[p.Side-1]=output;
             int source=trace.Event(step,"H","observation",p.Side,p.Id,p.Tool,valid,
                 Trace.Fields("zone",p.Zone,"reason",reason,"output",output,"held",p.Held,
                     "gap_m",p.Gap,"slip_m",p.Slip,
                     "proxy",valid?p.Proxy:null,"x",p.X,"y",p.Y,"z",p.Z,"measurement",null,
                     "algorithm","gap-v1","latency_us",null,"latency_basis","no_sensor_clock"));
-            if(output!="request") return;
+            if(output!="request") { ShowReceipt(step,p,reason,output); return; }
             recent[key]=step;
             float amplitude=Math.Min(.45f,.08f+.37f*p.Proxy.Value);
             clock.Advance(step*dt);
@@ -272,7 +284,7 @@ namespace Neuralife.R4Interaction
             trace.Event(step,"H","request",p.Side,p.Id,p.Tool,true,detail);
             string receipt=!Submit(source,cmd)?"refused":mode==FeedbackMode.Fake?"simulated":
                 mode==FeedbackMode.Controller && pulse!=null?pulse.Send(p.Side,amplitude):"unsupported";
-            Receipts[p.Side-1]=receipt;
+            ShowReceipt(step,p,reason,receipt);
             trace.Event(step,"H",receipt,p.Side,p.Id,p.Tool,
                 receipt=="simulated" || receipt=="driver_ack",detail);
         }
