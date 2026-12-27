@@ -121,17 +121,25 @@ def verify(row):
         )
     )
     need(all(0 <= n <= len(commands) for n in changes), "score audit")
-    if row["model"] not in ("filtered", "linear_filter", "tuned_bands"):
+    if row["model"] not in ("filtered", "linear_filter", "tuned_bands", "joint_fit"):
         need(not any(changes), "unexpected filter")
     return changes
 
 
-def check(rows, audit, secondary=False):
-    if secondary == "factors":
+def check(rows, audit, secondary=""):
+    if secondary == "offsets":
+        design = {
+            "variable": (range(18000, 18128), NORMAL),
+            "dc": (range(18000, 18128), NORMAL),
+            "negative": (range(19000, 19128), DESIGN["negative"][1]),
+        }
+        methods = ("filtered", "tuned_bands", "joint_fit")
+        need(len(rows) == 5376, "incomplete DC and control trials")
+    elif secondary == "factors":
         design = {name: (range(17000, 17256), NORMAL) for name in FACTORS}
         methods = ("filtered", "tuned_bands")
         need(len(rows) == 8192, "incomplete drift analysis")
-    elif secondary:
+    elif secondary == "transfer":
         design = {
             "bridge": (range(15000, 15256), NORMAL),
             "variable": (range(16000, 16256), NORMAL),
@@ -139,6 +147,7 @@ def check(rows, audit, secondary=False):
         methods = ("r4", "refit", "spatial", "linear_filter", "filtered", "tuned_bands")
         need(len(rows) == 12288, "incomplete transfer controls")
     else:
+        need(not secondary, "unknown experiment")
         design, methods = DESIGN, METHODS
         need(len(rows) == 39360 and len(audit) == 48, "incomplete study or audit")
     groups = defaultdict(list)
@@ -178,7 +187,7 @@ def check(rows, audit, secondary=False):
                         if kind == "grip":
                             a, b, c, d = values
                             need(980 <= a < b < c < d, "grip signal")
-                            if cohort in ("old", "new", "bridge", "variable"):
+                            if cohort in ("old", "new", "bridge", "variable", "dc"):
                                 need(
                                     values == (1000, 3000, 4000, 6000),
                                     "baseline schedule",
@@ -339,7 +348,47 @@ def compare(old, new):
     }
 
 
-def build(path, audit_path, secondary=False):
+def estimate_changes(raw, filtered):
+    """Separate changes on the full signal from actions consumed before a C# stop."""
+    counts = Counter()
+    for a, b in zip(raw, filtered, strict=True):
+        need(a["seed"] == b["seed"], "score pair")
+        times = {int(ms) for ms in b["actions_ms"].split("|") if ms}
+        for i, (before, after) in enumerate(
+            zip(a["commands"], b["commands"], strict=True)
+        ):
+            if before == "?" and after != "?":
+                counts["became_accepted"] += 1
+                if i < int(b["decisions"]):
+                    counts["before_or_at_termination"] += 1
+                if 1000 + 200 * i in times:
+                    counts["resulting_actions"] += 1
+                    key = "correct_time" if after == b["reference"][i] else "wrong_time"
+                    counts[key] += 1
+    return dict(sorted(counts.items()))
+
+
+def offset_changes(groups):
+    results = {}
+    for model in ("filtered", "tuned_bands", "joint_fit"):
+        for kind in NORMAL:
+            original = groups["variable", kind, "fixed50", model]
+            biased = groups["dc", kind, "fixed50", model]
+            pairs = list(zip(original, biased, strict=True))
+            need(all(x["seed"] == y["seed"] for x, y in pairs), "DC pairing")
+            results[model + "_" + kind] = {
+                "command_sequences_changed": sum(
+                    x["commands"] != y["commands"] for x, y in pairs
+                ),
+                "action_sequences_changed": sum(
+                    x["actions_ms"] != y["actions_ms"] for x, y in pairs
+                ),
+                "n": len(pairs),
+            }
+    return results
+
+
+def build(path, audit_path, secondary=""):
     data = path.read_bytes()
     if path.suffix == ".gz":
         data = gzip.decompress(data)
@@ -366,6 +415,9 @@ def build(path, audit_path, secondary=False):
         comparison = None
     else:
         comparison = compare(primary("r4"), primary("filtered"))
+        comparison["primary_filter_threshold_crossings"] = estimate_changes(
+            primary("network"), primary("filtered")
+        )
         idle = groups["new", "idle", "fixed50", "filtered"]
         comparison["idle_any_action_wilson95_pct"] = wilson(
             sum(bool(r["actions_ms"]) for r in idle), len(idle)
@@ -377,12 +429,13 @@ def build(path, audit_path, secondary=False):
     meta = {
         "source": "synthetic_only",
         "rows": len(rows),
-        "inputs": len(rows)
-        // (4 if secondary == "factors" else 12 if secondary else 10),
+        "inputs": len({(r["cohort"], r["seed"], r["kind"]) for r in rows}),
         "sha256": hashlib.sha256(data).hexdigest(),
         "primary": comparison,
     }
-    prefix = "factors-" if secondary == "factors" else "transfer-" if secondary else ""
+    if secondary == "offsets":
+        meta["dc_checks"] = offset_changes(groups)
+    prefix = secondary + "-" if secondary else ""
     return {
         prefix + "trials.csv.gz": gzip.compress(data, mtime=0),
         prefix + "summary.csv": ops.getvalue().encode(),
@@ -394,8 +447,10 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("path", type=Path, nargs="?")
     secondary = ap.add_mutually_exclusive_group()
-    secondary.add_argument("--transfer", action="store_true")
-    secondary.add_argument("--factors", action="store_true")
+    for name in ("transfer", "factors", "offsets"):
+        secondary.add_argument(
+            "--" + name, action="store_const", const=name, dest="suite", default=""
+        )
     ap.add_argument(
         "--audit", type=Path, default=DEFAULT.parent / "IntentAudit/cases.csv"
     )
@@ -405,11 +460,11 @@ def main():
         help="write to this directory instead of checking committed files",
     )
     args = ap.parse_args()
-    prefix = "factors-" if args.factors else "transfer-" if args.transfer else ""
+    prefix = args.suite + "-" if args.suite else ""
     artifacts = build(
         args.path or DEFAULT / (prefix + "trials.csv.gz"),
         args.audit,
-        "factors" if args.factors else args.transfer,
+        args.suite,
     )
     for name, data in artifacts.items():
         if args.write:

@@ -244,6 +244,59 @@ class Study(unittest.TestCase):
         self.assertEqual(packets[:11], decoded(two, 100)[:11])
         self.assertEqual(packets[-1]["command"], "STOP")
 
+    def test_interpolation_mask_and_factor_controls(self):
+        import factors
+
+        self.assertEqual(tuple(factors.CELLS), report.FACTORS)
+        trial, _ = c.paired(17000, True, drift_source=True)
+        clean, interference, compressed, both = [
+            c.nuisance(trial, 17000, compress=a, interfere=b)
+            for a, b in factors.CELLS.values()
+        ]
+        np.testing.assert_array_equal(clean.samples, trial.samples[:1525])
+        np.testing.assert_allclose(
+            both.samples - compressed.samples,
+            interference.samples - clean.samples,
+            atol=1e-12,
+        )
+        self.assertEqual(clean.close, interference.close)
+        self.assertEqual(compressed.close, both.close)
+        mask = trial.valid.copy()
+        mask[1555] = False
+        self.assertFalse(c.nuisance(replace(trial, valid=mask), 17000).valid[-1])
+
+    def test_compiled_batch_and_replay(self):
+        import csv
+
+        experiment.WEIGHTS = self.weights
+        filename = self.work / "canary.csv"
+        jobs = [
+            ("old", 5000),
+            ("new", 10000),
+            ("jitter", 12019),
+            ("drift", 12019),
+            ("negative", 13000),
+        ]
+        experiment.batches(jobs, self.work, 1, filename)
+        with filename.open(encoding="utf8") as f:
+            rows = list(csv.DictReader(f))
+        self.assertEqual(len(rows), 110)
+        for r in rows:
+            report.verify(r)
+        self.assertEqual(
+            sum(int(r["strict"]) for r in rows if r["cohort"] == "negative"), 0
+        )
+        self.assertEqual(
+            [
+                r["actions_ms"]
+                for r in rows
+                if r["cohort"] == "old"
+                and r["model"] == "filtered"
+                and r["kind"] == "grip"
+            ],
+            ["1400|4400"] * 2,
+        )
+
     def test_log_tamper_detection(self):
         experiment.WEIGHTS = self.weights
         meta, packets = experiment.decode_job(("old", 5000))[4]
