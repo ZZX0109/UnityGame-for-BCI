@@ -106,7 +106,7 @@ namespace Neuralife.G2
 
         sealed class LaneTracker
         {
-            double baseline, prior;
+            double? baseline, prior;
             int missingRun, lastFrameMs;
             int? onset;
             bool priorGrip, inheritedGrip;
@@ -114,7 +114,8 @@ namespace Neuralife.G2
 
             public void Add(int i, MotorSummary s, MotorTick row, MotorLane lane, bool edge, bool wrap)
             {
-                if (row.ms-lastFrameMs!=25) missingRun=0;
+                bool adjacent=row.ms-lastFrameMs==25;
+                if (!adjacent) missingRun=0;
                 lastFrameMs=row.ms;
                 missingRun=lane==null ? missingRun+1 : 0;
                 s.missingFrames[i]=(s.missingFrames[i]??0)+(lane==null?1:0);
@@ -129,7 +130,10 @@ namespace Neuralife.G2
                 if (edge && !(close && closing))
                 {
                     onset=row.command=="REJECT" ? null : row.sourceMs;
-                    baseline=prior; closing=close; responded=complete=false;
+                    // A movement across a blind interval before this command
+                    // cannot be attributed to it. Preserve a measured zero.
+                    baseline=adjacent?prior:null;
+                    closing=close; responded=complete=false;
                     if (attempt && !close)
                     {
                         releasing=true;
@@ -146,6 +150,7 @@ namespace Neuralife.G2
                         releasing=held=invalid=released=false;
                     }
                 }
+                prior=lane?.closure;
                 // Count only requests with observations. If the lane recovers
                 // late, incomplete evidence cannot certify a successful grasp.
                 if (awaitingGrip && lane?.grip!=null)
@@ -168,7 +173,10 @@ namespace Neuralife.G2
                 lane.responseMs=lane.completeMs=null;
                 if (onset.HasValue && row.command!="STOP")
                 {
-                    double change=(closing?1:-1)*(lane.closure-baseline);
+                    // With no adjacent pre-command measurement the first
+                    // available sample establishes the reference only.
+                    baseline ??= lane.closure;
+                    double change=(closing?1:-1)*(lane.closure-baseline.Value);
                     if (!responded && change>=.02)
                     {
                         lane.responseMs=row.ms-onset;
@@ -182,7 +190,6 @@ namespace Neuralife.G2
                         complete=true;
                     }
                 }
-                prior=lane.closure;
                 // Missing drop feedback is neither a measured zero nor a
                 // falling edge. A reported loss can outlive the grip sample.
                 if (lane.dropped.HasValue)

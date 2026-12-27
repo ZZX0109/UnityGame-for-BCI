@@ -909,6 +909,92 @@ class LogicTests
         Check(pairs==0 && writes==0,"opposite assistance coverage and repeat exports survive interrupted rounds");
     }
 
+    static void GapResponse(string file)
+    {
+        int cases=0, stale=0, timing=0, controls=0, terminal=0, exports=0;
+        foreach(string cmd in new[]{"CLOSE","OPEN","REST"})
+        foreach(string gap in new[]{"before","through","skipped","settled","grip","edge","clean"})
+        foreach(bool assist in new[]{false,true})
+        foreach(int model in Enumerable.Range(0,3))
+        foreach(int end in new[]{300,350,425,500})
+        {
+            cases++;
+            bool close=cmd=="CLOSE";
+            string csv="R2_INTENT,0,SIM\n0,0,REST\n1,100,CLOSE\n2,200,"+(close?"REJECT":"HOLD")+
+                "\n3,300,"+cmd+"\n4,400,"+(close?"HOLD":cmd)+"\n5,500,STOP\n";
+            using var m=new MotorSession(MotorTask.Assistance,assist,"history",sdk:new SdkHistory(csv,"gap",true));
+            var log=new MotorReport(m);
+            for(int t=0;t<=end;t+=25)
+            {
+                m.Step(t);
+                bool before=t==250 || t==275;
+                if(before && gap=="skipped") continue;
+                var lanes=Enumerable.Range(0,3).Select(i=>{
+                    bool hole=i==model && (before && (gap=="before" || gap=="through" || gap=="settled") ||
+                                           t==300 && (gap=="through" || gap=="edge"));
+                    if(hole) return null;
+                    // The movement across the blind interval is not attributable
+                    // to the new command. Only later movement can establish a response.
+                    double progress=t<300?0:t>=425 || gap=="settled" && i==model?1:
+                                    t>=375?.6:t>=350?.51:.5;
+                    return new MotorLane{state="synthetic",closure=close?progress:1-progress,
+                        grip=before && i==model && gap=="grip"?null:close?progress==1:progress==0,
+                        dropped=false,geometry=true,released=!close && progress==1};
+                }).ToArray();
+                log.Add(m,new MotorTick{ms=t,lanes=lanes});
+                log.Add(m,new MotorTick{ms=t}); // duplicate missing callback
+            }
+            if(!m.Gate.Stopped) m.Gate.Stop("manual_stop");
+            log.Add(m,new MotorTick{ms=end});
+            var active=log.Ticks.Where(r=>r.ms>=300 && r.command!="STOP").ToArray();
+            if(active.Length!=(Math.Min(end,475)-300)/25+1 || active[0].command!=cmd ||
+               active[0].sourceMs!=300 || active.Any(r=>r.lanes?.Length!=3))
+                throw new Exception("missing action or lane at gap boundary");
+            for(int i=0;i<3;i++)
+            {
+                bool blind=gap=="skipped" || i==model && (gap=="before" || gap=="through" || gap=="settled");
+                bool flat=i==model && gap=="settled";
+                int response=blind?75:i==model && gap=="edge"?25:0;
+                foreach(var row in active)
+                {
+                    var lane=row.lanes[i];
+                    if((lane==null)!=(i==model && row.ms==300 && (gap=="edge" || gap=="through")))
+                        throw new Exception("gap moved to another lane or step");
+                    if(lane==null) continue;
+                    if(blind && row.ms<375 && lane.responseMs.HasValue) stale++;
+                    if(lane.responseMs!=(!flat && row.ms==300+response?response:(int?)null) ||
+                       lane.completeMs!=(!flat && row.ms==425?125:(int?)null))
+                    {
+                        if(blind) timing++;
+                        else controls++;
+                    }
+                }
+            }
+            string first=log.Export(Path.GetDirectoryName(file));
+            // Check blank versus measured zero at the action boundary, including
+            // when STOP follows at the same simulation time.
+            int index=log.Ticks.IndexOf(active[0]);
+            var cells=File.ReadLines(Path.Combine(first,"frames.csv")).ElementAt(1+3*index+model).Split(',');
+            using var json=System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(first,"results.json")));
+            var sample=json.RootElement.GetProperty("frames")[index].GetProperty("lanes")[model];
+            bool absent=gap=="edge" || gap=="through";
+            bool zero=gap=="clean" || gap=="grip";
+            if(cells[24]!=(zero?"\"0\"":"") || (sample.ValueKind==System.Text.Json.JsonValueKind.Null)!=absent ||
+               !absent && sample.GetProperty("responseMs").GetRawText()!=(zero?"0":"null")) exports++;
+            m.Step(end+25);
+            log.Add(m,new MotorTick{ms=end+25});
+            string repeat=log.Export(Path.GetDirectoryName(file));
+            if(log.Ticks.Count(r=>r.command=="STOP")!=1 || log.ElapsedMs!=end ||
+               log.Ticks.Last().lanes!=null || log.Summary.termination!=(end==500?"file_stop":"manual_stop")) terminal++;
+            if(first==repeat || new[]{"results.json","frames.csv","report.html"}.Any(name=>
+                !File.ReadAllBytes(Path.Combine(first,name)).SequenceEqual(File.ReadAllBytes(Path.Combine(repeat,name)))))
+                exports++;
+        }
+        Console.WriteLine($"gap response={cases} stale={stale} timing={timing} controls={controls} terminal={terminal} exports={exports}");
+        Check(stale==0 && timing==0,"new command cannot inherit a pre-gap closure measurement");
+        Check(controls==0 && terminal==0 && exports==0,"preserve observed baselines, terminal frame and repeated exports");
+    }
+
     static void InterruptedExports(string file)
     {
         const string csv="R2_INTENT,0,SIM\n0,0,REST\n1,100,CLOSE\n2,200,HOLD\n3,300,REJECT\n"+
@@ -1444,6 +1530,7 @@ class LogicTests
         MaskedStop(args[0]);
         InterruptedExports(args[0]);
         CoverageRounds(args[0]);
+        GapResponse(args[0]);
         ReportWrites(args[0]);
         RepeatedPresetSteps();
         var takeover = new MotorGate("new","external");
