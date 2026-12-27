@@ -118,3 +118,8 @@ run_csharp.py 49 项通过，仅独立 .NET 和本机模拟环回。regression.p
 从 680eb5b 恢复。初次 61 例中 25 项失败。JSON 序号 true 被加一后等于第二片内部序号，终端误报 invalid_signal 并写出文件。其他畸形头部会触发非预期的类型或属性异常。现先核实原始会话、序号、起点和采样率，再读取矩阵。元数据或结构错误拒绝该片，不为不可信时钟编造停止时间。合法分片在首个无效点停止，后续损坏行不会覆盖它。
 99 条新增测试计入实验台 193 项及完整回归 361 项通过，另 20 个子测试、1 个平台跳过和 1 条 anyio 弃用警告。独立 C# 79 项通过。36 秒合成演示评价与上次逐字段一致。未使用个人数据或设备，按用户要求暂缓 Unity 和真机。
 恢复时运行 python -m pytest -q Tools/BCIMotorLab/test_fragment_faults.py 及 regression.py，后续复查有效终止后的截断和多种文件分块读取的一致性。
+
+## 2026-12-27 13:56:45 北京时间 · document fragment precedence and rejection evidence · 检查点 df13b52
+
+远端已核验 df13b52。归档 25 项初始失败、99 项最终专项和完整离线回归。明确区分分片被拒、合法点失效与停止后不再取下一片。GitHub 暂未返回该提交的工作流记录。Unity 和真机仍按用户要求暂缓。
+恢复时检查分支与工作树，按 LOCAL_VALIDATION 复跑 test_fragment_faults.py 和 test_integrity.py。后续检查 CSV 预读与逐行分片的异常边界。
