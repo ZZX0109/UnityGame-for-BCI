@@ -235,7 +235,7 @@ def group_report(key, rows, rules):
         if row.get("anchorDriftMm") is not None and (now or row.get("releaseReason") == "spring_drift"):
             max_drift.append(row["anchorDriftMm"])
         if row.get("grip") == "Recovering" and (not contiguous(prev, row) or prev.get("grip") != "Recovering"):
-            events.append(dict(step=step, event="recovering"))
+            events.append(dict(step=step, event="recovering", kind=row.get("recoveryKind") or None))
         prev = row
     for side in ("Left", "Right"):
         def gaps():
@@ -245,7 +245,8 @@ def group_report(key, rows, rules):
                     gap = None
                 yield r["step"], r["epoch"], gap, r.get("physicsDt")
         depths[side] = depth(gaps(), rules["penetrationToleranceMm"])
-    return dict(source=source, attempt=attempt, mode=mode, id=object_id, events=events,
+    policies = sorted({r.get("gripPolicy") or "unspecified" for r in rows})
+    return dict(source=source, attempt=attempt, mode=mode, id=object_id, events=events, policies=policies,
                 maxRecordedDriftMm=max(max_drift, default=None), handPropProxy=depths,
                 hands={s: by_hand(rows, s, rules) for s in ("Left", "Right")})
 

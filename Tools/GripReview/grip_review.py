@@ -25,12 +25,12 @@ MAIN = ["事件号"] + KEYS + ["物理步", "原持有手", "仍持有手", "事
 EXTRA = ("observedAt dynamicAt dynamicSequence leftSequence rightSequence epoch owner secondHolder "
          "fresh stale trackedLeft trackedRight scorePaused grip support leftPairs rightPairs "
          "crossLeft crossRight leftGapMm rightGapMm anchorDriftMm leftDigitMm rightDigitMm "
-         "releaseReason success trayDrop").split()
+         "releaseReason success trayDrop gripPolicy recoveryKind").split()
 
 
 def validate_optional(row, line):
     # Keep free text (e.g. a user's annotation in a future schema) out of exports.
-    for key in ("grip", "releaseReason"):
+    for key in ("grip", "releaseReason", "gripPolicy", "recoveryKind"):
         code = row.get(key)
         if code is not None and (not isinstance(code, str) or not re.fullmatch(r"[A-Za-z0-9_-]{0,64}", code)):
             raise ValueError(f"第 {line} 行 {key} 需为状态代码")
@@ -181,7 +181,14 @@ def review(groups, session, radius, events, context, stats, counts):
         status = "observed" if first else (
             "release_not_observed" if any(holders(r) for _, r in rows) else "never_held")
         summary = dict(zip(("session", "source", "attempt", "mode", "id"), base))
-        summary.update(status=status, firstRelease=first, warnings=sorted(warnings))
+        policies = {r.get("gripPolicy") for _, r in rows}
+        if len(policies) != 1:
+            raise ValueError("同一物体试次出现多个抓取策略，请拆分记录")
+        policy = policies.pop()
+        # Only disclose supported policy codes. Older logs did not identify their policy.
+        if policy not in ("baseline", "pour_guard_1"):
+            policy = None
+        summary.update(status=status, firstRelease=first, warnings=sorted(warnings), gripPolicy=policy)
         summaries.append(summary)
     return summaries
 

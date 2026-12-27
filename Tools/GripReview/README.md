@@ -1,6 +1,6 @@
 # W02 取放与追踪复盘
 
-在本目录使用 Python 3.9+ 标准库。对照的运行时代码为 `4b69a062b0a34c90993c6962a20e9cfa52281031` 的 [TrackedDesk.Entry 与逐步写出](../../Assets/VirtualHand/Experiments/BareHandFreedom/TrackedDesk.cs#L944-L1110)。本工具不修改 Unity、物理参数或输入日志。用获准脱敏副本离线分析，输出带有动作时序，同样应留在受控环境。
+在本目录使用 Python 3.9+ 标准库。基线为 `4b69a062b0a34c90993c6962a20e9cfa52281031`。当前 [TrackedDesk](../../Assets/VirtualHand/Experiments/BareHandFreedom/TrackedDesk.cs) 新增可选的倒奶模式抓取策略，默认关闭。详见 [运行开关、同输入测试与独立标注](guarded-pour.md)。Python 工具不修改 Unity、物理参数或输入日志。用获准脱敏副本离线分析，输出带有动作时序，同样应留在受控环境。
 
 ## 先跑人工合成夹具
 
@@ -63,3 +63,7 @@ python3 -B hand_debugger.py --input contact-check-local.ndjson --output local-ha
 合成演示应在 103 帧提示左手关节缺测，105 帧输入停更，108 帧右手模型隐藏，110 帧原点矩阵变化。两手各 12 条记录，各 11 条可测深度。画面不含设备编号、文件名或会话名。姿态轨迹本身仍属于敏感数据，请只用正式获准的脱敏记录。
 
 [真机回归模板](device-check.md) 包含设备登记、双侧校准、对照动作和误解除标注步骤。软件工具和合成用例不覆盖 Unity 编辑器、PICO 部署、实测抓取效果或患者使用。
+
+## 跨项目汇总
+
+`first-release.json` 以 `gripPolicy` 区分明确记录的基线和杯壶候选。旧记录缺失时保留 null。同一试次物体组内发生策略变化时拒绝混算。可使用 [RehabReview](../RehabReview/README.md) 对照不同任务的摘要并运行三分支离线回归。

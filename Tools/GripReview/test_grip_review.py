@@ -87,6 +87,16 @@ class Tests(unittest.TestCase):
         self.assertEqual(found["firstRelease"]["warnings"], ["earlier_gap","epoch_change","left_untracked"])
         self.assertEqual([r["相对步"] for r in self.read("context")], ["-1","0"])
 
+    def test_keep_policy_boundary(self):
+        write(self.log, [frame(1, 0, gripPolicy="baseline"), frame(2, -1, gripPolicy="pour_guard_1")])
+        with self.assertRaises(ValueError):
+            run([self.log], self.out)
+        write(self.log, [frame(1, 0, gripPolicy="pour_guard_1"), frame(2, -1, gripPolicy="pour_guard_1"),
+                         frame(1, -1, id=602)])
+        run([self.log], self.out)
+        groups = json.loads((self.out/"first-release.json").read_text(encoding="utf-8"))
+        self.assertEqual([g["gripPolicy"] for g in groups], ["pour_guard_1", None])
+
     def test_field_whitelist(self):
         write(self.log, [frame(1,0),frame(2,-1,patient="privateText")])
         run([self.log], self.out)
