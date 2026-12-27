@@ -43,6 +43,7 @@ def trajectory(runs, dt, tau_ms=0):
 
 def hold_windows(events, tool, last_step):
     """Each fixed step belongs to at most one holder of an object. Stop is exclusive."""
+    tracked = "wait_v" in events[0]
     windows, active = [], {}
     for row in events:
         obj, kind = row["object_id"], row["event"]
@@ -50,18 +51,30 @@ def hold_windows(events, tool, last_step):
             continue
         if kind=="grab":
             window = dict(id=obj,side=row["side"],owner=row.get("owner"),start=row["step"],
-                          stop=last_step+1,outcome="unfinished",samples=0)
+                          stop=last_step+1,held_until=last_step+1,outcome="unfinished",samples=0,
+                          waits=[],cancelled=0 if tracked else None,pending_open_step=None)
             active[obj] = window
             windows.append(window)
+        elif kind=="opening_wait":
+            active[obj]["waits"].append(row["step"])
+            if row["step"]==last_step:
+                active[obj]["pending_open_step"] = row["wait_since"]
+        elif kind=="opening_cancelled":
+            active[obj]["cancelled"] += 1
         elif kind=="motion":
             active[obj]["samples"] += 1
         elif kind in ("release","lost","slip") and obj in active:
             window = active.pop(obj)
-            window.update(stop=row.get("open_request_step") or row["step"],
+            window.update(stop=row.get("open_request_step") or row["step"],held_until=row["step"],
                           outcome="handoff" if row.get("handoff_to") else kind)
     enabled = "motion_v" in events[0]
     for window in windows:
-        expected = window["stop"]-window["start"]
+        # The final, confirmed release already cuts off the sampling interval.
+        # Subtract only observed waits before that cutoff, never a guessed gap.
+        waits = window.pop("waits")
+        window["wait_steps"] = len(waits) if tracked else None
+        expected = window["stop"]-window["start"]-sum(t<window["stop"] for t in waits)
+        window["coverage"] = window["samples"]/expected if enabled and expected else None
         window["expected"] = expected if enabled else None
         if not enabled:
             window["samples"] = None
@@ -70,14 +83,25 @@ def hold_windows(events, tool, last_step):
     return windows
 
 
-def coverage(windows, enabled):
+def coverage(windows, enabled, tracked):
     status, samples, expected = "off", None, None
     if enabled:
         expected = sum(w["expected"] for w in windows)
         samples = sum(w["samples"] for w in windows)
         status = ("no_hold" if not expected else "missing" if not samples else
                   "complete" if samples==expected else "partial")
+    deltas = Counter()
+    for w in windows:
+        deltas[w["start"]] += 1
+        deltas[w["held_until"]] -= 1
+    active = peak = 0
+    for tick in sorted(deltas):
+        active += deltas[tick]
+        peak = max(active,peak)
     return dict(motion_status=status,motion_samples=samples,motion_expected=expected,
+                simultaneous_peak=peak,
+                cancelled_openings=sum(w["cancelled"] for w in windows) if tracked else None,
+                pending_openings=sum(w["pending_open_step"] is not None for w in windows) if tracked else None,
                 motion_coverage=samples/expected if expected else None,
                 unfinished_holds=sum(w["outcome"]=="unfinished" for w in windows),
                 handoffs=sum(w["outcome"]=="handoff" for w in windows))
@@ -93,11 +117,13 @@ def measure(folder):
     dt = start["fixed_dt_s"]
     objects = sorted({a["object_id"] for a in result["acquisitions"] if a["object_id"]!=tool})
     summaries = result["object_summaries"]
-    usable = result["status"]=="ended" and result["stop_reason"]=="Manual" and bool(objects)
+    windows = hold_windows(events,tool,result["last_step"])
+    capture = coverage(windows,"motion_v" in start,"wait_v" in start)
+    usable = (result["status"]=="ended" and result["stop_reason"]=="Manual" and
+              bool(objects) and not capture["unfinished_holds"])
     drops = sum(r["drops"] for r in summaries if r["object_id"]!=tool) if summaries else None
     depths = [s["peak_m"] for s in summaries or [] if s["peak_m"] is not None and s["object_id"]!=tool]
-    timing = [r["open_delay_ms"] for r in result["departures"] or [] if r["open_delay_ms"] is not None]
-    windows = hold_windows(events,tool,result["last_step"])
+    timing = [r["open_delay_ms"] for r in result["departures"] or [] if r["open_delay_ms"] is not None and r["object_id"]!=tool]
     track, segments, timeline = {}, [], []
     for event in events:
         obj = event["object_id"]
@@ -111,7 +137,9 @@ def measure(folder):
                 track[obj] = prev
                 segments.append(prev)
             prev["points"].append([event[k] for k in ("step","x_m","y_m","z_m")])
-        elif kind in ("grab","lift","release","lost","slip","placed","clamp","unclamp","slip_warning","rejected"):
+        elif kind in ("opening_wait","opening_cancelled","grab","lift","release","lost","slip","placed","clamp","unclamp","slip_warning","rejected"):
+            if kind=="opening_wait" and event["step"]!=event["wait_since"]:
+                continue
             if kind in ("grab","lost","release","slip"):
                 track.pop(obj,None)
             if kind=="release" and event.get("handoff_to"):
@@ -132,7 +160,7 @@ def measure(folder):
                    placed_fraction=len(result["placed"])/len(objects) if usable else None,
                    peak_mm=round(max(depths)*1000,4) if depths else None,
                    open_delay_ms=median(timing) if timing else None)
-    metrics.update(coverage(windows,"motion_v" in start))
+    metrics.update(capture)
     causes = Counter(r["reason"] for r in result["tool_detachments"] or [] if r["outcome"]=="lost")
     causes.update(r["reason"] for r in result["departures"] or [] if r["reason"] and r["previous_owner"]!=3)
     roster = [r["id"] for r in start.get("settle_rules",[]) if r["id"]!=tool]
@@ -174,12 +202,12 @@ def analyse(folders):
         for hold in trial["holds"]:
             by_step[hold["start"]].append((hold["id"],hold["side"],hold["owner"]))
         route = tuple(tuple(sorted(grips)) for grips in by_step.values())
-        group += (tuple(trial["roster"]),m["motion_status"]!="off")
+        group += (tuple(sorted(trial["roster"])),m["motion_status"]!="off")
         prior = history[group+route[:1]]
         # Elapsed-time comparisons also require the same handoff direction
         # and target order. Never treat a partial path as a full-trial metric.
         matched = durations[group+route]
-        runs = [seg["points"] for seg in trial["segments"]] if m["motion_status"]=="complete" else []
+        runs = [seg["points"] for seg in trial["segments"]] if m["motion_status"]=="complete" and m["usable"] else []
         counts = len(trial["roster"])
         before = plan(prior,m["seed"],m["tool"],trial["roster"])
         trial["comparison"] = {name:trajectory(runs,m["dt"],tau)

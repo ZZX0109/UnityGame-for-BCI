@@ -315,6 +315,7 @@ namespace Neuralife.R4Interaction
         public bool DepartureGap { get; private set; }
         public int? OpeningSince { get; private set; }
         public int? DepartureRequest { get; private set; }
+        public int? CancelledOpening { get; private set; }
         bool raised;
         public float? Peak;
         public int? MeasuredPenetrationSteps => Peak.HasValue?LongestPenetration:(int?)null;
@@ -340,6 +341,7 @@ namespace Neuralife.R4Interaction
             LossReason=null;
             Departure=null;
             DepartureRequest=null;
+            CancelledOpening=null;
             DepartureGap=false;
             int tick=s.FixedStep??(lastStep+1);
             if(tick<=lastStep) return;
@@ -385,6 +387,10 @@ namespace Neuralife.R4Interaction
                 }
                 DepartureRequest=OpeningSince;
             }
+            // Only a fresh observation of the original binding can confirm
+            // cancellation. A loss or a new owner is a departure instead.
+            if(OpeningSince.HasValue && !gap && !s.PriorLost && next==Owner && !s.IntendedRelease)
+                CancelledOpening=OpeningSince;
             OpeningSince=null;
             if (Owner!=0 && Owner!=next)
             {

@@ -195,6 +195,7 @@ partial class Check
         {
             StudyBatch(System.IO.Path.Combine(args[0],"study"),args[1]);
             StudyExchanges(System.IO.Path.Combine(args[0],"cross"),args[1]);
+            ConcurrentHolds(System.IO.Path.Combine(args[0],"concurrent"),args[1]);
             RejectionProbe(256,System.IO.Path.Combine(args[0],"refusals"));
             RetryProbe(1024,128,System.IO.Path.Combine(args[0],"retry-probe"));
             TraceProbe(512,System.IO.Path.Combine(args[0],"contact-probe"));

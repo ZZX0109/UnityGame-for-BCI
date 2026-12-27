@@ -119,6 +119,73 @@ def check_study_exchanges(root):
     print("PASS 10 study exchanges with gaps and reversed holders, 15 overlapping openings rejected")
 
 
+def check_concurrent(root):
+    from study import analyse
+    expected = {"cancel":(19,19,2,0,0),"missing":(18,19,2,0,0),"off":(None,None,2,0,0),
+                "pending":(9,9,0,1,2),"interrupted":(9,9,0,1,2),"held":(12,12,0,0,2),
+                "released_one":(41,41,2,0,1),"resume_loss":(15,15,0,0,0)}
+    keys = ("motion_samples","motion_expected","cancelled_openings","pending_openings","unfinished_holds")
+    rejected = 0
+    for first in (1,2):
+        for mode,values in expected.items():
+            folders = []
+            for order in (0,1):
+                directory = root/f"{mode}-{first}-{order}"
+                path, = directory.glob("*/events.jsonl")
+                snapshot, = directory.glob("snapshots/*/events.jsonl")
+                folders.append(path.parent)
+                trial = analyse([path.parent])[0]
+                m = trial["metrics"]
+                require(tuple(m[k] for k in keys)==values and m["simultaneous_peak"]==2, "concurrent coverage "+mode)
+                holds = {h["id"]:h for h in trial["holds"]}
+                require(len(holds)==2 and holds[101]["side"]!=holds[102]["side"], "lost concurrent owner")
+                require(m["drops"]==int(mode=="resume_loss") and
+                        (m["placed_fraction"] is None)==bool(values[-1]), "false stop outcome")
+                if values[-1]:
+                    require(not m["training_eligible"] and m["length_mm"] is None, "unfinished training result")
+                if mode=="missing":
+                    require(holds[101]["coverage"]==1 and holds[102]["coverage"]==11/12 and
+                            not m["training_eligible"], "missed position charged to wrong hand")
+                if mode=="cancel":
+                    require([len(s["points"]) for s in trial["segments"] if s["id"]==101]==[3,2,2]
+                            and m["open_delay_ms"]==40 and m["length_mm"]==230, "bridged cancelled motion")
+                snap = analyse([snapshot.parent])[0]["metrics"]
+                require(snap["pending_openings"]==int(mode!="held") and snap["unfinished_holds"]==2 and
+                        snap["placed_fraction"] is None and not snap["training_eligible"], "snapshot settled a hold")
+                audit(snapshot.parent,archive=path.parent)
+                if mode not in ("cancel","pending","held"):
+                    continue
+                data = list(map(json.loads,path.read_text().splitlines()))
+                variants = []
+                if mode=="cancel":
+                    edge = next(r for r in data if r["event"]=="opening_cancelled")
+                    for change in (dict(wait_since=5),dict(owner=3),dict(side="none"),
+                                   dict(object_id=102),dict(valid=False),dict(x_m=0)):
+                        variants.append([dict(r,**change) if r is edge else r for r in data])
+                if mode=="pending":
+                    for value in (None,5,True):
+                        frame = [dict(x,pending_open_step=value) if x["object_id"]==101 else x
+                                 for x in data[-1]["last_frame"]]
+                        variants.append(data[:-1]+[dict(data[-1],last_frame=frame)])
+                if mode=="held":
+                    side = holds[101]["side"]
+                    variants.append([dict(r,side=side,owner=first) if r["object_id"]==102
+                                     and r["event"] in ("grab","lift","motion") else r for r in data])
+                for bad in variants:
+                    try:
+                        audit_streams(iter(bad),iter([]))
+                    except ValueError as exc:
+                        require(any(k in str(exc) for k in ("opening","same hand")),str(exc))
+                        rejected += 1
+                    else:
+                        raise AssertionError("accepted invalid concurrent hold")
+            pair = analyse(folders)
+            require(pair[0]["metrics"]["length_mm"]==pair[1]["metrics"]["length_mm"] and
+                    (mode!="cancel" or pair[1]["trend"]["matches"]==2), "enumeration affected analysis")
+    require(rejected==40, "missing concurrent negatives")
+    print("PASS 32 concurrent trials, 32 paired snapshots, 40 invalid waits and owners rejected")
+
+
 def check_drift(root):
     seen, bad = set(), 0
     for path in root.glob("*/events.jsonl"):
@@ -1185,6 +1252,7 @@ def main():
                        cwd=ROOT, check=True)
         check_study(Path(temp)/"study")
         check_study_exchanges(Path(temp)/"cross")
+        check_concurrent(Path(temp)/"concurrent")
         check_buffers(Path(temp))
         check_dense(Path(temp)/"dense")
         check_rejection_window(Path(temp)/"refusals")

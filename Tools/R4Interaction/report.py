@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 EVENTS = {
-    "O": set("motion touch push grab lift release placed slip lost reset rejected".split()),
+    "O": set("opening_wait opening_cancelled motion touch push grab lift release placed slip lost reset rejected".split()),
     "T": set("tool_grab tool_open tip_contact clamp tool_lift slip_warning unclamp tool_release lost reset rejected".split()),
     "H": set("observation request simulated driver_ack unsupported driver_refused cooldown refused stop".split()),
 }
@@ -494,6 +494,12 @@ class ObjectAudit:
         self.depths = {}
         self.selection_counts = Counter()
         self.had_clamp = False
+        self.waits = None
+        self.wait_edges = {}
+        if "wait_v" in start:
+            require(type(start["wait_v"]) is int and start["wait_v"]==1 and
+                    self.rules and self.opening, "wait metadata")
+            self.waits = {}
         self.motion = None
         self.motion_tool = start.get("jaw_tool",0)
         if "motion_v" in start:
@@ -606,6 +612,34 @@ class ObjectAudit:
             self.summaries[obj] = dict(object_id=obj, placed=row.get("placed"), drops=row.get("drops"),
                     peak_m=peak, penetration_steps=steps if peak is not None else None)
 
+    def check_drivers(self):
+        # Compare completed steps. A hand can leave one object and acquire
+        # another in either event order. A jaw target is driven by the tool.
+        owners = [owner for owner,_ in self.drivers.values() if owner in (1,2)]
+        require(len(owners)==len(set(owners)), "multiple targets driven by the same hand")
+
+    def check_opening(self, row, person):
+        obj, event, tick = row["object_id"], row["event"], row["step"]
+        if event not in ("opening_wait","opening_cancelled"):
+            require("wait_since" not in row, "unexpected wait metadata")
+            return
+        owner, grabbed = self.drivers.get(obj,(None,None))
+        since = row.get("wait_since")
+        require(self.waits is not None and row["valid"] and owner in (1,2) and
+                type(row.get("owner")) is int and row["owner"]==person==owner and
+                row["tool_id"]==self.motion_tool and type(since) is int and grabbed<since<=tick
+                and self.wait_edges.get(obj,0)<tick and (self.motion or {}).get(obj,0)<tick
+                and not any(k in row for k in ("x_m","y_m","z_m")), "invalid opening evidence")
+        previous = self.waits.get(obj)
+        self.wait_edges[obj] = tick
+        if event=="opening_wait":
+            require(previous==(since,tick-1) or since==tick and
+                    (previous is None or previous[1]<tick-1), "inconsistent opening wait")
+            self.waits[obj] = since,tick
+        else:
+            require(previous==(since,tick-1), "cancellation without retained opening")
+            del self.waits[obj]
+
     def check_departure(self, row):
         obj, event, tick = row["object_id"], row["event"], row["step"]
         flags = ("release_signal","bound_after","source_fresh","prior_invalid","step_gap")
@@ -631,6 +665,12 @@ class ObjectAudit:
             # owner may emit a position later on the same handoff tick.
             stop = request if request is not None else tick
             require(self.motion.get(obj,0)<stop, "motion during opening or after departure")
+        if self.waits is not None:
+            wait = self.waits.pop(obj,None)
+            require(self.wait_edges.get(obj,0)<tick, "departure and retained opening coincide")
+            if request is not None:
+                require((wait is None or gap) if request==tick else wait==(request,tick-1),
+                        "release contradicts retained opening")
         following, fault = row.get("next_owner"), row.get("physical_drop")
         require(type(following) is int and 0<=following<=3 and following!=previous and
                 (not following or bound and fresh) and (not gap or prior), "invalid ownership after departure")
@@ -669,6 +709,7 @@ class ObjectAudit:
         self.metrics(row)
         self.check_rest(row)
         person = {"left":1, "right":2, "none":0}[side]
+        self.check_opening(row,person)
         receiving = self.expected is not None
         if receiving:
             require(event == "grab" and (row["step"],obj,person) == self.expected,
@@ -679,6 +720,10 @@ class ObjectAudit:
             self.grabbed.pop(obj,None)
             return
         if event=="motion":
+            if self.waits is not None and obj in self.waits:
+                # A missing step breaks the evidence chain, not a confirmed cancellation.
+                require(row["step"]>self.waits[obj][1]+1, "motion during retained opening")
+                del self.waits[obj]
             require(self.motion is not None and row["valid"] and obj in self.drivers and
                     self.grabbed.get(obj)==person and type(row.get("owner")) is int and
                     row["owner"]==self.drivers[obj][0] and row["tool_id"]==self.motion_tool and
@@ -881,6 +926,13 @@ def audit_frame(start, archive, objects):
         side = hold["side"] if hold else "none"
         require(type(row.get("step")) is int and row["step"]==step and type(row.get("owner")) is int
                 and row["owner"]==owner and row.get("side")==side, "frame contradicts observed hold")
+        require(("pending_open_step" in row)==(objects.waits is not None), "missing or unversioned pending opening")
+        if objects.waits is not None:
+            pending = row["pending_open_step"]
+            wait = objects.waits.get(obj)
+            require((pending is None and wait is None) or
+                    (type(pending) is int and owner in (1,2) and wait==(pending,step)),
+                    "frame contradicts pending opening")
         require(type(row.get("drops")) is int and row["drops"]==archive.losses[obj] and
                 row.get("placed") is (obj in objects.placed), "frame score or loss mismatch")
         require("peak_m" in row and "penetration_steps" in row, "missing frame contact metrics")
@@ -993,6 +1045,7 @@ def audit_streams(main, feedback, *, rejection_limit=None):
         require(all(row[k] == start[k] for k in ("trial_id","clock","source")), "mixed trial")
         require(abs(row["t_us"]-round(dt*step*1e6)) <= 1, f"time mismatch at {seq}")
         if step != last_step:
+            objects.check_drivers()
             hints.finish_step()
         last_step = step
         archive.before_reset(row, objects, tools, jaws)
@@ -1020,6 +1073,7 @@ def audit_streams(main, feedback, *, rejection_limit=None):
         plate.finish()
     if jaws:
         jaws.finish()
+    objects.check_drivers()
     require(objects.expected is None and objects.following is None, "incomplete exchange")
     hints.finish_step()
     require(start["condition"] != "Off" or not archive.feedback_count, "silent mode generated feedback")
