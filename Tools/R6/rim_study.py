@@ -95,11 +95,15 @@ HASH = hashlib.sha256(json.dumps(CONFIG, sort_keys=True).encode()).hexdigest()
 
 def run_one(k, mode, cond, arm, trace=None):
     pad, ctl, factory = ARMS[arm]
+    return simulate(k, mode, cond, arm, pad, ctl, factory, arm == "registered", trace)
+
+
+def simulate(k, mode, cond, arm, pad, ctl, factory, register, trace=None):
     # Simulated rim measurement in the fixture frame before starting the common stroke.
     reading = random.Random(k + 925).uniform(-0.0015, 0.0015) + random.Random(
         k + 1147
     ).uniform(-0.0003, 0.0003)
-    dz = max(-0.0015, min(0.0015, reading)) if arm == "registered" else 0.0
+    dz = max(-0.0015, min(0.0015, reading)) if register else 0.0
     r = lift(
         k,
         mode,
@@ -117,7 +121,7 @@ def run_one(k, mode, cond, arm, trace=None):
         r,
         variant=arm,
         preposition_mm=dz * 1000,
-        reading_mm=reading * 1000 if arm == "registered" else None,
+        reading_mm=reading * 1000 if register else None,
     )
 
 
@@ -145,7 +149,14 @@ def worker(args):
     return k
 
 
-def reduce_batch(folder, ids, sha):
+def reduce_batch(
+    folder, ids, sha, conditions=CONDITIONS, config_hash=HASH, comparisons=None
+):
+    if comparisons is None:
+        comparisons = {
+            "reduced": [(0, 1), (1, 2)],
+            "slick": [(0, 1), (1, 2), (1, 3), (3, 4), (4, 5)],
+        }
     blocks = []
     seen = set()
     for k in ids:
@@ -155,16 +166,16 @@ def reduce_batch(folder, ids, sha):
             or d["input_hash"] != scene_hash(k)
             or d["input_hash"] in seen
             or d["inputs"] != inputs(k)
-            or d["config"] != HASH
+            or d["config"] != config_hash
             or d["sha"] != sha
         ):
             raise ValueError(k)
         seen.add(d["input_hash"])
-        expected = {(m, c) for m in MODES for c in CONDITIONS}
+        expected = {(m, c) for m in MODES for c in conditions}
         for g in d["rows"]:
             m, c = g[0]["mode"], g[0]["condition"]
             expected.remove((m, c))
-            for r, arm in zip(g, CONDITIONS[c], strict=True):
+            for r, arm in zip(g, conditions[c], strict=True):
                 verify(r)
                 if (
                     r["seed"],
@@ -188,7 +199,7 @@ def reduce_batch(folder, ids, sha):
             raise ValueError(expected)
         blocks.append(d["rows"])
     results = {}
-    for c, arms in CONDITIONS.items():
+    for c, arms in conditions.items():
         for heavy in (False, True):
             selected = [
                 g
@@ -215,9 +226,7 @@ def reduce_batch(folder, ids, sha):
                 row[arm]["by_shape"] = {
                     v: sum(r["shape"] == v for r in good) for v in ("box", "cylinder")
                 }
-            for i, j in [(0, 1), (1, 2)] + (
-                [(1, 3), (3, 4), (4, 5)] if c == "slick" else []
-            ):
+            for i, j in comparisons[c]:
                 pairs = [
                     [[g[i], g[j]] for g in b if g[0]["condition"] == c] for b in blocks
                 ]

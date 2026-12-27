@@ -9,12 +9,12 @@ from trial import ROOT, dump, revision
 
 def mount(mode, pad_type="flat", preposition=0.0):
     # Two convex pads fixed to one finger link. No joints or constraints on the object.
-    scale = 0.72 if pad_type == "compact" else 1.0
+    scale = 0.72 if pad_type in ("compact", "cradle") else 1.0
     offsets = [scale * y for y in base.GRASPS[mode]]
     opposing = offsets + [0.060 + 0.017 * k for k in range(4 - len(offsets))]
     if pad_type == "flat":
         pad = p.createCollisionShape(p.GEOM_BOX, halfExtents=(0.006, 0.007, 0.016))
-    elif pad_type in ("twin", "compact"):
+    elif pad_type in ("twin", "compact", "cradle"):
         pad = p.createCollisionShapeArray(
             shapeTypes=[p.GEOM_SPHERE] * 2,
             radii=[0.006] * 2,
@@ -22,6 +22,19 @@ def mount(mode, pad_type="flat", preposition=0.0):
         )
     else:
         raise ValueError("unknown pad type")
+    shapes = [pad] * 5
+    if pad_type == "cradle":
+        # Two parallel columns on the thumb restrain lateral rolling. On a pinch
+        # the opposite pad has the same shape. Other digits retain 12 mm width.
+        shapes[0] = p.createCollisionShapeArray(
+            shapeTypes=[p.GEOM_SPHERE] * 4,
+            radii=[0.006] * 4,
+            collisionFramePositions=[
+                [0, y, z] for y in (-0.006, 0.006) for z in (0.010, -0.010)
+            ],
+        )
+        if mode == "pinch":
+            shapes[1] = shapes[0]
     if not abs(preposition) <= 0.0015:
         raise ValueError("pre-position outside fixture range")
     rig = p.createMultiBody(
@@ -29,7 +42,7 @@ def mount(mode, pad_type="flat", preposition=0.0):
         baseCollisionShapeIndex=-1,
         basePosition=[0, 0, 0.043 + preposition],
         linkMasses=[0.18] * 3 + [0.023] * 5,
-        linkCollisionShapeIndices=[-1] * 3 + [pad] * 5,
+        linkCollisionShapeIndices=[-1] * 3 + shapes,
         linkVisualShapeIndices=[-1] * 8,
         linkPositions=[base.ZERO] * 3
         + [(-0.056, 0, 0)]
