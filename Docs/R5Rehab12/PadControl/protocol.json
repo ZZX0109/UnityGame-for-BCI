@@ -1,0 +1,40 @@
+{
+  "api": 202010061,
+  "archive": 1920,
+  "arms": [
+    "original",
+    "high_open",
+    "landing",
+    "fixed",
+    "high",
+    "adaptive"
+  ],
+  "attempts": 7296,
+  "controls": [
+    "slick",
+    "no_thumb",
+    "blind_thumb",
+    "cut_thumb",
+    "blind_support"
+  ],
+  "development": [
+    0,
+    127
+  ],
+  "held_out": [
+    10000,
+    10127
+  ],
+  "primary": [
+    "normal",
+    "reduced"
+  ],
+  "pybullet": "3.2.7",
+  "sources": {
+    "control.py": "ef47a0725bb3d9df3eb09732c851c83c6061af96cb171eb8e2c835e2c08a6725",
+    "experiment.py": "df50df4b04e9fced9e6d5ec5293520dafd567a6ce0b06bf2549cc6c7f2d123c5",
+    "grasp.py": "33f8e3af5fff5ff51550210a384bed64ec5028b09e5a755129649944fc111a50",
+    "scene.py": "c93d4d5281ced00de2df27cb94cb674ee15dad9bbfbc507b3cf43a3931b68016",
+    "trials.csv": "2e1c5c3993cd532559237e8492abc78eb9c2634b42a7fcfe9516e75c907483b7"
+  }
+}

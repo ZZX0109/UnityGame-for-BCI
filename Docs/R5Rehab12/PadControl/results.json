@@ -1,0 +1,905 @@
+{
+  "controls": {
+    "blind_support": {
+      "accepted": 0,
+      "accepted_by_mode": {
+        "pinch": 0,
+        "tripod": 0,
+        "wrap": 0
+      },
+      "accepted_by_shape": {
+        "box": 0,
+        "cylinder": 0
+      },
+      "accepted_percent": 0.0,
+      "bilateral_seen": 384,
+      "boosted": 62,
+      "commanded_up": 383,
+      "largest_radius_mm": 14.364,
+      "mean_drive_limit": 4.413,
+      "n": 384,
+      "opening_commanded": 1,
+      "outcomes": {
+        "no_lift": 1,
+        "release": 382,
+        "unsupported": 1
+      },
+      "p95_post_217_mm": 0.335,
+      "peak_simulated_reaction": 10.248,
+      "placed_but_stopped": 0,
+      "reached_9p6": 22,
+      "stops": {
+        "drift": 1,
+        "missing_support": 382,
+        "no_opposition": 1
+      }
+    },
+    "blind_thumb": {
+      "accepted": 0,
+      "accepted_by_mode": {
+        "pinch": 0,
+        "tripod": 0,
+        "wrap": 0
+      },
+      "accepted_by_shape": {
+        "box": 0,
+        "cylinder": 0
+      },
+      "accepted_percent": 0.0,
+      "bilateral_seen": 384,
+      "boosted": 0,
+      "commanded_up": 0,
+      "largest_radius_mm": 8.369,
+      "mean_drive_limit": 0.55,
+      "n": 384,
+      "opening_commanded": 384,
+      "outcomes": {
+        "no_lift": 384
+      },
+      "p95_post_217_mm": 0.005,
+      "peak_simulated_reaction": 5.535,
+      "placed_but_stopped": 0,
+      "reached_9p6": 0,
+      "stops": {
+        "no_opposition": 384
+      }
+    },
+    "cut_thumb": {
+      "accepted": 0,
+      "accepted_by_mode": {
+        "pinch": 0,
+        "tripod": 0,
+        "wrap": 0
+      },
+      "accepted_by_shape": {
+        "box": 0,
+        "cylinder": 0
+      },
+      "accepted_percent": 0.0,
+      "bilateral_seen": 384,
+      "boosted": 57,
+      "commanded_up": 383,
+      "largest_radius_mm": 14.345,
+      "mean_drive_limit": 3.111,
+      "n": 384,
+      "opening_commanded": 384,
+      "outcomes": {
+        "no_lift": 1,
+        "unstable": 383
+      },
+      "p95_post_217_mm": 0.033,
+      "peak_simulated_reaction": 10.01,
+      "placed_but_stopped": 0,
+      "reached_9p6": 22,
+      "stops": {
+        "lost_contact": 383,
+        "no_opposition": 1
+      }
+    },
+    "no_thumb": {
+      "accepted": 0,
+      "accepted_by_mode": {
+        "pinch": 0,
+        "tripod": 0,
+        "wrap": 0
+      },
+      "accepted_by_shape": {
+        "box": 0,
+        "cylinder": 0
+      },
+      "accepted_percent": 0.0,
+      "bilateral_seen": 0,
+      "boosted": 0,
+      "commanded_up": 0,
+      "largest_radius_mm": 45.298,
+      "mean_drive_limit": 0.55,
+      "n": 384,
+      "opening_commanded": 384,
+      "outcomes": {
+        "no_lift": 384
+      },
+      "p95_post_217_mm": 0.006,
+      "peak_simulated_reaction": 5.122,
+      "placed_but_stopped": 0,
+      "reached_9p6": 0,
+      "stops": {
+        "drift": 135,
+        "no_opposition": 249
+      }
+    },
+    "slick": {
+      "accepted": 0,
+      "accepted_by_mode": {
+        "pinch": 0,
+        "tripod": 0,
+        "wrap": 0
+      },
+      "accepted_by_shape": {
+        "box": 0,
+        "cylinder": 0
+      },
+      "accepted_percent": 0.0,
+      "bilateral_seen": 384,
+      "boosted": 319,
+      "commanded_up": 319,
+      "largest_radius_mm": 1051.844,
+      "mean_drive_limit": 2.304,
+      "n": 384,
+      "opening_commanded": 351,
+      "outcomes": {
+        "no_lift": 384
+      },
+      "p95_post_217_mm": 45.84,
+      "peak_simulated_reaction": 29.208,
+      "placed_but_stopped": 0,
+      "reached_9p6": 312,
+      "stops": {
+        "drift": 110,
+        "no_opposition": 1,
+        "slip": 273
+      }
+    }
+  },
+  "development": {
+    "normal": {
+      "adaptive": {
+        "accepted": 382,
+        "accepted_by_mode": {
+          "pinch": 127,
+          "tripod": 128,
+          "wrap": 127
+        },
+        "accepted_by_shape": {
+          "box": 191,
+          "cylinder": 191
+        },
+        "accepted_percent": 99.479,
+        "bilateral_seen": 384,
+        "boosted": 75,
+        "commanded_up": 383,
+        "largest_radius_mm": 14.656,
+        "mean_drive_limit": 3.808,
+        "n": 384,
+        "opening_commanded": 384,
+        "outcomes": {
+          "no_lift": 1,
+          "placed": 382,
+          "release": 1
+        },
+        "p95_post_217_mm": 1.337,
+        "peak_simulated_reaction": 12.431,
+        "placed_but_stopped": 0,
+        "reached_9p6": 29,
+        "stops": {
+          "no_opposition": 1
+        }
+      },
+      "changes": {
+        "both": 353,
+        "delta_pp": 7.552,
+        "gain": 29,
+        "loss": 0,
+        "n": 384,
+        "neither": 2,
+        "old_release_accepted": 27
+      },
+      "original": {
+        "accepted": 353,
+        "accepted_by_mode": {
+          "pinch": 114,
+          "tripod": 118,
+          "wrap": 121
+        },
+        "accepted_by_shape": {
+          "box": 171,
+          "cylinder": 182
+        },
+        "accepted_percent": 91.927,
+        "mean_drive_limit": 4.8,
+        "n": 384,
+        "outcomes": {
+          "no_lift": 1,
+          "placed": 353,
+          "release": 28,
+          "unstable": 1,
+          "unsupported": 1
+        },
+        "placed_but_stopped": 0,
+        "reached_9p6": 0,
+        "stops": {}
+      },
+      "release_failed_frames_gt_2": {
+        "detached_frames": 0,
+        "off_height_frames": 4,
+        "residual_frames": 24
+      }
+    },
+    "reduced": {
+      "adaptive": {
+        "accepted": 212,
+        "accepted_by_mode": {
+          "pinch": 71,
+          "tripod": 68,
+          "wrap": 73
+        },
+        "accepted_by_shape": {
+          "box": 110,
+          "cylinder": 102
+        },
+        "accepted_percent": 55.208,
+        "bilateral_seen": 384,
+        "boosted": 341,
+        "commanded_up": 379,
+        "largest_radius_mm": 203.328,
+        "mean_drive_limit": 4.096,
+        "n": 384,
+        "opening_commanded": 379,
+        "outcomes": {
+          "no_lift": 159,
+          "placed": 214,
+          "unstable": 3,
+          "unsupported": 8
+        },
+        "p95_post_217_mm": 1.074,
+        "peak_simulated_reaction": 29.737,
+        "placed_but_stopped": 2,
+        "reached_9p6": 242,
+        "stops": {
+          "drift": 35,
+          "missing_support": 2,
+          "no_opposition": 3,
+          "slip": 130
+        }
+      },
+      "changes": {
+        "both": 19,
+        "delta_pp": 49.74,
+        "gain": 193,
+        "loss": 2,
+        "n": 384,
+        "neither": 170,
+        "old_release_accepted": 68
+      },
+      "original": {
+        "accepted": 21,
+        "accepted_by_mode": {
+          "pinch": 7,
+          "tripod": 4,
+          "wrap": 10
+        },
+        "accepted_by_shape": {
+          "box": 13,
+          "cylinder": 8
+        },
+        "accepted_percent": 5.469,
+        "mean_drive_limit": 4.8,
+        "n": 384,
+        "outcomes": {
+          "no_lift": 285,
+          "placed": 21,
+          "release": 74,
+          "unstable": 3,
+          "unsupported": 1
+        },
+        "placed_but_stopped": 0,
+        "reached_9p6": 0,
+        "stops": {}
+      },
+      "release_failed_frames_gt_2": {
+        "detached_frames": 0,
+        "off_height_frames": 1,
+        "residual_frames": 74
+      }
+    }
+  },
+  "held_out": {
+    "normal": {
+      "adaptive_mass_g": {
+        "gt_180": [
+          151,
+          153
+        ],
+        "lte_180": [
+          230,
+          231
+        ]
+      },
+      "adaptive_vs": {
+        "fixed": {
+          "both": 378,
+          "cluster_95_pp": [
+            -0.521,
+            2.083
+          ],
+          "delta_pp": 0.521,
+          "gain": 3,
+          "loss": 1,
+          "n": 384,
+          "neither": 2,
+          "old_release_accepted": 0
+        },
+        "high": {
+          "both": 378,
+          "cluster_95_pp": [
+            -1.302,
+            1.302
+          ],
+          "delta_pp": 0.0,
+          "gain": 3,
+          "loss": 3,
+          "n": 384,
+          "neither": 0,
+          "old_release_accepted": 0
+        },
+        "high_open": {
+          "both": 316,
+          "cluster_95_pp": [
+            11.458,
+            21.094
+          ],
+          "delta_pp": 16.146,
+          "gain": 65,
+          "loss": 3,
+          "n": 384,
+          "neither": 0,
+          "old_release_accepted": 60
+        },
+        "landing": {
+          "both": 377,
+          "cluster_95_pp": [
+            -1.042,
+            1.562
+          ],
+          "delta_pp": 0.26,
+          "gain": 4,
+          "loss": 3,
+          "n": 384,
+          "neither": 0,
+          "old_release_accepted": 3
+        },
+        "original": {
+          "both": 335,
+          "cluster_95_pp": [
+            7.292,
+            15.365
+          ],
+          "delta_pp": 11.198,
+          "gain": 46,
+          "loss": 3,
+          "n": 384,
+          "neither": 0,
+          "old_release_accepted": 40
+        }
+      },
+      "arms": {
+        "adaptive": {
+          "accepted": 381,
+          "accepted_by_mode": {
+            "pinch": 126,
+            "tripod": 128,
+            "wrap": 127
+          },
+          "accepted_by_shape": {
+            "box": 190,
+            "cylinder": 191
+          },
+          "accepted_percent": 99.219,
+          "bilateral_seen": 384,
+          "boosted": 62,
+          "commanded_up": 383,
+          "largest_radius_mm": 16.825,
+          "mean_drive_limit": 3.746,
+          "n": 384,
+          "opening_commanded": 383,
+          "outcomes": {
+            "no_lift": 1,
+            "placed": 381,
+            "release": 1,
+            "unsupported": 1
+          },
+          "p95_post_217_mm": 1.469,
+          "peak_simulated_reaction": 10.248,
+          "placed_but_stopped": 0,
+          "reached_9p6": 22,
+          "stops": {
+            "drift": 1,
+            "missing_support": 1,
+            "no_opposition": 1
+          }
+        },
+        "fixed": {
+          "accepted": 379,
+          "accepted_by_mode": {
+            "pinch": 125,
+            "tripod": 127,
+            "wrap": 127
+          },
+          "accepted_by_shape": {
+            "box": 188,
+            "cylinder": 191
+          },
+          "accepted_percent": 98.698,
+          "bilateral_seen": 384,
+          "boosted": 0,
+          "commanded_up": 383,
+          "largest_radius_mm": 38.311,
+          "mean_drive_limit": 3.551,
+          "n": 384,
+          "opening_commanded": 384,
+          "outcomes": {
+            "no_lift": 2,
+            "placed": 380,
+            "unstable": 1,
+            "unsupported": 1
+          },
+          "p95_post_217_mm": 1.031,
+          "peak_simulated_reaction": 9.104,
+          "placed_but_stopped": 1,
+          "reached_9p6": 0,
+          "stops": {
+            "drift": 1,
+            "missing_support": 1,
+            "no_opposition": 1,
+            "slip": 1
+          }
+        },
+        "high": {
+          "accepted": 381,
+          "accepted_by_mode": {
+            "pinch": 126,
+            "tripod": 128,
+            "wrap": 127
+          },
+          "accepted_by_shape": {
+            "box": 190,
+            "cylinder": 191
+          },
+          "accepted_percent": 99.219,
+          "bilateral_seen": 384,
+          "boosted": 0,
+          "commanded_up": 384,
+          "largest_radius_mm": 21.215,
+          "mean_drive_limit": 6.888,
+          "n": 384,
+          "opening_commanded": 384,
+          "outcomes": {
+            "placed": 381,
+            "unsupported": 3
+          },
+          "p95_post_217_mm": 0.179,
+          "peak_simulated_reaction": 22.323,
+          "placed_but_stopped": 0,
+          "reached_9p6": 384,
+          "stops": {
+            "drift": 2
+          }
+        },
+        "high_open": {
+          "accepted": 319,
+          "accepted_by_mode": {
+            "pinch": 102,
+            "tripod": 111,
+            "wrap": 106
+          },
+          "accepted_by_shape": {
+            "box": 162,
+            "cylinder": 157
+          },
+          "accepted_percent": 83.073,
+          "bilateral_seen": 384,
+          "boosted": 0,
+          "commanded_up": 384,
+          "largest_radius_mm": 26.977,
+          "mean_drive_limit": 9.6,
+          "n": 384,
+          "opening_commanded": 384,
+          "outcomes": {
+            "placed": 319,
+            "release": 60,
+            "unsupported": 5
+          },
+          "p95_post_217_mm": 37.952,
+          "peak_simulated_reaction": 25.13,
+          "placed_but_stopped": 0,
+          "reached_9p6": 384,
+          "stops": {}
+        },
+        "landing": {
+          "accepted": 380,
+          "accepted_by_mode": {
+            "pinch": 124,
+            "tripod": 128,
+            "wrap": 128
+          },
+          "accepted_by_shape": {
+            "box": 189,
+            "cylinder": 191
+          },
+          "accepted_percent": 98.958,
+          "bilateral_seen": 384,
+          "boosted": 0,
+          "commanded_up": 384,
+          "largest_radius_mm": 41.537,
+          "mean_drive_limit": 4.187,
+          "n": 384,
+          "opening_commanded": 384,
+          "outcomes": {
+            "no_lift": 1,
+            "placed": 380,
+            "release": 3
+          },
+          "p95_post_217_mm": 6.02,
+          "peak_simulated_reaction": 16.437,
+          "placed_but_stopped": 0,
+          "reached_9p6": 0,
+          "stops": {}
+        },
+        "original": {
+          "accepted": 338,
+          "accepted_by_mode": {
+            "pinch": 107,
+            "tripod": 116,
+            "wrap": 115
+          },
+          "accepted_by_shape": {
+            "box": 166,
+            "cylinder": 172
+          },
+          "accepted_percent": 88.021,
+          "bilateral_seen": 384,
+          "boosted": 0,
+          "commanded_up": 384,
+          "largest_radius_mm": 27.596,
+          "mean_drive_limit": 4.8,
+          "n": 384,
+          "opening_commanded": 384,
+          "outcomes": {
+            "no_lift": 1,
+            "placed": 338,
+            "release": 40,
+            "unsupported": 5
+          },
+          "p95_post_217_mm": 37.886,
+          "peak_simulated_reaction": 16.437,
+          "placed_but_stopped": 0,
+          "reached_9p6": 0,
+          "stops": {}
+        }
+      },
+      "landing_vs_original": {
+        "both": 336,
+        "cluster_95_pp": [
+          7.031,
+          14.844
+        ],
+        "delta_pp": 10.938,
+        "gain": 44,
+        "loss": 2,
+        "n": 384,
+        "neither": 2,
+        "old_release_accepted": 39
+      }
+    },
+    "reduced": {
+      "adaptive_mass_g": {
+        "gt_180": [
+          34,
+          153
+        ],
+        "lte_180": [
+          188,
+          231
+        ]
+      },
+      "adaptive_vs": {
+        "fixed": {
+          "both": 91,
+          "cluster_95_pp": [
+            26.302,
+            40.632
+          ],
+          "delta_pp": 33.594,
+          "gain": 131,
+          "loss": 2,
+          "n": 384,
+          "neither": 160,
+          "old_release_accepted": 0
+        },
+        "high": {
+          "both": 209,
+          "cluster_95_pp": [
+            -16.667,
+            -5.469
+          ],
+          "delta_pp": -10.937,
+          "gain": 13,
+          "loss": 55,
+          "n": 384,
+          "neither": 107,
+          "old_release_accepted": 0
+        },
+        "high_open": {
+          "both": 33,
+          "cluster_95_pp": [
+            38.542,
+            53.906
+          ],
+          "delta_pp": 46.354,
+          "gain": 189,
+          "loss": 11,
+          "n": 384,
+          "neither": 151,
+          "old_release_accepted": 163
+        },
+        "landing": {
+          "both": 79,
+          "cluster_95_pp": [
+            26.042,
+            41.927
+          ],
+          "delta_pp": 34.115,
+          "gain": 143,
+          "loss": 12,
+          "n": 384,
+          "neither": 150,
+          "old_release_accepted": 7
+        },
+        "original": {
+          "both": 14,
+          "cluster_95_pp": [
+            45.833,
+            60.156
+          ],
+          "delta_pp": 53.125,
+          "gain": 208,
+          "loss": 4,
+          "n": 384,
+          "neither": 158,
+          "old_release_accepted": 71
+        }
+      },
+      "arms": {
+        "adaptive": {
+          "accepted": 222,
+          "accepted_by_mode": {
+            "pinch": 75,
+            "tripod": 77,
+            "wrap": 70
+          },
+          "accepted_by_shape": {
+            "box": 121,
+            "cylinder": 101
+          },
+          "accepted_percent": 57.812,
+          "bilateral_seen": 384,
+          "boosted": 335,
+          "commanded_up": 383,
+          "largest_radius_mm": 487.411,
+          "mean_drive_limit": 4.211,
+          "n": 384,
+          "opening_commanded": 377,
+          "outcomes": {
+            "no_lift": 148,
+            "placed": 227,
+            "release": 1,
+            "unstable": 3,
+            "unsupported": 5
+          },
+          "p95_post_217_mm": 1.038,
+          "peak_simulated_reaction": 18.899,
+          "placed_but_stopped": 5,
+          "reached_9p6": 239,
+          "stops": {
+            "drift": 45,
+            "missing_support": 3,
+            "slip": 113
+          }
+        },
+        "fixed": {
+          "accepted": 93,
+          "accepted_by_mode": {
+            "pinch": 35,
+            "tripod": 33,
+            "wrap": 25
+          },
+          "accepted_by_shape": {
+            "box": 34,
+            "cylinder": 59
+          },
+          "accepted_percent": 24.219,
+          "bilateral_seen": 384,
+          "boosted": 0,
+          "commanded_up": 383,
+          "largest_radius_mm": 391.599,
+          "mean_drive_limit": 2.239,
+          "n": 384,
+          "opening_commanded": 381,
+          "outcomes": {
+            "no_lift": 285,
+            "placed": 94,
+            "release": 1,
+            "unstable": 2,
+            "unsupported": 2
+          },
+          "p95_post_217_mm": 0.235,
+          "peak_simulated_reaction": 24.591,
+          "placed_but_stopped": 1,
+          "reached_9p6": 0,
+          "stops": {
+            "drift": 48,
+            "slip": 243
+          }
+        },
+        "high": {
+          "accepted": 264,
+          "accepted_by_mode": {
+            "pinch": 86,
+            "tripod": 94,
+            "wrap": 84
+          },
+          "accepted_by_shape": {
+            "box": 121,
+            "cylinder": 143
+          },
+          "accepted_percent": 68.75,
+          "bilateral_seen": 384,
+          "boosted": 0,
+          "commanded_up": 383,
+          "largest_radius_mm": 494.099,
+          "mean_drive_limit": 5.971,
+          "n": 384,
+          "opening_commanded": 382,
+          "outcomes": {
+            "no_lift": 104,
+            "placed": 266,
+            "unstable": 3,
+            "unsupported": 11
+          },
+          "p95_post_217_mm": 0.614,
+          "peak_simulated_reaction": 45.056,
+          "placed_but_stopped": 2,
+          "reached_9p6": 384,
+          "stops": {
+            "drift": 37,
+            "missing_support": 2,
+            "slip": 81
+          }
+        },
+        "high_open": {
+          "accepted": 44,
+          "accepted_by_mode": {
+            "pinch": 9,
+            "tripod": 13,
+            "wrap": 22
+          },
+          "accepted_by_shape": {
+            "box": 26,
+            "cylinder": 18
+          },
+          "accepted_percent": 11.458,
+          "bilateral_seen": 384,
+          "boosted": 0,
+          "commanded_up": 384,
+          "largest_radius_mm": 711.943,
+          "mean_drive_limit": 9.6,
+          "n": 384,
+          "opening_commanded": 384,
+          "outcomes": {
+            "no_lift": 131,
+            "placed": 44,
+            "release": 199,
+            "unstable": 2,
+            "unsupported": 8
+          },
+          "p95_post_217_mm": 83.35,
+          "peak_simulated_reaction": 153.992,
+          "placed_but_stopped": 0,
+          "reached_9p6": 384,
+          "stops": {}
+        },
+        "landing": {
+          "accepted": 91,
+          "accepted_by_mode": {
+            "pinch": 30,
+            "tripod": 29,
+            "wrap": 32
+          },
+          "accepted_by_shape": {
+            "box": 43,
+            "cylinder": 48
+          },
+          "accepted_percent": 23.698,
+          "bilateral_seen": 384,
+          "boosted": 0,
+          "commanded_up": 384,
+          "largest_radius_mm": 513.814,
+          "mean_drive_limit": 4.188,
+          "n": 384,
+          "opening_commanded": 384,
+          "outcomes": {
+            "no_lift": 282,
+            "placed": 91,
+            "release": 7,
+            "unstable": 3,
+            "unsupported": 1
+          },
+          "p95_post_217_mm": 46.134,
+          "peak_simulated_reaction": 143.233,
+          "placed_but_stopped": 0,
+          "reached_9p6": 0,
+          "stops": {
+            "missing_support": 1
+          }
+        },
+        "original": {
+          "accepted": 18,
+          "accepted_by_mode": {
+            "pinch": 4,
+            "tripod": 5,
+            "wrap": 9
+          },
+          "accepted_by_shape": {
+            "box": 10,
+            "cylinder": 8
+          },
+          "accepted_percent": 4.688,
+          "bilateral_seen": 384,
+          "boosted": 0,
+          "commanded_up": 384,
+          "largest_radius_mm": 513.814,
+          "mean_drive_limit": 4.8,
+          "n": 384,
+          "opening_commanded": 384,
+          "outcomes": {
+            "no_lift": 282,
+            "placed": 18,
+            "release": 79,
+            "unstable": 3,
+            "unsupported": 2
+          },
+          "p95_post_217_mm": 50.481,
+          "peak_simulated_reaction": 165.268,
+          "placed_but_stopped": 0,
+          "reached_9p6": 0,
+          "stops": {}
+        }
+      },
+      "landing_vs_original": {
+        "both": 18,
+        "cluster_95_pp": [
+          13.281,
+          25.26
+        ],
+        "delta_pp": 19.01,
+        "gain": 73,
+        "loss": 0,
+        "n": 384,
+        "neither": 293,
+        "old_release_accepted": 71
+      }
+    }
+  },
+  "new": 7296,
+  "replayed": 1920,
+  "total": 9216
+}
