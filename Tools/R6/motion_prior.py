@@ -149,10 +149,23 @@ class Hybrid(TravelIK):
         self.model = model
         self.history = []
         self.legs = legs
+        self.trunk_weight = 0.50
         self.observed = tuple(cfg["source"])
         if len(self.observed) < 6 and self.seat is None:
             self.p.hand = (0.067 * self.scale,) * 2
         self.previous_ms = None
+
+    def refine_hips(self, joints, prior, trust):
+        pass
+
+    def prediction(self, x, samples):
+        return self.model.infer(x)[0]
+
+    def root_adjustment(self, residual, trust):
+        return trust * bound(residual, 0.15 * self.scale) * 0.70
+
+    def leg_weight(self, trust):
+        return self.legs * trust * min(1.0, length(self.vel) / (0.85 * self.scale))
 
     def solve(self, obs, confidence=1.0):
         prev = self.prev
@@ -188,7 +201,7 @@ class Hybrid(TravelIK):
         trust = float(np.clip((width[0] - 0.08) / 0.28, 0, 1)) * confidence
         if trust <= 0:
             return r
-        learned = self.model.infer(x)[0] @ frame[0].T + q[0]
+        learned = self.prediction(x, samples) @ frame[0].T + q[0]
         if not np.isfinite(learned).all():
             r.update(unreachable=True, prior="nonfinite")
             self.history.clear()
@@ -197,7 +210,7 @@ class Hybrid(TravelIK):
         j = r["joints"]
         s = self.scale
         if "pelvis" not in obs:
-            change = trust * bound(prior["pelvis"] - j["pelvis"], 0.15 * s) * 0.70
+            change = self.root_adjustment(prior["pelvis"] - j["pelvis"], trust)
             for k in (
                 "pelvis",
                 "spine",
@@ -211,8 +224,9 @@ class Hybrid(TravelIK):
                 "Rtoe",
             ):
                 j[k] = j[k] + change
+        self.refine_hips(j, prior, trust)
         for k in ("chest", "spine", "Lshoulder", "Rshoulder"):
-            j[k] += trust * 0.50 * bound(prior[k] - j[k], 0.10 * s)
+            j[k] += trust * self.trunk_weight * bound(prior[k] - j[k], 0.10 * s)
         drift = 0.0
         for i, side in enumerate("LR"):
             key = lambda name: side + name
@@ -235,7 +249,7 @@ class Hybrid(TravelIK):
                 direction = wrist - elbow
             j[key("hand")] = wrist + unit(direction) * 0.067 * s
             # Lower confidence during vertical launches. Do not force opposite leg phases.
-            w = self.legs * trust * min(1.0, length(self.vel) / (0.85 * s))
+            w = self.leg_weight(trust)
             hip = j[key("hip")]
             for k in ("knee", "ankle", "toe"):
                 dest = hip + prior[key(k)] - prior[key("hip")]
