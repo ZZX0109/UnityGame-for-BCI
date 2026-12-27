@@ -271,6 +271,7 @@ partial class Check
         ExitFeedback(args);
         DoubleLoss(args);
         Recatch(args);
+        BriefHold(args);
         DenseAttempts(args);
         DesktopBoxes();
         LayoutProbe();

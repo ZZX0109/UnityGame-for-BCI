@@ -234,7 +234,10 @@ namespace Neuralife.R4Interaction
             if(dropped) Emit(step,p,"drop",true);
             bool released=h.Held && !p.Held;
             bool near=p.Gap<=(h.Contact?.0025f:.001f);
-            h.Count=near?h.Count+1:0;
+            // A loss can occur after just one sample on the new hand. It
+            // cannot complete or start the two-sample contact confirmation.
+            // Keep established patches for their own drop and separation.
+            h.Count=near && !p.Dropped ? h.Count+1 : 0;
             // Hand opening and later physical separation end the same episode.
             bool ended=!h.Released && (released || !near && h.Contact);
             if(ended)
