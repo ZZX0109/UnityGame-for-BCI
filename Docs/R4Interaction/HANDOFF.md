@@ -10,7 +10,7 @@
 2. 在仓库根目录运行 `dotnet run --project Tools/R4Interaction/Check.csproj -- --stress 1123 50000 LocalFailures`。每组 128 步。出现异常时保留原序列与缩减序列，按输出中的工具标记、频率和字符串重放，例如 `dotnet run --project Tools/R4Interaction/Check.csproj -- --replay True 90 p...o`。这里的字母表示合成观察，不能用来驱动设备。
 3. 已生成 MyDemo、MyExchanges、MyHands、MyGaps、MySwaps、MyJaws、MyJawGaps 且本地已有 Python Playwright 和 Chromium 时，可运行 `python Tools/R4Interaction/check_dashboard.py MyDemo MyExchanges MyHands MyGaps MySwaps MyJaws MyJawGaps`。该测试将 HTML 内容送入无头页面。若使用不同浏览器，本地文件打开行为需另行核对。
 4. 用 `python Tools/R4Interaction/unity_evidence.py` 仅列源码数量。收到与检出版本一致的两份 Unity NUnit XML 后，可运行 `python Tools/R4Interaction/unity_evidence.py --edit ../oth-edit.xml --play ../oth-play.xml`。要求同一模块完整方法名、参数值和数量吻合、名称唯一、全部通过。检查器目前只解析现有整数、布尔、浮点和 Form 枚举字面量，新增参数类型或修改命名规则后应先更新检查器。工具无法验证 XML 的来源、构建版本或物理结果。保留生成 XML 时的提交 SHA、编辑器版本与日志。
-5. 离线交接复测应核对第 4 轮只匹配 1 轮反向记录，第 6 轮只有 9 / 12 点且整轮指标留空。双手同步示例第 1 轮为 19/19，第 2 轮为 18/19，第 3 轮仍持两杯。丢步示例第 1 轮恢复步为 8，第 4 轮只撤销一次，第 7 轮持有失效。双杯换手示例第 6 轮正常交接 4 次、丢步失效 2 次，实采 32 / 39 点。夹具示例第 6 轮的第 7 步应分列 #310 和 #311，只记录一次脱落，第 12 步才重新夹住。争抢错步用 MyStaggered.csv 核对，重点看第 2 步解除、同一步或第 3 步才恢复双侧接触的情况。快速松夹再按的专项已覆盖接触计数、旧占用和已夹住三种状态。连续撤销与两次丢步已加入 MyJawGaps。交替接触和单侧持有史已加入自检。按 README 生成 MyTips.csv。换物归属已纳入 TargetSlipChecks。同物复夹按 README 生成 MyRegrip.csv。第 11 步拒绝旧按压、第 15 步重新夹住、第 16 步出现持有位移。下一步检查不同步长在 180 ms 冷却边界的回执，以及换手重绑后同侧再次接触的提示。Unity 桌面留待检查关节解除延迟、滑移预警频率和抓取约束。真机用户暂缓。
+5. 离线交接复测应核对第 4 轮只匹配 1 轮反向记录，第 6 轮只有 9 / 12 点且整轮指标留空。双手同步示例第 1 轮为 19/19，第 2 轮为 18/19，第 3 轮仍持两杯。丢步示例第 1 轮恢复步为 8，第 4 轮只撤销一次，第 7 轮持有失效。双杯换手示例第 6 轮正常交接 4 次、丢步失效 2 次，实采 32 / 39 点。夹具示例第 6 轮的第 7 步应分列 #310 和 #311，只记录一次脱落，第 12 步才重新夹住。争抢错步用 MyStaggered.csv 核对，重点看第 2 步解除、同一步或第 3 步才恢复双侧接触的情况。快速松夹再按的专项已覆盖接触计数、旧占用和已夹住三种状态。连续撤销与两次丢步已加入 MyJawGaps。交替接触和单侧持有史已加入自检。按 README 生成 MyTips.csv。换物归属已纳入 TargetSlipChecks。同物复夹按 README 生成 MyRegrip.csv。第 11 步拒绝旧按压、第 15 步重新夹住、第 16 步出现持有位移。已检查 180 ms 冷却边界和换手重绑。运行 --cooldown 生成 MyCooldown.csv。下一步重点检查丢步恰好跨越冷却边界、同侧多物近同时重触和停止优先级。Unity 桌面留待检查关节解除延迟、滑移预警频率和抓取约束。真机用户暂缓。
 
 脑电离线评估单独保留在 `r4/bci-motor-control-lab`，两套自检相互独立。
 
@@ -100,6 +100,8 @@
 - TraceBuffer 维护独立的 UTF-8 事件流。只在快照或结束导出时写文件，分块不截断超长行。报告器逐行核查两份日志，按全局序号交错处理，每步核销请求和回执后释放引用。跨步冷却、逐物汇总、抓取与拒绝列表继续保留。
 
 - `ownership_v=1` 对 O 的持有者和手侧做一致性检查。同一步换手时原侧先 release，owner 为 0，handoff_to 指向接手侧，再由接手侧 grab。最后一次主动释放和 placed 都须有 transported 证据。接手时低于离桌阈值或上一手失追不能继承旧证据。末次释放侧保留到放稳结束。
+- `feedback_v=2` 沿用观察字段。以 180 ms 除以两次同类请求之间的步数，得到边界步长。若传入的步长正好等于该边界的单精度表示，也视为已到期。这样 50 Hz 的 9 步和 100 Hz 的 18 步均能按时触发。提前 1 ns 的双精度对照仍在冷却。同一步的两个夹头不能重复触发。冷却中的观察不延长等待时间。
+- 分析输出保留原 `feedback_v`，未标注时为空。v1 按旧的步数乘步长复算。旧记录在这一边界可能多等待一步。
 - `feedback_v=1` 在 H.observation 增加 held 和 output。按 gap-v1 复算无量纲代理和提示强度，检查 180 ms 冷却与请求对应。output 可为 no_data、silent、visual、cooldown 或 request。实际回执另列。旧记录不追补决策。
 - `archive_v=1` 在开始行声明物体数。正式结束前按物体写 O.reset 汇总，中断另写试次级 O.lost。最后一行 O.reset 的 reason 为 archive，含结束状态、原因和两份文件的行数。快照仅在导出副本附加末行，不改变运行中 seq，不带结束汇总。不同副本分别审计，不能拼接。报告检查行数、顺序和记录间一致性，不能证明文件来源真实性。
 - 目录写入失败后，当前 InteractionLab 持有待重试的快照和正式归档。ExportQueue.SaveSnapshot 在点击时保存文件名、末帧及两条 UTF-8 流的尾块和截止位置，后续写入不改变早期副本。各尾块只指向更早的块。保留旧快照无需复制整份日志，也不会使后续分配的块无法回收。**重试导出** 和后续试次结束都会重试。一次写入失败不会阻止其他试次落盘。关闭场景、组件销毁、进程崩溃或域重载仍有丢失风险。长时间无法写盘时避免积压过多试次。

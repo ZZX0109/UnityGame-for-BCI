@@ -17,6 +17,7 @@ python Tools/R4Interaction/study.py --jaw-demo --out MyJaws
 python Tools/R4Interaction/study.py --jaw-gap-demo --out MyJawGaps
 dotnet run --project Tools/R4Interaction/Check.csproj -- --staggered MyStaggered.csv
 dotnet run --project Tools/R4Interaction/Check.csproj -- --regrip MyRegrip.csv
+dotnet run --project Tools/R4Interaction/Check.csproj -- --cooldown MyCooldown.csv
 python Tools/R4Interaction/unity_evidence.py
 ```
 
@@ -45,6 +46,12 @@ python Tools/R4Interaction/unity_evidence.py
 3. `zone6_output` 与 `zone7_output` 表示脱落当步的两区输出。Fake 只产生一次 simulated 回执。Unsupported 记为 unsupported，Visual 仅有视觉提示，Off 没有观察事件。空白表示该项没有记录。所有时间都是合成步号，不能用来估计设备延迟。
 
 打开 `MyStaggered.csv` 可查看 3200 组离线合夹记录。每轮从一次原目标失效开始，步号 1 是再次按下后的第一步。试次中的 `free_at` 表示 #310 解除占用的步号，`contact_at` 表示当前目标恢复双侧接触的步号。两者相差最多四步。按 `reason` 筛选可区分当步仍被占用的 `owned` 和恢复接触时已过期的按压 `retry_pinch`。正常接近时拒绝和重按栏留空。步号来自合成输入，不能换算为设备响应时间。
+
+打开 `MyCooldown.csv` 查看 1536 组接触与重绑对照。每行包含单一工具、原手侧和最终手侧、读入顺序、提示模式及步长。命令还会独立检查 144 组两次持物的情形，这部分只输出断言结果。
+
+- `rebind` 为同手换关节，`swap` 为换手，`return` 为换手再换回，`chatter` 为连续更换关节和手侧。新关节须重新确认接触。冷却分别按手侧、目标和提示原因记录。同一侧两个夹头同时确认时最多产生一次同类请求。
+- 筛选 Fake、原手等于最终手、`50_exact` 或 `100_exact`。相隔 9 或 18 步应看到 simulated，提前一步应看到 cooldown。90 Hz 的 16 步仍在冷却，17 步已结束。双精度对照还检查了相差 1 ns 的输入。
+- `requests` 为最后一次接触确认当步的请求数，`total_requests` 包括早先的首次接触和中途换手。模拟和不支持模式都能记录请求，只有模拟接收器产生 simulated 回执。关闭与视觉模式不生成请求。
 
 打开 `MyRegrip.csv` 查看 576 组同物复夹。按工具、手侧、频率、`prior_sliding`、`free_at` 和 `first_exit` 分组，比较 Off、Visual、Fake、Unsupported 四种条件。这里的所有位移和输入均由程序构造。
 
