@@ -328,3 +328,8 @@ run_csharp.py 49 项通过，仅独立 .NET 和本机模拟环回。regression.p
 从 77662e7 起核对本地两树、基线、远端及上轮失败记录。84 组 SDK 合成回放叠加连续缺测和提前停止。空数组在计算极差时异常，只传前一或两路时访问越界。修复前 36 组异常。修复后按模型位置保留尾部空值，超出三路的活动帧在更改报告前拒绝。仅处理虚拟模型反馈，未改脑电通道或解码。
 新增每路整帧缺测总步数和最长连续步数，跳步打断连续性，STOP 不参与计数。使用完整随机标识区分导出目录。84 组各执行 3 次导出，停止后重复导出的 CSV、JSON、HTML 逐字节一致。独立 C# 129 项通过。Python 865 项及 20 个子测试通过，跳过 1 项 Windows 共享锁，anyio 弃用警告 1 条。Unity 和真机按用户要求暂缓。
 恢复先核对工作树和远端，运行 python Tools/BCIMotorLab/run_csharp.py 检查 interrupt exports 行，再补充字段口径和交接记录。
+
+## 2026-12-28 01:38:28 北京时间 · Document model coverage and interrupted export regression · 检查点 8aa36b2
+
+代码 8aa36b2 已推送且远端一致，未查到对应推送工作流。记录三路位置、尾部缺失、25 ms 连续判定和 STOP 的排除条件。84 组提前停止通过，导出前后共 252 份临时报告目录，不上传测试产物。Unity 和真机继续按用户要求暂缓。
+恢复核对两树和远端后，按 LOCAL_VALIDATION.md 复跑 interrupt exports、masked stop 和 history stops。下一步检查多次闭合和辅助切换时，整路缺测与仅缺少抓持字段的对照。

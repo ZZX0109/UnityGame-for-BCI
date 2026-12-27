@@ -90,6 +90,8 @@ python Tools/BCIMotorLab/run_csharp.py
 - `empty polls` 两项覆盖来源时间间隔恰好 250 ms 和 251 ms。重复轮询不能刷新断流时限。
 - `same-file replay` 将同一个临时合成文件打开两次。上一次的决策和停止回调不能改变当前试次的目标、时间轴和终止状态。这组目标由独立评价文件提供。
 
+运行 `python Tools/BCIMotorLab/run_csharp.py`，检查 `interrupt exports=84 exceptions=0 changes=0 terminal=0 gaps=0`。在 275 ms 停止的组中，缺测模型于 125、150、175、250、275 ms 缺失，合计 5 步，最长连续 3 步。275 ms 同时记录活动帧和停止帧，后者不计缺测。停止前和停止后使用各自目录，连续两次导出的停止报告内容应相同。
+
 运行 `python Tools/BCIMotorLab/run_csharp.py`，核对 `masked stop controls=0 commands=0 clocks=0 metadata=0`。四项依次为相同输入误拒、指令不同比较误配、相差 1 ms 误配、元数据不同误配。终止时间固定在 725 ms。SDK 多条组在最后一次决策和 STOP 之间加入固定 REST。替换为不同输入时，原有对照值应清空，STOP 仍无预测。无需提供个人数据。
 
 历史停止和缺测专项随 `python Tools/BCIMotorLab/run_csharp.py` 运行，预期 `history stops timestamps=0 1ms=0 sequence=0 controls=0 errors=0 exports=6`。701 至 725 ms 的 25 个合成末点都在 725 ms 执行，核对原始终止时间与序号。按 325、350、375、400、425、475 ms 六个位置，依次从三路模拟观测中移去一路，分别检查旧支撑维持和实际重新抓握。400 ms 时还要复读临时 JSON、CSV 和 HTML。
