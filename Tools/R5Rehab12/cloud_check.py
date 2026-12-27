@@ -9,6 +9,7 @@ import sys
 import tempfile
 from local_validation import parse_results
 import test_readers
+import research_check
 import summarize
 
 T=Path(__file__).resolve().parent
@@ -66,11 +67,15 @@ def main():
             check(name=='LOCAL_VALIDATION.md' or name==str(R.relative_to(ROOT))+'.meta' or
                   any(name.startswith(str(folder.relative_to(ROOT))+'/') for folder in (T,R,D)),name)
     metadata()
+    research_check.artifacts(D,T)
+    run(sys.executable,"-B",T/"IntentLab/verify.py",D/"IntentLab/summary.json")
+    run(sys.executable,"-B",T/"IntentLab/test_report.py")
     run('dotnet','build',T,'-p:UseSharedCompilation=false',*(['--no-restore'] if a.no_restore else []))
     exe=['dotnet',T/'bin/Debug/net8.0/R5.dll']
     test_readers.main(exe)
     with tempfile.TemporaryDirectory() as folder:
         tmp=Path(folder)
+        research_check.run(exe,tmp/"research",D/"Research")
         run(*exe,'test','all',tmp)
         check(len(list(tmp.glob('M*.jsonl')))==12,'missing module')
         for source in tmp.glob('M*.jsonl'):
