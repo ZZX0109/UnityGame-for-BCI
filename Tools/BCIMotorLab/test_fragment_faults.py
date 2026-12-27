@@ -110,3 +110,17 @@ def test_bad_initial_header_never_opens_stream(tmp_path,stream,field,value):
     path.write_text(json.dumps(row)+"\n")
     with pytest.raises(ValueError):
         next(decode(recorded(path,origin=origin),origin,model))
+
+
+@pytest.mark.parametrize("token",[True,False,"0.25","NaN","1e400",10**400])
+@pytest.mark.parametrize("index",[0,4])
+def test_numeric_type_error_precedes_loss(tmp_path,stream,token,index):
+    # A malformed cell on either side of a missing sample invalidates the
+    # fragment. Casting a boolean or string to a number would hide that error.
+    tail=damaged(stream[-1],"null")
+    tail["values_uv"][index][-1]=token
+    emitted=[]
+    with pytest.raises(ValueError,match="malformed raw EEG arrays"):
+        emitted.extend(packets(tmp_path/"raw.jsonl",stream,tail))
+    assert sum(p["decision"] for p in emitted)==1
+    assert not any(p["command"]=="STOP" for p in emitted)

@@ -164,6 +164,12 @@ def _raw_jsonl(lines, origin):
         if not all(isinstance(row.get(k), list) for k in ("channel_names", "values_uv", "valid")):
             raise ValueError("missing raw EEG arrays")
         names = canonical(row["channel_names"])
+        # Validate JSON types before NumPy can turn true into 1.0 or
+        # "NaN" into a missing sample. Only null denotes absent data.
+        for sample in row["values_uv"]:
+            if (not isinstance(sample, list) or len(sample) != len(names) or
+                    any(v is not None and type(v) not in (int, float) for v in sample)):
+                raise ValueError("malformed raw EEG arrays")
         try:
             data = np.asarray(row["values_uv"], dtype=float)
             valid = np.asarray(row["valid"])
