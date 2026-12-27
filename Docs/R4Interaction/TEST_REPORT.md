@@ -1,6 +1,6 @@
 # NL-OTH 验证记录
 
-北京时间 2026-12-27。复测对应代码 `e157d3a7a200a07719875ec7f379e40e8e42bb53`。基线 `6ffc1f05d26bfdbc266b8cc251ba869b9bc15cf5`。下表区分规则验证和 Unity 实测。
+北京时间 2026-12-27。复测对应代码 `f6d5b5c511253f67d010b95305c654992cfeb5cb`。基线 `6ffc1f05d26bfdbc266b8cc251ba869b9bc15cf5`。下表区分规则验证和 Unity 实测。
 
 ## 已执行
 
@@ -8,14 +8,30 @@
 | --- | --- | --- |
 | 单命令自检 | `python Tools/R4Interaction/check.py` | 退出 0。以下结构、C#、事件和切片比较均由此调用 |
 | 宿主与资产 | `python Tools/R4Interaction/baseline.py` | 6 项通过。检查单步顺序、物权与约束、场景引用、模块隔离、meta 和基线文件 |
-| 纯 C# 规则 | `check.py` 调用 `dotnet run --project Tools/R4Interaction/Check.csproj`，传入临时目录和 HEAD | 18181 个断言通过，含 80 组中断恢复、16 组接近对照、8 组双向争抢、 240 组方形物体搬运、28 组夹头接触与反馈、36 组密集选择。直接编译运行时的 *Rules.cs 与原 FeedbackCommand.cs |
-| 事件审计 | 合成试次与损坏流 | 4 组条件前后对照、4 组交接、16 组徒手释放与失效、76 组夹具异常、24 组夹具过渡、32 组双目标装盘、20 组连续释放与落稳、11 种试次结束原因、24 组静默边界对照、72 组反馈联合对照、21 组反馈停止、292 份快照配对及反馈策略检查通过。保留 1 个预期失败变体，拒绝 2253 个损坏或错配变体。未将文档示例计为试次 |
+| 纯 C# 规则 | `check.py` 调用 `dotnet run --project Tools/R4Interaction/Check.csproj`，传入临时目录和 HEAD | 18191 个断言通过，含 80 组中断恢复、16 组接近对照、8 组双向争抢、 240 组方形物体搬运、28 组夹头接触与反馈、36 组密集选择。直接编译运行时的 *Rules.cs 与原 FeedbackCommand.cs |
+| 事件审计 | 合成试次与损坏流 | 4 组条件前后对照、4 组交接、16 组徒手释放与失效、76 组夹具异常、24 组夹具过渡、32 组双目标装盘、20 组连续释放与落稳、11 种试次结束原因、24 组静默边界对照、72 组反馈联合对照、21 组反馈停止、292 份快照配对及反馈策略检查通过。保留 1 个预期失败变体，拒绝 2268 个损坏或错配变体。未将文档示例计为试次 |
 | 原切片条件 | `python Tools/R4Interaction/kitchen.py` | 4 组标量输入下，新旧版本均符合预期 |
-| 仓库 Python | `python -m pytest -q` | 退出 0。281 项通过，0 失败，0 跳过。181 个子测试另列。一次 anyio 插件的 pytest 弃用警告。复跑耗时 50.52 秒 |
-| 临时兼容编译 | `dotnet build /workspace/scratch/r4only/R4.csproj --no-restore --no-incremental` | 退出 0，0 错误。宿主保留 3 个既有警告，涉及 GraspLabGeometry、HandInputRouter、HandTrackingFrameContract |
+| 仓库 Python | `python -m pytest -q` | 退出 0。282 项通过，0 失败，0 跳过。181 个子测试另列。一次 anyio 插件的 pytest 弃用警告。复跑耗时 22.96 秒 |
+| 此前临时兼容编译 | `dotnet build /workspace/scratch/r4only/R4.csproj --no-restore --no-incremental` | 退出 0，0 错误。宿主保留 3 个既有警告，涉及 GraspLabGeometry、HandInputRouter、HandTrackingFrameContract |
 | 变更检查 | `git diff --check` | 通过。原场景和 GUID、BilateralTaskSuite、KitchenCut、SkinVolumeGuard、AssessmentTransfer、ManualGraspDesk 与基线一致 |
 
 环境为 Linux，Python 3.12、.NET SDK 8.0.428，C# 9。首次规则编译遇到 CS0188，已更正只读结构体初始化顺序。临时兼容编译使用 UnityEngine 2021.3.33 参考 DLL、NUnit，与宿主分程序集编译，跳过无关依赖。缺少的 UnityEditor、TestTools、部分输入、眼动、UI、TransformPoints 及 simulationMode 等由工程外的临时替身或宿主临时副本适配。没有将替身提交到项目。此检查只提供语法与部分接口证据，不能验证 Unity 2022 包解析、序列化、程序集导入、执行顺序或物理效果。
+
+## 12:06 离线复查
+
+北京时间 12:06:18 从 `a32ba8f` 恢复。仅更新离线分析、脚本和测试。规则复测直接使用 C# 核心代码。未运行 Unity，也没有真实硬件输入或反馈。
+
+| 范围 | 发现与复测 |
+| --- | --- |
+| O 跨步与争抢 | 复跑 36 组延迟松手、16 组徒手失效、8 组双向争抢。旧审计器允许第 10 步起等待张手却在第 12 步仍有原手采样。新增 15 个冲突反例全部拒绝。合计损坏变体由 2253 增至 2268 |
+| T 夹取与滑移 | 80 组中断恢复、16 组接近、12 组滑移、76 组故障及 32 组双目标装盘通过。种子 1206 和 1123 分别扩展测试 50000 组 × 128 步，均通过 |
+| H 模拟反馈及旧功能 | 72 组反馈对照、21 组停止检查与 4 组 KitchenCut 标量回归通过。未改变反馈实现和场景 |
+| 训练历史 | 增加 10 轮单杯交接。原来反向交接会沿用 3 轮正向记录并把平滑时间改为 20 ms。现在首次反向交接只有 1 轮同方向结果，使用默认 40 ms。缺采、未结束持有或任务不全均不更新练习历史 |
+| 轨迹覆盖 | 完整交接 12 个持有点，共 100 mm，每段独立计程。连续缺 3 个点时，旧版显示 60 mm。新版保留 9 / 12 点与放稳结果，整轮运动指标为空。接手后缺全部点、整轮无点、关闭采样时覆盖率分别为 50%、0%、null |
+| 无头浏览器 | 两份合成 HTML 使用独立无头 Chromium 页面，在 1440 和 390 像素宽度核对。交接只显示接手方当前点，缺采与等待松手时无位置点。双杯播放、导入导出及无外部请求检查通过。使用页面源码，未验证直接双击本地文件 |
+| XML 检查器 | 旧版错误接受将手侧改为 99 的 XML。新增 8 个参数反例与原有 16 个结构反例通过，共 3 个 Python 测试。临时探针只复制方法签名与测试属性，NUnit 发现的 53 个空方法用例全名与清单吻合。PlayMode 只按源码计 9 项，两个套件均未运行，未生成 Unity 结果 |
+
+`python Tools/R4Interaction/check.py`、`python -m pytest -q` 和 `python Tools/R4Interaction/check_dashboard.py MyDemo MyExchanges` 均退出 0。GitHub 对代码提交未返回工作流记录。离线结果不能确定物理接触、视觉对位或真实夹取成功率。缺少独立的张开撤销事件时，分析器会将无法解释的空段保守标成缺采。真机用户暂缓。
 
 ## 11:23 至 11:44 离线复查
 

@@ -347,3 +347,8 @@ O 复现逆向交接算成第 4 个同条件样本、100 mm 路径缺采后误�
 
 发现原检查器对手侧改为 99 的合成 XML 仍返回 xml_consistent。现在按源码参数值比对，规范化布尔值、浮点数和枚举，新增参数错换、缺失、重复等 8 个反例。test_evidence.py 3 项通过。工程外仅提取 EditMode 方法签名和属性并用 NUnit 发现空方法，得到 53 个完整名称，与检查器清点一致。未运行这些方法，没有 Unity 实测结果。PlayMode 仅清点 9 项。真机用户暂缓。
 check.py 退出 0，18191 个 C# 断言、2268 个损坏变体，pytest 282 项及 181 个子测试通过，1 条 anyio 弃用警告。恢复先运行 unity_evidence.py，使用真实 XML 前需核对提交号。下一步整理本次离线结果并核实远端。
+
+## 2026-12-27 12:18:42 北京时间 · record handoff coverage, regression totals and independent NUnit discovery · 检查点 f6d5b5c
+
+北京时间 12:18 完成。代码 f6d5b5c 已核实远端，GitHub 未返回工作流运行记录。本次用时约 12 分钟。Git 原生连接已恢复，独立脑电分支核实为 ed1fd65。交互自检、仓库 pytest、两组压力和两种宽度的离线浏览器检查通过，明细见 TEST_REPORT。未启动 Unity，真机用户暂缓。
+恢复先核对分支和远端，复跑 check.py、--exchange-demo 和 check_dashboard.py。优先查撤回张开、双物体同时持有与结束时未释放的持有区间，防止把不同原因的空段混为缺采。
