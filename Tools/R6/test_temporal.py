@@ -71,6 +71,27 @@ class Temporal(unittest.TestCase):
         result = trial(scenario(71004), signals=monitored(full))
         self.assertTrue(result["ok"])
 
+    def test_isolated_pick_clock(self):
+        from temporal import monitored
+        from unlock import trial, scenario
+
+        seq = [(t, 2) for t in range(200, 4250, 50)]
+        self.assertEqual(monitored(seq, pickup=True)[310], "open")
+        self.assertFalse("open" in monitored(seq).values())
+        for last in (1, -1):
+            self.assertEqual(
+                monitored(seq[:-1] + [(4200, last)], pickup=True)[310], "invalid"
+            )
+        self.assertFalse("open" in monitored(seq[:-2], pickup=True).values())
+        self.assertTrue(
+            trial(scenario(71004), task="X05", signals=monitored(seq, pickup=True))[
+                "ok"
+            ]
+        )
+        self.assertFalse(
+            trial(scenario(71004), signals=monitored(seq, pickup=True))["ok"]
+        )
+
     def test_sources(self):
         for label in [1, 2, -1]:
             v = door(

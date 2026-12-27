@@ -47,7 +47,10 @@ def demo(a, path):
                 )
             print(result)
             return
-        signals = monitored(samples)
+        signals = monitored(samples, pickup=a.pickup_ui)
+        if a.pickup_ui:
+            stream += " / isolated pick, UI open at 6200 ms"
+            print("Isolated pick only. Scripted open at 6200 ms.")
         print("No signal extension at EOF. Synthetic early/retry disabled.")
     if a.task not in ("X05", "X02", "X05_key_unlock"):
         raise ValueError("other tasks: use lab.py")
@@ -196,7 +199,16 @@ def main():
     p.add_argument(
         "--relief", action="store_true", help="reduce indentation of loaded pads"
     )
+    p.add_argument(
+        "--pickup-ui",
+        action="store_true",
+        help="separate 6.2 s scripted release for monitored pickup only",
+    )
     a = p.parse_args()
+    if a.pickup_ui and (
+        a.source != "grabmyo" or a.task != "X05" or a.command != "demo"
+    ):
+        p.error("--pickup-ui requires demo --task X05 --source grabmyo")
     if a.ramp and a.ease:
         p.error("--ramp and --ease are exclusive")
     if a.net and a.command != "parity":

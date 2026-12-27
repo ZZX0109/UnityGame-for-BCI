@@ -161,38 +161,41 @@ def confirmed(samples):
             yield ms, label
 
 
-def monitored(samples):
+def monitored(samples, *, pickup=False):
     """Strict replay. Source begins at 2 s. Only a separate UI event can open.
     Nominal decisions arrive every 50 ms. One 20 ms physics step of jitter allowed.
     End/invalidity preempts any command on the same tick, including release.
     """
     from unlock import AT
 
+    # The short UI command belongs only to isolated pickup; the full task
+    # retains its original clock. Never splice recordings or hold a stale decision.
+    release = 310 if pickup else 414
     signal = {}
     held = False
     last = None
     for ms, label in confirmed(samples):
         tick = 100 + int(np.ceil(ms / AT))
-        if label < 0 and tick <= 414:
+        if label < 0 and tick <= release:
             signal[tick] = "invalid"
             return signal
         if last is None and ms > 270:
             signal[114] = "invalid"
             return signal
         last = ms
-        if tick > 414:
+        if tick > release:
             break
         if held and label != 2:
             signal[tick] = "invalid"
             return signal
-        if not held and label == 2 and tick < 414:
+        if not held and label == 2 and tick < release:
             signal[tick] = "close"
             held = True
     expiry = 100 + int(np.floor(((last if last is not None else 200) + 70) / AT)) + 1
-    if expiry <= 414:
+    if expiry <= release:
         signal[expiry] = "invalid"
     else:
-        signal[414] = "open"
+        signal[release] = "open"
     return signal
 
 
