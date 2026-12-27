@@ -145,6 +145,11 @@ partial class Check
             TraceProbe(32768,args.Length>1?args[1]:null);
             return;
         }
+        if(args.Length>0 && args[0]=="--exchange-demo")
+        {
+            StudyExchanges(args[1],"synthetic-exchange-demo");
+            return;
+        }
         if(args.Length>0 && args[0]=="--study-demo")
         {
             StudyBatch(args[1],"synthetic-study-demo");

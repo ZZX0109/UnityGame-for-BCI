@@ -41,6 +41,7 @@ td,th{text-align:right;border-bottom:1px solid var(--line);padding:8px 0}th{colo
 <div class="column">
 <section>
 <div class="row"><h2>持物轨迹 <small> / mm</small></h2><select aria-label="投影平面" id="plane"><option value="2">正视 · X / Y</option><option value="3">俯视 · X / Z</option></select></div>
+<p id="coverage"></p>
 <svg id="chart" viewBox="0 0 600 248" role="img" aria-label="持物轨迹与播放位置"></svg>
 <div class="row"><div class="legend"><span style="color:#50dfc0">左手</span><span style="color:#75afff">右手</span></div><small>断点保留 · 各轴独立缩放</small></div>
 <input type="range" aria-label="回放时间" min="0" step="1" id="seek">
@@ -52,7 +53,7 @@ td,th{text-align:right;border-bottom:1px solid var(--line);padding:8px 0}th{colo
 <section><h2>接触分区</h2><div id="heat"></div><small>有效提示事件的接触代理均值，范围 0–1。颜色越亮数值越高，— 表示缺测。</small></section>
 <section><h2>辅助策略回放</h2><table><thead><tr><th>策略</th><th>时间常数</th><th>路径 mm</th><th>偏移 mm</th></tr></thead><tbody id="compare"></tbody></table>
 <div id="details"></div><p>同一轨迹离线平滑，偏移取均方根。原始得分保持不变。</p></section>
-<section><h2>下轮练习参考</h2><div id="next"></div><div id="trend" class="muted"></div><div id="spark" style="display:flex;gap:5px;margin-top:8px;align-items:end"></div></section>
+<section><h2>下轮练习参考</h2><div id="next"></div><p id="eligibility"></p><div id="trend" class="muted"></div><div id="spark" style="display:flex;gap:5px;margin-top:8px;align-items:end"></div></section>
 </div></div>
 <footer>仅作仿真研究。完成比例按本次抓取过的不同目标计算，排除夹柄。中断和快照不计完成比例。耗时变化不能用于诊断疲劳。全部数据在本机处理。</footer>
 </main>
@@ -62,7 +63,7 @@ td,th{text-align:right;border-bottom:1px solid var(--line);padding:8px 0}th{colo
 const el=id=>document.getElementById(id), show=(v,unit="")=>v==null?"—":v+unit;
 const pct=v=>v==null?"—":(100*v).toFixed(1)+"%";
 const node=(tag,value,cls)=>{const n=document.createElement(tag);n.textContent=value??"";if(cls)n.className=cls;return n};
-const labels={grab:"抓取",lift:"抬起",release:"释放",lost:"持有失效",slip:"意外脱落",placed:"放稳",clamp:"夹住",unclamp:"松夹",slip_warning:"滑移预警",rejected:"拒绝"};
+const labels={grab:"抓取",lift:"抬起",release:"释放",handoff:"交出",lost:"持有失效",slip:"意外脱落",placed:"放稳",clamp:"夹住",unclamp:"松夹",slip_warning:"滑移预警",rejected:"拒绝"};
 let batch=JSON.parse(el("data").textContent),active,frame,playing=false,imported=false;
 function stop(){playing=false;cancelAnimationFrame(frame);el("play").textContent="▶ 回放"}
 function choose(index){
@@ -70,6 +71,12 @@ function choose(index){
  el("meta").textContent="试次 "+String(index+1).padStart(2,"0")+"　/　"+m.layout+"　·　"+({Visual:"视觉提示",Fake:"模拟反馈",Off:"静默",Unsupported:"无设备"}[m.condition]||m.condition)+"　·　"+({ended:"已结束",snapshot:"快照",interrupted:"已中断"}[m.status]||m.status);
  el("origin").textContent=(m.clock==="fixture"?"合成测试输入":m.source==="synthetic"?"虚拟仿真":m.source)+"　/　"+show(+(m.dt*1000).toFixed(2)," ms")+(imported?" · 本地导入，未重新审计":"");
  el("total").textContent=batch.length+" 轮";
+ const state=m.motion_status,coverage=el("coverage");
+ const detail={complete:"持物采样完整",partial:"部分缺采，整轮路径指标留空",missing:"持物点全部缺失",off:"轨迹记录关闭",no_hold:"没有持物区间"}[state]||"旧报告 · 采样覆盖未核验";
+ coverage.className=["partial","missing"].includes(state)?"warn":"muted";
+ coverage.textContent=detail+(m.motion_coverage==null?"":"　"+m.motion_samples+" / "+m.motion_expected+" 点 · "+pct(m.motion_coverage))+(m.handoffs?"　交接 "+m.handoffs+" 次":"");
+ el("eligibility").textContent=m.training_eligible===false?(m.unfinished_holds?"结束时仍持物，未更新练习记录":"此轮未更新练习记录"):m.training_eligible?"本轮已纳入练习记录":"";
+
  el("runs").replaceChildren(...batch.map((r,i)=>{
   const n=node("button","","run"+(i===index?" active":"")),s=r.metrics;
   n.append(node("div",String(i+1).padStart(2,"0")+"　"+s.placed+" / "+s.acquired+" 放稳"),node("small",show(s.duration_s," s")+"　脱落 "+show(s.drops)));
@@ -80,7 +87,7 @@ function choose(index){
  active.zones.forEach((row,i)=>{h.append(node("div",i?"右手":"左手"));row.forEach(v=>{let n=node("div",v==null?"—":v.toFixed(1));n.style.background=v==null?"#192c3c":"rgba(80,223,192,"+(.15+.85*v)+")";if(v>.5)n.style.color="#041f20";h.append(n)})});
  el("compare").replaceChildren(...["off","fixed","adaptive"].map((k,i)=>{let v=active.comparison[k],n=node("tr");for(const q of [["无辅助","固定","自适应"][i],v.tau_ms+" ms",show(v.length_mm),show(v.shift_rms_mm)])n.append(node("td",q));return n}));
  el("details").textContent="均速 "+show(m.speed_mm_s," mm/s")+"　加加速度 RMS "+show(m.jerk_rms_m_s3," m/s³");
- el("next").textContent=active.next?active.next.reference_order.map(x=>"#"+x).join("  →  "):"未记录任务清单";
+ el("next").textContent=active.next?active.next.reference_order.map(x=>"#"+x).join("  →  "):"缺少可用的持有记录或任务清单";
  el("trend").textContent="同条件完整放稳 "+active.trend.matches+" 轮　耗时变异系数 "+pct(active.trend.duration_cv)+"　近三轮与前三轮耗时比 "+show(active.trend.duration_ratio);
  const durations=active.trend.durations_s||[];
  el("spark").replaceChildren(...durations.map(d=>{let n=node("div",d+"s");n.style.cssText="border-bottom:2px solid #50dfc0;font:11px monospace;background:#193e47;flex:1;line-height:18px;text-align:center;height:"+Math.round(48*d/Math.max(...durations))+"px";return n}));
@@ -91,12 +98,12 @@ function draw(){
  const cursor=+el("seek").value,m=active.metrics,axis=+el("plane").value, chart=el("chart");
  el("time").textContent=(cursor*m.dt).toFixed(2)+" / "+m.duration_s.toFixed(2)+" s";
  let last=-1;active.timeline.forEach((e,i)=>{if(e.t<=cursor)last=i});
- Array.from(el("events").children).forEach((b,i)=>b.className="event"+(i>last?" future":i===last?" now":""));
+ Array.from(el("events").children).forEach((b,i)=>b.className="event"+(i>last?" future":active.timeline[i].t===active.timeline[last].t?" now":""));
  chart.replaceChildren();
  function add(type,attrs,value){let a=document.createElementNS("http://www.w3.org/2000/svg",type);Object.entries(attrs).forEach(([k,v])=>a.setAttribute(k,v));if(value)a.textContent=value;chart.append(a)}
  let l=Infinity,r=-Infinity,b=Infinity,t=-Infinity;
  for(const s of active.segments)for(const p of s.points){l=Math.min(l,p[1]);r=Math.max(r,p[1]);b=Math.min(b,p[axis]);t=Math.max(t,p[axis])}
- if(!Number.isFinite(l)){add("text",{x:220,y:125},"本次未记录持物轨迹");return}
+ if(!Number.isFinite(l)){add("text",{x:300,y:125,"text-anchor":"middle"},"当前没有可绘制的持物点");return}
  if(l===r){l-=.01;r+=.01}if(t===b){b-=.01;t+=.01}
  for(let i=0;i<=4;i++){let x=58+i*128,y=19+i*49;
   add("path",{d:"M58 "+y+" H570 M"+x+" 19 V215",stroke:"#263a4c",fill:"none"});
@@ -104,11 +111,12 @@ function draw(){
   add("text",{x,y:237,"text-anchor":"middle"},((l+(r-l)*i/4)*1000).toFixed(1))}
  for(const s of active.segments){
   const color=s.side==="left"?"#50dfc0":"#75afff";
-  let path="",played="",end;
+  let path="",played="",current;
   for(const p of s.points){const x=58+512*(p[1]-l)/(r-l),y=215-196*(p[axis]-b)/(t-b);
-   path+=(path?" L":"M")+x+","+y;if(p[0]<=cursor){played=path;end=[x,y]}}
+   path+=(path?" L":"M")+x+","+y;if(p[0]<=cursor)played=path;if(p[0]===cursor)current=[x,y]}
   add("path",{d:path,stroke:color,"stroke-width":2,opacity:.23,fill:"none"});
-  if(end){add("path",{d:played,stroke:color,"stroke-width":3,fill:"none"});add("circle",{cx:end[0],cy:end[1],r:5,fill:color,stroke:"#102130","stroke-width":2})}
+  if(played)add("path",{d:played,stroke:color,"stroke-width":3,fill:"none"});
+  if(current)add("circle",{cx:current[0],cy:current[1],r:5,fill:color,stroke:"#102130","stroke-width":2})
  }
 }
 el("play").onclick=()=>{

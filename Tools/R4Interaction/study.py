@@ -227,15 +227,18 @@ def main():
     cli = argparse.ArgumentParser(description="Audit trial directories in the given order and write a local offline study")
     cli.add_argument("folders",nargs="*",type=Path)
     cli.add_argument("--out",type=Path,required=True,help="new directory only")
-    cli.add_argument("--demo",action="store_true",help="generate and audit eight synthetic C# trials")
+    demo = cli.add_mutually_exclusive_group()
+    demo.add_argument("--demo",action="store_true",help="generate and audit eight synthetic C# trials")
+    demo.add_argument("--exchange-demo",action="store_true",help="audit ten synthetic handoffs and motion gaps")
     args = cli.parse_args()
-    if bool(args.folders)==args.demo:
-        cli.error("supply ordered trial directories or --demo")
+    if bool(args.folders)==(args.demo or args.exchange_demo):
+        cli.error("supply ordered trial directories or a demo flag")
     try:
-        if args.demo:
+        if args.demo or args.exchange_demo:
+            flag = "--exchange-demo" if args.exchange_demo else "--study-demo"
             with tempfile.TemporaryDirectory() as d:
                 project = Path(__file__).with_name("Check.csproj")
-                subprocess.run(["dotnet","run","--project",str(project),"--","--study-demo",d],check=True)
+                subprocess.run(["dotnet","run","--project",str(project),"--",flag,d],check=True)
                 batch = analyse(p.parent for p in sorted(Path(d).glob("*/*/events.jsonl")))
         else:
             batch = analyse(args.folders)

@@ -66,7 +66,7 @@ partial class Check
         {
             int giver=trial==4?2:1;
             var item=Item.Layout(2,17)[0];
-            var log=new Trace(revision,17,"exchange","Off",.02,"fixture",1,items:new[]{item},motion:trial!=9);
+            var log=new Trace(revision,17,"单杯交接","Off",.02,"fixture",1,items:new[]{item},motion:trial!=9);
             var state=new Transfer();
             var edges=new List<string>();
             for(int step=1;step<=34;step++)
