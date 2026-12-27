@@ -276,7 +276,7 @@ def lift(
         centering = base.smooth((k - 1) / 13)
         cmd = [
             ax * centering + target,
-            ay * centering,
+            ay * centering + getattr(ctl, "lateral", 0.0),
             action.lift,
             *action.pads[: n + 1],
             *([0.0] * (4 - n)),

@@ -21,6 +21,24 @@ class Unload(ApproachRim):
         )
 
 
+class Centered(Unload):
+    """Damped lateral wrist tracking of measured offset, with two hard stops."""
+
+    def __init__(self):
+        super().__init__()
+        self.lateral = self.previous_y = 0.0
+
+    def step(self, k, s, encoders):
+        cmd = super().step(k, s, encoders)
+        if 15 < k < 210 and not self.stop and self.release < 0:
+            inc = 0.10 * s.y + 1.10 * (s.y - self.previous_y)
+            self.lateral = max(
+                -0.005, min(0.005, self.lateral + max(-0.001, min(0.001, inc)))
+            )
+        self.previous_y = s.y
+        return cmd
+
+
 def single(seed, mode, cond, arm, trace=None):
     variants = {
         "early": ("compact", Early, 1),
@@ -29,6 +47,9 @@ def single(seed, mode, cond, arm, trace=None):
         "half": ("toe", Unload, 2),
         "quarter": ("toe", Unload, 4),
         "held": ("toe", Unload, 4),
+        "follow": ("toe", Centered, 1),
+        "follow2": ("toe", Centered, 2),
+        "follow4": ("toe", Centered, 4),
     }
     pad, controller, n = variants[arm]
     r = lift(
@@ -65,6 +86,7 @@ def audit(folder, ids, arms):
         )
 
     return dict(
+        arms=arms,
         **report(groups),
         by_shape={
             s: report([a for a in groups if a[0]["shape"] == s])
@@ -90,19 +112,28 @@ def run(dest, split):
         "confirm",
         "refine",
         "debug",
+        "center-dev",
+        "center",
     ):
         raise ValueError("path or split")
     folder.mkdir(exist_ok=False)
-    refined = split in ("refine", "debug")
+    centered = split in ("center-dev", "center")
+    refined = centered or split in ("refine", "debug")
     start = 129000 if split == "refine" else 127000
+    if split == "center":
+        start = 132000
     ids = [k for k in range(start, start + 1000) if inputs(k)["mass"] >= 0.2][
-        : 100 if split == "refine" else 20
+        : 100 if split in ("refine", "center") else 20
     ]
     if split == "confirm":
         ids = list(range(128000, 128300))
     arms = ["toe", "half", "quarter", "held"] if refined else ["early", "stop", "toe"]
+    if centered:
+        arms = ["follow", "follow2", "follow4", "toe"]
     groups = {c: arms for c in (("slick",) if refined else ("slick", "reduced"))}
     comparisons = {c: [(0, 1), (0, 2), (1, 2)] for c in groups}
+    if centered:
+        comparisons["slick"].append((3, 0))
     config = dict(
         groups=groups,
         source={
