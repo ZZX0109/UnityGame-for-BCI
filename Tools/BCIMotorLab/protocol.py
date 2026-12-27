@@ -197,17 +197,28 @@ def publish_live(source, model, session, *, show_scope=False, port=17540):
     if not session:
         raise ValueError("use the fresh Unity session nonce")
 
+    last_check_ns = None
+    last_sent_ms = None
+
+    def monotonic():
+        # A single fragment can produce multiple writes. Track both arrivals
+        # and writes, including the interval between two consecutive fragments.
+        nonlocal last_check_ns
+        now = time.monotonic_ns()
+        if last_check_ns is not None and now < last_check_ns:
+            raise ValueError("future or stale live clock: monotonic time reversed")
+        last_check_ns = now
+        return now
+
     def fresh():
-        nonlocal received_ns
         for b in checked(source, "live"):
             # Reject an invalid transport before interpreting any sample loss.
             last_ns = b.device_ns + round((len(b.data)-1)*1_000_000_000/int(b.hz))
-            received_ns = time.monotonic_ns()
+            received_ns = monotonic()
             if last_ns > received_ns or received_ns - b.device_ns > LIVE_MAX_AGE_NS:
                 raise ValueError("future or stale live samples")
             yield b
 
-    received_ns = None
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         for row, first_ns in _decode_checked(fresh(), "live", model, show_scope, session):
             row["sentMs"] = time.time_ns()//1_000_000
@@ -215,7 +226,9 @@ def publish_live(source, model, session, *, show_scope=False, port=17540):
             # A fresh sentMs must not renew a delayed decision or heartbeat.
             # A STOP from an already validated source carries no estimate.
             if row["command"] != "STOP":
-                now = time.monotonic_ns()
-                if now < received_ns or now - first_ns > LIVE_MAX_AGE_NS:
+                if last_sent_ms is not None and row["sentMs"] < last_sent_ms:
+                    raise ValueError("live send clock reversed")
+                if monotonic() - first_ns > LIVE_MAX_AGE_NS:
                     raise ValueError("future or stale live samples before send")
             sock.sendto(payload, ("127.0.0.1", port))
+            last_sent_ms = row["sentMs"]

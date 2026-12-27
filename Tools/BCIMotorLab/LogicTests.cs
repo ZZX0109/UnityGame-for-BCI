@@ -36,6 +36,34 @@ class LogicTests
         Check(!gate.Receive(p) && gate.Stopped && !gate.Receive(P(2,"CLOSE")) &&
               gate.ClosingSince == -1, test);
     }
+    static void LiveBurst()
+    {
+        MotorPacket Row(int seq, long sent) => new MotorPacket {
+            session="burst", origin="live", model="M1", unit="uV", hz=512, channels=61,
+            seq=seq, tMs=seq*125, sentMs=sent, decision=seq==16, command=seq<16?"REST":"CLOSE",
+            prediction=seq<16?null:"CLOSE", score=seq<16?null:.8, reason=seq<16?"warmup":""
+        };
+        MotorGate Begin()
+        {
+            var gate=new MotorGate("burst","live");
+            for(int i=0;i<=16;i++)
+                if(!gate.Receive(Row(i,1000+125*i),1000+125*i)) throw new Exception("burst prefix");
+            return gate;
+        }
+        var current=Begin();
+        Check(current.Receive(Row(17,3000),3250) && current.CheckClock(2375) &&
+              current.Command=="CLOSE", "same-millisecond heartbeat inclusive at 250 ms");
+        Check(!current.CheckClock(2376) && !current.Receive(Row(18,3376),3376) &&
+              current.Command=="STOP" && current.Termination=="signal_timeout",
+              "timeout remains terminal after a queued estimate");
+        var stale=Begin();
+        Check(!stale.Receive(Row(17,3000),3251) && stale.Termination=="stale_live",
+              "same-burst heartbeat expires independently");
+        var reversed=Begin();
+        Check(!reversed.Receive(Row(17,2999),3001) && reversed.Termination=="stale_live",
+              "heartbeat cannot predate its decision");
+    }
+
     static void Integrity(System.Collections.Generic.List<MotorPacket> rows)
     {
         void Reject(int index,Action<MotorPacket> mutate,string cause)
@@ -190,6 +218,7 @@ class LogicTests
         Check(!r.Receive(p) && r.Termination=="montage", "no channel padding");
         p.origin="live"; p.sentMs=1000; p.channels=61; p.hz=512; p.decision=false;
         Check(!new MotorGate("new","live").Receive(p,1251), "old live packet");
+        LiveBurst();
         var takeover = new MotorGate("new","external");
         takeover.Receive(P(0)); takeover.Stop("manual");
         Check(!takeover.Receive(P(1,"CLOSE")) && takeover.Command=="STOP", "manual takeover");
