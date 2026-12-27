@@ -1,5 +1,7 @@
 # Biomechanics Lab · 离线上肢负载实验
 
+**[多模态与工程对照](Study.md)**　运行 `python -B study.py --out study-01 --physics`，打开生成的 `index.html` 核对多路时钟、跨日回放、手套几何、座位可达性及支撑负载。仅使用合成夹具。
+
 **[七自由度动态模型与三维回放](Arm7.md)**　安装下方物理依赖后运行 `python arm_lab.py --out reach-01 --physics`。可分别比较支撑条件和已知合成轨迹下的激活延迟。升级后的模型拥有独立输入协议，下面的单肘工作台仍保留原接口。
 
 ## 单肘准静态工作台
