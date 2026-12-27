@@ -75,11 +75,25 @@ partial class Check
             if(action=='u') grip=new HandleGrip(3-grip.Side,grip.Joint+1);
             if(action=='a') id=621-id;
             bool fresh=action!='t', opening=action=='h';
-            bool hidden=action=='v' || action=='k';
+            bool hidden=action=='v' || action=='k' || action=='j';
+            // q re-closes between observations, j does so during a hidden
+            // claim, y stays above the opening threshold throughout.
+            bool restart=false;
+            if(action=='q' || action=='j' || action=='y')
+            {
+                bool wasClosed=input.Pinching;
+                input.BeginGesture(grip.Side);
+                if(input.TrySet(grip.Side,action=='y'?.901f:0) && input.TrySet(grip.Side,1))
+                {
+                    requiresPress=false;
+                    restart=wasClosed && action!='y' && clamp.Target==0;
+                    if(restart) run=blocked=0;
+                }
+            }
             if(action=='p' || action=='k') { input.BeginGesture(grip.Side); if(input.TrySet(grip.Side,1)) requiresPress=false; }
             if(action=='o') { input.BeginGesture(grip.Side); input.TrySet(grip.Side,0); requiresPress=true; }
             tick+=action=='g'?2:1;
-            bool valid=input.Observe(tick,grip,fresh,opening);
+            bool valid=clamp.ObserveInput(input,tick,grip,fresh,opening);
             int old=clamp.Target;
             var p=new Pair{Grip=grip,Fresh=fresh && (valid || opening),HandleOpening=opening,
                 Left=hidden?0:id,Right=action=='x' || hidden?0:id,
@@ -96,6 +110,8 @@ partial class Check
             lastId=id;
             clamp.Tick(p,spec);
             if(clamp.AwaitingOpen) { input.Cancel(); requiresPress=true; }
+            if(restart && good && clamp.Dwell!=1) return "wrong dwell after rapid reclosure";
+            if(clamp.Dwell>run) return "retained cancelled dwell";
             if(old!=0 && (!good || id!=old || !p.Pinching) && clamp.Target!=0) return "retained invalid target";
             if(clamp.Dwell>0 && (blocked & (1<<(id-310)))!=0) return "replayed contested closure";
             if(clamp.Target!=0 && (requiresPress || run<3 || clamp.Target!=id)) return "stale or premature clamp";
@@ -119,13 +135,13 @@ partial class Check
         return sequence;
     }
 
-    static void Stress(int seed,int count,string failures=null,bool claims=false)
+    static void Stress(int seed,int count,string failures=null,bool claims=false,bool rapid=false)
     {
         if(count<1 || count>1000000) throw new ArgumentOutOfRangeException(nameof(count));
         Expect(Shrink("....ppx..",s=>s.Contains("px"))=="px","failure minimizer");
         var random=new Random(seed);
         const string original="..................ppppooxntburagshz";
-        string alphabet=claims?original+"vvkk":original;
+        string alphabet=rapid?original+"vvkkqqjjy":claims?original+"vvkk":original;
         var steps=new char[128];
         int[] rates={50,90,100};
         for(int i=0;i<count;i++)
@@ -145,6 +161,6 @@ partial class Check
             }
             throw new Exception(info);
         }
-        Console.WriteLine($"PASS stress seed={seed} cases={count} steps={count*steps.Length} hiddenClaims={claims}");
+        Console.WriteLine($"PASS stress seed={seed} cases={count} steps={count*steps.Length} hiddenClaims={claims || rapid} rapid={rapid}");
     }
 }

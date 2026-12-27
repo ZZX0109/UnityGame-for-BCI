@@ -48,7 +48,7 @@ partial class Check
                         if(pair.Grip.Valid) Edge("tool_grab",0,pair.Grip.Side,true,"grip");
                     }
                 }
-                input.Observe(tick,pair.Grip,pair.Fresh,pair.HandleOpening);
+                clamp.ObserveInput(input,tick,pair.Grip,pair.Fresh,pair.HandleOpening);
                 pair.Pinching=input.Pinching;
                 int prior=clamp.Target;
                 clamp.Tick(pair,spec);

@@ -40,6 +40,8 @@ namespace Neuralife.R4Interaction
     public sealed class JawControl
     {
         int lastStep, editing;
+        bool opened;
+        internal bool Reclosed { get; private set; }
         HandleGrip active;
         public float Demand { get; private set; }
         // Keep the slider's actual reading separate from the limited pad drive.
@@ -59,7 +61,7 @@ namespace Neuralife.R4Interaction
             active=default;
             editing=0;
             Demand=0;
-            Pinching=false;
+            Pinching=opened=Reclosed=false;
         }
 
         public bool Observe(int step,HandleGrip grip,bool fresh,bool opening)
@@ -73,6 +75,8 @@ namespace Neuralife.R4Interaction
             }
             if(!active.Matches(grip)) Cancel();
             active=grip;
+            Reclosed=opened && Pinching;
+            opened=false;
             return true;
         }
 
@@ -88,6 +92,7 @@ namespace Neuralife.R4Interaction
                 return false;
             }
             Demand=value;
+            if(Pinching && value<=ReleaseAt) opened=true;
             Pinching=value>(Pinching?ReleaseAt:CloseAbove);
             return true;
         }
@@ -291,6 +296,20 @@ namespace Neuralife.R4Interaction
         // Bindings can outlast both contact patches. Remember which bodies
         // were occupied during this closure without claiming they still are.
         readonly HashSet<int> contested=new HashSet<int>();
+
+        // Process input once, before collecting this step's reservations.
+        // A rapid open/close ends a pending bid, but a held object did not
+        // physically detach between observations. Tick still checks its grip.
+        public bool ObserveInput(JawControl input,int step,HandleGrip grip,bool fresh,bool opening)
+        {
+            bool authorized=input.Observe(step,grip,fresh,opening);
+            if(authorized && input.Reclosed && Target==0)
+            {
+                contested.Clear();
+                Clear("open");
+            }
+            return authorized;
+        }
 
         public void ObserveReservation(ref Pair pair,int id,bool bound)
         {

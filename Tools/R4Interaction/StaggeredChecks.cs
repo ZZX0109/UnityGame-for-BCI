@@ -35,7 +35,7 @@ partial class Check
             }
             void Step(int id,bool taken,bool contact)
             {
-                input.Observe(++tick,grip,true,false);
+                clamp.ObserveInput(input,++tick,grip,true,false);
                 var p=new Pair{Fresh=true,Grip=grip,Pinching=input.Pinching,HasTipBatch=contact || gap!="missing",
                     Left=contact || gap=="left"?id:0,Right=contact || gap=="right"?id:0,
                     LeftDot=1,RightDot=1,Gap=spec.Min,Distance=spec.Span};

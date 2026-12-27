@@ -25,7 +25,7 @@ partial class Check
             int tick=0;
             void Sample(Pair p,PlateZone zone=PlateZone.Outside)
             {
-                input.Observe(++tick,p.Grip,p.Fresh,false);
+                clamp.ObserveInput(input,++tick,p.Grip,p.Fresh,false);
                 p.Pinching=input.Pinching;
                 clamp.Tick(p,spec);
                 if(clamp.AwaitingOpen) input.Cancel();

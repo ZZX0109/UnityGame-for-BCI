@@ -180,9 +180,10 @@ partial class Check
             StudyBatch(args[1],"synthetic-study-demo");
             return;
         }
-        if(args.Length>0 && (args[0]=="--stress" || args[0]=="--stress-claims"))
+        if(args.Length>0 && (args[0]=="--stress" || args[0]=="--stress-claims" || args[0]=="--stress-rapid"))
         {
-            Stress(int.Parse(args[1]),int.Parse(args[2]),args.Length>3?args[3]:null,args[0]=="--stress-claims");
+            Stress(int.Parse(args[1]),int.Parse(args[2]),args.Length>3?args[3]:null,
+                   claims:args[0]=="--stress-claims",rapid:args[0]=="--stress-rapid");
             return;
         }
         if(args.Length>0 && args[0]=="--replay")
@@ -194,6 +195,7 @@ partial class Check
         }
         Stress(1710,2048);
         Stress(1348,2048,claims:true);
+        Stress(1406,2048,rapid:true);
         SlipChecks(args);
         Objects();
         RepeatPlacements();
@@ -205,6 +207,7 @@ partial class Check
         DisplayFeedback();
         TipSamples();
         JawInput();
+        RapidJawChecks();
         Recovery();
         Staggered(args.Length>0?System.IO.Path.Combine(args[0],"staggered.csv"):null);
         Departures(args);

@@ -70,7 +70,7 @@ namespace Neuralife.R4Interaction
             int trackingSide=toolSide!=0 ? toolSide : lastGrip.Side;
             toolFresh=handle.Fresh && (trackingSide==0 || freshStep[trackingSide-1]==step);
             bool opening=toolSide!=0 && !host.contactDriver.ManualIntent[toolSide-1];
-            bool authorized=jawControl.Observe(step,handle.Grip,toolFresh,opening);
+            bool authorized=clamp.ObserveInput(jawControl,step,handle.Grip,toolFresh,opening);
             if(handle.Grip.Valid && !opening && !authorized) toolFresh=false;
             // The callback runs before this tick's PhysX integration. Only consume
             // the most recently completed collision batch, once.

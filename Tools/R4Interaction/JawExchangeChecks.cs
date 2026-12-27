@@ -40,7 +40,7 @@ partial class Check
                     input.BeginGesture(side);
                     Expect(input.TrySet(side,1),"new gesture refused "+name);
                 }
-                input.Observe(step,grip,true,false);
+                clamp.ObserveInput(input,step,grip,true,false);
                 bool collision=step==7 || step==8;
                 bool blind=collision && claim=="blind";
                 bool split=collision && (claim=="split" || claim=="dual");
