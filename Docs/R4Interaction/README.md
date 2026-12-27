@@ -57,6 +57,12 @@ python Tools/R4Interaction/unity_evidence.py
 - `first_zone` 为先返回的夹头区域，6 和 7 分别为左、右夹头。`first_contact_step` 是该区首个有效采样步。在 `delay_steps` 步后，两侧都接触同一目标。首次接触提示需每区连续两次采样，夹具需连续三步有效对向接触，故 `clamp_step=paired_step+2`。
 - `feedback_stop_step` 早于 `release_step` 表示重新夹住后主动停止反馈，物体继续记录至松夹。此组 `recovery_requests=1`，只有首次接触请求。完整 Fake 和 Unsupported 各有首次接触、滑移、稳定三个请求。Visual 与 Off 没有请求，Off 的停止步为空。未发出真实指令。
 
+运行 `python3 Tools/R4Interaction/check.py` 时另看 `jaw restarts` 两行。该组沿用 360 ms 缺测与错开恢复，独立生成临时合成试次，不混入 `MyJawReturn.csv`。
+
+- 夹头保持接触同一件物体，在双侧有效接触 1 或 2 步后主动张开，或让夹距偏离 5 mm。发生夹距异常时，先记 `T.rejected`，再观察到 `T.tool_open`，随后重新按下。要到重新闭合的第三个连续有效步才可以夹住。
+- 对于 `jaw_slip_v=2` 记录，夹取当步或前两步出现上述中断，或物体仍由夹具持有时出现中断，审计均拒绝。正常松夹时先记录 `T.unclamp`，同一步随后记录 `T.tool_open` 是合法的。缺少事件时不补造采样。
+- Fake 反馈下，已确认的夹头接触保持连续，重新按下不会再次发送首次接触提示。Off 下只用夹具和物体事件检查时序。
+
 打开 `MyJawCatch.csv` 核对 1152 组夹具释放与短暂接手的合成结果。持柄手不变。夹具在第 7 步请求松开，另一只手占用目标一步。后续经过夹头缺测、重新合夹、滑移和主动释放。没有装盘任务，`placed` 均为 0。
 
 - `claim_delay_steps=0` 表示目标在松夹当步被占用。占用优先，`exit=owned`，原夹具计一次脱落。`claim_delay_steps=1` 时夹具已完成主动释放，`exit=open`，后来的接手不会改写这一结果。
