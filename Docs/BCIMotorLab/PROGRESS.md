@@ -107,3 +107,8 @@ run_csharp.py 49 项通过，仅独立 .NET 和本机模拟环回。regression.p
 
 250 Hz 和 512 Hz 的末尾短块均复现最后一秒恒值仍报 end。将最后一段有效采样加入同单位的一秒质量窗，流结束时检查，不补点、不重复分类。Python 更正后旧 C# 会以 invalid_stop 拒读，现两端均只接受采样时钟对齐且已有整秒证据的恒值停止。每种尾长都比较整段输入、跨末块切分、尾部逐点输入，合计 87 种尾长、4 种输入状态、1044 条流。
 专项 94 项计入全量 262 项 Python 通过，另有 20 个子测试、1 项 Windows 文件锁跳过和 1 条 anyio 弃用警告。79 项独立 C# 检查通过，含 8 条末尾文件回放和本机模拟回环。36 秒示例逐字段一致。Unity 与真机暂缓。恢复按 test_integrity.py -k fragmented_terminal 和 run_csharp.py 复核。
+
+## 2026-12-27 13:44:07 北京时间 · document fragmented EEG termination and offline replay checks · 检查点 89e0d5c
+
+已核验远端代码 89e0d5c，补充末块质量窗、对照条件及 8 组 SDK 文件回放的时间预期。1044 条离线流的分片对照和完整回归结果见 TEST_REPORT。未收到该提交的 GitHub 工作流记录。Unity 与真机均按用户要求暂缓。
+恢复时先核对分支与远端，按 LOCAL_VALIDATION 的 fragmented_terminal、deadline 和 run_csharp.py 复跑，下一步复查尾部分片元数据错误与信号异常同现的处理。
