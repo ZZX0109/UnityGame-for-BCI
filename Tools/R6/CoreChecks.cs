@@ -32,6 +32,28 @@ static class CoreChecks
     }
     public static void Main(string[] args)
     {
+        if(args.Length==3 && args[0]=="fingers"){
+            System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
+            using var output=new System.IO.StreamWriter(args[2]);
+            FingerPilot sim=null;
+            foreach(var line in System.IO.File.ReadLines(args[1])){
+                var r=Array.ConvertAll(line.Split(','),double.Parse);
+                if(r[1]==0)sim=new FingerPilot((FingerPilot.Aid)r[2],r[3]);
+                if(sim.End)continue;
+                sim.Step(r[4],r[5],r[6]>0);
+                var b=sim.Body;
+                output.WriteLine(string.Join(",",r[0],r[1],sim.Hint,b.Phase,b.Owner,b.Reason,sim.Passed?1:0,
+                    b.Position.X,b.Position.Y,b.Position.Z,b.X.X,b.X.Y,b.X.Z,b.Y.X,b.Y.Y,b.Y.Z,b.Z.X,b.Z.Y,b.Z.Z,
+                    b.Slip*1000,b.Count,b.Residual,sim.Wrist,sim.Angles[0],sim.Angles[1],sim.Angles[2],sim.Angles[3],
+                    sim.Cost,sim.Peak));
+                if(sim.End){
+                    var point=b.Position;int ticks=b.Steps;
+                    sim.Step(1,0);sim.Step(1,0,false,false);
+                    if(ticks!=b.Steps||(point-b.Position).Length>0)throw new Exception("roll after terminal");
+                }
+            }
+            return;
+        }
         if(args.Length==3 && args[0]=="pilot"){
             System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
             using var output=new System.IO.StreamWriter(args[2]);
@@ -167,6 +189,15 @@ static class CoreChecks
             return;
         }
         if(args.Length>0){Compare(args);return;}
+        foreach(var mode in new[]{FingerPilot.Aid.Manual,FingerPilot.Aid.Hint,FingerPilot.Aid.Plan}){
+            var fp=new FingerPilot(mode,-40);
+            for(int k=0;k<94;k++)fp.Step(k>=15&&k<45?.9:0,0);
+            Verify(fp.End&&fp.Body.Steps==94&&fp.Peak<=2&&fp.Cost<=50&&
+                (mode==FingerPilot.Aid.Plan?fp.Passed&&fp.Cost>0:fp.Cost==0&&!fp.Passed),"legible roll assistance");
+            fp=new FingerPilot(mode,-36);
+            fp.Step(0,0);fp.Step(0,double.NaN);fp.Step(.9,0);
+            Verify(fp.Body.Stopped&&fp.Body.Owner==""&&fp.Body.Count==0&&fp.Body.Steps==1&&fp.Cost==0,"invalid roll input");
+        }
         foreach(bool driver in new[]{false,true}){
             foreach(int side in new[]{-1,1}){
                 var run=new ToolPilot(driver,ToolPilot.Aid.Bounded,side,1,.018,.07,-26,2,3,.0002);
