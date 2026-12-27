@@ -71,7 +71,7 @@ partial class Check
     {
         InterruptedJawReturn();
         if(args.Length==0) return;
-        int cases=0, restarts=0;
+        int cases=0, restarts=0, cutoffs=0;
         foreach(bool fine in new[]{false,true})
         foreach(int first in new[]{1,2})
         foreach(bool swap in new[]{false,true})
@@ -81,8 +81,12 @@ partial class Check
         foreach(int hz in new[]{50,100})
         foreach(string variant in new[]{"Fake","Visual","Off","Unsupported","Stop"})
         foreach(var (interruption,dwell) in new[]{("none",0),("open",1),("open",2),("spacing",1),("spacing",2)})
+        foreach(string cutoff in new[]{"full","cancel","pending","held"})
         {
             bool restart=interruption!="none", rejected=interruption=="spacing";
+            // For stop boundaries keep the same object, left tip one step ahead.
+            bool early=cutoff!="full";
+            if(early && (!restart || next!=310 || lead!=6 || lag!=1)) continue;
             if(restart && variant!="Off" && variant!="Fake") continue;
             bool stop=variant=="Stop";
             var mode=stop?FeedbackMode.Fake:Enum.Parse<FeedbackMode>(variant);
@@ -93,11 +97,15 @@ partial class Check
             int interrupt=restart?both+dwell:-1;
             int retry=restart?interrupt+(rejected?2:1):-1;
             int close=(restart?retry:both)+2, end=close+3;
+            int last=cutoff switch {
+                "cancel"=>interrupt, "pending"=>close-1, "held"=>close, _=>end
+            };
             var shape=fine?Form.Eraser:Form.Fruit;
             var items=new[]{new Item(tool,Form.Handle,0,0),new Item(310,shape,0,0,fine),new Item(311,shape,0,0,fine)};
             var states=new[]{new Transfer(),new Transfer(),new Transfer()};
             string layout=$"return_{tool}_{first}_{incoming}_{next}_{lead}_{lag}_{hz}_{variant}";
             if(restart) layout+=$"_{interruption}_{dwell}";
+            if(early) layout+=$"_{cutoff}";
             var trace=new Trace(args[1],17,layout,mode.ToString(),1f/hz,"fixture",3,tool,items,states,true);
             var hints=mode==FeedbackMode.Off?null:new HintObserver(trace,mode,1f/hz);
             var spec=new ToolSpec(fine);
@@ -109,7 +117,7 @@ partial class Check
             var route=new PlateRoute();
             var pair=new Pair();
             int stoppedAt=-1;
-            for(int t=1;t<=end;t++)
+            for(int t=1;t<=last;t++)
             {
                 int side=t<resume-1?first:incoming;
                 var grip=new HandleGrip(side,t<resume-1?41:42);
@@ -205,14 +213,31 @@ partial class Check
                 if(stop && t==close) { hints.Stop(FeedbackStop.User); stoppedAt=hints.AcceptedCount; }
             }
             if(stop) Expect(hints.AcceptedCount==stoppedAt,"post-stop request");
+            string output=early?Path.Combine(args[0],"jaw-cutoff",trace.Id):
+                Path.Combine(args[0],restart?"jaw-restart":"jaw-return");
+            if(early)
+            {
+                Expect(clamp.Target==(cutoff=="held"?next:0) &&
+                       clamp.Dwell==(cutoff=="cancel"?0:cutoff=="pending"?2:3),"wrong state at cutoff");
+                trace.Snapshot(output,last);
+            }
             hints?.Stop();
-            trace.ToolEvent(end,"reset",incoming,0,tool,true,pair,0,"reset");
-            for(int i=0;i<3;i++) trace.ObjectSummary(end,items[i].Id,tool,states[i]);
-            trace.Finish(end,TrialStop.Manual);
-            trace.Export(Path.Combine(args[0],restart?"jaw-restart":"jaw-return"));
-            if(restart) restarts++;
+            if(early)
+            {
+                int seq=trace.Sequence;
+                hints?.Stop();
+                trace.Snapshot(output,last);
+                Expect(trace.Sequence==seq && !trace.Finished,"repeat stop or snapshot changed the trial");
+            }
+            trace.ToolEvent(last,"reset",incoming,0,tool,true,pair,0,"reset");
+            for(int i=0;i<3;i++) trace.ObjectSummary(last,items[i].Id,tool,states[i]);
+            trace.Finish(last,early?TrialStop.FocusLost:TrialStop.Manual);
+            trace.Export(output);
+            if(early) cutoffs++;
+            else if(restart) restarts++;
             else cases++;
         }
+        Console.WriteLine($"PASS {cutoffs} jaw interruptions with snapshots before and after feedback stop");
         Console.WriteLine($"PASS {restarts} jaw restarts without a change of contact IDs");
         Console.WriteLine($"PASS {cases} staggered jaw returns with new bindings and long gaps");
     }

@@ -599,6 +599,10 @@ class JawAudit:
             # ToolDesk reports the new reason after Tick and any detachment.
             # A slider opening after unclamp is legal, but not during a hold.
             require(not self.target and self.clamp_step!=step, "jaw cancellation during active clamp")
+            owner = row.get("handle_owner")
+            require(obj==0 and type(row.get("clamp_owner")) is int and row["clamp_owner"]==0 and
+                    side==self.grip!="none" and type(owner) is int and owner==(1 if side=="left" else 2)
+                    and row["valid"] is (event=="tool_open"), "inconsistent jaw cancellation")
             self.last_cancel = step
         if self.claims and event in ("tool_release","tool_grab"):
             owner = row.get("handle_owner")
@@ -1164,6 +1168,12 @@ class ArchiveAudit:
                           for obj,side in sorted(objects.grabbed.items())]
             if jaws:
                 self.handle_side = jaws.grip
+                # Check before T.reset clears the grip. Stale tracking can
+                # leave a physical binding with no confirmed object owner.
+                if self.frame_counts and jaws.held_slip and self.jaw_tool in objects.grabbed:
+                    hand = objects.grabbed[self.jaw_tool]
+                    require(hand in (1,2) and jaws.grip==("left" if hand==1 else "right"),
+                            "handle owner contradicts grip at cutoff")
                 if tools.target:
                     require(objects.grabbed.get(tools.target)==tools.holder and
                             jaws.grip==jaws.holder!="none", "clamp and object disagree before cleanup")

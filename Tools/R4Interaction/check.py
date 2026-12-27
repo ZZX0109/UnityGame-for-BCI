@@ -1158,6 +1158,78 @@ def check_jaw_restarts(root):
     print(f"PASS {len(groups)} jaw restarts and {sum(rejected.values())} contradictory cancellations rejected")
 
 
+def check_jaw_cutoffs(root):
+    """Interrupt while cancelling, awaiting the third sample or newly attached."""
+    from collections import Counter
+
+    layouts, phases, contradictions = set(), Counter(), Counter()
+
+    def refuse(events, feedback, expected):
+        try:
+            audit_streams(iter(events),iter(feedback))
+        except ValueError as exc:
+            require(str(exc)==expected, f"wrong jaw cutoff rejection {exc}")
+            contradictions[expected] += 1
+        else:
+            raise AssertionError(f"accepted {expected}")
+
+    for path in root.glob("*/*/events.jsonl"):
+        folder = path.parent
+        final = audit(folder)
+        layout = final["layout"]
+        _, tool, first, incoming, target, lead, lag, hz, mode, cause, dwell, phase = layout.split("_")
+        layouts.add(layout)
+        phases[phase] += 1
+        tool, incoming, target = int(tool), int(incoming), int(target)
+        actor, other = ("left","right") if incoming==1 else ("right","left")
+        resume = 8+int(hz)*360//1000
+        cancel = resume+int(lag)+int(dwell)
+        close = cancel+int(cause=="spacing")+3
+        last = {"cancel":cancel,"pending":close-1,"held":close}[phase]
+        holds = [dict(object_id=tool,owner=incoming,side=actor)]
+        if phase=="held":
+            holds.append(dict(object_id=target,owner=3,side=actor))
+        require(final["status"]=="interrupted" and final["stop_reason"]=="FocusLost" and
+                final["last_step"]==last and final["last_handle_side"]==actor and
+                final["last_observed_holds"]==holds and final["active_clamp"]==0 and
+                [(e["step"],e["outcome"]) for e in final["tool_detachments"]]==[(7,"lost")],
+                f"cleanup changed the final ownership or release evidence {layout}")
+        copies = [(p.parent,audit(p.parent,folder)) for p in folder.parent.glob("snapshots/*/events.jsonl")]
+        require(len(copies)==2 and sum(s["feedback_stop"] is not None for _,s in copies)==int(mode=="Fake"),
+                "wrong feedback snapshot boundary")
+        for _, snap in copies:
+            require(snap["last_step"]==last and snap["last_frame"]==final["last_frame"] and
+                    snap["last_observed_holds"]==holds and snap["last_handle_side"]==actor and
+                    snap["active_clamp"]==(target if phase=="held" else 0), "snapshot invented or lost a hold")
+        if mode=="Fake":
+            stop = final["feedback_stop"]
+            require(stop and stop["step"]==last and stop["reason"]=="TrialEnd" and
+                    all(s["feedback_stop"] in (None,stop) for _,s in copies), "wrong feedback termination")
+        for directory, _ in [(folder,final),*copies]:
+            events, hints = read_pair(directory)
+            marker = next(e for e in events if e["module"]=="T" and e["step"]==cancel
+                          and e["event"] in ("tool_open","rejected"))
+            for changes in (dict(clamp_owner=target),dict(object_id=target),dict(handle_owner=3-incoming),
+                            dict(side=other,handle_owner=3-incoming),dict(valid=not marker["valid"])):
+                altered = [dict(e,**changes) if e is marker else e for e in events]
+                refuse(altered,hints,"inconsistent jaw cancellation")
+
+            if mode=="Off" and phase!="held":
+                # Keep T internally consistent, including the recipient and reset.
+                # Only the independent O history now identifies the true hand.
+                altered = []
+                for e in events:
+                    if e["module"]=="T" and e["step"]>=resume-1:
+                        e = dict(e,handle_owner=3-incoming,side=e["side"] if e["event"]=="tool_release" else other)
+                    altered.append(e)
+                refuse(altered,hints,"handle owner contradicts grip at cutoff")
+    require(len(layouts)==384 and phases==dict(cancel=128,pending=128,held=128) and
+            contradictions=={"inconsistent jaw cancellation":5760,"handle owner contradicts grip at cutoff":384},
+            f"incomplete jaw cutoff matrix {phases} {contradictions}")
+    print(f"PASS {len(layouts)} jaw interruptions, {2*len(layouts)} snapshots and "
+          f"{sum(contradictions.values())} contradictory cutoff records rejected")
+
+
 def check_jaw_catch(root):
     from collections import Counter
     from study import analyse
@@ -2729,6 +2801,7 @@ def main():
         catch_rows=check_jaw_catch(Path(temp)/"jaw-catch")
         return_rows=check_jaw_return(Path(temp)/"jaw-return")
         check_jaw_restarts(Path(temp)/"jaw-restart")
+        check_jaw_cutoffs(Path(temp)/"jaw-cutoff")
         check_handoffs(Path(temp)/"exchange")
         check_hand_gap_feedback(Path(temp)/"hand-loss")
         check_cooldown(Path(temp)/"cooldown")
