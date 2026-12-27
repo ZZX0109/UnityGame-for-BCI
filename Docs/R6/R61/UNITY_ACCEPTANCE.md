@@ -87,3 +87,9 @@ if ($LASTEXITCODE -ne 0 -or !(Test-Path $env:NEURALIFE_R61_EXE)) { throw "Build 
 1. 起始 18 mm，Bounded，Profile 和 Contact 打开。选 Grip 和 Advance。暂停后 Step 每两个 10 ms 时钟推进一次。左右手各复测一轮，预期纠偏两次，钥匙完整插入、旋转、回正并拔出，螺丝刀螺距累计至少 2 mm。Export 中检查 solver=ToolPilot、pilotPassed、pilotReason、pilotSteps、pilotRetries、depthMm、turnDegrees、feedMm、correctionMm 和 correctionDeg。设置变化新开会话，先导出再切换。
 2. 同样初态改 Axial only 或 Hint，偏心过大时最多三次重试后锁止，不能偷偷纠偏。Hint 金色线表示建议方向。拖动偏移滑条后需重新握持。失去 Profile 或 Contact 不得穿过联锁。反转、阻滞与中途失接触另存记录。Reverse 不是撤销。
 3. 推进时取消 Grip、停止或切后台。恢复后操作不得再前进，重置才能重开。再进入原 Door、Drawer、Shears 和 Unlock 检查旧模式未被替换。控制器输入为脚本轴向指令，未接入光学手和受力手指。
+
+## D 四候选旋转控制器
+
+Lab → D Grip，桌面输入，选 D、3D contact solver、Key roll。分别选 Manual、Hint、Plan，点击 Close、Run。固定初始 −40°，第 15–44 步输入每步 0.9°，读角延迟两步，50 Hz、94 步。切换条件自动重置。无失联的 Plan 应达到持有、上移 >25 mm、滑移 ≤8 mm、最终绝对角度 ≤5°。Manual 与 Hint 不自动纠偏，轨迹应一致。Export 复查 fingerPolicy、fingerPassed、fingerAidDeg ≤50、fingerPeakDeg ≤2、slipMm、rollDeg、indexLoss 与 extraFinger。勾选食指丢失重做三组，检查 46–52 步触点数变化。松开 Close 或失焦必须锁止。退出后复查原自由抓取和光学输入。运行 PlayMode 的 RollHasAnIndependentClockAndStops。
+
+模拟器使用接触点代理。临时增加辅助指与食指缺失是离散试验条件，指位切换未解算完整手部解剖或自碰撞。该页未写入光学手姿，也不代替 PyBullet 极滑物体试验。

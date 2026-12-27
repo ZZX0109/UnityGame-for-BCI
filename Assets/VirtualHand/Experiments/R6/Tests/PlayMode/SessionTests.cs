@@ -6,6 +6,26 @@ namespace Neuralife.R6.Tests
 {
     public class SessionTests
     {
+        [UnityTest] public IEnumerator RollHasAnIndependentClockAndStops()
+        {
+            var go=new GameObject("R6.1 roll");
+            var lab=go.AddComponent<R6Lab>();
+            yield return null;
+            lab.SetRollLab(FingerPilot.Aid.Plan,false);
+            lab.Paused=true;lab.DriveRoll(true,true);
+            for(int i=0;i<190;i++)lab.Single();
+            Assert.AreEqual(94,lab.BodySteps);
+            Assert.IsTrue(lab.FingerPassed);
+            lab.SetRollLab(FingerPilot.Aid.Hint,true);
+            lab.Paused=true;lab.DriveRoll(true,true);
+            for(int i=0;i<95;i++)lab.Single();
+            lab.DriveRoll(true,false);lab.Single();
+            Assert.AreEqual(47,lab.BodySteps);
+            Assert.IsTrue(lab.Stopped);
+            Assert.IsFalse(lab.FingerPassed);
+            Object.Destroy(go);
+            yield return null;
+        }
         [UnityTest] public IEnumerator SimulatedToolHonoursClockAndGripLoss()
         {
             var go=new GameObject("R6.1 tool");
