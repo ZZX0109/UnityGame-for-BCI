@@ -1,0 +1,40 @@
+import unittest
+from unlock import trial, scenario, reach
+
+
+class Chain(unittest.TestCase):
+    def test_cancel_each_stage(self):
+        s = scenario(71004)
+        t = []
+        v = trial(s, trace=t)
+        self.assertTrue(v["ok"] and v["turned"] and v["returned"])
+        self.assertEqual({z["state"]["id"] for z in t}, {"key-1"})
+        self.assertEqual(v["steps"], len(t))
+        for k in [i for i in range(1, len(t)) if t[i - 1]["stage"] != t[i]["stage"]]:
+            with self.subTest(k=k):
+                rows = []
+                q = trial(s, cancel=k, trace=rows)
+                self.assertEqual(q["reason"], "cancel")
+                self.assertEqual(len(rows), k + 1)
+                self.assertIsNone(rows[-1]["action"])
+                self.assertFalse(rows[-1]["state"]["aid"] or rows[-1]["state"]["owner"])
+
+    def test_negative(self):
+        s = scenario(71004)
+        for fault in (
+            "early",
+            "air",
+            "single",
+            "behind",
+            "loss",
+            "thumb",
+            "profile",
+            "push",
+        ):
+            with self.subTest(fault=fault):
+                self.assertFalse(trial(s, fault=fault)["ok"])
+        self.assertFalse(trial(s, signals={5: "close", 414: "open"}, guided=True)["ok"])
+        self.assertTrue(trial(s, fault="early", guided=True)["ok"])
+        self.assertFalse(trial(dict(s, slot=0.019), centering=False)["ok"])
+        self.assertEqual(reach(s, fault="chest")[0]["reason"], "missing_chest")
+        self.assertTrue(trial(s, task="X05")["ok"])

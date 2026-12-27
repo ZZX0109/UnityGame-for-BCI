@@ -1,0 +1,125 @@
+"""Offline CLI. Reports are new directories outside the source tree."""
+
+import argparse, sys
+from pathlib import Path
+from trial import ROOT, dump, revision
+from historical import inputs, execute, archived
+import unlock
+
+
+def folder(name):
+    path = Path(name).resolve()
+    if path.is_relative_to(ROOT):
+        raise ValueError("reports must stay outside repository")
+    path.mkdir(parents=True, exist_ok=False)
+    return path
+
+
+def replay(a, path):
+    row = archived(a.seed)
+    for old in (True, False):
+        tr = execute(row, a.task.lower(), old)
+        dump(
+            path / ("control.json" if old else "experiment.json"),
+            dict(sha=revision(), inputs=inputs(a.seed), frames=tr.frames, source=row),
+        )
+        last = tr.frames[-1]
+        print(last["outcome"], last["reason"], last["sample_ms"])
+
+
+def demo(a, path):
+    if a.source != "synthetic":
+        raise ValueError(
+            "use the separate verified local recordings command, no fallback"
+        )
+    if a.task not in ("X05", "X02", "X05_key_unlock"):
+        raise ValueError("other tasks: use lab.py")
+    n = 0
+    print(
+        "Enter/run, off, on, push, thumb, early, retry, open, stop [tick], reset, quit"
+    )
+    policy = "both"
+    for line in sys.stdin:
+        command, _, value = line.strip().partition(" ")
+        if command == "quit":
+            return
+        if command == "reset":
+            policy = "both"
+            continue
+        if command not in (
+            "",
+            "run",
+            "on",
+            "off",
+            "push",
+            "thumb",
+            "early",
+            "retry",
+            "open",
+            "stop",
+            "loss",
+            "single",
+            "profile",
+            "recover",
+        ):
+            print("unknown command")
+            continue
+        if command in ("off", "on"):
+            policy = "none" if command == "off" else "both"
+        t = []
+        s = unlock.scenario(a.seed)
+        v = unlock.trial(
+            s,
+            policy,
+            policy != "none",
+            a.task,
+            "early" if command == "retry" else command,
+            t,
+            cancel=int(value or 180) if command == "stop" else -1,
+            guided=command == "retry",
+            force_open=int(value or 165) if command == "open" else -1,
+        )
+        n += 1
+        if path:
+            dump(
+                path / f"run-{n}.json",
+                dict(
+                    schema="r6.trial/1",
+                    sha=revision(),
+                    policy=policy,
+                    seed=a.seed,
+                    inputs=s,
+                    frames=t,
+                    result=v,
+                ),
+            )
+        print(n, policy, v["stage"], v["reason"] or "success", v["entries"], flush=True)
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("command", choices=["demo", "compare", "parity", "replay"])
+    p.add_argument("--seed", type=int, default=71004)
+    p.add_argument("--source", default="synthetic")
+    p.add_argument("--task", default="X05_key_unlock")
+    p.add_argument("--report")
+    p.add_argument("--config")
+    a = p.parse_args()
+    if not a.report and a.command != "demo":
+        p.error("provide --report")
+    path = folder(a.report) if a.report else None
+    if a.command == "replay":
+        return replay(a, path)
+    if a.command == "demo":
+        return demo(a, path)
+    if a.command == "parity":
+        from parity import run
+
+        return run(path)
+    from bench import compare
+
+    compare(path, Path(a.config))
+
+
+if __name__ == "__main__":
+    main()

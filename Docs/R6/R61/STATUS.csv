@@ -36,10 +36,10 @@ F12,未开始,HANDOFF.md
 F13,未开始,HANDOFF.md
 F14,未开始,HANDOFF.md
 X01,未开始,HANDOFF.md
-X02,未开始,HANDOFF.md
+X02,离线通过,Tools/R6/unlock.py
 X03,未开始,HANDOFF.md
-X04,未开始,HANDOFF.md
-X05,未开始,HANDOFF.md
+X04,离线通过,Tools/R6/unlock.py
+X05,离线通过,Tools/R6/unlock.py
 U11,未开始,HANDOFF.md
 U12,未开始,HANDOFF.md
 U13,未开始,HANDOFF.md
@@ -50,7 +50,7 @@ M00,离线通过,BASELINE.md
 M01,离线通过,pose.json
 M02,离线通过,Tools/R6/rigid.py
 M03,离线通过,boundaries.csv
-M04,未开始,HANDOFF.md
+M04,离线通过,Tools/R6/unlock.py
 M05,未开始,HANDOFF.md
 M06,未开始,HANDOFF.md
-X05_key_unlock,未开始,HANDOFF.md
+X05_key_unlock,未达目标,Tools/R6/unlock.py

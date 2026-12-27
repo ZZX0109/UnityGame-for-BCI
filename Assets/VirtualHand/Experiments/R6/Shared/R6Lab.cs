@@ -68,14 +68,14 @@ namespace Neuralife.R6
             fixture=new Fixture((Fixture.Tool)tool,.018);signal=new EmgWindow();door=new Hinge();foam=new Compression();
             cloth=softTask==0?null:new Sheet((Sheet.Kind)(softTask-1));
             softRemainder=0;path=0;
-            padY=0;pair=new Pinch3(cup);roll=new Roll(-60);exo=new VirtualElbow();
+            padY=0;sequence=new KeySequence();pair=chain>0?sequence.Body:new Pinch3(cup);roll=new Roll(-60);exo=new VirtualElbow();
             Stopped=pause=grip=turn=move=false;thumb=contact=true;
             input=flexion=accumulator=0;tick=0;status="";
         }
         public void Halt()
         {
             Stopped=true;move=turn=grip=false;
-            fixture?.Stop();pair?.Stop();cloth?.Stop();signal?.Stop();door?.Move(false,false,false,0,0);foam?.Step(0,0,false);
+            sequence?.Stop("cancel");fixture?.Stop();pair?.Stop();cloth?.Stop();signal?.Stop();door?.Move(false,false,false,0,0);foam?.Step(0,0,false);
             exo?.Step(0,0,mode,false);roll?.Step(0,0,false,.01f);
         }
         void OnApplicationFocus(bool focus) { if (!focus) Halt(); }
@@ -110,6 +110,7 @@ namespace Neuralife.R6
                     }
                     break;
                 case 3:
+                    if(chain>0){sequence.Tick(grip,thumb,boost,center,aid,chain==1);padY=sequence.Y;break;}
                     double next=Mathf.MoveTowards((float)padY,input*.13f,.0012f);
                     pair.Mu=slick?.04:.52;
                     pair.Tick(.01,grip,thumb,0,padY,0,0,(next-padY)*100,0,turn?1.2:0,boost);
@@ -235,19 +236,25 @@ namespace Neuralife.R6
             Bar(new Vector3(0,1.53f,0),top[12],.16f,Gold);
             status="One-way XPBD columns  |  depth mm "+((.06-foam.Y[12])*1000).ToString("F2");
         }
+        KeySequence sequence; int chain; bool aid=true;
         Pinch3 pair;
         double padY;
         bool cup,slick,boost;
         void Key()
         {
-            Vector3 pos=new Vector3(0,.45f+5*(float)pair.Y,5*(float)pair.Z);
+            Vector3 pos=new Vector3((float)pair.X*5,.45f+5*(float)pair.Y,5*(float)pair.Z);
             Quaternion spin=Quaternion.Euler(0,0,(float)pair.Rad*Mathf.Rad2Deg);
-            if(cup) Box(pos,new Vector3(.33f,.4f,.33f),Gold,spin);
+            if(pair.Cup) Box(pos,new Vector3(.33f,.4f,.33f),Gold,spin);
             else{
                 Box(pos,new Vector3(.24f,.24f,.15f),Gold,spin);
                 Bar(pos,pos+spin*new Vector3(.35f,0,0),.07f,Gold);
             }
             for(int s=-1;s<=1;s+=2)Box(new Vector3((float)(pair.Radius*5+(grip?.04:.18))*s,.45f+(float)padY*5,0),Vector3.one*.08f,s==1||thumb?Aqua:Slate,Quaternion.identity);
+            if(chain>0){
+                Box(new Vector3(.29f,.85f,.23f),new Vector3(.16f,.12f,.05f),Slate,Quaternion.identity);
+                status=sequence.Stage+"  "+sequence.Reason+"  retries "+sequence.Retries+"  J "+sequence.Arm.Positive.ToString("F2");
+                return;
+            }
             status=(pair.Held?"Hold":pair.Y>0?"Slip / fall":"Table")+"   residual N "+pair.Residual.ToString("F2")+"  slip mm "+(1000*pair.Slip).ToString("F1");
         }
         void PlanarKey()
@@ -368,6 +375,13 @@ namespace Neuralife.R6
             }
             if(Page==3)
             {
+                int cc=GUILayout.Toolbar(chain,new[]{"D","X05 pick","X02 / unlock"});
+                if(cc!=chain){chain=cc;ResetLab(Page);}
+                if(chain>0){
+                    GUILayout.BeginHorizontal();
+                    grip=GUILayout.Toggle(grip,"Close");thumb=GUILayout.Toggle(thumb,"Thumb");boost=GUILayout.Toggle(boost,"Plan");center=GUILayout.Toggle(center,"Center");aid=GUILayout.Toggle(aid,"Exo");
+                    GUILayout.EndHorizontal();
+                }else{
                 bool c=GUILayout.Toggle(cup,"Cup instead of key");
                 if(c!=cup){cup=c; ResetLab(Page);}
                 GUILayout.BeginHorizontal();
@@ -378,6 +392,7 @@ namespace Neuralife.R6
                 turn=GUILayout.Toggle(turn,"Roll");
                 GUILayout.EndHorizontal();
                 input=GUILayout.HorizontalSlider(input,0,1);
+                }
             }
             if(Page==4)
             {

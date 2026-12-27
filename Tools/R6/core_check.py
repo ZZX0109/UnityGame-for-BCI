@@ -21,6 +21,7 @@ if __name__ == "__main__":
             "Compression",
             "Sheet",
             "Roll",
+            "KeySequence",
             "Fixture",
             "Pinch3",
             "VirtualElbow",

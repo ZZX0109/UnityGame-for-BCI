@@ -49,6 +49,13 @@ static class CoreChecks
             grid=new Sheet(kind);grid.Step(0,true,1);
             Verify(!grid.Step(0,true,1,false) && !grid.Held && !grid.Step(0,true,1),"C loss "+kind);
         }
+        var seq=new KeySequence();
+        for(int n=0;n<1401&&!seq.End;n++)
+            seq.Tick(seq.Stage!="reach"&&seq.Stage!="open",true,true,true,true,false);
+        Verify(seq.Stage=="done"&&seq.Turned&&!seq.Body.Held,"X05 "+seq.Stage+seq.Reason);
+        seq=new KeySequence();
+        seq.Tick(true,true,true,true,true,false);
+        Verify(seq.End&&seq.Reason=="early closure","X05 early");
         var fix=new Fixture(Fixture.Tool.Key,.018);
         for(int i=0;i<150;i++)fix.Step(true,true,true,true,true);
         Verify(fix.Turned&&fix.Retries==2,"key retry");
