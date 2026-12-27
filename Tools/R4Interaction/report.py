@@ -12,7 +12,7 @@ from pathlib import Path
 EVENTS = {
     "O": set("touch push grab lift release placed slip lost reset rejected".split()),
     "T": set("tool_grab tool_open tip_contact clamp tool_lift unclamp tool_release lost reset rejected".split()),
-    "H": set("observation request simulated driver_ack unsupported driver_refused cooldown refused".split()),
+    "H": set("observation request simulated driver_ack unsupported driver_refused cooldown refused stop".split()),
 }
 
 
@@ -50,6 +50,11 @@ class FeedbackAudit:
         self.strict = "feedback_v" in start
         if self.strict:
             require(type(start["feedback_v"]) is int and start["feedback_v"] == 1, "unknown feedback format")
+        self.stop = None
+        self.lifecycle = "feedback_stop_v" in start
+        if self.lifecycle:
+            require(type(start["feedback_stop_v"]) is int and start["feedback_stop_v"]==1
+                    and self.strict and "frame_v" in start and self.condition!="Off", "feedback stop metadata")
         self.observed = set()
         self.anchors = {}
         self.requests = {}
@@ -104,6 +109,16 @@ class FeedbackAudit:
 
     def observe(self, row):
         event = row["event"]
+        require(self.stop is None, "feedback after stop")
+        if event=="stop":
+            require(self.lifecycle and row["side"]=="none" and row["object_id"]==row["tool_id"]==0
+                    and row["valid"] and row.get("reason") in ("TrackingLeft","TrackingRight","TrackingBoth",
+                    "StaleFrame","User","Disconnected","TrialEnd"), "invalid feedback stop")
+            require("measurement" in row and "latency_us" in row and
+                    all(row.get(k) is None for k in ("measurement","latency_us","source_seq","amplitude","proxy")),
+                    "stop must not carry feedback intensity or measurements")
+            self.stop = dict(step=row["step"],seq=row["seq"],reason=row["reason"])
+            return
         require(row["measurement"] is None and row["latency_us"] is None,
                 "unverified force or latency")
         if self.strict:
@@ -716,12 +731,14 @@ def audit_streams(main, feedback):
     hints.finish_step()
     require(start["condition"] != "Off" or not archive.feedback_count, "silent mode generated feedback")
     status, stop_reason = archive.finish(objects, tools)
+    if hints.lifecycle and status!="snapshot":
+        require(hints.stop is not None, "missing feedback stop")
     return dict(status=status, stop_reason=stop_reason, last_step=last_step,
                 trial_id=start["trial_id"], build=start.get("build"), source=start["source"],
                 acquisitions=objects.acquisitions, last_totals=objects.totals,
                 object_summaries=list(objects.summaries.values()) if objects.summaries else None,
                 condition=start["condition"], layout=start["layout"], seed=start["seed"], clock=start["clock"],
-                cue_decisions=dict(hints.outputs) if hints.strict else None,
+                feedback_stop=hints.stop, cue_decisions=dict(hints.outputs) if hints.strict else None,
                 placements=objects.placements, plate_routes=plate.routes if plate else None,
                 placed=sorted(objects.placed), handoffs=objects.handoffs, active_clamp=tools.target, events=dict(counts),
                 last_observed_holds=archive.holds, last_handle_side=archive.handle_side,

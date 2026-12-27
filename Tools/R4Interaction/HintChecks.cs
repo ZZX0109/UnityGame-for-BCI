@@ -192,6 +192,14 @@ partial class Check
         observer.Observe(5,left);
         Expect(observer.Fake.Received.Count==before,"no replay");
 
+        var replacement=new HintObserver(trace,FeedbackMode.Fake,.02);
+        int prior=trace.Sequence;
+        replacement.Observe(5,left);
+        replacement.Observe(6,left);
+        Expect(replacement.Fake.Received.Count==0 && trace.Sequence==prior,
+            "feedback must not restart by replacing a stopped observer on the same trial");
+
+        trace=new Trace("test",17,"jaw_loss","Fake",.02,"fixture");
         observer=new HintObserver(trace,FeedbackMode.Fake,.02);
         var jaw=new PatchSample{Id=310,Tool=301,Side=2,Zone=6,Gap=0,Held=true};
         observer.Observe(6,jaw);
@@ -207,6 +215,8 @@ partial class Check
         jaw.Gap=-.004f;
         Expect(!jaw.Proxy.HasValue,"no proxy on excessive depth");
 
+        observer.Stop();
+        trace=new Trace("test",17,"slip_recovery","Fake",.02,"fixture");
         observer=new HintObserver(trace,FeedbackMode.Fake,.02);
         observer.Observe(10,left);
         observer.Observe(11,left);

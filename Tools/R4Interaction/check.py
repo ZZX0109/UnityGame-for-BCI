@@ -314,6 +314,67 @@ def check_settling(root):
     print(f"PASS {len(seen)} release histories and {rejected} rejected settling mutations")
 
 
+def check_feedback_stops(root):
+    seen, trials, rejected = set(), {}, 0
+    for path in root.glob("*/events.jsonl"):
+        folder = path.parent
+        report = audit(folder)
+        reason = report["layout"].removeprefix("stop-")
+        seen.add((report["condition"],reason))
+        trials[report["trial_id"]] = report
+        stop = report["feedback_stop"]
+        require(stop and stop["reason"]==reason and stop["step"]==(2 if reason=="StaleFrame" else 3),
+                "stop reason or clock lost")
+        hints = folder/"feedback.jsonl"
+        main_source, hint_source = path.read_text(), hints.read_text()
+        main = list(map(json.loads,main_source.splitlines()))
+        feedback = list(map(json.loads,hint_source.splitlines()))
+        require(feedback[-1]["event"]=="stop" and feedback[-1]["seq"]==stop["seq"], "stop not terminal")
+        missing = {r["side"] for r in feedback if r.get("reason")=="invalid"}
+        require(missing=={"TrackingLeft":{"left"},"TrackingRight":{"right"},"TrackingBoth":{"left","right"}}.get(
+            reason,set()), "incorrect affected side")
+        try:
+            for variant,expected in (("duplicate","feedback after stop"),("late","feedback after stop"),
+                                     ("omit","missing feedback stop"),("owner","invalid feedback stop"),
+                                     ("strength","stop must not carry feedback intensity or measurements")):
+                events = [r.copy() for r in main]
+                data = [r.copy() for r in feedback]
+                if variant in ("duplicate","late","omit"):
+                    delta = -1 if variant=="omit" else 1
+                    if delta>0:
+                        extra = data[-1] if variant=="duplicate" else data[0]
+                        data.append(dict(extra,seq=stop["seq"]+1,step=4,t_us=80000))
+                    else:
+                        data.pop()
+                    for row in events:
+                        if row["seq"]>stop["seq"]:
+                            row["seq"] += delta
+                    events[-1]["feedback_count"] += delta
+                elif variant=="owner":
+                    data[-1]["side"] = "left"
+                else:
+                    data[-1]["amplitude"] = .1
+                path.write_text("\n".join(map(json.dumps,events)))
+                hints.write_text("\n".join(map(json.dumps,data)))
+                try:
+                    audit(folder)
+                except ValueError as exc:
+                    require(str(exc)==expected, f"wrong rejection for {variant}: {exc}")
+                    rejected += 1
+                else:
+                    raise AssertionError(f"accepted invalid stop {variant}")
+        finally:
+            path.write_text(main_source)
+            hints.write_text(hint_source)
+    copies = [audit(p.parent) for p in root.glob("snapshots/*/events.jsonl")]
+    require(len(trials)==len(seen)==21 and len(copies)==42 and rejected==105, "incomplete feedback stop matrix")
+    for snap in copies:
+        trial = trials[snap["trial_id"]]
+        require(snap["feedback_stop"]==(None if snap["last_step"]==2 else trial["feedback_stop"]),
+                "stop leaked into earlier snapshot or was lost")
+    print(f"PASS {len(trials)} feedback stops, {len(copies)} snapshots, {rejected} invalid endings rejected")
+
+
 def check_frames(root):
     """Only completed solver observations can describe ownership at termination."""
     trials, snapshots, rejected = {}, {}, 0
@@ -638,6 +699,7 @@ def main():
         check_tool_reset(Path(temp)/"plates")
         check_settling(Path(temp)/"settling")
         check_frames(Path(temp)/"frames")
+        check_feedback_stops(Path(temp)/"stops")
         check_handoffs(Path(temp)/"exchange")
         check_cues(Path(temp)/"decisions")
         check_archives(Path(temp)/"archives"/"published")

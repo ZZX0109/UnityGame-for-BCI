@@ -294,6 +294,24 @@ namespace Neuralife.R4Interaction.Tests
             Assert.AreEqual(2,observer.AcceptedCount);
         }
 
+        [TestCase(true,false)] [TestCase(false,true)] [TestCase(false,false)]
+        public void StoppedTrialCannotResumeByChangingObserver(bool left,bool right)
+        {
+            var log=new Trace("edit",17,"tracking","Fake",.02);
+            var first=new HintObserver(log,FeedbackMode.Fake,.02);
+            var sample=new PatchSample{Id=101,Side=1,Gap=0};
+            first.Observe(1,sample);
+            first.Observe(2,sample);
+            Assert.False(first.BeginStep(3,left,right));
+            int last=log.Sequence;
+            var replacement=new HintObserver(log,FeedbackMode.Fake,.02);
+            Assert.False(replacement.BeginStep(4,true,true));
+            replacement.Observe(4,sample);
+            replacement.Observe(5,sample);
+            Assert.AreEqual(last,log.Sequence);
+            Assert.IsEmpty(replacement.Fake.Received);
+        }
+
         [Test]
         public void NoFeedbackAfterStop()
         {

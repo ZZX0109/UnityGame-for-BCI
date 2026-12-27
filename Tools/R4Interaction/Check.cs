@@ -148,6 +148,7 @@ partial class Check
         PlateTrials(args);
         SettlementTrials(args);
         FrameTrials(args);
+        FeedbackStops(args);
         LayoutProbe();
         if(args.Length>0)
         {

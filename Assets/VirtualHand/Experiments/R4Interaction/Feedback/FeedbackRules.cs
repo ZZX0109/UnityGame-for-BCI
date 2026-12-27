@@ -5,6 +5,7 @@ using Neuralife.VirtualHand.Feedback;
 namespace Neuralife.R4Interaction
 {
     public enum FeedbackMode { Off, Visual, Fake, Unsupported, Controller }
+    public enum FeedbackStop { TrialEnd, TrackingLeft, TrackingRight, TrackingBoth, StaleFrame, User, Disconnected }
     public enum MeasureSource { Simulated, Instrument }
     public readonly struct Measurement
     {
@@ -127,7 +128,8 @@ namespace Neuralife.R4Interaction
         public HintObserver(Trace trace,FeedbackMode mode,double dt,IPulse pulse=null)
         {
             this.trace=trace; this.mode=mode; this.dt=dt; this.pulse=pulse;
-            StartBatch();
+            stopped=!trace.AttachFeedback(mode);
+            if(!stopped) StartBatch();
         }
         void StartBatch()
         {
@@ -142,7 +144,7 @@ namespace Neuralife.R4Interaction
         public bool BeginStep(int step,bool leftFresh,bool rightFresh)
         {
             if(stopped) return false;
-            if(!Current(step)) { Stop(); return false; }
+            if(!Current(step)) { Stop(FeedbackStop.StaleFrame); return false; }
             latestStep=step;
             if(leftFresh && rightFresh) return true;
             // Check both streams before processing either hand. Never emit a
@@ -153,17 +155,18 @@ namespace Neuralife.R4Interaction
                 if(!entry.Value.Contact || entry.Value.Released || (side==1?leftFresh:rightFresh)) continue;
                 Emit(step,new PatchSample{Side=side,Id=id,Zone=zone,Tool=entry.Value.Tool},"invalid",false);
             }
-            Stop();
+            Stop(leftFresh?FeedbackStop.TrackingRight:rightFresh?FeedbackStop.TrackingLeft:FeedbackStop.TrackingBoth);
             return false;
         }
 
-        public void Stop()
+        public void Stop(FeedbackStop reason=FeedbackStop.TrialEnd)
         {
             if(stopped) return;
             stopped=true;
             state.Clear(); recent.Clear();
             bus=null;
             pulse?.Stop();
+            trace.CloseFeedback(latestStep,reason);
         }
 
         public PatchStatus Observe(int step,PatchSample p)

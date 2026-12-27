@@ -25,16 +25,18 @@ namespace Neuralife.R4Interaction
             if(chosen==FeedbackMode.Controller) InputDevices.deviceDisconnected+=Disconnect;
         }
 
-        partial void StopFeedback()
+        partial void StopFeedback() => EndObservation(FeedbackStop.TrialEnd);
+        void EndObservation(FeedbackStop reason)
         {
             InputDevices.deviceDisconnected-=Disconnect;
-            observer?.Stop();
+            observer?.Stop(reason);
+            trace?.CloseFeedback(step,reason);
             observer=null;
             consent=false;
             suspended=true;
             System.Array.Clear(display,0,display.Length);
         }
-        void Disconnect(InputDevice device) => StopFeedback();
+        void Disconnect(InputDevice device) => EndObservation(FeedbackStop.Disconnected);
         partial void ReadFeedback()
         {
             if(mode==FeedbackMode.Off || observer==null) return;
@@ -135,7 +137,7 @@ namespace Neuralife.R4Interaction
                     .Replace("slip","滑移").Replace("drop","脱落").Replace("invalid","失效").Replace("release","释放");
             }
             GUILayout.Label("最近提示   "+translatedHint+"   /   "+FeedbackStatus(observer.Receipts[hand]));
-            if(mode==FeedbackMode.Controller && consent && GUILayout.Button("立即停止反馈")) { StopFeedback(); return; }
+            if(mode==FeedbackMode.Controller && consent && GUILayout.Button("立即停止反馈")) { EndObservation(FeedbackStop.User); return; }
             for(int z=0;z<(toolId==0?6:8);z++)
             {
                 var patch=display[hand,z];

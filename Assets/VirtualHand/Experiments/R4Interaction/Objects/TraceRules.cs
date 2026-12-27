@@ -64,7 +64,9 @@ namespace Neuralife.R4Interaction
         readonly TraceBuffer events=new TraceBuffer(), feedback=new TraceBuffer();
         StringBuilder rowBuilder=new StringBuilder(512);
         int last, serial;
-        readonly bool managed, plate, recordRest;
+        readonly bool managed, plate, recordRest, recordFeedbackStop;
+        readonly string feedbackCondition;
+        bool feedbackAttached, feedbackClosed;
         readonly (int id,Transfer state)[] observed;
         public bool Finished { get; private set; }
         public string Id => id;
@@ -78,6 +80,8 @@ namespace Neuralife.R4Interaction
             dt=seconds; clockField=Fields("clock",timer);
             managed=objectCount.HasValue;
             plate=jawTool>0;
+            feedbackCondition=condition;
+            recordFeedbackStop=states!=null && condition!=FeedbackMode.Off.ToString();
             recordRest=items!=null;
             if(recordRest && (!managed || items.Count!=objectCount)) throw new ArgumentException("roster count");
             if(states!=null)
@@ -91,7 +95,8 @@ namespace Neuralife.R4Interaction
                 "condition",condition,"fixed_dt_s",dt,"input","simulated","reason","start","ownership_v",1,"feedback_v",1)+
                 (plate?Fields("jaw_v",1,"jaw_tool",jawTool,"plate_v",1):"")+
                 (managed?Fields("archive_v",1,"object_count",objectCount):"")+
-                (recordRest?RestRules(items):"")+(observed!=null?Fields("frame_v",1):""));
+                (recordRest?RestRules(items):"")+(observed!=null?Fields("frame_v",1):"")+
+                (recordFeedbackStop?Fields("feedback_stop_v",1):""));
         }
         static string RestRules(IReadOnlyList<Item> items)
         {
@@ -132,9 +137,28 @@ namespace Neuralife.R4Interaction
             }
             return text.ToString();
         }
+        // A trial owns exactly one observer. Rebinding cannot reset its cooldown
+        // or resume output after a stop. Other modules may continue recording.
+        internal bool AttachFeedback(FeedbackMode mode)
+        {
+            if(Finished || feedbackClosed || feedbackAttached || mode.ToString()!=feedbackCondition) return false;
+            feedbackAttached=true;
+            return true;
+        }
+
+        internal void CloseFeedback(int step,FeedbackStop reason)
+        {
+            if(Finished || feedbackClosed) return;
+            if(recordFeedbackStop)
+                Event(Math.Max(last,step),"H","stop",0,0,0,true,Fields("reason",reason.ToString(),
+                    "measurement",null,"latency_us",null));
+            feedbackClosed=true;
+        }
+
         public int Event(int step,string module,string kind,int side,int obj,int tool,bool valid,string extra="")
         {
             if(Finished) throw new InvalidOperationException("trial already ended");
+            if(module=="H" && feedbackClosed) throw new InvalidOperationException("feedback already stopped");
             string row=Row(step,module,kind,side,obj,tool,valid,extra);
             if(module=="H") feedback.Add(row); else events.Add(row);
             last=step;
