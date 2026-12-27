@@ -112,8 +112,7 @@ class Prior:
         return (self.rest + v * self.span).reshape(-1, len(NAMES), 3)
 
 
-def train(folder, epochs=40):
-    clips = files(folder, "train")
+def training_pairs(folder, clips):
     a = []
     count = 0
     for stem in clips:
@@ -124,6 +123,12 @@ def train(folder, epochs=40):
                 x, y = examples(motion, mask)
                 a.append((x[::2], y[::2]))
     x, y = [np.concatenate(v) for v in zip(*a)]
+    return x, y, count
+
+
+def train(folder, epochs=40):
+    clips = files(folder, "train")
+    x, y, count = training_pairs(folder, clips)
     return Prior(x, y, epochs), dict(
         inputs=clips,
         augmented=len(x),

@@ -1,0 +1,30 @@
+{
+  "repository": "sxaxmz/CMU-Dataset-Partially-Labelled",
+  "commit": "f138249d5133b2eecf55e6602b83a0c35a891ee9",
+  "files": {
+    "10_05.amc": {
+      "path": "Rotations/Training/10_05 - walk.amc",
+      "size": 334899,
+      "sha256": "81c5079b461809663c4840f69aadf813d5c055d93488afb00935288eb669d53f",
+      "split": "additional"
+    },
+    "14_06.amc": {
+      "path": "Rotations/Training/14_06 - streching, jumping jacks, jog, squats, side twists, stretches.amc",
+      "size": 4114578,
+      "sha256": "68888ba5fe20ffa1460d0617d8d5627566d8fef8c70c2c131ac1bcdb5e0b5fd6",
+      "split": "additional"
+    },
+    "15_09.amc": {
+      "path": "Rotations/Training/15_09 - walk.amc",
+      "size": 6037663,
+      "sha256": "47822097502140366108a20ac5b133d79bf367c2d64e901730ff894bcdd0a14d",
+      "split": "additional"
+    },
+    "17_01.amc": {
+      "path": "Rotations/Testing/17_01 - walk.amc",
+      "size": 4844166,
+      "sha256": "c15329c462abf4c46a5b0801e462272c487f504753017eb798af9675d53d0740",
+      "split": "additional"
+    }
+  }
+}

@@ -24,13 +24,13 @@ def measure(args):
     )
 
 
-def summary(motions):
+def summary(motions, modes=("travel", "hybrid")):
     result = {}
     for mask in (3, 4, 6):
         rows = [
             [
                 next(r for r in m["rows"] if r["mask"] == mask and r["mode"] == mode)
-                for mode in ("travel", "hybrid")
+                for mode in modes
             ]
             for m in motions.values()
         ]
