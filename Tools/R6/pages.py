@@ -21,7 +21,35 @@ def first_contact(corners, probe, radius=0.012):
     return min(hits)[2] if hits else None
 
 
-def turn(seed, nearest=True, loss=None, material_contact=False, *, approach=False):
+def sweep_hit(corners, probe, radius=0.012):
+    """Descending rounded pad from +20 to -3 mm. Return earliest actual contact and hit pose."""
+    hits = []
+    for i, q in enumerate(corners):
+        delta = q - probe
+        if not np.isfinite(delta).all():
+            continue
+        planar = delta[0] ** 2 + delta[2] ** 2
+        if planar > radius**2:
+            continue
+        y = delta[1] + np.sqrt(radius**2 - planar)
+        if -0.003 <= y <= 0.020:
+            hits.append((-y, planar, i))
+    if not hits:
+        return None, probe
+    a, _, idx = min(hits)
+    # Just inside the contact tolerance (0.1 micrometre).
+    return idx, probe + [0, -a - 1e-7, 0]
+
+
+def turn(
+    seed,
+    nearest=True,
+    loss=None,
+    material_contact=False,
+    *,
+    approach=False,
+    sweep=False
+):
     rng = random.Random(seed)
     dx, dy, spacing = (
         rng.uniform(-0.012, 0.012),
@@ -36,7 +64,10 @@ def turn(seed, nearest=True, loss=None, material_contact=False, *, approach=Fals
         j = int(top.grid[-1, 0, idx])
         probe = top.x[j] + [dx, dy, 0.0]
         order = sorted((top, bottom), key=lambda p: norm(p.x[j] - probe))
-        if approach:
+        if sweep:
+            hit, probe = sweep_hit([s.x[j] for s in order], probe)
+            order = [] if hit is None else [order[hit]]
+        elif approach:
             idx = first_contact([s.x[j] for s in order], probe)
             order = [] if idx is None else [order[idx]]
         for p in order[:1] if nearest else order:

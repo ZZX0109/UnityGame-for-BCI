@@ -74,9 +74,11 @@ class Annulus:
         return penetration, strain
 
 
-def pass_button(offset, fault="", trace=None):
+def pass_button(offset, fault="", trace=None, *, responsive=False):
     patch = Annulus()
     peak = stretch = 0.0
+    shift = 0.0
+    travel = 0.0
     direction = 0
     before = None
     reason = ""
@@ -91,7 +93,18 @@ def pass_button(offset, fault="", trace=None):
         if fault == "late_loss" and k == 48:
             reason = "support_lost"
             break
-        center = np.array([offset, 0, z])
+        if responsive and k and -0.010 <= z <= 0.0:
+            # Only a local measurement of the previous inner lip under compression.
+            # The radial pressure imbalance pushes the carriage away from the loaded side.
+            dist = norm(lip - center)
+            touch = dist <= 0.010001
+            if touch.any():
+                signal = np.mean((center[0] - lip[touch, 0]) / 0.01)
+                inc = np.clip(signal * 0.0016, -0.001, 0.001)
+                new = float(np.clip(shift + inc, -0.006, 0.006))
+                travel += abs(new - shift)
+                shift = new
+        center = np.array([offset + shift, 0, z])
         pressure, strain = patch.advance(center)
         peak = max(pressure, peak)
         stretch = max(strain, stretch)
@@ -107,6 +120,7 @@ def pass_button(offset, fault="", trace=None):
                 dict(
                     k=k,
                     z=z,
+                    shift=shift,
                     lip=lip.copy(),
                     gap=gap,
                     penetration=pressure,
@@ -130,5 +144,5 @@ def pass_button(offset, fault="", trace=None):
         peak=peak,
         max_strain=stretch,
         direction=direction,
-        aid=0.0,
+        aid=travel,
     )
