@@ -49,3 +49,15 @@ class Soft(unittest.TestCase):
         self.assertTrue(out["ok"])
         self.assertEqual(tr.frames[-1]["state"]["pins"], [])
         self.assertTrue(fold.run(True)[0].stopped)
+
+
+class Book(unittest.TestCase):
+    def test_pick_and_release(self):
+        from pages import turn
+
+        outcomes = [turn(seed) for seed in range(400, 406)]
+        self.assertTrue(any(r["ok"] for r in outcomes))
+        self.assertTrue(all(not r["pins"] for r in outcomes))
+        self.assertTrue(any(turn(seed, False)["double"] for seed in range(400, 406)))
+        lost = turn(400, loss=14)
+        self.assertTrue(lost["stop"] and not lost["ok"] and not lost["pins"])

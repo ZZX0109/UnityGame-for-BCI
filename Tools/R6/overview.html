@@ -74,6 +74,7 @@ function draw(){
  let n=s.cfg.n,pts=s.particles.map(p=>[330+(p[0]+.5*p[2])*1440,315-1520*p[1]+p[2]*620]);
  if(s.kind=='rope')dot([330,315],52,dim);
  pts.forEach((p,i)=>{if(i&&(s.kind=='rope'||i%n))line(pts[i-1],p,mint,4);if(i>=n&&s.kind!='rope'&&(s.kind!='sponge'||Math.floor(i/n)%n))line(pts[i-n],p,dim);if(s.kind=='sponge'&&i>=n*n)line(pts[i-n*n],p,dim);dot(p,4,gold)});
+ if(s.kind=="page"){line(pts[0],pts[n-1],gold,6);let mid=Math.floor(n/2)*n;line(pts[mid],pts[mid+n-1],coral,3);txt("书脊 / 折线示意",632,139,gold);txt(s.turned?"已翻页":"未落定",632,177)}
  if(s.kind=='sponge'){txt('压缩 · mm',596,141);series(v=>v.compression*1000,590,251,239,110,mint,20)}
  txt('单向耦合   /   '+s.pins.length+' 个抓点',30,476)
  }else if(s.q!==undefined){mech(s);txt('持有方  '+(s.owner||'—')+'    '+(s.emg?.action||''),32,472,mint)}
