@@ -85,6 +85,11 @@ python Tools/BCIMotorLab/run_csharp.py
 
 同一命令还应输出 `multi-heartbeat stops=165 wrong causes=0 wrong evidence=0 exceptions=0`。本机合成首包为 0 ms 的 REST，两个心跳在 125、250 ms。分别与首包同批、首包处理后同批、跨两次轮询送达。第 25 ms 轮询提前收到 251 ms 正常结束或 252 ms 信号异常时，均立即停止。验证 5 种心跳前缀与 11 种末尾事件组合。前序心跳已变更估计时，即使后续出现空包或错手 STOP，也应保留 heartbeat_changed，不产生动作、眼动确认、预测值或派发延迟。无有效来源时，来源序号和时间均应为空。
 
+运行 `python Tools/BCIMotorLab/run_csharp.py`，查找 `idle polls=192 causes=0 evidence=0 stale reports=0 replay checks=0`。用例在首包或已确认 CLOSE 后将接收 UTC 前移 40 ms 并空轮询，下一次本机时间变化为 −1、0 或 +1 ms。回退应立即锁止，时间相等可以继续，未到期的心跳不提前执行。还应看到以下检查通过。
+
+- `empty polls` 两项覆盖来源时间间隔恰好 250 ms 和 251 ms。重复轮询不能刷新断流时限。
+- `same-file replay` 将同一个临时合成文件打开两次。上一次的决策和停止回调不能改变当前试次的目标、时间轴和终止状态。这组目标由独立评价文件提供。
+
 停止顺序复测同样运行 `python Tools/BCIMotorLab/run_csharp.py`，预期看到 `stop ordering=96 causes=0 active=0 source=0 fields=0 repeated=0 backwards=0`。测试只改变内存时钟。2000 ms 已确认的 CLOSE 应保留在历史帧。若会话从 2075 回退到 2050 ms，终止时间应为 2075，rejectedMs 为 2050，sourceMs 为 2000。若接收或派发时本机 UTC 从 10050 回退到 10025，终止原因为 live_clock_reversed，rejectedMs 为空。若手动停止先发生，则后续数据报不得被读取。程序自动回读临时 JSON、CSV 和 HTML，核对终止帧、来源和原因。
 
 时限复测也包含在 `run_csharp.py`。新增检查直接传入内存数据报和可控时钟，不创建套接字。预期 `queue boundaries=216 wrong causes=0 action errors=0 evidence errors=0 delay errors=0`，另有 10 行 `receipt/dispatch UTC` 通过。完整命令还会执行已有的本机回环。
