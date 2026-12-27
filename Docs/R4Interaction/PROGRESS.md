@@ -266,3 +266,9 @@ O/T 增加 report.py --rejection-limit N，仍逐条读取及校验，仅保留 
 
 T 在餐夹和镊子的合成装盘记录中只将首次夹口改成 999 mm，旧报告仍给出两件得分。新版对已知夹具核验夹口范围。jaw_contact_v=1 在夹住、抬升、松夹三类成功事件上保留并核查持柄新鲜度、双侧朝向、接触点轴向距离和最大穿入。两个损坏原例均拒绝。复跑旧版 32 份装盘记录全部可读，未写入的几何信息不补造。
 python Tools/R4Interaction/check.py 退出 0，12209 条断言通过。4 个夹具与手侧组合、每组 3 类事件各注入 10 个几何异常，本次新增 120 个均拒绝，含原有路线错误共 196 个，全套共 955 个异常变体。O/H 回归、临时兼容编译通过。Unity 未执行，真机用户暂缓。恢复从本提交执行非增量兼容编译、check.py、全库 pytest，核对发布范围。
+
+## 2026-12-27 10:14:52 · document dense grip evidence, tip sampling and refusal audit measurements · 检查点 8c1ec91
+
+北京时间 10:03:44 恢复，本次连续工作约 11 分钟，未满一小时。核查工作树、分支、HEAD、git diff --stat、git diff --check、失败样例和远端。最后代码提交 8c1ec91eb442b4f2023facd7fe6908a58aa82876，推送前远端 1205734，基线仍为 6ffc1f0。所有改动限 R4Interaction 的源码、工具和文档。O 补齐独立空握和并列证据，T 修复正间隙误夹和批次重用，H 避免背面与无效触点提供代理，报告可限制拒绝明细并核验夹持几何。复现与实测详见 TEST_REPORT.md。
+最终 python Tools/R4Interaction/check.py、python Tools/R4Interaction/baseline.py 退出 0，6 项结构、12209 条独立断言、955 个异常变体、292 份快照配对及 4 个切片对照符合预期。python -m pytest -q 退出 0，275 项通过、0 失败、0 跳过，另有 181 个子测试通过和 1 条 anyio 弃用警告。dotnet build /workspace/scratch/r4only/R4.csproj --no-restore --no-incremental 退出 0，3 条既有宿主警告，0 错误。
+缺 Unity Editor，45 个 EditMode 与 9 个 PlayMode 均为源码计数。未测场景夹持间隙抖动、实际装盘、界面与旧任务物理回归。真机用户暂缓。恢复按 HANDOFF.md 核对远端、HEAD、工作树、间隔和失败样例后复跑 check.py。下一轮优先检查连续夹取中的单侧接触中断与再闭合、手与夹具同时争抢同一目标，以及报告能否区分手动撤回和约束丢失。
