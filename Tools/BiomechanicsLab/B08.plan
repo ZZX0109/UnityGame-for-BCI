@@ -1,0 +1,83 @@
+{
+  "schema": "upper-limb-review/1",
+  "task": "elbow",
+  "origin": "synthetic",
+  "batch": "fixture-a",
+  "frozen_on": "2026-01-01",
+  "approval": null,
+  "subjects": [
+    "S1",
+    "S2",
+    "S3"
+  ],
+  "side": 2,
+  "assisted": false,
+  "methods": {
+    "code": {
+      "validation.py": "58e4b0894da69e2e80e8ffe3aefcadbe293105332b89857f445bb4ab68061183",
+      "elbow.py": "f3d6a18a4a2ec49e42b1e3fce2d473006ce571041d8d7e093b2af20fa5e1f3b4",
+      "motion.py": "b733c1333cf3be7cd4cccada29dcb6401dc185f877cc8c1cc2cb99140b80ffdd",
+      "holdout.py": "eefc4964473592b16bb4a2470237bc867e5c04325661a2c3623d4ec792f6a1b6",
+      "cue_review.py": "6f12770cefc6f70b85772a4aa63da95f07a191218306995151aa2946d4f0e97c",
+      "sync_trials.py": "42c15845f1c9c3ebcabdafcb74e642a0ecd15a71022e7dd5d178746034ce323d"
+    },
+    "score_grid": [
+      0.25,
+      0.35,
+      0.45,
+      0.55,
+      0.65,
+      0.75,
+      0.85,
+      0.95
+    ],
+    "step_s": 0.1,
+    "rest_per_min": 1.0,
+    "clock_limits": {
+      "drift_ppm": 200,
+      "sync_error_ms": 4.0,
+      "event_jump_ms": 6.0,
+      "sample_error_ms": 5.0,
+      "loss_fraction": 0.02,
+      "unusable_fraction": 0.02,
+      "longest_gap_windows": 2,
+      "reception_ms": 150.0,
+      "feedback_ms": 250.0
+    }
+  },
+  "train_day": "2026-02-01",
+  "test_day": "2026-02-02",
+  "action": "fixed_shoulder_elbow_hold",
+  "arm": {
+    "length_m": 0.26,
+    "forearm_kg": 1.1,
+    "forearm_com_fraction": 0.43,
+    "hand_kg": 0.4,
+    "hand_com_offset_m": 0.08
+  },
+  "instruments": {
+    "motion": "unity",
+    "force": "force",
+    "emg": "emg",
+    "reference": "dynamometer"
+  },
+  "electrode_site": "elbow-pair",
+  "train_kg": [
+    0,
+    0.1,
+    0.2,
+    0.3
+  ],
+  "test_kg": [
+    0.15,
+    0.25,
+    0.35
+  ],
+  "reference_error_nm": 0.025,
+  "force_error_n": 0.1,
+  "point_error_m": 0.002,
+  "mae_limit_nm": 0.25,
+  "min_improvement_nm": 0.1,
+  "max_trial_error_nm": 0.5,
+  "min_frames": 10
+}

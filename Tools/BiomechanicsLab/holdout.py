@@ -26,6 +26,10 @@ def features(r):
 
 def trial(entry, root):
     result = json.loads((root / entry["file"]).read_text(encoding="utf-8"))
+    return pool_trial(entry, result)
+
+
+def pool_trial(entry, result):
     if result["model"] != VERSION or result["origin"] != "trace":
         raise ValueError("need trace/results.json from this model")
     side = entry["side"]
@@ -43,7 +47,7 @@ def trial(entry, root):
         if not ("reference" in ch and "emg" in ch):
             continue
         if (ch["reference"]["independent"] is not True or
-                ch["reference"]["instrument"] == r["force_instrument"]):
+                ch["reference"]["instrument"] in (r["force_instrument"], ch["emg"]["instrument"],r["source"])):
             raise ValueError("reference must be independently recorded")
         usable.append((features(r), number(ch["reference"]["torque_nm"], "reference")))
     if not usable:
@@ -65,14 +69,21 @@ def ridge(x, y, test):
 
 def score(manifest):
     document = json.loads(manifest.read_text(encoding="utf-8"))
+    if any(row["origin"]!="synthetic" for row in document["trials"]):
+        raise ValueError("use validation.py and an independent protocol pin for sensor trials")
+    return score_pooled((e,trial(e,manifest.parent)) for e in document["trials"])
+
+
+def score_pooled(entries):
+    """Run the existing matched contrasts on already checked trial-level observations."""
     groups, used = defaultdict(list), set()
-    for e in document["trials"]:
+    for e, pooled in entries:
         if e["split"] not in ("train", "test") or type(e["assisted"]) is not bool:
             raise ValueError("expected train/test and boolean assisted")
         group = (e["subject"], e["side"], e["assisted"], e["origin"])
         stamp = date.fromisoformat(e["date"])
         mass = number(e["payload_kg"], "payload_kg")
-        sha, excluded, x, y = trial(e, manifest.parent)
+        sha, excluded, x, y = pooled
         if sha in used:
             raise ValueError("trace reused across trials")
         used.add(sha)

@@ -120,6 +120,7 @@ def score(trials, method, threshold):
         control_false=distracted,
         controls=controls,
         hits=[k for k, _ in successes],
+        hit_latency_s={k: latency for (k, _), latency in zip(successes, latencies)},
         latency_p95_s=p95(latencies),
     )
 
@@ -135,15 +136,18 @@ def freeze(trials, method):
 
 
 def compare_sessions(sessions):
+    return compare_aligned((session,synchronize(session)) for session in sessions)
+
+
+def compare_aligned(synchronized):
     audit, matched, excluded = {}, defaultdict(dict), []
-    for session in sessions:
+    for session,(status,rows) in synchronized:
         sid = session["session"]
         if not isinstance(sid, str) or not sid or sid in audit:
             raise ValueError("duplicate session")
         arm = session["condition"]
         if arm not in ("imagery", "attempt") or session["split"] not in ("train", "test"):
             raise ValueError("unexpected group or split")
-        status, rows = synchronize(session)
         audit[sid] = status
         group = session["subject"], arm, session["side"]
         pair = matched[group]

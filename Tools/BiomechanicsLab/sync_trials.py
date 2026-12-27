@@ -131,6 +131,11 @@ def synchronize(session):
         or set(session["streams"]) != set(STREAMS)
     ):
         raise ValueError("expected synthetic cup-clocks/1 with four named streams")
+    return align_streams(session)
+
+
+def align_streams(session):
+    """Apply identical timing checks after the caller validates the source contract."""
     quality, streams = {}, {}
     for name in STREAMS:
         try:

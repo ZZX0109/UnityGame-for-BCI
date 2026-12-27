@@ -100,12 +100,14 @@ def angles(row):
         if row["angleUnit"] != "deg":
             raise ValueError("schema 4 requires deg")
         a = row["finalOutputAngles"]
-        get = lambda field: radians(number(a[field + "Deg"], field))
+        def get(field):
+            return radians(number(a[field + "Deg"], field))
     else:
         if row["angleUnit"] != "rad" or row["canonicalAngleUnit"] != "rad":
             raise ValueError("schema 5/6 requires rad")
         a = row["finalOutputAnglesRad"]
-        get = lambda field: number(a[field + "Rad"], field)
+        def get(field):
+            return number(a[field + "Rad"], field)
     return angle(get("elbowFlexion")), max(abs(get(f)) for f in
                                           ("shoulderFlexion", "shoulderAbduction", "shoulderRotation"))
 
@@ -116,8 +118,14 @@ def analyze(path, loads_path, arm):
         raise ValueError("use a finalized trace")
     digest = checksum(raw)
     loads = load_index(loads_path, digest)
+    return analyze_rows(records(raw), digest, loads, arm)
+
+
+def analyze_rows(stream, digest, loads, arm):
+    """Allow a read-only archive stream; use the same checks as a local trace."""
+    loads = dict(loads)
     rows, prev = [], {}
-    for row in records(raw):
+    for row in stream:
         if row.get("recordType") != "upper_limb_motion_frame":
             continue  # Events and sanitized input receipts are not output poses.
         k = key(row)

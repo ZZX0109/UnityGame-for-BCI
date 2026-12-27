@@ -1,5 +1,7 @@
 # Biomechanics Lab · 离线上肢负载实验
 
+**[历史数据核对与冻结验证](Validation.md)**　B08、B13、B20 在离线工具中分别处理方案、输入证据和留出误差。运行 `python -B history_probe.py` 复核已有软件轨迹，或运行 `python -B validation_demo.py --out check-01` 查看合成输入。
+
 **[多模态与工程对照](Study.md)**　运行 `python -B study.py --out study-01 --physics`，打开生成的 `index.html` 核对多路时钟、跨日回放、手套几何、座位可达性及支撑负载。仅使用合成夹具。
 
 **[七自由度动态模型与三维回放](Arm7.md)**　安装下方物理依赖后运行 `python arm_lab.py --out reach-01 --physics`。可分别比较支撑条件和已知合成轨迹下的激活延迟。升级后的模型拥有独立输入协议，下面的单肘工作台仍保留原接口。
@@ -77,7 +79,7 @@ python lab.py --out loaded-01 trace /path/to/motion.ndjson --loads /path/to/forc
 
 ## 比较简单基线与复杂模型
 
-可选命令 `python holdout.py manifest.json`。准备多个已对齐的单试次 trace 结果，按匿名对象、侧别、辅助、来源分组。每组至少两条训练和两条留出仅为程序下限。每条记录包含以下字段，在 trials 数组内增加其余试次，split 取 train 或 test，文件路径相对清单。
+合成夹具可用 `python holdout.py manifest.json`。脱敏传感器输入使用 [冻结方案入口](Validation.md)，依据原始轨迹和独立外力记录重算。准备多个已对齐的单试次 trace 结果，按匿名对象、侧别、辅助、来源分组。每组至少两条训练和两条留出仅为程序下限。每条记录包含以下字段，在 trials 数组内增加其余试次，split 取 train 或 test，文件路径相对清单。
 
 ```json
 {"trials":[{"file":"loaded-01/results.json","subject":"fixture-01","side":2,"assisted":false,"origin":"synthetic","date":"2026-10-01","payload_kg":0.5,"split":"train"}]}
