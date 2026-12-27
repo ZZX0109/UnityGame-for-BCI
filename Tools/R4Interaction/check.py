@@ -395,6 +395,54 @@ def check_feedback_stops(root):
     print(f"PASS {len(trials)} feedback stops, {len(copies)} snapshots, {rejected} invalid endings rejected")
 
 
+def check_dense(root):
+    matrix, controls, rejected = set(), {}, 0
+    for path in root.glob("*/events.jsonl"):
+        result = audit(path.parent)
+        grab, = result["acquisitions"]
+        source = path.read_text()
+        rows = list(map(json.loads,source.splitlines()))
+        size = rows[0]["object_count"]
+        key = result["seed"],size,grab["side"]
+        order = int(result["layout"].split("-")[1])
+        matrix.add(key+(order,))
+        require(grab["reference_id"]==102 and grab["object_id"]==101 and grab["reference_match"] is False
+                and result["last_totals"]["wrong"]==1, "reference changed the winner or hid an error")
+        require(result["selection_counts"]==dict(no_support=2,tracking=1,dwell=1,ambiguous=1)
+                and result["rejected"]==[(2,"no_support"),(5,"no_support"),(6,"tracking"),(7,"dwell"),(9,"ambiguous")],
+                "incorrect refusal onsets")
+        evidence = [{k:v for k,v in r.items() if k!="trial_id"} for r in rows[1:]]
+        require(controls.setdefault(key,evidence)==evidence,"order changed a selection or its recorded evidence")
+        tie = next(r for r in rows if r.get("reason")=="ambiguous")
+        require(tie["leaders"]==[101,102] and tie["ready"]==tie["qualified"]==size,"incomplete tie evidence")
+        if order or result["seed"]!=17:
+            continue
+        try:
+            for tick, event, field, value in (
+                (9,"rejected","leaders",[102,101]), (9,"rejected","leaders",[101,101]),
+                (9,"rejected","leaders",[101]), (9,"rejected","ready",size+1),
+                (9,"rejected","selection_v",True), (6,"rejected","qualified",0),
+                (7,"rejected","ready",1), (5,"rejected","qualified",1),
+                (11,"grab","reference_id",999), (11,"grab","reference_id",False),
+                (11,"grab","reference_id",101), (11,"grab","wrong",0)):
+                data = [r.copy() for r in rows]
+                row = next(r for r in data if r["step"]==tick and r["event"]==event)
+                row[field] = value
+                path.write_text("\n".join(map(json.dumps,data)))
+                try:
+                    audit(path.parent)
+                except ValueError:
+                    rejected += 1
+                else:
+                    raise AssertionError(f"accepted bad selection {tick} {field}")
+        finally:
+            path.write_text(source)
+    expected = {(seed,size,hand,order) for seed in (17,81) for size in (2,6,12)
+                for hand in ("left","right") for order in range(3)}
+    require(matrix==expected and rejected==72, "incomplete dense coverage")
+    print(f"PASS {len(matrix)} selection histories reconciled, {rejected} invalid rankings rejected")
+
+
 def check_pairs(root):
     """Individually valid records can still disagree about one trial."""
     pairs, rejected, examples = 0, 0, {}
@@ -860,6 +908,7 @@ def main():
         subprocess.run(["dotnet","run","--project",str(HERE/"Check.csproj"),"--",temp,revision],
                        cwd=ROOT, check=True)
         check_buffers(Path(temp))
+        check_dense(Path(temp)/"dense")
         check_jaw_loss(Path(temp)/"jaw")
         check_plates(Path(temp)/"plates")
         check_tool_reset(Path(temp)/"plates")

@@ -28,7 +28,7 @@ namespace Neuralife.R4Interaction
         Action<string> collectTransition;
         readonly Arbiter[] gates=new Arbiter[2];
         readonly int[] freshStep=new int[2], requested=new int[2], previous=new int[2];
-        readonly string[] refused=new string[2];
+        readonly GraspAttempt[] attempts=new GraspAttempt[2];
         Vector3 front, goal;
         float radius, baseY;
         string[] layouts={"双杯","6 件","12 件"};
@@ -68,7 +68,7 @@ namespace Neuralife.R4Interaction
             {
                 gates[h]=new Arbiter();
                 freshStep[h]=requested[h]=previous[h]=0;
-                refused[h]=null;
+                attempts[h]=new GraspAttempt();
             }
             var table=host.DeskTable.bounds;
             front=new Vector3(table.center.x,table.max.y,table.min.z);
@@ -153,10 +153,8 @@ namespace Neuralife.R4Interaction
             step=lab.ManualStep;
             for(int h=0;h<2;h++)
             {
-                string reason= freshStep[h]!=step?"tracking":gates[h].Reason;
-                if(lab.contactDriver.ManualIntent[h] && reason!="supported" && reason!=refused[h])
-                    trace.Event(step,"O","rejected",h+1,0,0,false,Trace.Fields("reason",reason));
-                refused[h]=reason;
+                attempts[h].Observe(trace,step,h+1,lab.contactDriver.ManualIntent[h],requested[h],
+                    freshStep[h]==step?gates[h]:null);
             }
             foreach(var p in props)
             {
@@ -194,6 +192,7 @@ namespace Neuralife.R4Interaction
             host.contactDriver.ManualIntent[h]=false;
             requested[h]=previous[h]=0;
             gates[h].CancelPending();
+            attempts[h].End();
             if(toolSide==h+1) jawControl.Cancel();
         }
 
@@ -260,7 +259,8 @@ namespace Neuralife.R4Interaction
                     previous[h]=id;
                 }
                 if(kind=="lift" && owner>0 && owner<3 && requested[owner-1]!=id) extra++;
-                trace.ObjectEvent(step,kind,p.State,side,id,toolId,errors,extra,switches,prior==3?p.Route:null);
+                trace.ObjectEvent(step,kind,p.State,side,id,toolId,errors,extra,switches,prior==3?p.Route:null,
+                    kind=="grab" && owner>=1 && owner<=2?requested[owner-1]:(int?)null);
                 status=$"{p.Spec.Name} #{id}  ·  {Describe(kind)}";
             }
         }

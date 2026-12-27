@@ -96,8 +96,15 @@ namespace Neuralife.R4Interaction
                 evidence=GUILayout.Toggle(evidence,"显示证据");
                 if(evidence)
                 {
-                    string command=host.contactDriver.ManualIntent[hand]?"握住":"松开";
-                    GUILayout.Label($"步 {step}   输入 {command}   判据  {Describe(refused[hand])}");
+                    bool closing=host.contactDriver.ManualIntent[hand];
+                    string command=closing?"握住":"松开";
+                    GUILayout.Label($"步 {step}   输入 {command}   判据  {Describe(attempts[hand].Reason)}");
+                    var gate=gates[hand];
+                    if(closing && freshStep[hand]==step && gate.Ranked)
+                    {
+                        string tied=gate.Leaders.Count>1?"  ·  并列 #"+string.Join("、#",gate.Leaders):"";
+                        GUILayout.Label($"符合条件 {gate.QualifiedCount}  ·  满三步 {gate.ReadyCount}{tied}");
+                    }
                     foreach(var obj in props)
                     {
                         var s=obj.State;

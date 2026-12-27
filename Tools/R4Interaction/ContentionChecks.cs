@@ -4,6 +4,55 @@ using Neuralife.R4Interaction;
 
 partial class Check
 {
+    static void DenseAttempts(string[] args)
+    {
+        int runs=0;
+        foreach(int seed in new[]{17,81})
+        foreach(int count in new[]{2,6,12})
+        foreach(int side in new[]{1,2})
+        foreach(int order in new[]{0,1,2})
+        {
+            var items=Item.Layout(count,seed);
+            var gate=new Arbiter();
+            var attempts=new GraspAttempt();
+            var trial=new Trace(args.Length>1?args[1]:"test",seed,"dense-"+order,"Off",.02,
+                "fixture",count,items:items);
+            var random=new Random(seed);
+            var samples=items.Select(item=>new Evidence{Id=item.Id,Fresh=true}).ToArray();
+            for(int tick=1;tick<=11;tick++)
+            {
+                bool closing=tick!=1 && tick!=4;
+                if(tick==6)
+                {
+                    attempts.Observe(trial,tick,side,true,102,null);
+                    continue;
+                }
+                if(tick==7)
+                    for(int i=0;i<samples.Length;i++) samples[i].Mask=items[i].Wrap?31:3;
+                if(tick==11) samples[1].Gap=.003f;
+                var batch=order==0?samples:order==1?samples.Reverse().ToArray():
+                    samples.OrderBy(_=>random.Next()).ToArray();
+                int selected=gate.Choose(tick,batch,0);
+                attempts.Observe(trial,tick,side,closing,closing?102:0,gate);
+                Expect(selected==(tick==11?101:0),"actual winner is independent of the requested cup");
+                Expect(gate.QualifiedCount==(tick>=7?count:0) && gate.ReadyCount==(tick>=9?count:0),
+                    "candidate counts at maturity");
+                if(tick==9 || tick==10)
+                    Expect(gate.Leaders.SequenceEqual(new[]{101,102}),"equal leaders reported in canonical order");
+            }
+            Expect(trial.Sequence==6,"air grips, loss, dwell and tie are distinct onsets");
+            var held=new Transfer();
+            held.Step(new Observation{Fresh=true,Bound=true,Owner=side,FixedStep=11},20,
+                _=>{});
+            trial.ObjectEvent(11,"grab",held,side,101,0,1,0,0,reference:102);
+            foreach(var item in items) trial.ObjectSummary(11,item.Id,0,item.Id==101?held:new Transfer());
+            trial.Finish(11,TrialStop.Manual);
+            if(args.Length>0) trial.Export(System.IO.Path.Combine(args[0],"dense"));
+            runs++;
+        }
+        Console.WriteLine($"PASS {runs} dense selection runs across both hands and three orders");
+    }
+
     static void Contention()
     {
         foreach(int seed in new[]{17,81})

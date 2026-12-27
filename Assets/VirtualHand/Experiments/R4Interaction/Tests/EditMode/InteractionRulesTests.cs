@@ -42,6 +42,23 @@ namespace Neuralife.R4Interaction.Tests
             finally { Directory.Delete(root,true); }
         }
 
+        [Test]
+        public void SeparateAirGripsAreLoggedButSteadyHoldsAreNotRepeated()
+        {
+            var trace=new Trace("edit",17,"cup","Off",.02);
+            var gate=new Arbiter();
+            var log=new GraspAttempt();
+            var none=new[]{new Evidence{Id=101,Fresh=true}};
+            for(int tick=1;tick<=5;tick++)
+            {
+                gate.Choose(tick,none,0);
+                log.Observe(trace,tick,1,tick!=1 && tick!=4,101,gate);
+            }
+            Assert.AreEqual(3,trace.Sequence);
+            log.Observe(trace,6,1,true,102,gate);
+            Assert.AreEqual(4,trace.Sequence);
+        }
+
         [TestCase(2,17)] [TestCase(6,17)] [TestCase(12,17)]
         [TestCase(2,81)] [TestCase(6,81)] [TestCase(12,81)]
         public void EqualCupsAreRefusedInEitherOrder(int count,int seed)

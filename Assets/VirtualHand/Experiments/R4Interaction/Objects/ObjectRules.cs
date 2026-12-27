@@ -115,6 +115,11 @@ namespace Neuralife.R4Interaction
     {
         readonly Dictionary<int,(int step,int count)> history=new Dictionary<int,(int,int)>();
         readonly HashSet<int> seen=new HashSet<int>();
+        readonly List<int> leaders=new List<int>(12);
+        public IReadOnlyList<int> Leaders => leaders;
+        public bool Ranked { get; private set; }
+        public int QualifiedCount { get; private set; }
+        public int ReadyCount { get; private set; }
         int lastStep;
         public string Reason { get; private set; }
         // Discard dwell without rolling back the last accepted step.
@@ -122,6 +127,9 @@ namespace Neuralife.R4Interaction
 
         public int Choose(int step, IReadOnlyList<Evidence> all, int held)
         {
+            leaders.Clear();
+            QualifiedCount=ReadyCount=0;
+            Ranked=false;
             if(step<=lastStep)
             {
                 CancelPending();
@@ -164,8 +172,8 @@ namespace Neuralife.R4Interaction
                 Reason="lost_support";
                 return 0;
             }
-            int best=0, top=int.MinValue;
-            bool tie=false;
+            Ranked=true;
+            int top=int.MinValue;
             Reason="no_support";
             for(int i=0;i<all.Count;i++)
             {
@@ -174,17 +182,61 @@ namespace Neuralife.R4Interaction
                 int dwell=e.Qualified ? (prior.step==step-1?prior.count:0)+1 : 0;
                 history[e.Id]=(step,dwell);
                 if (!e.Qualified) continue;
+                QualifiedCount++;
                 if (dwell<3) { Reason="dwell"; continue; }
+                ReadyCount++;
                 int fingers=0;
                 for(int m=e.Mask&31;m!=0;m&=m-1) fingers++;
                 int score=100*fingers+Math.Min(10,dwell) -
                     (int)Math.Round(2000*(Math.Abs(e.Gap)+e.RelativeStep));
-                if (score==top) tie=true;
-                if (score>top) { best=e.Id; top=score; tie=false; }
+                if(score<top) continue;
+                if(score>top) { leaders.Clear(); top=score; }
+                leaders.Add(e.Id);
             }
-            if (tie) { Reason="ambiguous"; return 0; }
-            if (best!=0) Reason="supported";
-            return best;
+            if(leaders.Count>1)
+            {
+                // Canonical order for display and comparison only. A tie has no winner.
+                leaders.Sort();
+                Reason="ambiguous";
+                return 0;
+            }
+            if(leaders.Count==0) return 0;
+            Reason="supported";
+            return leaders[0];
+        }
+    }
+
+    // Per hand, per trial. A new press must be logged even when the open
+    // hand had exactly the same support mask. No reference enters Choose().
+    public sealed class GraspAttempt
+    {
+        string lastReason;
+        int reference, qualified, ready;
+        readonly List<int> leaders=new List<int>(12);
+        public string Reason { get; private set; }
+
+        public void End() => lastReason=null;
+
+        public void Observe(Trace trace,int step,int side,bool closing,int requested,Arbiter gate)
+        {
+            Reason=gate?.Reason??"tracking";
+            if(!closing || Reason=="supported") { End(); return; }
+            bool ranked=gate!=null && gate.Ranked;
+            int count=ranked?gate.QualifiedCount:-1, mature=ranked?gate.ReadyCount:-1;
+            int n=ranked?gate.Leaders.Count:0;
+            bool changed=Reason!=lastReason || requested!=reference || qualified!=count ||
+                ready!=mature || leaders.Count!=n;
+            for(int i=0;!changed && i<n;i++) changed=leaders[i]!=gate.Leaders[i];
+            if(!changed) return;
+            leaders.Clear();
+            for(int i=0;i<n;i++) leaders.Add(gate.Leaders[i]);
+            trace.Event(step,"O","rejected",side,0,0,false,Trace.Fields("reason",Reason,
+                "selection_v",1,"reference_id",requested,"qualified",ranked?(int?)count:null,
+                "ready",ranked?(int?)mature:null)+",\"leaders\":"+(ranked?"["+string.Join(",",leaders)+"]":"null"));
+            lastReason=Reason;
+            reference=requested;
+            qualified=count;
+            ready=mature;
         }
     }
 

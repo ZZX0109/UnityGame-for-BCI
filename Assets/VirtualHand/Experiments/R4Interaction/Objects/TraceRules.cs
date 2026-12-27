@@ -210,7 +210,7 @@ namespace Neuralife.R4Interaction
         }
         // Called after Transfer.Step, in the order its transitions were emitted.
         public void ObjectEvent(int step,string kind,Transfer state,int contactSide,int obj,int tool,
-            int errors,int extra,int switches,PlateRoute route=null)
+            int errors,int extra,int switches,PlateRoute route=null,int? reference=null)
         {
             bool leaving=kind=="release" || kind=="lost" || kind=="slip";
             int side=leaving ? state.PreviousSide :
@@ -219,6 +219,7 @@ namespace Neuralife.R4Interaction
             string detail=Fields("owner",leaving?0:state.Owner,"handoff_to",destination,
                 "peak_m",state.Peak,"penetration_steps",state.MeasuredPenetrationSteps,"wrong",errors,
                 "extra",extra,"switches",switches,"drops",state.Drops,"transported",state.Carried);
+            if(kind=="grab" && reference.HasValue) detail+=Fields("reference_id",reference);
             if(kind=="lost" || kind=="slip") detail+=Fields("reason",state.LossReason);
             if(plate && kind=="release" && route!=null)
                 detail+=Fields("outside_step",route.CanSettle?route.OutsideStep:null,

@@ -384,6 +384,7 @@ class ObjectAudit:
         self.totals = dict(wrong=None, extra=None, switches=None)
         self.summaries = {}
         self.depths = {}
+        self.selection_counts = Counter()
 
     @staticmethod
     def rest_rules(start):
@@ -402,6 +403,36 @@ class ObjectAudit:
                     and steps==(20 if form=="Cup" else 16), "invalid settling rule")
             result[obj] = steps
         return result
+
+    def check_selection(self, row):
+        """A pose reference describes the request, never the winning object."""
+        fields = ("selection_v","qualified","ready","leaders")
+        if "reference_id" not in row and not any(k in row for k in fields):
+            return
+        ref = row.get("reference_id")
+        require(type(ref) is int and self.rules and (ref==0 or ref in self.rules)
+                and row["side"] in ("left","right"), "invalid grip reference")
+        if row["event"]=="grab":
+            require(row.get("owner") in (1,2) and not any(k in row for k in fields),
+                    "unexpected grab evidence")
+            mismatch = int(ref!=0 and ref!=row["object_id"])
+            require(row.get("wrong") == (self.totals["wrong"] or 0)+mismatch, "wrong grip count disagrees with reference")
+            return
+        require(row["event"]=="rejected" and not row["valid"] and row["object_id"]==row["tool_id"]==0
+                and all(k in row for k in fields) and type(row["selection_v"]) is int
+                and row["selection_v"]==1, "invalid rejection evidence")
+        reason = row.get("reason")
+        qualified, ready, leaders = row["qualified"], row["ready"], row["leaders"]
+        if reason in ("tracking","lost_support","invalid_candidate","duplicate_candidate","stale_step"):
+            require(qualified is ready is leaders is None, "unavailable ranking must be null")
+        else:
+            require(type(qualified) is int and type(ready) is int and 0<=ready<=qualified<=len(self.rules)
+                    and isinstance(leaders,list) and len(leaders)<=ready
+                    and all(type(i) is int and i in self.rules for i in leaders)
+                    and leaders==sorted(set(leaders)), "invalid selection counts or leaders")
+            require(reason=="no_support" and not qualified or reason=="dwell" and qualified and not ready
+                    or reason=="ambiguous" and len(leaders)>=2, "rejection reason disagrees with ranking")
+        self.selection_counts[reason]+=1
 
     def check_rest(self, row):
         obj, event = row["object_id"], row["event"]
@@ -460,6 +491,7 @@ class ObjectAudit:
 
     def observe(self, row, tools):
         obj, event, side = row["object_id"], row["event"], row["side"]
+        self.check_selection(row)
         self.metrics(row)
         self.check_rest(row)
         person = {"left":1, "right":2, "none":0}[side]
@@ -491,6 +523,10 @@ class ObjectAudit:
                 require(receiving, "unmarked same-step exchange")
             self.acquisitions.append(dict(step=row["step"], object_id=obj, side=side,
                                           owner=row.get("owner"), tool_id=row["tool_id"]))
+            if "reference_id" in row:
+                ref = row["reference_id"]
+                self.acquisitions[-1].update(reference_id=ref or None,
+                                             reference_match=ref==obj if ref else None)
             self.grabbed[obj] = person
             self.released.pop(obj,None)
             self.lifted.discard(obj)
@@ -807,7 +843,7 @@ def audit_streams(main, feedback):
                 placed=sorted(objects.placed), handoffs=objects.handoffs, active_clamp=tools.target, events=dict(counts),
                 last_observed_holds=archive.holds, last_handle_side=archive.handle_side,
                 last_frame=audit_frame(start, archive, objects),
-                rejected=archive.rejected)
+                selection_counts=dict(objects.selection_counts) or None, rejected=archive.rejected)
 
 
 if __name__ == "__main__":
