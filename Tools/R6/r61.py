@@ -118,6 +118,7 @@ def demo(a, path):
             track_axis=a.track_axis,
             smooth_move=a.ease,
             ramp=a.ramp,
+            relief=a.relief,
             loss_tick=a.loss_tick,
             regrasp=command == "regrasp",
             guided=command == "retry",
@@ -139,6 +140,7 @@ def demo(a, path):
                     track_axis=a.track_axis,
                     smooth_move=a.ease,
                     ramp=a.ramp,
+                    relief=a.relief,
                     loss_tick=a.loss_tick,
                     policy=policy,
                     seed=a.seed,
@@ -191,6 +193,9 @@ def main():
     p.add_argument(
         "--ramp", action="store_true", help="four-step hand acceleration on translation"
     )
+    p.add_argument(
+        "--relief", action="store_true", help="reduce indentation of loaded pads"
+    )
     a = p.parse_args()
     if a.ramp and a.ease:
         p.error("--ramp and --ease are exclusive")
@@ -203,7 +208,13 @@ def main():
     if a.trim and not a.coupled:
         p.error("--trim requires --coupled")
     if (
-        a.trim or a.track_axis or a.settle or a.ease or a.ramp or a.loss_tick != 162
+        a.trim
+        or a.track_axis
+        or a.settle
+        or a.ease
+        or a.ramp
+        or a.relief
+        or a.loss_tick != 162
     ) and a.command != "demo":
         p.error("assistance options require demo")
     if a.source == "grabmyo" and a.command != "demo":

@@ -123,6 +123,34 @@ class Chain(unittest.TestCase):
             trial(scenario(71004), fault="thumb", ramp=True, regrasp=True)["ok"]
         )
 
+    def test_indentation_relief(self):
+        from transfer import coupled_trial
+
+        for seed, tick in ((85035, 155), (86044, 162)):
+            s = scenario(seed)
+            args = dict(
+                method="trim",
+                fault="recover",
+                track_axis=True,
+                brake=True,
+                regrasp=True,
+                loss_tick=tick,
+                ramp=True,
+            )
+            self.assertEqual(
+                coupled_trial(s, **args)["reason"], "sustained_penetration"
+            )
+            v = coupled_trial(s, relief=True, **args)
+            self.assertTrue(v["recovered"] and v["turned"] and v["returned"])
+            self.assertGreater(v["peak_relief_mm"], 0)
+            self.assertLessEqual(v["peak_relief_mm"], 0.60001)
+        for fault in ("thumb", "loss", "air", "profile"):
+            self.assertFalse(
+                trial(
+                    scenario(71004), fault=fault, relief=True, ramp=True, regrasp=True
+                )["ok"]
+            )
+
     def test_touchdown(self):
         from transfer import coupled_trial
 

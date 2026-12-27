@@ -115,6 +115,7 @@ def trial(
     track_axis=False,
     smooth_move=False,
     ramp=False,
+    relief=False,
     loss_tick=162,
 ):
     mode = "need" if policy in ("exo", "both") else "none"
@@ -141,6 +142,8 @@ def trial(
     queue = np.zeros(3)
     actual = 0.0
     trim_m = 0.0
+    extension = np.zeros(26)
+    peak_extension = 0.0
     since_open = None
     elapsed = 0
     assist = 0.0
@@ -354,6 +357,30 @@ def trial(
         angle += spin * key.r / (key.r + 0.007)
         center += shift
         j = pads(center, angle, key.r, "key")
+        if relief:
+            # Quantized previous tactile indentations only. Relax the compressed
+            # pad by up to 0.05 mm per step without advancing the other pads.
+            if (
+                key.owner
+                and grip_active
+                and planner
+                and phase
+                in ("roll", "align", "insert", "turn", "return", "withdraw", "lower")
+            ):
+                for point in key.graph:
+                    idx = {"R:thumb:pad": 4, "R:index:pad": 9, "R:middle:pad": 14}.get(
+                        point["source"]
+                    )
+                    if idx is None or point["confidence"] < 0.7:
+                        continue
+                    depth = round(-point["gap"] * 10000) / 10000.0
+                    if depth > 0.0026:
+                        extension[idx] = min(0.0006, extension[idx] + 0.00005)
+                peak_extension = max(peak_extension, max(extension))
+            if opened or not grip_active:
+                extension.fill(0.0)
+            for i in (4, 9, 14):
+                j[i, :2] += extension[i] * (j[i, :2] - center[:2]) / (key.r + 0.007)
         if (fault == "thumb" and k >= 165) or fault == "single":
             j[4, 0] += 1
         if fault == "recover" and k == loss_tick:
@@ -407,6 +434,7 @@ def trial(
                     aid_deg=assist,
                     pad_correction_mm=pad_correction * 1000,
                     axis_trim_mm=1000 * trim_m,
+                    peak_relief_mm=1000 * peak_extension,
                     retries=controller.retries,
                     reason=reason,
                 )
@@ -428,6 +456,7 @@ def trial(
         plan_deg=assist,
         center_mm=1000 * actual,
         axis_trim_mm=1000 * trim_m,
+        peak_relief_mm=1000 * peak_extension,
         retries=controller.retries,
         slip_mm=1000 * key.slip,
         angle=key.angle,

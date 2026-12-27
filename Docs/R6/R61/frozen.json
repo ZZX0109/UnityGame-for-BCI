@@ -60,7 +60,7 @@
   "code": {
     "rigid": "9b76afe427b28e6eb564736437a3bcc1eb7bc8310b00c290e5022005063c728c",
     "socket6": "d2d264b54c0d82e3c88377714cd19d3922a2ccd2810a2afbb3a16b15c83c706f",
-    "unlock": "c3141f01b1caeb68950ae14e39ae1e662db323df9e82274b7ddec88203ba071d",
+    "unlock": "bf105626d133396a813f7f60e820e843817777d783f587793e53e5519a6b1e38",
     "exo": "061cef9826ddb8b7e0e3001b4ba7e5b2c8f7ab30b61e63a64fe7f03b7da53384",
     "emg": "2d2e0cbfa448e3da0014f8ff71fd51c4eae9e5473f946bd5b59da08fe15692b8",
     "bench": "7021298a62f92f96a137445ae9f124e974ba373c30fad8e3633803fe3d3755e0",
@@ -69,7 +69,7 @@
     "body": "4bdee5eeba38553651a3e58ede8e1ce93b3254cc4711a546e2017ab6203b3b40",
     "historical": "f3b62b66cff73aaf399fa2577222e932134fb7b5cc0bfdc7f6674a9ae3a585ae"
   },
-  "version": "R6.1.6-replay",
+  "version": "R6.1.7-replay",
   "retries": 3,
   "key_budget_ticks": 441,
   "description": "Replay of previous arms. Reserve, integral assistance and axis tracking and motion easing off. Version 2 is archived at ca50475."

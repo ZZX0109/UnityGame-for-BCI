@@ -32,6 +32,7 @@ def summary(rows, arms, seeds):
                 for k in [
                     "peak",
                     "axis_trim_mm",
+                    "peak_relief_mm",
                     "center_mm",
                     "early",
                     "on_ms",
@@ -64,6 +65,9 @@ def run(dest, task, split):
         "ramp",
         "fixed",
         "control",
+        "relief",
+        "relief_fixed",
+        "relief_normal",
     ):
         raise ValueError(task)
     reach = task in ("F", "effort")
@@ -75,12 +79,15 @@ def run(dest, task, split):
         "ramp": 85000,
         "fixed": 86000,
         "control": 87000,
+        "relief": 88000,
+        "relief_fixed": 89000,
+        "relief_normal": 90000,
     }.get(task, 79000)
     seeds = {"dev": range(71000, 71020), "confirm": range(start, start + 100)}[split]
     previous = [71000, 72000, 75000, 77000] if split == "confirm" else []
     previous.extend(
         v
-        for v in (79000, 82000, 83000, 84000, 85000, 86000)
+        for v in (79000, 82000, 83000, 84000, 85000, 86000, 87000, 88000, 89000)
         if v < start and split == "confirm"
     )
     exclude = {
@@ -99,14 +106,21 @@ def run(dest, task, split):
         arms = ["trim+axis", "trim+ease+axis", "settle+ease+axis"]
     if task in ("ramp", "fixed", "control"):
         arms = ["trim+axis", "trim+ramp+axis"]
+    if task.startswith("relief"):
+        arms = ["trim+axis", "trim+ramp+axis", "trim+ramp+relief+axis"]
     rows = []
-    fault = "recover" if task in ("turn", "jitter", "corner", "ramp", "fixed") else ""
+    fault = (
+        "recover"
+        if task
+        in ("turn", "jitter", "corner", "ramp", "fixed", "relief", "relief_fixed")
+        else ""
+    )
     inputs = []
     for k in seeds:
         s = scene(k)
         tick = (
             random.Random(612170 + k).randint(150, 175)
-            if task in ("jitter", "ramp")
+            if task in ("jitter", "ramp", "relief")
             else 162
         )
         h = digest(s)
@@ -130,6 +144,7 @@ def run(dest, task, split):
                     track_axis=arm.endswith("+axis"),
                     smooth_move="+ease" in arm,
                     ramp="+ramp" in arm,
+                    relief="+relief" in arm,
                     loss_tick=tick,
                 )
             )
@@ -145,7 +160,8 @@ def run(dest, task, split):
                 ):
                     raise ValueError(k)
             elif (
-                result["axis_trim_mm"] > 4.00001
+                result["peak_relief_mm"] > 0.60001
+                or result["axis_trim_mm"] > 4.00001
                 or result["center_mm"] > 24.00001
                 or result["retries"] > 3
             ):
