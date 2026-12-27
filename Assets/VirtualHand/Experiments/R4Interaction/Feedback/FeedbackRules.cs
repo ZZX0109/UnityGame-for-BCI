@@ -100,10 +100,16 @@ namespace Neuralife.R4Interaction
 
     public sealed class HintObserver
     {
+        [Flags]
+        enum Activity { None=0, Touch=1, Stable=2, Slide=4 }
+
         sealed class History
         {
             public bool Contact,Stable,Slip,Penetrating,Held,Released;
             public int Count,StableCount,Last,Tool;
+            public Activity Prior;
+            public Activity Active => (Contact?Activity.Touch:0) |
+                (Stable?Activity.Stable:0) | (Slip?Activity.Slide:0);
             public void ForgetContact()
             {
                 Count=StableCount=0;
@@ -182,7 +188,10 @@ namespace Neuralife.R4Interaction
             if(step<=h.Last) return PatchStatus.NoData;
             // A host-confirmed drop belongs to the previous holder. A gap
             // invalidates the contact, not that ownership transition.
-            bool gap=step!=h.Last+1;
+            // Freeze the previous step before changing this region. Another
+            // region of this object may be read before or after this one.
+            bool gap=step!=h.Last+1 || h.Tool!=p.Tool;
+            h.Prior=gap?Activity.None:h.Active;
             bool gapLoss=gap && h.Tool==p.Tool && h.Held && p.Dropped;
             if(gap) { h.ForgetContact(); h.Penetrating=false; }
             h.Last=step;
@@ -257,7 +266,7 @@ namespace Neuralife.R4Interaction
             // Order ties by event and object ID, never by traversal order.
             int hand=p.Side-1;
             var prior=lastReceipt[hand];
-            int outcome=receipt switch { "no_data"=>0, "silent"=>1, "cooldown"=>2, _=>3 };
+            int outcome=receipt switch { "continuing"=>-1, "no_data"=>0, "silent"=>1, "cooldown"=>2, _=>3 };
             int cue=reason switch { "drop"=>5, "slip"=>4, "invalid"=>3, "stable"=>2, "first"=>1, _=>0 };
             int rank=outcome*6+cue;
             if(prior.Step==step && (prior.Rank>rank || prior.Rank==rank && prior.Id<=p.Id)) return;
@@ -276,15 +285,38 @@ namespace Neuralife.R4Interaction
             return dt<boundary && dt!=(float)boundary;
         }
 
+        // A new region can confirm the same ongoing object-level cue
+        // after its cooldown expires. Keep the observation, not a new pulse.
+        int? ContinuingZone(int step,PatchSample p,string reason)
+        {
+            Activity cue=reason switch { "first"=>Activity.Touch, "stable"=>Activity.Stable,
+                                         "slip"=>Activity.Slide, _=>Activity.None };
+            if(cue==Activity.None) return null;
+            for(int zone=0;zone<8;zone++)
+            {
+                if(zone==p.Zone || !state.TryGetValue((p.Side,p.Id,zone),out var other) || other.Tool!=p.Tool)
+                    continue;
+                var prior=other.Last==step?other.Prior:other.Last==step-1?other.Active:Activity.None;
+                if((prior & cue)!=0) return zone;
+            }
+            return null;
+        }
+
         void Emit(int step,PatchSample p,string reason,bool valid)
         {
             var key=(p.Side,p.Id,reason);
+            int? continuing=null;
             string output=!valid?"no_data":reason=="release"?"silent":
                 mode==FeedbackMode.Visual?"visual":
                 recent.TryGetValue(key,out int then) && InCooldown(step-then)?"cooldown":"request";
+            if(output=="request")
+            {
+                continuing=ContinuingZone(step,p,reason);
+                if(continuing.HasValue) output="continuing";
+            }
             int source=trace.Event(step,"H","observation",p.Side,p.Id,p.Tool,valid,
                 Trace.Fields("zone",p.Zone,"reason",reason,"output",output,"held",p.Held,
-                    "gap_m",p.Gap,"slip_m",p.Slip,
+                    "gap_m",p.Gap,"slip_m",p.Slip,"continued_from",continuing,
                     "proxy",valid?p.Proxy:null,"x",p.X,"y",p.Y,"z",p.Z,"measurement",null,
                     "algorithm","gap-v1","latency_us",null,"latency_basis","no_sensor_clock"));
             if(output!="request") { ShowReceipt(step,p,reason,output); return; }

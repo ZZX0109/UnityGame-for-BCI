@@ -72,13 +72,14 @@ class FeedbackAudit:
         self.version = start.get("feedback_v")
         self.strict = "feedback_v" in start
         if self.strict:
-            require(type(self.version) is int and self.version in (1,2), "unknown feedback format")
+            require(type(self.version) is int and self.version in (1,2,3), "unknown feedback format")
         self.stop = None
         self.lifecycle = "feedback_stop_v" in start
         if self.lifecycle:
             require(type(start["feedback_stop_v"]) is int and start["feedback_stop_v"]==1
                     and self.strict and "frame_v" in start and self.condition!="Off", "feedback stop metadata")
         self.observed = set()
+        self.confirmed = set()
         self.anchors = {}
         self.hand_gaps = {}
         self.requests = {}
@@ -105,6 +106,15 @@ class FeedbackAudit:
         key = (row["side"],row["object_id"],row["zone"],reason)
         require(key not in self.observed, "duplicate zone cue")
         self.observed.add(key)
+        witness = row.get("continued_from")
+        if self.version == 3:
+            require("continued_from" in row, "missing continuity evidence")
+        if witness is not None:
+            require(self.version == 3 and type(witness) is int and 0 <= witness <= 7
+                    and witness != row["zone"] and row["valid"] and reason in ("first","stable","slip")
+                    and (row["side"],row["object_id"],row["tool_id"],witness,reason) in self.confirmed,
+                    "unconfirmed supporting region")
+            require(row["output"]=="continuing", "inconsistent continuity evidence")
         if not row["valid"]:
             require(reason in ("drop","invalid") and (gap is None or finite(gap) and gap <= -.002),
                     "missing contact marked as measured")
@@ -126,6 +136,9 @@ class FeedbackAudit:
         key = (row["side"],row["object_id"],reason)
         if key in self.recent and self.in_cooldown(row["step"]-self.recent[key]):
             return "cooldown"
+        if witness is not None:
+            require(key in self.recent, "continuation without initial request")
+            return "continuing"
         self.recent[key] = row["step"]
         self.expected.add(row["seq"])
         return "request"
@@ -146,6 +159,19 @@ class FeedbackAudit:
                         and all(k in row and row[k] is None for k in ("proxy","gap_m","slip_m","x","y","z")),
                         "hand gap drop has wrong side or measurements")
             self.hand_gaps.clear()
+        # Commit observations together. A region read earlier in this same
+        # step cannot establish or erase the preceding step's evidence.
+        if self.version == 3:
+            for row in self.anchors.values():
+                target = (row["side"],row["object_id"],row["tool_id"],row["zone"])
+                reason = row["reason"]
+                if reason in ("invalid","release","drop","first"):
+                    for cue in ("stable","slip"):
+                        self.confirmed.discard((*target,cue))
+                    if not row["valid"] or row["gap_m"] > .002500001:
+                        self.confirmed.discard((*target,"first"))
+                if reason in ("first","stable","slip"):
+                    self.confirmed.add((*target,reason))
         self.observed.clear()
         self.anchors.clear()
         self.expected.clear()

@@ -625,6 +625,57 @@ def check_hand_gap_feedback(root):
     print("PASS 96 hand gap losses, 384 inconsistent drop records rejected")
 
 
+def read_pair(parent):
+    return [list(map(json.loads,(parent/name).read_text(encoding="utf-8").splitlines()))
+            for name in ("events.jsonl","feedback.jsonl")]
+
+
+def check_regions(root):
+    switches = 0
+    for path in root.with_name("region-transition").glob("*/events.jsonl"):
+        audit(path.parent)
+        _, hints = read_pair(path.parent)
+        lost, = (r["step"] for r in hints if r["reason"]=="invalid")
+        results = [(r["step"],r["output"]) for r in hints if r["event"]=="observation"
+                   and r["step"]>=14 and r["reason"]!="invalid"]
+        require(results==[(t,"continuing" if t<=lost else "request") for t in (14,15,16)],
+                "incoming region used current step instead of previous step")
+        switches += 1
+    require(switches==96, "incomplete same-step region transitions")
+    print("PASS 96 same-step changes of supporting region")
+    trials = continuations = rejected = legacy = 0
+    for path in root.glob("*/events.jsonl"):
+        data, hints = read_pair(path.parent)
+        result = audit(path.parent)
+        trials += 1
+        rows = [r for r in hints if r.get("output")=="continuing"]
+        offset, continuous, sliding = result["layout"].split("-",2)[2].rsplit("-",2)
+        expected = 2 + (sliding=="True") if continuous=="True" and int(offset)>=0 else 0
+        require(len(rows)==expected and result["feedback_v"]==3, "incomplete region recovery")
+        if not rows:
+            # v2 has the same cooldown rule but no continuity field.
+            earlier = [dict(data[0],feedback_v=2), *data[1:]]
+            stripped = ({k:v for k,v in r.items() if k!="continued_from"} for r in hints)
+            require(audit_streams(iter(earlier),stripped)["feedback_v"]==2,"v2 archive changed")
+            legacy += 1
+        for row in rows:
+            continuations += 1
+            require(row["continued_from"]==(0 if row["tool_id"]==0 else 6),
+                    "incorrect region evidence")
+            for altered in (dict(row,continued_from=None),dict(row,continued_from=row["zone"]),
+                            dict(row,continued_from=1),dict(row,continued_from=False),
+                            dict(row,output="request"),dict(row,output="cooldown")):
+                try:
+                    audit_streams(iter(data),(altered if r is row else r for r in hints))
+                except ValueError as exc:
+                    require(any(k in str(exc) for k in ("continuity","supporting region","cue output")),str(exc))
+                    rejected += 1
+                else:
+                    raise AssertionError("invalid region evidence accepted")
+    require((trials,continuations,rejected,legacy)==(96,90,540,60),"incomplete region matrix")
+    print("PASS 96 region archives, 90 continued cues, 540 inconsistent records rejected, 60 v2 controls")
+
+
 def check_cooldown(root):
     trials = {}
     rejected = legacy = 0
@@ -641,7 +692,7 @@ def check_cooldown(root):
             expected += [("right","request"),("right","cooldown")]
         side = "right" if scenario=="swap" else "left"
         expected += [(side,"request" if ready else "cooldown"),(side,"cooldown")]
-        require(report["feedback_v"]==2 and [(r["side"],r["output"]) for r in cues]==expected,
+        require(report["feedback_v"]==3 and [(r["side"],r["output"]) for r in cues]==expected,
                 "unexpected rebind cue order")
         require(report["cue_decisions"]["request"]==1+(scenario=="return")+ready,
                 "duplicate request on rebind")
@@ -1744,10 +1795,6 @@ def check_jaw_loss(root):
 def check_streaming(folder, fake, scored):
     """Each invalid version has its own file pair. Never edit the original controls."""
     folder.mkdir()
-    def read_pair(parent):
-        return [list(map(json.loads,(parent/name).read_text(encoding="utf-8").splitlines()))
-                for name in ("events.jsonl","feedback.jsonl")]
-
     def verify(events, feedback, reason):
         for name, stream in (("events",events),("feedback",feedback)):
             (folder/(name+".jsonl")).write_text("\n".join(map(json.dumps,stream)),encoding="utf-8")
@@ -1817,6 +1864,7 @@ def main():
         check_handoffs(Path(temp)/"exchange")
         check_hand_gap_feedback(Path(temp)/"hand-loss")
         check_cooldown(Path(temp)/"cooldown")
+        check_regions(Path(temp)/"regions")
         check_cues(Path(temp)/"decisions")
         check_archives(Path(temp)/"archives"/"published")
         reports = {r["condition"]:r for r in (audit(path.parent) for path in Path(temp).glob("*/events.jsonl"))}

@@ -110,6 +110,7 @@ namespace Neuralife.R4Interaction
                 case "silent": return "静默";
                 case "visual": return "仅视觉";
                 case "cooldown": return "冷却中";
+                case "continuing": return "同物持续，未重复提示";
                 case "unsupported": return "不支持";
                 case "simulated": return "模拟接收";
                 case "refused": return "已拒绝";
