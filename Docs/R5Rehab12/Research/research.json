@@ -42,5 +42,18 @@
       "meanDisplayDeltaDeg": 0
     }
   ],
-  "checks": 40908
+  "M01": {
+    "frames": 1200,
+    "Hits": 20,
+    "Errors": 0,
+    "minKneeDeg": 88.65227,
+    "maxKneeDeg": 99.7451,
+    "maxLengthErrorMicrons": 0.09179
+  },
+  "M03": {
+    "sameEndpoint": 1000,
+    "endpointMm": 300,
+    "peakClosureMicrons": 0.0596
+  },
+  "checks": 44312
 }
