@@ -118,7 +118,9 @@ def compare(doc, root):
         raise ValueError("Use equal, non-overlapping, ordered windows")
     sessions = [s for s in report(evidence(root, training)) if s["round"] == training["round"]]
     if (len(sessions) != 1 or sessions[0]["side"] != a["side"] or sessions[0]["source"] != "W02" or
-            sessions[0]["outcome"] == "blocked" or sessions[0]["attempts"] == 0):
+            sessions[0]["outcome"] == "blocked" or sessions[0]["attempts"] == 0 or
+            sessions[0]["purpose"] == "Assessment" or
+            (sessions[0]["purpose"] == "Practice" and sessions[0]["outcome"] != "won")):
         raise ValueError("Verify the W02 game, hand and round mapping")
     before, after = (evaluate(evidence(root, t), t) for t in (a, b))
     delta = None

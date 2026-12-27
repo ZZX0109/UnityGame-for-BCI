@@ -18,6 +18,7 @@ namespace GooseCove.Sorting
         internal readonly BoxCollider Surface;
         readonly Renderer landing;
         readonly Collider[] targets = new Collider[Recenter + 1];
+        readonly TextMesh[] buttonText = new TextMesh[Recenter + 1];
         readonly TextMesh title, status;
         readonly Transform[] dots = new Transform[7];
         readonly Renderer rim;
@@ -81,7 +82,7 @@ namespace GooseCove.Sorting
                 Vector3 pos = new Vector3((i - 2) * .13f, .058f, .224f);
                 var btn = Block(labels[i], pos, new Vector3(.122f, .05f, .018f), i == 1 ? 0xa4582b : Deep, true);
                 targets[Undo + i] = btn.GetComponent<BoxCollider>();
-                Label(labels[i], pos - Vector3.forward * .011f, .0038f, 0xffffff);
+                buttonText[Undo + i] = Label(labels[i], pos - Vector3.forward * .011f, .0038f, 0xffffff);
             }
             for (int i = 0; i < dots.Length; i++)
             {
@@ -91,8 +92,13 @@ namespace GooseCove.Sorting
             }
         }
 
-        internal void Arrange(GooseCourse course)
+        internal void Arrange(GooseCourse course, bool practice)
         {
+            for (int i = Undo; i <= Hint; i++)
+            {
+                targets[i].gameObject.SetActive(practice);
+                buttonText[i].gameObject.SetActive(practice);
+            }
             for (int i = 0; i < course.Count; i++)
             {
                 Home[i] = new Vector3(course.X(i), course.Y(i), course.Z(i));
@@ -120,7 +126,8 @@ namespace GooseCove.Sorting
         internal void Caption(GooseSession s, string message)
         {
             string name = s.Course == null || s.Course.Level == 0 ? "GOOSE COVE" : $"L{s.Course.Level} {s.Course.Side}";
-            title.text = $"{name}    /    {s.Input}      {s.Board.Groups} / {s.Board.Goal}";
+            string mode = s.Practice ? "PRAC" : "TEST";
+            title.text = $"{mode}  {name}   {s.Input}   {s.Board.Groups}/{s.Board.Goal}";
             status.text = message;
         }
 

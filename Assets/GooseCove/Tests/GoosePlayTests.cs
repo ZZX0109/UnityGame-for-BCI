@@ -114,6 +114,60 @@ namespace GooseCove.Sorting.Tests
         }
 
         [UnityTest]
+        public IEnumerator AssessmentHasOneOwnerAndTerminalRecord()
+        {
+            root = new GameObject("Assessment evidence");
+            var game = root.AddComponent<GooseTable>();
+            game.autoSelectRay = false;
+            game.initialInput = GooseInput.PinchPractice;
+            game.purpose = GoosePurpose.Assessment;
+            game.policy = GoosePolicy.Fixed;
+            game.side = GooseSide.Left;
+            game.nearRetry = true;
+            var entries = new List<GooseTable.Entry>();
+            game.Recorded += entries.Add;
+            yield return null;
+            Assert.IsTrue(game.Blocked);
+            game.purpose = GoosePurpose.Practice;
+            game.StartRound(GooseInput.PinchPractice);
+            Assert.IsFalse(game.Blocked);
+            Assert.IsFalse(game.BeginHold(game.Epoch, 1, 0, 0, true, true));
+            game.purpose = GoosePurpose.Assessment;
+            game.StartRound(GooseInput.ExternalHold);
+            Assert.IsFalse(game.Blocked);
+            Assert.IsFalse(root.transform.Find("Goose Cove/HINT").gameObject.activeSelf);
+            Assert.IsFalse(root.transform.Find("Goose Cove/UNDO").gameObject.activeSelf);
+            game.purpose = GoosePurpose.Practice; // Changing the inspector cannot change an active trial.
+            Assert.AreEqual(GoosePurpose.Assessment, game.Purpose);
+            string key = entries[entries.Count - 1].round;
+            Vector3 origin = game.Anchor(0);
+            Assert.IsTrue(game.BeginHold(game.Epoch, 1, 0, 0, true, true));
+            Assert.IsFalse(game.Observe(game.Epoch, 1, 0, 0, origin, false, true));
+            Assert.AreEqual(origin, game.Anchor(0));
+            var tray = root.transform.Find("Goose Cove/Drop volume").position;
+            for (int i = 0; i < 6; i++)
+            {
+                Assert.IsTrue(game.BeginHold(game.Epoch, i+2, i, 0, true, true));
+                Assert.IsTrue(game.Observe(game.Epoch, i+2, i, 0, game.Anchor(i) + .04f * Vector3.up, true, true));
+                Assert.IsTrue(game.Observe(game.Epoch, i+2, i, 0, tray, true, true));
+                game.Release(game.Epoch, i+2, i, 0, tray, true, true);
+                Assert.AreEqual(GooseResult.Rejected, game.Release(game.Epoch, i+2, i, 0, tray, true, true));
+            }
+            Assert.IsTrue(game.RoundEnded);
+            game.NewRound();
+            var trial = entries.FindAll(e => e.round == key);
+            for (int i = 0; i < trial.Count; i++)
+            {
+                Assert.AreEqual(i+1, trial[i].serial);
+                Assert.IsFalse(trial[i].assistedRetry);
+            }
+            Assert.AreEqual(1, trial.FindAll(e => e.action == "round_end").Count);
+            Assert.AreEqual("won", trial[trial.Count - 1].endReason);
+            Assert.IsTrue(trial.Exists(e => e.action == "Won" && e.stores == 6 &&
+                e.observations == 2 && e.ticket == 7 && e.peakRise > .035f));
+        }
+
+        [UnityTest]
         public IEnumerator DropRequiresPriorLiftAndConfirmation()
         {
             root = new GameObject("Goose play test");

@@ -1,4 +1,4 @@
-"""Summarize local goose-cove/1 events by round without mixing input modes."""
+"""Summarize legacy and current Goose Cove events by round without mixing input modes."""
 import argparse
 import csv
 import json
@@ -6,14 +6,15 @@ import math
 import re
 import sys
 from collections import Counter
+from round_trace import STORES, Trace
 
 COUNTS = ("tracking_lost", "timeout", "auto_return", "opening_observed", "support_lost", "near_retry")
 COLUMNS = ("round", "input", "seed", "outcome", "first_attempt_s", "elapsed_s",
            "groups", "attempts", "stores", "undos", "hints", "interruptions",
-           *COUNTS[:3], "level", "side", "goal", "policy", "source", "left_stores", "right_stores", "assisted_retry", *COUNTS[3:])
+           *COUNTS[:3], "level", "side", "goal", "policy", "source", "left_stores", "right_stores",
+           "assisted_retry", *COUNTS[3:], "purpose", "end_reason", "build_guid")
 GEOMETRY = ("reach", "spacing", "scale", "lift", "near", "far", "ceiling", "limitX", "belowEyes")
 SETTINGS = ("seed", "input", "source", "side", "level", "goal", "policy", *GEOMETRY)
-STORES = ("Stored", "Matched", "Won")
 
 
 def configuration(row, n):
@@ -45,8 +46,15 @@ def report(lines):
     sessions = {}
     for n, raw in enumerate(lines, start=1):
         row = json.loads(raw)
-        if row.get("schema") != "goose-cove/1":
+        if row.get("schema") not in ("goose-cove/1", "goose-cove/2"):
             raise ValueError(f"Line {n}: unexpected schema")
+        strict = row["schema"] == "goose-cove/2"
+        if strict:
+            if not all(k in row for k in ("purpose", "buildGuid", "endReason", "epoch", "id", "hand",
+                                          "ticket", "peakRise", "largestGap", "assistedRetry", "level", "lift")):
+                raise ValueError(f"Line {n}: incomplete trial evidence")
+        elif any(k in row for k in ("purpose", "serial", "endReason", "buildGuid")):
+            raise ValueError(f"Line {n}: legacy record cannot assert a purpose")
         action, key = row["action"], row["round"]
         if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z0-9_]{1,64}", key):
             raise ValueError(f"Line {n}: invalid round id")
@@ -58,7 +66,7 @@ def report(lines):
             if key in sessions:
                 raise ValueError(f"Line {n}: duplicate round")
             sessions[key] = dict(first=None, counts=Counter(), row=row, won=None, ended=False,
-                                 sides=Counter(), versioned=versioned)
+                                 sides=Counter(), versioned=versioned, trace=Trace() if strict else None)
         if key not in sessions:
             raise ValueError(f"Line {n}: missing start")
         current = sessions[key]
@@ -68,7 +76,7 @@ def report(lines):
         if action == "near_retry" and not row.get("assistedRetry"):
             raise ValueError(f"Line {n}: unmarked assistance")
         if current["ended"] or current["versioned"] != versioned or any(
-                row.get(k) != previous.get(k) for k in SETTINGS):
+                row.get(k) != previous.get(k) for k in (*SETTINGS, "schema", "purpose", "buildGuid")):
             raise ValueError(f"Line {n}: configuration changed or round ended")
         t = row["seconds"]
         if type(t) not in (int, float) or not math.isfinite(t) or t < 0 or t < previous["seconds"]:
@@ -100,12 +108,16 @@ def report(lines):
             current["won"] = row
         if action == "round_end":
             current["ended"] = True
+        if strict:
+            current["trace"].step(row, previous, n)
         current["counts"][action] += 1
         current["row"] = row
 
     for key, session in sessions.items():
         row = session["won"] or session["row"]
         status = "won" if session["won"] else "reset" if session["ended"] else "unfinished"
+        if session["trace"] is not None and not session["ended"]:
+            status = "unfinished"
         if session["counts"]["setup_blocked"]:
             status = "blocked"
         sided = session["versioned"] and row["input"] != "Mouse"
@@ -113,6 +125,8 @@ def report(lines):
                "first_attempt_s": session["first"], "elapsed_s": row["seconds"],
                "outcome": status, **{k: session["counts"][k] for k in COUNTS},
                "assisted_retry": row.get("assistedRetry", False),
+               "purpose": row.get("purpose", "Legacy"), "end_reason": session["row"].get("endReason", ""),
+               "build_guid": row.get("buildGuid", ""),
                "left_stores": session["sides"][0] if sided else None,
                "right_stores": session["sides"][1] if sided else None}
 

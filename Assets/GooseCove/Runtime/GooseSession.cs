@@ -3,18 +3,28 @@ using System;
 namespace GooseCove.Sorting
 {
     public enum GooseInput { Mouse, ControllerRay, PinchPractice, ExternalHold }
+    public enum GoosePurpose { Practice, Assessment }
 
     // One input stream per round. No Unity calls or implicit world time in this class.
     public sealed class GooseSession
     {
         public readonly GooseRound Board = new GooseRound();
         public GooseInput Input { get; private set; }
+        public GoosePurpose Purpose { get; private set; }
+        public bool Practice => Purpose == GoosePurpose.Practice;
+        public bool Eligible => Practice || (Purpose == GoosePurpose.Assessment &&
+            Course?.Policy == GoosePolicy.Fixed && Course.Side != GooseSide.Either &&
+            (Input == GooseInput.ControllerRay || Input == GooseInput.ExternalHold));
         public long Epoch { get; private set; }
         public int Held { get; private set; } = -1;
         public int Hand { get; private set; } = -1;
         public bool Lifted { get; private set; }
         public bool Entered { get; private set; }
         public long Ticket { get; private set; }
+        // Keep these through release for the terminal store or automatic-return event.
+        public int Observations { get; private set; }
+        public float PeakRise { get; private set; }
+        public double LargestGap { get; private set; }
         public int Attempts { get; private set; }
         public int Interruptions { get; private set; }
         public int Stores { get; private set; }
@@ -28,13 +38,17 @@ namespace GooseCove.Sorting
 
         public GooseCourse Course { get; private set; }
 
-        public void Reset(GooseInput input, float lift, GooseCourse course = null)
+        public void Reset(GooseInput input, float lift, GooseCourse course = null,
+                          GoosePurpose purpose = GoosePurpose.Practice)
         {
+            if ((uint)input > (uint)GooseInput.ExternalHold || (uint)purpose > (uint)GoosePurpose.Assessment)
+                throw new ArgumentOutOfRangeException();
             if (!Finite(lift) || lift <= 0) throw new ArgumentOutOfRangeException(nameof(lift));
             Cancel();
             Epoch++;
             previous = 0;
             Input = input;
+            Purpose = purpose;
             RequiredLift = lift;
             Interruptions = Attempts = Stores = Undos = Hints = 0;
             Course = course;
@@ -43,7 +57,7 @@ namespace GooseCove.Sorting
 
         public int Hint()
         {
-            if (Held >= 0 || Board.Full || Board.Won) return -1;
+            if (!Practice || Held >= 0 || Board.Full || Board.Won) return -1;
             int target = GooseRound.TypeOf(Board.Slot(Board.SlotCount - 1));
             int seen = 0;
             for (int i = 0; i < Board.SlotCount; i++)
@@ -65,7 +79,7 @@ namespace GooseCove.Sorting
 
         public int Undo()
         {
-            if (Held >= 0) return -1;
+            if (!Practice || Held >= 0) return -1;
             int item = Board.Undo();
             if (item >= 0) Undos++;
             return item;
@@ -73,7 +87,7 @@ namespace GooseCove.Sorting
 
         bool NewAction(long epoch, long ticket, int id)
         {
-            if (epoch != Epoch || ticket <= previous) return false;
+            if (!Eligible || epoch != Epoch || ticket <= previous) return false;
             previous = ticket;
             return Held < 0 && Board.CanTake(id);
         }
@@ -97,6 +111,9 @@ namespace GooseCove.Sorting
             Held = id;
             Hand = hand;
             Ticket = ticket;
+            Observations = 0;
+            PeakRise = 0;
+            LargestGap = 0;
             last = time;
             return true;
         }
@@ -117,8 +134,11 @@ namespace GooseCove.Sorting
                 Cancel();
                 return false;
             }
+            LargestGap = Math.Max(LargestGap, now - last);
+            Observations++;
             last = now;
             // Sliding into the tray then lifting inside it is not a valid transfer.
+            if (!insideTray) PeakRise = Math.Max(PeakRise, bottomRise);
             if (!insideTray && bottomRise >= RequiredLift) Lifted = true;
             Entered = Lifted && insideTray;
             return true;
@@ -129,6 +149,7 @@ namespace GooseCove.Sorting
         {
             if (!Current(epoch, ticket, id)) return GooseResult.Rejected;
             bool valid = Hand == hand && Fresh(now) && Entered && insideTray && tracked && explicitOpen;
+            if (valid) LargestGap = Math.Max(LargestGap, now - last);
             Clear();
             if (!valid)
             {
@@ -170,7 +191,7 @@ namespace GooseCove.Sorting
         // preserve a bijection even on a full board and after undo.
         public int RetryNear(int id, int[] cells)
         {
-            if (Course == null || Held >= 0 || !IsCarry || !Board.CanTake(id)) return -1;
+            if (!Practice || Course == null || Held >= 0 || !IsCarry || !Board.CanTake(id)) return -1;
             int best = id;
             float Rank(int i) => Course.Z(cells[i]) + .12f * Math.Abs(Course.X(cells[i]) - Course.TrayX);
             for (int i = 0; i < Course.Count; i++)

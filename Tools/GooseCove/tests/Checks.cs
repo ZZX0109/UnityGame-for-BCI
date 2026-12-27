@@ -131,8 +131,48 @@ class Checks
         Require(c.Accept(6, 17, .25, .25) == GooseSample.Lost, "reordered");
     }
 
+    static void VerifyAssessment()
+    {
+        var s = new GooseSession();
+        var fixedCourse = new GooseCourse(GoosePolicy.Fixed, GooseSide.Left, 3,
+            .46f, .101f, .025f, .34f, .17f, .65f, .17f);
+        foreach (GooseInput input in Enum.GetValues(typeof(GooseInput)))
+        {
+            s.Reset(input, .025f, Course(3, GooseSide.Left), GoosePurpose.Assessment);
+            Require(!s.Eligible && !s.Begin(s.Epoch, 1, 0, 0, 0, true, true, false) &&
+                    s.Tap(s.Epoch, 2, 0, 0) == GooseResult.Rejected, "adaptive assessment");
+            s.Reset(input, .025f, fixedCourse, GoosePurpose.Assessment);
+            Require(s.Eligible == (input == GooseInput.ControllerRay || input == GooseInput.ExternalHold),
+                    "assessment channel");
+        }
+        s.Reset(GooseInput.ControllerRay, .025f, fixedCourse, GoosePurpose.Assessment);
+        foreach (int i in new [] {0,1,3,4,6,7,9})
+            Require(s.Tap(s.Epoch, i+1, i, 0) == GooseResult.Stored, "fill assessment");
+        Require(s.Board.Full && s.Undo() == -1 && s.Hint() == -1 &&
+                s.Tap(s.Epoch, 15, 2, 0) == GooseResult.Rejected, "full assessment is terminal");
+        s.Reset(GooseInput.ExternalHold, .025f, fixedCourse, GoosePurpose.Assessment);
+        var cells = GooseSession.Layout(42);
+        int id = Array.IndexOf(cells, 17);
+        Require(s.Hint() == -1 && s.RetryNear(id, cells) == -1 && cells[id] == 17, "no assistance");
+        Require(s.Begin(s.Epoch, 1, id, 0, 0, true, true, false), "hold");
+        Require(!s.Sample(s.Epoch, 1, id, 0, .02, .04f, false, false, true), "tracking loss");
+        Require(s.Release(s.Epoch, 1, id, 0, .03, true, true, true) == GooseResult.Rejected &&
+                s.Attempts == 1 && s.Interruptions == 1 && s.Stores == 0, "no credit on loss");
+        Require(s.Begin(s.Epoch, 2, id, 0, .1, true, true, false), "new hold");
+        Require(s.Sample(s.Epoch, 2, id, 0, .14, .03f, false, true, true) &&
+                s.Sample(s.Epoch, 2, id, 0, .19, .1f, true, true, true), "carry");
+        Require(s.Release(s.Epoch, 2, id, 0, .27, true, true, true) == GooseResult.Stored &&
+                s.Undo() == -1 && s.Hints == 0 && s.Undos == 0, "assessment store");
+        Require(s.Observations == 2 && s.PeakRise == .03f && Math.Abs(s.LargestGap - .08) < 1e-9,
+                "only outside rise, include release gap");
+        s.Reset(GooseInput.ExternalHold, .025f, fixedCourse);
+        Require(s.Practice && s.Hint() >= 0 && s.RetryNear(id, cells) >= 0, "practice restored");
+    }
+
     static void Main(string[] args)
     {
+        VerifyAssessment();
+        Console.WriteLine("Purpose, assistance, recovery, transfer evidence and full-tray checks passed");
         VerifyClock();
         Console.WriteLine(VerifyCourses() + " course trials and W02 clock checks passed");
         var board = new GooseRound();

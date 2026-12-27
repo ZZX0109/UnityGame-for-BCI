@@ -147,9 +147,9 @@ namespace GooseCove.Sorting
                 if (!practice || game.Session.Hand != side) return;
                 Vector3 anchor = midpoint + offset;
                 if (gap >= .045f)
-                    game.Release(pinchEpoch, pinchTicket, pinchId, side, anchor, true, true);
+                    game.EndTransfer(pinchEpoch, pinchTicket, pinchId, side, anchor, true, true);
                 else
-                    game.Observe(pinchEpoch, pinchTicket, pinchId, side, anchor, true, true);
+                    game.SampleTransfer(pinchEpoch, pinchTicket, pinchId, side, anchor, true, true);
                 return;
             }
             if (gap > .022f || !pinchReady[side]) return;
@@ -162,7 +162,7 @@ namespace GooseCove.Sorting
             }
             pinchEpoch = game.Epoch;
             pinchTicket = game.NextPinch();
-            if (!game.BeginHold(pinchEpoch, pinchTicket, id, side, true, true)) return;
+            if (!game.BeginTransfer(pinchEpoch, pinchTicket, id, side, true, true)) return;
             pinchId = id;
             offset = game.Anchor(id) - midpoint;
         }

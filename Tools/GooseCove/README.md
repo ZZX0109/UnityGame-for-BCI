@@ -19,6 +19,15 @@
 
 捏取及外部搬运都先在托盘外抬高物体，再以持续持有进入篮区，最后在篮内主动松手。默认升高 25 mm 仅供游戏。用主体球体底部相对起始高度计量，保持直立。检查篮区时使用物体中心。改模式、失追、支持丢失、超时、位置无效或提前松手都会取消并返回原位。已入篮的模型缩小展示，处于收纳状态的物体不再参与抓取。练习辅助、点选和外部抓取分开看。
 
+## 练习和无辅助评测
+
+GooseTable 的 Purpose 默认为 Practice。每次开局固定本局设置，修改 Inspector 后用 NEW 开新局。桌面标记 PRAC 或 TEST。
+
+- **Practice** 保留提示、撤销和自动返回。Near Retry 单独控制是否把掉落的目标移近。捏取练习仅由内置 XR Hands 适配器写入，外部脚本的公开持有接口只在未绑定 W02 的 ExternalHold 下接收数据。
+- **Assessment** 要求 Policy 设为 Fixed，Side 选择 Left 或 Right，输入选择 ControllerRay 或 ExternalHold。测 W02 裸手时需额外勾选 Use W02。无效组合阻止开局。MODE 只在两种入口间切换，切换后另起一局。未勾选 Use W02 的 ExternalHold 须另接自己的输入源。
+- TEST 隐藏提示和撤销按钮，也拒绝快捷键和内部辅助调用。不显示抓持步骤或进篮变色，不调整难度，不移动出生格。桌上的固定落点仍标出任务区域。失败后自动回原位，旧票据不得补分。托盘装满且无法消除时以 `tray_full` 结束，最后一格能消除则正常继续。
+- TEST 中失焦、暂停、禁用或已有操作后重新定位会结束本局，恢复后用 NEW 重开。单次失追会撤销本次搬运并要求新票据，保留失追记录。请在本地核对焦点恢复、按键、实际头显视野内的文字和手侧。
+
 ## 三档训练和单侧设置
 
 在 Inspector 设置 Policy、First Level、Side 和可达范围，然后进入 Play。经典模式保留初版 18 只布局，不应用训练范围。训练时选 Fixed 固定复测或 Adaptive 自适应，两者都使用下列关卡。每级只启用对应数量的模型，七格托盘、撤销和同款三只消除规则保持一致。
@@ -55,9 +64,13 @@
 
 ## 行为记录和对照
 
-默认不写盘。开启 Record Events 后，文件仅写入本地 Application.persistentDataPath 下的 goose-*.ndjson，控制台提示路径。goose-cove/1 按匿名轮次记录输入、种子、参数、时间、手侧、物体、成功收纳、消除、提示、撤销、中断和送回。负值手侧或物体 ID 表示该事件未指定。耗时为单调墙钟时间，含暂停。跟踪故障与用户松手保留不同原因。
+默认不写盘。开启 Record Events 后，文件仅写入本地 Application.persistentDataPath 下的 goose-*.ndjson，控制台提示路径。新日志 `goose-cove/2` 按匿名轮次记录输入、种子、参数、时间、手侧、物体、成功收纳、消除、提示、撤销、中断和送回。负值手侧或物体 ID 表示该事件未指定。耗时为单调墙钟时间，含暂停。跟踪故障与用户松手保留不同原因。
+
+每行保存 purpose、serial、epoch、ticket、buildGuid 和 endReason。搬运票据还附已接受的观测数 observations、篮外相对起点最大抬升 peakRise（米）与最大有效接收间隙 largestGap（秒）。最大间隙包含成功松手，失败时只描述此前接受的样本。事件按顺序复查同一物体和手侧从 held、lift、tray_enter 到 opening_observed 和收纳的完整链。离篮后必须再次入篮。重放托盘检查重复物体、消除和撤销。摘要不能替代逐帧物理记录、传感器独立标注或真实抓力。
 
 在 Tools/GooseCove 运行 `python3 report.py path/to/record.ndjson > rounds.csv`。每轮一行。记录首次有效选择或取得持有的秒数、完成或最后观察的时间、完成状态、尝试和重试信息。未通关时保留 reset、unfinished 或 blocked。原列顺序保留，另有 level、side、goal、policy、source、left_stores 与 right_stores。成功收纳次数含随后撤回的动作。鼠标与旧日志无可靠手侧时相应列留空。源数据须用获授权的脱敏工程样本。CSV 仅按轮汇总，不推断临床指标。
+
+追加列 purpose 是 Practice、Assessment 或旧日志 Legacy。end_reason 区分通关、满槽失败和重开等关闭方式。兼容旧表时满槽失败对应 outcome=reset 且 end_reason=tray_full。新日志只要缺少 round_end，即使末行有 Won 也保留为 unfinished。配置被阻止时单列 blocked。build_guid 来自 Unity Application.buildGUID，编辑器运行时可能为空或全零。
 
 ### 两轮游戏内对照
 
@@ -65,9 +78,11 @@
 python3 pairs.py before.ndjson ROUND_BEFORE after.ndjson ROUND_AFTER
 ```
 
-从 CSV 选择两个不同的轮次号。要求固定模式、相同手侧、输入源、布局种子和几何设置，且两轮均已完成，未使用提示，未检测到追踪中断或暂停。输出两轮数据和后减前差值。未完成或被排除的轮次保留在原 CSV，不能据此忽略失败样本，更不能据此推断其他任务已改善。
+从 CSV 选择两个不同的轮次号。新记录要求同一构建 GUID 的两轮 Assessment，历史记录只能与历史记录比较。要求固定模式、相同手侧、输入源、布局种子和几何设置，且两轮均已完成，未使用提示，未检测到追踪中断或暂停。输出两轮数据和后减前差值。未完成或被排除的轮次保留在原 CSV，不能据此忽略失败样本，更不能据此推断其他任务已改善。
 
 ### 无提示独立取杯前后对照
+
+新版本中间训练局必须是已通关的 Practice，保留其辅助、重试及失追记录。不得以 Assessment 充当练习。旧记录明确标为 Legacy，其练习条件需人工核查。
 
 使用 Python 3.10+ 运行 `python3 cup_transfer.py manifest.json`。先在获批的本地测试环境固定任务版本、侧别、坐姿、相机、杯子、标定和相等的观察步数。独立标注两次取杯均无提示且无辅助。中间的训练轮次须来自同侧 W02 游戏。按以下格式填写清单。所有文件放在清单所在目录或其子目录，SHA-256 由文件原始字节计算，build 为实际取杯程序的 40 位 Git 提交。不同文件的时序、同一测试对象、真实安装包和辅助条件仍须现场核实。
 
@@ -122,7 +137,7 @@ dotnet run --project tests/GooseChecks.csproj -- tests/vectors.tsv
 在本地按同一实际构建和头显条件准备一份清单，仅写设备型号，不写设备序列号。每项日志按原始字节计算 SHA-256。清单和数据仅保留在获批环境。
 
 ```json
-{"schema":"goose-device/1","build":"REPLACE_WITH_40_HEX_COMMIT","model":"REPLACE","firmware":"REPLACE","posture":"seated","logs":[{"file":"session.ndjson","sha256":"REPLACE"}]}
+{"schema":"goose-device/1","build":"REPLACE_WITH_40_HEX_COMMIT","buildGuid":"REPLACE_WITH_PLAYER_32_HEX_GUID","model":"REPLACE","firmware":"REPLACE","posture":"seated","logs":[{"file":"session.ndjson","sha256":"REPLACE"}]}
 ```
 
-运行 `python3 device_trials.py manifest.json`。输出按左右手分开的 ControllerRay、PinchPractice 和 W02 六格记录索引。每轮保留尝试次数、提示、恢复与失败原因。无尝试、设置阻止或未记录手侧的轮次不能填补证据空缺。recorded 仅表示存在记录，真实构建、头显输入和成败仍需人工核验。G19 的跨任务前后对照继续使用 cup_transfer.py，真实迁移效果未验证。
+运行 `python3 device_trials.py manifest.json`。新日志要求与实际安装包一致的非零 buildGuid。输出 goose-trial-index/2 的 by_mode 将练习的射线、捏取、W02 和评测的射线、W02 分别按左右手列出。只有通关或明确满槽失败可填入，新开局、失焦中止和不完整日志仅保留在 rounds 中。旧版日志的通关记录另列在 matrix，不能填入新矩阵。每轮保留尝试次数、提示、恢复与失败原因。recorded 仅表示存在记录。真实构建、头显输入和成败仍需人工核验。G19 的跨任务前后对照继续使用 cup_transfer.py，真实迁移效果未验证。

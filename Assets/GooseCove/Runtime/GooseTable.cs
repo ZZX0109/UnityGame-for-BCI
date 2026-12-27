@@ -28,6 +28,8 @@ namespace GooseCove.Sorting
         public bool recordEvents;
 
         [Header("Course (metres, set before play)")]
+        [Tooltip("Assessment requires Fixed, Left or Right and a controller ray or external hold. No assistance.")]
+        public GoosePurpose purpose = GoosePurpose.Practice;
         public GoosePolicy policy = GoosePolicy.Classic;
         public GooseSide side = GooseSide.Either;
         [Range(1, 3)] public int firstLevel = 1;
@@ -48,6 +50,8 @@ namespace GooseCove.Sorting
         public int Goal => Session.Board.Goal;
         public int Level => Session.Course?.Level ?? 0;
         public bool Blocked { get; private set; }
+        public bool RoundEnded { get; private set; }
+        public GoosePurpose Purpose => Session.Purpose;
         public int Held => Session.Held;
         public GooseInput Mode => Session.Input;
         public GoosePlace Place(int id) => Session.Board.Place(id);
@@ -64,7 +68,9 @@ namespace GooseCove.Sorting
         float scaleAtStart, spacingAtStart, reachAtStart, heightAtStart;
         StreamWriter log;
         int[] cells;
-        long sequence;
+        long sequence, transferTicket;
+        int eventNumber;
+        string buildGuid;
         double roundStart;
         int seed;
         float restY;
@@ -129,14 +135,18 @@ namespace GooseCove.Sorting
             controls?.Unbind();
             w02?.Reset();
             trackingFault = true;
-            if (View == null) return;
+            if (View == null || RoundEnded) return;
             Cancel(reason);
             Session.Invalidate();
             Event(reason);
+            if (!Session.Practice) Finish(reason);
         }
+
+        void OnApplicationQuit() => Finish("quit");
 
         void OnDestroy()
         {
+            Finish("destroyed");
             controls?.Unbind();
             w02?.Dispose();
             log?.Dispose();
@@ -147,7 +157,7 @@ namespace GooseCove.Sorting
 
         void FixedUpdate()
         {
-            if (Ready && !Blocked && Mode == GooseInput.ExternalHold && !Session.Board.Won)
+            if (Ready && !Blocked && !RoundEnded && Mode == GooseInput.ExternalHold)
                 w02?.Tick();
         }
 
@@ -200,11 +210,25 @@ namespace GooseCove.Sorting
         public void Recenter()
         {
             if (!Ready) return;
+            if (RoundEnded) { PositionTable(); return; }
             w02?.Reset();
             Cancel("recenter");
             Session.Invalidate();
             PositionTable();
             Event("center");
+            if (!Session.Practice && Session.Attempts > 0) Finish("center");
+        }
+
+        // A terminal row makes a closed trial distinguishable from a truncated file.
+        void Finish(string reason)
+        {
+            if (roundId == null || RoundEnded) return;
+            Cancel("round_cancelled");
+            RoundEnded = true;
+            w02?.Reset();
+            Event("round_end", endReason: reason);
+            if (reason != "won" && View != null && View.Root)
+                View.Caption(Session, reason == "tray_full" ? "FULL   NEW" : "STOP   NEW");
         }
 
         GooseCourse Course(int at) => new GooseCourse(policy, side, at, reachAtStart, spacingAtStart,
@@ -215,7 +239,7 @@ namespace GooseCove.Sorting
         public void NewRound()
         {
             if (!Ready || Session.Course == null) return;
-            int next = Session.Course.Next(Session, trackingFault || Held >= 0);
+            int next = Session.Practice ? Session.Course.Next(Session, trackingFault || Held >= 0) : 0;
             var course = Course(policy == GoosePolicy.Adaptive && next > 0 ? next : firstLevel);
             // Never expand an operator's limits to advance. Stay on the current reachable level.
             bool capped = next > Level && !course.Fits(scaleAtStart);
@@ -227,17 +251,20 @@ namespace GooseCove.Sorting
         {
             if (View == null) return;
             w02?.Reset();
-            Cancel("round_cancelled");
-            if (roundId != null) Event("round_end");
-            Session.Reset(input, course.Lift, course);
-            assisted = nearRetry && Session.IsCarry;
+            Finish("reset");
+            Session.Reset(input, course.Lift, course, purpose);
+            RoundEnded = false;
+            eventNumber = 0;
+            transferTicket = 0;
+            buildGuid = Guid.TryParse(Application.buildGUID, out Guid build) ? build.ToString("N") : "";
+            assisted = Session.Practice && nearRetry && Session.IsCarry;
             lastHolder = -1;
             sourceName = input == GooseInput.ExternalHold && w02 != null ? "W02" : input.ToString();
             trackingFault = false;
-            Blocked = !course.Fits(scaleAtStart) || (input == GooseInput.Mouse && side != GooseSide.Either) ||
+            Blocked = !Session.Eligible || !course.Fits(scaleAtStart) || (input == GooseInput.Mouse && side != GooseSide.Either) ||
                 (View.Root.lossyScale - Vector3.one).sqrMagnitude > .000001f ||
                 (W02Bound && (!trackingOrigin || (trackingOrigin.lossyScale - Vector3.one).sqrMagnitude > .000001f));
-            View.Arrange(course);
+            View.Arrange(course, Session.Practice);
             controls.ResetEdges();
             roundStart = Now;
             roundId = Guid.NewGuid().ToString("N");
@@ -253,7 +280,8 @@ namespace GooseCove.Sorting
         internal void Click(int target, GooseInput source, int hand = -1)
         {
             if (!Ready || Held >= 0) return;
-            if (Blocked && target < GooseView.New) return;
+            if ((Blocked || RoundEnded) && target < GooseView.New) return;
+            if (!Session.Practice && (target == GooseView.Hint || target == GooseView.Undo)) return;
             if (target == GooseView.Undo)
             {
                 int id = Session.Undo();
@@ -274,6 +302,8 @@ namespace GooseCove.Sorting
                 Event("hint_request", id);
             }
             else if (target == GooseView.New) NewRound();
+            else if (target == GooseView.Mode && !Session.Practice)
+                StartRound(Mode == GooseInput.ControllerRay ? GooseInput.ExternalHold : GooseInput.ControllerRay);
             else if (target == GooseView.Mode) StartRound(Mode == GooseInput.Mouse
                 ? GooseInput.ControllerRay : Mode == GooseInput.ControllerRay
                 ? GooseInput.PinchPractice : Mode == GooseInput.PinchPractice && w02 != null
@@ -288,10 +318,12 @@ namespace GooseCove.Sorting
 
         void Caption()
         {
-            View.Caption(Session, Blocked ? (Mode == GooseInput.Mouse && side != GooseSide.Either
+            View.Caption(Session, !Session.Eligible ? "CHECK   Fixed / Side / Input" :
+                Blocked ? (Mode == GooseInput.Mouse && side != GooseSide.Either
                 ? "MODE   选择手柄" : "CHECK TABLE / REACH") :
                 Session.Board.Won ? $"完成   {Session.Attempts} tries   NEW" :
-                Session.Board.Full ? "FULL   UNDO" :
+                Session.Board.Full ? Session.Practice ? "FULL   UNDO" : "FULL   NEW" :
+                !Session.Practice ? sourceName :
                 Mode == GooseInput.PinchPractice ? "捏取目标   抬起   移入后松手" :
                 Mode == GooseInput.ExternalHold ? "等待抓取   " + sourceName :
                 Mode == GooseInput.ControllerRay ? "手柄点选   Trigger" : "点选目标   Match 3");
@@ -301,9 +333,11 @@ namespace GooseCove.Sorting
         {
             View.Refresh(Session, cells);
             Caption();
-            if (result == GooseResult.Matched) View.Caption(Session, "MATCH  +1   NEXT");
-            if (result == GooseResult.Won) w02?.Reset();
+            if (result == GooseResult.Matched && Session.Practice) View.Caption(Session, "MATCH  +1   NEXT");
             Event(result.ToString(), id, hand);
+            transferTicket = 0;
+            if (result == GooseResult.Won) Finish("won");
+            else if (Session.Board.Full && !Session.Practice) Finish("tray_full");
             Changed?.Invoke(result, id);
         }
 
@@ -326,19 +360,24 @@ namespace GooseCove.Sorting
         internal long NextPinch() => ++sequence;
 
         bool W02Bound => w02 != null && Mode == GooseInput.ExternalHold;
+        bool CustomHold => Mode == GooseInput.ExternalHold && !W02Bound;
 
         public bool BeginHold(long epoch, long ticket, int id, int hand, bool fresh, bool confirmed)
-            => !W02Bound && BeginTransfer(epoch, ticket, id, hand, fresh, confirmed);
+            => CustomHold && BeginTransfer(epoch, ticket, id, hand, fresh, confirmed);
 
         internal bool BeginTransfer(long epoch, long ticket, int id, int hand, bool fresh, bool confirmed)
         {
-            if (!Ready || Blocked || !Session.Board.CanTake(id) ||
+            if (!Ready || Blocked || RoundEnded || !Session.Board.CanTake(id) ||
                 !Session.Begin(epoch, ticket, id, hand, Now, fresh, confirmed, View.Inside(View.Center(id))))
                 return false;
             lastHolder = hand;
+            transferTicket = ticket;
             restY = View.Bottom(id);
-            View.Highlight(cells[id]);
-            View.Caption(Session, "抬起目标   Lift");
+            if (Session.Practice)
+            {
+                View.Highlight(cells[id]);
+                View.Caption(Session, "抬起目标   Lift");
+            }
             Event("held", id, hand);
             return true;
         }
@@ -354,7 +393,7 @@ namespace GooseCove.Sorting
         }
 
         public bool Observe(long epoch, long ticket, int id, int hand, Vector3 anchor, bool fresh, bool supported)
-            => !W02Bound && SampleTransfer(epoch, ticket, id, hand, anchor, fresh, supported);
+            => CustomHold && SampleTransfer(epoch, ticket, id, hand, anchor, fresh, supported);
 
         internal bool SampleTransfer(long epoch, long ticket, int id, int hand, Vector3 anchor, bool fresh, bool supported)
         {
@@ -375,7 +414,7 @@ namespace GooseCove.Sorting
             }
             if (!wasLifted && Session.Lifted) Event("lift", id, hand);
             if (wasIn != Session.Entered) Event(Session.Entered ? "tray_enter" : "tray_exit", id, hand);
-            if (wasLifted != Session.Lifted || wasIn != Session.Entered)
+            if (Session.Practice && (wasLifted != Session.Lifted || wasIn != Session.Entered))
             {
                 View.GuideTray(Session.Entered);
                 View.Caption(Session, Session.Entered ? "松手放入   Release" : "移到目标   Carry");
@@ -386,25 +425,29 @@ namespace GooseCove.Sorting
         // First loss of ownership consumes the ticket even if the input is rejected.
         public GooseResult Release(long epoch, long ticket, int id, int hand, Vector3 anchor,
                                    bool fresh, bool explicitOpen)
-            => W02Bound ? GooseResult.Rejected : EndTransfer(epoch, ticket, id, hand, anchor, fresh, explicitOpen);
+            => CustomHold ? EndTransfer(epoch, ticket, id, hand, anchor, fresh, explicitOpen) : GooseResult.Rejected;
 
         internal GooseResult EndTransfer(long epoch, long ticket, int id, int hand, Vector3 anchor,
                                          bool fresh, bool explicitOpen)
         {
             if (!Ready || !Session.Current(epoch, ticket, id)) return GooseResult.Rejected;
-            if (ValidPoint(anchor) && !InBounds(id, anchor))
+            if (hand != Session.Hand || !fresh || !ValidPoint(anchor))
+            {
+                Cancel(hand != Session.Hand ? "stale_or_owner_changed" : !fresh ? "tracking_lost" : "invalid_pose");
+                return GooseResult.Rejected;
+            }
+            if (!InBounds(id, anchor))
             {
                 Cancel("outside_limits");
                 return GooseResult.Rejected;
             }
-            if (ValidPoint(anchor)) Move(id, anchor);
-            else fresh = false;
+            Move(id, anchor);
             bool inside = View.Inside(View.Center(id));
             bool lifted = Session.Lifted;
-            if (explicitOpen && fresh && hand == Session.Hand) Event("opening_observed", id, hand);
+            if (explicitOpen) Event("opening_observed", id, hand);
             var result = Session.Release(epoch, ticket, id, hand, Now, inside, fresh, explicitOpen);
             if (result != GooseResult.Rejected) ShowResult(result, id, hand);
-            else Return(id, !fresh ? "tracking_lost" : !explicitOpen ? "unconfirmed_release" :
+            else Return(id, !explicitOpen ? "unconfirmed_release" :
                 !lifted ? "not_lifted" : !inside ? "outside" : "unconfirmed_entry_or_stale");
             return result;
         }
@@ -438,18 +481,25 @@ namespace GooseCove.Sorting
                 View.Highlight(cells[id]);
                 Event("near_retry", id, lastHolder, swapped);
             }
-            View.Caption(Session, reason == "outside_limits" ? "RETURN   超出范围" :
+            View.Caption(Session, !Session.Practice ? sourceName : reason == "outside_limits" ? "RETURN   超出范围" :
                 reason == "tracking_lost" ? "TRACKING   再试" :
                 reason == "not_lifted" ? "LIFT   抬起目标" : "再试   Retry");
             Event("auto_return", id, lastHolder);
+            transferTicket = 0;
             Changed?.Invoke(GooseResult.Rejected, id);
         }
 
         [Serializable]
         public sealed class Entry
         {
-            public string schema = "goose-cove/1";
+            public string schema = "goose-cove/2";
             public string round, input, action, policy, source, side;
+            public string purpose, endReason, buildGuid;
+            public int serial;
+            public long ticket;
+            public int observations;
+            public float peakRise;
+            public double largestGap;
             public int level, goal, swapId;
             public bool assistedRetry;
             public float near, far, ceiling, limitX, belowEyes;
@@ -472,11 +522,16 @@ namespace GooseCove.Sorting
             catch (Exception ex) { Debug.LogWarning("Goose Cove logging unavailable " + ex.Message); }
         }
 
-        void Event(string action, int id = -1, int hand = -1, int swapped = -1)
+        void Event(string action, int id = -1, int hand = -1, int swapped = -1, string endReason = "")
         {
-            if (log == null && Recorded == null) return;
+            if ((RoundEnded && action != "round_end") || (log == null && Recorded == null)) return;
             var entry = new Entry
             {
+                purpose = Purpose.ToString(), serial = ++eventNumber, ticket = transferTicket,
+                endReason = endReason, buildGuid = buildGuid,
+                observations = transferTicket > 0 ? Session.Observations : 0,
+                peakRise = transferTicket > 0 ? Session.PeakRise : 0,
+                largestGap = transferTicket > 0 ? Session.LargestGap : 0,
                 round = roundId, seed = seed, input = Mode.ToString(), action = action,
                 assistedRetry = assisted, swapId = swapped,
                 id = id, hand = hand, groups = Groups, slots = Session.Board.SlotCount,

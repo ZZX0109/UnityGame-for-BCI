@@ -9,6 +9,8 @@ def select(lines, key):
     if not chosen:
         raise ValueError("Round id not found")
     summary, = report(chosen)
+    if summary["purpose"] == "Practice":
+        raise ValueError("Practice cannot enter an assessment comparison")
     start = json.loads(chosen[0])
     if not all(k in start for k in SETTINGS) or start["policy"] != "Fixed":
         raise ValueError("A fixed and fully documented course is required")
@@ -24,13 +26,15 @@ def select(lines, key):
         if action == "center" and event["attempts"]:
             raise ValueError("Cannot recenter during a matched round")
         if action in {"tracking_lost", "tracking_changed", "timeout", "paused", "focus_lost", "disabled",
-                      "stale_or_owner_changed", "invalid_pose", "hint_request"}:
+                      "stale_or_owner_changed", "unconfirmed_entry_or_stale", "invalid_pose", "hint_request"}:
             raise ValueError("Unassisted uninterrupted rounds only")
     if summary["assisted_retry"] or summary["near_retry"]:
         raise ValueError("Assisted recovery cannot enter an unassisted pair")
     if summary["hints"]:
         raise ValueError("Hints are not allowed")
-    return {k: start[k] for k in SETTINGS}, summary
+    settings = {k: start[k] for k in SETTINGS}
+    settings.update(purpose=summary["purpose"], build_guid=summary["build_guid"])
+    return settings, summary
 
 
 def compare(before, after):
