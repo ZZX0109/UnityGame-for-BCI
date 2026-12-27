@@ -1,0 +1,965 @@
+{
+  "sha": "77936af2c11ffe24de1a3eb6119d90cbcd647210",
+  "pairs": [
+    {
+      "seed": 0,
+      "depth": 0.010323875025446221,
+      "model": [
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 4,
+            "material": 1,
+            "sub": 1,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.2618010889949014,
+          "cuts": 0,
+          "volume": 0.850530744404326,
+          "compression": 0.013146868562090581,
+          "ok": false,
+          "stop": "",
+          "p95_ms": 0.8893250000028274,
+          "penetration_s": 0.0,
+          "peak": 0.017855607842590583
+        },
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 4,
+            "material": 1,
+            "sub": 2,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.06067487510179259,
+          "cuts": 0,
+          "volume": 0.9630922548205233,
+          "compression": 0.0032274944336748226,
+          "ok": true,
+          "stop": "",
+          "p95_ms": 1.6302670000186479,
+          "penetration_s": 0.0,
+          "peak": 0.010323875025446225
+        }
+      ]
+    },
+    {
+      "seed": 1,
+      "depth": 0.01677946989549786,
+      "model": [
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 3,
+            "material": 2,
+            "sub": 1,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.14982758107824312,
+          "cuts": 0,
+          "volume": 0.9199185049238026,
+          "compression": 0.007775334421590112,
+          "ok": false,
+          "stop": "",
+          "p95_ms": 0.40452819996517064,
+          "penetration_s": 0.0,
+          "peak": 0.01677946989549786
+        },
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 3,
+            "material": 2,
+            "sub": 2,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.055741947540739245,
+          "cuts": 0,
+          "volume": 0.9709793445796213,
+          "compression": 0.0027103761977211593,
+          "ok": true,
+          "stop": "",
+          "p95_ms": 0.904421399968669,
+          "penetration_s": 0.0,
+          "peak": 0.01677946989549786
+        }
+      ]
+    },
+    {
+      "seed": 2,
+      "depth": 0.010678975961271374,
+      "model": [
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 3,
+            "material": 0,
+            "sub": 1,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.059969388282333336,
+          "cuts": 0,
+          "volume": 0.9739648611773565,
+          "compression": 0.003188782252796271,
+          "ok": true,
+          "stop": "",
+          "p95_ms": 0.49591700001201383,
+          "penetration_s": 0.0,
+          "peak": 0.010678975961271375
+        },
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 3,
+            "material": 0,
+            "sub": 2,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.014412625020561953,
+          "cuts": 0,
+          "volume": 0.9930744669305773,
+          "compression": 0.0008205873742008624,
+          "ok": true,
+          "stop": "",
+          "p95_ms": 0.8756419999144782,
+          "penetration_s": 0.0,
+          "peak": 0.010678975961271375
+        }
+      ]
+    },
+    {
+      "seed": 3,
+      "depth": 0.014353833802367613,
+      "model": [
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 3,
+            "material": 2,
+            "sub": 1,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.14982764564913442,
+          "cuts": 0,
+          "volume": 0.9199184787696413,
+          "compression": 0.007775337454260713,
+          "ok": false,
+          "stop": "",
+          "p95_ms": 0.572570599933897,
+          "penetration_s": 0.0,
+          "peak": 0.014353833802367613
+        },
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 3,
+            "material": 2,
+            "sub": 2,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.05574194714110414,
+          "cuts": 0,
+          "volume": 0.9709793447548626,
+          "compression": 0.0027103761799534415,
+          "ok": true,
+          "stop": "",
+          "p95_ms": 0.9090702000321471,
+          "penetration_s": 0.0,
+          "peak": 0.014353833802367613
+        }
+      ]
+    },
+    {
+      "seed": 4,
+      "depth": 0.010825328273845726,
+      "model": [
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 3,
+            "material": 1,
+            "sub": 1,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.06679673509101591,
+          "cuts": 0,
+          "volume": 0.9664030450993488,
+          "compression": 0.0038213349090110774,
+          "ok": true,
+          "stop": "",
+          "p95_ms": 0.4478057999904195,
+          "penetration_s": 0.0,
+          "peak": 0.010825328273845726
+        },
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 3,
+            "material": 1,
+            "sub": 2,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.02393667975700653,
+          "cuts": 0,
+          "volume": 0.9873831807224899,
+          "compression": 0.0012965256632074124,
+          "ok": true,
+          "stop": "",
+          "p95_ms": 1.4303698000730947,
+          "penetration_s": 0.0,
+          "peak": 0.010825328273845726
+        }
+      ]
+    },
+    {
+      "seed": 5,
+      "depth": 0.012868284094047161,
+      "model": [
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 4,
+            "material": 2,
+            "sub": 1,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.7610209016705862,
+          "cuts": 0,
+          "volume": 0.6755806318362441,
+          "compression": 0.028055628444959575,
+          "ok": false,
+          "stop": "inversion_or_divergence",
+          "p95_ms": 0.8641354999554096,
+          "penetration_s": 0.0,
+          "peak": 0.028055628444959575
+        },
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 4,
+            "material": 2,
+            "sub": 2,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.13705587322127166,
+          "cuts": 0,
+          "volume": 0.9332078460654989,
+          "compression": 0.005798242077691432,
+          "ok": false,
+          "stop": "",
+          "p95_ms": 2.477999600023395,
+          "penetration_s": 0.0,
+          "peak": 0.01286828409404716
+        }
+      ]
+    },
+    {
+      "seed": 6,
+      "depth": 0.016097734645701734,
+      "model": [
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 3,
+            "material": 1,
+            "sub": 1,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.06679673510961814,
+          "cuts": 0,
+          "volume": 0.9664030450909478,
+          "compression": 0.0038213349102784178,
+          "ok": true,
+          "stop": "",
+          "p95_ms": 0.5508511999778419,
+          "penetration_s": 0.0,
+          "peak": 0.01609773464570173
+        },
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 3,
+            "material": 1,
+            "sub": 2,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.02393667975700675,
+          "cuts": 0,
+          "volume": 0.9873831807224897,
+          "compression": 0.0012965256632074124,
+          "ok": true,
+          "stop": "",
+          "p95_ms": 1.0447047999832646,
+          "penetration_s": 0.0,
+          "peak": 0.01609773464570173
+        }
+      ]
+    },
+    {
+      "seed": 7,
+      "depth": 0.013158587971385388,
+      "model": [
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 4,
+            "material": 0,
+            "sub": 1,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.249993985755657,
+          "cuts": 0,
+          "volume": 0.8580766828143129,
+          "compression": 0.012508928078118924,
+          "ok": false,
+          "stop": "",
+          "p95_ms": 1.1253372000282977,
+          "penetration_s": 0.0,
+          "peak": 0.01687977155590109
+        },
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 4,
+            "material": 0,
+            "sub": 2,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.05140597168448813,
+          "cuts": 0,
+          "volume": 0.968388461126978,
+          "compression": 0.0027684252017375205,
+          "ok": true,
+          "stop": "",
+          "p95_ms": 4.121239600021908,
+          "penetration_s": 0.0,
+          "peak": 0.013158587971385388
+        }
+      ]
+    },
+    {
+      "seed": 8,
+      "depth": 0.017698360286675062,
+      "model": [
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 3,
+            "material": 1,
+            "sub": 1,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.06679673511536188,
+          "cuts": 0,
+          "volume": 0.9664030450883531,
+          "compression": 0.003821334910669792,
+          "ok": true,
+          "stop": "",
+          "p95_ms": 0.46980420006548224,
+          "penetration_s": 0.0,
+          "peak": 0.017698360286675062
+        },
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 3,
+            "material": 1,
+            "sub": 2,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.02393667975700775,
+          "cuts": 0,
+          "volume": 0.9873831807224899,
+          "compression": 0.0012965256632074401,
+          "ok": true,
+          "stop": "",
+          "p95_ms": 0.8823151999649781,
+          "penetration_s": 0.0,
+          "peak": 0.017698360286675062
+        }
+      ]
+    },
+    {
+      "seed": 9,
+      "depth": 0.012986495451160335,
+      "model": [
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 4,
+            "material": 2,
+            "sub": 1,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.7610209016705862,
+          "cuts": 0,
+          "volume": 0.6755806318362441,
+          "compression": 0.028055628444959575,
+          "ok": false,
+          "stop": "inversion_or_divergence",
+          "p95_ms": 0.7996781999281666,
+          "penetration_s": 0.0,
+          "peak": 0.028055628444959575
+        },
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 4,
+            "material": 2,
+            "sub": 2,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.13705586801237912,
+          "cuts": 0,
+          "volume": 0.9332078483626821,
+          "compression": 0.005798241861317582,
+          "ok": false,
+          "stop": "",
+          "p95_ms": 1.6442489999917596,
+          "penetration_s": 0.0,
+          "peak": 0.012986495451160332
+        }
+      ]
+    },
+    {
+      "seed": 10,
+      "depth": 0.013860493396406846,
+      "model": [
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 3,
+            "material": 1,
+            "sub": 1,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.06679673510167305,
+          "cuts": 0,
+          "volume": 0.9664030450945346,
+          "compression": 0.003821334909737177,
+          "ok": true,
+          "stop": "",
+          "p95_ms": 0.5274329999792826,
+          "penetration_s": 0.0,
+          "peak": 0.013860493396406846
+        },
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 3,
+            "material": 1,
+            "sub": 2,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.02393667975700753,
+          "cuts": 0,
+          "volume": 0.9873831807224897,
+          "compression": 0.0012965256632074262,
+          "ok": true,
+          "stop": "",
+          "p95_ms": 0.8832274000042162,
+          "penetration_s": 0.0,
+          "peak": 0.013860493396406846
+        }
+      ]
+    },
+    {
+      "seed": 11,
+      "depth": 0.016854904051077996,
+      "model": [
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 4,
+            "material": 2,
+            "sub": 1,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.7610209016705862,
+          "cuts": 0,
+          "volume": 0.6755806318362441,
+          "compression": 0.028055628444959575,
+          "ok": false,
+          "stop": "inversion_or_divergence",
+          "p95_ms": 0.9547206000320325,
+          "penetration_s": 0.0,
+          "peak": 0.028055628444959575
+        },
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 4,
+            "material": 2,
+            "sub": 2,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.13705565245523477,
+          "cuts": 0,
+          "volume": 0.9332079434404981,
+          "compression": 0.005798232907129483,
+          "ok": false,
+          "stop": "",
+          "p95_ms": 1.6744481999921843,
+          "penetration_s": 0.0,
+          "peak": 0.016854904051077993
+        }
+      ]
+    },
+    {
+      "seed": 12,
+      "depth": 0.015259780021258041,
+      "model": [
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 4,
+            "material": 1,
+            "sub": 1,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.2617959590677551,
+          "cuts": 0,
+          "volume": 0.8505334497652813,
+          "compression": 0.013146575892675268,
+          "ok": false,
+          "stop": "",
+          "p95_ms": 0.8986242000219136,
+          "penetration_s": 0.0,
+          "peak": 0.017855607842590583
+        },
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 4,
+            "material": 1,
+            "sub": 2,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.06067487223367296,
+          "cuts": 0,
+          "volume": 0.9630922563576286,
+          "compression": 0.0032274942781963314,
+          "ok": true,
+          "stop": "",
+          "p95_ms": 1.651322199995775,
+          "penetration_s": 0.0,
+          "peak": 0.015259780021258038
+        }
+      ]
+    },
+    {
+      "seed": 13,
+      "depth": 0.015482063943716293,
+      "model": [
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 4,
+            "material": 1,
+            "sub": 1,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.2617955711835096,
+          "cuts": 0,
+          "volume": 0.8505336541048713,
+          "compression": 0.013146553719166607,
+          "ok": false,
+          "stop": "",
+          "p95_ms": 0.9513063999975202,
+          "penetration_s": 0.0,
+          "peak": 0.017855607842590583
+        },
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 4,
+            "material": 1,
+            "sub": 2,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.060674872098251176,
+          "cuts": 0,
+          "volume": 0.9630922564302057,
+          "compression": 0.003227494270855183,
+          "ok": true,
+          "stop": "",
+          "p95_ms": 1.6773433999787812,
+          "penetration_s": 0.0,
+          "peak": 0.01548206394371629
+        }
+      ]
+    },
+    {
+      "seed": 14,
+      "depth": 0.015620684191894843,
+      "model": [
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 3,
+            "material": 2,
+            "sub": 1,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.14982761196370686,
+          "cuts": 0,
+          "volume": 0.9199184924139653,
+          "compression": 0.007775335872171024,
+          "ok": false,
+          "stop": "",
+          "p95_ms": 0.49227200001951127,
+          "penetration_s": 0.0,
+          "peak": 0.015620684191894843
+        },
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 3,
+            "material": 2,
+            "sub": 2,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.055741947348918464,
+          "cuts": 0,
+          "volume": 0.9709793446637346,
+          "compression": 0.0027103761891928493,
+          "ok": true,
+          "stop": "",
+          "p95_ms": 0.8657075999963125,
+          "penetration_s": 0.0,
+          "peak": 0.015620684191894843
+        }
+      ]
+    },
+    {
+      "seed": 15,
+      "depth": 0.014170535191058611,
+      "model": [
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 3,
+            "material": 0,
+            "sub": 1,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.0599693882799085,
+          "cuts": 0,
+          "volume": 0.9739648611782655,
+          "compression": 0.0031887822526450796,
+          "ok": true,
+          "stop": "",
+          "p95_ms": 0.5096419999745194,
+          "penetration_s": 0.0,
+          "peak": 0.014170535191058611
+        },
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 3,
+            "material": 0,
+            "sub": 2,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.014412625020561953,
+          "cuts": 0,
+          "volume": 0.9930744669305773,
+          "compression": 0.0008205873742008624,
+          "ok": true,
+          "stop": "",
+          "p95_ms": 0.998953399948732,
+          "penetration_s": 0.0,
+          "peak": 0.014170535191058611
+        }
+      ]
+    },
+    {
+      "seed": 16,
+      "depth": 0.013843845324810351,
+      "model": [
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 4,
+            "material": 1,
+            "sub": 1,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.2617984368778864,
+          "cuts": 0,
+          "volume": 0.8505321443961915,
+          "compression": 0.01314671752805184,
+          "ok": false,
+          "stop": "",
+          "p95_ms": 0.890739399983431,
+          "penetration_s": 0.0,
+          "peak": 0.017855607842590583
+        },
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 4,
+            "material": 1,
+            "sub": 2,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.060674873081294045,
+          "cuts": 0,
+          "volume": 0.9630922559033634,
+          "compression": 0.0032274943241452914,
+          "ok": true,
+          "stop": "",
+          "p95_ms": 1.7253297999786805,
+          "penetration_s": 0.0,
+          "peak": 0.013843845324810353
+        }
+      ]
+    },
+    {
+      "seed": 17,
+      "depth": 0.017683958194591013,
+      "model": [
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 4,
+            "material": 1,
+            "sub": 1,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.26179174581375286,
+          "cuts": 0,
+          "volume": 0.8505356691620143,
+          "compression": 0.013146335006206593,
+          "ok": false,
+          "stop": "",
+          "p95_ms": 1.0317777999262032,
+          "penetration_s": 0.0,
+          "peak": 0.017855607842590583
+        },
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 4,
+            "material": 1,
+            "sub": 2,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.06067487071581468,
+          "cuts": 0,
+          "volume": 0.9630922571710948,
+          "compression": 0.0032274941959144834,
+          "ok": true,
+          "stop": "",
+          "p95_ms": 1.6223234000108275,
+          "penetration_s": 0.0,
+          "peak": 0.01768395819459101
+        }
+      ]
+    },
+    {
+      "seed": 18,
+      "depth": 0.015291444387961955,
+      "model": [
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 3,
+            "material": 0,
+            "sub": 1,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.05996938827913856,
+          "cuts": 0,
+          "volume": 0.9739648611785544,
+          "compression": 0.0031887822525970624,
+          "ok": true,
+          "stop": "",
+          "p95_ms": 0.4442683999513974,
+          "penetration_s": 0.0,
+          "peak": 0.015291444387961955
+        },
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 3,
+            "material": 0,
+            "sub": 2,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.014412625020561953,
+          "cuts": 0,
+          "volume": 0.9930744669305775,
+          "compression": 0.0008205873742008693,
+          "ok": true,
+          "stop": "",
+          "p95_ms": 0.9311708000495854,
+          "penetration_s": 0.0,
+          "peak": 0.015291444387961955
+        }
+      ]
+    },
+    {
+      "seed": 19,
+      "depth": 0.0109655075378115,
+      "model": [
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 3,
+            "material": 2,
+            "sub": 1,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.14982773560712181,
+          "cuts": 0,
+          "volume": 0.9199184423304344,
+          "compression": 0.007775341679298317,
+          "ok": false,
+          "stop": "",
+          "p95_ms": 0.4634484000007433,
+          "penetration_s": 0.0,
+          "peak": 0.010965507537811503
+        },
+        {
+          "kind": "sponge",
+          "cfg": {
+            "kind": "sponge",
+            "n": 3,
+            "material": 2,
+            "sub": 2,
+            "iterations": 6
+          },
+          "pins": [],
+          "pen": 0.0,
+          "strain": 0.05574194659146248,
+          "cuts": 0,
+          "volume": 0.9709793449958849,
+          "compression": 0.0027103761555164335,
+          "ok": true,
+          "stop": "",
+          "p95_ms": 0.8785485999851517,
+          "penetration_s": 0.0,
+          "peak": 0.010965507537811503
+        }
+      ]
+    }
+  ]
+}

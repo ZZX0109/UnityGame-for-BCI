@@ -5,3 +5,5 @@
 2026-12-27T13:53:37+08:00，干净 ../R5 3fae62b 上 python -B Tools/R5Rehab12/cloud_check.py --scope 第三次退出 0。12/12 M 项，旧证据核对、14 个合成文件、5 个 XML 检查、Python 9/11/11/14/30/21 组全过，未启动 Unity。授权环境解决 NuGet 互斥锁。无原分支改动。
 
 2026-12-27T13:59:57+08:00，阶段记录。7a61156e A01–04、P04 首次保护测试 5/5，e36959b8 实跑 study.py ../cache ../real，退出 0，UCI 尾行修复与时序劣化见 A/README。2f00cc38 数据与面板已读回远端。B01–08 模型、X01 试跑，python -B Tools/R6/check.py --module B --fixtures 6/6，--integration --fixtures 1/1。普通自由刚体为简化对照，未调用 Unity 抓握。下一项 C01。
+
+2026-12-27T14:04:15+08:00。B/X01 4853723e 已同步。C 77936af2，--module C --fixtures 首跑 4 个子用例日志数组类型异常，修复复跑 4/4；soft_study.py ../soft-results 退出 0，20 开发加 100 留出，37→87，13 条仍失败，毛巾松手折叠回展。D06 c72c6b9，Python 3.11 pads.py ../pads 退出 0，240+1200 新试次，低摩擦 reduced 19→155/300，slick 0→0/300。D 3/3，X01–03 3/3，孔板代理。表中 Q 初始按前缀匹配误把 Q03–06 提前标成进行中，已改为精确匹配并按当前阶段登记。E01 先核映射。

@@ -1,0 +1,1249 @@
+{
+  "n": 7296,
+  "accepted_total": {
+    "heavy/pinch/adaptive/normal": [
+      67,
+      68
+    ],
+    "heavy/pinch/adaptive/reduced": [
+      0,
+      68
+    ],
+    "heavy/tripod/adaptive/normal": [
+      68,
+      68
+    ],
+    "heavy/tripod/adaptive/reduced": [
+      0,
+      68
+    ],
+    "heavy/wrap/adaptive/normal": [
+      67,
+      68
+    ],
+    "heavy/wrap/adaptive/reduced": [
+      2,
+      68
+    ],
+    "light/pinch/adaptive/normal": [
+      65,
+      65
+    ],
+    "light/pinch/adaptive/reduced": [
+      63,
+      65
+    ],
+    "light/tripod/adaptive/normal": [
+      65,
+      65
+    ],
+    "light/tripod/adaptive/reduced": [
+      64,
+      65
+    ],
+    "light/wrap/adaptive/normal": [
+      65,
+      65
+    ],
+    "light/wrap/adaptive/reduced": [
+      49,
+      65
+    ],
+    "medium/pinch/adaptive/normal": [
+      121,
+      123
+    ],
+    "medium/pinch/adaptive/reduced": [
+      83,
+      123
+    ],
+    "medium/tripod/adaptive/normal": [
+      123,
+      123
+    ],
+    "medium/tripod/adaptive/reduced": [
+      81,
+      123
+    ],
+    "medium/wrap/adaptive/normal": [
+      122,
+      123
+    ],
+    "medium/wrap/adaptive/reduced": [
+      92,
+      123
+    ],
+    "heavy/pinch/original/normal": [
+      26,
+      30
+    ],
+    "heavy/pinch/high_open/normal": [
+      28,
+      30
+    ],
+    "heavy/pinch/landing/normal": [
+      28,
+      30
+    ],
+    "heavy/pinch/fixed/normal": [
+      28,
+      30
+    ],
+    "heavy/pinch/high/normal": [
+      30,
+      30
+    ],
+    "heavy/pinch/original/reduced": [
+      0,
+      30
+    ],
+    "heavy/pinch/high_open/reduced": [
+      0,
+      30
+    ],
+    "heavy/pinch/landing/reduced": [
+      0,
+      30
+    ],
+    "heavy/pinch/fixed/reduced": [
+      0,
+      30
+    ],
+    "heavy/pinch/high/reduced": [
+      2,
+      30
+    ],
+    "heavy/pinch/adaptive/slick": [
+      0,
+      30
+    ],
+    "heavy/pinch/adaptive/no_thumb": [
+      0,
+      30
+    ],
+    "heavy/pinch/adaptive/blind_thumb": [
+      0,
+      30
+    ],
+    "heavy/pinch/adaptive/cut_thumb": [
+      0,
+      30
+    ],
+    "heavy/pinch/adaptive/blind_support": [
+      0,
+      30
+    ],
+    "heavy/tripod/original/normal": [
+      28,
+      30
+    ],
+    "heavy/tripod/high_open/normal": [
+      29,
+      30
+    ],
+    "heavy/tripod/landing/normal": [
+      30,
+      30
+    ],
+    "heavy/tripod/fixed/normal": [
+      29,
+      30
+    ],
+    "heavy/tripod/high/normal": [
+      30,
+      30
+    ],
+    "heavy/tripod/original/reduced": [
+      0,
+      30
+    ],
+    "heavy/tripod/high_open/reduced": [
+      1,
+      30
+    ],
+    "heavy/tripod/landing/reduced": [
+      0,
+      30
+    ],
+    "heavy/tripod/fixed/reduced": [
+      0,
+      30
+    ],
+    "heavy/tripod/high/reduced": [
+      1,
+      30
+    ],
+    "heavy/tripod/adaptive/slick": [
+      0,
+      30
+    ],
+    "heavy/tripod/adaptive/no_thumb": [
+      0,
+      30
+    ],
+    "heavy/tripod/adaptive/blind_thumb": [
+      0,
+      30
+    ],
+    "heavy/tripod/adaptive/cut_thumb": [
+      0,
+      30
+    ],
+    "heavy/tripod/adaptive/blind_support": [
+      0,
+      30
+    ],
+    "heavy/wrap/original/normal": [
+      30,
+      30
+    ],
+    "heavy/wrap/high_open/normal": [
+      25,
+      30
+    ],
+    "heavy/wrap/landing/normal": [
+      30,
+      30
+    ],
+    "heavy/wrap/fixed/normal": [
+      30,
+      30
+    ],
+    "heavy/wrap/high/normal": [
+      30,
+      30
+    ],
+    "heavy/wrap/original/reduced": [
+      0,
+      30
+    ],
+    "heavy/wrap/high_open/reduced": [
+      1,
+      30
+    ],
+    "heavy/wrap/landing/reduced": [
+      0,
+      30
+    ],
+    "heavy/wrap/fixed/reduced": [
+      0,
+      30
+    ],
+    "heavy/wrap/high/reduced": [
+      2,
+      30
+    ],
+    "heavy/wrap/adaptive/slick": [
+      0,
+      30
+    ],
+    "heavy/wrap/adaptive/no_thumb": [
+      0,
+      30
+    ],
+    "heavy/wrap/adaptive/blind_thumb": [
+      0,
+      30
+    ],
+    "heavy/wrap/adaptive/cut_thumb": [
+      0,
+      30
+    ],
+    "heavy/wrap/adaptive/blind_support": [
+      0,
+      30
+    ],
+    "medium/pinch/original/normal": [
+      55,
+      63
+    ],
+    "medium/pinch/high_open/normal": [
+      50,
+      63
+    ],
+    "medium/pinch/landing/normal": [
+      61,
+      63
+    ],
+    "medium/pinch/fixed/normal": [
+      62,
+      63
+    ],
+    "medium/pinch/high/normal": [
+      61,
+      63
+    ],
+    "medium/pinch/original/reduced": [
+      0,
+      63
+    ],
+    "medium/pinch/high_open/reduced": [
+      7,
+      63
+    ],
+    "medium/pinch/landing/reduced": [
+      1,
+      63
+    ],
+    "medium/pinch/fixed/reduced": [
+      1,
+      63
+    ],
+    "medium/pinch/high/reduced": [
+      52,
+      63
+    ],
+    "medium/pinch/adaptive/slick": [
+      0,
+      63
+    ],
+    "medium/pinch/adaptive/no_thumb": [
+      0,
+      63
+    ],
+    "medium/pinch/adaptive/blind_thumb": [
+      0,
+      63
+    ],
+    "medium/pinch/adaptive/cut_thumb": [
+      0,
+      63
+    ],
+    "medium/pinch/adaptive/blind_support": [
+      0,
+      63
+    ],
+    "medium/tripod/original/normal": [
+      59,
+      63
+    ],
+    "medium/tripod/high_open/normal": [
+      54,
+      63
+    ],
+    "medium/tripod/landing/normal": [
+      63,
+      63
+    ],
+    "medium/tripod/fixed/normal": [
+      63,
+      63
+    ],
+    "medium/tripod/high/normal": [
+      63,
+      63
+    ],
+    "medium/tripod/original/reduced": [
+      0,
+      63
+    ],
+    "medium/tripod/high_open/reduced": [
+      7,
+      63
+    ],
+    "medium/tripod/landing/reduced": [
+      0,
+      63
+    ],
+    "medium/tripod/fixed/reduced": [
+      0,
+      63
+    ],
+    "medium/tripod/high/reduced": [
+      61,
+      63
+    ],
+    "medium/tripod/adaptive/slick": [
+      0,
+      63
+    ],
+    "medium/tripod/adaptive/no_thumb": [
+      0,
+      63
+    ],
+    "medium/tripod/adaptive/blind_thumb": [
+      0,
+      63
+    ],
+    "medium/tripod/adaptive/cut_thumb": [
+      0,
+      63
+    ],
+    "medium/tripod/adaptive/blind_support": [
+      0,
+      63
+    ],
+    "medium/wrap/original/normal": [
+      56,
+      63
+    ],
+    "medium/wrap/high_open/normal": [
+      53,
+      63
+    ],
+    "medium/wrap/landing/normal": [
+      63,
+      63
+    ],
+    "medium/wrap/fixed/normal": [
+      62,
+      63
+    ],
+    "medium/wrap/high/normal": [
+      63,
+      63
+    ],
+    "medium/wrap/original/reduced": [
+      2,
+      63
+    ],
+    "medium/wrap/high_open/reduced": [
+      10,
+      63
+    ],
+    "medium/wrap/landing/reduced": [
+      2,
+      63
+    ],
+    "medium/wrap/fixed/reduced": [
+      1,
+      63
+    ],
+    "medium/wrap/high/reduced": [
+      59,
+      63
+    ],
+    "medium/wrap/adaptive/slick": [
+      0,
+      63
+    ],
+    "medium/wrap/adaptive/no_thumb": [
+      0,
+      63
+    ],
+    "medium/wrap/adaptive/blind_thumb": [
+      0,
+      63
+    ],
+    "medium/wrap/adaptive/cut_thumb": [
+      0,
+      63
+    ],
+    "medium/wrap/adaptive/blind_support": [
+      0,
+      63
+    ],
+    "light/pinch/original/normal": [
+      26,
+      35
+    ],
+    "light/pinch/high_open/normal": [
+      24,
+      35
+    ],
+    "light/pinch/landing/normal": [
+      35,
+      35
+    ],
+    "light/pinch/fixed/normal": [
+      35,
+      35
+    ],
+    "light/pinch/high/normal": [
+      35,
+      35
+    ],
+    "light/pinch/original/reduced": [
+      4,
+      35
+    ],
+    "light/pinch/high_open/reduced": [
+      2,
+      35
+    ],
+    "light/pinch/landing/reduced": [
+      29,
+      35
+    ],
+    "light/pinch/fixed/reduced": [
+      34,
+      35
+    ],
+    "light/pinch/high/reduced": [
+      32,
+      35
+    ],
+    "light/pinch/adaptive/slick": [
+      0,
+      35
+    ],
+    "light/pinch/adaptive/no_thumb": [
+      0,
+      35
+    ],
+    "light/pinch/adaptive/blind_thumb": [
+      0,
+      35
+    ],
+    "light/pinch/adaptive/cut_thumb": [
+      0,
+      35
+    ],
+    "light/pinch/adaptive/blind_support": [
+      0,
+      35
+    ],
+    "light/tripod/original/normal": [
+      29,
+      35
+    ],
+    "light/tripod/high_open/normal": [
+      28,
+      35
+    ],
+    "light/tripod/landing/normal": [
+      35,
+      35
+    ],
+    "light/tripod/fixed/normal": [
+      35,
+      35
+    ],
+    "light/tripod/high/normal": [
+      35,
+      35
+    ],
+    "light/tripod/original/reduced": [
+      5,
+      35
+    ],
+    "light/tripod/high_open/reduced": [
+      5,
+      35
+    ],
+    "light/tripod/landing/reduced": [
+      29,
+      35
+    ],
+    "light/tripod/fixed/reduced": [
+      33,
+      35
+    ],
+    "light/tripod/high/reduced": [
+      32,
+      35
+    ],
+    "light/tripod/adaptive/slick": [
+      0,
+      35
+    ],
+    "light/tripod/adaptive/no_thumb": [
+      0,
+      35
+    ],
+    "light/tripod/adaptive/blind_thumb": [
+      0,
+      35
+    ],
+    "light/tripod/adaptive/cut_thumb": [
+      0,
+      35
+    ],
+    "light/tripod/adaptive/blind_support": [
+      0,
+      35
+    ],
+    "light/wrap/original/normal": [
+      29,
+      35
+    ],
+    "light/wrap/high_open/normal": [
+      28,
+      35
+    ],
+    "light/wrap/landing/normal": [
+      35,
+      35
+    ],
+    "light/wrap/fixed/normal": [
+      35,
+      35
+    ],
+    "light/wrap/high/normal": [
+      34,
+      35
+    ],
+    "light/wrap/original/reduced": [
+      7,
+      35
+    ],
+    "light/wrap/high_open/reduced": [
+      11,
+      35
+    ],
+    "light/wrap/landing/reduced": [
+      30,
+      35
+    ],
+    "light/wrap/fixed/reduced": [
+      24,
+      35
+    ],
+    "light/wrap/high/reduced": [
+      23,
+      35
+    ],
+    "light/wrap/adaptive/slick": [
+      0,
+      35
+    ],
+    "light/wrap/adaptive/no_thumb": [
+      0,
+      35
+    ],
+    "light/wrap/adaptive/blind_thumb": [
+      0,
+      35
+    ],
+    "light/wrap/adaptive/cut_thumb": [
+      0,
+      35
+    ],
+    "light/wrap/adaptive/blind_support": [
+      0,
+      35
+    ]
+  },
+  "slickHeavy": [
+    [
+      "10000",
+      "pinch",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10000",
+      "tripod",
+      "adaptive",
+      "no_lift",
+      "drift"
+    ],
+    [
+      "10000",
+      "wrap",
+      "adaptive",
+      "no_lift",
+      "drift"
+    ],
+    [
+      "10006",
+      "pinch",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10006",
+      "tripod",
+      "adaptive",
+      "no_lift",
+      "drift"
+    ],
+    [
+      "10006",
+      "wrap",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10014",
+      "pinch",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10014",
+      "tripod",
+      "adaptive",
+      "no_lift",
+      "drift"
+    ],
+    [
+      "10014",
+      "wrap",
+      "adaptive",
+      "no_lift",
+      "drift"
+    ],
+    [
+      "10016",
+      "pinch",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10016",
+      "tripod",
+      "adaptive",
+      "no_lift",
+      "drift"
+    ],
+    [
+      "10016",
+      "wrap",
+      "adaptive",
+      "no_lift",
+      "no_opposition"
+    ],
+    [
+      "10017",
+      "pinch",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10017",
+      "tripod",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10017",
+      "wrap",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10018",
+      "pinch",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10018",
+      "tripod",
+      "adaptive",
+      "no_lift",
+      "drift"
+    ],
+    [
+      "10018",
+      "wrap",
+      "adaptive",
+      "no_lift",
+      "drift"
+    ],
+    [
+      "10019",
+      "pinch",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10019",
+      "tripod",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10019",
+      "wrap",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10024",
+      "pinch",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10024",
+      "tripod",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10024",
+      "wrap",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10031",
+      "pinch",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10031",
+      "tripod",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10031",
+      "wrap",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10035",
+      "pinch",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10035",
+      "tripod",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10035",
+      "wrap",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10041",
+      "pinch",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10041",
+      "tripod",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10041",
+      "wrap",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10042",
+      "pinch",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10042",
+      "tripod",
+      "adaptive",
+      "no_lift",
+      "drift"
+    ],
+    [
+      "10042",
+      "wrap",
+      "adaptive",
+      "no_lift",
+      "drift"
+    ],
+    [
+      "10047",
+      "pinch",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10047",
+      "tripod",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10047",
+      "wrap",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10048",
+      "pinch",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10048",
+      "tripod",
+      "adaptive",
+      "no_lift",
+      "drift"
+    ],
+    [
+      "10048",
+      "wrap",
+      "adaptive",
+      "no_lift",
+      "drift"
+    ],
+    [
+      "10049",
+      "pinch",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10049",
+      "tripod",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10049",
+      "wrap",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10050",
+      "pinch",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10050",
+      "tripod",
+      "adaptive",
+      "no_lift",
+      "drift"
+    ],
+    [
+      "10050",
+      "wrap",
+      "adaptive",
+      "no_lift",
+      "drift"
+    ],
+    [
+      "10058",
+      "pinch",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10058",
+      "tripod",
+      "adaptive",
+      "no_lift",
+      "drift"
+    ],
+    [
+      "10058",
+      "wrap",
+      "adaptive",
+      "no_lift",
+      "drift"
+    ],
+    [
+      "10060",
+      "pinch",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10060",
+      "tripod",
+      "adaptive",
+      "no_lift",
+      "drift"
+    ],
+    [
+      "10060",
+      "wrap",
+      "adaptive",
+      "no_lift",
+      "drift"
+    ],
+    [
+      "10073",
+      "pinch",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10073",
+      "tripod",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10073",
+      "wrap",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10075",
+      "pinch",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10075",
+      "tripod",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10075",
+      "wrap",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10078",
+      "pinch",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10078",
+      "tripod",
+      "adaptive",
+      "no_lift",
+      "drift"
+    ],
+    [
+      "10078",
+      "wrap",
+      "adaptive",
+      "no_lift",
+      "drift"
+    ],
+    [
+      "10079",
+      "pinch",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10079",
+      "tripod",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10079",
+      "wrap",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10082",
+      "pinch",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10082",
+      "tripod",
+      "adaptive",
+      "no_lift",
+      "drift"
+    ],
+    [
+      "10082",
+      "wrap",
+      "adaptive",
+      "no_lift",
+      "drift"
+    ],
+    [
+      "10089",
+      "pinch",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10089",
+      "tripod",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10089",
+      "wrap",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10091",
+      "pinch",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10091",
+      "tripod",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10091",
+      "wrap",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10095",
+      "pinch",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10095",
+      "tripod",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10095",
+      "wrap",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10117",
+      "pinch",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10117",
+      "tripod",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10117",
+      "wrap",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10120",
+      "pinch",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10120",
+      "tripod",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10120",
+      "wrap",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10123",
+      "pinch",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10123",
+      "tripod",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10123",
+      "wrap",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10127",
+      "pinch",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10127",
+      "tripod",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ],
+    [
+      "10127",
+      "wrap",
+      "adaptive",
+      "no_lift",
+      "slip"
+    ]
+  ]
+}

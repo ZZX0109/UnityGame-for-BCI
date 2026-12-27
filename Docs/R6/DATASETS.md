@@ -9,3 +9,7 @@
 * [AndyData](https://zenodo.org/records/1472214) 待查文件、大小和许可，仅在允许时分析配对运动趋势。其余候选不默认导入，尤其不使用受限的 ARCTIC、PartNet-Mobility、ContactPose、公司数据或厂商模型。
 
 A/manifest.json 保存 9 个实际文件的字节数与 SHA256。查阅 CC BY 4.0 署名和修改说明后运行 python -B Tools/R6/acquire.py --cc-by-4 ../cache。A 使用去直流窗口统计和标准化回归，未发布权重。PhysioNet 的实际目录为 participant 而非介绍中的 subject。按 MotionSequence.txt，16 握拳，17 静息。头文件映射 1–16、18–23、26–31，校验 16 位交织格式、首值与校验和。
+
+E 检查 CMU 原站 FAQ 503/403 后，另查 fairmotion 存档仓库的示例清单、数据出处与许可。仅核实来源且使用许可允许的样本才作实测，不继承代码许可。候选 CMU 公开动捕的离线分析按计划中 E1 的官方声明，不再分发。
+
+E1 只读 [fairmotion/tests/data](https://github.com/facebookresearch/fairmotion/tree/e400e564deac93bb74ffecd9c366d76b3406e217/tests/data) 下 01.asf、01_01.amc、11.asf、11_01.amc 作为匹配测试记录。BSD-3-Clause 针对 fairmotion 代码；不搬运代码或人体记录。文件头与实际比例另核。使用所给 CMU 非再分发分析授权说明。
