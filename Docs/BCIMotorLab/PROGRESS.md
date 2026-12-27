@@ -129,3 +129,8 @@ run_csharp.py 49 项通过，仅独立 .NET 和本机模拟环回。regression.p
 从 ce5cd92 恢复。初测 32 项有 15 项失败。CSV 整文件预读时，停止后的坏行会覆盖信号失效，未闭合的引号还会被误读。现按解码块或首个无效点交付 CSV。先检查本行时钟、宽度、掩码与数字，再判信号质量。CSV 和 JSONL 都在消费当前行时严格检查 UTF-8，后续损坏字节不再抢先报错。CSV 直接读取仍可验证余下行，解码器在 STOP 后不再取行。
 新增 40 项通过，计入实验台 233 项及完整 Python 回归 401 项。另有 20 个子测试，1 项 Windows 共享锁跳过及 1 条 anyio 弃用警告。独立 C# 79 项通过。36 秒合成示例评价不变，命令行复现有效失效在 1120 ms 停止，错误时钟不写文件。未启动 Unity 或接触真机。
 恢复时核对分支后运行 test_csv_boundaries.py、test_fragment_faults.py 和 regression.py。后续复查异常数字与单位换算边界。
+
+## 2026-12-27 14:14:17 北京时间 · document CSV stop ordering and offline test evidence · 检查点 4801a49
+
+已核验远端代码 4801a49。架构与本地复测说明已区分 CSV 逐行校验、JSONL 分片校验、STOP 终止与继续读取整份文件的用途。归档 40 项专项、401 项 Python 通过、79 项 C# 通过及平台跳过项。GitHub 未返回对应工作流。Unity 与真机按用户要求暂缓。
+恢复时核对当前分支与远端，复测 test_csv_boundaries.py 和 test_fragment_faults.py。下一步关注极端数值在单位换算和显示阶段的处理。
