@@ -1,0 +1,178 @@
+{
+  "sha": "df578e4f286042b8e1060c6209595e530a7add33",
+  "cmd": [
+    "Tools/R6/surface_study.py",
+    "../r61next/fold",
+    "fold"
+  ],
+  "rows": [
+    {
+      "ok": true,
+      "case": "dual",
+      "n": 7,
+      "material": 2,
+      "sub": 4,
+      "peak": 0.0009150887779999532,
+      "contacts": [
+        1612,
+        5171
+      ],
+      "overlap": 1.0,
+      "stretch": 0.03930518837194419,
+      "collision": 0.0,
+      "reason": "",
+      "ms95": {
+        "vector": 6.7884099982620665,
+        "hash": 22.629019548185155
+      },
+      "frames": 160
+    },
+    {
+      "ok": false,
+      "case": "dual",
+      "n": 7,
+      "material": 2,
+      "sub": 2,
+      "peak": 0.001095836734379743,
+      "contacts": [
+        39,
+        142
+      ],
+      "overlap": 0.0,
+      "stretch": 0.0973783425393302,
+      "collision": 0.0,
+      "reason": "fold_unstable",
+      "ms95": {
+        "hash": 8.827093956642784,
+        "vector": 3.9017422408505804
+      },
+      "frames": 160
+    },
+    {
+      "ok": true,
+      "case": "dual",
+      "n": 7,
+      "material": 2,
+      "sub": 8,
+      "peak": 0.0003225473048742442,
+      "contacts": [
+        2661,
+        8711
+      ],
+      "overlap": 1.0,
+      "stretch": 0.014761005712047082,
+      "collision": 0.0,
+      "reason": "",
+      "ms95": {
+        "vector": 13.53021689501474,
+        "hash": 46.6499726564507
+      },
+      "frames": 160
+    },
+    {
+      "ok": false,
+      "case": "lost",
+      "n": 7,
+      "material": 2,
+      "sub": 4,
+      "peak": 2.848036358337955e-07,
+      "contacts": [
+        37,
+        0
+      ],
+      "overlap": 0.0,
+      "stretch": 9.325873406851315e-15,
+      "collision": 0.0,
+      "reason": "fold_unstable",
+      "ms95": {
+        "hash": 19.359474199154644,
+        "vector": 4.857196193188425
+      },
+      "frames": 160
+    },
+    {
+      "ok": false,
+      "case": "single",
+      "n": 7,
+      "material": 2,
+      "sub": 4,
+      "peak": 6.250509235108254e-08,
+      "contacts": [
+        9,
+        0
+      ],
+      "overlap": 0.0,
+      "stretch": 9.769962616701378e-15,
+      "collision": 0.0,
+      "reason": "fold_unstable",
+      "ms95": {
+        "vector": 5.503063539799766,
+        "hash": 16.839458593312884
+      },
+      "frames": 160
+    },
+    {
+      "ok": true,
+      "case": "asymmetric",
+      "n": 7,
+      "material": 2,
+      "sub": 4,
+      "peak": 0.0011443214769311016,
+      "contacts": [
+        635,
+        4743
+      ],
+      "overlap": 0.9523809523809523,
+      "stretch": 0.04204144777979901,
+      "collision": 0.0,
+      "reason": "",
+      "ms95": {
+        "hash": 20.268351896811502,
+        "vector": 8.120412759308232
+      },
+      "frames": 160
+    },
+    {
+      "ok": true,
+      "case": "relift",
+      "n": 7,
+      "material": 2,
+      "sub": 4,
+      "peak": 0.0011852609868056767,
+      "contacts": [
+        1249,
+        3365
+      ],
+      "overlap": 1.0,
+      "stretch": 0.03925469450688146,
+      "collision": 0.0,
+      "reason": "",
+      "ms95": {
+        "vector": 8.569807699677767,
+        "hash": 27.22642758890288
+      },
+      "frames": 160
+    },
+    {
+      "ok": false,
+      "case": "loss",
+      "n": 7,
+      "material": 2,
+      "sub": 4,
+      "peak": 0,
+      "contacts": [
+        0,
+        0
+      ],
+      "overlap": 0.0,
+      "stretch": 0.04160199605578874,
+      "collision": 0.0,
+      "reason": "loss_or_jump",
+      "ms95": {
+        "hash": 18.067538891045842,
+        "vector": 4.447986390732694
+      },
+      "frames": 23
+    }
+  ]
+}

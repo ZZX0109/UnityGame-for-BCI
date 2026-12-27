@@ -1,0 +1,868 @@
+{
+  "cmd": [
+    "Tools/R6/recorded_pick.py",
+    "../R61-cache",
+    "../r61next/recorded.json"
+  ],
+  "sha": "d6e01cc5acbb28893f3f3a889db7e6f17e4e63a5",
+  "seed": 71004,
+  "groups": [
+    {
+      "task": "X05",
+      "release_tick": 310,
+      "calibrated": false,
+      "rest": false,
+      "n": 5,
+      "held": 5,
+      "outcomes": {
+        "completed": 5
+      }
+    },
+    {
+      "task": "X05",
+      "release_tick": 310,
+      "calibrated": false,
+      "rest": true,
+      "n": 5,
+      "held": 0,
+      "outcomes": {
+        "no_fresh_close": 5
+      }
+    },
+    {
+      "task": "X05",
+      "release_tick": 310,
+      "calibrated": true,
+      "rest": false,
+      "n": 5,
+      "held": 4,
+      "outcomes": {
+        "no_fresh_close": 1,
+        "completed": 4
+      }
+    },
+    {
+      "task": "X05",
+      "release_tick": 310,
+      "calibrated": true,
+      "rest": true,
+      "n": 5,
+      "held": 0,
+      "outcomes": {
+        "no_fresh_close": 5
+      }
+    },
+    {
+      "task": "X05",
+      "release_tick": 414,
+      "calibrated": false,
+      "rest": false,
+      "n": 5,
+      "held": 5,
+      "outcomes": {
+        "wrist_or_signal_loss": 5
+      }
+    },
+    {
+      "task": "X05",
+      "release_tick": 414,
+      "calibrated": false,
+      "rest": true,
+      "n": 5,
+      "held": 0,
+      "outcomes": {
+        "no_fresh_close": 5
+      }
+    },
+    {
+      "task": "X05",
+      "release_tick": 414,
+      "calibrated": true,
+      "rest": false,
+      "n": 5,
+      "held": 4,
+      "outcomes": {
+        "no_fresh_close": 1,
+        "wrist_or_signal_loss": 4
+      }
+    },
+    {
+      "task": "X05",
+      "release_tick": 414,
+      "calibrated": true,
+      "rest": true,
+      "n": 5,
+      "held": 0,
+      "outcomes": {
+        "no_fresh_close": 5
+      }
+    },
+    {
+      "task": "X05_key_unlock",
+      "release_tick": 414,
+      "calibrated": false,
+      "rest": false,
+      "n": 5,
+      "held": 5,
+      "outcomes": {
+        "wrist_or_signal_loss": 5
+      }
+    },
+    {
+      "task": "X05_key_unlock",
+      "release_tick": 414,
+      "calibrated": false,
+      "rest": true,
+      "n": 5,
+      "held": 0,
+      "outcomes": {
+        "no_fresh_close": 5
+      }
+    },
+    {
+      "task": "X05_key_unlock",
+      "release_tick": 414,
+      "calibrated": true,
+      "rest": false,
+      "n": 5,
+      "held": 4,
+      "outcomes": {
+        "no_fresh_close": 1,
+        "wrist_or_signal_loss": 4
+      }
+    },
+    {
+      "task": "X05_key_unlock",
+      "release_tick": 414,
+      "calibrated": true,
+      "rest": true,
+      "n": 5,
+      "held": 0,
+      "outcomes": {
+        "no_fresh_close": 5
+      }
+    }
+  ],
+  "rows": [
+    {
+      "person": 2,
+      "day": 2,
+      "calibrated": false,
+      "rest": false,
+      "task": "X05",
+      "release_tick": 310,
+      "held": true,
+      "result": "completed",
+      "stage": "done",
+      "elapsed_ms": 6260
+    },
+    {
+      "person": 2,
+      "day": 2,
+      "calibrated": false,
+      "rest": false,
+      "task": "X05",
+      "release_tick": 414,
+      "held": true,
+      "result": "wrist_or_signal_loss",
+      "stage": "place",
+      "elapsed_ms": 7040
+    },
+    {
+      "person": 2,
+      "day": 2,
+      "calibrated": false,
+      "rest": false,
+      "task": "X05_key_unlock",
+      "release_tick": 414,
+      "held": true,
+      "result": "wrist_or_signal_loss",
+      "stage": "lower",
+      "elapsed_ms": 7040
+    },
+    {
+      "person": 2,
+      "day": 2,
+      "calibrated": false,
+      "rest": true,
+      "task": "X05",
+      "release_tick": 310,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 2,
+      "day": 2,
+      "calibrated": false,
+      "rest": true,
+      "task": "X05",
+      "release_tick": 414,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 2,
+      "day": 2,
+      "calibrated": false,
+      "rest": true,
+      "task": "X05_key_unlock",
+      "release_tick": 414,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 3,
+      "day": 2,
+      "calibrated": false,
+      "rest": false,
+      "task": "X05",
+      "release_tick": 310,
+      "held": true,
+      "result": "completed",
+      "stage": "done",
+      "elapsed_ms": 6260
+    },
+    {
+      "person": 3,
+      "day": 2,
+      "calibrated": false,
+      "rest": false,
+      "task": "X05",
+      "release_tick": 414,
+      "held": true,
+      "result": "wrist_or_signal_loss",
+      "stage": "place",
+      "elapsed_ms": 7040
+    },
+    {
+      "person": 3,
+      "day": 2,
+      "calibrated": false,
+      "rest": false,
+      "task": "X05_key_unlock",
+      "release_tick": 414,
+      "held": true,
+      "result": "wrist_or_signal_loss",
+      "stage": "lower",
+      "elapsed_ms": 7040
+    },
+    {
+      "person": 3,
+      "day": 2,
+      "calibrated": false,
+      "rest": true,
+      "task": "X05",
+      "release_tick": 310,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 3,
+      "day": 2,
+      "calibrated": false,
+      "rest": true,
+      "task": "X05",
+      "release_tick": 414,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 3,
+      "day": 2,
+      "calibrated": false,
+      "rest": true,
+      "task": "X05_key_unlock",
+      "release_tick": 414,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 4,
+      "day": 2,
+      "calibrated": false,
+      "rest": false,
+      "task": "X05",
+      "release_tick": 310,
+      "held": true,
+      "result": "completed",
+      "stage": "done",
+      "elapsed_ms": 6260
+    },
+    {
+      "person": 4,
+      "day": 2,
+      "calibrated": false,
+      "rest": false,
+      "task": "X05",
+      "release_tick": 414,
+      "held": true,
+      "result": "wrist_or_signal_loss",
+      "stage": "place",
+      "elapsed_ms": 7040
+    },
+    {
+      "person": 4,
+      "day": 2,
+      "calibrated": false,
+      "rest": false,
+      "task": "X05_key_unlock",
+      "release_tick": 414,
+      "held": true,
+      "result": "wrist_or_signal_loss",
+      "stage": "return",
+      "elapsed_ms": 7040
+    },
+    {
+      "person": 4,
+      "day": 2,
+      "calibrated": false,
+      "rest": true,
+      "task": "X05",
+      "release_tick": 310,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 4,
+      "day": 2,
+      "calibrated": false,
+      "rest": true,
+      "task": "X05",
+      "release_tick": 414,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 4,
+      "day": 2,
+      "calibrated": false,
+      "rest": true,
+      "task": "X05_key_unlock",
+      "release_tick": 414,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 5,
+      "day": 2,
+      "calibrated": false,
+      "rest": false,
+      "task": "X05",
+      "release_tick": 310,
+      "held": true,
+      "result": "completed",
+      "stage": "done",
+      "elapsed_ms": 6260
+    },
+    {
+      "person": 5,
+      "day": 2,
+      "calibrated": false,
+      "rest": false,
+      "task": "X05",
+      "release_tick": 414,
+      "held": true,
+      "result": "wrist_or_signal_loss",
+      "stage": "place",
+      "elapsed_ms": 7040
+    },
+    {
+      "person": 5,
+      "day": 2,
+      "calibrated": false,
+      "rest": false,
+      "task": "X05_key_unlock",
+      "release_tick": 414,
+      "held": true,
+      "result": "wrist_or_signal_loss",
+      "stage": "lower",
+      "elapsed_ms": 7040
+    },
+    {
+      "person": 5,
+      "day": 2,
+      "calibrated": false,
+      "rest": true,
+      "task": "X05",
+      "release_tick": 310,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 5,
+      "day": 2,
+      "calibrated": false,
+      "rest": true,
+      "task": "X05",
+      "release_tick": 414,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 5,
+      "day": 2,
+      "calibrated": false,
+      "rest": true,
+      "task": "X05_key_unlock",
+      "release_tick": 414,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 6,
+      "day": 2,
+      "calibrated": false,
+      "rest": false,
+      "task": "X05",
+      "release_tick": 310,
+      "held": true,
+      "result": "completed",
+      "stage": "done",
+      "elapsed_ms": 6260
+    },
+    {
+      "person": 6,
+      "day": 2,
+      "calibrated": false,
+      "rest": false,
+      "task": "X05",
+      "release_tick": 414,
+      "held": true,
+      "result": "wrist_or_signal_loss",
+      "stage": "place",
+      "elapsed_ms": 7040
+    },
+    {
+      "person": 6,
+      "day": 2,
+      "calibrated": false,
+      "rest": false,
+      "task": "X05_key_unlock",
+      "release_tick": 414,
+      "held": true,
+      "result": "wrist_or_signal_loss",
+      "stage": "lower",
+      "elapsed_ms": 7040
+    },
+    {
+      "person": 6,
+      "day": 2,
+      "calibrated": false,
+      "rest": true,
+      "task": "X05",
+      "release_tick": 310,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 6,
+      "day": 2,
+      "calibrated": false,
+      "rest": true,
+      "task": "X05",
+      "release_tick": 414,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 6,
+      "day": 2,
+      "calibrated": false,
+      "rest": true,
+      "task": "X05_key_unlock",
+      "release_tick": 414,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 2,
+      "day": 2,
+      "calibrated": true,
+      "rest": false,
+      "task": "X05",
+      "release_tick": 310,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 2,
+      "day": 2,
+      "calibrated": true,
+      "rest": false,
+      "task": "X05",
+      "release_tick": 414,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 2,
+      "day": 2,
+      "calibrated": true,
+      "rest": false,
+      "task": "X05_key_unlock",
+      "release_tick": 414,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 2,
+      "day": 2,
+      "calibrated": true,
+      "rest": true,
+      "task": "X05",
+      "release_tick": 310,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 2,
+      "day": 2,
+      "calibrated": true,
+      "rest": true,
+      "task": "X05",
+      "release_tick": 414,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 2,
+      "day": 2,
+      "calibrated": true,
+      "rest": true,
+      "task": "X05_key_unlock",
+      "release_tick": 414,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 3,
+      "day": 2,
+      "calibrated": true,
+      "rest": false,
+      "task": "X05",
+      "release_tick": 310,
+      "held": true,
+      "result": "completed",
+      "stage": "done",
+      "elapsed_ms": 6260
+    },
+    {
+      "person": 3,
+      "day": 2,
+      "calibrated": true,
+      "rest": false,
+      "task": "X05",
+      "release_tick": 414,
+      "held": true,
+      "result": "wrist_or_signal_loss",
+      "stage": "place",
+      "elapsed_ms": 7040
+    },
+    {
+      "person": 3,
+      "day": 2,
+      "calibrated": true,
+      "rest": false,
+      "task": "X05_key_unlock",
+      "release_tick": 414,
+      "held": true,
+      "result": "wrist_or_signal_loss",
+      "stage": "lower",
+      "elapsed_ms": 7040
+    },
+    {
+      "person": 3,
+      "day": 2,
+      "calibrated": true,
+      "rest": true,
+      "task": "X05",
+      "release_tick": 310,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 3,
+      "day": 2,
+      "calibrated": true,
+      "rest": true,
+      "task": "X05",
+      "release_tick": 414,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 3,
+      "day": 2,
+      "calibrated": true,
+      "rest": true,
+      "task": "X05_key_unlock",
+      "release_tick": 414,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 4,
+      "day": 2,
+      "calibrated": true,
+      "rest": false,
+      "task": "X05",
+      "release_tick": 310,
+      "held": true,
+      "result": "completed",
+      "stage": "done",
+      "elapsed_ms": 6260
+    },
+    {
+      "person": 4,
+      "day": 2,
+      "calibrated": true,
+      "rest": false,
+      "task": "X05",
+      "release_tick": 414,
+      "held": true,
+      "result": "wrist_or_signal_loss",
+      "stage": "place",
+      "elapsed_ms": 7040
+    },
+    {
+      "person": 4,
+      "day": 2,
+      "calibrated": true,
+      "rest": false,
+      "task": "X05_key_unlock",
+      "release_tick": 414,
+      "held": true,
+      "result": "wrist_or_signal_loss",
+      "stage": "return",
+      "elapsed_ms": 7040
+    },
+    {
+      "person": 4,
+      "day": 2,
+      "calibrated": true,
+      "rest": true,
+      "task": "X05",
+      "release_tick": 310,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 4,
+      "day": 2,
+      "calibrated": true,
+      "rest": true,
+      "task": "X05",
+      "release_tick": 414,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 4,
+      "day": 2,
+      "calibrated": true,
+      "rest": true,
+      "task": "X05_key_unlock",
+      "release_tick": 414,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 5,
+      "day": 2,
+      "calibrated": true,
+      "rest": false,
+      "task": "X05",
+      "release_tick": 310,
+      "held": true,
+      "result": "completed",
+      "stage": "done",
+      "elapsed_ms": 6260
+    },
+    {
+      "person": 5,
+      "day": 2,
+      "calibrated": true,
+      "rest": false,
+      "task": "X05",
+      "release_tick": 414,
+      "held": true,
+      "result": "wrist_or_signal_loss",
+      "stage": "place",
+      "elapsed_ms": 7040
+    },
+    {
+      "person": 5,
+      "day": 2,
+      "calibrated": true,
+      "rest": false,
+      "task": "X05_key_unlock",
+      "release_tick": 414,
+      "held": true,
+      "result": "wrist_or_signal_loss",
+      "stage": "lower",
+      "elapsed_ms": 7040
+    },
+    {
+      "person": 5,
+      "day": 2,
+      "calibrated": true,
+      "rest": true,
+      "task": "X05",
+      "release_tick": 310,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 5,
+      "day": 2,
+      "calibrated": true,
+      "rest": true,
+      "task": "X05",
+      "release_tick": 414,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 5,
+      "day": 2,
+      "calibrated": true,
+      "rest": true,
+      "task": "X05_key_unlock",
+      "release_tick": 414,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 6,
+      "day": 2,
+      "calibrated": true,
+      "rest": false,
+      "task": "X05",
+      "release_tick": 310,
+      "held": true,
+      "result": "completed",
+      "stage": "done",
+      "elapsed_ms": 6260
+    },
+    {
+      "person": 6,
+      "day": 2,
+      "calibrated": true,
+      "rest": false,
+      "task": "X05",
+      "release_tick": 414,
+      "held": true,
+      "result": "wrist_or_signal_loss",
+      "stage": "place",
+      "elapsed_ms": 7040
+    },
+    {
+      "person": 6,
+      "day": 2,
+      "calibrated": true,
+      "rest": false,
+      "task": "X05_key_unlock",
+      "release_tick": 414,
+      "held": true,
+      "result": "wrist_or_signal_loss",
+      "stage": "lower",
+      "elapsed_ms": 7040
+    },
+    {
+      "person": 6,
+      "day": 2,
+      "calibrated": true,
+      "rest": true,
+      "task": "X05",
+      "release_tick": 310,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 6,
+      "day": 2,
+      "calibrated": true,
+      "rest": true,
+      "task": "X05",
+      "release_tick": 414,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    },
+    {
+      "person": 6,
+      "day": 2,
+      "calibrated": true,
+      "rest": true,
+      "task": "X05_key_unlock",
+      "release_tick": 414,
+      "held": false,
+      "result": "no_fresh_close",
+      "stage": "contact",
+      "elapsed_ms": 3520
+    }
+  ]
+}

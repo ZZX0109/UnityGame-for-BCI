@@ -1,5 +1,20 @@
 # R6.1 交接
 
+## 当前交接 · 2026-12-27 19 时
+
+本次从 ca504753b7fca4909fa0d9427cc5140e39e51fea 继续。已测试和同步的末次代码为 8a8e3653107c104c013311bb17133ed99f22fe7d，当前分支 r6/six-modules。测试、算法差距与回公司所需资料见 [续作清单](FOLLOWUP.md)。清单提交的 SHA 以会话回执为准。未合并。下次先核对工作树、远端 SHA、STATUS 和 PROGRESS 末两条，再从仓库根执行以下命令，使用新的报告目录。
+
+~~~bash
+python -B Tools/R6/r61.py replay --task X05 --seed 65000 --report ../R61-next-65000
+python -B Tools/R6/review.py ../R61-next.html --followup --verify
+~~~
+
+第一条预期两臂均在 2700 ms 提前闭合。第二条复盘 16 个合成场景，同事也可以直接打开交付的 key-review.html，选「拇指压入 · 失败」并切换同刻对照。可操作命令、实录输入和旧失败复现见 [续作清单](FOLLOWUP.md)。Unity 按 [操作手册](UNITY_ACCEPTANCE.md) 运行。下一项优先核对 PICO 腕部、真实握持意图和连续放回记录，暂不签收实物接触精度。不要连接执行器。
+
+撤销可关闭 --trim、--settle、--track-axis、--ramp、--relief、--net 和 --pickup-ui，F 可关掉 Coupled shoulder + elbow。需要完全回到历史代码时，在干净工作树先检查 git log --oneline ca50475..HEAD，按实际依赖从新到旧用 git revert 创建独立撤销提交，不重写历史。复现旧统计优先使用对应的代码 SHA 与冻结配置。
+
+## 早期交接记录
+
 只继续 r6/six-modules。先读 STATUS.csv 和 PROGRESS.md 最后两条。先看 git status -sb 和 git ls-remote origin refs/heads/r6/six-modules。首次读取远端 7b52d06，接纳 R6 尾批的 e09b7e7 后开始。**被测和已同步实现 0eb3af6e696c3d6ee212e7ec347e9ee4d29b12a1**，首批统计与验收步骤见 eb2ef96，实录持续监测为后续新增。最终报告提交以会话回执为准。未合并。第 1 次检查在 15:36:46 +08 读钟，长批次都已落盘，无需重启。
 
 从仓库根目录执行，使用全新报告目录。环境见 [BASELINE](BASELINE.md) 和 [测试环境与各 ID](evidence/tests.json)。需要 Python 3.12、NumPy、SciPy、scikit-learn、Playwright、Chromium 和 .NET 8 SDK，PyBullet 对照单独用 Python 3.11。恢复的第一条行为验证命令如下。

@@ -10,3 +10,7 @@ CMU 源骨架和动作配对只作公开样例分析。2026-12-27 请求 Zenodo 
 - [UCI 481](https://archive.ics.uci.edu/dataset/481/emg%2Bdata%2Bfor%2Bgestures) 的 72 条不改分割，参照 ../A/manifest.json。31 号第 1 段用于 C# 本地文件读取校验。13 个基线文件的哈希和 A/E 指标在 e822a7d 再验通过。
 - [fairmotion 测试数据](https://github.com/facebookresearch/fairmotion/tree/e400e564deac93bb74ffecd9c366d76b3406e217/tests/data) 的 01、11 仅用于已取得样例的姿态回归。CMU 原站与 FAQ 复查受 403/503 限制，未取得五个新主体。网格缩放与失追均为额外注入。旧 HOI、交接按仓库记录只读汇总。
 - [AndyData](https://zenodo.org/records/1472214)、[坐姿伸手](https://zenodo.org/records/10567366)、[布料实测](https://zenodo.org/records/13823986) 均缺可访问的原始文件、对应使用许可与字段说明。另需带尺度和骨骼映射的同一腕部网格及设备帧，才能做同姿态外部复核。ARCTIC、ContactPose 需先核准企业使用范围。没有将任何自建样例标为外部验证。
+
+## 续作复查
+
+2026-12-27 19:07 +08 再查 https://zenodo.org/api/records/ 下的 1472214、10567366 和 13823986，沙箱内与独立复查均返回 403。未取得文件或新许可。已有的 UCI、GRABMyo、CMU 仍沿用原始记录，衍生汇总按人或完整记录报告。未新增参与者，不将相同实录换一个脚本算作新数据。GRABMyo 只在本地授权缓存里重算。交付只包括合成试次和统计，没有原始人体信号、模型权重或视频。

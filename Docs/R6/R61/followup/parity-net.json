@@ -1,0 +1,17 @@
+{
+  "sha": "7af59d3c4e3570ba63ddce2d90934ed5bbf78f55",
+  "samples": 341,
+  "first": null,
+  "max_mm": 1.3537832643101266e-05,
+  "max_deg": 0.0,
+  "max_aid": 1.1102230246251565e-16,
+  "max_work": 6.938893903907228e-18,
+  "max_features": 7.105427357601002e-15,
+  "max_logits": 2.6645352591003757e-15,
+  "accepted": [
+    0.0,
+    1.0,
+    2.0
+  ],
+  "post_stop": 0.0
+}

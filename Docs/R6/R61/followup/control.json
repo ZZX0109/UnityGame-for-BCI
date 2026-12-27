@@ -1,0 +1,64 @@
+{
+  "sha": "1cbc4acd50af8a74a4f5c5729ffeadf49b5704f2",
+  "split": "confirm",
+  "cmd": [
+    "Tools/R6/trim_study.py",
+    "../r61next/control",
+    "control",
+    "confirm"
+  ],
+  "pairs": [
+    {
+      "pair": [
+        "trim+axis",
+        "trim+ramp+axis"
+      ],
+      "n": 100,
+      "before": 100,
+      "after": 100,
+      "cells": {
+        "00": 0,
+        "01": 0,
+        "10": 0,
+        "11": 100
+      },
+      "pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "regressions": [],
+      "recovered": [],
+      "both_success_J": [
+        0.609972494997342,
+        0.609972494997342
+      ]
+    }
+  ],
+  "totals": {
+    "trim+axis": {
+      "n": 100,
+      "success": 100,
+      "fail": {},
+      "mean_J": 0.609972494997342,
+      "p95_cpu_ms": 441.7523356000046,
+      "max_by_field": {
+        "axis_trim_mm": 4.0,
+        "center_mm": 11.445539753152792,
+        "slip_mm": 1.5915994146612338
+      }
+    },
+    "trim+ramp+axis": {
+      "n": 100,
+      "success": 100,
+      "fail": {},
+      "mean_J": 0.609972494997342,
+      "p95_cpu_ms": 412.87225664999596,
+      "max_by_field": {
+        "axis_trim_mm": 4.0,
+        "center_mm": 11.445539753152792,
+        "slip_mm": 1.591599367827133
+      }
+    }
+  }
+}

@@ -1,0 +1,162 @@
+{
+  "sha": "2478980e639ffc0d2399f8c2dfa6606d35046768",
+  "split": "confirm",
+  "cmd": [
+    "Tools/R6/trim_study.py",
+    "../r61next/jitter",
+    "jitter",
+    "confirm"
+  ],
+  "pairs": [
+    {
+      "pair": [
+        "trim+axis",
+        "trim+ease+axis"
+      ],
+      "n": 100,
+      "before": 97,
+      "after": 92,
+      "cells": {
+        "00": 0,
+        "01": 3,
+        "10": 8,
+        "11": 89
+      },
+      "pp": -5.0,
+      "ci95_pp": [
+        -12.0,
+        1.0
+      ],
+      "regressions": [
+        83009,
+        83014,
+        83031,
+        83061,
+        83064,
+        83071,
+        83076,
+        83078
+      ],
+      "recovered": [
+        83053,
+        83082,
+        83093
+      ],
+      "both_success_J": [
+        0.608842384013901,
+        0.608842384013901
+      ]
+    },
+    {
+      "pair": [
+        "trim+axis",
+        "settle+ease+axis"
+      ],
+      "n": 100,
+      "before": 97,
+      "after": 92,
+      "cells": {
+        "00": 0,
+        "01": 3,
+        "10": 8,
+        "11": 89
+      },
+      "pp": -5.0,
+      "ci95_pp": [
+        -12.0,
+        1.0
+      ],
+      "regressions": [
+        83009,
+        83014,
+        83031,
+        83061,
+        83064,
+        83071,
+        83076,
+        83078
+      ],
+      "recovered": [
+        83053,
+        83082,
+        83093
+      ],
+      "both_success_J": [
+        0.608842384013901,
+        0.5109923075376364
+      ]
+    },
+    {
+      "pair": [
+        "trim+ease+axis",
+        "settle+ease+axis"
+      ],
+      "n": 100,
+      "before": 92,
+      "after": 92,
+      "cells": {
+        "00": 8,
+        "01": 0,
+        "10": 0,
+        "11": 92
+      },
+      "pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "regressions": [],
+      "recovered": [],
+      "both_success_J": [
+        0.6114416946187073,
+        0.5129425511950618
+      ]
+    }
+  ],
+  "totals": {
+    "trim+axis": {
+      "n": 100,
+      "success": 97,
+      "fail": {
+        "lost_support": 3
+      },
+      "mean_J": 0.612200911850453,
+      "p95_cpu_ms": 424.8652605000028,
+      "max_by_field": {
+        "axis_trim_mm": 4.0,
+        "center_mm": 20.000000000000025,
+        "slip_mm": 2.152031350976104
+      }
+    },
+    "trim+ease+axis": {
+      "n": 100,
+      "success": 92,
+      "fail": {
+        "lost_support": 6,
+        "slip": 2
+      },
+      "mean_J": 0.612200911850453,
+      "p95_cpu_ms": 427.9811898499993,
+      "max_by_field": {
+        "axis_trim_mm": 4.0,
+        "center_mm": 20.000000000000025,
+        "slip_mm": 8.86270976310413
+      }
+    },
+    "settle+ease+axis": {
+      "n": 100,
+      "success": 92,
+      "fail": {
+        "lost_support": 6,
+        "slip": 2
+      },
+      "mean_J": 0.5144154172753803,
+      "p95_cpu_ms": 418.4212821000031,
+      "max_by_field": {
+        "axis_trim_mm": 4.0,
+        "center_mm": 20.000000000000025,
+        "slip_mm": 8.86270976310413
+      }
+    }
+  }
+}

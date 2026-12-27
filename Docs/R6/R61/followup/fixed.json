@@ -1,0 +1,77 @@
+{
+  "sha": "1cbc4acd50af8a74a4f5c5729ffeadf49b5704f2",
+  "split": "confirm",
+  "cmd": [
+    "Tools/R6/trim_study.py",
+    "../r61next/fixed",
+    "fixed",
+    "confirm"
+  ],
+  "pairs": [
+    {
+      "pair": [
+        "trim+axis",
+        "trim+ramp+axis"
+      ],
+      "n": 100,
+      "before": 92,
+      "after": 97,
+      "cells": {
+        "00": 2,
+        "01": 6,
+        "10": 1,
+        "11": 91
+      },
+      "pp": 5.0,
+      "ci95_pp": [
+        0.0,
+        10.0
+      ],
+      "regressions": [
+        86044
+      ],
+      "recovered": [
+        86000,
+        86004,
+        86022,
+        86027,
+        86048,
+        86072
+      ],
+      "both_success_J": [
+        0.6238701429174588,
+        0.6238701429174588
+      ]
+    }
+  ],
+  "totals": {
+    "trim+axis": {
+      "n": 100,
+      "success": 92,
+      "fail": {
+        "lost_support": 8
+      },
+      "mean_J": 0.6280822352288095,
+      "p95_cpu_ms": 448.48914759999906,
+      "max_by_field": {
+        "axis_trim_mm": 4.0,
+        "center_mm": 20.000000000000018,
+        "slip_mm": 1.9162766103259465
+      }
+    },
+    "trim+ramp+axis": {
+      "n": 100,
+      "success": 97,
+      "fail": {
+        "sustained_penetration": 3
+      },
+      "mean_J": 0.6280822352288095,
+      "p95_cpu_ms": 433.94969294999925,
+      "max_by_field": {
+        "axis_trim_mm": 4.0,
+        "center_mm": 20.000000000000025,
+        "slip_mm": 2.0443709593342314
+      }
+    }
+  }
+}

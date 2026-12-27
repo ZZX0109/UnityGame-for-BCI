@@ -1,0 +1,35 @@
+{
+  "sha": "7af59d3c4e3570ba63ddce2d90934ed5bbf78f55",
+  "cmd": [
+    "Tools/R6/reach_parity.py",
+    "../r61next/reach"
+  ],
+  "seeds": [
+    71000,
+    71019
+  ],
+  "models": [
+    "none",
+    "fixed",
+    "need",
+    "bounded",
+    "trim",
+    "settle",
+    "fast"
+  ],
+  "steps": 42140,
+  "cases": 140,
+  "first": null,
+  "max_abs": {
+    "case": 0.0,
+    "step": 0.0,
+    "shoulder_rad": 3.3306690738754696e-16,
+    "elbow_rad": 8.881784197001252e-16,
+    "shoulder_Nm": 8.992806499463768e-15,
+    "elbow_Nm": 1.2656542480726785e-14,
+    "positive_J": 8.881784197001252e-16,
+    "negative_J": 4.440892098500626e-16,
+    "axis_mm": 3.552713678800501e-15,
+    "wrist_mm": 4.014566457044566e-13
+  }
+}

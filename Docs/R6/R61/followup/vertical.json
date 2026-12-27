@@ -1,0 +1,214 @@
+{
+  "sha": "0e900e2bb4c252d754bc54a0a0a1d9ac993bfb1e",
+  "cmd": [
+    "Tools/R6/bullet_timing.py",
+    "../r61next/vertical",
+    "confirm"
+  ],
+  "split": "confirm",
+  "summary": {
+    "reduced": {
+      "n": 300,
+      "objects": 100,
+      "preload": {
+        "accepted": 200,
+        "strict": 195,
+        "reasons": {
+          "placed": 200,
+          "drift": 26,
+          "slip": 71,
+          "missing_support": 2,
+          "unsupported": 1
+        },
+        "mean_limit": 5.727906666666666
+      },
+      "timed": {
+        "accepted": 202,
+        "strict": 198,
+        "reasons": {
+          "placed": 202,
+          "drift": 27,
+          "slip": 68,
+          "unsupported": 2,
+          "release": 1
+        },
+        "mean_limit": 5.810436666666666
+      },
+      "ci95_pp": [
+        -1.3333333333333335,
+        3.6666666666666665
+      ],
+      "changed": [
+        [
+          81020,
+          "pinch",
+          1
+        ],
+        [
+          81020,
+          "tripod",
+          1
+        ],
+        [
+          81025,
+          "pinch",
+          -1
+        ],
+        [
+          81033,
+          "pinch",
+          -1
+        ],
+        [
+          81052,
+          "pinch",
+          1
+        ],
+        [
+          81053,
+          "tripod",
+          -1
+        ],
+        [
+          81057,
+          "pinch",
+          1
+        ],
+        [
+          81064,
+          "wrap",
+          -1
+        ],
+        [
+          81069,
+          "tripod",
+          1
+        ],
+        [
+          81085,
+          "tripod",
+          1
+        ],
+        [
+          81091,
+          "pinch",
+          -1
+        ],
+        [
+          81096,
+          "tripod",
+          1
+        ],
+        [
+          81099,
+          "pinch",
+          1
+        ]
+      ]
+    },
+    "reduced_heavy": {
+      "n": 84,
+      "objects": 28,
+      "preload": {
+        "accepted": 8,
+        "strict": 6,
+        "reasons": {
+          "slip": 67,
+          "placed": 8,
+          "drift": 9
+        },
+        "mean_limit": 3.620964285714285
+      },
+      "timed": {
+        "accepted": 11,
+        "strict": 8,
+        "reasons": {
+          "slip": 63,
+          "placed": 11,
+          "drift": 10
+        },
+        "mean_limit": 3.861345238095238
+      },
+      "ci95_pp": [
+        -2.380952380952381,
+        8.333333333333332
+      ],
+      "changed": [
+        [
+          81020,
+          "pinch",
+          1
+        ],
+        [
+          81020,
+          "tripod",
+          1
+        ],
+        [
+          81052,
+          "pinch",
+          1
+        ],
+        [
+          81053,
+          "tripod",
+          -1
+        ]
+      ]
+    },
+    "slick": {
+      "n": 300,
+      "objects": 100,
+      "preload": {
+        "accepted": 0,
+        "strict": 0,
+        "reasons": {
+          "slip": 220,
+          "drift": 80
+        },
+        "mean_limit": 2.6690600000000004
+      },
+      "timed": {
+        "accepted": 0,
+        "strict": 0,
+        "reasons": {
+          "slip": 217,
+          "drift": 83
+        },
+        "mean_limit": 2.6939366666666666
+      },
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "changed": []
+    },
+    "slick_heavy": {
+      "n": 84,
+      "objects": 28,
+      "preload": {
+        "accepted": 0,
+        "strict": 0,
+        "reasons": {
+          "slip": 67,
+          "drift": 17
+        },
+        "mean_limit": 2.5822380952380954
+      },
+      "timed": {
+        "accepted": 0,
+        "strict": 0,
+        "reasons": {
+          "slip": 67,
+          "drift": 17
+        },
+        "mean_limit": 2.4579761904761908
+      },
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "changed": []
+    }
+  }
+}

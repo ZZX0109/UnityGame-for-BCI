@@ -1,0 +1,149 @@
+{
+  "sha": "7310c506b87b782eff30b5d40e0b9a3410dc27ce",
+  "split": "confirm",
+  "cmd": [
+    "Tools/R6/trim_study.py",
+    "../r61next/relief_fixed",
+    "relief_fixed",
+    "confirm"
+  ],
+  "pairs": [
+    {
+      "pair": [
+        "trim+axis",
+        "trim+ramp+axis"
+      ],
+      "n": 100,
+      "before": 96,
+      "after": 97,
+      "cells": {
+        "00": 2,
+        "01": 2,
+        "10": 1,
+        "11": 95
+      },
+      "pp": 1.0,
+      "ci95_pp": [
+        -2.0,
+        4.0
+      ],
+      "regressions": [
+        89040
+      ],
+      "recovered": [
+        89034,
+        89094
+      ],
+      "both_success_J": [
+        0.6187045348678345,
+        0.6187045348678345
+      ]
+    },
+    {
+      "pair": [
+        "trim+axis",
+        "trim+ramp+relief+axis"
+      ],
+      "n": 100,
+      "before": 96,
+      "after": 100,
+      "cells": {
+        "00": 0,
+        "01": 4,
+        "10": 0,
+        "11": 96
+      },
+      "pp": 4.0,
+      "ci95_pp": [
+        1.0,
+        8.0
+      ],
+      "regressions": [],
+      "recovered": [
+        89034,
+        89043,
+        89057,
+        89094
+      ],
+      "both_success_J": [
+        0.6167752313434814,
+        0.6167752313434814
+      ]
+    },
+    {
+      "pair": [
+        "trim+ramp+axis",
+        "trim+ramp+relief+axis"
+      ],
+      "n": 100,
+      "before": 97,
+      "after": 100,
+      "cells": {
+        "00": 0,
+        "01": 3,
+        "10": 0,
+        "11": 97
+      },
+      "pp": 3.0,
+      "ci95_pp": [
+        0.0,
+        7.000000000000001
+      ],
+      "regressions": [],
+      "recovered": [
+        89040,
+        89043,
+        89057
+      ],
+      "both_success_J": [
+        0.6166768985630119,
+        0.6166768985630119
+      ]
+    }
+  ],
+  "totals": {
+    "trim+axis": {
+      "n": 100,
+      "success": 96,
+      "fail": {
+        "lost_support": 4
+      },
+      "mean_J": 0.6199695669135092,
+      "p95_cpu_ms": 413.6582010000004,
+      "max_by_field": {
+        "axis_trim_mm": 4.0,
+        "peak_relief_mm": 0.0,
+        "center_mm": 20.000000000000025,
+        "slip_mm": 1.9118987471581574
+      }
+    },
+    "trim+ramp+axis": {
+      "n": 100,
+      "success": 97,
+      "fail": {
+        "sustained_penetration": 3
+      },
+      "mean_J": 0.6199695669135092,
+      "p95_cpu_ms": 413.45036500000344,
+      "max_by_field": {
+        "axis_trim_mm": 4.0,
+        "peak_relief_mm": 0.0,
+        "center_mm": 20.00000000000002,
+        "slip_mm": 2.044083205483205
+      }
+    },
+    "trim+ramp+relief+axis": {
+      "n": 100,
+      "success": 100,
+      "fail": {},
+      "mean_J": 0.6199695669135092,
+      "p95_cpu_ms": 416.64549854999854,
+      "max_by_field": {
+        "axis_trim_mm": 4.0,
+        "peak_relief_mm": 0.6,
+        "center_mm": 20.00000000000002,
+        "slip_mm": 2.044083205483205
+      }
+    }
+  }
+}
