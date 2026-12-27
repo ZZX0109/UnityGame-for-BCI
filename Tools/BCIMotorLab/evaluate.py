@@ -28,15 +28,32 @@ def termination(packet, last):
     reason = packet["reason"]
     require(packet["decision"] is False and packet["score"] is None and packet["prediction"] is None
             and all(packet.get(k) is None for k in ("c3","cz","c4","power")), "STOP carried a decision or scope")
-    samples = round(delta*hz/1000)
-    on_sample = 1<=samples<=block and round(samples*1000/hz)==delta
+    # decode() rounds the absolute sample time to even. At 512 Hz,
+    # sample 32 is at 62 ms but sample 96 is at 188 ms, not 125+62.
+    absolute = round(clock*hz/1000)
+    samples = absolute - last*hz//1000
+    on_sample = 1<=samples<=block and round(absolute*1000/hz)==clock
     normal = packet["quality"]=="ok" and (
-        (reason=="end" and (delta==1 or on_sample and samples<block)) or
+        (reason=="end" and (last>0 and delta==1 or on_sample and samples<block)) or
         (reason=="duration" and delta==period and clock==600000))
     fault = packet["quality"]=="lost" and (
         (reason=="invalid_signal" and on_sample) or
         (reason=="flat_channel" and delta==period and 1000<=clock<600000))
     require(normal or fault,"inconsistent STOP reason, quality or time")
+
+
+def check_scope(packet):
+    """Optional display data must be usable by the receiving MotorGate."""
+    if all(packet.get(k) is None for k in ("c3","cz","c4","power")):
+        return
+    size = 25 if packet["hz"]==250 else 64
+    for key in ("c3","cz","c4","power"):
+        values = packet.get(key)
+        if key=="power" and values is None:
+            continue
+        require(isinstance(values,list) and len(values)==(40 if key=="power" else size)
+                and all(type(x) in (int,float) and abs(x)<1e16 and
+                        (key!="power" or x>=0) for x in values), "invalid scope")
 
 
 def decisions(packets):
@@ -68,6 +85,7 @@ def decisions(packets):
             if result and (result[-1][0]+24)//25==(t+24)//25:
                 result.pop()
             return result
+        check_scope(p)
         require(p["quality"]=="ok" and t<600000 and t==i*(100 if sim else 125) and
                 p["decision"]==(i%2==0 and t>=(1000 if sim else 2000)), "sample clock")
         if p["decision"]:

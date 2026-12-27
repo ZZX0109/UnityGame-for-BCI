@@ -106,3 +106,35 @@ def test_long_stream_duration_boundary(stream):
     assert evaluate(rows+[stop])["termination"]["status"]=="limit"
     with pytest.raises(ValueError):
         decisions(rows+[dict(stop,reason="end")])
+
+
+def test_recorded_clock_all_terminal_offsets():
+    from .clock_fixtures import terminal_cases
+    checked = 0
+    for reason,n,rows in terminal_cases():
+        assert decisions(rows)==[]
+        if n%64==32:
+            # A 1 ms shift to the other side of a tie cannot name another sample.
+            other = n//64*125 + (62 if n//64%2 else 63)
+            with pytest.raises(ValueError,match="STOP"):
+                decisions(rows[:-1]+[dict(rows[-1],tMs=other)])
+        checked += 1
+    assert checked==384
+
+
+def test_empty_sample_clock_cannot_end(stream):
+    with pytest.raises(ValueError,match="STOP"):
+        decisions([stream[0],dict(stream[-1],seq=1,tMs=1)])
+
+
+@pytest.mark.parametrize("change",[
+    dict(c3=None), dict(cz=[1]*24), dict(c4=[False]*25),
+    dict(c3=[float("inf")]*25), dict(power=[0]*39), dict(power=[-1]*40),
+])
+def test_corrupt_scope_on_heartbeat(stream,change):
+    rows = list(stream)
+    rows[11] = dict(rows[11],c3=[0]*25,cz=[0]*25,c4=[0]*25,power=[0]*40)
+    assert decisions(rows)==decisions(stream)
+    rows[11].update(change)
+    with pytest.raises(ValueError,match="scope"):
+        decisions(rows)

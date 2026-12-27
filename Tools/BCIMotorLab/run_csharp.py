@@ -11,6 +11,16 @@ ROOT = HERE.parents[1]
 RUNTIME = ROOT / 'Assets/VirtualHand/Experiments/InspireG2/Runtime'
 
 
+def write_clocks(folder):
+    sys.path.insert(0,str(ROOT))
+    from Tools.BCIMotorLab.clock_fixtures import terminal_cases
+    from Tools.BCIMotorLab.protocol import encode
+    folder.mkdir()
+    for reason,n,rows in terminal_cases():
+        path = folder/f"{reason}-{n}.jsonl"
+        path.write_text("".join(encode(row)+"\n" for row in rows), encoding="utf-8")
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         d = Path(tmp)
@@ -28,6 +38,7 @@ def main():
         path = d/'synthetic.motor.jsonl'
         subprocess.run([sys.executable, '-m', 'Tools.BCIMotorLab', 'synthetic', str(path),
                         '--scope', '--seconds', '12'], cwd=ROOT, check=True)
+        write_clocks(d/'clocks')
         subprocess.run(['dotnet', 'run', '--project', str(d), '--', str(path)], cwd=d, check=True)
 
 

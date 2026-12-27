@@ -84,3 +84,8 @@ run_csharp.py 49 项通过，仅独立 .NET 和本机模拟环回。regression.p
 ## 2026-12-27 12:34:36 北京时间 · document heartbeat validation and abnormal stop results · 检查点 e093a26
 
 代码 e093a26 在独立脑电分支推送并核实，更新协议、复测方法、测试报告和交接。后续优先用独立随机样本补查 512 Hz 中途断流及非整块收尾，检查旧档案的兼容边界。本轮未运行 Unity，全部真机测试用户暂缓。
+
+## 2026-12-27 13:11:22 北京时间 · validate absolute sample times and heartbeat scopes across Python and C# · 检查点 905c0e4
+
+修复前在 512 Hz 第 96 个采样处的 188 ms 被 Python 与 C# 拒绝。正常结束和信号丢失均受影响。还复现空流结束、残缺波形或无效功率可被离线评价接受。现按绝对采样时钟校验，保留 STOP 优先级，校验三路波形与频谱。反例只测试半毫秒向另一侧的错误取整，邻近毫秒有时对应相邻有效采样。
+384 条随机预热短流通过 Python 与 SDK 文件预检，6 个错误取整均拒绝。M1 和 tangent 对随机输入的 2188 ms 终止保留首个决策，篡改 2125 ms 心跳被拒。90 项专项在 258 项全量 Python 回归内，另有 20 个子测试，1 项 Windows 专属跳过及 1 条 anyio 警告。独立 C# 53 项通过。本机模拟回环无设备，合成示例与上轮完全相同。Unity 和真机按用户要求暂缓。恢复从 test_integrity.py、test_decoder.py 和 run_csharp.py 复测，下一步核查接近时限的短块与异常停止。

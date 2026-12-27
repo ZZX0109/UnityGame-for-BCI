@@ -49,6 +49,9 @@ class LogicTests
                   !gate.Receive(rows[index]) && gate.ClosingSince==-1,cause+" at "+index);
         }
         Reject(1,p=>p.score=.9,"heartbeat_changed");
+        Reject(1,p=>{p.command="STOP"; p.tMs=1; p.reason="end"; p.c3=p.cz=p.c4=p.power=null;},"invalid_stop");
+        Reject(11,p=>p.cz=null,"invalid_scope");
+        Reject(11,p=>p.power[0]=-1,"invalid_scope");
         Reject(10,p=>p.reason="invented","decoder_contract");
         Reject(11,p=>p.score=.1234567,"heartbeat_changed");
         Reject(11,p=>p.prediction=null,"heartbeat_changed");
@@ -71,6 +74,31 @@ class LogicTests
               external.Receive(repeat),"optional external fields may be absent");
         var changed=P(4,"CLOSE"); changed.decision=false; changed.score=.8;
         Check(!external.Receive(changed) && external.Termination=="heartbeat_changed","external score drift");
+    }
+
+    static void RecordedClocks(string folder)
+    {
+        int valid=0, invalid=0;
+        foreach(string reason in new[]{"end","invalid_signal"})
+        for(int n=1;n<=192;n++)
+        {
+            var path=Path.Combine(folder,$"{reason}-{n}.jsonl");
+            var rows=MotorGate.Read(path,"recorded");
+            var stop=rows.Last();
+            if(stop.reason!=reason || stop.command!="STOP" || rows.Any(p=>p.decision))
+                throw new Exception("wrong terminal packet "+path);
+            valid++;
+            if(n%64!=32) continue;
+            var gate=new MotorGate(rows[0].session,"recorded");
+            foreach(var row in rows.Take(rows.Count-1))
+                if(!gate.Receive(row)) throw new Exception("invalid warmup "+path);
+            // Only the opposite rounding of this half-ms tie is impossible.
+            stop.tMs=n/64*125+(n/64%2==1?62:63);
+            if(gate.Receive(stop) || gate.Termination!="invalid_stop" || gate.Receive(rows[0]))
+                throw new Exception("rounded clock accepted or unlocked "+path);
+            invalid++;
+        }
+        Check(valid==384 && invalid==6,"384 recorded-format stops and 6 off-clock mutations");
     }
 
     public static void Main(string[] args)
@@ -104,6 +132,7 @@ class LogicTests
         for(int t=0;t<800;t+=25)gaze.Update(t,true,false,false);
         Check(gaze.Update(800,true,true,false) && !gaze.Update(825,true,true,true), "dwell and STOP precedence");
         var rows=MotorGate.Read(args[0],"synthetic");
+        RecordedClocks(Path.Combine(Path.GetDirectoryName(args[0]),"clocks"));
         Integrity(rows);
         Check(rows.Any(x=>x.command=="CLOSE") && rows.Any(x=>x.command=="REJECT") &&
               rows.Any(x=>x.power?.Length==40), "Python to SDK Wire");

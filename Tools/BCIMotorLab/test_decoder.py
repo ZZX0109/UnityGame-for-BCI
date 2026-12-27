@@ -77,6 +77,23 @@ def test_real_classifiers_on_random_fixture(method):
         assert p["prediction"] == label and p["score"] == pytest.approx(score, abs=1e-7)
         assert p["command"] == (label if score >= .6 else "REJECT")
         assert "c3" not in p
+    # Half-ms tie after the first actual decision and its heartbeat.
+    # Dropping the final sample must leave that decision unchanged.
+    count = 2*FS+96
+    for lost in (False,True):
+        valid = np.ones(count,bool)
+        valid[-1] = not lost
+        source = arrays(raw[:count],valid,FS,EEG,"recorded",unit="V",size=37)
+        partial = list(decode(source,"recorded",model,show_scope=True))
+        assert partial[-1]["tMs"]==2188
+        assert partial[-1]["reason"]==("invalid_signal" if lost else "end")
+        assert partial[-1]["prediction"] is None and partial[-1]["score"] is None
+        assert decisions(partial)==decisions(rows)[:1]
+        beat = partial[-2]
+        assert beat["tMs"]==2125 and not beat["decision"]
+        partial[-2] = dict(beat,score=0 if beat["score"] else 1)
+        with pytest.raises(ValueError,match="inconsistent prediction"):
+            decisions(partial)
     raw[2*FS:] *= 100
     r = list(decode(arrays(raw, np.ones(len(raw)), FS, EEG, "recorded", unit="V"), "recorded", model))
     assert r[16]["score"] == rows[16]["score"]

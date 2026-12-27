@@ -72,13 +72,17 @@ namespace Neuralife.G2
             if (Origin=="external")
                 return p.quality=="ok" || p.quality=="lost" && !string.IsNullOrWhiteSpace(p.reason);
             int hz=p.hz.Value, block=hz==250?25:64, period=hz==250?100:125;
-            int elapsed=p.tMs-Last.tMs, samples=(int)Math.Round(elapsed*hz/1000.0);
-            bool aligned=samples>=1 && samples<=block && Math.Round(samples*1000.0/hz)==elapsed;
+            // Round on the absolute decoder clock. A 62.5 ms half-block
+            // rounds up after an odd number of 125 ms blocks and down otherwise.
+            int elapsed=p.tMs-Last.tMs;
+            int absolute=(int)Math.Round(p.tMs*hz/1000.0);
+            int samples=absolute-Last.tMs*hz/1000;
+            bool aligned=samples>=1 && samples<=block && Math.Round(absolute*1000.0/hz)==p.tMs;
             if (p.quality=="lost")
                 return p.reason=="invalid_signal" && aligned ||
                        p.reason=="flat_channel" && elapsed==period && p.tMs>=1000 && p.tMs<600000;
             return p.quality=="ok" && (
-                p.reason=="end" && (elapsed==1 || aligned && samples<block) ||
+                p.reason=="end" && (Last.tMs>0 && elapsed==1 || aligned && samples<block) ||
                 p.reason=="duration" && elapsed==period && p.tMs==600000);
         }
 
