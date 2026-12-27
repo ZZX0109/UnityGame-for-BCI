@@ -26,6 +26,7 @@ namespace Neuralife.R6
         readonly List<Link> edges=new List<Link>();
         readonly List<Link> separate=new List<Link>();
         readonly double[] lambda;
+        readonly DPoint[] corrections;
         struct Face{public int A,B,C;}
         readonly List<Face> faces=new List<Face>();
         struct Pair{public int A,B,C,D;}
@@ -55,7 +56,7 @@ namespace Neuralife.R6
                 links.Add(e);degree[i]++;degree[j]++;
                 if(!bend&&(a+b==1||j%Size<i%Size))edges.Add(e);
             }
-            lambda=new double[links.Count];
+            lambda=new double[links.Count];corrections=new DPoint[links.Count];
             for(int i=0;i<M;i++)foreach(var t in faces)
                 if(!Adjacent(i,t.A)&&!Adjacent(i,t.B)&&!Adjacent(i,t.C))
                     vt.Add(new Pair{A=i,B=t.A,C=t.B,D=t.C});
@@ -87,7 +88,7 @@ namespace Neuralife.R6
                 Array.Clear(memory,0,M);
             }
             internal void Prepare(DPoint[] p,DPoint target,bool close,double h){
-                speed+=((target-Center)*140-speed*4).Bound(2)*(h/.04);
+                speed+=((target-Center)*140-speed*4).Bound(2)*h/.04;
                 Force=total=rest=default;Closed=close;Contacts=0;
                 double sum=0;
                 for(int i=0;i<M;i++){
@@ -116,21 +117,23 @@ namespace Neuralife.R6
                 lam.X=xy.X;lam.Y=xy.Y;lam.Z=Math.Max(-.5*h*h,Math.Min(.5*h*h,lam.Z));
                 var d=lam-total;
                 for(int i=0;i<M;i++)if(memory[i])p[i]+=d*(W*weights[i]);
-                Center-=d*25;speed-=d*(25/h);total=lam;Force=lam*(-1/(h*h));
+                Center-=d*25;speed-=d*25/h;total=lam;Force=lam*(-1/(h*h));
             }
         }
+        // Match indexed accumulation in the reference. All increments read the same
+        // positions and are then applied in two ordered, independent endpoint passes.
         void Constraints(double alpha){
-            Array.Clear(dx,0,M);
             for(int k=0;k<links.Count;k++){
                 Link e=links[k];int i=e.A,j=e.B;
                 var d=Points[i]-Points[j];
                 double len=d.Length,a=alpha*(e.Bend?100:1);
                 double change=1.55/Math.Max(degree[i],degree[j])*(e.Rest-len-a*lambda[k])/(2*W+a);
                 lambda[k]+=change;
-                var shift=d*(W*change/Math.Max(1e-10,len));
-                dx[i]+=shift;dx[j]-=shift;
+                var r=Math.Max(1e-10,len);
+                corrections[k]=new DPoint(d.X/r,d.Y/r,d.Z/r)*change*W;
             }
-            for(int i=0;i<M;i++)Points[i]+=dx[i];
+            for(int k=0;k<links.Count;k++)Points[links[k].A]+=corrections[k];
+            for(int k=0;k<links.Count;k++)Points[links[k].B]-=corrections[k];
         }
         void Separate(){
             Array.Clear(dx,0,M);
@@ -210,7 +213,8 @@ namespace Neuralife.R6
                 for(int i=0;i<M;i++){
                     Points[i].Y=Math.Max(Thickness,Points[i].Y);
                     if(!Points[i].Valid||Points[i].Length>3){Array.Copy(old,Points,M);Stop();return;}
-                    v[i]=(Points[i]-old[i])*(Math.Exp(-9*h)/h);
+                    var d=Points[i]-old[i];
+                    v[i]=new DPoint(d.X/h,d.Y/h,d.Z/h)*Math.Exp(-9*h);
                     if(Points[i].Y<=Thickness){v[i].X*=.65;v[i].Z*=.65;}
                 }
             }
