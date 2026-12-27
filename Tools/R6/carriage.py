@@ -7,7 +7,7 @@ from scene import setup, Sensors
 from trial import ROOT, dump, revision
 
 
-def mount(mode, pad_type="flat"):
+def mount(mode, pad_type="flat", preposition=0.0):
     # Two convex pads fixed to one finger link. No joints or constraints on the object.
     scale = 0.72 if pad_type == "compact" else 1.0
     offsets = [scale * y for y in base.GRASPS[mode]]
@@ -22,10 +22,12 @@ def mount(mode, pad_type="flat"):
         )
     else:
         raise ValueError("unknown pad type")
+    if not abs(preposition) <= 0.0015:
+        raise ValueError("pre-position outside fixture range")
     rig = p.createMultiBody(
         baseMass=0,
         baseCollisionShapeIndex=-1,
-        basePosition=[0, 0, 0.043],
+        basePosition=[0, 0, 0.043 + preposition],
         linkMasses=[0.18] * 3 + [0.023] * 5,
         linkCollisionShapeIndices=[-1] * 3 + [pad] * 5,
         linkVisualShapeIndices=[-1] * 8,
@@ -162,11 +164,13 @@ def lift(
     pad_type="flat",
     audit=False,
     isolate_unused=False,
+    scene_factory=setup,
+    preposition=0.0,
 ):
     start = time.process_time()
-    old, obj, plane, meta = setup(seed, mode, condition)
+    old, obj, plane, meta = scene_factory(seed, mode, condition)
     p.removeBody(old)
-    rig = mount(mode, pad_type)
+    rig = mount(mode, pad_type, preposition)
     n = len(base.GRASPS[mode])
     # Parked links retain their mass but cannot catch a tipping box after a drop.
     # All three geometry arms use the same mask. Historical runs stay unchanged.
@@ -193,6 +197,7 @@ def lift(
     contact_frames = 0
     stray = floor_contact = 0
     first_over = None
+    normal_hold = 0.0
     for k in range(264):
         joint = [q[0] for q in p.getJointStates(rig, indices)]
         if k == 1 and align:
@@ -256,12 +261,14 @@ def lift(
             floor_contact += int(
                 any(pt[9] > LIMIT for pt in p.getContactPoints(rig, plane))
             )
-        thumb = opp = 0.0
+        thumb = opp = up_force = 0.0
         for point in p.getContactPoints(rig, obj):
             if point[9] <= LIMIT:
                 continue
             if audit:
                 active.add(point[3])
+                # PyBullet normal on object B points to A. Reaction on B has opposite sign.
+                up_force -= point[7][2] * point[9]
                 stray += int(not 3 <= point[3] <= 3 + n)
                 max_depth = max(max_depth, -point[8])
                 off_axis = max(off_axis, abs(point[7][2]))
@@ -291,6 +298,7 @@ def lift(
         if 118 <= k < 150:
             stable += int(z > 0.05 and last.both and not on)
             if audit:
+                normal_hold += up_force / 32
                 min_contacts = min(min_contacts, len(active))
                 contact_frames += int(len(active) == n + 1)
             lag = max(lag, 0.064 - z)
@@ -318,6 +326,7 @@ def lift(
                             active=sorted(active),
                             tilt=tilt,
                             rotation=orientation,
+                            upward_normal_N=up_force,
                             penetration_m=max_depth,
                         )
                         if audit
@@ -352,6 +361,7 @@ def lift(
                 first_over=first_over,
                 min_contacts=min_contacts,
                 all_frames=contact_frames,
+                hold_normal_N=normal_hold,
             )
             if audit
             else {}
