@@ -997,6 +997,92 @@ def check_settling(root):
     print(f"PASS {len(seen)} release histories and {rejected} rejected settling mutations")
 
 
+def check_alternating(root):
+    from collections import Counter
+    from study import analyse
+
+    rows, groups = [], set()
+    attempts, accepted = Counter(), Counter()
+
+    def corrupt(kind, events, changed):
+        attempts[kind] += 1
+        try:
+            audit_streams(iter(events),iter(changed))
+        except ValueError as exc:
+            require("patch observation" in str(exc), f"wrong rejection for {kind}: {exc}")
+            return
+        accepted[kind] += 1
+
+    for path in root.glob("*/events.jsonl"):
+        events, hints = read_pair(path.parent)
+        trial = analyse([path.parent])[0]
+        m = trial["metrics"]
+        _, hand, reverse, missing, hz, offset = m["layout"].split("_")
+        missing, hz, offset = int(missing), int(hz), int(offset)
+        side = "left" if hand=="1" else "right"
+        mode = m["condition"]
+        groups.add((side,reverse,missing,hz,offset,mode))
+        middle = 5+hz*180//1000+offset
+        third, last = middle+5, middle+8
+        holds = trial["holds"]
+        require([w["start"] for w in holds]==[1,5,6,middle,middle+1,third,third+1] and
+                [w["cancelled"] for w in holds]==[0,0,1,0,1,0,1] and m["drops"]==6 and
+                trial["causes"]=={"physical_slip":6} and m["unfinished_holds"]==1 and
+                not m["training_eligible"] and not m["pending_openings"], "incorrect alternating hold windows")
+        obs = [h for h in hints if h["event"]=="observation"]
+        require(all(h["side"]==side and h["reason"]!="release" for h in obs),
+                "unconfirmed catch or cancelled opening emitted a cue")
+        zones = [5,0] if reverse=="True" else [0,5]
+        sent, outcomes = -hz, []
+        for step in (5,middle,third):
+            drops = [h for h in obs if h["step"]==step]
+            if mode=="Off":
+                require(not hints, "feedback while disabled")
+                outcomes.append("off")
+                continue
+            require([(h["reason"],h["zone"]) for h in drops]==[("drop",z) for z in zones],
+                    "missing or repeated departure patch")
+            outputs = []
+            for h in drops:
+                absent = step==middle and bool(missing & (1<<(h["zone"]//5)))
+                expected = ("no_data" if absent else "visual" if mode=="Visual" else
+                            "request" if (step-sent)*1000>=180*hz else "cooldown")
+                require(h["output"]==expected and h["valid"]!=absent and (h["gap_m"] is None)==absent,
+                        "unmeasured drop advanced cooldown or displaced a measured drop")
+                if expected=="request":
+                    sent=step
+                outputs.append(expected)
+            outcomes.append("/".join(outputs))
+            if step!=third:
+                continue
+            # Keep receipt links intact. Forge two different endings for a single patch.
+            extra = next(h for h in reversed(drops) if h["output"]!="request")
+            other = next(h for h in drops if h is not extra)
+            fake = dict(extra,zone=other["zone"],reason="release",
+                        output="silent")
+            corrupt("ending",events,[fake if r is extra else r for r in hints])
+        if mode!="Off":
+            final = [r for r in obs if r["step"]==last]
+            require([(r["zone"],r["reason"]) for r in final]==
+                    [(z,k) for z in zones for k in ("stable","slip")] and hints[-1]["event"]=="stop",
+                    "wrong simultaneous cue order after cancellation")
+            stable, slip = final[:2]
+            corrupt("sample",events,[dict(r,slip_m=.003) if r is slip else r for r in hints])
+            if mode=="Visual":
+                corrupt("order",events,[dict(slip,seq=r["seq"]) if r is stable else
+                                        dict(stable,seq=r["seq"]) if r is slip else r for r in hints])
+        rows.append(dict(source="synthetic",condition=mode,first_side=side,reverse=reverse,hz=hz,
+                         interval_ms=(middle-5)*1000//hz,missing_zones="/".join(
+                             str(z) for i,z in enumerate((0,5)) if missing & 1<<i) or "none",
+                         drops=m["drops"],cancelled=m["cancelled_openings"],unfinished=m["unfinished_holds"],
+                         training_eligible=m["training_eligible"],first=outcomes[0],middle=outcomes[1],third=outcomes[2]))
+    require(len(rows)==len(groups)==384 and attempts==dict(ending=288,sample=288,order=96) and not accepted,
+            f"alternating holds accepted {dict(accepted)} of {dict(attempts)}")
+    print(f"PASS {len(rows)} alternating holds and {sum(attempts.values())} corrupt patch records rejected")
+    return sorted(rows,key=lambda r:(r["condition"],r["first_side"],r["hz"],r["interval_ms"],
+                                     r["missing_zones"],r["reverse"]))
+
+
 def check_brief_hold(root):
     from study import analyse
 
@@ -2335,9 +2421,10 @@ def main():
     cli.add_argument("--loss-report",type=Path,help="write audited synthetic two-hand loss trials to a new CSV")
     cli.add_argument("--recatch-report",type=Path,help="write audited repeated catches to a new CSV")
     cli.add_argument("--brief-report",type=Path,help="write audited one-step catch trials to a new CSV")
+    cli.add_argument("--alternating-report",type=Path,help="write audited alternating holds at cooldown to a new CSV")
     args=cli.parse_args()
     outputs=[path.resolve() for path in (args.tip_report,args.support_report,args.exit_report,args.loss_report,args.recatch_report,
-                                        args.brief_report) if path]
+                                        args.brief_report,args.alternating_report) if path]
     if len(outputs)!=len(set(outputs)) or any(path.exists() for path in outputs):
         cli.error("report paths must be distinct and unused")
     subprocess.run([sys.executable, str(HERE/"baseline.py")], cwd=ROOT, check=True)
@@ -2376,6 +2463,7 @@ def main():
         loss_rows=check_double_loss(Path(temp)/"double-loss")
         recatch_rows=check_recatch(Path(temp)/"recatch")
         brief_rows=check_brief_hold(Path(temp)/"brief")
+        alternating_rows=check_alternating(Path(temp)/"alternating")
         check_handoffs(Path(temp)/"exchange")
         check_hand_gap_feedback(Path(temp)/"hand-loss")
         check_cooldown(Path(temp)/"cooldown")
@@ -2442,7 +2530,8 @@ def main():
         print(f"PASS 4 condition comparisons, 1 loss variant retained, {len(cases)+2} corrupted streams rejected")
     kitchen()
     for path, rows in ((args.tip_report,tip_rows),(args.support_report,support_rows),(args.exit_report,exit_rows),
-                       (args.loss_report,loss_rows),(args.recatch_report,recatch_rows),(args.brief_report,brief_rows)):
+                       (args.loss_report,loss_rows),(args.recatch_report,recatch_rows),(args.brief_report,brief_rows),
+                       (args.alternating_report,alternating_rows)):
         if path:
             with path.open("x",encoding="utf-8-sig",newline="") as f:
                 writer=csv.DictWriter(f,fieldnames=list(rows[0]))

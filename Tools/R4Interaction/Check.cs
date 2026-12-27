@@ -272,6 +272,7 @@ partial class Check
         DoubleLoss(args);
         Recatch(args);
         BriefHold(args);
+        AlternatingHolds(args);
         DenseAttempts(args);
         DesktopBoxes();
         LayoutProbe();

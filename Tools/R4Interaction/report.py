@@ -199,6 +199,7 @@ class FeedbackAudit:
         # Commit observations together. A region read earlier in this same
         # step cannot establish or erase the preceding step's evidence.
         if self.version in (3,4):
+            patches = {}
             for row in self.anchors.values():
                 side, obj, zone, tool = row["side"], row["object_id"], row["zone"], row["tool_id"]
                 region = (side,obj,zone)
@@ -210,6 +211,17 @@ class FeedbackAudit:
                     require(previous[1]!=row["step"], "conflicting region tools")
                     for cue in ("first","stable","slip"):
                         self.confirmed.discard((side,obj,previous[0],zone,cue))
+                if self.version==4 and self.lifecycle:
+                    # Observe consumes a patch once per step. Only a new touch
+                    # or stable hold can be followed by slip on that same sample.
+                    prior = patches.get(region)
+                    if prior is not None:
+                        require(prior["reason"] in ("first","stable") and row["reason"]=="slip",
+                                "conflicting patch observations or cue order")
+                        require(all(prior.get(k)==row.get(k) for k in
+                                    ("valid","held","gap_m","slip_m","proxy","x","y","z")),
+                                "patch observations disagree on one sample")
+                    patches[region] = row
                 self.region_tools[region] = (tool,row["step"])
                 target = (side,obj,tool,zone)
                 reason = row["reason"]
