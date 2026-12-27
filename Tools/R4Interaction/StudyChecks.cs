@@ -9,7 +9,7 @@ partial class Check
     // No IK, measured trajectories or patient outcomes are represented.
     static void StudyBatch(string root,string revision)
     {
-        for(int trial=1;trial<=6;trial++)
+        for(int trial=1;trial<=8;trial++)
         {
             var items=Item.Layout(2,17);
             var log=new Trace(revision,17,"双杯","Visual",.02,"fixture",2,items:items,motion:true);
@@ -21,7 +21,7 @@ partial class Check
             {
                 var t=states[i];
                 int id=items[i].Id, side=i+1, duration=80+trial*4+i*8;
-                bool slip=i==1 && (trial==1 || trial==4);
+                bool slip=i==1 && (trial==1 || trial==6);
                 for(int j=0;j<duration+30;j++)
                 {
                     ++step;

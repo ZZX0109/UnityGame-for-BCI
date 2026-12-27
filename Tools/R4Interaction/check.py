@@ -50,9 +50,11 @@ def check_study(root):
     from study import analyse, write_tables
     folders = [p.parent for p in sorted(root.glob("*/*/events.jsonl"))]
     batch = analyse(folders)
-    require(len(batch)==6 and [r["metrics"]["placed"] for r in batch]==[1,2,2,1,2,2], "changed study score")
+    require(len(batch)==8 and [r["metrics"]["placed"] for r in batch]==[1,2,2,2,2,1,2,2], "changed study score")
     require(all(len(r["segments"])==2 and r["metrics"]["efficiency"]<1 and r["zones"][1][6] is None
                 and r["comparison"]["fixed"]["shift_rms_mm"]>0 for r in batch), "motion or missing evidence")
+    require(batch[4]["comparison"]["adaptive"]["tau_ms"]==20 and batch[-1]["trend"]["matches"]==6
+            and batch[-1]["trend"]["duration_ratio"]>1, "unresponsive adaptive comparison or matched trend")
     require(analyse(folders[:3])==batch[:3], "future trial changed the prefix")
     try:
         analyse(folders[:1]*2)
@@ -74,7 +76,7 @@ def check_study(root):
                 require("motion" in str(exc), "unexpected motion failure")
             else:
                 raise AssertionError("corrupt motion sample accepted")
-    print("PASS 6 study trials and 30 invalid motion samples rejected")
+    print("PASS 8 study trials and 40 invalid motion samples rejected")
 
 
 def check_drift(root):

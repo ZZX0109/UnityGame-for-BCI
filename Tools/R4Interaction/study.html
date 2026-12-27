@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Neuralife · 运动分析</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#08131e;color:#eaf4ff;font:14px/1.6 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums;--line:#25394b;--ink:#98afc2;--mint:#50dfc0;--blue:#75afff}
+main,header{max-width:1520px;margin:auto;padding:0 clamp(15px,3vw,48px)}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{padding-block:20px;border-bottom:1px solid var(--line)}
+.brand{font:600 17px system-ui;letter-spacing:.16em;display:flex;gap:12px;align-items:center}
+.brand svg{width:39px}b{color:var(--mint)}.over{color:var(--mint);font:600 11px monospace;letter-spacing:.15em}
+h1{margin:4px 0;font-size:26px;letter-spacing:.04em}h2{font-size:15px;font-weight:550;margin:0}p{margin:6px 0;color:var(--ink)}small,.muted{color:var(--ink);font-size:12px}
+button,.load,select{font:inherit;cursor:pointer;border:1px solid #31485b;border-radius:6px;background:#122333;color:#dcebf7;padding:7px 13px}
+button:hover,.load:hover,button:focus-visible{border-color:var(--mint)}button.primary{background:var(--mint);color:#071d24;font-weight:650;border:0}
+.title{padding:22px 0}section,aside,.metrics{background:#0e1e2c;border:1px solid var(--line);border-radius:12px;min-width:0}section,aside{padding:18px}
+.metrics{display:grid;grid-template-columns:repeat(6,1fr);margin-bottom:16px;padding:16px 0}
+.metric{padding:0 18px;border-right:1px solid var(--line)}.metric:last-child{border:0}.metric strong{display:block;font:550 25px/1.5 system-ui}
+.layout{display:grid;grid-template-columns:215px minmax(0,1fr) 340px;gap:16px}.column{display:flex;flex-direction:column;gap:16px;min-width:0}
+#runs{max-height:450px;overflow:auto;margin-top:12px}.run{display:block;text-align:left;width:100%;border-color:transparent;background:transparent;padding:10px;border-bottom:1px solid var(--line);border-radius:5px}.run.active{border-color:#397975;background:#103439}
+.progress{display:flex;gap:5px;margin-top:7px}.progress i{width:100%;background:#223647;height:4px;border-radius:4px}.progress i.done{background:var(--mint)}.progress i.miss{background:#edab66}
+#chart{width:100%;display:block;margin-top:10px}#chart text{fill:var(--ink);font:12px monospace}
+#seek{width:100%;accent-color:var(--mint);margin:14px 0;cursor:pointer}.legend{font-size:12px;color:var(--ink)}.legend span{padding-right:14px}.legend span:before{content:"";display:inline-block;margin-right:6px;border-radius:3px;width:9px;height:9px;background:currentColor}
+#events{overflow:auto;max-height:187px;margin-top:8px}.event{display:grid;grid-template-columns:76px 1fr auto;text-align:left;align-items:center;width:100%;padding:7px 4px;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0}.event.now{color:var(--mint);background:#123239}.event.future{opacity:.53}.event:hover{background:#1d3647}.warn{color:#ffc289}
+#heat{display:grid;grid-template-columns:38px repeat(8,1fr);gap:4px;margin:14px 0;text-align:center;font-size:11px;color:var(--ink)}
+#heat div{height:28px;border-radius:5px;line-height:28px}table{width:100%;border-collapse:collapse;font-size:12px;margin:12px 0}
+td,th{text-align:right;border-bottom:1px solid var(--line);padding:8px 0}th{color:var(--ink);font-weight:400}td:first-child,th:first-child{text-align:left}
+#next{color:var(--mint);font-size:16px;margin:14px 0;overflow-wrap:anywhere}
+#meta{overflow-wrap:anywhere}footer{margin:20px 0 32px;color:var(--ink);font-size:12px}
+@media(max-width:1150px){.layout{grid-template-columns:180px minmax(0,1fr)}.right{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr}.metric{padding:0 12px}}
+@media(max-width:760px){.layout,.right{display:flex;flex-direction:column}.metrics{grid-template-columns:repeat(3,1fr);gap:14px 0}.metric strong{font-size:20px}#runs{display:flex;gap:8px}.run{min-width:148px}section,aside{padding:13px}nav{gap:6px}button,.load,select{font-size:12px}.title{padding:15px 0}h1{font-size:21px}}
+</style></head>
+<body>
+<header><div class="brand"><svg viewBox="0 0 44 30" fill="none" stroke="#51e2c2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 16h8l5-11 8 21 6-17 5 7h8"/></svg>NEURALIFE</div>
+<nav><label class="load">导入分析 JSON<input type="file" id="file" accept=".json" hidden></label><button id="save">导出本次 JSON</button></nav></header>
+<main>
+<div class="row title"><div><div class="over">R4 &nbsp;/&nbsp; MOTION ANALYSIS</div><h1>抓放与运动分析</h1><div class="muted" id="meta"></div></div><b id="origin"></b></div>
+<div id="metrics" class="metrics"></div>
+<div class="layout">
+<aside><div class="row"><h2>试次记录</h2><small id="total"></small></div><div id="runs"></div><p>按导入顺序排列</p><small>青色表示已放稳，橙色表示已抓取但未计分。每个物体仅计一次。</small></aside>
+<div class="column">
+<section>
+<div class="row"><h2>持物轨迹 <small> / mm</small></h2><select aria-label="投影平面" id="plane"><option value="2">正视 · X / Y</option><option value="3">俯视 · X / Z</option></select></div>
+<svg id="chart" viewBox="0 0 600 248" role="img" aria-label="持物轨迹与播放位置"></svg>
+<div class="row"><div class="legend"><span style="color:#50dfc0">左手</span><span style="color:#75afff">右手</span></div><small>断点保留 · 各轴独立缩放</small></div>
+<input type="range" aria-label="回放时间" min="0" step="1" id="seek">
+<div class="row"><button class="primary" id="play">▶ 回放</button><b id="time"></b><select id="rate" aria-label="播放速度"><option value=".5">0.5 ×</option><option selected value="1">1 ×</option><option value="2">2 ×</option></select></div>
+</section>
+<section><div class="row"><h2>动作事件</h2><small>点击跳到对应时刻</small></div><div id="events"></div></section>
+</div>
+<div class="column right">
+<section><h2>接触分区</h2><div id="heat"></div><small>有效提示事件的接触代理均值，范围 0–1。颜色越亮数值越高，— 表示缺测。</small></section>
+<section><h2>辅助策略回放</h2><table><thead><tr><th>策略</th><th>时间常数</th><th>路径 mm</th><th>偏移 mm</th></tr></thead><tbody id="compare"></tbody></table>
+<div id="details"></div><p>同一轨迹离线平滑，偏移取均方根。原始得分保持不变。</p></section>
+<section><h2>下轮练习参考</h2><div id="next"></div><div id="trend" class="muted"></div><div id="spark" style="display:flex;gap:5px;margin-top:8px;align-items:end"></div></section>
+</div></div>
+<footer>仅作仿真研究。完成比例按本次抓取过的不同目标计算，排除夹柄。中断和快照不计完成比例。耗时变化不能用于诊断疲劳。全部数据在本机处理。</footer>
+</main>
+<script id="data" type="application/json">@@TRIALS@@</script>
+<script>
+"use strict";
+const el=id=>document.getElementById(id), show=(v,unit="")=>v==null?"—":v+unit;
+const pct=v=>v==null?"—":(100*v).toFixed(1)+"%";
+const node=(tag,value,cls)=>{const n=document.createElement(tag);n.textContent=value??"";if(cls)n.className=cls;return n};
+const labels={grab:"抓取",lift:"抬起",release:"释放",lost:"持有失效",slip:"意外脱落",placed:"放稳",clamp:"夹住",unclamp:"松夹",slip_warning:"滑移预警",rejected:"拒绝"};
+let batch=JSON.parse(el("data").textContent),active,frame,playing=false,imported=false;
+function stop(){playing=false;cancelAnimationFrame(frame);el("play").textContent="▶ 回放"}
+function choose(index){
+ stop();active=batch[index];const m=active.metrics;
+ el("meta").textContent="试次 "+String(index+1).padStart(2,"0")+"　/　"+m.layout+"　·　"+({Visual:"视觉提示",Fake:"模拟反馈",Off:"静默",Unsupported:"无设备"}[m.condition]||m.condition)+"　·　"+({ended:"已结束",snapshot:"快照",interrupted:"已中断"}[m.status]||m.status);
+ el("origin").textContent=(m.clock==="fixture"?"合成测试输入":m.source==="synthetic"?"虚拟仿真":m.source)+"　/　"+show(+(m.dt*1000).toFixed(2)," ms")+(imported?" · 本地导入，未重新审计":"");
+ el("total").textContent=batch.length+" 轮";
+ el("runs").replaceChildren(...batch.map((r,i)=>{
+  const n=node("button","","run"+(i===index?" active":"")),s=r.metrics;
+  n.append(node("div",String(i+1).padStart(2,"0")+"　"+s.placed+" / "+s.acquired+" 放稳"),node("small",show(s.duration_s," s")+"　脱落 "+show(s.drops)));
+  let bar=node("div","","progress");for(let k=0;k<Math.min(24,s.acquired);k++)bar.append(node("i","",k<s.placed?"done":"miss"));
+  n.append(bar);n.onclick=()=>choose(i);return n}));
+ el("metrics").replaceChildren(...[["放稳比例",pct(m.placed_fraction)],["试次时长",show(m.duration_s," s")],["脱落次数",show(m.drops)],["路径效率",pct(m.efficiency)],["松手延迟",show(m.open_delay_ms," ms")],["峰值穿入",show(m.peak_mm," mm")]].map(([k,v])=>{const n=node("div","","metric");n.append(node("small",k),node("strong",v));return n}));
+ const h=el("heat");h.replaceChildren(...["","拇","食","中","环","小","掌","夹 A","夹 B"].map(x=>node("span",x)));
+ active.zones.forEach((row,i)=>{h.append(node("div",i?"右手":"左手"));row.forEach(v=>{let n=node("div",v==null?"—":v.toFixed(1));n.style.background=v==null?"#192c3c":"rgba(80,223,192,"+(.15+.85*v)+")";if(v>.5)n.style.color="#041f20";h.append(n)})});
+ el("compare").replaceChildren(...["off","fixed","adaptive"].map((k,i)=>{let v=active.comparison[k],n=node("tr");for(const q of [["无辅助","固定","自适应"][i],v.tau_ms+" ms",show(v.length_mm),show(v.shift_rms_mm)])n.append(node("td",q));return n}));
+ el("details").textContent="均速 "+show(m.speed_mm_s," mm/s")+"　加加速度 RMS "+show(m.jerk_rms_m_s3," m/s³");
+ el("next").textContent=active.next?active.next.reference_order.map(x=>"#"+x).join("  →  "):"未记录任务清单";
+ el("trend").textContent="同条件完整放稳 "+active.trend.matches+" 轮　耗时变异系数 "+pct(active.trend.duration_cv)+"　近三轮与前三轮耗时比 "+show(active.trend.duration_ratio);
+ const durations=active.trend.durations_s||[];
+ el("spark").replaceChildren(...durations.map(d=>{let n=node("div",d+"s");n.style.cssText="border-bottom:2px solid #50dfc0;font:11px monospace;background:#193e47;flex:1;line-height:18px;text-align:center;height:"+Math.round(48*d/Math.max(...durations))+"px";return n}));
+ el("events").replaceChildren(...active.timeline.map(e=>{let n=node("button","","event");n.title=e.reason??"";n.append(node("small",(e.t*m.dt).toFixed(2)+" s"),node("span",(labels[e.event]||e.event)+"  #"+e.id,["lost","slip","slip_warning"].includes(e.event)?"warn":""),node("small",e.side==="left"?"左手":e.side==="right"?"右手":"—"));n.onclick=()=>{stop();el("seek").value=e.t;draw()};return n}));
+ el("seek").max=m.steps;el("seek").value=m.steps;draw()
+}
+function draw(){
+ const cursor=+el("seek").value,m=active.metrics,axis=+el("plane").value, chart=el("chart");
+ el("time").textContent=(cursor*m.dt).toFixed(2)+" / "+m.duration_s.toFixed(2)+" s";
+ let last=-1;active.timeline.forEach((e,i)=>{if(e.t<=cursor)last=i});
+ Array.from(el("events").children).forEach((b,i)=>b.className="event"+(i>last?" future":i===last?" now":""));
+ chart.replaceChildren();
+ function add(type,attrs,value){let a=document.createElementNS("http://www.w3.org/2000/svg",type);Object.entries(attrs).forEach(([k,v])=>a.setAttribute(k,v));if(value)a.textContent=value;chart.append(a)}
+ let l=Infinity,r=-Infinity,b=Infinity,t=-Infinity;
+ for(const s of active.segments)for(const p of s.points){l=Math.min(l,p[1]);r=Math.max(r,p[1]);b=Math.min(b,p[axis]);t=Math.max(t,p[axis])}
+ if(!Number.isFinite(l)){add("text",{x:220,y:125},"本次未记录持物轨迹");return}
+ if(l===r){l-=.01;r+=.01}if(t===b){b-=.01;t+=.01}
+ for(let i=0;i<=4;i++){let x=58+i*128,y=19+i*49;
+  add("path",{d:"M58 "+y+" H570 M"+x+" 19 V215",stroke:"#263a4c",fill:"none"});
+  add("text",{x:48,y:y+4,"text-anchor":"end"},((t-(t-b)*i/4)*1000).toFixed(1));
+  add("text",{x,y:237,"text-anchor":"middle"},((l+(r-l)*i/4)*1000).toFixed(1))}
+ for(const s of active.segments){
+  const color=s.side==="left"?"#50dfc0":"#75afff";
+  let path="",played="",end;
+  for(const p of s.points){const x=58+512*(p[1]-l)/(r-l),y=215-196*(p[axis]-b)/(t-b);
+   path+=(path?" L":"M")+x+","+y;if(p[0]<=cursor){played=path;end=[x,y]}}
+  add("path",{d:path,stroke:color,"stroke-width":2,opacity:.23,fill:"none"});
+  if(end){add("path",{d:played,stroke:color,"stroke-width":3,fill:"none"});add("circle",{cx:end[0],cy:end[1],r:5,fill:color,stroke:"#102130","stroke-width":2})}
+ }
+}
+el("play").onclick=()=>{
+ if(playing)return stop();let pos=+el("seek").value,last=performance.now();if(pos>=active.metrics.steps)pos=0;
+ playing=true;el("play").textContent="Ⅱ 暂停";
+ function run(now){if(!playing)return;pos+=(now-last)*.001/active.metrics.dt*Number(el("rate").value);last=now;el("seek").value=Math.floor(pos);draw();if(pos>=active.metrics.steps)stop();else frame=requestAnimationFrame(run)}
+ frame=requestAnimationFrame(run)
+};
+el("seek").oninput=()=>{stop();draw()};el("plane").onchange=draw;
+el("save").onclick=()=>{const a=node("a");a.href=URL.createObjectURL(new Blob([JSON.stringify([active])],{type:"application/json"}));a.download="trial.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+el("file").onchange=async e=>{
+ const old=batch, file=e.target.files[0];if(!file)return;
+ try{const data=JSON.parse(await file.text());if(!Array.isArray(data)||!data.length||!data.every(r=>r.metrics?.dt>0&&Array.isArray(r.timeline)&&Array.isArray(r.segments)))throw Error();
+ batch=data;imported=true;choose(0)}
+ catch{batch=old;choose(0);alert("请选择 study.py 导出的有效分析 JSON 文件")}
+};
+choose(0)
+</script></body></html>

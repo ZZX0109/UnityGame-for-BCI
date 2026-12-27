@@ -1,9 +1,9 @@
 import unittest
 
 if __package__:
-    from .study import plan, trajectory
+    from .study import plan, trajectory, render
 else:
-    from study import plan, trajectory
+    from study import plan, trajectory, render
 
 
 class TrainingRules(unittest.TestCase):
@@ -26,6 +26,11 @@ class TrainingRules(unittest.TestCase):
             self.assertGreater(result["shift_rms_mm"],0)
             self.assertLess(result["length_mm"],1000)
             self.assertAlmostEqual(trajectory([source],1/hz)["length_mm"],1000)
+
+    def test_report_data_cannot_close_script(self):
+        page=render([{"layout":"</script><script>alert(1)</script>"}])
+        self.assertNotIn("<script>alert(1)",page)
+        self.assertIn(r"\u003c/script",page)
 
     def test_policy_needs_prior_evidence(self):
         success = dict(placed_fraction=1,drops=0,wrong=0)

@@ -136,7 +136,7 @@ def analyse(folders):
         # Durations describe workload only. Require matching tasks and complete outcomes.
         matched = [r for r in prior if r["placed_fraction"]==1 and r["acquired"]==counts]
         times = [r["duration_s"] for r in matched[-6:]]
-        trial["trend"] = dict(matches=len(matched),
+        trial["trend"] = dict(matches=len(matched), durations_s=times,
             duration_cv=round(pstdev(times)/mean(times),4) if len(times)>=3 and mean(times)>0 else None,
             duration_ratio=round(median(times[3:])/median(times[:3]),4)
                 if len(times)==6 and median(times[:3]) else None)
@@ -154,3 +154,40 @@ def write_tables(batch, destination):
         for trial in batch:
             writer.writerow({k:("'"+v if isinstance(v,str) and v.lstrip().startswith(("=","+","-","@")) else v)
                              for k,v in trial["metrics"].items()})
+
+
+def render(batch):
+    template = Path(__file__).with_name("study.html").read_text(encoding="utf-8")
+    payload = json.dumps(batch,ensure_ascii=False,allow_nan=False,separators=(",",":"))
+    return template.replace("@@TRIALS@@",payload.replace("<","\\u003c").replace(">","\\u003e").replace("&","\\u0026"))
+
+
+def main():
+    import argparse
+    import subprocess
+    import tempfile
+    cli = argparse.ArgumentParser(description="Audit trial directories in the given order and write a local offline study")
+    cli.add_argument("folders",nargs="*",type=Path)
+    cli.add_argument("--out",type=Path,required=True,help="new directory only")
+    cli.add_argument("--demo",action="store_true",help="generate and audit eight synthetic C# trials")
+    args = cli.parse_args()
+    if bool(args.folders)==args.demo:
+        cli.error("supply ordered trial directories or --demo")
+    try:
+        if args.demo:
+            with tempfile.TemporaryDirectory() as d:
+                project = Path(__file__).with_name("Check.csproj")
+                subprocess.run(["dotnet","run","--project",str(project),"--","--study-demo",d],check=True)
+                batch = analyse(p.parent for p in sorted(Path(d).glob("*/*/events.jsonl")))
+        else:
+            batch = analyse(args.folders)
+        page = render(batch)
+        write_tables(batch,args.out)
+        (args.out/"index.html").write_text(page,encoding="utf-8")
+        print(args.out/"index.html")
+    except (ValueError, OSError, TypeError, KeyError, OverflowError) as exc:
+        cli.error(str(exc))
+
+
+if __name__=="__main__":
+    main()
