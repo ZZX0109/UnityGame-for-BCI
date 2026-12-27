@@ -5,7 +5,7 @@ namespace Neuralife.R6
     // 50 Hz contact feedback. Noise and the manual stroke are inputs, never a target trajectory.
     public sealed class FingerPilot
     {
-        public enum Aid { Manual, Hint, Plan }
+        public enum Aid { Manual, Hint, Plan, Guard }
         static readonly string[] names={"thumb","index","support","wrist"};
         static readonly double[,] weights={{1,.7,.7,0},{.85,1,.83,0},{.6,.64,.64,.64},{1,1,1,1}};
         static readonly double[] costs={.30,.24,.11,.6};
@@ -18,12 +18,27 @@ namespace Neuralife.R6
         public bool Support{get;private set;}
         public string Hint{get;private set;}="";
         public double Wrist,Cost,Peak;
+        bool previousHold;
+        bool Apply=>Policy==Aid.Plan||Policy==Aid.Guard;
+        bool NeedSupport(){
+            if(Support||Body.Slip>=.004||(!previousHold&&Body.Owner!="R")||
+                !(Body.Phase=="hold"||Body.Phase=="slip"||Body.Phase=="regrasp"))return false;
+            bool thumb=false,middle=false;
+            for(int i=0;i<Body.Count;i++){
+                var node=Body.Graph[i];
+                if(node.Left||!(node.Confidence>=.7&&node.Gap>=-.00265&&node.Gap<=0))continue;
+                if(node.Index==9||node.Index==10)return false;
+                thumb|=node.Index==4||node.Index==5;
+                middle|=node.Index==14||node.Index==15;
+            }
+            return thumb&&middle;
+        }
         public bool End=>Body.Stopped||Body.Steps>=94;
         public bool Passed=>!Body.Stopped&&Body.Steps==94&&Body.Owner=="R"&&Math.Abs(Body.Angle)<=5&&
             Body.Slip<=.008&&Body.Position.Y-rest.Y>.025;
 
         public FingerPilot(Aid policy,double angle){
-            if((int)policy<0||(int)policy>2)throw new ArgumentException("policy");
+            if((int)policy<0||(int)policy>3)throw new ArgumentException("policy");
             Policy=policy;Body=new ContactBody(angle:angle);rest=Body.Position;
         }
 
@@ -68,11 +83,15 @@ namespace Neuralife.R6
             queue[k%3]=Math.Round(Body.Angle,1,MidpointRounding.ToEven)+noise+.3;
             double observed=queue[(k+1)%3];
             Hint="";
+            if(Policy==Aid.Guard&&k>=45&&k<86&&NeedSupport()){
+                Support=true;Angles[3]=(Angles[1]+Angles[2])*.5;Hint="brace";
+            }
+            previousHold=Body.Owner=="R";
             if(Body.Owner=="R"&&k>=45&&k<86&&Math.Abs(observed)>1.25&&Policy!=Aid.Manual){
                 int a=Select(observed);
                 if(a>=0){
                     Hint=names[a];
-                    if(Policy==Aid.Plan){
+                    if(Apply){
                         double step=0;
                         for(int j=0;j<4;j++)step=Math.Max(step,Math.Abs(command[j]));
                         Peak=Math.Max(Peak,step);Cost+=step;
@@ -92,7 +111,7 @@ namespace Neuralife.R6
                 Pads[id]=center+(Pads[id]-center).Rotate(new DPoint(0,0,rad));
             }
             if(missingIndex)Pads[9].Z+=.3;
-            Body.Tick(Pads,rightTrust:.98,adapt:Policy==Aid.Plan);
+            Body.Tick(Pads,rightTrust:.98,adapt:Apply);
             if(Body.Stopped)Hint="";
         }
     }

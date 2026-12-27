@@ -59,17 +59,40 @@ def test(seed, mode, loss=False, trace=None):
     slip = []
     sensed = []
     swapped = False
+    previous_hold = False
+    apply = mode in ("plan", "guard")
     rate = gen.uniform(0.6, 1.12)
     for k in range(94):
         noise = gen.gauss(0, 0.8)
         sensed.append(round(b.angle, 1) + noise + 0.3)
         manual = rate if 15 <= k < 45 else 0.0
         hint = ""
+        # A one-sample loss of ownership may still have a trusted opposing pair.
+        # Offer support before checking the angle deadband. Never assign an owner.
+        if (
+            mode == "guard"
+            and not swapped
+            and 45 <= k < 86
+            and (b.owner or previous_hold)
+            and b.slip < 0.004
+            and b.phase in ("hold", "slip", "regrasp")
+        ):
+            present = {
+                v["source"].split(":")[1]
+                for v in b.graph
+                if v["confidence"] >= 0.7 and -0.00265 <= v["gap"] <= 0
+            }
+            if "index" not in present and {"thumb", "middle"} <= present:
+                angles[3] = 0.5 * (angles[1] + angles[2])
+                swapped = True
+                hint = "brace"
+                count["brace"] = 1
+        previous_hold = bool(b.owner)
         if b.owner and 45 <= k < 86 and abs(sensed[-3]) > 1.25:
             q = decide(sensed[-3], b.graph, b.slip, 0.95, 50 - aux)
             if q and mode != "manual":
                 _, hint, cmd, add = q
-                if mode == "plan":
+                if apply:
                     peak = max(peak, max(abs(cmd)))
                     aux += max(abs(cmd))
                     if hint == "wrist":
@@ -89,12 +112,13 @@ def test(seed, mode, loss=False, trace=None):
             j[i] = center + rot((a + wrist) * b.r / (b.r + 0.007)) @ (j[i] - center)
         if loss and 46 <= k < 53:
             j[9, 2] += 0.3
-        b.step({"R": (j, 0.98)}, True, mode == "plan")
+        b.step({"R": (j, 0.98)}, True, apply)
         if trace is not None:
             trace.append(
                 dict(
                     k=k,
                     hint=hint,
+                    support=swapped,
                     applied_deg=angles.copy(),
                     wrist=wrist,
                     state=b.snapshot(),

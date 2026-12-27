@@ -65,7 +65,7 @@ static class CoreChecks
                 output.WriteLine(string.Join(",",r[0],r[1],sim.Hint,b.Phase,b.Owner,b.Reason,sim.Passed?1:0,
                     b.Position.X,b.Position.Y,b.Position.Z,b.X.X,b.X.Y,b.X.Z,b.Y.X,b.Y.Y,b.Y.Z,b.Z.X,b.Z.Y,b.Z.Z,
                     b.Slip*1000,b.Count,b.Residual,sim.Wrist,sim.Angles[0],sim.Angles[1],sim.Angles[2],sim.Angles[3],
-                    sim.Cost,sim.Peak));
+                    sim.Cost,sim.Peak,sim.Support?1:0));
                 if(sim.End){
                     var point=b.Position;int ticks=b.Steps;
                     sim.Step(1,0);sim.Step(1,0,false,false);

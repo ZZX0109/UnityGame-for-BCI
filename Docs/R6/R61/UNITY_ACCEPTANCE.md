@@ -97,3 +97,7 @@ Lab → D Grip，桌面输入，选 D、3D contact solver、Key roll。分别选
 ## C 毛巾网格切换
 
 先跑 MeshMatchesControllerResolution。C XPBD → Towel 开双夹爪响应，默认 7×7。分别选择 5、7、9 网格，切换后核对会话更新、初始尺寸不跳变、无残余点或越界、节点数为 25、49、81。每组跑 4 子步软材料，再测 2/8 子步、硬/中材料、Slick、单侧提前松开和 Stop。导出 foldSize、foldSteps、foldPassed、coverageXZ、coverage3D、stretch、peakDepthMm。检查 CPU 帧时间、GC 与 simulation backlog，9×9 是压力测试，不能靠跳步维持帧率。对照同网格 Python 记录，失败也需一致。
+
+Guard 额外允许在可靠对指仍接触时补一次支撑。复验和 Plan 相同的失联和无失联输入，分别导出 extraFinger、辅助角度和失败原因。此支撑是合成触点开关，不是无名指姿势跟踪。
+
+TransferPilot 是纯算法组件，通过 .NET 匿名管道和云端 PyBullet 做闭环，未安装为 Unity 场景的物理引擎。用 Python 3.11 环境运行 transfer_parity.py 核对交互。在 Unity 检查程序集导入与测试后还需另验 PhysX 接触、力单位和固定步长，切勿把仿真命令输出到硬件。

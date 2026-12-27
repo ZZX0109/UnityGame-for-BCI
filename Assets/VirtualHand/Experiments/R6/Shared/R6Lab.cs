@@ -663,7 +663,7 @@ namespace Neuralife.R6
             if(!grip&&spatial.Steps>0){sourceError="grip lost";fingerRun.Stop("grip");Halt();}
         }
         void RollControls(){
-            int policy=GUILayout.Toolbar(fingerPolicy,new[]{"Manual","Hint","Plan"});
+            int policy=GUILayout.Toolbar(fingerPolicy,new[]{"Manual","Hint","Plan","Guard"});
             bool loss=GUILayout.Toggle(dropIndex,"Index absent for 7 steps");
             if(policy!=fingerPolicy||loss!=dropIndex)SetRollLab((FingerPilot.Aid)policy,loss);
             GUILayout.BeginHorizontal();

@@ -4,6 +4,25 @@ import finger_plan, features
 
 
 class Search(unittest.TestCase):
+    def test_back_stop_requires_credible_opposition_and_keeps_the_budget(self):
+        for seed in (121031, 121089):
+            before = finger_plan.test(seed, "plan", True)
+            trace = []
+            after = finger_plan.test(seed, "guard", True, trace)
+            self.assertFalse(before["ok"])
+            self.assertTrue(after["ok"])
+            self.assertFalse(trace[46]["support"])
+            self.assertTrue(trace[47]["support"])
+            self.assertLessEqual(after["peak"], 2)
+            self.assertLessEqual(after["aid"], 50)
+            self.assertEqual(after["actions"]["brace"], 1)
+        limit = finger_plan.test(121097, "guard", True)
+        self.assertFalse(limit["ok"])
+        self.assertAlmostEqual(limit["aid"], 50)
+        self.assertEqual(
+            finger_plan.test(121030, "guard"), finger_plan.test(121030, "plan")
+        )
+
     def test_gate(self):
         g = [
             dict(source="R:" + n + ":pad", confidence=0.85, gap=-0.001)
