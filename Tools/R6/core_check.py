@@ -21,6 +21,7 @@ if __name__ == "__main__":
             "Compression",
             "Sheet",
             "Roll",
+            "Pinch3",
             "VirtualElbow",
         ]
     )

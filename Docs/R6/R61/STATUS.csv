@@ -11,12 +11,12 @@ E13,未达目标,pose.json
 E14,离线通过,pose.json
 E15,已实现待测,pose.json
 E16,未达目标,pose.json
-D11,未开始,HANDOFF.md
-D12,未开始,HANDOFF.md
-D13,未开始,HANDOFF.md
-D14,未开始,HANDOFF.md
-D15,未开始,HANDOFF.md
-D16,未开始,HANDOFF.md
+D11,离线通过,Tools/R6/rigid.py
+D12,离线通过,Tools/R6/rigid.py
+D13,离线通过,Tools/R6/rigid.py
+D14,离线通过,Tools/R6/rigid.py
+D15,已实现待测,Tools/R6/rigid.py
+D16,未达目标,Tools/R6/rigid.py
 B11,未开始,HANDOFF.md
 B12,未开始,HANDOFF.md
 B13,未开始,HANDOFF.md
@@ -48,7 +48,7 @@ U15,未开始,HANDOFF.md
 U16,未开始,HANDOFF.md
 M00,离线通过,BASELINE.md
 M01,离线通过,pose.json
-M02,未开始,HANDOFF.md
+M02,离线通过,Tools/R6/rigid.py
 M03,未开始,HANDOFF.md
 M04,未开始,HANDOFF.md
 M05,未开始,HANDOFF.md

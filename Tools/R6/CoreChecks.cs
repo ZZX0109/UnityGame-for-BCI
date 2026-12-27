@@ -49,6 +49,13 @@ static class CoreChecks
             grid=new Sheet(kind);grid.Step(0,true,1);
             Verify(!grid.Step(0,true,1,false) && !grid.Held && !grid.Step(0,true,1),"C loss "+kind);
         }
+        var p3=new Pinch3();
+        for(int n=0;n<20;n++)p3.Tick(.01,true,true,0,.001*n,0,0,.1,0,0,true);
+        Verify(p3.Held&&p3.Y>.019,"D independent lift");
+        p3.Tick(.01,false,true,0,.02,0,0,0,0,0,true);
+        Verify(!p3.Held&&p3.Aid==0,"D release");
+        p3.Stop();p3.Tick(.01,true,true,0,0,0,0,0,0,0,true);
+        Verify(p3.Count==21,"D stop");
         var key=new Roll(-60);
         for(int i=0;i<20;i++)key.Step(.031416f,-.031416f,true,.02f);
         Verify(Math.Abs(key.PalmDegrees)<1,"D roll");

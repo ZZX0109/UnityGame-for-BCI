@@ -68,14 +68,14 @@ namespace Neuralife.R6
             signal=new EmgWindow();door=new Hinge();foam=new Compression();
             cloth=softTask==0?null:new Sheet((Sheet.Kind)(softTask-1));
             softRemainder=0;path=0;
-            roll=new Roll(-60);exo=new VirtualElbow();
+            padY=0;pair=new Pinch3(cup);roll=new Roll(-60);exo=new VirtualElbow();
             Stopped=pause=grip=turn=move=false;thumb=contact=true;
             input=flexion=accumulator=0;tick=0;status="";
         }
         public void Halt()
         {
             Stopped=true;move=turn=grip=false;
-            cloth?.Stop();signal?.Stop();door?.Move(false,false,false,0,0);foam?.Step(0,0,false);
+            pair?.Stop();cloth?.Stop();signal?.Stop();door?.Move(false,false,false,0,0);foam?.Step(0,0,false);
             exo?.Step(0,0,mode,false);roll?.Step(0,0,false,.01f);
         }
         void OnApplicationFocus(bool focus) { if (!focus) Halt(); }
@@ -109,7 +109,12 @@ namespace Neuralife.R6
                         if(!cloth.Step(path,grip,material))Halt();
                     }
                     break;
-                case 3: roll.Step(turn ? .015f : 0,turn?-.015f:0,thumb,.01f);if(roll.Dropped) Halt();break;
+                case 3:
+                    double next=Mathf.MoveTowards((float)padY,input*.13f,.0012f);
+                    pair.Mu=slick?.04:.52;
+                    pair.Tick(.01,grip,thumb,0,padY,0,0,(next-padY)*100,0,turn?1.2:0,boost);
+                    padY=next;
+                    break;
                 case 4: flexion=Mathf.MoveTowards(flexion,input,.018f);break;
                 case 5:
                     double goal=Math.PI/9+input*1.45;
@@ -218,7 +223,22 @@ namespace Neuralife.R6
             Bar(new Vector3(0,1.53f,0),top[12],.16f,Gold);
             status="One-way XPBD columns  |  depth mm "+((.06-foam.Y[12])*1000).ToString("F2");
         }
+        Pinch3 pair;
+        double padY;
+        bool cup,slick,boost;
         void Key()
+        {
+            Vector3 pos=new Vector3(0,.45f+5*(float)pair.Y,5*(float)pair.Z);
+            Quaternion spin=Quaternion.Euler(0,0,(float)pair.Rad*Mathf.Rad2Deg);
+            if(cup) Box(pos,new Vector3(.33f,.4f,.33f),Gold,spin);
+            else{
+                Box(pos,new Vector3(.24f,.24f,.15f),Gold,spin);
+                Bar(pos,pos+spin*new Vector3(.35f,0,0),.07f,Gold);
+            }
+            for(int s=-1;s<=1;s+=2)Box(new Vector3((float)(pair.Radius*5+(grip?.04:.18))*s,.45f+(float)padY*5,0),Vector3.one*.08f,s==1||thumb?Aqua:Slate,Quaternion.identity);
+            status=(pair.Held?"Hold":pair.Y>0?"Slip / fall":"Table")+"   residual N "+pair.Residual.ToString("F2")+"  slip mm "+(1000*pair.Slip).ToString("F1");
+        }
+        void PlanarKey()
         {
             Vector3 p=new Vector3(0,.84f,0);
             Quaternion q=Quaternion.Euler(0,0,roll.PalmDegrees);
@@ -327,8 +347,16 @@ namespace Neuralife.R6
             }
             if(Page==3)
             {
+                bool c=GUILayout.Toggle(cup,"Cup instead of key");
+                if(c!=cup){cup=c; ResetLab(Page);}
+                GUILayout.BeginHorizontal();
+                grip=GUILayout.Toggle(grip,"Close");
+                slick=GUILayout.Toggle(slick,"Slick");
+                boost=GUILayout.Toggle(boost,"Boost");
                 thumb=GUILayout.Toggle(thumb,"Thumb contact");
-                turn=GUILayout.Toggle(turn,"Roll key");
+                turn=GUILayout.Toggle(turn,"Roll");
+                GUILayout.EndHorizontal();
+                input=GUILayout.HorizontalSlider(input,0,1);
             }
             if(Page==4)
             {
