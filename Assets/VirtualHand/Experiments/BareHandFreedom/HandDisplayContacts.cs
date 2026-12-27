@@ -436,14 +436,16 @@ namespace Neuralife.VirtualHand
                             // correction shouldn't lever the tip away from the cup.
                             thumbTurns[k]=Quaternion.RotateTowards(thumbTurns[k-1],Quaternion.identity,12f);
                         }
-                        for(int j=1;j<=4;j++)
+                        int steps=desk.GuardedPour ? TrackedTasks.CupGuard.Subdivisions((s.b-s.a).magnitude) : 4;
+                        for(int j=1;j<=steps;j++)
                         {
-                            var v=f==0?pivot+thumbTurns[k]*((s.b-s.a)*(j*.25f)):
-                                q*(Vector3.Lerp(s.a,s.b,j*.25f)-basePoint);
+                            float t=(float)j/steps;
+                            var v=f==0?pivot+thumbTurns[k]*((s.b-s.a)*t):
+                                q*(Vector3.Lerp(s.a,s.b,t)-basePoint);
                             // Cover the chord between samples at the joint without
                             // padding the fingertip beyond its measured end.
                             float pad=s.r+(k==2?.0007f:.0015f);
-                            if(k==0) pad=Mathf.Lerp(s.r+KnuckleMargin[f],pad,f==0?Mathf.Max(0,j*.5f-1):j*.25f);
+                            if(k==0) pad=Mathf.Lerp(s.r+KnuckleMargin[f],pad,f==0?Mathf.Max(0,t*2-1):t);
                             for(int c=0;c<=count;c++)
                             {
                                 Vector3 n=up;

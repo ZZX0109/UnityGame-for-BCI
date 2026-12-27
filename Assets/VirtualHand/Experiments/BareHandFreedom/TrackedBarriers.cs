@@ -179,6 +179,26 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 }
                 else
                 {
+                    if(c.Guarded)
+                    {
+                        // Check the actual radial extremum between discrete samples
+                        // before projecting the passive capsule. Tracking stays untouched.
+                        var inv=Quaternion.Inverse(p.Rotation);
+                        var a=inv*(pos-segment-p.Position);
+                        var b=inv*(pos+segment-p.Position);
+                        if(CupGuard.ClosestSide(a.x,a.y,a.z,b.x,b.y,b.z,p.Size.y*.5f,out var t))
+                            gap=c.Gap(pos+segment*(2*t-1),r,out normal);
+                        if(active)
+                        {
+                            var previousSegment=part.rotation*Vector3.forward*half;
+                            if(c.CrossedSolid(inv*(previous-previousSegment-p.Position),a) ||
+                               c.CrossedSolid(inv*(previous+previousSegment-p.Position),b))
+                            {
+                                part.gameObject.SetActive(false);
+                                return;
+                            }
+                        }
+                    }
                     for(int s=-2;s<=2;s++)
                     {
                         float g=c.Gap(pos+segment*(s*.5f),r,out var n);

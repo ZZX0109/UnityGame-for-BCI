@@ -16,6 +16,8 @@ namespace Neuralife.VirtualHand
         public bool captureOnApproach=true;
         [Tooltip("Cyan XR joints, orange Elena joints. Display only.")]
         public bool showSkeletons;
+        [Tooltip("Opt in before placement. W02 pouring only. Pauses scoring during any recovery.")]
+        public bool guardedPour;
         bool overlayDrawn;
         TrackedTasks.TrackedDesk training;
         BoxCollider trainingTable;
@@ -346,9 +348,25 @@ namespace Neuralife.VirtualHand
             trainingTable.gameObject.SetActive(true);
             pendingPlacement=false;
             Physics.SyncTransforms();
-            training=new TrackedTasks.TrackedDesk(trainingTable,writer,resumeMode,lab.trackingStatus.font,priorAttempt);
+            training=new TrackedTasks.TrackedDesk(trainingTable,writer,resumeMode,lab.trackingStatus.font,priorAttempt,
+                GuardedPourRequested());
             lab.dualArms.Desk=training;
             Debug.Log($"[Training] anchored head={head.position:F3} desk={trainingTable.transform.localPosition:F3} yaw={yaw.eulerAngles.y:F1}");
+        }
+        bool GuardedPourRequested()
+        {
+            if(guardedPour || Array.IndexOf(Environment.GetCommandLineArgs(),"-nlGuardedPour")>=0) return true;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using var player=new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+                using var activity=player.GetStatic<AndroidJavaObject>("currentActivity");
+                using var intent=activity.Call<AndroidJavaObject>("getIntent");
+                return intent!=null && intent.Call<bool>("getBooleanExtra","guardedPour",false);
+            }
+            catch(AndroidJavaException) { Debug.LogWarning("[Training] guardedPour unavailable, using baseline"); }
+#endif
+            return false;
         }
         void OnEnable()
         {
@@ -510,8 +528,10 @@ namespace Neuralife.VirtualHand
                 return;
             }
             last=Source.DynamicSequence; leftValid=l;rightValid=r;
-            if(!expired || moved || !l) Probe(0,Source.Left,Source.Right,l&&!moved,r&&!moved);
-            if(!expired || moved || !r) Probe(1,Source.Right,Source.Left,r&&!moved,l&&!moved);
+            if(!expired || moved || !l) Probe(0,Source.Left,Source.Right,l&&!moved,r&&!moved,
+                !expired && !moved && !Source.LeftFresh);
+            if(!expired || moved || !r) Probe(1,Source.Right,Source.Left,r&&!moved,l&&!moved,
+                !expired && !moved && !Source.RightFresh);
             if(training!=null){
                 training.DynamicSequence=Source.DynamicSequence;
                 training.LeftSequence=Source.Left.Sequence;
@@ -539,7 +559,7 @@ namespace Neuralife.VirtualHand
             var distal=XRHandJointIDUtility.FromIndex(Tips[digit].ToIndex()-1);
             return frame.TryGetJoint(distal,out var joint)?Vector3.MoveTowards(p,joint.position,r*.85f):p;
         }
-        void Probe(int h,BareHandJointFrame input,BareHandJointFrame other,bool fresh,bool otherFresh)
+        void Probe(int h,BareHandJointFrame input,BareHandJointFrame other,bool fresh,bool otherFresh,bool missedUpdate)
         {
             var row=Stamp("FixedUpdate");
             if(training!=null)
@@ -608,8 +628,14 @@ namespace Neuralife.VirtualHand
             {
                 bool found=input.TryGetJoint(XRHandJointID.Palm,out var palm);
                 if(found && row.valid && training.Mode<=2) ReadPhalanges(input,space,phalanges);
+                // A missing joint update flag can leave a complete previous frame.
+                // Never feed it back as a measurement. A genuinely lost hand is cleared by ReadHand.
+                long prior=h==0?training.LeftSequence:training.RightSequence;
+                double gapAt=missedUpdate && found && input.Sequence==prior && Timely(input,row.t)
+                    ?input.UpdatedAt:-1;
                 training.Sample(h,found && row.valid && row.basis=="mapped_pad",points,row.radii,
-                    new Pose(space.TransformPoint(palm.position),space.rotation*palm.rotation),row.t,training.Mode<=2?phalanges:null);
+                    new Pose(space.TransformPoint(palm.position),space.rotation*palm.rotation),row.t,
+                    training.Mode<=2?phalanges:null,gapAt);
             }
             if(grip!=null && (row.valid || !valid))
                 grip.Sample(h,row.valid && row.basis=="tip_sphere",points,row.gaps,cup,row.t);
