@@ -147,6 +147,7 @@ partial class Check
         JawLoss(args);
         PlateTrials(args);
         SettlementTrials(args);
+        FrameTrials(args);
         LayoutProbe();
         if(args.Length>0)
         {

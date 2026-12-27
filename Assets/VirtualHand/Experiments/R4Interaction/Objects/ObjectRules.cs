@@ -201,6 +201,7 @@ namespace Neuralife.R4Interaction
         // Credit belongs to the trial. Physical rest belongs to the current release.
         public bool Settled { get; private set; }
         public bool AwaitingRest => awaitRest;
+        public int LastObservedStep => lastStep;
         public int? ReleaseStep { get; private set; }
         public int? StableFrom { get; private set; }
         public bool UnownedLift { get; private set; }

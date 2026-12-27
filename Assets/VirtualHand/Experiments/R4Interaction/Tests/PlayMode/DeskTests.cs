@@ -145,6 +145,10 @@ namespace Neuralife.R4Interaction.Tests
                 string folder=System.IO.Path.Combine(Application.persistentDataPath,"NL-OTH",id);
                 string[] rows=System.IO.File.ReadAllLines(System.IO.Path.Combine(folder,"events.jsonl"));
                 Assert.True(System.IO.File.Exists(System.IO.Path.Combine(folder,"feedback.jsonl")));
+                var footer=JsonUtility.FromJson<PlacingRow>(rows.Last());
+                Assert.AreEqual(3,footer.last_frame.Length);
+                Assert.True(footer.step>0 && footer.last_frame.All(x=>x.step==footer.step));
+                CollectionAssert.AreEquivalent(new[]{301,310,311},footer.last_frame.Select(x=>x.object_id));
                 Assert.AreEqual(1,rows.Count(r=>r.Contains("\"reason\":\"archive\"")));
                 Assert.True(rows.Last().Contains("\"status\":\"interrupted\""));
                 Assert.True(rows.Last().Contains("\"stop_reason\":\"TimeStopped\""));
@@ -205,8 +209,16 @@ namespace Neuralife.R4Interaction.Tests
         public IEnumerator RightCup() => Cup(SeatedHandSide.Right,102);
 
         [System.Serializable]
+        public struct FrameRow
+        {
+            public int object_id, step, owner, stable_steps;
+            public bool placement_current, awaiting_rest;
+        }
+
+        [System.Serializable]
         public struct PlacingRow
         {
+            public FrameRow[] last_frame;
             public string @event;
             public int settle_v, object_id, step, release_step, stable_from_step, stable_steps;
             public bool placement_current;
@@ -264,6 +276,10 @@ namespace Neuralife.R4Interaction.Tests
             Assert.AreEqual(released,placed.release_step);
             Assert.AreEqual(first,placed.stable_from_step);
             Assert.AreEqual(id,rows.Single(r=>r.placement_current).object_id);
+            var last=rows.Last().last_frame.Single(r=>r.object_id==id);
+            Assert.True(last.placement_current && !last.awaiting_rest);
+            Assert.Zero(last.owner);
+            Assert.AreEqual(20,last.stable_steps);
         }
 
         IEnumerator Shift(SeatedHandSide side,Vector3 total)

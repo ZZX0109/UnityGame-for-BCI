@@ -314,6 +314,108 @@ def check_settling(root):
     print(f"PASS {len(seen)} release histories and {rejected} rejected settling mutations")
 
 
+def check_frames(root):
+    """Only completed solver observations can describe ownership at termination."""
+    trials, snapshots, rejected = {}, {}, 0
+    # Read the final copies first to select the Manual runs by trial ID.
+    paths = list(root.glob("*/events.jsonl")) + list(root.glob("snapshots/*/events.jsonl"))
+    for path in paths:
+        result = audit(path.parent)
+        _, tool, side = result["layout"].split("-")
+        tool, side = int(tool), int(side)
+        actor = "left" if side==1 else "right"
+        other = "right" if side==1 else "left"
+        step = result["last_step"]
+        trial = result["trial_id"]
+        snapshot = result["status"]=="snapshot"
+        if snapshot:
+            require((trial,step) not in snapshots, "duplicate fixture snapshot")
+            snapshots[trial,step] = result
+        else:
+            require(trial not in trials, "reused trial")
+            trials[trial] = result
+            require(result["stop_reason"]=={0:"Restart",5:"FocusLost",10:"Disabled",30:"Manual"}[step],
+                    "stop reason mismatch")
+        frame = result["last_frame"]
+        require(result["last_handle_side"]==(("none" if step==0 else actor) if tool else None),
+                "handle missing before cleanup")
+        expected = []
+        if step:
+            expected.append(dict(object_id=tool or 101,owner=side if tool else 3-side,side=actor if tool else other))
+        if step==5:
+            expected.append(dict(object_id=310 if tool else 102,owner=3 if tool else side,side=actor))
+        require(result["last_observed_holds"]==expected, "wrong holders before cleanup")
+        require(result["active_clamp"]==(310 if snapshot and step==5 and tool else 0),
+                "forced cleanup left a clamp active")
+        if step==0:
+            require(frame is None, "invented pre-start measurements")
+        else:
+            require(frame[0]["peak_m"] is None and frame[1]["peak_m"]==.0003 and
+                    frame[1]["penetration_steps"]==step-4 and frame[1]["drops"]==0, "stale frame metrics")
+            require(frame[1]["awaiting_rest"]==(step==10) and frame[1]["placement_current"]==(step==30)
+                    and frame[1]["placed"]==(step==30), "incorrect release phase")
+            count = 0 if step==5 else 2 if step==10 else 16 if tool else 20
+            require(frame[1]["stable_steps"]==count and frame[1]["stable_from_step"]==(9 if count else None),
+                    "incorrect dwell progress")
+        if not snapshot:
+            if step==30:
+                original = path.read_text()
+                try:
+                    for key,value in (("placement_current",False), ("peak_m",.001)):
+                        rows = list(map(json.loads,original.splitlines()))
+                        summary = next(r for r in rows if r["event"]=="reset" and r["object_id"]==(310 if tool else 102))
+                        summary[key] = value
+                        path.write_text("\n".join(map(json.dumps,rows)))
+                        try:
+                            audit(path.parent)
+                        except ValueError as exc:
+                            require("frame disagrees with summary" in str(exc), "unexpected terminal rejection")
+                            rejected += 1
+                        else:
+                            raise AssertionError("accepted a summary contradicting the last solver frame")
+                finally:
+                    path.write_text(original)
+            continue
+        # One snapshot of each phase per tool and hand, from the longest trials.
+        if trials[trial]["stop_reason"]!="Manual":
+            continue
+        original = path.read_text()
+        rows = list(map(json.loads,original.splitlines()))
+        cases = {
+            0:[("last_frame",[]), ("frame_v",2)],
+            5:[("owner",0),("side",other),("object_id",tool or 101),("step",4),
+               ("stable_steps",1),("peak_m",None)],
+            10:[("release_step",6),("stable_from_step",8),("stable_steps",True),("awaiting_rest",False)],
+            30:[("drops",1),("placed",False),("placement_current",False),("stable_from_step",10),("side",actor)],
+        }
+        try:
+            for key,value in cases[step]:
+                data = [r.copy() for r in rows]
+                if key=="frame_v":
+                    data[0][key] = value
+                elif key=="last_frame":
+                    data[-1][key] = value
+                else:
+                    entries = [r.copy() for r in rows[-1]["last_frame"]]
+                    entries[1][key] = value
+                    data[-1]["last_frame"] = entries
+                path.write_text("\n".join(map(json.dumps,data)))
+                try:
+                    audit(path.parent)
+                except ValueError:
+                    rejected += 1
+                else:
+                    raise AssertionError(f"accepted frame mutation {step} {key}")
+        finally:
+            path.write_text(original)
+    require(len(trials)==24 and len(snapshots)==60 and rejected==114, "frame matrix incomplete")
+    for trial, final in trials.items():
+        snap = snapshots[trial,final["last_step"]]
+        require(all(final[k]==snap[k] for k in ("last_frame","last_handle_side","last_observed_holds")),
+                "shutdown rewrote the last solver frame")
+    print(f"PASS {len(trials)} trials and {len(snapshots)} snapshots, {rejected} invalid frames rejected")
+
+
 def check_tool_reset(root):
     """Use one complete archive for each tool and holder, including old jaw_v records."""
     seen, rejected = set(), 0
@@ -535,6 +637,7 @@ def main():
         check_plates(Path(temp)/"plates")
         check_tool_reset(Path(temp)/"plates")
         check_settling(Path(temp)/"settling")
+        check_frames(Path(temp)/"frames")
         check_handoffs(Path(temp)/"exchange")
         check_cues(Path(temp)/"decisions")
         check_archives(Path(temp)/"archives"/"published")

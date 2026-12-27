@@ -65,12 +65,13 @@ namespace Neuralife.R4Interaction
         StringBuilder rowBuilder=new StringBuilder(512);
         int last, serial;
         readonly bool managed, plate, recordRest;
+        readonly (int id,Transfer state)[] observed;
         public bool Finished { get; private set; }
         public string Id => id;
         public int Sequence => serial;
         public int LastStep => last;
         public Trace(string build, int seed, string layout, string condition, double seconds, string timer="fixed",int? objectCount=null,int jawTool=0,
-            IReadOnlyList<Item> items=null)
+            IReadOnlyList<Item> items=null,IReadOnlyList<Transfer> states=null)
         {
             if (!(seconds>0 && seconds<1)) throw new ArgumentOutOfRangeException(nameof(seconds));
             if(objectCount<1) throw new ArgumentOutOfRangeException(nameof(objectCount));
@@ -79,11 +80,18 @@ namespace Neuralife.R4Interaction
             plate=jawTool>0;
             recordRest=items!=null;
             if(recordRest && (!managed || items.Count!=objectCount)) throw new ArgumentException("roster count");
+            if(states!=null)
+            {
+                if(!recordRest || states.Count!=items.Count) throw new ArgumentException("state roster count");
+                observed=new (int id,Transfer state)[states.Count];
+                for(int i=0;i<states.Count;i++)
+                    observed[i]=(items[i].Id,states[i]??throw new ArgumentException("missing state"));
+            }
             Event(0,"O","reset",0,0,0,true,Fields("build",build,"seed",seed,"layout",layout,
                 "condition",condition,"fixed_dt_s",dt,"input","simulated","reason","start","ownership_v",1,"feedback_v",1)+
                 (plate?Fields("jaw_v",1,"jaw_tool",jawTool,"plate_v",1):"")+
                 (managed?Fields("archive_v",1,"object_count",objectCount):"")+
-                (recordRest?RestRules(items):""));
+                (recordRest?RestRules(items):"")+(observed!=null?Fields("frame_v",1):""));
         }
         static string RestRules(IReadOnlyList<Item> items)
         {
@@ -191,15 +199,40 @@ namespace Neuralife.R4Interaction
                 (recordRest?Fields("placement_current",state.Settled):""));
         }
 
-        string Footer(string status,string reason) => Fields("reason","archive","status",status,
-            "stop_reason",reason,"event_count",events.Count+1,"feedback_count",feedback.Count);
+        // Serialize only when exporting. The last solver observations survive
+        // driver teardown and are independent of the forced T.reset event.
+        string Frame(int step)
+        {
+            if(observed==null) return "";
+            if(step==0) return Fields("last_frame",null);
+            var data=new StringBuilder(",\"last_frame\":[");
+            for(int i=0;i<observed.Length;i++)
+            {
+                if(i!=0) data.Append(',');
+                var entry=observed[i];
+                var state=entry.state;
+                bool releasing=state.AwaitingRest || state.Settled;
+                data.Append("{\"object_id\":").Append(entry.id)
+                    .Append(Fields("step",state.LastObservedStep,"owner",state.Owner,
+                        "side",state.Owner==0?"none":state.LastSide==1?"left":state.LastSide==2?"right":"none",
+                        "awaiting_rest",state.AwaitingRest,"stable_steps",state.Stable,
+                        "release_step",releasing?state.ReleaseStep:null,"stable_from_step",state.StableFrom,
+                        "placed",state.Scored,"placement_current",state.Settled,"drops",state.Drops,
+                        "peak_m",state.Peak,"penetration_steps",state.MeasuredPenetrationSteps))
+                    .Append('}');
+            }
+            return data.Append(']').ToString();
+        }
+
+        string Footer(int step,string status,string reason) => Fields("reason","archive","status",status,
+            "stop_reason",reason,"event_count",events.Count+1,"feedback_count",feedback.Count)+Frame(step);
 
         public void Finish(int step,TrialStop reason)
         {
             if(!managed || Finished) throw new InvalidOperationException("inactive trial");
             bool interrupted=reason!=TrialStop.Manual && reason!=TrialStop.Restart;
             if(interrupted) Event(step,"O","lost",0,0,0,false,Fields("reason",reason.ToString()));
-            Event(step,"O","reset",0,0,0,true,Footer(interrupted?"interrupted":"ended",reason.ToString()));
+            Event(step,"O","reset",0,0,0,true,Footer(step,interrupted?"interrupted":"ended",reason.ToString()));
             Finished=true;
         }
 
@@ -207,7 +240,7 @@ namespace Neuralife.R4Interaction
         {
             if(!managed || Finished) throw new InvalidOperationException("inactive trial");
             // The footer belongs only to this copy. It consumes no live sequence number.
-            string footer=Row(step,"O","reset",0,0,0,true,Footer("snapshot",null));
+            string footer=Row(step,"O","reset",0,0,0,true,Footer(step,"snapshot",null));
             return Publish(Path.Combine(root,"snapshots"),id+"-"+serial+"-"+Guid.NewGuid().ToString("N"),
                 footer);
         }

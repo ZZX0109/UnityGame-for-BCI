@@ -594,6 +594,68 @@ class ArchiveAudit:
         return status, reason
 
 
+def audit_frame(start, archive, objects):
+    """Compare the writer's last solver observations with the event history before teardown."""
+    end = archive.end
+    if "frame_v" not in start:
+        require(not end or "last_frame" not in end, "unversioned object frame")
+        return None
+    require(type(start["frame_v"]) is int and start["frame_v"]==1 and objects.rules
+            and end and "last_frame" in end, "missing or unsupported object frame")
+    frame, step = end["last_frame"], end["step"]
+    if step==0:
+        require(frame is None and not objects.acquisitions, "observations before first step")
+        return None
+    require(isinstance(frame,list) and len(frame)==len(objects.rules), "incomplete object frame")
+    active = {hold["object_id"]:hold for hold in archive.holds}
+    seen = set()
+    for row in frame:
+        require(isinstance(row,dict), "invalid frame entry")
+        obj = row.get("object_id")
+        require(type(obj) is int and obj in objects.rules and obj not in seen, "invalid frame identity")
+        seen.add(obj)
+        hold = active.get(obj)
+        owner = hold["owner"] if hold else 0
+        side = hold["side"] if hold else "none"
+        require(type(row.get("step")) is int and row["step"]==step and type(row.get("owner")) is int
+                and row["owner"]==owner and row.get("side")==side, "frame contradicts observed hold")
+        require(type(row.get("drops")) is int and row["drops"]==archive.losses[obj] and
+                row.get("placed") is (obj in objects.placed), "frame score or loss mismatch")
+        require("peak_m" in row and "penetration_steps" in row, "missing frame contact metrics")
+        if objects.summaries:
+            summary = objects.summaries[obj]
+            require(row["peak_m"]==summary["peak_m"] and row["penetration_steps"]==summary["penetration_steps"]
+                    and row.get("placement_current") is summary["placement_current"], "frame disagrees with summary")
+        # Snapshots can contain newer measurements than the last object event.
+        # Reuse the monotonicity and missing-value checks without emitting a reset.
+        require(row["peak_m"] is not None or row["penetration_steps"] is None, "invented frame duration")
+        objects.metrics(dict(row, event="frame"))
+        waiting, current = row.get("awaiting_rest"), row.get("placement_current")
+        stable = row.get("stable_steps")
+        require(type(waiting) is bool and type(current) is bool and not (waiting and current)
+                and type(stable) is int and stable>=0 and "release_step" in row and "stable_from_step" in row,
+                "invalid frame settling state")
+        release, first = row["release_step"], row["stable_from_step"]
+        if not (waiting or current):
+            require(stable==0 and release is None and first is None, "stale release in frame")
+            continue
+        require(not hold and obj in objects.released and obj in objects.lifted and objects.released[obj][2] is True
+                and type(release) is int and release==objects.released[obj][1], "unverified settling release")
+        required = objects.rules[obj]
+        require((current and row["placed"] and stable==required) or (waiting and stable<required),
+                "inconsistent frame dwell")
+        if stable:
+            require(type(first) is int and first>=release and first+stable-1<=step
+                    and (current or first+stable-1==step), "invalid frame dwell timing")
+        else:
+            require(first is None, "invented stable start")
+        # After a re-grasp the score can predate the current valid release.
+        credit = next((p for p in objects.placements if p["object_id"]==obj), None)
+        if credit and credit["release_step"]==release:
+            require(current and credit["stable_from_step"]==first, "frame reuses an earlier credit")
+    return frame
+
+
 def audit(folder):
     with closing(rows(folder/"events.jsonl", False)) as main, closing(rows(folder/"feedback.jsonl", True)) as feedback:
         return audit_streams(main, feedback)
@@ -663,6 +725,7 @@ def audit_streams(main, feedback):
                 placements=objects.placements, plate_routes=plate.routes if plate else None,
                 placed=sorted(objects.placed), handoffs=objects.handoffs, active_clamp=tools.target, events=dict(counts),
                 last_observed_holds=archive.holds, last_handle_side=archive.handle_side,
+                last_frame=audit_frame(start, archive, objects),
                 rejected=archive.rejected)
 
 

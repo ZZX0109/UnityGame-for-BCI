@@ -102,7 +102,7 @@ namespace Neuralife.R4Interaction
                 trialDelta=Time.fixedDeltaTime;
                 lastObservation=Time.realtimeSinceStartupAsDouble;
                 trace=new Trace(Build,seed,initial,EffectiveMode.ToString(),trialDelta,objectCount:props.Count,
-                    jawTool:toolId,items:props.Select(p=>p.Spec).ToArray());
+                    jawTool:toolId,items:props.Select(p=>p.Spec).ToArray(),states:props.Select(p=>p.State).ToArray());
                 StartFeedback();
                 status="等待手动输入";
             }
