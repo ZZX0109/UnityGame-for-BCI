@@ -1,0 +1,90 @@
+// Post-decoder counterfactual for a structured C / R / O exercise only.
+// This isolated executable consumes pre-checked decisions, never raw packets or devices.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Neuralife.Rehab;
+
+internal sealed class NeutralBoundary
+{
+    private bool observed;
+
+    public bool Permit(Imagery task, Intent intent)
+    {
+        // STOP and REJECT are always delivered unchanged. A virtual halt is terminal.
+        if (!task.Holding) observed=false;
+        if (!intent.Decision || !task.Holding) return true;
+        if (intent.Command=="REST") observed=true;
+        return intent.Command!="OPEN" || observed;
+    }
+}
+
+internal static class NeutralProbe
+{
+    private static string Run(string codes,int mm,bool assist,bool guard)
+    {
+        var m=new Imagery("trace","synthetic.motor"){Offset=mm/1000.0,Assist=assist ? 0.5 : 0,Playback=true};
+        var check=new NeutralBoundary();
+        var actions=new List<int>();
+        var cmd="REST";
+        int block=-1;
+        for (int t=0;t<=6000 && !m.Locked && !m.Done;t+=100)
+        {
+            bool decision=t>=1000 && t%200==0;
+            if(decision)cmd=codes[(t-1000)/200] switch
+            {
+                'O'=>"OPEN",'C'=>"CLOSE",'R'=>"REST",'?'=>"REJECT",'!'=>"STOP",
+                _=>throw new InvalidDataException()
+            };
+            m.Frame=t/25; m.Time=t; m.ProcessMs=t;
+            var input=new Intent("trace",t/100,t,cmd,decision);
+            if(guard && t>=1300 && t<5800 && !check.Permit(m,input))
+            {
+                block=t;
+                m.Halt("unconfirmed_release");
+                break;
+            }
+            m.Tick(t,input);
+            if(m.Actions>actions.Count)actions.Add(t);
+        }
+        if((!m.Locked && !m.Done) || m.Holding)throw new InvalidDataException("termination");
+        int count=m.Actions;
+        m.Tick(6100,new Intent("trace",m.Sequence,6100,"OPEN"));
+        if(m.Actions!=count)throw new InvalidDataException("latched stop");
+        return string.Join("|",actions)+","+block+","+(m.Done?"placed":m.Reason);
+    }
+
+    public static void Main()
+    {
+        int[] saved=(int[])Imagery.Boundaries.Clone();
+        if(!saved.SequenceEqual(new[]{100,300,500,800,1000}))throw new InvalidDataException();
+        try
+        {
+            Array.Copy(new[]{100,300,500,4800,5000},Imagery.Boundaries,5);
+            // Include a fast, legitimate release. This policy deliberately loses that case.
+            foreach(var sample in new (string code, string expected)[]{
+                ("RRCO","1400,1600,unconfirmed_release"),
+                ("RRCRO","1400|1800,-1,placed"),
+                ("RRC?O","1400,-1,rejected_during_grip"),
+                ("RRCR!","1400,-1,STOP"),
+                ("RRCROCO","1400|1800|2000,2200,unconfirmed_release")})
+                if(Run(sample.code.PadRight(26,'R'),0,true,true)!=sample.expected)
+                    throw new InvalidDataException(sample.code);
+            if(Run("RRCO".PadRight(26,'R'),0,true,false)!="1400|1600,-1,placed")
+                throw new InvalidDataException("direct release control");
+            string line;
+            while((line=Console.ReadLine())!=null)
+            {
+                var parts=line.Split(',');
+                string codes=parts[0];
+                int mm=int.Parse(parts[1]);
+                bool assist=parts[2]=="fixed50";
+                if((!assist && parts[2]!="off") || codes.Length<26 || Math.Abs(mm)>25)
+                    throw new InvalidDataException();
+                Console.WriteLine(Run(codes,mm,assist,false)+","+Run(codes,mm,assist,true));
+            }
+        }
+        finally {Array.Copy(saved,Imagery.Boundaries,5);}
+    }
+}

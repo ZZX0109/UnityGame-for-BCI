@@ -70,11 +70,21 @@ def main():
     research_check.artifacts(D,T)
     run(sys.executable,"-B",T/"IntentLab/verify.py",D/"IntentLab/summary.json")
     run(sys.executable,"-B",T/"IntentLab/test_report.py")
+    # R5.2 checks consume the committed synthetic logs. No training, Unity or hardware needed.
+    run(sys.executable,"-B",T/"IntentAudit/test_audit.py")
+    for options in ([],["--transfer"],["--factors"],["--offsets"]):
+        run(sys.executable,"-B",T/"IntentStudy/report.py",*options,stdout=subprocess.DEVNULL)
+    run(sys.executable,"-B",T/"IntentStudy/neutral.py")
+    run(sys.executable,"-B",T/"IntentStudy/confirm.py")
+    run(sys.executable,"-B",T/"IntentGuard/test_guard.py")
+    run(sys.executable,"-B",T/"IntentGuard/study.py",stdout=subprocess.DEVNULL)
+    print("R5.2 synthetic decisions, counterfactuals and matched outcomes OK",flush=True)
     run('dotnet','build',T,'-p:UseSharedCompilation=false',*(['--no-restore'] if a.no_restore else []))
     exe=['dotnet',T/'bin/Debug/net8.0/R5.dll']
     test_readers.main(exe)
     with tempfile.TemporaryDirectory() as folder:
         tmp=Path(folder)
+        run(sys.executable,"-B",T/"IntentCompare/build.py","--output",tmp/"compare.html")
         research_check.run(exe,tmp/"research",D/"Research")
         run(*exe,'test','all',tmp)
         check(len(list(tmp.glob('M*.jsonl')))==12,'missing module')
