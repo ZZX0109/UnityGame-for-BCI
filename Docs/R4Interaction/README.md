@@ -7,7 +7,7 @@
 在仓库根目录运行。已验证 Python 3.12、.NET 8，基线提交需在本地可读。输出使用新目录。
 
 ```bash
-python Tools/R4Interaction/check.py --tip-report MyTips.csv --support-report MySupport.csv --exit-report MyExits.csv
+python Tools/R4Interaction/check.py --tip-report MyTips.csv --support-report MySupport.csv --exit-report MyExits.csv --loss-report MyLosses.csv
 python Tools/R4Interaction/study.py --demo --out MyDemo
 python Tools/R4Interaction/study.py --exchange-demo --out MyExchanges
 python Tools/R4Interaction/study.py --concurrent-demo --out MyHands
@@ -50,6 +50,20 @@ python Tools/R4Interaction/unity_evidence.py
 3. `zone6_output` 与 `zone7_output` 表示脱落当步的两区输出。Fake 只产生一次 simulated 回执。Unsupported 记为 unsupported，Visual 仅有视觉提示，Off 没有观察事件。空白表示该项没有记录。所有时间都是合成步号，不能用来估计设备延迟。
 
 打开 `MyStaggered.csv` 可查看 3200 组离线合夹记录。每轮从一次原目标失效开始，步号 1 是再次按下后的第一步。试次中的 `free_at` 表示 #310 解除占用的步号，`contact_at` 表示当前目标恢复双侧接触的步号。两者相差最多四步。按 `reason` 筛选可区分当步仍被占用的 `owned` 和恢复接触时已过期的按压 `retry_pinch`。正常接近时拒绝和重按栏留空。步号来自合成输入，不能换算为设备响应时间。
+
+打开 `MyLosses.csv`，按 `scenario` 对照第 6 步两只手离开原杯后的 7 种结果。每种含两种起手方向、两种处理顺序、开关轨迹与三种反馈条件，共 168 组。每次运行使用新的输出文件名。
+
+| scenario | 第 6 步发生的事 | drops | handoffs | caught |
+| --- | --- | ---: | ---: | ---: |
+| clean | 两手正常交接 | 0 | 2 | 2 |
+| swap | 两杯同时脱落，当步互相接住 | 2 | 0 | 2 |
+| late | 两杯同时脱落，第 7 步接住 | 2 | 0 | 2 |
+| one | 两杯同时脱落，只有 #101 当步被接住 | 2 | 0 | 1 |
+| mixed | #101 脱落后当步接住，#102 主动松手 | 1 | 0 | 1 |
+| both | 两杯同时脱落，均未接住 | 2 | 0 | 0 |
+| tracking | 双手同时失追，停止反馈 | 2 | 0 | 0 |
+
+`next_101`、`next_102` 只表示第 6 步的接手方，0、1、2 分别表示无人、左手、右手。`caught` 统计截至第 7 步由另一只手持有的杯数，含正常交接。`loss_requests` 只统计第 6 步请求，Visual 和双手失追均为 0。Fake 和 Unsupported 只记录模拟或不支持的回执。关闭轨迹时 `motion_samples` 为空。录制的分段不得跨手或跨越无人持有的时间。
 
 打开 `MyExits.csv` 对照 168 组合成双杯试次。自检通过后才写出该表。每次第 6 步结束，#102 仍在另一手上，同时两个区域出现滑移。首次滑移提示不会计入脱手次数。试次停止类型在 `stop` 列，反馈停止原因在 `feedback_stop` 列。
 
