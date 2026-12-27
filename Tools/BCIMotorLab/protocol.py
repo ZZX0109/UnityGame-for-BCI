@@ -10,6 +10,7 @@ from .decoder import Decoder, THRESHOLD
 from .sources import WIRE_LIMIT, checked, decode_step
 
 VERSION = "neuralife.motor/1"
+LIVE_MAX_AGE_NS = 250_000_000
 COMMANDS = ("OPEN", "CLOSE", "REST", "HOLD", "REJECT", "STOP")
 
 
@@ -33,6 +34,12 @@ def scope(samples, history, picks, hz, *, include=True):
 
 
 def decode(blocks, origin, model, *, show_scope=False, session=None):
+    for row, _ in _decode_checked(checked(blocks, origin), origin, model, show_scope, session):
+        yield row
+
+
+def _decode_checked(blocks, origin, model, show_scope, session):
+    """Pair each packet with its first new sample's time, kept off the wire."""
     if origin not in ("synthetic", "recorded", "live"):
         raise ValueError("unknown sample source")
     session = session or uuid.uuid4().hex
@@ -44,7 +51,7 @@ def decode(blocks, origin, model, *, show_scope=False, session=None):
         return dict(v=VERSION, session=session, origin=origin, side="right", model=model.method,
                     hz=int(b.hz), channels=len(b.names), unit=unit, seq=seq, tMs=t,
                     decision=decision, command=command, prediction=prediction,
-                    quality=quality, reason=reason, score=score, **extra)
+                    quality=quality, reason=reason, score=score, **extra), first_ns
 
     def quality_window(samples, previous):
         # Use identical units and a full second of observed samples for both
@@ -54,7 +61,7 @@ def decode(blocks, origin, model, *, show_scope=False, session=None):
         flat = len(window)==hz and np.any(np.ptp(window,axis=0)==0)
         return display,window,flat
 
-    for b in checked(blocks, origin):
+    for b in blocks:
         model.check(b)
         if not seq:
             unit = b.unit if b.unit.startswith("GDF:") else "uV"
@@ -64,10 +71,15 @@ def decode(blocks, origin, model, *, show_scope=False, session=None):
             picks = [b.names.index(n) for n in ("C3", "C4", "Cz")]
             pending = np.empty((0, len(b.names)))
             history = pending
+            first_ns = b.device_ns
             yield packet()
             seq += 1
         pos = 0
         while pos < len(b.data):
+            # A step can start partway through a block and finish several
+            # blocks later. The model's older feature history is separate.
+            if origin == "live" and not len(pending):
+                first_ns = b.device_ns + round(pos*1_000_000_000/hz)
             end = min(len(b.data), pos + step-len(pending))
             # Check in source units before any scaling. A later overflow
             # cannot hide an earlier invalid flag or move its sample clock.
@@ -184,18 +196,26 @@ def publish_live(source, model, session, *, show_scope=False, port=17540):
     """Site-supplied read-only Block iterator. Loopback Unity receiver only."""
     if not session:
         raise ValueError("use the fresh Unity session nonce")
+
     def fresh():
-        for b in source:
-            # Adapter maps device timestamps to this host's monotonic clock.
-            if not b.hz or type(b.device_ns) is not int:
-                raise ValueError("missing clock")
-            last_ns = b.device_ns + round((len(b.data)-1)*1e9/b.hz)
-            now = time.monotonic_ns()
-            if last_ns > now or now - b.device_ns > 250_000_000:
+        nonlocal received_ns
+        for b in checked(source, "live"):
+            # Reject an invalid transport before interpreting any sample loss.
+            last_ns = b.device_ns + round((len(b.data)-1)*1_000_000_000/int(b.hz))
+            received_ns = time.monotonic_ns()
+            if last_ns > received_ns or received_ns - b.device_ns > LIVE_MAX_AGE_NS:
                 raise ValueError("future or stale live samples")
             yield b
 
+    received_ns = None
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-        for row in decode(fresh(), "live", model, session=session, show_scope=show_scope):
+        for row, first_ns in _decode_checked(fresh(), "live", model, show_scope, session):
             row["sentMs"] = time.time_ns()//1_000_000
-            sock.sendto(encode(row).encode(), ("127.0.0.1", port))
+            payload = encode(row).encode()
+            # A fresh sentMs must not renew a delayed decision or heartbeat.
+            # A STOP from an already validated source carries no estimate.
+            if row["command"] != "STOP":
+                now = time.monotonic_ns()
+                if now < received_ns or now - first_ns > LIVE_MAX_AGE_NS:
+                    raise ValueError("future or stale live samples before send")
+            sock.sendto(payload, ("127.0.0.1", port))
