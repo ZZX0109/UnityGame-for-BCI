@@ -41,3 +41,11 @@ class Soft(unittest.TestCase):
             simulate(material=i, record=False)[1]["compression"] for i in range(3)
         ]
         self.assertTrue(errors[0] < errors[1] < errors[2])
+
+    def test_two_corner_fold(self):
+        import fold
+
+        tr, out = fold.run()
+        self.assertTrue(out["ok"])
+        self.assertEqual(tr.frames[-1]["state"]["pins"], [])
+        self.assertTrue(fold.run(True)[0].stopped)

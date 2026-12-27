@@ -1,6 +1,6 @@
 {
-  "sha": "e36959b854f3a8e4e6b4a603d5b9dc72d8234f3f",
-  "total_s": 27.176075819999994,
+  "sha": "a83adeeebd5872f13caf5bf305dd5068f959f976",
+  "total_s": 28.668743450999955,
   "stats": [
     {
       "truncated_tail": false,
@@ -1879,7 +1879,7 @@
       "channels": 8
     }
   ],
-  "read_s": 4.796714116999794,
+  "read_s": 4.73790544700114,
   "without7": 34,
   "[1, 2]": {
     "dev": {
@@ -2498,7 +2498,7 @@
         "segments": 48
       }
     },
-    "inference_scoring_s": 0.3702341520000232
+    "inference_scoring_s": 0.3638425010001356
   },
   "[1, 2, 3, 4, 5, 6, 7]": {
     "dev": {
@@ -3507,6 +3507,6 @@
         "segments": 144
       }
     },
-    "inference_scoring_s": 0.3221039289999794
+    "inference_scoring_s": 0.30726062899998396
   }
 }

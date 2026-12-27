@@ -1,6 +1,6 @@
 {
-  "sha": "e36959b854f3a8e4e6b4a603d5b9dc72d8234f3f",
-  "total_s": 0.21263633699999218,
+  "sha": "a83adeeebd5872f13caf5bf305dd5068f959f976",
+  "total_s": 0.2589945889999399,
   "stats": [
     {
       "truncated_tail": false,
@@ -83,7 +83,7 @@
       "channels": 28
     }
   ],
-  "read_s": 0.011970054000016717,
+  "read_s": 0.009308874000225842,
   "without7": 1,
   "[1, 2]": {
     "test": {
@@ -229,6 +229,6 @@
         "segments": 2
       }
     },
-    "inference_scoring_s": 0.009443894000014552
+    "inference_scoring_s": 0.012579581000181861
   }
 }

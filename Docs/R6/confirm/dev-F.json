@@ -1,0 +1,1376 @@
+{
+  "sha": "a83adeeebd5872f13caf5bf305dd5068f959f976",
+  "first_seed": 120,
+  "summary": {
+    "n": 20,
+    "before": 10,
+    "after": 14,
+    "changes": {
+      "0->0": 6,
+      "1->1": 10,
+      "0->1": 4
+    }
+  },
+  "rows": [
+    [
+      {
+        "target": "horizontal",
+        "strength": 0.7455467740315257,
+        "ok": false,
+        "mode": "none",
+        "error": 0.15433123471150653,
+        "rmse": 0.21329836732615198,
+        "peak": 0.0,
+        "offset": 0.008199867919002993,
+        "work_J": [
+          0.0,
+          0.0
+        ],
+        "on_ms": 0,
+        "start_ms": 60,
+        "duration_ms": 3000,
+        "reach_ms": null,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "horizontal",
+        "strength": 0.7455467740315257,
+        "ok": false,
+        "mode": "need",
+        "error": 0.06145033910070132,
+        "rmse": 0.12031928980501347,
+        "peak": 1.1018207016269181,
+        "offset": 0.008199867919002993,
+        "work_J": [
+          1.315645282613396,
+          -0.001490448033244417
+        ],
+        "on_ms": 2890,
+        "start_ms": 60,
+        "duration_ms": 3000,
+        "reach_ms": null,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "horizontal",
+        "strength": 0.7455467740315257,
+        "ok": false,
+        "mode": "fixed",
+        "error": 0.07980158140566908,
+        "rmse": 0.15421986001126722,
+        "peak": 0.42,
+        "offset": 0.008199867919002993,
+        "work_J": [
+          0.6449033686262766,
+          0.0
+        ],
+        "on_ms": 2950,
+        "start_ms": 60,
+        "duration_ms": 3000,
+        "reach_ms": null,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      }
+    ],
+    [
+      {
+        "target": "home",
+        "strength": 0.9826873881559176,
+        "ok": true,
+        "mode": "none",
+        "error": 0.0003335707729314982,
+        "rmse": 0.12418395862773354,
+        "peak": 0.0,
+        "offset": -0.006000953188766128,
+        "work_J": [
+          0.0,
+          0.0
+        ],
+        "on_ms": 0,
+        "start_ms": 0,
+        "duration_ms": 3000,
+        "reach_ms": 1590,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "home",
+        "strength": 0.9826873881559176,
+        "ok": true,
+        "mode": "need",
+        "error": 0.0003335707729314982,
+        "rmse": 0.12418395862773354,
+        "peak": 0.0,
+        "offset": -0.006000953188766128,
+        "work_J": [
+          0.0,
+          0.0
+        ],
+        "on_ms": 0,
+        "start_ms": 0,
+        "duration_ms": 3000,
+        "reach_ms": 1590,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "home",
+        "strength": 0.9826873881559176,
+        "ok": true,
+        "mode": "fixed",
+        "error": 0.0004613797752984064,
+        "rmse": 0.15210577218183963,
+        "peak": 0.42,
+        "offset": -0.006000953188766128,
+        "work_J": [
+          0.013686045604357619,
+          -0.43499102816196594
+        ],
+        "on_ms": 1010,
+        "start_ms": 0,
+        "duration_ms": 3000,
+        "reach_ms": 1700,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 1000,
+        "stop": "",
+        "latency": null
+      }
+    ],
+    [
+      {
+        "target": "high",
+        "strength": 0.992630982949977,
+        "ok": true,
+        "mode": "none",
+        "error": 0.00546812442959665,
+        "rmse": 0.1743097561797025,
+        "peak": 0.0,
+        "offset": 0.004734836493044859,
+        "work_J": [
+          0.0,
+          0.0
+        ],
+        "on_ms": 0,
+        "start_ms": 50,
+        "duration_ms": 3000,
+        "reach_ms": 1660,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "high",
+        "strength": 0.992630982949977,
+        "ok": true,
+        "mode": "need",
+        "error": 0.005049183629557592,
+        "rmse": 0.12781884136077337,
+        "peak": 0.9729548279723242,
+        "offset": 0.004734836493044859,
+        "work_J": [
+          1.388448557396221,
+          0.0
+        ],
+        "on_ms": 1310,
+        "start_ms": 50,
+        "duration_ms": 3000,
+        "reach_ms": 1270,
+        "overshoot_deg": 0.16271274358592583,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "high",
+        "strength": 0.992630982949977,
+        "ok": false,
+        "mode": "fixed",
+        "error": 0.055654764684843636,
+        "rmse": 0.14577899527405885,
+        "peak": 0.42,
+        "offset": 0.004734836493044859,
+        "work_J": [
+          1.1040592849332207,
+          0.0
+        ],
+        "on_ms": 2960,
+        "start_ms": 50,
+        "duration_ms": 3000,
+        "reach_ms": 1330,
+        "overshoot_deg": 7.445898030876185,
+        "opposition_ms": 1570,
+        "stop": "",
+        "latency": null
+      }
+    ],
+    [
+      {
+        "target": "lift",
+        "strength": 0.8701365712094995,
+        "ok": false,
+        "mode": "none",
+        "error": 0.03904910783529124,
+        "rmse": 0.07366533430275927,
+        "peak": 0.0,
+        "offset": -0.004698464441728965,
+        "work_J": [
+          0.0,
+          0.0
+        ],
+        "on_ms": 0,
+        "start_ms": 60,
+        "duration_ms": 3000,
+        "reach_ms": null,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "lift",
+        "strength": 0.8701365712094995,
+        "ok": true,
+        "mode": "need",
+        "error": 0.013021281904325128,
+        "rmse": 0.046169630381914926,
+        "peak": 0.7027130238004661,
+        "offset": -0.004698464441728965,
+        "work_J": [
+          0.7732703360156791,
+          -0.0011783983696155448
+        ],
+        "on_ms": 2910,
+        "start_ms": 60,
+        "duration_ms": 3000,
+        "reach_ms": 1180,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "lift",
+        "strength": 0.8701365712094995,
+        "ok": true,
+        "mode": "fixed",
+        "error": 0.0069202992058094446,
+        "rmse": 0.05227169445467444,
+        "peak": 0.42,
+        "offset": -0.004698464441728965,
+        "work_J": [
+          0.5364549988939181,
+          0.0
+        ],
+        "on_ms": 2950,
+        "start_ms": 60,
+        "duration_ms": 3000,
+        "reach_ms": 1300,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      }
+    ],
+    [
+      {
+        "target": "low",
+        "strength": 0.8086970967526215,
+        "ok": false,
+        "mode": "none",
+        "error": 0.09173586080285402,
+        "rmse": 0.14754788842404373,
+        "peak": 0.0,
+        "offset": -0.002871425456514247,
+        "work_J": [
+          0.0,
+          0.0
+        ],
+        "on_ms": 0,
+        "start_ms": 80,
+        "duration_ms": 3000,
+        "reach_ms": null,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "low",
+        "strength": 0.8086970967526215,
+        "ok": false,
+        "mode": "need",
+        "error": 0.035856214706131796,
+        "rmse": 0.07922938246557781,
+        "peak": 0.7435038557605491,
+        "offset": -0.002871425456514247,
+        "work_J": [
+          0.6994014737960245,
+          -0.0017114688070715475
+        ],
+        "on_ms": 2880,
+        "start_ms": 80,
+        "duration_ms": 3000,
+        "reach_ms": 1390,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "low",
+        "strength": 0.8086970967526215,
+        "ok": true,
+        "mode": "fixed",
+        "error": 0.004718886681293039,
+        "rmse": 0.08730791009456577,
+        "peak": 0.42,
+        "offset": -0.002871425456514247,
+        "work_J": [
+          0.5138281384165744,
+          0.0
+        ],
+        "on_ms": 2930,
+        "start_ms": 80,
+        "duration_ms": 3000,
+        "reach_ms": 1480,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      }
+    ],
+    [
+      {
+        "target": "high",
+        "strength": 0.8182991689609072,
+        "ok": false,
+        "mode": "none",
+        "error": 0.14891025203675887,
+        "rmse": 0.26125940628377764,
+        "peak": 0.0,
+        "offset": 0.0030102300090253543,
+        "work_J": [
+          0.0,
+          0.0
+        ],
+        "on_ms": 0,
+        "start_ms": 50,
+        "duration_ms": 3000,
+        "reach_ms": null,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "high",
+        "strength": 0.8182991689609072,
+        "ok": false,
+        "mode": "need",
+        "error": 0.05785146746539165,
+        "rmse": 0.16949392040010894,
+        "peak": 1.1107949217164936,
+        "offset": 0.0030102300090253543,
+        "work_J": [
+          1.8510516297736253,
+          -0.00154284894866503
+        ],
+        "on_ms": 2910,
+        "start_ms": 50,
+        "duration_ms": 3000,
+        "reach_ms": null,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "high",
+        "strength": 0.8182991689609072,
+        "ok": false,
+        "mode": "fixed",
+        "error": 0.07399635375413545,
+        "rmse": 0.20474779073533075,
+        "peak": 0.42,
+        "offset": 0.0030102300090253543,
+        "work_J": [
+          0.9265749121171333,
+          0.0
+        ],
+        "on_ms": 2960,
+        "start_ms": 50,
+        "duration_ms": 3000,
+        "reach_ms": null,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      }
+    ],
+    [
+      {
+        "target": "home",
+        "strength": 0.7639725532356697,
+        "ok": true,
+        "mode": "none",
+        "error": 0.00032012053580499176,
+        "rmse": 0.11199158992268507,
+        "peak": 0.0,
+        "offset": -0.010277451532866331,
+        "work_J": [
+          0.0,
+          0.0
+        ],
+        "on_ms": 0,
+        "start_ms": 0,
+        "duration_ms": 3000,
+        "reach_ms": 1580,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "home",
+        "strength": 0.7639725532356697,
+        "ok": true,
+        "mode": "need",
+        "error": 0.00032012053580499176,
+        "rmse": 0.11199158992268507,
+        "peak": 0.0,
+        "offset": -0.010277451532866331,
+        "work_J": [
+          0.0,
+          0.0
+        ],
+        "on_ms": 0,
+        "start_ms": 0,
+        "duration_ms": 3000,
+        "reach_ms": 1580,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "home",
+        "strength": 0.7639725532356697,
+        "ok": true,
+        "mode": "fixed",
+        "error": 0.00047047262347353077,
+        "rmse": 0.14655886408609906,
+        "peak": 0.42,
+        "offset": -0.010277451532866331,
+        "work_J": [
+          0.0,
+          -0.47056921193922024
+        ],
+        "on_ms": 1010,
+        "start_ms": 0,
+        "duration_ms": 3000,
+        "reach_ms": 1700,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 940,
+        "stop": "",
+        "latency": null
+      }
+    ],
+    [
+      {
+        "target": "low",
+        "strength": 0.803774190164597,
+        "ok": false,
+        "mode": "none",
+        "error": 0.06973866249332025,
+        "rmse": 0.11037294675376663,
+        "peak": 0.0,
+        "offset": 0.004702951404010105,
+        "work_J": [
+          0.0,
+          0.0
+        ],
+        "on_ms": 0,
+        "start_ms": 80,
+        "duration_ms": 3000,
+        "reach_ms": null,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "low",
+        "strength": 0.803774190164597,
+        "ok": true,
+        "mode": "need",
+        "error": 0.027254932073079774,
+        "rmse": 0.05909388828183719,
+        "peak": 0.7463215219701103,
+        "offset": 0.004702951404010105,
+        "work_J": [
+          0.7019960523974506,
+          -0.0017162385278163262
+        ],
+        "on_ms": 2880,
+        "start_ms": 80,
+        "duration_ms": 3000,
+        "reach_ms": 1230,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "low",
+        "strength": 0.803774190164597,
+        "ok": true,
+        "mode": "fixed",
+        "error": 0.005212569953975207,
+        "rmse": 0.06525057946524868,
+        "peak": 0.42,
+        "offset": 0.004702951404010105,
+        "work_J": [
+          0.5112692715441858,
+          0.0
+        ],
+        "on_ms": 2930,
+        "start_ms": 80,
+        "duration_ms": 3000,
+        "reach_ms": 1400,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      }
+    ],
+    [
+      {
+        "target": "home",
+        "strength": 0.8092132373052412,
+        "ok": true,
+        "mode": "none",
+        "error": 0.0003746309298688207,
+        "rmse": 0.133119708803874,
+        "peak": 0.0,
+        "offset": 0.0011063838529968163,
+        "work_J": [
+          0.0,
+          0.0
+        ],
+        "on_ms": 0,
+        "start_ms": 0,
+        "duration_ms": 3000,
+        "reach_ms": 1630,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "home",
+        "strength": 0.8092132373052412,
+        "ok": true,
+        "mode": "need",
+        "error": 0.0003746309298688207,
+        "rmse": 0.133119708803874,
+        "peak": 0.0,
+        "offset": 0.0011063838529968163,
+        "work_J": [
+          0.0,
+          0.0
+        ],
+        "on_ms": 0,
+        "start_ms": 0,
+        "duration_ms": 3000,
+        "reach_ms": 1630,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "home",
+        "strength": 0.8092132373052412,
+        "ok": true,
+        "mode": "fixed",
+        "error": 0.0005425312645354201,
+        "rmse": 0.1713970605323318,
+        "peak": 0.42,
+        "offset": 0.0011063838529968163,
+        "work_J": [
+          0.0,
+          -0.4593703048982805
+        ],
+        "on_ms": 1010,
+        "start_ms": 0,
+        "duration_ms": 3000,
+        "reach_ms": 1740,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 960,
+        "stop": "",
+        "latency": null
+      }
+    ],
+    [
+      {
+        "target": "lift",
+        "strength": 0.8122322863510629,
+        "ok": false,
+        "mode": "none",
+        "error": 0.06782082094418959,
+        "rmse": 0.10074430833467724,
+        "peak": 0.0,
+        "offset": 0.008960741270383868,
+        "work_J": [
+          0.0,
+          0.0
+        ],
+        "on_ms": 0,
+        "start_ms": 60,
+        "duration_ms": 3000,
+        "reach_ms": null,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "lift",
+        "strength": 0.8122322863510629,
+        "ok": true,
+        "mode": "need",
+        "error": 0.022647477081613163,
+        "rmse": 0.0594634912157445,
+        "peak": 0.751949151805266,
+        "offset": 0.008960741270383868,
+        "work_J": [
+          0.8550340995083076,
+          -0.0008796732504673613
+        ],
+        "on_ms": 2910,
+        "start_ms": 60,
+        "duration_ms": 3000,
+        "reach_ms": 1290,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "lift",
+        "strength": 0.8122322863510629,
+        "ok": true,
+        "mode": "fixed",
+        "error": 0.02926821887202473,
+        "rmse": 0.07175707197914281,
+        "peak": 0.42,
+        "offset": 0.008960741270383868,
+        "work_J": [
+          0.5046406024078132,
+          0.0
+        ],
+        "on_ms": 2950,
+        "start_ms": 60,
+        "duration_ms": 3000,
+        "reach_ms": 1720,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      }
+    ],
+    [
+      {
+        "target": "low",
+        "strength": 0.7261422871078649,
+        "ok": false,
+        "mode": "none",
+        "error": 0.11547264679943245,
+        "rmse": 0.15108587072096938,
+        "peak": 0.0,
+        "offset": -0.007279635576365069,
+        "work_J": [
+          0.0,
+          0.0
+        ],
+        "on_ms": 0,
+        "start_ms": 80,
+        "duration_ms": 3000,
+        "reach_ms": null,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "low",
+        "strength": 0.7261422871078649,
+        "ok": false,
+        "mode": "need",
+        "error": 0.04504384879119921,
+        "rmse": 0.0775882700308506,
+        "peak": 0.7932046032674951,
+        "offset": -0.007279635576365069,
+        "work_J": [
+          0.7416612523525298,
+          -0.0016046433597573476
+        ],
+        "on_ms": 2880,
+        "start_ms": 80,
+        "duration_ms": 3000,
+        "reach_ms": null,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "low",
+        "strength": 0.7261422871078649,
+        "ok": false,
+        "mode": "fixed",
+        "error": 0.038452090349821395,
+        "rmse": 0.09105137979710039,
+        "peak": 0.42,
+        "offset": -0.007279635576365069,
+        "work_J": [
+          0.470882275479032,
+          0.0
+        ],
+        "on_ms": 2930,
+        "start_ms": 80,
+        "duration_ms": 3000,
+        "reach_ms": null,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      }
+    ],
+    [
+      {
+        "target": "home",
+        "strength": 0.8782130599489604,
+        "ok": true,
+        "mode": "none",
+        "error": 0.00032958254588109784,
+        "rmse": 0.11958743863932157,
+        "peak": 0.0,
+        "offset": 0.013031587919661797,
+        "work_J": [
+          0.0,
+          0.0
+        ],
+        "on_ms": 0,
+        "start_ms": 0,
+        "duration_ms": 3000,
+        "reach_ms": 1590,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "home",
+        "strength": 0.8782130599489604,
+        "ok": true,
+        "mode": "need",
+        "error": 0.00032958254588109784,
+        "rmse": 0.11958743863932157,
+        "peak": 0.0,
+        "offset": 0.013031587919661797,
+        "work_J": [
+          0.0,
+          0.0
+        ],
+        "on_ms": 0,
+        "start_ms": 0,
+        "duration_ms": 3000,
+        "reach_ms": 1590,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "home",
+        "strength": 0.8782130599489604,
+        "ok": true,
+        "mode": "fixed",
+        "error": 0.00046834059512901137,
+        "rmse": 0.15070265963293464,
+        "peak": 0.42,
+        "offset": 0.013031587919661797,
+        "work_J": [
+          0.0,
+          -0.4467119435603869
+        ],
+        "on_ms": 1010,
+        "start_ms": 0,
+        "duration_ms": 3000,
+        "reach_ms": 1700,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 980,
+        "stop": "",
+        "latency": null
+      }
+    ],
+    [
+      {
+        "target": "high",
+        "strength": 0.9576036624418791,
+        "ok": true,
+        "mode": "none",
+        "error": 0.029178690291540993,
+        "rmse": 0.1769419109503199,
+        "peak": 0.0,
+        "offset": 0.01283061842763559,
+        "work_J": [
+          0.0,
+          0.0
+        ],
+        "on_ms": 0,
+        "start_ms": 50,
+        "duration_ms": 3000,
+        "reach_ms": 2110,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "high",
+        "strength": 0.9576036624418791,
+        "ok": true,
+        "mode": "need",
+        "error": 0.019351543975304544,
+        "rmse": 0.12775100985284224,
+        "peak": 0.9962222302411652,
+        "offset": 0.01283061842763559,
+        "work_J": [
+          1.4855834172332782,
+          -0.0007390642134832593
+        ],
+        "on_ms": 2230,
+        "start_ms": 50,
+        "duration_ms": 3000,
+        "reach_ms": 1320,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "high",
+        "strength": 0.9576036624418791,
+        "ok": true,
+        "mode": "fixed",
+        "error": 0.03148418730939425,
+        "rmse": 0.1439214117160397,
+        "peak": 0.42,
+        "offset": 0.01283061842763559,
+        "work_J": [
+          1.0683985419537596,
+          0.0
+        ],
+        "on_ms": 2960,
+        "start_ms": 50,
+        "duration_ms": 3000,
+        "reach_ms": 1410,
+        "overshoot_deg": 4.74907638768881,
+        "opposition_ms": 1430,
+        "stop": "",
+        "latency": null
+      }
+    ],
+    [
+      {
+        "target": "lift",
+        "strength": 0.9142127616245721,
+        "ok": true,
+        "mode": "none",
+        "error": 0.03016174824319886,
+        "rmse": 0.07813342593578657,
+        "peak": 0.0,
+        "offset": 0.0067799135436384435,
+        "work_J": [
+          0.0,
+          0.0
+        ],
+        "on_ms": 0,
+        "start_ms": 60,
+        "duration_ms": 3000,
+        "reach_ms": 1780,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "lift",
+        "strength": 0.9142127616245721,
+        "ok": true,
+        "mode": "need",
+        "error": 0.0100472794329928,
+        "rmse": 0.05134765737575803,
+        "peak": 0.6823750898535642,
+        "offset": 0.0067799135436384435,
+        "work_J": [
+          0.7110000667413005,
+          -0.0011045443946854905
+        ],
+        "on_ms": 2880,
+        "start_ms": 60,
+        "duration_ms": 3000,
+        "reach_ms": 1180,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "lift",
+        "strength": 0.9142127616245721,
+        "ok": true,
+        "mode": "fixed",
+        "error": 0.007402632986418379,
+        "rmse": 0.056805880896210754,
+        "peak": 0.42,
+        "offset": 0.0067799135436384435,
+        "work_J": [
+          0.5606718146423623,
+          0.0
+        ],
+        "on_ms": 2950,
+        "start_ms": 60,
+        "duration_ms": 3000,
+        "reach_ms": 1240,
+        "overshoot_deg": 1.5800920783495278,
+        "opposition_ms": 1330,
+        "stop": "",
+        "latency": null
+      }
+    ],
+    [
+      {
+        "target": "mid",
+        "strength": 0.9539875611326736,
+        "ok": true,
+        "mode": "none",
+        "error": 0.027321443905277944,
+        "rmse": 0.14703600757886356,
+        "peak": 0.0,
+        "offset": -0.01324710859098954,
+        "work_J": [
+          0.0,
+          0.0
+        ],
+        "on_ms": 0,
+        "start_ms": 60,
+        "duration_ms": 3000,
+        "reach_ms": 1990,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "mid",
+        "strength": 0.9539875611326736,
+        "ok": true,
+        "mode": "need",
+        "error": 0.021703406813115902,
+        "rmse": 0.09818673186624753,
+        "peak": 0.8961009449657759,
+        "offset": -0.01324710859098954,
+        "work_J": [
+          1.147721474989014,
+          -0.00034777006300006053
+        ],
+        "on_ms": 1850,
+        "start_ms": 60,
+        "duration_ms": 3000,
+        "reach_ms": 1230,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "mid",
+        "strength": 0.9539875611326736,
+        "ok": false,
+        "mode": "fixed",
+        "error": 0.03928655711415999,
+        "rmse": 0.11345657705756983,
+        "peak": 0.42,
+        "offset": -0.01324710859098954,
+        "work_J": [
+          0.8620596131067683,
+          0.0
+        ],
+        "on_ms": 2950,
+        "start_ms": 60,
+        "duration_ms": 3000,
+        "reach_ms": 1330,
+        "overshoot_deg": 5.024012070638826,
+        "opposition_ms": 1530,
+        "stop": "",
+        "latency": null
+      }
+    ],
+    [
+      {
+        "target": "home",
+        "strength": 0.8861194037866568,
+        "ok": true,
+        "mode": "none",
+        "error": 0.0003727144587783181,
+        "rmse": 0.1355336707151532,
+        "peak": 0.0,
+        "offset": -0.009730732899481035,
+        "work_J": [
+          0.0,
+          0.0
+        ],
+        "on_ms": 0,
+        "start_ms": 0,
+        "duration_ms": 3000,
+        "reach_ms": 1630,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "home",
+        "strength": 0.8861194037866568,
+        "ok": true,
+        "mode": "need",
+        "error": 0.0003727144587783181,
+        "rmse": 0.1355336707151532,
+        "peak": 0.0,
+        "offset": -0.009730732899481035,
+        "work_J": [
+          0.0,
+          0.0
+        ],
+        "on_ms": 0,
+        "start_ms": 0,
+        "duration_ms": 3000,
+        "reach_ms": 1630,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "home",
+        "strength": 0.8861194037866568,
+        "ok": true,
+        "mode": "fixed",
+        "error": 0.0005284669355481574,
+        "rmse": 0.17039566910761259,
+        "peak": 0.42,
+        "offset": -0.009730732899481035,
+        "work_J": [
+          0.0,
+          -0.4447892112202377
+        ],
+        "on_ms": 1010,
+        "start_ms": 0,
+        "duration_ms": 3000,
+        "reach_ms": 1740,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 980,
+        "stop": "",
+        "latency": null
+      }
+    ],
+    [
+      {
+        "target": "lift",
+        "strength": 0.8984908916021759,
+        "ok": false,
+        "mode": "none",
+        "error": 0.036626786361743685,
+        "rmse": 0.08298309574692575,
+        "peak": 0.0,
+        "offset": -0.012692782755258248,
+        "work_J": [
+          0.0,
+          0.0
+        ],
+        "on_ms": 0,
+        "start_ms": 60,
+        "duration_ms": 3000,
+        "reach_ms": null,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "lift",
+        "strength": 0.8984908916021759,
+        "ok": true,
+        "mode": "need",
+        "error": 0.01220571227207829,
+        "rmse": 0.05361201671812478,
+        "peak": 0.6893358621154188,
+        "offset": -0.012692782755258248,
+        "work_J": [
+          0.7330141794940932,
+          -0.0011985901232417335
+        ],
+        "on_ms": 2910,
+        "start_ms": 60,
+        "duration_ms": 3000,
+        "reach_ms": 1200,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "lift",
+        "strength": 0.8984908916021759,
+        "ok": true,
+        "mode": "fixed",
+        "error": 0.001929193213877396,
+        "rmse": 0.05960026526916284,
+        "peak": 0.42,
+        "offset": -0.012692782755258248,
+        "work_J": [
+          0.5520337353081927,
+          0.0
+        ],
+        "on_ms": 2950,
+        "start_ms": 60,
+        "duration_ms": 3000,
+        "reach_ms": 1280,
+        "overshoot_deg": 0.40107512928041517,
+        "opposition_ms": 1000,
+        "stop": "",
+        "latency": null
+      }
+    ],
+    [
+      {
+        "target": "high",
+        "strength": 0.9497804957134061,
+        "ok": true,
+        "mode": "none",
+        "error": 0.030639227187359862,
+        "rmse": 0.15863333755912468,
+        "peak": 0.0,
+        "offset": 0.011195483597089087,
+        "work_J": [
+          0.0,
+          0.0
+        ],
+        "on_ms": 0,
+        "start_ms": 50,
+        "duration_ms": 3000,
+        "reach_ms": 2160,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "high",
+        "strength": 0.9497804957134061,
+        "ok": true,
+        "mode": "need",
+        "error": 0.017787590334070215,
+        "rmse": 0.11392852250119828,
+        "peak": 1.001697878530719,
+        "offset": 0.011195483597089087,
+        "work_J": [
+          1.508028393119827,
+          -0.0017000353538623393
+        ],
+        "on_ms": 2650,
+        "start_ms": 50,
+        "duration_ms": 3000,
+        "reach_ms": 1310,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "high",
+        "strength": 0.9497804957134061,
+        "ok": true,
+        "mode": "fixed",
+        "error": 0.023426513724914375,
+        "rmse": 0.12836412722632554,
+        "peak": 0.42,
+        "offset": 0.011195483597089087,
+        "work_J": [
+          1.0604339036673358,
+          0.0
+        ],
+        "on_ms": 2960,
+        "start_ms": 50,
+        "duration_ms": 3000,
+        "reach_ms": 1410,
+        "overshoot_deg": 4.146755540830642,
+        "opposition_ms": 1380,
+        "stop": "",
+        "latency": null
+      }
+    ],
+    [
+      {
+        "target": "horizontal",
+        "strength": 0.7718230530690481,
+        "ok": false,
+        "mode": "none",
+        "error": 0.12373496921905403,
+        "rmse": 0.18206753730430894,
+        "peak": 0.0,
+        "offset": 0.008763589355388192,
+        "work_J": [
+          0.0,
+          0.0
+        ],
+        "on_ms": 0,
+        "start_ms": 60,
+        "duration_ms": 3000,
+        "reach_ms": null,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "horizontal",
+        "strength": 0.7718230530690481,
+        "ok": false,
+        "mode": "need",
+        "error": 0.049312854938230316,
+        "rmse": 0.10433066278178425,
+        "peak": 1.0708390598055508,
+        "offset": 0.008763589355388192,
+        "work_J": [
+          1.2868254774289902,
+          -0.0016753357131125948
+        ],
+        "on_ms": 2890,
+        "start_ms": 60,
+        "duration_ms": 3000,
+        "reach_ms": null,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "horizontal",
+        "strength": 0.7718230530690481,
+        "ok": false,
+        "mode": "fixed",
+        "error": 0.05729067257473527,
+        "rmse": 0.13064585779086377,
+        "peak": 0.42,
+        "offset": 0.008763589355388192,
+        "work_J": [
+          0.6643379849670299,
+          0.0
+        ],
+        "on_ms": 2950,
+        "start_ms": 60,
+        "duration_ms": 3000,
+        "reach_ms": null,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      }
+    ],
+    [
+      {
+        "target": "horizontal",
+        "strength": 0.8179443845379357,
+        "ok": false,
+        "mode": "none",
+        "error": 0.09151525245148508,
+        "rmse": 0.15539728526059798,
+        "peak": 0.0,
+        "offset": 0.011754554279886214,
+        "work_J": [
+          0.0,
+          0.0
+        ],
+        "on_ms": 0,
+        "start_ms": 60,
+        "duration_ms": 3000,
+        "reach_ms": null,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "horizontal",
+        "strength": 0.8179443845379357,
+        "ok": false,
+        "mode": "need",
+        "error": 0.03653820635072203,
+        "rmse": 0.09173287923601338,
+        "peak": 1.0205127071665905,
+        "offset": 0.011754554279886214,
+        "work_J": [
+          1.235063710318307,
+          -0.0019073035621452552
+        ],
+        "on_ms": 2890,
+        "start_ms": 60,
+        "duration_ms": 3000,
+        "reach_ms": null,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      },
+      {
+        "target": "horizontal",
+        "strength": 0.8179443845379357,
+        "ok": true,
+        "mode": "fixed",
+        "error": 0.03035157081982945,
+        "rmse": 0.11069286939130035,
+        "peak": 0.42,
+        "offset": 0.011754554279886214,
+        "work_J": [
+          0.6984505159286055,
+          0.0
+        ],
+        "on_ms": 2950,
+        "start_ms": 60,
+        "duration_ms": 3000,
+        "reach_ms": 2060,
+        "overshoot_deg": 0.0,
+        "opposition_ms": 0,
+        "stop": "",
+        "latency": null
+      }
+    ]
+  ]
+}

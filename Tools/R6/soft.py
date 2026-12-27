@@ -225,6 +225,8 @@ class Net:
                     self.capsule(*cap, w)
                 if self.kind == "rope":
                     self.pen = self.cylinder(w)
+                if self.kind == "towel" and hasattr(self, "separate"):
+                    self.separate(w)
                 self.x[free, 1] = np.maximum(self.thick, self.x[free, 1])
             if (
                 not np.isfinite(self.x).all()
