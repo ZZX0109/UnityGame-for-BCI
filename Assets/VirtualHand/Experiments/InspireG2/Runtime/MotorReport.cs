@@ -18,6 +18,14 @@ namespace Neuralife.G2
         public double? penetrationMm, wristMm;
         public bool? grip, released, dropped, geometry;
         public int? responseMs, completeMs;
+
+        internal MotorLane Snapshot()
+        {
+            var copy=(MotorLane)MemberwiseClone();
+            copy.requested=(float[])requested?.Clone();
+            copy.actual=(float[])actual?.Clone();
+            return copy;
+        }
     }
 
     public sealed class MotorTick
@@ -29,6 +37,17 @@ namespace Neuralife.G2
         public double? score, deviation, wristRequestMm;
         public bool? gazeConfirmed;
         public MotorLane[] lanes;
+
+        internal MotorTick Snapshot()
+        {
+            var copy=(MotorTick)MemberwiseClone();
+            if(lanes!=null)
+            {
+                copy.lanes=new MotorLane[lanes.Length];
+                for(int i=0;i<lanes.Length;i++) copy.lanes[i]=lanes[i].Snapshot();
+            }
+            return copy;
+        }
     }
 
     public sealed class MotorSummary
@@ -87,6 +106,8 @@ namespace Neuralife.G2
 
             public void Add(int i, MotorSummary s, MotorTick row, MotorLane lane, bool edge)
             {
+                // These are one-shot outputs even if the caller reuses its lane buffer.
+                lane.responseMs=lane.completeMs=null;
                 bool close=row.command=="CLOSE" || row.command=="HOLD";
                 if (edge && row.command!="HOLD")
                 {
@@ -146,26 +167,36 @@ namespace Neuralife.G2
             // share a source session but have independent local IDs.
             if (m.Id!=Summary.session || previous=="STOP") return;
             var p=m.Gate.Last;
-            var s=Summary;
+            // A source packet spans multiple 25 ms simulation steps. Keep
+            // their motion samples but commit the same step and source once.
+            // STOP can legitimately follow an action at the same millisecond.
+            bool stopped=m.Gate.Stopped;
+            if (!stopped && (row.ms!=m.LastStepMs || row.ms<ElapsedMs)) return;
+            bool duplicate=!stopped && Ticks.Count>0 && row.ms==ElapsedMs &&
+                Ticks[Ticks.Count-1].seq==p?.seq;
             row.rejectedMs=m.RejectedStepMs;
             if (row.rejectedMs.HasValue) row.ms=m.LastStepMs;
+            if (stopped) row.ms=Math.Max(row.ms,Math.Max(ElapsedMs,m.LastStepMs));
+            row.command=m.Gate.Command;
+            row.seq=p?.seq; row.sourceMs=p?.tMs;
+            row.decision=m.Decision && !stopped && !duplicate;
+            row.reason=m.Gate.Termination??p?.reason;
+            row.quality=stopped && p?.command!="STOP" ? "stopped" : p?.quality;
+            row.prediction=m.ActiveEstimate?.prediction;
+            row.score=m.ActiveEstimate?.score;
+            row.gazeConfirmed=m.Task==MotorTask.Gaze && row.decision?m.Fusion:null;
+            row.dispatchMs=duplicate?null:m.DelayMs;
+            if (duplicate) return;
+            var s=Summary;
             s.model=p?.model; s.hz=p?.hz; s.channels=p?.channels; s.unit=p?.unit;
             s.termination=m.Gate.Termination;
             while (cues.Count>0 && cues.Peek().ms<=row.ms) target=cues.Dequeue().cmd;
             row.target=m.Target??target;
-            row.command=m.Gate.Command;
-            row.seq=p?.seq; row.sourceMs=p?.tMs;
-            row.decision=m.Decision && !m.Gate.Stopped;
-            row.reason=s.termination??p?.reason;
-            row.quality=m.Gate.Stopped && p?.command!="STOP" ? "stopped" : p?.quality;
-            row.prediction=m.ActiveEstimate?.prediction;
-            row.score=m.ActiveEstimate?.score;
-            row.gazeConfirmed=m.Task==MotorTask.Gaze && row.decision?m.Fusion:null;
-            row.dispatchMs=m.DelayMs;
-            if (m.Gate.Stopped)
+            row.deviation=null;
+            if (stopped)
             {
                 row.lanes=null;
-                row.wristRequestMm=row.deviation=null;
+                row.wristRequestMm=null;
             }
             if (row.decision)
             {
@@ -184,10 +215,13 @@ namespace Neuralife.G2
                 row.deviation=row.lanes.Max(l=>l.closure)-row.lanes.Min(l=>l.closure);
                 for (int i=0;i<3;i++) trackers[i].Add(i,s,row,row.lanes[i],edge);
             }
+            // Never retain caller-owned buffers. In particular, using one
+            // again for manual STOP must not overwrite the preceding action.
+            var snapshot=row.Snapshot();
             if (edge || row.decision || row.lanes?.Any(l=>l.completeMs.HasValue || l.responseMs.HasValue)==true)
-                Events.Add(row);
+                Events.Add(snapshot);
             previous=row.command;
-            Ticks.Add(row);
+            Ticks.Add(snapshot);
         }
 
         // Compare complete opposite-assistance runs only after matching the entire

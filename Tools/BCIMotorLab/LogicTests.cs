@@ -514,6 +514,142 @@ class LogicTests
               "empty polls never refresh the source watchdog");
     }
 
+    static void ReportWrites(string file)
+    {
+        int cases=0, counts=0, frames=0, events=0, terminal=0, samples=0, files=0;
+        string Encode<T>(T value) where T:class => Neuralife.Sdk.Wire.Encode(value);
+        foreach(string source in new[]{"live","history","synthetic","fault","assistance"})
+        foreach(string mode in new[]{"repeat","conflict","early","late","reuse","stop"})
+        {
+            long now=5000;
+            var packets=new System.Collections.Generic.Queue<byte[]>();
+            using var m=source switch {
+                "live"=>new MotorSession(MotorTask.Gaze,false,"live",null,null,
+                    ()=>packets.Count==0?null:packets.Dequeue(),()=>now),
+                "history"=>new MotorSession(MotorTask.Sync,false,"history",sdk:new SdkHistory(
+                    "R2_INTENT,0,SIM\n0,0,REST\n1,100,CLOSE\n2,200,HOLD\n3,300,STOP\n","test",true)),
+                "synthetic"=>new MotorSession(MotorTask.Sync,false,"synthetic",file),
+                _=>new MotorSession(source=="fault"?MotorTask.Fault:MotorTask.Assistance,true,"preset")
+            };
+            var clean=new MotorReport(m);
+            var report=new MotorReport(m);
+            MotorTick NewTick() => new MotorTick {lanes=Enumerable.Range(0,3).Select(i=>
+                new MotorLane{state="synthetic",geometry=true,actual=new float[1],requested=new float[1]}).ToArray()};
+            void Fill(MotorTick tick,int t,bool wrong=false)
+            {
+                tick.ms=t;
+                for(int i=0;i<3;i++)
+                {
+                    var lane=tick.lanes[i];
+                    lane.closure=wrong?1:t>=1300 && t<6800?.95:0;
+                    lane.grip=t>=1400 && t<6450;
+                    lane.released=t==6450;
+                    lane.dropped=wrong || i==1 && t>=5000;
+                    lane.penetrationMm=wrong?99:.01;
+                    lane.requested[0]=t+i;
+                    lane.actual[0]=t-i;
+                }
+            }
+            string schedule=file+".write-targets.csv";
+            File.WriteAllLines(schedule,new[]{"0,REST","500,OPEN","1250,CLOSE","2100,REST"});
+            clean.ReadTargets(schedule);
+            report.ReadTargets(schedule);
+            var buffer=NewTick();
+            m.Looking=true;
+            int end=source=="live"?2075:source=="history"?300:source=="synthetic"?2500:m.Duration;
+            for(int t=0;t<=end;t+=25)
+            {
+                now=5000+t;
+                if(source=="live")
+                {
+                    void Send(int n)
+                    {
+                        bool close=n==16 || n==17, stop=n==18;
+                        var p=new MotorPacket{session=m.Id,origin="live",model="M1",unit="uV",hz=512,
+                            channels=61,seq=n,tMs=stop?2126:125*n,sentMs=now,decision=n==16,
+                            command=stop?"STOP":close?"CLOSE":"REST",prediction=close?"CLOSE":null,
+                            reason=stop?"end":close?"":"warmup",score=close?.85:null};
+                        packets.Enqueue(System.Text.Encoding.UTF8.GetBytes(Encode(p)));
+                    }
+                    if(t%125==0) Send(t/125);
+                    if(t==end) { Send(17); Send(18); }
+                }
+                m.Step(t);
+                var expected=NewTick();
+                Fill(expected,t);
+                clean.Add(m,expected);
+                if(!m.Gate.Stopped && (mode=="late" && t>0 || mode=="early"))
+                {
+                    var old=NewTick();
+                    Fill(old,t+(mode=="late"?-25:25),true);
+                    report.Add(m,old);
+                }
+                var tick=mode=="reuse"?buffer:NewTick();
+                Fill(tick,t);
+                report.Add(m,tick);
+                if(!m.Gate.Stopped && mode=="repeat")
+                {
+                    report.Add(m,tick);
+                    if(tick.decision || tick.dispatchMs.HasValue || tick.gazeConfirmed.HasValue)
+                        throw new Exception("duplicate write reissued decision");
+                }
+                if(!m.Gate.Stopped && mode=="conflict")
+                {
+                    var conflict=NewTick();
+                    Fill(conflict,t,true);
+                    report.Add(m,conflict);
+                }
+                if(mode=="stop" && t==end-25 || t==end && !m.Gate.Stopped)
+                {
+                    m.Gate.Stop("manual_stop");
+                    clean.Add(m,new MotorTick{ms=t});
+                    report.Add(m,tick);
+                }
+                if(m.Gate.Stopped)
+                {
+                    report.Add(m,new MotorTick{ms=t+25});
+                    break;
+                }
+            }
+            if(Encode(report.Summary)!=Encode(clean.Summary)) counts++;
+            if(!report.Ticks.Select(t=>Encode(t)).SequenceEqual(clean.Ticks.Select(t=>Encode(t)))) frames++;
+            if(!report.Events.Select(t=>Encode(t)).SequenceEqual(clean.Events.Select(t=>Encode(t)))) events++;
+            if(report.Ticks.Count(t=>t.command=="STOP")!=1 || report.ElapsedMs!=clean.ElapsedMs) terminal++;
+            var reference=clean.Export(Path.GetDirectoryName(file));
+            var actual=report.Export(Path.GetDirectoryName(file));
+            foreach(string name in new[]{"frames.csv","results.json","report.html"})
+            {
+                if(!File.ReadAllBytes(Path.Combine(reference,name)).SequenceEqual(
+                    File.ReadAllBytes(Path.Combine(actual,name))))
+                    throw new Exception($"export differed for {source} {mode} {name}");
+                files++;
+            }
+            samples+=clean.Ticks.Count;
+            cases++;
+        }
+        Check(cases==30 && files==90 && counts+frames+events+terminal==0,
+              $"report writes={cases} reference frames={samples} exports={files} summary={counts} frames={frames} events={events} terminal={terminal}");
+    }
+
+    static void RepeatedPresetSteps()
+    {
+        int errors=0;
+        foreach(var task in new[]{MotorTask.Fault,MotorTask.Assistance})
+        {
+            using var m=new MotorSession(task,false,"preset");
+            for(int ms=0;ms<=m.Duration && !m.Gate.Stopped;ms+=25)
+            {
+                m.Step(ms);
+                if(m.Gate.Stopped) break;
+                var packet=m.Gate.Last;
+                m.Step(ms);
+                if(m.Gate.Stopped || m.Decision || m.Gate.Last!=packet) errors++;
+            }
+            if(m.Gate.Termination!=(task==MotorTask.Fault?"signal_timeout":"file_stop")) errors++;
+        }
+        Check(errors==0,$"repeated preset steps errors={errors}");
+    }
+
     static void LiveBurst()
     {
         MotorPacket Row(int seq, long sent) => new MotorPacket {
@@ -804,6 +940,8 @@ class LogicTests
         IdlePolls();
         IdleWatchdog();
         ReplayIsolation(args[0]);
+        ReportWrites(args[0]);
+        RepeatedPresetSteps();
         var takeover = new MotorGate("new","external");
         takeover.Receive(P(0)); takeover.Stop("manual");
         Check(!takeover.Receive(P(1,"CLOSE")) && takeover.Command=="STOP", "manual takeover");

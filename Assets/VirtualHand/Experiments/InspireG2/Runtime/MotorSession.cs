@@ -139,7 +139,9 @@ namespace Neuralife.G2
         void Script(int ms)
         {
             Target = Cue(ms);
-            if (ms % 100 != 0 || Task == MotorTask.Fault && ms >= 3100) return;
+            // Revisiting a display step must not synthesize another packet.
+            // Duplicate packets from an external source still fail the gate.
+            if (Gate.Last?.tMs==ms || ms % 100 != 0 || Task == MotorTask.Fault && ms >= 3100) return;
             bool fault = Task == MotorTask.Fault;
             string command = fault ? (ms < 500 ? "REST" : ms < 1500 ? "CLOSE" :
                 ms < 2100 ? "REJECT" : "OPEN") :
