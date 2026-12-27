@@ -690,6 +690,78 @@ class LogicTests
         Check(paired==0 && truncated==0,"only source-complete trials pair at the terminal clock boundary");
     }
 
+    static void HistoryBoundary(string file)
+    {
+        MotorReport Run(bool assist,int end,bool extra=false,int missing=-1,int when=-1,bool retained=false)
+        {
+            string csv="R2_INTENT,0,SIM\n0,0,REST\n1,100,CLOSE\n2,200,HOLD\n3,300,REJECT\n"+
+                "4,400,CLOSE\n5,500,HOLD\n6,600,OPEN\n7,700,REST\n"+
+                (extra?"8,701,REST\n9,":"8,")+end+",STOP\n";
+            using var m=new MotorSession(MotorTask.Assistance,assist,"history",sdk:new SdkHistory(csv,"bounds",true));
+            var log=new MotorReport(m);
+            for(int t=0;t<=end+25;t+=25)
+            {
+                m.Step(t);
+                var lanes=Enumerable.Range(0,3).Select(i=>i==missing && t==when?null:new MotorLane{
+                    state="synthetic",geometry=true,dropped=false,
+                    closure=t<125 || t>=675?0:t>=325 && t<425?.4:1,
+                    grip=t>=175 && t<650 && (retained || t<350 || t>=475),
+                    released=t==650
+                }).ToArray();
+                log.Add(m,new MotorTick{ms=t,lanes=lanes});
+                if(!m.Gate.Stopped) continue;
+                log.Add(m,new MotorTick{ms=t+25,lanes=lanes});
+                break;
+            }
+            if(log.Summary.termination!="file_stop" || log.Ticks.Count(t=>t.command=="STOP")!=1)
+                throw new Exception("missing or duplicate history stop");
+            return log;
+        }
+
+        int timestamps=0, aliases=0, matches=0, collisions=0;
+        for(int t=701;t<=725;t++)
+        {
+            var on=Run(true,t);
+            var off=Run(false,t);
+            var stop=on.Ticks.Last();
+            if(stop.seq!=8 || stop.sourceMs!=t || stop.ms!=725 || stop.decision ||
+               stop.score!=null || stop.prediction!=null || stop.lanes!=null) timestamps++;
+            if(!on.PairWith(off)) matches++;
+            if(on.PairWith(Run(false,t+1)) || on.Summary.pairedSession!=null) aliases++;
+            if(t>701 && on.PairWith(Run(false,t,true))) collisions++;
+        }
+
+        int errors=0, files=0;
+        foreach(int i in Enumerable.Range(0,3))
+        foreach(int t in new[]{325,350,375,400,425,475})
+        foreach(bool retained in new[]{true,false})
+        {
+            var log=Run(false,724,missing:i,when:t,retained:retained);
+            var row=log.Ticks.Single(r=>r.ms==t);
+            if(row.deviation!=null || row.lanes[i]!=null ||
+                !Run(true,724).PairWith(log) || log.Summary.rejects!=1 ||
+                Enumerable.Range(0,3).Any(j=>log.Summary.attempts[j]!=2 ||
+                    log.Summary.successes[j]!=(retained || i==j && t>=400?0:1)))
+                errors++;
+            if(t!=400) continue;
+            var folder=log.Export(Path.GetDirectoryName(file));
+            using var parsed=System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(folder,"results.json")));
+            var frames=parsed.RootElement.GetProperty("frames");
+            var terminal=frames[frames.GetArrayLength()-1];
+            var lines=File.ReadAllLines(Path.Combine(folder,"frames.csv"));
+            var absent=lines[1+3*(t/25)+i].Split(',');
+            if(frames[t/25].GetProperty("lanes")[i].ValueKind!=System.Text.Json.JsonValueKind.Null ||
+               terminal.GetProperty("sourceMs").GetInt32()!=724 || terminal.GetProperty("seq").GetInt32()!=8 ||
+               absent[23]!="" || absent[33]!="" || !lines.Last().Contains("\"725\",\"8\",\"724\"") ||
+               !File.ReadAllText(Path.Combine(folder,"report.html")).Contains("事件与响应")) errors++;
+            files++;
+        }
+        Console.WriteLine($"history stops timestamps={timestamps} 1ms={aliases} sequence={collisions} controls={matches} errors={errors} exports={files}");
+        Check(timestamps==0 && matches==0,"SDK STOP retains its own source clock and sequence across duplicate callbacks");
+        Check(aliases==0 && collisions==0,"different terminal milliseconds or packet counts cannot pair");
+        Check(errors==0 && files==6,"36 missing-lane reclose cases preserve unaffected lanes and null exports");
+    }
+
     static void ReportWrites(string file)
     {
         int cases=0, counts=0, frames=0, events=0, terminal=0, samples=0, files=0;
@@ -1118,6 +1190,7 @@ class LogicTests
         ReplayIsolation(args[0]);
         GraspRounds(args[0]);
         RecloseAndStop(args[0]);
+        HistoryBoundary(args[0]);
         ReportWrites(args[0]);
         RepeatedPresetSteps();
         var takeover = new MotorGate("new","external");

@@ -44,7 +44,7 @@ namespace Neuralife.G2
             if(lanes!=null)
             {
                 copy.lanes=new MotorLane[lanes.Length];
-                for(int i=0;i<lanes.Length;i++) copy.lanes[i]=lanes[i].Snapshot();
+                for(int i=0;i<lanes.Length;i++) copy.lanes[i]=lanes[i]?.Snapshot();
             }
             return copy;
         }
@@ -210,7 +210,11 @@ namespace Neuralife.G2
             if (row.rejectedMs.HasValue) row.ms=m.LastStepMs;
             if (stopped) row.ms=Math.Max(row.ms,Math.Max(ElapsedMs,m.LastStepMs));
             row.command=m.Gate.Command;
-            row.seq=p?.seq; row.sourceMs=p?.tMs;
+            // The SDK consumes its STOP directly. Gate.Last still describes
+            // the preceding command, even when both land in the same tick.
+            int? historyStop=m.HistoryStopSequence;
+            row.seq=historyStop ?? p?.seq;
+            row.sourceMs=historyStop.HasValue ? m.Duration : p?.tMs;
             row.decision=m.Decision && !stopped && !duplicate;
             row.reason=m.Gate.Termination??p?.reason;
             row.quality=stopped && p?.command!="STOP" ? "stopped" : p?.quality;
@@ -243,14 +247,14 @@ namespace Neuralife.G2
                 }
             }
             bool edge=row.command!=previous;
-            if (row.lanes!=null)
+            if (row.lanes!=null && row.lanes.All(l=>l!=null))
                 row.deviation=row.lanes.Max(l=>l.closure)-row.lanes.Min(l=>l.closure);
             if (!stopped)
                 for (int i=0;i<3;i++) trackers[i].Add(i,s,row,row.lanes?[i],edge,m.Wrap);
             // Never retain caller-owned buffers. In particular, using one
             // again for manual STOP must not overwrite the preceding action.
             var snapshot=row.Snapshot();
-            if (edge || row.decision || row.lanes?.Any(l=>l.completeMs.HasValue || l.responseMs.HasValue)==true)
+            if (edge || row.decision || row.lanes?.Any(l=>l?.completeMs!=null || l?.responseMs!=null)==true)
                 Events.Add(snapshot);
             previous=row.command;
             Ticks.Add(snapshot);

@@ -33,8 +33,10 @@ namespace Neuralife.G2
         public MotorPacket ActiveEstimate => Gate.Stopped ? null : Gate.Last;
         // A local stop reason is not proof that the source reached its STOP.
         // The SDK consumes the final marker itself, without sending it to Gate.
+        internal int? HistoryStopSequence => history?.Termination=="file_stop" &&
+            Gate.Termination=="file_stop" && history.SampleMs==Duration ? history.Sequence : null;
         internal bool ReachedInputStop => !Live && Gate.Stopped && LastStepMs==(Duration+24)/25*25 &&
-            (history!=null ? history.Termination=="file_stop" && history.SampleMs==Duration :
+            (history!=null ? HistoryStopSequence.HasValue :
              rows!=null ? ReferenceEquals(Gate.Last,rows[rows.Count-1]) :
              Gate.Last?.command=="STOP" && Gate.Last.tMs==Duration);
         public int LastStepMs { get; private set; }

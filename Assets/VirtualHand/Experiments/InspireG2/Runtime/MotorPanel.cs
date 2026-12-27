@@ -192,9 +192,9 @@ namespace Neuralife.G2
             Field(443,"控制",m==null?"就绪":m.Gate.Stopped?"已锁止":m.Waiting?"等待本机信号":Playing?"运行中":"暂停",cyan);
             Field(478,"反馈","独立仿真",Color.white);
             Field(513,"派发延迟",m?.DelayMs is int lag?lag+" ms":null,blue);
-            var response=Results?.Events.FindLast(r=>r.lanes?.Any(l=>l.responseMs.HasValue)==true);
+            var response=Results?.Events.FindLast(r=>r.lanes?.Any(l=>l?.responseMs!=null)==true);
             Field(548,"最近响应",m!=null && response!=null?
-                response.lanes.First(l=>l.responseMs.HasValue).responseMs+" ms":null,blue);
+                response.lanes.First(l=>l?.responseMs!=null).responseMs+" ms":null,blue);
             Field(583,"三手偏差",latest?.deviation?.ToString("P1"),Color.white);
             Field(618,"抬腕请求",latest?.wristRequestMm is double wrist?$"{wrist:F0} mm":null,Color.white);
             Text(1278,656,m?.Gate.Termination??p?.reason??"—",16,gold,280);
@@ -232,7 +232,7 @@ namespace Neuralife.G2
                 {
                     var e=events[events.Count-j-1];
                     string note=e.gazeConfirmed==true?"目标匹配":e.reason;
-                    Text(42,793+26*j,$"{e.ms,6} ms     {e.command,-9}   {note}    {string.Join("    ",e.lanes?.Select(l=>l.state)??Array.Empty<string>())}",15,j==0?cyan:muted,1482);
+                    Text(42,793+26*j,$"{e.ms,6} ms     {e.command,-9}   {note}    {string.Join("    ",e.lanes?.Select(l=>l?.state??"—")??Array.Empty<string>())}",15,j==0?cyan:muted,1482);
                 }
             }
             Text(42,881,motorStatus,15,gold,1495);
