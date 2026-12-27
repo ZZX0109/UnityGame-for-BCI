@@ -93,6 +93,14 @@ class GateTests(unittest.TestCase):
         self.assertEqual(classify("r4-regression",0,"98 passed\nOK (skipped=1)"),"incomplete")
 
 
+    def test_runtime_evidence(self):
+        from run_checks import classify
+        self.assertEqual(classify("observation-csharp",0,""),"incomplete")
+        self.assertEqual(classify("observation-csharp",0,"33 W02 session checks passed"),"passed")
+        for raw in ("not JSON",'{"matched_frames":1200}',"[]"):
+            self.assertEqual(classify("arm-drive-csharp",0,raw),"incomplete")
+
+
 class PoseTests(unittest.TestCase):
     def test_reference(self):
         from pose_review import example, audit

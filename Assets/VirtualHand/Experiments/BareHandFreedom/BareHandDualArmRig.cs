@@ -59,7 +59,25 @@ namespace Neuralife.VirtualHand
             forearmTwist = twist;
         }
 
+        [Tooltip("Log paired fingertip versus opposite palm proxy measurements. No extra correction.")]
+        public bool measureCrossPalm;
+        [Tooltip("Optional display-only finger rotations. Never changes the XR or contact frame.")]
+        public bool correctCrossPalm;
+
         internal TrackedTasks.TrackedDesk Desk { get; set; }
+        internal CrossPalmDisplay.Report CrossReport(bool left) => (left?_left:_right)?.Report;
+        internal void SetDisplayFlags(System.Func<string,bool> flag)
+        {
+            measureCrossPalm|=flag("measureCrossPalm");
+            correctCrossPalm|=flag("correctCrossPalm");
+        }
+
+        void Awake()
+        {
+            var args=System.Environment.GetCommandLineArgs();
+            measureCrossPalm|=Array.IndexOf(args,"-nlMeasureCrossPalm")>=0;
+            correctCrossPalm|=Array.IndexOf(args,"-nlCorrectCrossPalm")>=0;
+        }
         internal Pose TrackingHead => new Pose(trackingSpace.InverseTransformPoint(head.position),
             Quaternion.Inverse(trackingSpace.rotation)*head.rotation);
         internal float DisplayWidth(bool left) => (left?_left:_right)?.Width ?? 0;
@@ -95,6 +113,28 @@ namespace Neuralife.VirtualHand
             }
             if (a != null) _left.Apply(wristsOnly,Desk);
             if (b != null) _right.Apply(wristsOnly,Desk);
+            if(measureCrossPalm || correctCrossPalm)
+            {
+                string skip=null;
+                if(!_left.Displayed || !_right.Displayed) skip="hidden";
+                else if(left.ReceivedFrame!=right.ReceivedFrame || left.UpdatedAt!=right.UpdatedAt ||
+                    !(left.UpdatedAt>=0) || double.IsInfinity(left.UpdatedAt)) skip="unpaired";
+                else if((trackingSpace.lossyScale-Vector3.one).sqrMagnitude>=1e-8f) skip="scaled";
+                else if(Desk!=null && Desk.Mode!=0) skip="other_task";
+                if(skip!=null)
+                {
+                    _left.SkipCross(correctCrossPalm,skip);
+                    _right.SkipCross(correctCrossPalm,skip);
+                }
+                else
+                {
+                    var leftPalm=_left.PalmCentre;
+                    var rightPalm=_right.PalmCentre;
+                    _left.Cross(left,right,rightPalm,_right.Width,correctCrossPalm,Desk);
+                    _right.Cross(right,left,leftPalm,_left.Width,correctCrossPalm,Desk);
+                }
+            }
+            else { _left.DisableCross(); _right.DisableCross(); }
             MappingMs = (float)((Time.realtimeSinceStartupAsDouble - start) * 1000);
         }
 
@@ -118,7 +158,8 @@ namespace Neuralife.VirtualHand
             public bool[] valid;
             public Pose[] tracked;
             public Pose[] model,preDisplay,corrected;
-            public bool modelVisible;
+            public bool modelVisible, crossPalmMeasured;
+            public CrossPalmDisplay.Report crossPalm;
             public long dynamicSequence;
             public int receivedFrame, calibration;
             public int[] trackingState;
@@ -156,6 +197,7 @@ namespace Neuralife.VirtualHand
         }
 
         readonly string session=Guid.NewGuid().ToString("N");
+        internal string ContactSession => session;
         internal void WriteContactFrame(System.IO.TextWriter writer, BareHandJointFrame left,
                                         BareHandJointFrame right, double time, int? replayFrame = null,
                                         Pose? replayHead = null)
@@ -273,6 +315,29 @@ namespace Neuralife.VirtualHand
             bool _hasPreviousElbow;
             bool _visible;
             internal SkinnedMeshRenderer VisiblePalm=>_visible?_palmSkin:null;
+            internal bool Displayed=>_visible && _palmSkin.enabled && !_palmSkin.forceRenderingOff &&
+                _palmSkin.gameObject.activeInHierarchy;
+            CrossPalmDisplay cross;
+            internal CrossPalmDisplay.Report Report=>cross?.Result;
+            internal Vector3 PalmCentre
+            {
+                get { EnsureJoints(); return _space.InverseTransformPoint(_contactJoints[1].position); }
+            }
+            internal void DisableCross()=>cross=null;
+            internal void SkipCross(bool enabled,string reason)
+                => (cross??=new CrossPalmDisplay()).Invalidate(enabled,reason);
+
+            internal void Cross(BareHandJointFrame hand,BareHandJointFrame other,Vector3 opposite,
+                float width,bool enabled,TrackedTasks.TrackedDesk desk)
+            {
+                // Capture the actual wrist anchor after IK. The normal display
+                // arrays are root-relative targets and omit this translation.
+                var poses=_fingers.Contacts.AfterDisplay;
+                Vector3 offset=_space.InverseTransformPoint(_contactJoints[0].position)-poses[0].position;
+                if((cross??=new CrossPalmDisplay()).Apply(poses,offset,Width,opposite,width,hand,other,
+                        enabled,_space,desk))
+                    _fingers.ReplaceDisplay(_space.rotation*palm.rotation*Vector3.up);
+            }
             bool _reported;
 
             internal Arm(Transform rig, Transform space, UpperLimbForearmSkinTwist twist, Transform shoulder,
@@ -526,7 +591,9 @@ namespace Neuralife.VirtualHand
                     valid = new bool[count], tracked = new Pose[count], model = new Pose[count],
                     preDisplay=_visible?_fingers.Contacts.BeforeDisplay:null,
                     corrected=_visible?_fingers.Contacts.AfterDisplay:null,
-                    modelVisible = _visible
+                    modelVisible = Displayed, crossPalmMeasured=Report!=null, crossPalm=Report,
+                    correctionSource=Report?.enabled==true && Report.displacementMm>0 ?
+                        "HandDisplayContacts+CrossPalmArc" : "HandDisplayContacts"
                 };
                 Quaternion toTracking = Quaternion.Inverse(_space.rotation);
                 for (int i = 0; i < count; i++)

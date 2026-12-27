@@ -17,6 +17,7 @@ def specs(grip, goose, arm):
     game = goose/"Tools"/"GooseCove"
     bio = arm/"Tools"/"BiomechanicsLab"
     yield "review-python", grip/"Tools"/"RehabReview", tests
+    yield "observation-csharp", grip/"Tools"/"RehabReview", ["bash", "check-session.sh"]
     yield "grip-python", g, tests
     yield "grip-csharp", g, ["bash", "check-core.sh"]
     yield "entry-python", goose/"Tools"/"EntryReview", tests
@@ -28,6 +29,7 @@ def specs(grip, goose, arm):
     yield "game-models", game, py + ["pack_models.py"]
     yield "game-csharp", game, ["bash", "tests/check-core.sh"]
     yield "arm-python", bio, tests
+    yield "arm-drive-csharp", bio, py + ["probe_pinch.py"]
     yield "arm-physics", bio, py + ["-c", "import mujoco,numpy;print(mujoco.__version__,numpy.__version__)"]
 
 
@@ -37,6 +39,16 @@ def classify(name, code, output):
     if name == "r4-regression":
         if (not re.search(r"\b[1-9]\d* passed", output) or "skipped=" in output
                 or re.search(r"\b[1-9]\d* skipped", output) or len(re.findall(r"Ran [1-9]\d* tests?",output)) < 6):
+            return "incomplete"
+    if name=="observation-csharp" and not re.search(r"\b[1-9]\d* W02 session checks passed",output):
+        return "incomplete"
+    if name=="arm-drive-csharp":
+        try:
+            probe=json.loads(output)
+            if (probe.get("matched_frames")!=1200 or probe.get("unity_executed") is not False
+                    or not re.fullmatch(r"[a-f0-9]{64}",probe.get("drive_sha256",""))):
+                return "incomplete"
+        except (ValueError,TypeError,AttributeError):
             return "incomplete"
     if name == "r4-csharp" and not re.search(r"\b[1-9]\d* checks passed",output):
         return "incomplete"

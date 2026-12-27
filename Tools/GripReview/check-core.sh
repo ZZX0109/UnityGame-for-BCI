@@ -11,5 +11,6 @@ refs=()
 for assembly in "${packs[0]}"/*.dll; do refs+=("-r:$assembly"); done
 echo '{"runtimeOptions":{"tfm":"net8.0","framework":{"name":"Microsoft.NETCore.App","version":"8.0.0"}}}' > "$work/guard.runtimeconfig.json"
 "$sdk/dotnet" "${compiler[0]}" -nologo -nostdlib -langversion:9 -t:exe -out:"$work/guard.dll" "${refs[@]}" \
+    Assets/VirtualHand/Experiments/BareHandFreedom/CrossPalmArc.cs Tools/GripReview/CrossPalmChecks.cs \
     Assets/VirtualHand/Experiments/BareHandFreedom/CupGuard.cs Tools/GripReview/GuardChecks.cs
 "$sdk/dotnet" "$work/guard.dll"

@@ -57,9 +57,17 @@ def identity(setup):
 
 
 def verify(cal, setup, now):
-    require(set(cal) == {"schema", "setup", "at", "expires", "palm_mm", "upper_mm",
-                         "forearm_mm", "workspace_mm", "source"}, "标定字段不全或存在额外字段")
-    require(cal["schema"] == "reach-cal/1" and cal["source"] in ("synthetic", "local"), "标定协议错误")
+    fields = {"schema", "setup", "at", "expires", "palm_mm", "upper_mm",
+              "forearm_mm", "workspace_mm", "source"}
+    require(cal["schema"] in ("reach-cal/1","reach-cal/2") and cal["source"] in ("synthetic", "local"), "标定协议错误")
+    if cal["schema"] == "reach-cal/2":
+        fields.update(("tip_mm", "table_mm", "axes"))
+        require(cal.get("axes") == "desk-front" and isinstance(cal.get("tip_mm"),list)
+                and len(cal["tip_mm"])==5, "请记录桌前缘坐标系和五指指腹半径")
+        for value in cal["tip_mm"]:
+            scalar(value,.1,50)
+        scalar(cal["table_mm"],1,2000)
+    require(set(cal)==fields, "标定字段不全或存在额外字段")
     require(identity(cal["setup"]) == identity(setup), "人、手侧、设备、佩戴或环境已变，请重新标定")
     require(stamp(cal["at"]) <= now < stamp(cal["expires"]), "标定过期或时间不匹配，请重标")
     for k in ("palm_mm", "upper_mm", "forearm_mm"):
@@ -76,7 +84,12 @@ def redon(previous, current):
     require(all(previous["setup"][k] == current["setup"][k] for k in CODES + ("side",) if k != "mount")
             and previous["setup"]["mount"] != current["setup"]["mount"]
             and stamp(previous["at"]) < stamp(current["at"]), "需要同侧、同设置的先后两次佩戴")
-    return dict(before=digest(previous), after=digest(current),
+    require(previous["schema"] == current["schema"], "请按同一版标定协议比较两次佩戴")
+    extra = {}
+    if current["schema"] == "reach-cal/2":
+        extra = dict(table_delta_mm=current["table_mm"]-previous["table_mm"],
+                     tip_delta_mm=[b-a for a,b in zip(previous["tip_mm"], current["tip_mm"])])
+    return dict(before=digest(previous), after=digest(current), **extra,
                 delta_mm={k: current[k]-previous[k] for k in ("palm_mm", "upper_mm", "forearm_mm")},
                 bounds_delta_mm=[[b-a for a, b in zip(x, y)] for x, y in
                                  zip(previous["workspace_mm"], current["workspace_mm"])])

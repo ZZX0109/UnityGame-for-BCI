@@ -66,6 +66,29 @@ class Tests(unittest.TestCase):
             w.writerows(dict(row, **e) for e in entries)
         return list(game(self.input, "synthetic"))
 
+    def test_game_purpose_and_build(self):
+        row=dict(round="a", input="ExternalHold", source="W02", outcome="won", level=3, goal=6,
+                 side="Right", policy="Fixed",groups=6,attempts=18,elapsed_s=40,hints=0,undos=0,
+                 tracking_lost=0,auto_return=0,near_retry=0,assisted_retry=False,purpose="Assessment",
+                 end_reason="won",build_guid="a"*32)
+        def read_games(*rows):
+            with self.input.open("w",encoding="utf8",newline="") as f:
+                w=csv.DictWriter(f,fieldnames=row.keys())
+                w.writeheader()
+                w.writerows(rows)
+            return list(game(self.input,"device"))
+        full=dict(row,round="b",groups=0,attempts=7,end_reason="tray_full",outcome="reset")
+        games_out=read_games(row,full,dict(row,round="c",purpose="Practice"),dict(row,round="d",build_guid="b"*32))
+        self.assertEqual(len(games_out),3)
+        mixed=next(g for g in games_out if g["values"][0]["total"]==2)
+        self.assertIn("独立评测",mixed["title"])
+        self.assertEqual(mixed["values"][0]["value"],50)
+        self.assertEqual([m["value"] for m in mixed["values"][4:6]],[0,1])
+        for bad in (dict(hints=1),dict(undos=1),dict(near_retry=1),dict(build_guid=""),dict(end_reason=""),
+                    dict(side="Either"),dict(purpose="Legacy"),dict(assisted_retry=True),dict(build_guid="0"*32)):
+            with self.assertRaises(ValueError):
+                read_games(dict(row,**bad))
+
     def test_game_stratification(self):
         out = self.games({}, dict(round="reset", outcome="reset", groups=0, elapsed_s=1),
                          dict(round="left", side="Left"), dict(round="other", source="ExternalHold"))

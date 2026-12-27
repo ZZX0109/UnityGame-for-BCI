@@ -378,12 +378,31 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.AreEqual(26,row.corrected.Length);
                 Assert.True(row.isRigidOrigin);
             }
+            // Both real rig branches have rendered and all 26 model bones are bound.
+            Assert.IsNull(lab.dualArms.CrossReport(true));
+            lab.dualArms.measureCrossPalm=true;
+            lab.dualArms.Apply(left,right);
+            Assert.AreEqual("unpaired",lab.dualArms.CrossReport(true).status);
+            SetSkinTestPose(right,rightBasis,new Pose(new Vector3(.22f,-.23f,.24f),
+                Quaternion.Euler(-14,18,-18)),Quaternion.identity);
+            lab.dualArms.Apply(left,right);
+            var passive=lab.dualArms.CrossReport(true);
+            Assert.AreEqual("paired",passive.status);
+            Assert.False(passive.enabled);
+            Assert.AreEqual(0f,passive.displacementMm);
+            Assert.True(left.TryGetJoint(XRHandJointID.IndexTip,out var rawTip));
+            lab.dualArms.correctCrossPalm=true;
+            lab.dualArms.Apply(left,right);
+            Assert.True(lab.dualArms.CrossReport(true).enabled);
+            Assert.True(left.TryGetJoint(XRHandJointID.IndexTip,out var untouched));
+            Assert.AreEqual(rawTip,untouched);
             lab.dualArms.HideOverlay();
             Assert.IsTrue(lines.All(l=>!l.enabled));
             lab.dualArms.DrawOverlay(left,right);
             Assert.IsTrue(lines.All(l=>l.enabled));
             left.Clear();
             lab.dualArms.Apply(left, right);
+            Assert.AreEqual("hidden",lab.dualArms.CrossReport(false).status);
             lab.dualArms.DrawOverlay(left, right);
             Assert.That(Object.FindObjectsOfType<LineRenderer>().Count(line =>
                 line.enabled && line.sharedMaterial.shader.name == "Neuralife/HandTrackingOverlay"), Is.EqualTo(2));

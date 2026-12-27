@@ -12,6 +12,7 @@ static class GuardChecks
 
     static void Main()
     {
+        CrossPalmChecks.Run();
         int tested=0, extra=0, removed=0;
         foreach(float alignment in new[]{-1f,-.65f,-.4f,0f})
         foreach(int pair in new[]{3,5,6})

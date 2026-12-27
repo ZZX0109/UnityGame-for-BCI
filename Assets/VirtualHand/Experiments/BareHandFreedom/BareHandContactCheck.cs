@@ -9,7 +9,7 @@ namespace Neuralife.VirtualHand
 {
     // Observation remains the default. Only the Cup player creates a movable copy.
     [DefaultExecutionOrder(200)]
-    public sealed class BareHandContactCheck : MonoBehaviour
+    public sealed partial class BareHandContactCheck : MonoBehaviour
     {
         public BareHandFreedomLab lab;
         public Transform space,cup;
@@ -20,6 +20,11 @@ namespace Neuralife.VirtualHand
         public bool guardedPour;
         [Tooltip("Record local palm poses and vessel diagnostics for an approved W02 review. Off by default.")]
         public bool recordGripEvidence;
+        [Tooltip("Developer-only W02 readout with a local 120-frame text history. F9 toggles.")]
+        public bool showGripReadout;
+        [Tooltip("Allow explicit F12 screenshots while the local readout is visible.")]
+        public bool allowLocalReviewScreenshots;
+        GripReadout readout;
         bool overlayDrawn;
         TrackedTasks.TrackedDesk training;
         BoxCollider trainingTable;
@@ -31,16 +36,19 @@ namespace Neuralife.VirtualHand
         double stableSince=-1;
         void OnApplicationPause(bool paused)
         {
-            if (paused && trainingTable) ResetPlacement();
+            if (paused && monitored) StopObservation("pause");
+            else if (paused && trainingTable) ResetPlacement();
         }
 
         void ResetPlacement()
         {
             stableSince=-1;
             if (training==null) return;
+            EndMonitoredSession("recenter");
             resumeMode=training.Mode;
             priorAttempt=training.Attempt;
-            writer.Flush();
+            try { writer.Flush(); }
+            catch(IOException) { Debug.LogError("[W02] Contact log incomplete."); }
             stats.Reset();
             lab.dualArms.Desk=null;
             training.Dispose();
@@ -57,10 +65,11 @@ namespace Neuralife.VirtualHand
             if (!tracked || head.up.y<.45f)
             {
                 stableSince=-1;
-                if (tracked && head.up.y<0) ResetPlacement();
+                if (monitored && observation!=null) StopObservation("head_tracking");
+                else if (tracked && head.up.y<0) ResetPlacement();
                 return;
             }
-            if (!pendingPlacement) return;
+            if (!pendingPlacement || (monitored && !placementRequested)) return;
             if (stableSince<0 || (candidate.position-head.position).sqrMagnitude>.035f*.035f ||
                 Quaternion.Angle(candidate.rotation,head.rotation)>7f)
             {
@@ -72,6 +81,7 @@ namespace Neuralife.VirtualHand
 
         void Update()
         {
+            WatchObservation();
             if(training!=null)
             {
                 for(int i=0;i<7;i++) if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i))) training.Select(i);
@@ -79,6 +89,8 @@ namespace Neuralife.VirtualHand
                 if(Input.GetKeyDown(KeyCode.R)) training.Select(training.Mode);
             }
             if(Input.GetKeyDown(KeyCode.F7)) showSkeletons=!showSkeletons;
+            if(Input.GetKeyDown(KeyCode.F9)) showGripReadout=!showGripReadout;
+            if(showGripReadout) readout?.Keys(allowLocalReviewScreenshots);
         }
         readonly bool[] near={false,false};
         readonly bool[] request={false,false};
@@ -324,6 +336,7 @@ namespace Neuralife.VirtualHand
         internal void StartTraining()
         {
             if (training!=null || pendingPlacement) return;
+            ConfigureObservation();
             lab.dualArms.ShowShortWrists();
             cup.gameObject.SetActive(false);
             trainingTable=space.Find("Contact check table").GetComponent<BoxCollider>();
@@ -340,6 +353,7 @@ namespace Neuralife.VirtualHand
             if (!pendingPlacement) return;
             var forward=Vector3.ProjectOnPlane(head.forward,Vector3.up);
             if (head.up.y<.45f || forward.sqrMagnitude<.04f) return;
+            if (!OpenObservation()) return;
             var yaw=Quaternion.LookRotation(forward);
             float height=trainingTable.size.y*trainingTable.transform.localScale.y;
             trainingTable.transform.SetLocalPositionAndRotation(
@@ -354,27 +368,36 @@ namespace Neuralife.VirtualHand
                 GuardedPourRequested());
             training.RecordGripEvidence=recordGripEvidence || Array.IndexOf(Environment.GetCommandLineArgs(),"-nlGripEvidence")>=0;
             lab.dualArms.Desk=training;
+            try { AnchorObservation(); }
+            catch(IOException) { StopObservation("log_failed"); return; }
             Debug.Log($"[Training] anchored head={head.position:F3} desk={trainingTable.transform.localPosition:F3} yaw={yaw.eulerAngles.y:F1}");
         }
         bool GuardedPourRequested()
         {
-            if(guardedPour || Array.IndexOf(Environment.GetCommandLineArgs(),"-nlGuardedPour")>=0) return true;
+            return guardedPour || Array.IndexOf(Environment.GetCommandLineArgs(),"-nlGuardedPour")>=0 ||
+                AndroidRequested("guardedPour");
+        }
+        static bool AndroidRequested(string key)
+        {
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {
                 using var player=new AndroidJavaClass("com.unity3d.player.UnityPlayer");
                 using var activity=player.GetStatic<AndroidJavaObject>("currentActivity");
                 using var intent=activity.Call<AndroidJavaObject>("getIntent");
-                return intent!=null && intent.Call<bool>("getBooleanExtra","guardedPour",false);
+                return intent!=null && intent.Call<bool>("getBooleanExtra",key,false);
             }
-            catch(AndroidJavaException) { Debug.LogWarning("[Training] guardedPour unavailable, using baseline"); }
+            catch(AndroidJavaException) { Debug.LogWarning("[Training] "+key+" unavailable, using baseline"); }
 #endif
             return false;
         }
         void OnEnable()
         {
+            monitored=ObservationRequested;
+            showGripReadout|=Array.IndexOf(Environment.GetCommandLineArgs(),"-nlGripReadout")>=0 ||
+                AndroidRequested("showGripReadout");
             writer=new StreamWriter(Path.Combine(Application.persistentDataPath,"contact-check-"+DateTime.UtcNow.Ticks+".ndjson"));
-            if(Application.identifier=="com.neuralife.barehandfreedomlab.training.w02" ||
+            if(monitored || Application.identifier=="com.neuralife.barehandfreedomlab.training.w02" ||
                Application.identifier=="com.neuralife.barehandfreedomlab.training" ||
                 Array.IndexOf(Environment.GetCommandLineArgs(),"-nlTraining")>=0)
             {
@@ -400,6 +423,9 @@ namespace Neuralife.VirtualHand
         }
         void OnDisable()
         {
+            EndMonitoredSession("disabled");
+            readout?.Dispose();
+            readout=null;
             Application.onBeforeRender-=Render;
             if(overlayDrawn && lab && lab.dualArms) lab.dualArms.HideOverlay();
             overlayDrawn=false;
@@ -420,7 +446,7 @@ namespace Neuralife.VirtualHand
             origin=space.localToWorldMatrix,target=new Pose(cup.position,cup.rotation)};
         void Render()
         {
-            if(trainingTable) return;
+            if(monitored || trainingTable) return;
             if(writer!=null && display!=Source.RenderSequence)
             { display=Source.RenderSequence; writer.WriteLine(JsonUtility.ToJson(Stamp("BeforeRender"))); }
         }
@@ -482,9 +508,18 @@ namespace Neuralife.VirtualHand
                 ObserveHead(head,device.TryGetFeatureValue(UnityEngine.XR.CommonUsages.isTracked,out bool tracked) && tracked,
                     Time.realtimeSinceStartupAsDouble);
             }
+            bool display=showGripReadout && training!=null && training.Mode==0 && trainingTable;
+            if(training!=null) training.ReadoutActive=display;
+            if(display)
+            {
+                if(readout==null) readout=new GripReadout(lab.trackingStatus.font);
+                readout.Draw(training,trainingTable.transform,lab);
+            }
+            else if(readout!=null) { readout.Dispose(); readout=null; }
             if(showSkeletons) lab.dualArms.DrawOverlay(Source.Left,Source.Right);
             else if(overlayDrawn) lab.dualArms.HideOverlay();
             overlayDrawn=showSkeletons;
+            if(monitored && (pendingPlacement || training==null || observation==null)) return;
             if((!Source.LeftFresh && !Source.RightFresh) || lastDisplay==Source.DynamicSequence) return;
             lastDisplay=Source.DynamicSequence;
             writer.WriteLine(JsonUtility.ToJson(Stamp("Dynamic")));
@@ -497,9 +532,15 @@ namespace Neuralife.VirtualHand
         void FixedUpdate()
         {
             if(pendingPlacement) return;
+            if(!CheckObservation()) return;
             if(training==null) { ContactStep(); return; }
             double begin=Time.realtimeSinceStartupAsDouble;
             ContactStep();
+            if (monitored && training!=null)
+            {
+                if (training.Mode!=0 || training.Attempt!=observedAttempt) StopObservation("task_changed");
+                else if (training.Suite.PourSuccess) StopObservation("task_success");
+            }
             stats.contactTicks++;
             stats.contactMs+=(Time.realtimeSinceStartupAsDouble-begin)*1000;
         }

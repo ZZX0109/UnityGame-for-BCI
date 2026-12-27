@@ -107,6 +107,34 @@ namespace Neuralife.VirtualHand
             Assert.AreEqual("tracking_lost",contact.ReleaseReason);
         }
 
+        [TestCase(false)] [TestCase(true)]
+        public void ReadoutDoesNotConsumeRelease(bool active)
+        {
+            Acquire(0,true);
+            desk.ReadoutActive=active;
+            Tick(-.2f);
+            if(active)
+                StringAssert.Contains("owner L",GripReadout.Summary(contact,.08));
+            Tick(2.8f);
+            Assert.True(contact.item.Held);
+            Assert.True(desk.ScorePaused);
+            if(active) Assert.Greater(contact.WeakMilliseconds(.11),0);
+            Tick(20);
+            Assert.False(contact.item.Held);
+            Assert.AreEqual("opened",contact.LastRelease);
+            Assert.AreEqual(step,contact.LastReleaseStep);
+            if(active)
+            {
+                string first=GripReadout.Summary(contact,.12);
+                StringAssert.Contains("opened",first);
+                Assert.AreEqual(first,GripReadout.Summary(contact,.12));
+            }
+            desk.Step(step+1,false,.13,.12);
+            string output=log.ToString();
+            Assert.True(output.IndexOf("opened")>=0);
+            Assert.AreEqual(output.IndexOf("opened"),output.LastIndexOf("opened"));
+        }
+
         [Test]
         public void CallbackStallCancelsStrongHoldAndNeverScores()
         {

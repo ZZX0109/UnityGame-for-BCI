@@ -133,15 +133,25 @@ namespace Neuralife.VirtualHand
         internal void ApplyPreparedFingers(Vector3 palmUp)
         {
             if (_fit != null) Contacts.Apply(_poses);
-            _fit?.PlacePalm(_poses, _trackingSpace);
-            foreach (var segment in _segments)
-                ApplySegment(segment, palmUp);
-
+            PlaceDisplay(palmUp);
             if (!_reported)
             {
                 _reported = true;
                 Debug.Log($"[Bare Hand Freedom] {(_left ? "Left" : "Right")} skinned hand received a valid pose.");
             }
+        }
+
+        internal void ReplaceDisplay(Vector3 palmUp)
+        {
+            Array.Copy(Contacts.AfterDisplay,_poses,_poses.Length);
+            PlaceDisplay(palmUp);
+        }
+
+        void PlaceDisplay(Vector3 palmUp)
+        {
+            _fit?.PlacePalm(_poses, _trackingSpace);
+            foreach (var segment in _segments)
+                ApplySegment(segment, palmUp);
         }
 
         void ApplySegment(Segment segment, Vector3 palmUp)

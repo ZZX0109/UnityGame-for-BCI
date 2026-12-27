@@ -1,5 +1,7 @@
 # W02 取放与追踪复盘
 
+[W02 双手穿入复测、同帧骨骼核对与 F9 只读调试面板](cross_palm.md) 提供默认关闭的显示实验及离线复核命令。
+
 [取放阶段回放、配对复测、独立录像标注和 C++ 回归](transfer.md) 可通过 `python3 -B transfer.py --demo --out review-demo` 生成首个离线分析页。输出目录必须尚不存在。
 
 在本目录使用 Python 3.9+ 标准库。基线为 `4b69a062b0a34c90993c6962a20e9cfa52281031`。当前 [TrackedDesk](../../Assets/VirtualHand/Experiments/BareHandFreedom/TrackedDesk.cs) 新增可选的倒奶模式抓取策略，默认关闭。详见 [运行开关、同输入测试与独立标注](guarded-pour.md)。Python 工具不修改 Unity、物理参数或输入日志。用获准脱敏副本离线分析，输出带有动作时序，同样应留在受控环境。

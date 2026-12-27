@@ -104,6 +104,21 @@ namespace Neuralife.VirtualHand.TrackedTasks
             internal enum GripPhase { Free, Acquiring, Held, Recovering, Opened, Slipped, Lost }
             internal GripPhase Phase {get;private set;}
             internal string ReleaseReason {get;private set;}
+            // Read-only telemetry. Never consume ReleaseForLog from the UI.
+            bool observedHeld;
+            internal int LastReleaseStep {get;private set;}=-1;
+            internal string LastRelease {get;private set;}
+            internal double WeakMilliseconds(double now)=>weakSince<0 || !item.Held ? 0 :
+                Math.Max(0,now-weakSince)*1000;
+            internal void ObserveStep(int step)
+            {
+                if(observedHeld && !item.Held)
+                {
+                    LastReleaseStep=step;
+                    LastRelease=ReleaseReason ?? "unknown";
+                }
+                observedHeld=item.Held;
+            }
             bool loggedHeld;
             internal string ReleaseForLog()
             {
@@ -546,7 +561,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
                     for(int j=i+1;j<5;j++)
                     {
                         float alignment=Vector3.Dot(normals[i],normals[j]);
-                        if(desk.RecordGripEvidence && gaps[i]<=DriftLimit && gaps[j]<=DriftLimit && alignment<bestDot[h])
+                        if((desk.RecordGripEvidence || desk.ReadoutActive) && gaps[i]<=DriftLimit && gaps[j]<=DriftLimit && alignment<bestDot[h])
                         {
                             bestDot[h]=Mathf.Clamp(alignment,-1,1);
                             nearestPair[h]=(1<<i)|(1<<j);
@@ -926,6 +941,7 @@ namespace Neuralife.VirtualHand.TrackedTasks
             if(index<0 || index>=names.Length) return;
             Clear();
             Mode=index;
+            ObservedStep=-1;
             pendingKnife=null;
             Attempt++;
             lastFresh=-1;
@@ -1017,7 +1033,8 @@ namespace Neuralife.VirtualHand.TrackedTasks
             }
         }
         // Additional local observations only. No scoring or contact decisions consume them.
-        internal bool RecordGripEvidence;
+        internal bool RecordGripEvidence,ReadoutActive;
+        internal int ObservedStep {get;private set;}=-1;
         [Serializable] sealed class Evidence
         {
             public string schema="pour-evidence/1",build=Application.version+"-"+Application.buildGUID;
@@ -1196,9 +1213,11 @@ namespace Neuralife.VirtualHand.TrackedTasks
                 done=Suite.PourSuccess || Suite.LidLiftedOff || Suite.CapSeated || Suite.TrayDelivered || Suite.SliceThicknessesM.Count>=3;
             }
             else if(!stale) InHandStep();
+            ObservedStep=step;
             foreach(var c in objects)
             {
                 var p=c.item;
+                c.ObserveStep(step);
                 log.WriteLine(JsonUtility.ToJson(new Entry{step=step,mode=Mode,id=p.Id,owner=p.Held?(int)p.Holder.Value:-1,
                     attempt=Attempt,crossLeft=c.crossMask[0],crossRight=c.crossMask[1],fresh=fresh,observedAt=double.IsNaN(now)?-1:now,
                     dynamicAt=stamped?dynamicAt:-1,stale=stale,

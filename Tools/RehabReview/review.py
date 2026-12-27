@@ -3,6 +3,7 @@ import argparse
 import csv
 import json
 import math
+import re
 from collections import defaultdict
 from pathlib import Path
 from statistics import median
@@ -119,6 +120,7 @@ def stability(path):
 def game(path, origin):
     require(origin in ("synthetic", "editor", "device"), "必须声明游戏记录来源")
     source_name = dict(synthetic="合成", editor="编辑器", device="设备输入")[origin]
+    purposes = {"Legacy":"旧版未标用途","Practice":"练习","Assessment":"独立评测"}
     buckets, seen = defaultdict(list), set()
     with path.open(encoding="utf-8-sig", newline="") as stream:
         for r in csv.DictReader(stream):
@@ -140,25 +142,51 @@ def game(path, origin):
                 require(count(r["groups"]) == count(r["attempts"]) == 0)
             retry = r.get("assisted_retry", "absent")
             require(retry in ("True","False","absent"))
-            buckets[source, side, policy, level, retry].append(r)
+            purpose, end = r.get("purpose","Legacy"), r.get("end_reason","")
+            build = r.get("build_guid","").lower()
+            require(purpose in purposes and re.fullmatch("[a-f0-9]{32}|",build), "用途或构建标识无效")
+            if purpose=="Legacy":
+                require(not end and not build, "旧记录含新版标识")
+            else:
+                if origin=="device":
+                    require(build and int(build,16), "缺少实际设备构建标识")
+                require(end in ("","quit","reset","destroyed","center","paused","focus_lost",
+                                "disabled","tray_full","won"), "结束原因未知")
+                require((end=="won")== (r["outcome"]=="won"), "通关记录缺少结束证据")
+                if r["outcome"] in ("reset","unfinished"):
+                    require(bool(end)==(r["outcome"]=="reset"), "未结束和已封局状态冲突")
+                if end=="tray_full":
+                    require(purpose=="Assessment" and r["outcome"]=="reset" and count(r["attempts"])>=7
+                            and count(r["groups"])<goal, "满槽证据错误")
+                if purpose=="Assessment":
+                    require(retry=="False" and all(count(r.get(k,0))==0 for k in
+                            ("hints","undos","near_retry")), "辅助记录不得进入独立评测")
+                    if count(r["attempts"]):
+                        require(side!="Either" and policy=="Fixed" and r["input"] in
+                                ("ControllerRay","ExternalHold"), "评测手侧或输入配置无效")
+            buckets[source, side, policy, level, retry, purpose, build].append(r)
     require(seen, "没有游戏轮次")
-    for (source, side, policy, level, retry), rounds in sorted(buckets.items()):
+    for (source, side, policy, level, retry, purpose, build), rounds in sorted(buckets.items()):
         durations = [float(r["elapsed_s"]) for r in rounds if r["outcome"] == "won"]
         blocked = sum(r["outcome"] == "blocked" for r in rounds)
         name = f"{MODES[source]} · {SIDES[side]} · {POLICIES[policy]}" + (f" L{level}" if level else "")
         name += {"True": " · 近处重试开启", "False": " · 近处重试关闭", "absent": " · 重试设置未记录"}[retry]
+        name = purposes[purpose]+" · "+name
+        if build:
+            name += " · "+build
         yield group(2, name, source_name, [
             metric("通关", len(durations), denominator=len(rounds)-blocked),
             metric("配置阻止开局", blocked),
             metric("通关用时中位数", median(durations) if durations else None, "s"),
             metric("未结束", sum(r["outcome"] == "unfinished" for r in rounds)),
-            metric("已重置", sum(r["outcome"] == "reset" for r in rounds)),
+            metric("重置或中止", sum(r["outcome"] == "reset" and r.get("end_reason")!="tray_full" for r in rounds)),
+            metric("满槽未通过", sum(r.get("end_reason")=="tray_full" for r in rounds) if purpose!="Legacy" else None),
             *[metric(label, sum(count(r[k]) for r in rounds)) for k, label in
               [("hints", "提示"), ("undos", "撤回"), ("tracking_lost", "失追"), ("auto_return", "自动返回")]],
             *[metric(label, sum(count(r[k]) for r in rounds)) for k,label in
               [("opening_observed","记录到张开"),("support_lost","支撑丢失"),("near_retry","近处重试")]
               if all(k in r for r in rounds)]],
-            "配置阻止开局单列，其余开局都计入分母。用时只统计通关局。难度、手侧和输入模式分别统计。")
+            "配置阻止开局单列，其余开局均计入分母。用时只统计通关局。练习、评测、旧记录按构建分开。中断局不作设备验证凭据。")
 
 
 def transfer(path):

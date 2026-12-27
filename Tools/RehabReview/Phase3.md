@@ -47,4 +47,4 @@ summary.json 里 comparisons 按相同条件并列两个版本的流程完成数
 python -B run_checks.py --goose /path/goose --arm /path/arm --r4 /path/r4 --r4-python /path/venv/bin/python --urdf /path/right.urdf --out checks.json
 ```
 
-在可信独立检出目录运行，按 [R4 文档](https://github.com/ZZX0109/UnityGame-for-BCI/blob/5b84784f8ddaaebaca12b231750cd6e332ee86d0/Docs/BCIMotorLab/LOCAL_VALIDATION.md) 安装测试依赖并验证 URDF。基线 12 组加 R4 两组。Linux 跳过 Windows 专用检查时返回非零并标记 incomplete。其余失败必查终端记录。seeds 为演示种子，非所有内部回归种子。测试中注入非零退出验证阻断。Unity、Windows、PICO 及设备未在此脚本验收，releaseBlocked 始终为真。运行结果仅描述本次检出，提交后请重跑。
+在可信独立检出目录运行，按 [R4 文档](https://github.com/ZZX0109/UnityGame-for-BCI/blob/5b84784f8ddaaebaca12b231750cd6e332ee86d0/Docs/BCIMotorLab/LOCAL_VALIDATION.md) 安装测试依赖并验证 URDF。本版基线 14 组加 R4 两组。Linux 跳过 Windows 专用检查时返回非零并标记 incomplete。其余失败必查终端记录。seeds 为演示种子，非所有内部回归种子。测试中注入非零退出验证阻断。Unity、Windows、PICO 及设备未在此脚本验收，releaseBlocked 始终为真。运行结果仅描述本次检出，提交后请重跑。

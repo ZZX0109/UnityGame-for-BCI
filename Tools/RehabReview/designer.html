@@ -15,6 +15,10 @@ footer{margin-top:18px;border-left:4px solid #077874;padding-left:14px}
 <label>操作手<select id="side"><option value="Left">左手</option><option value="Right">右手</option></select></label>
 </fieldset>
 <fieldset id="geometry"><legend>02　记录测量值</legend></fieldset>
+<fieldset id="station"><legend>桌面与指腹标定（W02 观察必填）</legend>
+<label class="full"><span><input type="checkbox" id="extended" style="width:auto"> 记录桌高与五指指腹半径</span></label>
+<p class="full">所有长度单位为 mm。工作区按所选手腕位置定义，桌面前缘中点为原点，X 向右、Y 向上、Z 朝桌面深处。重复佩戴后独立重测，未知时请勿估填。</p>
+</fieldset>
 <fieldset id="trial"><legend>03　设置试验</legend>
 <label>场景<select id="scene"><option value="w02-pour">倒奶</option><option value="w02-cup">单杯</option><option value="goose">整理</option></select></label>
 <label>模式<select id="mode"><option value="assessment">评估</option><option value="practice">练习</option></select></label>
@@ -41,6 +45,8 @@ function add(parent,id,title,val='',min=null,max=null,step=1){
 codes.forEach((k,i)=>add('rig',k,['对象代号','设备','构建号','佩戴批次','工位'][i]).pattern='[a-zA-Z0-9][a-zA-Z0-9_\\-]{0,39}');
 $('build').pattern='[a-zA-Z0-9][a-zA-Z0-9._\\-]{0,99}';
 body.forEach((k,i)=>add('geometry',k,['掌宽','上臂长','前臂长'][i],'',1,1000,'any'));
+const station=['table_mm','thumb','index','middle','ring','little'];
+station.forEach((k,i)=>add('station',k,['桌面离地高','拇指半径','食指半径','中指半径','无名指半径','小指半径'][i],'',i ? 0.1 : 1,i?50:2000,'any'));
 add('geometry','low','工作区下限 XYZ');add('geometry','high','工作区上限 XYZ');
 add('geometry','at','标定时间（含时区）',new Date().toISOString());
 add('geometry','expires','失效时间（含时区）',new Date(Date.now()+3600000).toISOString());
@@ -50,6 +56,7 @@ plan.forEach((k,i)=>add('trial',k,['新会话号','随机种子','每目标配�
 guards.forEach((k,i)=>add('guard',k,['误抓次数上限','中断比例上限','松手延迟上限 ms','缺测比例上限','穿入上限 mm'][i],
  [0,.1,120,.05,2][i],i===2?1:0,[10000,1,60000,1,100][i],i?'any':1));
 function update(){
+ for(const k of station)$(k).disabled=!$('extended').checked;
  $('hints').disabled=$('mode').value==='assessment';if($('hints').disabled)$('hints').value='off';
  const n=$('targets').value.trim().split('\n').filter(x=>x.trim()).length;
  $('summary').textContent=n+' 个目标　·　'+n*Number($('repeat_pairs').value)*2+' 次试验　·　每个目标平衡 AB 与 BA';
@@ -70,6 +77,12 @@ function build(){
  check(targets_mm.length<=50&&targets_mm.every(t=>t.every((x,i)=>lo[i]<=x&&x<=hi[i])),'目标超出工作区或超过 50 个');
  const scene=$('scene').value,mode=$('mode').value;
  const calibration={schema:'reach-cal/1',source:'local',setup,at,expires,...values(body),workspace_mm};
+ if($('extended').checked){
+   const tip_mm=station.slice(1).map(k=>Number($(k).value));
+   const table_mm=Number($('table_mm').value);
+   check(table_mm>=1&&table_mm<=2000&&tip_mm.every(x=>x>=.1&&x<=50),'请填写桌高和各指半径');
+   Object.assign(calibration,{schema:'reach-cal/2',table_mm,tip_mm,axes:'desk-front'});
+ }
  if(loaded) check(JSON.stringify(setup)===loaded,'佩戴设置变化，请重新标定并新建配置');
  const protocol={schema:'trial-plan/1',setup,scene,mode,...values(plan),hints:$('hints').value==='on',targets_mm,guards:{schema:'review-guard/1',scene,...values(guards)}};
  check(protocol.limit_ms>=protocol.gap_ms,'请检查时限与间隔');
@@ -92,7 +105,10 @@ const sorted=o=>JSON.stringify(canonical(o));
 $('file').onchange=async()=>{
  try{
  const doc=JSON.parse(await $('file').files[0].text()), c=doc.calibration,p=doc.protocol;
- check(c.source==='local'&&c.schema==='reach-cal/1'&&p.schema==='trial-plan/1'&&p.guards.schema==='review-guard/1'&&p.guards.scene===p.scene&&sorted(c.setup)===sorted(doc.current)&&sorted(c.setup)===sorted(p.setup),'配置版本、当前佩戴或场景不符');
+ check(c.source==='local'&&['reach-cal/1','reach-cal/2'].includes(c.schema)&&p.schema==='trial-plan/1'&&p.guards.schema==='review-guard/1'&&p.guards.scene===p.scene&&sorted(c.setup)===sorted(doc.current)&&sorted(c.setup)===sorted(p.setup),'配置版本、当前佩戴或场景不符');
+ $('extended').checked=c.schema==='reach-cal/2';
+ station.forEach((k,i)=>$(k).value=$('extended').checked?(i?c.tip_mm[i-1]:c.table_mm):'');
+ update();
  for(const k of [...codes,'side'])$(k).value=c.setup[k];
  for(const k of [...body,'at','expires'])$(k).value=c[k];
  for(const k of [...plan,'mode','scene'])$(k).value=p[k];

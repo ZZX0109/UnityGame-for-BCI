@@ -71,6 +71,7 @@ namespace Neuralife.VirtualHand
                 using (var intent = activity.Call<AndroidJavaObject>("getIntent"))
                 {
                     bool Flag(string key) => intent.Call<bool>("getBooleanExtra", key, false);
+                    dualArms.SetDisplayFlags(Flag);
                     _session = new HandMappingSession(dualArms, Application.persistentDataPath,
                         Flag("replayHandContact"), Flag("captureHandContact"), Flag("guidedHandTests"),
                         Flag("showSkeletons"));
