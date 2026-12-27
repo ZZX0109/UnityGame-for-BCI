@@ -212,3 +212,9 @@ H 新复现为第 12 步接触丢失并脱落、第 13 步继续缺测、第 14 
 
 O/T/H 联合回归以双杯、餐夹、镊子各两手和四个结束时刻的 24 个静默试次为对照，新增视觉、模拟和无设备 72 个试次及 180 份快照。长试次第 5 步持有并抬升时仅在规则层注入 User 停止，之后继续同样的释放与落稳输入。逐份比较 O/T 全部行，去除 trial_id、seq、condition、feedback_stop_v 和 feedback_count 后完全一致。逐份核对 H 停止前后的观测、请求、接收和无设备回执，未发现补发。
 python Tools/R4Interaction/check.py 退出 0，6 项结构、9074 条独立断言、676 个异常变体和 4 组切片对照符合预期。没有验证物理轨迹或界面输入。真机用户暂缓。恢复从本提交执行 check.py、全库 pytest 和完整的临时兼容编译，再核对文档和远端。
+
+## 2026-12-27 08:14:44 · document interruption evidence and offline regression results · 检查点 918ec96
+
+北京时间 07:59:34 恢复，本次连续运行约 15 分钟，未满一小时。已复核 r4/interaction-tool-haptics、HEAD、工作树、git diff --stat、git diff --check、进度、失败样例和远端。最后代码提交 918ec96af83d9fa2026cd4ec70ac347caac27ece，推送前远端 c3d76f9，审查基线仍为 6ffc1f0。改动限三个 R4Interaction 目录。O/T 增加最后观测、快照和清理前的持有者检查。H 停止状态绑定试次，单独记录停止和缺测后的穿入警告。三模块联合检查的 72 个非静默试次及 180 份快照与静默对照一致。复现、实际范围和限制见 TEST_REPORT.md。
+python Tools/R4Interaction/check.py、python Tools/R4Interaction/baseline.py 退出 0，6 项结构检查、9074 条独立断言、676 个损坏变体和 4 组原切片条件符合预期。共审计 284 份快照。python -m pytest -q 退出 0，275 项通过、0 失败、0 跳过，另有 181 个子测试通过和 1 条 anyio 弃用警告。dotnet build /workspace/scratch/r4only/R4.csproj --no-restore --no-incremental 退出 0，3 条既有宿主警告，0 错误。
+云端缺少 Unity Editor。38 个 EditMode、8 个 PlayMode 仅为源码统计，物理抓放、连续装盘、现场显示、旧场景和性能未实测。真机由用户暂缓。恢复按 HANDOFF.md 核对远端、实际 HEAD、工作树与空档，再执行 check.py。下一轮优先检查快照和归档写入失败后的重试、跨试次隔离和长试次内存占用。
