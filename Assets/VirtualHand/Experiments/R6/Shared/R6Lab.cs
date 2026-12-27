@@ -29,7 +29,9 @@ namespace Neuralife.R6
         public XRHandsPoseProvider optical;
         double stamp=-1;
         int missed;
-        Vector3 measuredHead;
+        Vector3 measuredWristPosition;
+        bool requireFresh, chestAvailable=true;
+        string trackingOrigin;
         bool measuredReady;
         float aperture;
         Vector3 origin;
@@ -40,14 +42,16 @@ namespace Neuralife.R6
             if(f.side!=side||f.inputSource!="device"||f.isMirrored||string.IsNullOrEmpty(f.trackingOriginId)||
                !f.wristPositionValid||!f.wristRotationValid||!JointLayoutBridge.ValidatePayload(f.declaredTypedPayload).Ok||
                !(f.timestamp>=stamp&&f.timestamp>=0&&f.timestamp<double.MaxValue))return false;
+            if(requireFresh){stamp=f.timestamp;trackingOrigin=f.trackingOriginId;requireFresh=false;return true;}
+            if(trackingOrigin!=f.trackingOriginId)return false;
             if(f.timestamp==stamp)return ++missed<=3;
             if(stamp>=0 && f.timestamp-stamp>.08)return false;
             var payload=f.declaredTypedPayload;
             foreach(var joint in payload)if(!joint.Valid||!(joint.Value.position.sqrMagnitude<100))return false;
             var wrist=payload[0].Value.position;
             if(!measuredReady)origin=wrist;
-            else if(Vector3.Distance(measuredHead,wrist)>.12f)return false;
-            measuredReady=true;measuredHead=wrist;stamp=f.timestamp;missed=0;
+            else if(Vector3.Distance(measuredWristPosition,wrist)>.12f)return false;
+            measuredReady=true;measuredWristPosition=wrist;stamp=f.timestamp;missed=0;
             aperture=Vector3.Distance(payload[5].Value.position,payload[10].Value.position);
             if(!(aperture>.001f&&aperture<.26f))return false;
             grip=aperture<(grip?.055f:.035f);
@@ -165,7 +169,7 @@ namespace Neuralife.R6
             padY=0;sequence=new KeySequence();pair=chain>0?sequence.Body:new Pinch3(cup);roll=new Roll(-60);exo=new VirtualElbow();
             comparison=new[]{new VirtualElbow(),new VirtualElbow(),new VirtualElbow()};
             Stopped=pause=grip=turn=move=false;thumb=contact=true;
-            clock=new LabClock();ring=new Eyelet();input=flexion=0;measuredReady=false;missed=0;stamp=-1;saved="";tick=0;status="";faultA=false;StartReplay();
+            clock=new LabClock();ring=new Eyelet();input=flexion=0;measuredReady=false;missed=0;stamp=-1;requireFresh=true;trackingOrigin=null;saved="";tick=0;status="";faultA=false;StartReplay();
         }
         public void Halt()
         {
@@ -185,6 +189,8 @@ namespace Neuralife.R6
         {
             if(Stopped || pause) return;
             if(source==1&&(Page==3||Page==4)&&!ValidFrame()){sourceError="Optical 26 invalid / stale";Halt();return;}
+            if(source==1&&(Page==3||Page==4)&&!measuredReady)return;
+            if(link==4&&!chestAvailable){sourceError="degraded: no chest measurement";Halt();return;}
             switch(Page)
             {
                 case 0:
@@ -250,7 +256,13 @@ namespace Neuralife.R6
             }
             used=0;
             surface.SetActive(Page==2 && softTask!=3);
-            if(Page==0){Hand();if(link==1){Door();status+=" / "+(local?"EMG file":"synthetic");}}
+            if(Page==0){
+                Hand();
+                if(link==1){
+                    string activation=local?"local accepted "+(live==null?0:live.Decision):"synth "+signal.Closure.ToString("F2");
+                    Door();status+=" / "+activation;
+                }
+            }
             else if(Page==1) Door();
             else if(Page==2) Sponge();
             else if(Page==3) Key();
@@ -433,20 +445,30 @@ namespace Neuralife.R6
             Box(hip-Vector3.up*.09f,new Vector3(.5f,.05f,.5f),Slate,Quaternion.identity);
             for(int i=-1;i<=1;i+=2)
             {
-                var h=hip+Vector3.right*(i*.095f);var knee=h-Vector3.forward*.42f;
-                if(Page==4&&level==2&&measured)Box(knee-Vector3.up*.43f,Vector3.one*.09f,Gold,Quaternion.identity);
-                Bar(h,knee,.1f,White);Bar(knee,knee-Vector3.up*.43f,.08f,White);
-                Bar(knee-Vector3.up*.43f,knee-Vector3.up*.43f-Vector3.forward*.18f,.06f,Slate);
+                var h=hip+Vector3.right*(i*.095f);
+                Vector3 knee,ankle;
+                Vector3 foot=h+new Vector3(0,-.43f,-.42f);
+                if(Page==4&&level==2)foot+=new Vector3(.03f*i*flexion,0,-.09f*flexion);
+                Arm.Solve(h,foot,Vector3.back,.42f,.43f,out knee,out ankle);
+                if(Page==4&&level==2&&measured)Box(ankle,Vector3.one*.09f,Gold,Quaternion.identity);
+                Bar(h,knee,.1f,White);Bar(knee,ankle,.08f,White);
+                Bar(ankle,ankle-Vector3.forward*.18f,.06f,Slate);
             }
-            var shoulder=neck+Vector3.right*.19f;
-            Bar(neck-Vector3.right*.19f,shoulder,.11f,Slate);
-            Bar(neck-Vector3.right*.19f,hip-Vector3.right*.25f,.072f,White);
+            float sign=Page==4&&source==1&&left?-1:1;
+            var shoulder=neck+Vector3.right*(sign*.19f);
+            var other=neck-Vector3.right*(sign*.19f);
+            Bar(other,shoulder,.11f,Slate);
+            var restTarget=hip-Vector3.right*(sign*.25f)-Vector3.forward*.16f;
+            Vector3 otherElbow,otherWrist;
+            Arm.Solve(other,restTarget,new Vector3(-sign,-1,0),.3f,.26f,out otherElbow,out otherWrist);
+            Bar(other,otherElbow,.072f,White);Bar(otherElbow,otherWrist,.066f,White);
+            if(Page==4&&measured)Box(restTarget,Vector3.one*.045f,Gold,Quaternion.identity);
             Vector3 e,w;
             if(Page==4)
             {
-                Vector3 target=shoulder+new Vector3(.05f,-.28f,-.25f-.4f*flexion);
-                if(source==1&&measuredReady)target=shoulder+new Vector3(.05f,-.28f,-.25f)+measuredHead-origin;
-                bool ok=Arm.Solve(shoulder,target,new Vector3(1,-1,0),.3f,.26f,out e,out w);
+                Vector3 target=shoulder+new Vector3(sign*.05f,-.28f,-.25f-.4f*flexion);
+                if(source==1&&measuredReady)target=shoulder+new Vector3(sign*.05f,-.28f,-.25f)+measuredWristPosition-origin;
+                bool ok=Arm.Solve(shoulder,target,new Vector3(sign,-1,0),.3f,.26f,out e,out w);
 
                 status=(ok?"Estimated":"Unreachable")+"  residual mm "+(1000*Vector3.Distance(w,target)).ToString("F1");
                 Wrist(target,w);
@@ -561,6 +583,7 @@ namespace Neuralife.R6
             }
             if(Page==5)
             {
+                if(link==4)chestAvailable=GUILayout.Toggle(chestAvailable,"Chest reference available");
                 int choice=GUILayout.Toolbar((int)mode,new[]{"None","Fixed","Need","Teach","Bounded"});
                 if(choice!=(int)mode){mode=(VirtualElbow.Mode)choice;ResetLab(Page);}
             }

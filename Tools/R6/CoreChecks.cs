@@ -32,6 +32,21 @@ static class CoreChecks
     }
     public static void Main(string[] args)
     {
+        if(args.Length==1){
+            using var recording=new System.IO.StreamReader(args[0]);
+            var decoder=Causal.Read(recording);
+            string line;int count=0,accepted=0;double next=-1;
+            while((line=recording.ReadLine())!=null){
+                decoder.Feed(Causal.Parse(line,9));
+                if(decoder.Stopped){Console.WriteLine("stop at "+count);break;}
+                count++;
+                if(next>0&&decoder.Due!=next&&decoder.Decision==2)accepted++;
+                next=decoder.Due;
+            }
+            Console.WriteLine($"local rows {count} fist windows {accepted}");
+            if(count<200||decoder.Stopped)throw new Exception("incomplete recording");
+            return;
+        }
         if(args.Length>0){Compare(args);return;}
         foreach(int hz in new[]{30,60,90,120}){
             var clock=new LabClock();int events=0;
