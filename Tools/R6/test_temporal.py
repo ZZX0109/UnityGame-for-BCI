@@ -20,6 +20,33 @@ class Temporal(unittest.TestCase):
             self.assertIsNone(w.feed(t, np.ones(8)))
         self.assertEqual(w.feed(250, np.ones(8)), "flat_or_sparse")
 
+    def test_clock(self):
+        self.assertEqual(door([])["reason"], "no_samples")
+        for bad in (1000, 950, float("nan"), 1250):
+            with self.subTest(ms=bad):
+                self.assertEqual(door([(1000, 2), (bad, 2)])["reason"], "signal_loss")
+
+    def test_stream(self):
+        from temporal import monitored
+        from unlock import trial, scenario
+
+        # No action after a short pulse, a late flat channel or a recording ending.
+        seq = [(t, 2) for t in range(200, 1250, 50)]
+        self.assertNotIn("close", monitored(seq[:4]).values())
+        for samples in [seq, seq + [(1250, -1)], seq + [(1500, 2)], seq + [(1250, 1)]]:
+            events = monitored(samples)
+            self.assertEqual(list(events.values()), ["close", "invalid"])
+            trace = []
+            r = trial(scenario(71004), signals=events, trace=trace)
+            self.assertFalse(r["ok"])
+            self.assertIsNone(trace[-1]["action"])
+            self.assertFalse(trace[-1]["state"]["owner"])
+        self.assertEqual(monitored(seq + [(1250, -1)])[163], "invalid")
+        self.assertEqual(monitored(seq + [(1500, 2)])[164], "invalid")
+        full = [(t, 2) for t in range(200, 6480, 50)]
+        result = trial(scenario(71004), signals=monitored(full))
+        self.assertTrue(result["ok"])
+
     def test_sources(self):
         for label in [1, 2, -1]:
             v = door(

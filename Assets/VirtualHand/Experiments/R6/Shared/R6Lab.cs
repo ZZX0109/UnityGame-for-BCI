@@ -122,6 +122,7 @@ namespace Neuralife.R6
         }
         void ReplayTick(){
             try{
+                if(faultA){sourceError="signal loss";Halt();return;}
                 if(packet==null){sourceError="end of local record";Halt();return;}
                 int count=0;
                 while(packet!=null && packet[0]-firstMs<=tick*10+9){
@@ -131,6 +132,7 @@ namespace Neuralife.R6
                     string line=replay.ReadLine();
                     packet=line==null?null:Causal.Parse(line,9);
                 }
+                if(!live.Current(firstMs+tick*10+9)){sourceError="silent replay gap";Halt();}
             }catch(Exception e){sourceError=e.GetType().Name;Halt();}
         }
         void Start()
@@ -239,7 +241,7 @@ namespace Neuralife.R6
             }
             if(pair.Stopped&&Page==3&&chain==0){sourceError="invalid contact";Halt();}
             if(Stopped)return;
-            if(link==1)door.Move(true,contact,local?live!=null&&live.Decision==2:signal.Closure>=.5,turn?.8f:0,move?.003f:0);
+            if(link==1)door.Move(true,contact,local?live!=null&&live.ConfirmedFist:signal.Closure>=.5,turn?.8f:0,move?.003f:0);
             tick++;
         }
         void Update()
@@ -259,7 +261,7 @@ namespace Neuralife.R6
             if(Page==0){
                 Hand();
                 if(link==1){
-                    string activation=local?"local accepted "+(live==null?0:live.Decision):"synth "+signal.Closure.ToString("F2");
+                    string activation=local?"local decision "+(live==null?0:live.Decision)+" / confirmed "+(live!=null&&live.ConfirmedFist):"synth "+signal.Closure.ToString("F2");
                     Door();status+=" / "+activation;
                 }
             }

@@ -16,6 +16,14 @@ namespace Neuralife.R6
         public double Confidence,Last=-1,Due,Level;
         public readonly double[] Features=new double[24], Scores=new double[7];
         public bool Stopped;
+        double closingSince=-1,decisionMs=-1;
+        public bool ConfirmedFist=>!Stopped&&Decision==2&&closingSince>=0&&decisionMs-closingSince>=200;
+        // Check the simulation clock even while the next packet is still in the future.
+        public bool Current(double now){
+            if(Stopped)return false;
+            if(!(Last>=0&&now>=Last&&now-Last<=20)){Stop();return false;}
+            return true;
+        }
         public Causal(double[] mean,double[] scale,double[][] weights,double[] cut)
         {
             this.mean=mean;this.scale=scale;this.weights=weights;this.cut=cut;
@@ -81,6 +89,9 @@ namespace Neuralife.R6
             int label=Confidence>=threshold?Prediction:0;
             dwell=label>0&&label==previous?dwell+1:1;previous=label;
             Decision=dwell>=(label==2?2:cut[2])?label:0;
+            decisionMs=Last;
+            if(Decision!=2)closingSince=-1;
+            else if(closingSince<0)closingSince=Last;
         }
     }
 }

@@ -133,16 +133,88 @@ def events(row, m, method=gate):
     ]
 
 
+def confirmed(samples):
+    """One extra 200 ms feature window of continuous acceptance before actuation."""
+    start = last = None
+    for ms, label in samples:
+        if (
+            not np.isfinite(ms)
+            or ms < 0
+            or label not in range(8)
+            or last is not None
+            and not 0 < ms - last <= 70
+        ):
+            limit = 270 if last is None else last + 70
+            if not np.isfinite(ms) or ms <= (last if last is not None else 0):
+                ms = last if last is not None else 0
+            yield (
+                min(ms, limit) if ms <= limit else np.nextafter(float(limit), np.inf)
+            ), -1
+            return
+        last = ms
+        if label == 2:
+            if start is None:
+                start = ms
+            yield ms, 2 if ms - start >= 200 else 0
+        else:
+            start = None
+            yield ms, label
+
+
+def monitored(samples):
+    """Strict replay. Source begins at 2 s. Only a separate UI event can open.
+    Nominal decisions arrive every 50 ms. One 20 ms physics step of jitter allowed.
+    End/invalidity preempts any command on the same tick, including release.
+    """
+    from unlock import AT
+
+    signal = {}
+    held = False
+    last = None
+    for ms, label in confirmed(samples):
+        tick = 100 + int(np.ceil(ms / AT))
+        if label < 0 and tick <= 414:
+            signal[tick] = "invalid"
+            return signal
+        if last is None and ms > 270:
+            signal[114] = "invalid"
+            return signal
+        last = ms
+        if tick > 414:
+            break
+        if held and label != 2:
+            signal[tick] = "invalid"
+            return signal
+        if not held and label == 2 and tick < 414:
+            signal[tick] = "close"
+            held = True
+    expiry = 100 + int(np.floor(((last if last is not None else 200) + 70) / AT)) + 1
+    if expiry <= 414:
+        signal[expiry] = "invalid"
+    else:
+        signal[414] = "open"
+    return signal
+
+
 def door(samples, offset=0.001, expected=True):
     m = Machine()
     commanded = False
     grasp = None
     opened = None
+    k = -1
+    last = None
     for k, (ms, cls) in enumerate(samples):
-        if cls < 0:
+        if (
+            not np.isfinite(ms)
+            or ms < 0
+            or cls not in range(8)
+            or last is not None
+            and not 0 < ms - last <= 70
+        ):
             m.abort("signal_loss")
             break
-        if cls in (1, 7, 0):
+        last = ms
+        if cls != 2:
             commanded = False
         elif cls == 2 and ms >= 1050:
             commanded = True
@@ -166,9 +238,13 @@ def door(samples, offset=0.001, expected=True):
             if m.done
             else m.stop
             or (
-                "handle_offset"
-                if abs(offset) > 0.018
-                else "no_close" if grasp is None else "no_turn"
+                "no_samples"
+                if k < 0
+                else (
+                    "handle_offset"
+                    if abs(offset) > 0.018
+                    else "no_close" if grasp is None else "no_turn"
+                )
             )
         ),
         grasp=grasp,
@@ -178,6 +254,36 @@ def door(samples, offset=0.001, expected=True):
         steps=k + 1,
         aid=0,
     )
+
+
+def licensed_events(folder, person, calibrated=False, rest=False):
+    """Recompute from local recordings. Never read labels for action selection."""
+    import csv
+
+    if person not in range(2, 7):
+        raise ValueError("person 2..6")
+    with (ROOT / "Docs/R6/R61/evidence/wfdb.csv").open() as f:
+        manifest = {r["file"]: r for r in csv.DictReader(f)}
+
+    def read(day, pid, gesture):
+        for ext in ("dat", "hea"):
+            f = (
+                Path(folder)
+                / f"session{day}_participant{pid}_gesture{gesture}_trial1.{ext}"
+            )
+            source = manifest[f.name]
+            if (
+                not f.is_file()
+                or f.stat().st_size != int(source["bytes"])
+                or hashlib.sha256(f.read_bytes()).hexdigest() != source["sha256"]
+            ):
+                raise ValueError(f"missing or changed recording: {f.name}")
+        return study.extract(emg.grab(folder, day, gesture, pid))
+
+    model = study.train(
+        [read(1, person if calibrated else 1, g) for g in (16, 17)], [1, 2]
+    )
+    return events(read(2, person, 17 if rest else 16), model)
 
 
 def cross_day(folder):
@@ -201,7 +307,7 @@ def cross_day(folder):
                             bytes=p.stat().st_size,
                             sha256=hashlib.sha256(p.read_bytes()).hexdigest(),
                             valid_windows=int(sum(a["ok"])),
-                            **{"stats": r.stats()}
+                            **{"stats": r.stats()},
                         )
                     )
     zero = study.train(rows[1, 1], [1, 2])
@@ -239,6 +345,12 @@ def cross_day(folder):
                     record=r["source"],
                     door=door(ev, expected=fist),
                     combo=result,
+                    sustained_door=door(confirmed(ev), expected=fist),
+                    monitored_combo=trial(
+                        scenario(71004),
+                        signals=monitored(ev),
+                        stream_id="GRABMyo monitored 200 ms + scripted open",
+                    ),
                 )
             )
         results["links"] = link

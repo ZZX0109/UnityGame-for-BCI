@@ -27,6 +27,26 @@ namespace Neuralife.R6.Tests
             q.Tick(true,true,true,true,true,false);
             Assert.AreEqual(0,q.Body.Count);
         }
+        [Test] public void ShortPulseAndMissingReplayAreNotCommands()
+        {
+            var weights=new double[7][];
+            var scale=new double[24];
+            for(int j=0;j<7;j++)weights[j]=new double[25];
+            for(int j=0;j<24;j++)scale[j]=1;
+            weights[1][24]=4;
+            var f=new Causal(new double[24],scale,weights,new[]{.32,.27,1,.54});
+            for(int n=0;n<=450;n++){
+                var row=new double[9];
+                row[0]=n;
+                for(int j=1;j<9;j++)row[j]=System.Math.Sin(n+j);
+                f.Feed(row);
+                if(n==250)Assert.IsFalse(f.ConfirmedFist);
+            }
+            Assert.IsTrue(f.ConfirmedFist);
+            Assert.IsFalse(f.Current(471));
+            Assert.IsFalse(f.ConfirmedFist);
+            Assert.IsTrue(f.Stopped);
+        }
         [Test] public void MissingTimeIsTerminal()
         {
             var grip=new EmgWindow();

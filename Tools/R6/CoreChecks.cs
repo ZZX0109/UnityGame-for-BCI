@@ -67,6 +67,14 @@ static class CoreChecks
             causal.Feed(channel);
         }
         Verify(causal.Decision==2,"A cohort gate");
+        Verify(!causal.ConfirmedFist,"short pulse is not permission to move");
+        for(int n=260;n<=450;n++){
+            var inputRow=new double[9];inputRow[0]=n;
+            for(int j=1;j<9;j++)inputRow[j]=Math.Sin(n+j);
+            causal.Feed(inputRow);
+        }
+        Verify(causal.ConfirmedFist&&causal.Current(470),"sustained command");
+        Verify(!causal.Current(471)&&!causal.ConfirmedFist&&causal.Stopped,"silent replay gap");
         causal.Feed(new double[9]);
         Verify(causal.Stopped&&causal.Decision==0,"A stale");
         var signal=new EmgWindow();

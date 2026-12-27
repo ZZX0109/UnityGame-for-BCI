@@ -28,10 +28,27 @@ def replay(a, path):
 
 
 def demo(a, path):
-    if a.source != "synthetic":
-        raise ValueError(
-            "use the separate verified local recordings command, no fallback"
-        )
+    signals = None
+    stream = "synthetic"
+    if a.source == "grabmyo":
+        from temporal import licensed_events, confirmed, monitored, door
+
+        if not a.data:
+            raise ValueError("--data must point to authorized GRABMyo records")
+        samples = licensed_events(a.data, a.person, a.calibrated, a.rest)
+        stream = f"GRABMyo p{a.person} day2 rest={a.rest} day1_calibration={a.calibrated} / monitored / scripted wrist and release"
+        print(stream)
+        if a.task == "X01":
+            result = door(confirmed(samples), expected=not a.rest)
+            if path:
+                dump(
+                    path / "door.json",
+                    dict(sha=revision(), source=stream, result=result),
+                )
+            print(result)
+            return
+        signals = monitored(samples)
+        print("No signal extension at EOF. Synthetic early/retry disabled.")
     if a.task not in ("X05", "X02", "X05_key_unlock"):
         raise ValueError("other tasks: use lab.py")
     n = 0
@@ -65,6 +82,9 @@ def demo(a, path):
         ):
             print("unknown command")
             continue
+        if signals is not None and command in ("early", "retry"):
+            print("recording timing is fixed")
+            continue
         if command in ("off", "on"):
             policy = "none" if command == "off" else "both"
         t = []
@@ -86,6 +106,8 @@ def demo(a, path):
             ),
             t,
             cancel=int(value or 180) if command == "stop" else -1,
+            signals=signals,
+            stream_id=stream,
             approach=approach,
             brake=a.coupled,
             regrasp=command == "regrasp",
@@ -99,6 +121,7 @@ def demo(a, path):
                 dict(
                     schema="r6.trial/1",
                     sha=revision(),
+                    source=stream,
                     coupled=a.coupled,
                     policy=policy,
                     seed=a.seed,
@@ -114,12 +137,20 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("command", choices=["demo", "compare", "parity", "replay"])
     p.add_argument("--seed", type=int, default=71004)
-    p.add_argument("--source", default="synthetic")
+    p.add_argument("--source", choices=["synthetic", "grabmyo"], default="synthetic")
+    p.add_argument("--data")
+    p.add_argument("--person", type=int, choices=range(2, 7), default=2)
+    p.add_argument("--rest", action="store_true")
+    p.add_argument("--calibrated", action="store_true")
     p.add_argument("--task", default="X05_key_unlock")
     p.add_argument("--report")
     p.add_argument("--config")
     p.add_argument("--coupled", action="store_true")
     a = p.parse_args()
+    if a.source == "grabmyo" and a.command != "demo":
+        p.error("GRABMyo is only available in demo")
+    if a.source == "synthetic" and (a.rest or a.calibrated or a.data):
+        p.error("set --source grabmyo for recorded data")
     if not a.report and a.command != "demo":
         p.error("provide --report")
     path = folder(a.report) if a.report else None
