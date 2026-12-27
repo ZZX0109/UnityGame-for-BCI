@@ -1040,6 +1040,30 @@ def check_jaw_return(root):
         active = [r for r in hints if r["step"]>=8 and r["event"]=="observation"]
         if variant=="Off":
             require(not hints,"disabled feedback resumed after a gap")
+            # Without H.first the tool log is the only independent evidence.
+            # Break each of the three dwell samples, keeping counts and times
+            # consistent. A one-sided sample just outside the window is legal.
+            pair = contacts[-1]
+            def insert_change(at, index, change):
+                seq = events[index]["seq"]
+                changed = [dict(e,seq=e["seq"]+int(e["seq"]>=seq)) for e in events]
+                changed.insert(index,dict(change,seq=seq,step=at,t_us=at*1000000//hz))
+                changed[-1]["event_count"] += 1
+                return changed
+
+            other = 621-target
+            for kind, left, right, batch in (("substitute",other,other,True),
+                                             ("ambiguous",-1,target,True),
+                                             ("blind",0,0,False),
+                                             ("unilateral",target,0,True)):
+                change = dict(pair,object_id=left if left==right else 0,left_tip=left,right_tip=right,
+                              valid=left>=0 and right>=0,tip_batch=batch)
+                corrupt(kind,[change if e is pair else e for e in events],hints)
+                for at in (close-1,close):
+                    index = next(i for i,e in enumerate(events) if e["step"]>=at)
+                    corrupt(kind,insert_change(at,index,change),hints)
+            index = next(i for i,e in enumerate(events) if e["step"]==close and e["event"]=="clamp")
+            corrupt("late",insert_change(close,index+1,pair),hints)
         else:
             stop = variant=="Stop"
             expected = [(resume+1,lead,"first"),(both+1,13-lead,"first")]
@@ -1065,7 +1089,9 @@ def check_jaw_return(root):
                             release_step=end,feedback_stop_step=hints[-1]["step"] if hints else None,
                             recovery_requests=sum(r["event"]=="request" and r["step"]>=8 for r in hints),
                             drops=m["drops"]))
-    require(len(groups)==len(results)==640 and attempts==dict(pair=640,zone=512,target=512) and not accepted,
+    expected_counts = dict(pair=640,zone=512,target=512,substitute=384,ambiguous=384,
+                           blind=384,unilateral=384,late=128)
+    require(len(groups)==len(results)==640 and attempts==expected_counts and not accepted,
             f"jaw return accepted {dict(accepted)} of {dict(attempts)}")
     print(f"PASS {len(results)} jaw returns and {sum(attempts.values())} corrupt tip records rejected")
     return sorted(results,key=lambda r:(r["tool"],r["original_hand"],r["incoming_hand"],r["recovered_target"],

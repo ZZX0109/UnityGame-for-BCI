@@ -362,7 +362,7 @@ class JawAudit:
         self.target = 0
         self.receiver = None
         self.clamp_step = None
-        self.tip_changes = deque(maxlen=2)
+        self.tip_changes = deque(maxlen=3)
         self.held_slip = start.get("jaw_slip_v")==2
         self.slip_targets = "jaw_slip_v" in start
         if self.slip_targets:
@@ -468,7 +468,18 @@ class JawAudit:
         require(row["object_id"]==target and row["valid"]==(left>=0 and right>=0)
                 and (not self.tip_changes or self.tip_changes[-1]["step"]<row["step"]),
                 "inconsistent tip contact change")
+        require(self.clamp_step!=row["step"], "tip contact after same-step clamp")
         self.tip_changes.append(row)
+
+    def check_clamp_dwell(self, row):
+        # Clamp.Tick needs three consecutive opposed samples. Change records
+        # are sparse, so reject contradictions without inventing missing rows.
+        for batch in self.tip_changes:
+            if 0 <= row["step"]-batch["step"] < 3:
+                require(batch["tip_batch"] and not batch["handle_opening"] and
+                        batch["side"]==row["side"] and batch["handle_owner"]==row["handle_owner"] and
+                        batch["left_tip"]==batch["right_tip"]==row["object_id"],
+                        "tip contact interrupted clamp dwell")
 
     def check_tip(self, row):
         # Change events are sparse. Use only batches explicitly reported at
@@ -606,6 +617,8 @@ class JawAudit:
         elif event in ("clamp","tool_lift","unclamp"):
             require(side == self.grip != "none" and self.invalidated is None, "stale grip")
             if event == "clamp":
+                if self.held_slip:
+                    self.check_clamp_dwell(row)
                 self.clamp_step = step
                 self.holder = side
                 self.target = obj

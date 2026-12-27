@@ -5,10 +5,71 @@ using Neuralife.R4Interaction;
 
 partial class Check
 {
+    // Drive the clamp directly so a stale close can be replayed even when
+    // JawControl would normally cancel it on the first interruption.
+    static void InterruptedJawReturn()
+    {
+        int cases=0;
+        foreach(bool fine in new[]{false,true})
+        foreach(int first in new[]{1,2})
+        foreach(bool swap in new[]{false,true})
+        foreach(bool reverse in new[]{false,true})
+        foreach(int dwell in new[]{1,2})
+        foreach(string fault in new[]{"substitute","ambiguous","blind","unilateral"})
+        foreach(int retry in new[]{310,311})
+        {
+            var clamp=new Clamp();
+            var spec=new ToolSpec(fine);
+            var slip=new JawSlip();
+            var grip=new HandleGrip(first,41);
+            int step=0;
+            void Tick(int a,int b,bool close=true,bool batch=true,bool claim=false)
+            {
+                var pair=new Pair{Grip=grip,Fresh=true,HasTipBatch=batch,Pinching=close,
+                    Left=reverse?b:a,Right=reverse?a:b,LeftDot=1,RightDot=1,Gap=spec.Min,Distance=spec.Span};
+                clamp.ObserveReservation(ref pair,310,claim);
+                slip.Measure(++step,clamp.Target,ref pair,0,0,0);
+                clamp.Tick(pair,spec);
+            }
+            for(int i=0;i<3;i++) Tick(310,310);
+            Expect(clamp.Target==310,"initial grip did not attach");
+            Tick(310,310,close:false,claim:true);
+            Expect(clamp.Target==0 && clamp.Released==0 && clamp.Reason=="owned","claim lost to opening");
+            for(int i=0;i<18;i++) Tick(0,0,close:false,batch:false);
+            grip=new HandleGrip(swap?3-first:first,42);
+            Tick(310,0);
+            for(int i=0;i<dwell;i++) Tick(310,310);
+            Expect(clamp.Dwell==dwell && clamp.Target==0,"wrong pending approach");
+            string reason="no_pair";
+            if(fault=="substitute") { Tick(311,311); reason="different_targets"; }
+            else if(fault=="blind") { Tick(0,0,batch:false); reason="no_batch"; }
+            else Tick(fault=="ambiguous"?-1:0,310);
+            Expect(clamp.Reason==reason && clamp.AwaitingOpen && clamp.Target==0 &&
+                   clamp.Dwell==0 && clamp.Released==0,"interrupted dwell credited as a hold");
+            for(int i=0;i<3;i++)
+            {
+                Tick(retry,retry);
+                Expect(clamp.Reason=="rearm" && clamp.Dwell==0 && clamp.Target==0,"stale pinch recovered");
+            }
+            Tick(retry,retry,close:false);
+            Expect(!clamp.AwaitingOpen && clamp.Released==0,"spurious second release");
+            for(int i=1;i<=3;i++)
+            {
+                Tick(retry,retry);
+                Expect(clamp.Dwell==i && clamp.Target==(i==3?retry:0),"retry inherited old dwell");
+            }
+            Tick(retry,retry,close:false);
+            Expect(clamp.Released==retry && clamp.Target==0,"recovered grip failed to release");
+            cases++;
+        }
+        Console.WriteLine($"PASS {cases} interrupted jaw returns with stale close and fresh retry");
+    }
+
     // A one-step claim coincides with opening. Keep the handle bound while
     // the tips go blind, then replace the binding just before they return.
     static void JawReturn(string[] args)
     {
+        InterruptedJawReturn();
         if(args.Length==0) return;
         int cases=0;
         foreach(bool fine in new[]{false,true})
