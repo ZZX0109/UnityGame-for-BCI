@@ -145,6 +145,11 @@ partial class Check
             TraceProbe(32768,args.Length>1?args[1]:null);
             return;
         }
+        if(args.Length>0 && args[0]=="--gap-demo")
+        {
+            OpeningGaps(args[1],"synthetic-gap-demo",true);
+            return;
+        }
         if(args.Length>0 && args[0]=="--concurrent-demo")
         {
             ConcurrentHolds(args[1],"synthetic-concurrent-demo",true);
@@ -201,6 +206,7 @@ partial class Check
             StudyBatch(System.IO.Path.Combine(args[0],"study"),args[1]);
             StudyExchanges(System.IO.Path.Combine(args[0],"cross"),args[1]);
             ConcurrentHolds(System.IO.Path.Combine(args[0],"concurrent"),args[1]);
+            OpeningGaps(System.IO.Path.Combine(args[0],"gaps"),args[1]);
             RejectionProbe(256,System.IO.Path.Combine(args[0],"refusals"));
             RetryProbe(1024,128,System.IO.Path.Combine(args[0],"retry-probe"));
             TraceProbe(512,System.IO.Path.Combine(args[0],"contact-probe"));

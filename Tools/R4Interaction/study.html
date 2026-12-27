@@ -63,7 +63,7 @@ td,th{text-align:right;border-bottom:1px solid var(--line);padding:8px 0}th{colo
 const el=id=>document.getElementById(id), show=(v,unit="")=>v==null?"—":v+unit;
 const pct=v=>v==null?"—":(100*v).toFixed(1)+"%";
 const node=(tag,value,cls)=>{const n=document.createElement(tag);n.textContent=value??"";if(cls)n.className=cls;return n};
-const labels={opening_wait:"等待松手",opening_cancelled:"撤销松手",grab:"抓取",lift:"抬起",release:"释放",handoff:"交出",lost:"持有失效",slip:"意外脱落",placed:"放稳",clamp:"夹住",unclamp:"松夹",slip_warning:"滑移预警",rejected:"拒绝"};
+const labels={hold_gap:"丢步后恢复持物",opening_wait:"等待松手",opening_cancelled:"撤销松手",grab:"抓取",lift:"抬起",release:"释放",handoff:"交出",lost:"持有失效",slip:"意外脱落",placed:"放稳",clamp:"夹住",unclamp:"松夹",slip_warning:"滑移预警",rejected:"拒绝"};
 let batch=JSON.parse(el("data").textContent),active,frame,playing=false,imported=false;
 function stop(){playing=false;cancelAnimationFrame(frame);el("play").textContent="▶ 回放"}
 function choose(index){
@@ -77,13 +77,15 @@ function choose(index){
  coverage.textContent=detail+(m.motion_coverage==null?"":"　"+m.motion_samples+" / "+m.motion_expected+" 点 · "+pct(m.motion_coverage))+(m.handoffs?"　交接 "+m.handoffs+" 次":"");
  const holds=el("holds");
  holds.replaceChildren();
- if(m.simultaneous_peak>1 || m.cancelled_openings || m.unfinished_holds){
+ if(m.simultaneous_peak>1 || m.cancelled_openings || m.unfinished_holds || m.retained_missing_steps || m.gap_departures){
   holds.append(node("div","同时持物峰值 "+show(m.simultaneous_peak)+"　撤销松手 "+show(m.cancelled_openings)+" 次　末步持有 "+show(m.unfinished_holds)+" 件"));
+  if(m.gap_departures)holds.append(node("div","丢步后持有失效 "+m.gap_departures+" 次","warn"));
   for(const w of active.holds||[]){
    const side=w.side==="left"?"左手":"右手";
    const status=w.pending_open_step!=null?"仍在等待松手":w.outcome==="unfinished"?"仍持有":labels[w.outcome]||w.outcome;
    const samples=w.expected==null?"":"　"+w.samples+" / "+w.expected+" 点";
-   holds.append(node("div",side+" #"+w.id+"　"+status+samples,w.outcome==="unfinished"||w.coverage!=null&&w.coverage<1?"warn":""));
+   const missing=w.retained_missing_steps?"　持物缺 "+w.retained_missing_steps+" 步":"";
+   holds.append(node("div",side+" #"+w.id+"　"+status+samples+missing,missing||w.outcome==="unfinished"||w.coverage!=null&&w.coverage<1?"warn":""));
   }
  }
  el("eligibility").textContent=m.training_eligible===false?(m.unfinished_holds?"结束时仍持物，未更新练习记录":"此轮未更新练习记录"):m.training_eligible?"本轮已纳入练习记录":"";

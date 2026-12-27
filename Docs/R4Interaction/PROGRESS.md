@@ -365,3 +365,8 @@ check.py 退出 0，18271 个独立断言。新增 32 轮双杯并发与 32 份�
 ## 2026-12-27 12:33:49 北京时间 · document concurrent capture, stop boundaries and reproducible offline checks · 检查点 5789aae
 
 交互代码 5789aae 已推送核验。核实三种离线演示、自检、压力和浏览器结果，GitHub 尚未返回远端工作流记录。同步 README、HANDOFF 与 TEST_REPORT。未运行 Unity 或真机。恢复核对远端后按 README 运行 --concurrent-demo，保持单 Agent 和五项重点，下一步查等待过程中丢步后重新采样。
+
+## 2026-12-27 13:09:19 北京时间 · separate resumed holds from cancelled openings across missing steps · 检查点 bf30c50
+
+双手分持两杯，单侧漏 1 或 3 步。修复前误拒 8 份结束档案与 24 份快照，24 轮缺步试次被纳入练习。现按物体记录恢复时的持有证据，核对末帧，清除旧等待，恢复步仍请求松手时重新计时。缺步不更新练习或耗时趋势，保留原始放稳事件。
+check.py 通过，18439 个独立断言。新增 84 轮与 84 份配对快照，拒绝 660 份篡改记录。50 份旧格式样本仍可读。种子 1301 压力 640 万步通过。仓库 pytest 282 项与 181 个子测试通过，1 条 anyio 弃用警告。四套报告在 1440、390 像素下通过无头检查。Unity 和真机按用户要求暂缓。恢复先核对远端，重跑 --gap-demo 和 check.py，后续检查反复丢步与换手叠加。

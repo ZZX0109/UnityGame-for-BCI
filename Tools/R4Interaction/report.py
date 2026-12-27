@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 EVENTS = {
-    "O": set("opening_wait opening_cancelled motion touch push grab lift release placed slip lost reset rejected".split()),
+    "O": set("hold_gap opening_wait opening_cancelled motion touch push grab lift release placed slip lost reset rejected".split()),
     "T": set("tool_grab tool_open tip_contact clamp tool_lift slip_warning unclamp tool_release lost reset rejected".split()),
     "H": set("observation request simulated driver_ack unsupported driver_refused cooldown refused stop".split()),
 }
@@ -500,6 +500,12 @@ class ObjectAudit:
             require(type(start["wait_v"]) is int and start["wait_v"]==1 and
                     self.rules and self.opening, "wait metadata")
             self.waits = {}
+        self.retained_missing = None
+        self.resumed = {}
+        if "hold_gap_v" in start:
+            require(type(start["hold_gap_v"]) is int and start["hold_gap_v"]==1 and
+                    self.waits is not None, "hold gap metadata")
+            self.retained_missing = Counter()
         self.motion = None
         self.motion_tool = start.get("jaw_tool",0)
         if "motion_v" in start:
@@ -620,6 +626,23 @@ class ObjectAudit:
 
     def check_opening(self, row, person):
         obj, event, tick = row["object_id"], row["event"], row["step"]
+        if event=="hold_gap":
+            previous = row.get("previous_step")
+            owner, acquired = self.drivers.get(obj,(None,None))
+            require(self.retained_missing is not None and owner in (1,2,3) and
+                    row["valid"] and type(row.get("owner")) is int and row["owner"]==owner and
+                    self.grabbed.get(obj)==person and row["tool_id"]==self.motion_tool and
+                    type(previous) is int and max(acquired,self.resumed.get(obj,0),
+                    self.wait_edges.get(obj,0),(self.motion or {}).get(obj,0))<=previous<tick-1
+                    and not any(k in row for k in ("x_m","y_m","z_m")), "invalid retained hold gap")
+            wait = self.waits.pop(obj,None)
+            since = row.get("wait_since")
+            require("wait_since" in row and ((since is None and wait is None) or
+                    (type(since) is int and wait==(since,previous))), "hold gap contradicts opening")
+            self.resumed[obj] = tick
+            self.retained_missing[obj] += tick-previous-1
+            return
+        require("previous_step" not in row, "unexpected hold gap metadata")
         if event not in ("opening_wait","opening_cancelled"):
             require("wait_since" not in row, "unexpected wait metadata")
             return
@@ -634,7 +657,7 @@ class ObjectAudit:
         self.wait_edges[obj] = tick
         if event=="opening_wait":
             require(previous==(since,tick-1) or since==tick and
-                    (previous is None or previous[1]<tick-1), "inconsistent opening wait")
+                    (previous is None or self.retained_missing is None and previous[1]<tick-1), "inconsistent opening wait")
             self.waits[obj] = since,tick
         else:
             require(previous==(since,tick-1), "cancellation without retained opening")
@@ -668,6 +691,9 @@ class ObjectAudit:
         if self.waits is not None:
             wait = self.waits.pop(obj,None)
             require(self.wait_edges.get(obj,0)<tick, "departure and retained opening coincide")
+            if self.retained_missing is not None:
+                require(self.resumed.get(obj,0)<tick and
+                        (wait is None or gap==(wait[1]<tick-1)), "departure contradicts hold gap")
             if request is not None:
                 require((wait is None or gap) if request==tick else wait==(request,tick-1),
                         "release contradicts retained opening")
@@ -722,7 +748,8 @@ class ObjectAudit:
         if event=="motion":
             if self.waits is not None and obj in self.waits:
                 # A missing step breaks the evidence chain, not a confirmed cancellation.
-                require(row["step"]>self.waits[obj][1]+1, "motion during retained opening")
+                require(self.retained_missing is None and row["step"]>self.waits[obj][1]+1,
+                        "motion during retained opening")
                 del self.waits[obj]
             require(self.motion is not None and row["valid"] and obj in self.drivers and
                     self.grabbed.get(obj)==person and type(row.get("owner")) is int and
@@ -926,6 +953,10 @@ def audit_frame(start, archive, objects):
         side = hold["side"] if hold else "none"
         require(type(row.get("step")) is int and row["step"]==step and type(row.get("owner")) is int
                 and row["owner"]==owner and row.get("side")==side, "frame contradicts observed hold")
+        missing = objects.retained_missing
+        require(("retained_missing_steps" in row)==(missing is not None) and
+                (missing is None or type(row["retained_missing_steps"]) is int and
+                 row["retained_missing_steps"]==missing[obj]), "frame contradicts hold gap")
         require(("pending_open_step" in row)==(objects.waits is not None), "missing or unversioned pending opening")
         if objects.waits is not None:
             pending = row["pending_open_step"]

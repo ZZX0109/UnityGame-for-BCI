@@ -1,4 +1,4 @@
-"""Smoke check --demo, optionally followed by --exchange-demo and --concurrent-demo."""
+"""Smoke check --demo, optionally followed by --exchange-demo --concurrent-demo and --gap-demo."""
 from playwright.sync_api import sync_playwright, expect
 from pathlib import Path
 import sys, json, re, shutil
@@ -79,6 +79,25 @@ with sync_playwright() as p:
             expect(tab.locator('.metric strong').first).to_have_text("—")
             assert tab.evaluate('document.documentElement.scrollWidth<=innerWidth')
             print(width,"PASS independent simultaneous holders, cancellation and unfinished release")
+        if len(sys.argv)>4:
+            tab.close()
+            tab=page(width,errors,requests)
+            tab.set_content((Path(sys.argv[4])/'index.html').read_text(encoding='utf-8'))
+            expect(tab.locator('.run')).to_have_count(7)
+            expect(tab.locator('#holds')).to_contain_text("持物缺 3 步")
+            expect(tab.locator('#holds')).to_contain_text("撤销松手 0 次")
+            expect(tab.locator('#eligibility')).to_contain_text("仍持物")
+            tab.locator('.event').filter(has_text="丢步后恢复持物").click()
+            expect(tab.locator('#seek')).to_have_value("8")
+            expect(tab.locator('#chart circle')).to_have_count(2)
+            tab.locator('.run').nth(3).click()
+            expect(tab.locator('#holds')).to_contain_text("撤销松手 1 次")
+            expect(tab.locator('#eligibility')).to_contain_text("未更新")
+            tab.locator('.run').nth(6).click()
+            expect(tab.locator('#holds')).to_contain_text("丢步后持有失效 1 次")
+            expect(tab.locator('.event').filter(has_text="丢步后恢复持物")).to_have_count(0)
+            assert tab.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            print(width,"PASS hold gap, fresh cancellation and loss on resumption")
         assert not errors and not requests,(errors,requests)
         print(width,"PASS layout, select, seek, replay, JSON export/import, no remote requests")
         tab.close()

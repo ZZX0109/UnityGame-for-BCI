@@ -116,7 +116,7 @@ namespace Neuralife.R4Interaction
                 "condition",condition,"fixed_dt_s",dt,"input","simulated","reason","start","ownership_v",1,"feedback_v",1)+
                 (plate?Fields("jaw_v",1,"jaw_tool",jawTool,"plate_v",1,"jaw_contact_v",1,"jaw_detach_v",1):"")+
                 (managed?Fields("archive_v",1,"object_count",objectCount,"departure_v",1,"opening_v",1):"")+
-                (motion || observed!=null?Fields("wait_v",1):"")+
+                (motion || observed!=null?Fields("wait_v",1,"hold_gap_v",1):"")+
                 (motion?Fields("motion_v",1):"")+(recordRest?RestRules(items):"")+(observed!=null?Fields("frame_v",1):"")+
                 (recordFeedbackStop?Fields("feedback_stop_v",1):""));
         }
@@ -244,6 +244,11 @@ namespace Neuralife.R4Interaction
         public void Motion(int step,Transfer state,int id,int tool,float x,float y,float z)
         {
             if(state.Owner==0 || !motion && observed==null) return;
+            // End any pre-gap wait before recording a new request, even
+            // when motion is disabled or the resumed position is unavailable.
+            if(state.HoldGapAfter.HasValue)
+                Event(step,"O","hold_gap",state.LastSide,id,tool,true,
+                    Fields("owner",state.Owner,"previous_step",state.HoldGapAfter,"wait_since",state.InterruptedOpening));
             if(state.OpeningSince.HasValue || state.CancelledOpening.HasValue)
             {
                 bool waiting=state.OpeningSince.HasValue;
@@ -299,6 +304,7 @@ namespace Neuralife.R4Interaction
                 bool releasing=state.AwaitingRest || state.Settled;
                 data.Append("{\"object_id\":").Append(entry.id)
                     .Append(Fields("step",state.LastObservedStep,"owner",state.Owner,"pending_open_step",state.OpeningSince,
+                        "retained_missing_steps",state.RetainedMissingSteps,
                         "side",state.Owner==0?"none":state.LastSide==1?"left":state.LastSide==2?"right":"none",
                         "awaiting_rest",state.AwaitingRest,"stable_steps",state.Stable,
                         "release_step",releasing?state.ReleaseStep:null,"stable_from_step",state.StableFrom,

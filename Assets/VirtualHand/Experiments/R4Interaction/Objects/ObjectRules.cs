@@ -316,6 +316,10 @@ namespace Neuralife.R4Interaction
         public int? OpeningSince { get; private set; }
         public int? DepartureRequest { get; private set; }
         public int? CancelledOpening { get; private set; }
+        // A resumed binding is evidence only at the two observed endpoints.
+        public int? HoldGapAfter { get; private set; }
+        public int? InterruptedOpening { get; private set; }
+        public int RetainedMissingSteps { get; private set; }
         bool raised;
         public float? Peak;
         public int? MeasuredPenetrationSteps => Peak.HasValue?LongestPenetration:(int?)null;
@@ -341,10 +345,11 @@ namespace Neuralife.R4Interaction
             LossReason=null;
             Departure=null;
             DepartureRequest=null;
-            CancelledOpening=null;
+            CancelledOpening=HoldGapAfter=InterruptedOpening=null;
             DepartureGap=false;
             int tick=s.FixedStep??(lastStep+1);
             if(tick<=lastStep) return;
+            int previousStep=lastStep;
             bool gap=lastStep!=0 && tick!=lastStep+1;
             lastStep=tick;
             if(gap)
@@ -360,6 +365,12 @@ namespace Neuralife.R4Interaction
             PenetratingSteps=measured && s.Depth>0 ? PenetratingSteps+1 : 0;
             LongestPenetration=Math.Max(LongestPenetration,PenetratingSteps);
             int next=s.Bound && s.Fresh && s.Owner>=1 && s.Owner<=3 ? s.Owner : 0;
+            if(gap && Owner!=0 && next==Owner)
+            {
+                HoldGapAfter=previousStep;
+                InterruptedOpening=OpeningSince;
+                RetainedMissingSteps+=tick-previousStep-1;
+            }
             UnownedLift=Owner==0 && !s.Bound && s.Raised && !raised;
             raised=s.Raised;
             if(Settled && (s.Bound || !s.Inside || !s.Supported || !s.Still))

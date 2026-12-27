@@ -119,6 +119,70 @@ def check_study_exchanges(root):
     print("PASS 10 study exchanges with gaps and reversed holders, 15 overlapping openings rejected")
 
 
+
+def check_opening_gaps(root):
+    from study import analyse
+    rejected = 0
+    trials = list(root.glob("*/*/events.jsonl"))
+    require(len(trials)==84, "missing gap trials")
+    for path in trials:
+        mode, side, missing, capture = path.parents[1].name.split("-")
+        missing = int(missing)
+        resume = 5+missing
+        snapshot, = path.parents[1].glob("snapshots/*/events.jsonl")
+        audit(snapshot.parent,archive=path.parent)
+        trial = analyse([path.parent])[0]
+        snap = analyse([snapshot.parent])[0]
+        m, s = trial["metrics"], snap["metrics"]
+        holds = {w["id"]:w for w in trial["holds"]}
+        retained = 0 if mode=="lost" else missing
+        for metrics in (m,s):
+            require(metrics["retained_missing_steps"]==retained and metrics["gap_departures"]==(mode=="lost")
+                    and not metrics["training_eligible"] and metrics["length_mm"] is None and
+                    metrics["simultaneous_peak"]==2, "gap hidden by capture setting")
+        require(trial["next"]["evidence"]==0 and trial["trend"]["matches"]==0, "interrupted trial in prior")
+        require(s["unfinished_holds"]==(1 if mode=="lost" else 2) and s["placed_fraction"] is None and
+                s["pending_openings"]==int(mode in ("retry","cancel")) and not s["cancelled_openings"],
+                "stale opening after gap")
+        require(holds[101]["owner"]==int(side) and holds[101]["retained_missing_steps"]==retained and
+                holds[102]["retained_missing_steps"]==0 and holds[102]["coverage"]==(None if capture=="off" else 1),
+                "gap charged to other hand")
+        require(m["cancelled_openings"]==int(mode in ("cancel","reopen")) and not m["pending_openings"] and
+                m["drops"]==int(mode in ("slip","lost")), "misclassified opening after gap")
+        if mode=="stop":
+            require(m["placed_fraction"] is None and m["unfinished_holds"]==2, "stop settled a hold")
+        else:
+            edge, = [d for d in trial["departures"] if d["object_id"]==101]
+            delay = None if mode in ("lost","slip") else 20 if mode=="retry" else 40
+            require(edge["open_delay_ms"]==delay and edge["open_request_step"]!=3, "old opening replayed")
+        if mode=="lost":
+            continue
+        data = list(map(json.loads,path.read_text().splitlines()))
+        gap, = [r for r in data if r["event"]=="hold_gap"]
+        require(gap["step"]==resume and gap["previous_step"]==4 and
+                gap["wait_since"]==(None if mode=="normal" else 3), "wrong gap endpoints")
+        variants = []
+        for change in (dict(previous_step=resume-1),dict(previous_step=True),dict(owner=3),
+                       dict(object_id=102),dict(wait_since=4),dict(x_m=0),dict(valid=False)):
+            variants.append([dict(r,**change) if r is gap else r for r in data])
+        frame = [dict(r,retained_missing_steps=0) if r["object_id"]==101 else r for r in data[-1]["last_frame"]]
+        variants.append(data[:-1]+[dict(data[-1],last_frame=frame)])
+        variants.append([dict(data[0],hold_gap_v=True)]+data[1:])
+        if mode=="retry":
+            variants.append([dict(r,wait_since=3) if r["event"]=="opening_wait" and r["step"]==resume
+                             else r for r in data])
+        for bad in variants:
+            try:
+                audit_streams(iter(bad),iter([]))
+            except ValueError as exc:
+                require("gap" in str(exc) or "opening" in str(exc), str(exc))
+                rejected += 1
+            else:
+                raise AssertionError("accepted inconsistent gap record")
+    require(rejected==660, "missing gap negatives")
+    print("PASS 84 two-hand gap trials, 84 paired snapshots, 660 invalid gap records rejected")
+
+
 def check_concurrent(root):
     from study import analyse
     expected = {"cancel":(19,19,2,0,0),"missing":(18,19,2,0,0),"off":(None,None,2,0,0),
@@ -1253,6 +1317,7 @@ def main():
         check_study(Path(temp)/"study")
         check_study_exchanges(Path(temp)/"cross")
         check_concurrent(Path(temp)/"concurrent")
+        check_opening_gaps(Path(temp)/"gaps")
         check_buffers(Path(temp))
         check_dense(Path(temp)/"dense")
         check_rejection_window(Path(temp)/"refusals")

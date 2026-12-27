@@ -52,9 +52,12 @@ def hold_windows(events, tool, last_step):
         if kind=="grab":
             window = dict(id=obj,side=row["side"],owner=row.get("owner"),start=row["step"],
                           stop=last_step+1,held_until=last_step+1,outcome="unfinished",samples=0,
+                          retained_missing_steps=0 if "hold_gap_v" in events[0] else None,
                           waits=[],cancelled=0 if tracked else None,pending_open_step=None)
             active[obj] = window
             windows.append(window)
+        elif kind=="hold_gap":
+            active[obj]["retained_missing_steps"] += row["step"]-row["previous_step"]-1
         elif kind=="opening_wait":
             active[obj]["waits"].append(row["step"])
             if row["step"]==last_step:
@@ -119,6 +122,11 @@ def measure(folder):
     summaries = result["object_summaries"]
     windows = hold_windows(events,tool,result["last_step"])
     capture = coverage(windows,"motion_v" in start,"wait_v" in start)
+    # A disabled trajectory cannot make a known interruption eligible.
+    capture["retained_missing_steps"] = (sum(w["retained_missing_steps"] for w in windows)
+                                         if "hold_gap_v" in start else None)
+    capture["gap_departures"] = (sum(d["reason"]=="sample_gap" for d in result["departures"])
+                                 if result["departures"] is not None else None)
     usable = (result["status"]=="ended" and result["stop_reason"]=="Manual" and
               bool(objects) and not capture["unfinished_holds"])
     drops = sum(r["drops"] for r in summaries if r["object_id"]!=tool) if summaries else None
@@ -137,10 +145,10 @@ def measure(folder):
                 track[obj] = prev
                 segments.append(prev)
             prev["points"].append([event[k] for k in ("step","x_m","y_m","z_m")])
-        elif kind in ("opening_wait","opening_cancelled","grab","lift","release","lost","slip","placed","clamp","unclamp","slip_warning","rejected"):
+        elif kind in ("hold_gap","opening_wait","opening_cancelled","grab","lift","release","lost","slip","placed","clamp","unclamp","slip_warning","rejected"):
             if kind=="opening_wait" and event["step"]!=event["wait_since"]:
                 continue
-            if kind in ("grab","lost","release","slip"):
+            if kind in ("hold_gap","grab","lost","release","slip"):
                 track.pop(obj,None)
             if kind=="release" and event.get("handoff_to"):
                 kind="handoff"
@@ -215,6 +223,7 @@ def analyse(folders):
         m.update(trial["comparison"]["off"])
         m["training_eligible"] = bool(m["usable"] and counts and m["acquired"]==counts
                 and m["wrong"] is not None and m["drops"] is not None and not m["unfinished_holds"]
+                and not m["retained_missing_steps"] and not m["gap_departures"]
                 and m["motion_status"] in ("complete","off"))
         if m["training_eligible"]:
             prior.append(m)
@@ -259,13 +268,15 @@ def main():
     demo.add_argument("--demo",action="store_true",help="generate and audit eight synthetic C# trials")
     demo.add_argument("--exchange-demo",action="store_true",help="audit ten synthetic handoffs and motion gaps")
     demo.add_argument("--concurrent-demo",action="store_true",help="review simultaneous holds and cancelled openings")
+    demo.add_argument("--gap-demo",action="store_true",help="review a retained hold after missed steps")
     args = cli.parse_args()
-    use_demo = args.demo or args.exchange_demo or args.concurrent_demo
+    use_demo = args.demo or args.exchange_demo or args.concurrent_demo or args.gap_demo
     if bool(args.folders)==use_demo:
         cli.error("supply ordered trial directories or a demo flag")
     try:
         if use_demo:
-            flag = "--concurrent-demo" if args.concurrent_demo else "--exchange-demo" if args.exchange_demo else "--study-demo"
+            flag = ("--gap-demo" if args.gap_demo else "--concurrent-demo" if args.concurrent_demo else
+                    "--exchange-demo" if args.exchange_demo else "--study-demo")
             with tempfile.TemporaryDirectory() as d:
                 project = Path(__file__).with_name("Check.csproj")
                 subprocess.run(["dotnet","run","--project",str(project),"--",flag,d],check=True)
