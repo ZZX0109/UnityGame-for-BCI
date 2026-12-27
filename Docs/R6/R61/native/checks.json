@@ -1,0 +1,130 @@
+{
+  "tests": [
+    {
+      "sha": "b6d04c9c3307f77bd0fa3c96a38fff5615af5ea9",
+      "count": 117,
+      "id_sha256": "bd4f31261e3d8ff45394e4b9699d9b7326c72473766c5a212bd855170c791376",
+      "subtests": 137,
+      "skipped": 0,
+      "failed": 0
+    },
+    {
+      "sha": "cf217ab0a66ec37b160f9188a6c1c61c072b690f",
+      "count": 117,
+      "id_sha256": "bd4f31261e3d8ff45394e4b9699d9b7326c72473766c5a212bd855170c791376",
+      "subtests": 137,
+      "skipped": 0,
+      "failed": 0
+    }
+  ],
+  "parity": {
+    "guard": {
+      "sha": "28c78813193ade3353c9017c7777f4b69439b10b",
+      "cmd": [
+        "finger_parity.py",
+        "/workspace/r61native/guard",
+        "guard"
+      ],
+      "inputs": "aba8a6decbf21c30a0d4f5fe840ff8b4dc3e815f9f46c0d3b3aa766b642f4f2c",
+      "cases": 200,
+      "steps": 18800,
+      "failed": 0,
+      "first": [],
+      "success": {
+        "plan": 93,
+        "guard": 100
+      },
+      "actions": {
+        "wrist": 4464,
+        "brace": 50,
+        "support": 523,
+        "index": 70
+      },
+      "peak": [
+        3.2337906574753106e-08,
+        1.6202924327121337e-07,
+        1.754055789504605e-10,
+        0.0
+      ]
+    },
+    "transfer": {
+      "sha": "cf217ab0a66ec37b160f9188a6c1c61c072b690f",
+      "cmd": [
+        "transfer_parity.py",
+        "/workspace/r61native/transfer",
+        "confirm"
+      ],
+      "seeds": [
+        125000,
+        125001,
+        125002,
+        125003,
+        125004,
+        125005,
+        125006,
+        125007,
+        125008,
+        125009,
+        125010,
+        125011,
+        125012,
+        125013,
+        125014,
+        125015,
+        125016,
+        125017,
+        125018,
+        125019,
+        125020,
+        125021,
+        125022,
+        125023,
+        125024,
+        125025,
+        125026,
+        125027,
+        125028,
+        125029
+      ],
+      "cases": 450,
+      "steps": 118800,
+      "first": [],
+      "failed": 0,
+      "peak": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "strict": {
+        "reduced_braked": 84,
+        "reduced_early": 84,
+        "slick_gentle": 90,
+        "slick_braked": 3,
+        "slick_early": 3
+      },
+      "terminals": {
+        "placed": 264,
+        "traction_shortfall": 158,
+        "slip": 25,
+        "lag_or_slip": 3
+      }
+    }
+  },
+  "replay": {
+    "control": [
+      55,
+      "early_closure",
+      2700
+    ],
+    "experiment": [
+      55,
+      "early_closure",
+      2700
+    ]
+  },
+  "real_files": 9,
+  "unity": false,
+  "source_count": 76,
+  "ref_exit": 0
+}

@@ -1,0 +1,1280 @@
+{
+  "sha": "cf217ab0a66ec37b160f9188a6c1c61c072b690f",
+  "tests": {
+    "A": {
+      "discovered": 7,
+      "ids": [
+        "test_A.Signals.test_anti_replay_after_rollback",
+        "test_A.Signals.test_convention",
+        "test_A.Signals.test_faults",
+        "test_A.Signals.test_hand",
+        "test_A.Signals.test_log_rejects_disguised_invalid_frame",
+        "test_A.Signals.test_mask_and_future",
+        "test_A.Signals.test_replay"
+      ],
+      "run": 7,
+      "started": [
+        "test_A.Signals.test_anti_replay_after_rollback",
+        "test_A.Signals.test_convention",
+        "test_A.Signals.test_faults",
+        "test_A.Signals.test_hand",
+        "test_A.Signals.test_log_rejects_disguised_invalid_frame",
+        "test_A.Signals.test_mask_and_future",
+        "test_A.Signals.test_replay"
+      ],
+      "passed": [
+        "test_A.Signals.test_anti_replay_after_rollback",
+        "test_A.Signals.test_convention",
+        "test_A.Signals.test_faults",
+        "test_A.Signals.test_hand",
+        "test_A.Signals.test_log_rejects_disguised_invalid_frame",
+        "test_A.Signals.test_mask_and_future",
+        "test_A.Signals.test_replay"
+      ],
+      "subtests": [],
+      "failed": [],
+      "skipped": 0,
+      "skip_reasons": []
+    },
+    "B": {
+      "discovered": 10,
+      "ids": [
+        "test_B.Mechanisms.test_exchange",
+        "test_B.Mechanisms.test_gate",
+        "test_B.Mechanisms.test_jam",
+        "test_B.Mechanisms.test_key",
+        "test_B.Mechanisms.test_no_unlock_by_alignment_after_bad_twist",
+        "test_B.Mechanisms.test_shaft_cannot_bank_reverse",
+        "test_B.Mechanisms.test_stop_drops_drive",
+        "test_B.Mechanisms.test_support_is_not_carried_into_new_grip",
+        "test_B.Mechanisms.test_sweep",
+        "test_B.Mechanisms.test_tools"
+      ],
+      "run": 10,
+      "started": [
+        "test_B.Mechanisms.test_exchange",
+        "test_B.Mechanisms.test_gate",
+        "test_B.Mechanisms.test_jam",
+        "test_B.Mechanisms.test_key",
+        "test_B.Mechanisms.test_no_unlock_by_alignment_after_bad_twist",
+        "test_B.Mechanisms.test_shaft_cannot_bank_reverse",
+        "test_B.Mechanisms.test_stop_drops_drive",
+        "test_B.Mechanisms.test_support_is_not_carried_into_new_grip",
+        "test_B.Mechanisms.test_sweep",
+        "test_B.Mechanisms.test_tools"
+      ],
+      "passed": [
+        "test_B.Mechanisms.test_exchange",
+        "test_B.Mechanisms.test_gate",
+        "test_B.Mechanisms.test_jam",
+        "test_B.Mechanisms.test_key",
+        "test_B.Mechanisms.test_no_unlock_by_alignment_after_bad_twist",
+        "test_B.Mechanisms.test_shaft_cannot_bank_reverse",
+        "test_B.Mechanisms.test_stop_drops_drive",
+        "test_B.Mechanisms.test_support_is_not_carried_into_new_grip",
+        "test_B.Mechanisms.test_sweep",
+        "test_B.Mechanisms.test_tools"
+      ],
+      "subtests": [
+        [
+          "test_B.Mechanisms.test_sweep (name='door', size=0.85, mirror=-1, bias=0)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='door', size=0.85, mirror=-1, bias=0.002)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='door', size=0.85, mirror=-1, bias=0.06)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='door', size=0.85, mirror=1, bias=0)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='door', size=0.85, mirror=1, bias=0.002)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='door', size=0.85, mirror=1, bias=0.06)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='door', size=1.2, mirror=-1, bias=0)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='door', size=1.2, mirror=-1, bias=0.002)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='door', size=1.2, mirror=-1, bias=0.06)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='door', size=1.2, mirror=1, bias=0)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='door', size=1.2, mirror=1, bias=0.002)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='door', size=1.2, mirror=1, bias=0.06)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='drawer', size=0.85, mirror=-1, bias=0)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='drawer', size=0.85, mirror=-1, bias=0.002)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='drawer', size=0.85, mirror=-1, bias=0.06)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='drawer', size=0.85, mirror=1, bias=0)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='drawer', size=0.85, mirror=1, bias=0.002)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='drawer', size=0.85, mirror=1, bias=0.06)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='drawer', size=1.2, mirror=-1, bias=0)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='drawer', size=1.2, mirror=-1, bias=0.002)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='drawer', size=1.2, mirror=-1, bias=0.06)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='drawer', size=1.2, mirror=1, bias=0)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='drawer', size=1.2, mirror=1, bias=0.002)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='drawer', size=1.2, mirror=1, bias=0.06)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='key', size=0.85, mirror=-1, bias=0)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='key', size=0.85, mirror=-1, bias=0.002)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='key', size=0.85, mirror=-1, bias=0.06)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='key', size=0.85, mirror=1, bias=0)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='key', size=0.85, mirror=1, bias=0.002)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='key', size=0.85, mirror=1, bias=0.06)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='key', size=1.2, mirror=-1, bias=0)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='key', size=1.2, mirror=-1, bias=0.002)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='key', size=1.2, mirror=-1, bias=0.06)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='key', size=1.2, mirror=1, bias=0)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='key', size=1.2, mirror=1, bias=0.002)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='key', size=1.2, mirror=1, bias=0.06)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='scissors', size=0.85, mirror=-1, bias=0)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='scissors', size=0.85, mirror=-1, bias=0.002)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='scissors', size=0.85, mirror=-1, bias=0.06)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='scissors', size=0.85, mirror=1, bias=0)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='scissors', size=0.85, mirror=1, bias=0.002)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='scissors', size=0.85, mirror=1, bias=0.06)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='scissors', size=1.2, mirror=-1, bias=0)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='scissors', size=1.2, mirror=-1, bias=0.002)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='scissors', size=1.2, mirror=-1, bias=0.06)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='scissors', size=1.2, mirror=1, bias=0)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='scissors', size=1.2, mirror=1, bias=0.002)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='scissors', size=1.2, mirror=1, bias=0.06)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='driver', size=0.85, mirror=-1, bias=0)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='driver', size=0.85, mirror=-1, bias=0.002)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='driver', size=0.85, mirror=-1, bias=0.06)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='driver', size=0.85, mirror=1, bias=0)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='driver', size=0.85, mirror=1, bias=0.002)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='driver', size=0.85, mirror=1, bias=0.06)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='driver', size=1.2, mirror=-1, bias=0)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='driver', size=1.2, mirror=-1, bias=0.002)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='driver', size=1.2, mirror=-1, bias=0.06)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='driver', size=1.2, mirror=1, bias=0)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='driver', size=1.2, mirror=1, bias=0.002)",
+          true
+        ],
+        [
+          "test_B.Mechanisms.test_sweep (name='driver', size=1.2, mirror=1, bias=0.06)",
+          true
+        ]
+      ],
+      "failed": [],
+      "skipped": 0,
+      "skip_reasons": []
+    },
+    "C": {
+      "discovered": 6,
+      "ids": [
+        "test_C.Book.test_pick_and_release",
+        "test_C.Soft.test_all",
+        "test_C.Soft.test_contacts",
+        "test_C.Soft.test_material",
+        "test_C.Soft.test_pins",
+        "test_C.Soft.test_two_corner_fold"
+      ],
+      "run": 6,
+      "started": [
+        "test_C.Book.test_pick_and_release",
+        "test_C.Soft.test_all",
+        "test_C.Soft.test_contacts",
+        "test_C.Soft.test_material",
+        "test_C.Soft.test_pins",
+        "test_C.Soft.test_two_corner_fold"
+      ],
+      "passed": [
+        "test_C.Book.test_pick_and_release",
+        "test_C.Soft.test_all",
+        "test_C.Soft.test_contacts",
+        "test_C.Soft.test_material",
+        "test_C.Soft.test_pins",
+        "test_C.Soft.test_two_corner_fold"
+      ],
+      "subtests": [
+        [
+          "test_C.Soft.test_all (name='sponge')",
+          true
+        ],
+        [
+          "test_C.Soft.test_all (name='towel')",
+          true
+        ],
+        [
+          "test_C.Soft.test_all (name='page')",
+          true
+        ],
+        [
+          "test_C.Soft.test_all (name='rope')",
+          true
+        ]
+      ],
+      "failed": [],
+      "skipped": 0,
+      "skip_reasons": []
+    },
+    "D": {
+      "discovered": 6,
+      "ids": [
+        "test_D.ContactGraph.test_rotation_and_loss",
+        "test_D.Dexterity.test_abort",
+        "test_D.Dexterity.test_independent_reading",
+        "test_D.Dexterity.test_invalid_physics_stops",
+        "test_D.Dexterity.test_tasks",
+        "test_D.Dexterity.test_thumb"
+      ],
+      "run": 6,
+      "started": [
+        "test_D.ContactGraph.test_rotation_and_loss",
+        "test_D.Dexterity.test_abort",
+        "test_D.Dexterity.test_independent_reading",
+        "test_D.Dexterity.test_invalid_physics_stops",
+        "test_D.Dexterity.test_tasks",
+        "test_D.Dexterity.test_thumb"
+      ],
+      "passed": [
+        "test_D.ContactGraph.test_rotation_and_loss",
+        "test_D.Dexterity.test_abort",
+        "test_D.Dexterity.test_independent_reading",
+        "test_D.Dexterity.test_invalid_physics_stops",
+        "test_D.Dexterity.test_tasks",
+        "test_D.Dexterity.test_thumb"
+      ],
+      "subtests": [
+        [
+          "test_D.Dexterity.test_tasks (kind='key', side='R', angle=-60)",
+          true
+        ],
+        [
+          "test_D.Dexterity.test_tasks (kind='key', side='R', angle=45)",
+          true
+        ],
+        [
+          "test_D.Dexterity.test_tasks (kind='key', side='R', angle=90)",
+          true
+        ],
+        [
+          "test_D.Dexterity.test_tasks (kind='key', side='L', angle=-60)",
+          true
+        ],
+        [
+          "test_D.Dexterity.test_tasks (kind='key', side='L', angle=45)",
+          true
+        ],
+        [
+          "test_D.Dexterity.test_tasks (kind='key', side='L', angle=90)",
+          true
+        ],
+        [
+          "test_D.Dexterity.test_tasks (kind='coin', side='R', angle=-60)",
+          true
+        ],
+        [
+          "test_D.Dexterity.test_tasks (kind='coin', side='R', angle=45)",
+          true
+        ],
+        [
+          "test_D.Dexterity.test_tasks (kind='coin', side='R', angle=90)",
+          true
+        ],
+        [
+          "test_D.Dexterity.test_tasks (kind='coin', side='L', angle=-60)",
+          true
+        ],
+        [
+          "test_D.Dexterity.test_tasks (kind='coin', side='L', angle=45)",
+          true
+        ],
+        [
+          "test_D.Dexterity.test_tasks (kind='coin', side='L', angle=90)",
+          true
+        ],
+        [
+          "test_D.Dexterity.test_tasks (kind='pen', side='R', angle=-60)",
+          true
+        ],
+        [
+          "test_D.Dexterity.test_tasks (kind='pen', side='R', angle=45)",
+          true
+        ],
+        [
+          "test_D.Dexterity.test_tasks (kind='pen', side='R', angle=90)",
+          true
+        ],
+        [
+          "test_D.Dexterity.test_tasks (kind='pen', side='L', angle=-60)",
+          true
+        ],
+        [
+          "test_D.Dexterity.test_tasks (kind='pen', side='L', angle=45)",
+          true
+        ],
+        [
+          "test_D.Dexterity.test_tasks (kind='pen', side='L', angle=90)",
+          true
+        ],
+        [
+          "test_D.Dexterity.test_tasks (kind='button', side='R', angle=-60)",
+          true
+        ],
+        [
+          "test_D.Dexterity.test_tasks (kind='button', side='R', angle=45)",
+          true
+        ],
+        [
+          "test_D.Dexterity.test_tasks (kind='button', side='R', angle=90)",
+          true
+        ],
+        [
+          "test_D.Dexterity.test_tasks (kind='button', side='L', angle=-60)",
+          true
+        ],
+        [
+          "test_D.Dexterity.test_tasks (kind='button', side='L', angle=45)",
+          true
+        ],
+        [
+          "test_D.Dexterity.test_tasks (kind='button', side='L', angle=90)",
+          true
+        ]
+      ],
+      "failed": [],
+      "skipped": 0,
+      "skip_reasons": []
+    },
+    "E": {
+      "discovered": 10,
+      "ids": [
+        "test_E.Axis.test_masked_rotation_and_loss",
+        "test_E.Body.test_conflict",
+        "test_E.Body.test_elena_skin",
+        "test_E.Body.test_files",
+        "test_E.Body.test_layers",
+        "test_E.Body.test_pose",
+        "test_E.Body.test_routes",
+        "test_E.SparseChecks.test_fk",
+        "test_E.SparseChecks.test_independent_landmarks",
+        "test_E.SparseChecks.test_visible"
+      ],
+      "run": 10,
+      "started": [
+        "test_E.Axis.test_masked_rotation_and_loss",
+        "test_E.Body.test_conflict",
+        "test_E.Body.test_elena_skin",
+        "test_E.Body.test_files",
+        "test_E.Body.test_layers",
+        "test_E.Body.test_pose",
+        "test_E.Body.test_routes",
+        "test_E.SparseChecks.test_fk",
+        "test_E.SparseChecks.test_independent_landmarks",
+        "test_E.SparseChecks.test_visible"
+      ],
+      "passed": [
+        "test_E.Axis.test_masked_rotation_and_loss",
+        "test_E.Body.test_conflict",
+        "test_E.Body.test_elena_skin",
+        "test_E.Body.test_files",
+        "test_E.Body.test_layers",
+        "test_E.Body.test_pose",
+        "test_E.Body.test_routes",
+        "test_E.SparseChecks.test_fk",
+        "test_E.SparseChecks.test_independent_landmarks",
+        "test_E.SparseChecks.test_visible"
+      ],
+      "subtests": [],
+      "failed": [],
+      "skipped": 0,
+      "skip_reasons": []
+    },
+    "F": {
+      "discovered": 5,
+      "ids": [
+        "test_F.Exo.test_energy",
+        "test_F.Exo.test_feedback_shape",
+        "test_F.Exo.test_paired",
+        "test_F.Exo.test_rate",
+        "test_F.Exo.test_safety"
+      ],
+      "run": 5,
+      "started": [
+        "test_F.Exo.test_energy",
+        "test_F.Exo.test_feedback_shape",
+        "test_F.Exo.test_paired",
+        "test_F.Exo.test_rate",
+        "test_F.Exo.test_safety"
+      ],
+      "passed": [
+        "test_F.Exo.test_energy",
+        "test_F.Exo.test_feedback_shape",
+        "test_F.Exo.test_paired",
+        "test_F.Exo.test_rate",
+        "test_F.Exo.test_safety"
+      ],
+      "subtests": [],
+      "failed": [],
+      "skipped": 0,
+      "skip_reasons": []
+    },
+    "X": {
+      "discovered": 5,
+      "ids": [
+        "test_X.Links.test_cut",
+        "test_X.Links.test_door",
+        "test_X.Links.test_key",
+        "test_X.Links.test_pick",
+        "test_X.Links.test_seated"
+      ],
+      "run": 5,
+      "started": [
+        "test_X.Links.test_cut",
+        "test_X.Links.test_door",
+        "test_X.Links.test_key",
+        "test_X.Links.test_pick",
+        "test_X.Links.test_seated"
+      ],
+      "passed": [
+        "test_X.Links.test_cut",
+        "test_X.Links.test_door",
+        "test_X.Links.test_key",
+        "test_X.Links.test_pick",
+        "test_X.Links.test_seated"
+      ],
+      "subtests": [],
+      "failed": [],
+      "skipped": 0,
+      "skip_reasons": []
+    },
+    "coupled": {
+      "discovered": 6,
+      "ids": [
+        "test_coupled.Dynamics.test_bias_control",
+        "test_coupled.Dynamics.test_contract",
+        "test_coupled.Dynamics.test_free",
+        "test_coupled.Dynamics.test_joint_residual",
+        "test_coupled.Dynamics.test_protections",
+        "test_coupled.Dynamics.test_settlement"
+      ],
+      "run": 6,
+      "started": [
+        "test_coupled.Dynamics.test_bias_control",
+        "test_coupled.Dynamics.test_contract",
+        "test_coupled.Dynamics.test_free",
+        "test_coupled.Dynamics.test_joint_residual",
+        "test_coupled.Dynamics.test_protections",
+        "test_coupled.Dynamics.test_settlement"
+      ],
+      "passed": [
+        "test_coupled.Dynamics.test_bias_control",
+        "test_coupled.Dynamics.test_contract",
+        "test_coupled.Dynamics.test_free",
+        "test_coupled.Dynamics.test_joint_residual",
+        "test_coupled.Dynamics.test_protections",
+        "test_coupled.Dynamics.test_settlement"
+      ],
+      "subtests": [],
+      "failed": [],
+      "skipped": 0,
+      "skip_reasons": []
+    },
+    "evidence": {
+      "discovered": 3,
+      "ids": [
+        "test_evidence.Evidence.test_budgets",
+        "test_evidence.Evidence.test_chain_denominators",
+        "test_evidence.Evidence.test_source"
+      ],
+      "run": 3,
+      "started": [
+        "test_evidence.Evidence.test_budgets",
+        "test_evidence.Evidence.test_chain_denominators",
+        "test_evidence.Evidence.test_source"
+      ],
+      "passed": [
+        "test_evidence.Evidence.test_budgets",
+        "test_evidence.Evidence.test_chain_denominators",
+        "test_evidence.Evidence.test_source"
+      ],
+      "subtests": [],
+      "failed": [],
+      "skipped": 0,
+      "skip_reasons": []
+    },
+    "fabric": {
+      "discovered": 7,
+      "ids": [
+        "test_fabric.Contact.test_candidates",
+        "test_fabric.Contact.test_cloth_eyelet",
+        "test_fabric.Contact.test_coplanar_contact_keeps_entry_side",
+        "test_fabric.Contact.test_coupled_jaws",
+        "test_fabric.Contact.test_pad",
+        "test_fabric.Contact.test_rim",
+        "test_fabric.Contact.test_sweep"
+      ],
+      "run": 7,
+      "started": [
+        "test_fabric.Contact.test_candidates",
+        "test_fabric.Contact.test_cloth_eyelet",
+        "test_fabric.Contact.test_coplanar_contact_keeps_entry_side",
+        "test_fabric.Contact.test_coupled_jaws",
+        "test_fabric.Contact.test_pad",
+        "test_fabric.Contact.test_rim",
+        "test_fabric.Contact.test_sweep"
+      ],
+      "passed": [
+        "test_fabric.Contact.test_candidates",
+        "test_fabric.Contact.test_cloth_eyelet",
+        "test_fabric.Contact.test_coplanar_contact_keeps_entry_side",
+        "test_fabric.Contact.test_coupled_jaws",
+        "test_fabric.Contact.test_pad",
+        "test_fabric.Contact.test_rim",
+        "test_fabric.Contact.test_sweep"
+      ],
+      "subtests": [
+        [
+          "test_fabric.Contact.test_cloth_eyelet (mode='proxy')",
+          true
+        ],
+        [
+          "test_fabric.Contact.test_cloth_eyelet (mode='deform')",
+          true
+        ],
+        [
+          "test_fabric.Contact.test_cloth_eyelet (mode='cloth')",
+          true
+        ]
+      ],
+      "failed": [],
+      "skipped": 0,
+      "skip_reasons": []
+    },
+    "fold_contact": {
+      "discovered": 2,
+      "ids": [
+        "test_fold_contact.FoldTests.test_friction",
+        "test_fold_contact.FoldTests.test_release"
+      ],
+      "run": 2,
+      "started": [
+        "test_fold_contact.FoldTests.test_friction",
+        "test_fold_contact.FoldTests.test_release"
+      ],
+      "passed": [
+        "test_fold_contact.FoldTests.test_friction",
+        "test_fold_contact.FoldTests.test_release"
+      ],
+      "subtests": [],
+      "failed": [],
+      "skipped": 0,
+      "skip_reasons": []
+    },
+    "gait": {
+      "discovered": 4,
+      "ids": [
+        "test_gait.GaitTests.test_ambiguous_and_mask_switch",
+        "test_gait.GaitTests.test_causal",
+        "test_gait.GaitTests.test_pause_and_relabel",
+        "test_gait.GaitTests.test_unchanged"
+      ],
+      "run": 4,
+      "started": [
+        "test_gait.GaitTests.test_ambiguous_and_mask_switch",
+        "test_gait.GaitTests.test_causal",
+        "test_gait.GaitTests.test_pause_and_relabel",
+        "test_gait.GaitTests.test_unchanged"
+      ],
+      "passed": [
+        "test_gait.GaitTests.test_ambiguous_and_mask_switch",
+        "test_gait.GaitTests.test_causal",
+        "test_gait.GaitTests.test_pause_and_relabel",
+        "test_gait.GaitTests.test_unchanged"
+      ],
+      "subtests": [],
+      "failed": [],
+      "skipped": 0,
+      "skip_reasons": []
+    },
+    "lab": {
+      "discovered": 2,
+      "ids": [
+        "test_lab.Controls.test_all",
+        "test_lab.Controls.test_recompute"
+      ],
+      "run": 2,
+      "started": [
+        "test_lab.Controls.test_all",
+        "test_lab.Controls.test_recompute"
+      ],
+      "passed": [
+        "test_lab.Controls.test_all",
+        "test_lab.Controls.test_recompute"
+      ],
+      "subtests": [
+        [
+          "test_lab.Controls.test_all (task='hand')",
+          true
+        ],
+        [
+          "test_lab.Controls.test_all (task='door')",
+          true
+        ],
+        [
+          "test_lab.Controls.test_all (task='drawer')",
+          true
+        ],
+        [
+          "test_lab.Controls.test_all (task='key')",
+          true
+        ],
+        [
+          "test_lab.Controls.test_all (task='scissors')",
+          true
+        ],
+        [
+          "test_lab.Controls.test_all (task='driver')",
+          true
+        ],
+        [
+          "test_lab.Controls.test_all (task='sponge')",
+          true
+        ],
+        [
+          "test_lab.Controls.test_all (task='towel')",
+          true
+        ],
+        [
+          "test_lab.Controls.test_all (task='page')",
+          true
+        ],
+        [
+          "test_lab.Controls.test_all (task='rope')",
+          true
+        ],
+        [
+          "test_lab.Controls.test_all (task='fold')",
+          true
+        ],
+        [
+          "test_lab.Controls.test_all (task='key')",
+          true
+        ],
+        [
+          "test_lab.Controls.test_all (task='coin')",
+          true
+        ],
+        [
+          "test_lab.Controls.test_all (task='pen')",
+          true
+        ],
+        [
+          "test_lab.Controls.test_all (task='button')",
+          true
+        ],
+        [
+          "test_lab.Controls.test_all (task='reach')",
+          true
+        ],
+        [
+          "test_lab.Controls.test_all (task='lift')",
+          true
+        ],
+        [
+          "test_lab.Controls.test_all (task='horizontal')",
+          true
+        ],
+        [
+          "test_lab.Controls.test_all (task='low')",
+          true
+        ],
+        [
+          "test_lab.Controls.test_all (task='mid')",
+          true
+        ],
+        [
+          "test_lab.Controls.test_all (task='high')",
+          true
+        ],
+        [
+          "test_lab.Controls.test_all (task='home')",
+          true
+        ]
+      ],
+      "failed": [],
+      "skipped": 0,
+      "skip_reasons": []
+    },
+    "motion_fusion": {
+      "discovered": 2,
+      "ids": [
+        "test_motion_fusion.MotionFusionTests.test_involution_and_equivariance",
+        "test_motion_fusion.MotionFusionTests.test_only_visible_past"
+      ],
+      "run": 2,
+      "started": [
+        "test_motion_fusion.MotionFusionTests.test_involution_and_equivariance",
+        "test_motion_fusion.MotionFusionTests.test_only_visible_past"
+      ],
+      "passed": [
+        "test_motion_fusion.MotionFusionTests.test_involution_and_equivariance",
+        "test_motion_fusion.MotionFusionTests.test_only_visible_past"
+      ],
+      "subtests": [],
+      "failed": [],
+      "skipped": 0,
+      "skip_reasons": []
+    },
+    "motion_height": {
+      "discovered": 2,
+      "ids": [
+        "test_motion_height.HeightTests.test_hidden_and_future_cannot_change_input",
+        "test_motion_height.HeightTests.test_symmetry_and_hip_width"
+      ],
+      "run": 2,
+      "started": [
+        "test_motion_height.HeightTests.test_hidden_and_future_cannot_change_input",
+        "test_motion_height.HeightTests.test_symmetry_and_hip_width"
+      ],
+      "passed": [
+        "test_motion_height.HeightTests.test_hidden_and_future_cannot_change_input",
+        "test_motion_height.HeightTests.test_symmetry_and_hip_width"
+      ],
+      "subtests": [],
+      "failed": [],
+      "skipped": 0,
+      "skip_reasons": []
+    },
+    "prior": {
+      "discovered": 4,
+      "ids": [
+        "test_prior.MotionTest.test_degenerate_axis",
+        "test_prior.MotionTest.test_no_hidden_or_future_features",
+        "test_prior.MotionTest.test_runtime_matches_training",
+        "test_prior.MotionTest.test_six_unchanged_and_loss"
+      ],
+      "run": 4,
+      "started": [
+        "test_prior.MotionTest.test_degenerate_axis",
+        "test_prior.MotionTest.test_no_hidden_or_future_features",
+        "test_prior.MotionTest.test_runtime_matches_training",
+        "test_prior.MotionTest.test_six_unchanged_and_loss"
+      ],
+      "passed": [
+        "test_prior.MotionTest.test_degenerate_axis",
+        "test_prior.MotionTest.test_no_hidden_or_future_features",
+        "test_prior.MotionTest.test_runtime_matches_training",
+        "test_prior.MotionTest.test_six_unchanged_and_loss"
+      ],
+      "subtests": [],
+      "failed": [],
+      "skipped": 0,
+      "skip_reasons": []
+    },
+    "r61": {
+      "discovered": 4,
+      "ids": [
+        "test_r61.Contracts.test_archive",
+        "test_r61.Contracts.test_legacy_failures",
+        "test_r61.Contracts.test_precedence",
+        "test_r61.Contracts.test_terminal"
+      ],
+      "run": 4,
+      "started": [
+        "test_r61.Contracts.test_archive",
+        "test_r61.Contracts.test_legacy_failures",
+        "test_r61.Contracts.test_precedence",
+        "test_r61.Contracts.test_terminal"
+      ],
+      "passed": [
+        "test_r61.Contracts.test_archive",
+        "test_r61.Contracts.test_legacy_failures",
+        "test_r61.Contracts.test_precedence",
+        "test_r61.Contracts.test_terminal"
+      ],
+      "subtests": [],
+      "failed": [],
+      "skipped": 0,
+      "skip_reasons": []
+    },
+    "rail_compare": {
+      "discovered": 2,
+      "ids": [
+        "test_rail_compare.RailCompareTests.test_inputs",
+        "test_rail_compare.RailCompareTests.test_mismatch_and_failure"
+      ],
+      "run": 2,
+      "started": [
+        "test_rail_compare.RailCompareTests.test_inputs",
+        "test_rail_compare.RailCompareTests.test_mismatch_and_failure"
+      ],
+      "passed": [
+        "test_rail_compare.RailCompareTests.test_inputs",
+        "test_rail_compare.RailCompareTests.test_mismatch_and_failure"
+      ],
+      "subtests": [],
+      "failed": [],
+      "skipped": 0,
+      "skip_reasons": []
+    },
+    "refine": {
+      "discovered": 1,
+      "ids": [
+        "test_refine.RefineTests.test_all_transitions"
+      ],
+      "run": 1,
+      "started": [
+        "test_refine.RefineTests.test_all_transitions"
+      ],
+      "passed": [
+        "test_refine.RefineTests.test_all_transitions"
+      ],
+      "subtests": [],
+      "failed": [],
+      "skipped": 0,
+      "skip_reasons": []
+    },
+    "rigid": {
+      "discovered": 4,
+      "ids": [
+        "test_rigid.Force.test_dynamic",
+        "test_rigid.Force.test_reserve",
+        "test_rigid.Force.test_roll",
+        "test_rigid.Force.test_single"
+      ],
+      "run": 4,
+      "started": [
+        "test_rigid.Force.test_dynamic",
+        "test_rigid.Force.test_reserve",
+        "test_rigid.Force.test_roll",
+        "test_rigid.Force.test_single"
+      ],
+      "passed": [
+        "test_rigid.Force.test_dynamic",
+        "test_rigid.Force.test_reserve",
+        "test_rigid.Force.test_roll",
+        "test_rigid.Force.test_single"
+      ],
+      "subtests": [],
+      "failed": [],
+      "skipped": 0,
+      "skip_reasons": []
+    },
+    "search": {
+      "discovered": 3,
+      "ids": [
+        "test_search.Search.test_back_stop_requires_credible_opposition_and_keeps_the_budget",
+        "test_search.Search.test_gate",
+        "test_search.Search.test_log"
+      ],
+      "run": 3,
+      "started": [
+        "test_search.Search.test_back_stop_requires_credible_opposition_and_keeps_the_budget",
+        "test_search.Search.test_gate",
+        "test_search.Search.test_log"
+      ],
+      "passed": [
+        "test_search.Search.test_back_stop_requires_credible_opposition_and_keeps_the_budget",
+        "test_search.Search.test_gate",
+        "test_search.Search.test_log"
+      ],
+      "subtests": [],
+      "failed": [],
+      "skipped": 0,
+      "skip_reasons": []
+    },
+    "socket6": {
+      "discovered": 3,
+      "ids": [
+        "test_socket6.Tools.test_drawer",
+        "test_socket6.Tools.test_limits",
+        "test_socket6.Tools.test_no_retreat_on_rotated_key"
+      ],
+      "run": 3,
+      "started": [
+        "test_socket6.Tools.test_drawer",
+        "test_socket6.Tools.test_limits",
+        "test_socket6.Tools.test_no_retreat_on_rotated_key"
+      ],
+      "passed": [
+        "test_socket6.Tools.test_drawer",
+        "test_socket6.Tools.test_limits",
+        "test_socket6.Tools.test_no_retreat_on_rotated_key"
+      ],
+      "subtests": [],
+      "failed": [],
+      "skipped": 0,
+      "skip_reasons": []
+    },
+    "temporal": {
+      "discovered": 6,
+      "ids": [
+        "test_temporal.Temporal.test_clock",
+        "test_temporal.Temporal.test_isolated_pick_clock",
+        "test_temporal.Temporal.test_network_contract",
+        "test_temporal.Temporal.test_resets",
+        "test_temporal.Temporal.test_sources",
+        "test_temporal.Temporal.test_stream"
+      ],
+      "run": 6,
+      "started": [
+        "test_temporal.Temporal.test_clock",
+        "test_temporal.Temporal.test_isolated_pick_clock",
+        "test_temporal.Temporal.test_network_contract",
+        "test_temporal.Temporal.test_resets",
+        "test_temporal.Temporal.test_sources",
+        "test_temporal.Temporal.test_stream"
+      ],
+      "passed": [
+        "test_temporal.Temporal.test_clock",
+        "test_temporal.Temporal.test_isolated_pick_clock",
+        "test_temporal.Temporal.test_network_contract",
+        "test_temporal.Temporal.test_resets",
+        "test_temporal.Temporal.test_sources",
+        "test_temporal.Temporal.test_stream"
+      ],
+      "subtests": [
+        [
+          "test_temporal.Temporal.test_clock (ms=1000)",
+          true
+        ],
+        [
+          "test_temporal.Temporal.test_clock (ms=950)",
+          true
+        ],
+        [
+          "test_temporal.Temporal.test_clock (ms=nan)",
+          true
+        ],
+        [
+          "test_temporal.Temporal.test_clock (ms=1250)",
+          true
+        ]
+      ],
+      "failed": [],
+      "skipped": 0,
+      "skip_reasons": []
+    },
+    "touch": {
+      "discovered": 4,
+      "ids": [
+        "test_touch.TouchTests.test_button",
+        "test_touch.TouchTests.test_coast",
+        "test_touch.TouchTests.test_retry_and_loss",
+        "test_touch.TouchTests.test_sorted_by_collision"
+      ],
+      "run": 4,
+      "started": [
+        "test_touch.TouchTests.test_button",
+        "test_touch.TouchTests.test_coast",
+        "test_touch.TouchTests.test_retry_and_loss",
+        "test_touch.TouchTests.test_sorted_by_collision"
+      ],
+      "passed": [
+        "test_touch.TouchTests.test_button",
+        "test_touch.TouchTests.test_coast",
+        "test_touch.TouchTests.test_retry_and_loss",
+        "test_touch.TouchTests.test_sorted_by_collision"
+      ],
+      "subtests": [],
+      "failed": [],
+      "skipped": 0,
+      "skip_reasons": []
+    },
+    "unlock": {
+      "discovered": 9,
+      "ids": [
+        "test_unlock.Chain.test_cancel_each_stage",
+        "test_unlock.Chain.test_distributed_acceleration",
+        "test_unlock.Chain.test_eased_corner",
+        "test_unlock.Chain.test_indentation_relief",
+        "test_unlock.Chain.test_negative",
+        "test_unlock.Chain.test_no_axial_command_on_loss",
+        "test_unlock.Chain.test_regrasp",
+        "test_unlock.Chain.test_touchdown",
+        "test_unlock.Chain.test_turn_compensation"
+      ],
+      "run": 9,
+      "started": [
+        "test_unlock.Chain.test_cancel_each_stage",
+        "test_unlock.Chain.test_distributed_acceleration",
+        "test_unlock.Chain.test_eased_corner",
+        "test_unlock.Chain.test_indentation_relief",
+        "test_unlock.Chain.test_negative",
+        "test_unlock.Chain.test_no_axial_command_on_loss",
+        "test_unlock.Chain.test_regrasp",
+        "test_unlock.Chain.test_touchdown",
+        "test_unlock.Chain.test_turn_compensation"
+      ],
+      "passed": [
+        "test_unlock.Chain.test_cancel_each_stage",
+        "test_unlock.Chain.test_distributed_acceleration",
+        "test_unlock.Chain.test_eased_corner",
+        "test_unlock.Chain.test_indentation_relief",
+        "test_unlock.Chain.test_negative",
+        "test_unlock.Chain.test_no_axial_command_on_loss",
+        "test_unlock.Chain.test_regrasp",
+        "test_unlock.Chain.test_touchdown",
+        "test_unlock.Chain.test_turn_compensation"
+      ],
+      "subtests": [
+        [
+          "test_unlock.Chain.test_cancel_each_stage (k=85)",
+          true
+        ],
+        [
+          "test_unlock.Chain.test_cancel_each_stage (k=133)",
+          true
+        ],
+        [
+          "test_unlock.Chain.test_cancel_each_stage (k=162)",
+          true
+        ],
+        [
+          "test_unlock.Chain.test_cancel_each_stage (k=190)",
+          true
+        ],
+        [
+          "test_unlock.Chain.test_cancel_each_stage (k=236)",
+          true
+        ],
+        [
+          "test_unlock.Chain.test_cancel_each_stage (k=257)",
+          true
+        ],
+        [
+          "test_unlock.Chain.test_cancel_each_stage (k=267)",
+          true
+        ],
+        [
+          "test_unlock.Chain.test_cancel_each_stage (k=301)",
+          true
+        ],
+        [
+          "test_unlock.Chain.test_cancel_each_stage (k=335)",
+          true
+        ],
+        [
+          "test_unlock.Chain.test_cancel_each_stage (k=348)",
+          true
+        ],
+        [
+          "test_unlock.Chain.test_cancel_each_stage (k=377)",
+          true
+        ],
+        [
+          "test_unlock.Chain.test_cancel_each_stage (k=417)",
+          true
+        ],
+        [
+          "test_unlock.Chain.test_negative (fault='early')",
+          true
+        ],
+        [
+          "test_unlock.Chain.test_negative (fault='air')",
+          true
+        ],
+        [
+          "test_unlock.Chain.test_negative (fault='single')",
+          true
+        ],
+        [
+          "test_unlock.Chain.test_negative (fault='behind')",
+          true
+        ],
+        [
+          "test_unlock.Chain.test_negative (fault='loss')",
+          true
+        ],
+        [
+          "test_unlock.Chain.test_negative (fault='thumb')",
+          true
+        ],
+        [
+          "test_unlock.Chain.test_negative (fault='profile')",
+          true
+        ],
+        [
+          "test_unlock.Chain.test_negative (fault='push')",
+          true
+        ]
+      ],
+      "failed": [],
+      "skipped": 0,
+      "skip_reasons": []
+    }
+  },
+  "environment": {
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "scikit-learn": "1.8.0",
+    "playwright": "1.62.0",
+    "pybullet": null,
+    "dotnet": "/tmp/nl-dotnet/dotnet",
+    "Unity": null,
+    "blender": "/usr/bin/blender",
+    "chromium": "/usr/bin/chromium"
+  },
+  "not_run": [
+    "Unity EditMode, PlayMode and Win64 (separate editor gate)",
+    "hardware (deferred)",
+    "F07 (Zenodo file access)",
+    "A/E real inputs (separate --real)",
+    "PyBullet rerun (separate Python 3.11)",
+    "Blender export (separate command)"
+  ]
+}

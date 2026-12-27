@@ -1,0 +1,390 @@
+{
+  "sha": "b6d04c9c3307f77bd0fa3c96a38fff5615af5ea9",
+  "sample_ms": 10,
+  "rows": [
+    {
+      "code": "01",
+      "mask": 3,
+      "fault": "brief",
+      "untrusted_enabled": 0,
+      "display": 3,
+      "recovery_ms": 20,
+      "reasons": [
+        "loss"
+      ],
+      "before": true,
+      "after": [
+        "",
+        "reacquire"
+      ]
+    },
+    {
+      "code": "01",
+      "mask": 3,
+      "fault": "long",
+      "untrusted_enabled": 0,
+      "display": 7,
+      "recovery_ms": 20,
+      "reasons": [
+        "loss"
+      ],
+      "before": true,
+      "after": [
+        "",
+        "reacquire"
+      ]
+    },
+    {
+      "code": "01",
+      "mask": 3,
+      "fault": "swap",
+      "untrusted_enabled": 0,
+      "display": 0,
+      "recovery_ms": 20,
+      "reasons": [
+        "relabel_or_jump"
+      ],
+      "before": true,
+      "after": [
+        "",
+        "reacquire"
+      ]
+    },
+    {
+      "code": "01",
+      "mask": 3,
+      "fault": "weak",
+      "untrusted_enabled": 0,
+      "display": 6,
+      "recovery_ms": 20,
+      "reasons": [
+        "loss"
+      ],
+      "before": true,
+      "after": [
+        "",
+        "reacquire"
+      ]
+    },
+    {
+      "code": "01",
+      "mask": 4,
+      "fault": "brief",
+      "untrusted_enabled": 0,
+      "display": 3,
+      "recovery_ms": 20,
+      "reasons": [
+        "loss"
+      ],
+      "before": true,
+      "after": [
+        "",
+        "reacquire"
+      ]
+    },
+    {
+      "code": "01",
+      "mask": 4,
+      "fault": "long",
+      "untrusted_enabled": 0,
+      "display": 7,
+      "recovery_ms": 20,
+      "reasons": [
+        "loss"
+      ],
+      "before": true,
+      "after": [
+        "",
+        "reacquire"
+      ]
+    },
+    {
+      "code": "01",
+      "mask": 4,
+      "fault": "swap",
+      "untrusted_enabled": 0,
+      "display": 0,
+      "recovery_ms": 20,
+      "reasons": [
+        "relabel_or_jump"
+      ],
+      "before": true,
+      "after": [
+        "",
+        "reacquire"
+      ]
+    },
+    {
+      "code": "01",
+      "mask": 4,
+      "fault": "weak",
+      "untrusted_enabled": 0,
+      "display": 6,
+      "recovery_ms": 20,
+      "reasons": [
+        "loss"
+      ],
+      "before": true,
+      "after": [
+        "",
+        "reacquire"
+      ]
+    },
+    {
+      "code": "01",
+      "mask": 6,
+      "fault": "brief",
+      "untrusted_enabled": 0,
+      "display": 3,
+      "recovery_ms": 20,
+      "reasons": [
+        "loss"
+      ],
+      "before": true,
+      "after": [
+        "",
+        "reacquire"
+      ]
+    },
+    {
+      "code": "01",
+      "mask": 6,
+      "fault": "long",
+      "untrusted_enabled": 0,
+      "display": 7,
+      "recovery_ms": 20,
+      "reasons": [
+        "loss"
+      ],
+      "before": true,
+      "after": [
+        "",
+        "reacquire"
+      ]
+    },
+    {
+      "code": "01",
+      "mask": 6,
+      "fault": "swap",
+      "untrusted_enabled": 0,
+      "display": 0,
+      "recovery_ms": 20,
+      "reasons": [
+        "relabel_or_jump"
+      ],
+      "before": true,
+      "after": [
+        "",
+        "reacquire"
+      ]
+    },
+    {
+      "code": "01",
+      "mask": 6,
+      "fault": "weak",
+      "untrusted_enabled": 0,
+      "display": 6,
+      "recovery_ms": 20,
+      "reasons": [
+        "loss"
+      ],
+      "before": true,
+      "after": [
+        "",
+        "reacquire"
+      ]
+    },
+    {
+      "code": "11",
+      "mask": 3,
+      "fault": "brief",
+      "untrusted_enabled": 0,
+      "display": 3,
+      "recovery_ms": 20,
+      "reasons": [
+        "loss"
+      ],
+      "before": true,
+      "after": [
+        "",
+        "reacquire"
+      ]
+    },
+    {
+      "code": "11",
+      "mask": 3,
+      "fault": "long",
+      "untrusted_enabled": 0,
+      "display": 7,
+      "recovery_ms": 20,
+      "reasons": [
+        "loss"
+      ],
+      "before": true,
+      "after": [
+        "",
+        "reacquire"
+      ]
+    },
+    {
+      "code": "11",
+      "mask": 3,
+      "fault": "swap",
+      "untrusted_enabled": 0,
+      "display": 0,
+      "recovery_ms": 20,
+      "reasons": [
+        "relabel_or_jump"
+      ],
+      "before": true,
+      "after": [
+        "",
+        "reacquire"
+      ]
+    },
+    {
+      "code": "11",
+      "mask": 3,
+      "fault": "weak",
+      "untrusted_enabled": 0,
+      "display": 6,
+      "recovery_ms": 20,
+      "reasons": [
+        "loss"
+      ],
+      "before": true,
+      "after": [
+        "",
+        "reacquire"
+      ]
+    },
+    {
+      "code": "11",
+      "mask": 4,
+      "fault": "brief",
+      "untrusted_enabled": 0,
+      "display": 3,
+      "recovery_ms": 20,
+      "reasons": [
+        "loss"
+      ],
+      "before": true,
+      "after": [
+        "",
+        "reacquire"
+      ]
+    },
+    {
+      "code": "11",
+      "mask": 4,
+      "fault": "long",
+      "untrusted_enabled": 0,
+      "display": 7,
+      "recovery_ms": 20,
+      "reasons": [
+        "loss"
+      ],
+      "before": true,
+      "after": [
+        "",
+        "reacquire"
+      ]
+    },
+    {
+      "code": "11",
+      "mask": 4,
+      "fault": "swap",
+      "untrusted_enabled": 0,
+      "display": 0,
+      "recovery_ms": 20,
+      "reasons": [
+        "relabel_or_jump"
+      ],
+      "before": true,
+      "after": [
+        "",
+        "reacquire"
+      ]
+    },
+    {
+      "code": "11",
+      "mask": 4,
+      "fault": "weak",
+      "untrusted_enabled": 0,
+      "display": 6,
+      "recovery_ms": 20,
+      "reasons": [
+        "loss"
+      ],
+      "before": true,
+      "after": [
+        "",
+        "reacquire"
+      ]
+    },
+    {
+      "code": "11",
+      "mask": 6,
+      "fault": "brief",
+      "untrusted_enabled": 0,
+      "display": 3,
+      "recovery_ms": 20,
+      "reasons": [
+        "loss"
+      ],
+      "before": true,
+      "after": [
+        "",
+        "reacquire"
+      ]
+    },
+    {
+      "code": "11",
+      "mask": 6,
+      "fault": "long",
+      "untrusted_enabled": 0,
+      "display": 7,
+      "recovery_ms": 20,
+      "reasons": [
+        "loss"
+      ],
+      "before": true,
+      "after": [
+        "",
+        "reacquire"
+      ]
+    },
+    {
+      "code": "11",
+      "mask": 6,
+      "fault": "swap",
+      "untrusted_enabled": 0,
+      "display": 0,
+      "recovery_ms": 20,
+      "reasons": [
+        "relabel_or_jump"
+      ],
+      "before": true,
+      "after": [
+        "",
+        "reacquire"
+      ]
+    },
+    {
+      "code": "11",
+      "mask": 6,
+      "fault": "weak",
+      "untrusted_enabled": 0,
+      "display": 6,
+      "recovery_ms": 20,
+      "reasons": [
+        "loss"
+      ],
+      "before": true,
+      "after": [
+        "",
+        "reacquire"
+      ]
+    }
+  ]
+}

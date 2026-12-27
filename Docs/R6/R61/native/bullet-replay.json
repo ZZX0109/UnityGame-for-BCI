@@ -1,0 +1,211 @@
+{
+  "sha": "b6d04c9c3307f77bd0fa3c96a38fff5615af5ea9",
+  "results": {
+    "corner-confirm": {
+      "arms": [
+        "early",
+        "stop",
+        "toe"
+      ],
+      "groups": 900,
+      "heavy": 246,
+      "rerun": [
+        "128268-tripod-early",
+        "128268-tripod-stop",
+        "128268-tripod-toe",
+        "128067-wrap-early",
+        "128067-wrap-stop",
+        "128067-wrap-toe",
+        "128012-pinch-early",
+        "128012-pinch-stop",
+        "128012-pinch-toe",
+        "128004-pinch-early",
+        "128004-pinch-stop",
+        "128004-pinch-toe"
+      ],
+      "worst": [
+        [
+          128268,
+          "tripod",
+          "drift",
+          117.77119825186347,
+          0.04710654687804538
+        ],
+        [
+          128067,
+          "wrap",
+          "",
+          3.3578237436297624,
+          1.695948241984379
+        ]
+      ],
+      "good_and_shallow": 128,
+      "by_shape": {
+        "box": {
+          "n": 135,
+          "strict": [
+            0,
+            0,
+            131
+          ],
+          "robust": null
+        },
+        "cylinder": {
+          "n": 111,
+          "strict": [
+            0,
+            0,
+            54
+          ],
+          "robust": null
+        }
+      }
+    },
+    "corner-refine": {
+      "arms": [
+        "toe",
+        "half",
+        "quarter",
+        "held"
+      ],
+      "groups": 300,
+      "heavy": 300,
+      "rerun": [
+        "129316-tripod-toe",
+        "129316-tripod-half",
+        "129316-tripod-quarter",
+        "129316-tripod-held",
+        "129277-pinch-toe",
+        "129277-pinch-half",
+        "129277-pinch-quarter",
+        "129277-pinch-held",
+        "129006-tripod-toe",
+        "129006-tripod-half",
+        "129006-tripod-quarter",
+        "129006-tripod-held",
+        "129017-pinch-toe",
+        "129017-pinch-half",
+        "129017-pinch-quarter",
+        "129017-pinch-held",
+        "129000-pinch-toe",
+        "129000-pinch-half",
+        "129000-pinch-quarter",
+        "129000-pinch-held"
+      ],
+      "worst": [
+        [
+          129316,
+          "tripod",
+          "drift",
+          113.5891223409537,
+          0.052517326268593845
+        ],
+        [
+          129277,
+          "pinch",
+          "",
+          1.7355858328403229,
+          1.8149164802499245
+        ]
+      ],
+      "good_and_shallow": 177,
+      "by_shape": {
+        "box": {
+          "n": 174,
+          "strict": [
+            170,
+            174,
+            163,
+            61
+          ],
+          "robust": 159
+        },
+        "cylinder": {
+          "n": 126,
+          "strict": [
+            71,
+            83,
+            63,
+            3
+          ],
+          "robust": 49
+        }
+      }
+    },
+    "center": {
+      "arms": [
+        "follow",
+        "follow2",
+        "follow4",
+        "toe"
+      ],
+      "groups": 300,
+      "heavy": 300,
+      "rerun": [
+        "132056-tripod-follow",
+        "132056-tripod-follow2",
+        "132056-tripod-follow4",
+        "132056-tripod-toe",
+        "132377-pinch-follow",
+        "132377-pinch-follow2",
+        "132377-pinch-follow4",
+        "132377-pinch-toe",
+        "132004-tripod-follow",
+        "132004-tripod-follow2",
+        "132004-tripod-follow4",
+        "132004-tripod-toe",
+        "132134-tripod-follow",
+        "132134-tripod-follow2",
+        "132134-tripod-follow4",
+        "132134-tripod-toe",
+        "132003-pinch-follow",
+        "132003-pinch-follow2",
+        "132003-pinch-follow4",
+        "132003-pinch-toe",
+        "132004-pinch-follow",
+        "132004-pinch-follow2",
+        "132004-pinch-follow4",
+        "132004-pinch-toe"
+      ],
+      "worst": [
+        [
+          132056,
+          "tripod",
+          "drift",
+          131.82712985774955,
+          0.04138476038251889
+        ],
+        [
+          132377,
+          "pinch",
+          "",
+          3.3592721037357505,
+          1.7107232202246097
+        ]
+      ],
+      "good_and_shallow": 168,
+      "by_shape": {
+        "box": {
+          "n": 141,
+          "strict": [
+            137,
+            141,
+            123,
+            138
+          ],
+          "robust": 120
+        },
+        "cylinder": {
+          "n": 159,
+          "strict": [
+            97,
+            110,
+            82,
+            84
+          ],
+          "robust": 57
+        }
+      }
+    }
+  }
+}

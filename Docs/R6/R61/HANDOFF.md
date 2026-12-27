@@ -1,5 +1,18 @@
 # R6.1 交接
-## 当前交接 · 2026-12-28 零时
+
+## 当前交接 · 2026-12-28 02 时
+
+[本轮实测与命令](NATIVE.md) · [实验冻结清单](native/frozen.json) · [测试核对](native/checks.json) · [Unity 原生方块操作](UNITY_ACCEPTANCE.md)
+
+起点 58f11c2，最后全量回归代码 cf217ab0a66ec37b160f9188a6c1c61c072b690f。远端原分支 r6/six-modules，交付提交完整 SHA 见会话回执。只有一个开发者进程负责，耗时试验使用本地多进程。无合并，无 R7。上次记录中的 CONTACT 是历史结果。
+
+- D16 的 2a1e072 与 b6d04c9 分别对应指尖几何和横向反馈。两个主实验对照均可用原命令复跑。新指尖不适用于默认低摩擦路径。下一项应先复现 132134 的失败，并测量实际指尖半径、触点间距、台面离隙、力与采样抖动。
+- E13/E16 的 985dc6e 与 2509fb6 对应已知地平面和训练扩充。需要经授权的不同人的坐姿伸手、转身和步行同步记录，含时间戳、手侧、置信度、场地标定、身高臂展及相应隐藏点真值，继续按主体隔离评估。不要用留出误差直接调权重。
+- U 的 bdf5433 与 deff29f 对应 C# 执行器、Unity 原生双指方块及五个 PlayMode 测试。先跑原版 Unity 2022.3.62f3c1 的 NativeTransferTests，再用 131008、131013 和 131039 输出 CSV。没有编辑器、许可证、Windows 构建或 PICO 验收记录。不能把 SAPIEN 成绩填入这些空项。
+
+恢复时从仓库根执行 git status -sb、git ls-remote origin refs/heads/r6/six-modules 和 python -B Tools/R6/check.py --preflight。仿真复核按 NATIVE.md 的命令使用仓库外新目录。要回滚时，先保留未提交工作，按 git log 逆序用 git revert 创建逆向提交。先移除依赖方，再移除被依赖项。例如先 deff29f 后 bdf5433，先 b6d04c9 后 2a1e072。不要强推或改写历史。
+
+## 历史交接 · 2026-12-28 零时
 
 [第三次续作实测与复现命令](CONTACT.md) · [逐批验收](contact/audit.json) · [重复运行一致性](contact/repeat.json) · [Unity 现场复核](UNITY_ACCEPTANCE.md)
 

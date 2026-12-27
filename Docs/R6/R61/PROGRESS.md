@@ -83,3 +83,21 @@ M6.2 15:17–15:35 +08。9941e06 复原 PyBullet 3.2.7 的 1200 行旧判定，�
 - check.py --preflight 与 --all、独立 unittest discover、check.py --real、core_check.py --syntax、contact_check.py、traction_check.py、contact_audit.py、X05 replay 以及最终 17 项定向复测均退出 0。Python 发现、启动、通过与独立 ID 均 113，137 子测试，0 失败、0 跳过。13 份原数据的回归通过。163 项纯 C# 通过，28 个 C# 源文件语法通过。Chromium 92 变体，另检查 6 对回放、30 次跳帧与两种宽度。无 Editor、Win64、PICO 和设备运行。见 [测试](contact/tests.json)、[审计](contact/audit.json) 和 [重复复测](contact/repeat.json)。
 - 6 自由度初测 124/408 分歧，边界修复后重测通过。毛巾 5、9 档初测非零退出，累加顺序及共面方向修复后 3 档均通过。新跨语言共 215753 步，另有翻页 17255 和旧锁芯/布孔 1410 步。X05 65000 两臂 2700 ms 中止，14 阶段首尾取消、持续失接、重开通过。旧实录组合开锁仍 0/5。并行实验已全部结束，逐批种子、失败与命令见 [交付实测](CONTACT.md) 和 PROTOCOL.md。
 - 下次恢复先用 python -B Tools/R6/r61.py replay --task X05 --seed 65000 --report ../r61-resume-contact 验证早闭合，再以 123385、122174 和 14_20 检查保护、滑移与躯干转向。优先现场核实新增控制入口的中止、复位和帧预算，不把离线一致性当作设备验收。
+
+## 2026-12-28 01:30–02:06 +08　第四次续作，单 Agent
+
+**恢复检查。** 计划恢复即查，实际 01:30:27 起，单调时钟 90967.71 s。原 r6/six-modules 远端及本地 58f11c25a928a658bc4bd908c5ad14cd6d5f3527，工作树干净。主分支 a73a3a6c4997540851325afaa478188d5fd33781。读交接、状态、上次记录、附件和进程，无相同试次待接管。preflight 405 个路径。X05 65000 对照及候选均在 2700 ms 过早闭合。Guard 200 案、TransferPilot 450 案均无跨端差异。四命令均退出 0。上一轮遗留为 D16 无凸缘抓取、E13/E16 遮蔽估计和 Unity 原生闭环。原计划整小时检查时间为 02:30:27 +08。
+
+**结束检查。** 预计本轮交接时查，实际 02:06:37，单调时钟 93137.81 s，经过 36 分 10 秒。没有到期的整小时检查，另做恢复、结束各一次。git status -sb、diff --check 58f11c2、HEAD 与 ls-remote 已核对，main 未变。以下实现阶段均单独提交到原分支，推送后逐次核对远端一致。最终被测代码 cf217ab0a66ec37b160f9188a6c1c61c072b690f。检查时待提交仅为 Docs/R6/R61 交接和统计，最终交付 SHA 在会话回执中。无合并、无新分支。
+
+|实现版本|已执行的实际检查与结果|状态和证据|
+|---|---|---|
+|2a1e072 D16|corner_study.py confirm 5400 案，refine 1200 案，两个命令退出 0。极滑 ≥200 g 0→185/246，低摩擦原分布反而 883→717/900，保留原策略。多步长交集 208/300，其中 147 次底端侵入不超过半径。|未达目标，native/corner-confirm.json、corner-refine.json|
+|985dc6e、2509fb6 E13/E16|motion_height.py dev 三个版本、dev extended、confirm、confirm extended 均完成。扩充运行读取版本时 HEAD 已为 b6d04c9，其差异仅 D 和协议。两次确认的 Ground 全部关节均值一致。五人三点 121.725→114.670、四点 87.164→84.957 mm，达标仍 1/5、2/5。两个版本各 24 个失效试验，不可信输入启动控制 0 次。|未达目标，native/body-*.json、expanded-faults.json。14_20 第 3489 帧仍超 599 mm，14_06 六点腕仍超线。|
+|bdf5433、deff29f U13|rail_physx.py confirm 600 案 158400 步，rail_audit.py 复算无不一致。普通、低摩擦、极滑依次 100→100、57→97、0→1 /100。普通和低摩擦共 40 次失败转成功，0 次反向。unity_refs.py 以 76 个源文件编译，0 错误、5 条既有警告。|原生待测，native/physx.json。五个新增 PlayMode 用例执行 0。无编辑器，未执行 EditMode、Win64 和 PICO。|
+|b6d04c9 D16|corner_study.py center 1200 案，腕部纠偏主对照 222→234/300，19 恢复、7 退步。三种插值步长同时通过且侵入不超过半径 126/300。132056 tripod 第 156 步侧偏触发保护，退让后的最大相对位移 131.83 mm。|未达目标，native/center.json。全部 D16 确认 7800 案，未计开发试次。|
+|28c7881、cf217ab QA|corner_check.py 复跑 56 条，耗时以外全部一致。corner_review.py verify 6 个例子、30 次跳帧、播放与两种页面宽度通过。|native/bullet-replay.json 与交付包 grasp.html|
+
+**整体验证。** [执行清单](native/checks.json) 和 [完整 ID](native/tests.json)。两次 check.py --all --report（b6d04c9、cf217ab）及独立 unittest discover 均退出 0。两次均发现/启动/通过 117/117/117，另有 137 个子测试，失败与跳过均 0。通过 ID 与标准发现逐项相同。纯 C# 167、浏览器 92 个回放变体成功。core_check.py --syntax 32 份源文件语法通过，check.py --real 校验 13 文件并重现实录指标。contact_check.py、r61.py replay、finger_parity.py guard、transfer_parity.py confirm 均退出 0。65000 的两臂各 55 帧与恢复时除 SHA 外一致。Guard 18800 步、TransferPilot 118800 步与恢复时逐案结果相同，后者业务通过 264/450，不能把跨端一致计作任务完成。无原始人体文件或模型进仓。训练主体与测试主体分开，CMU 主组与同人追加组分别报告。三组 D16 的确认种子不重叠。
+
+**阻塞和下次恢复。** [完整复现](NATIVE.md)、[失败明细](FAILURES.md)、[现场操作](UNITY_ACCEPTANCE.md)。四个公开文件重试后核验成功。SAPIEN 初次导入和锁轴设置错误已修复。Unity Editor、授权、Win64、PICO 和同步人体真值均不可用。单独 CPU PhysX 和引用程序集编译只能提供分层证据。下一次恢复先运行 python -B Tools/R6/check.py --preflight，优先复测 131013、131039 的同输入 Unity 真实接触与首次差异帧。若再次持续运行，从恢复时起每 60 分钟检查，不重启后台定时任务。
