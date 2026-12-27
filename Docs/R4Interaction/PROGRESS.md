@@ -361,3 +361,7 @@ check.py 退出 0，18271 个独立断言。新增 32 轮双杯并发与 32 份�
 ## 2026-12-27 12:32:55 北京时间 · visualize independent hands and pending releases in the offline study · 检查点 bd2ac8d
 
 提供 --concurrent-demo，八轮合成双手同步持杯。可定位等待、撤销与脱落，显示峰值、逐手点数、末步持有数量。check_dashboard.py 在 1440、390 像素下验证三套报告，等待时显示另一手位置、撤销后恢复两个位置点，未发出外部请求。50 份旧格式样本保留未知字段。复跑 check.py 及种子 1223 压力 640 万步通过。仓库 pytest 282 项及 181 个子测试通过，1 条 anyio 弃用警告。Unity 和真机暂缓。恢复先执行三种演示并查看本轮报告，下一项复核时间缺口与末帧一致性。
+
+## 2026-12-27 12:33:49 北京时间 · document concurrent capture, stop boundaries and reproducible offline checks · 检查点 5789aae
+
+交互代码 5789aae 已推送核验。核实三种离线演示、自检、压力和浏览器结果，GitHub 尚未返回远端工作流记录。同步 README、HANDOFF 与 TEST_REPORT。未运行 Unity 或真机。恢复核对远端后按 README 运行 --concurrent-demo，保持单 Agent 和五项重点，下一步查等待过程中丢步后重新采样。

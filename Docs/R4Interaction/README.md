@@ -10,6 +10,7 @@
 python Tools/R4Interaction/check.py
 python Tools/R4Interaction/study.py --demo --out MyDemo
 python Tools/R4Interaction/study.py --exchange-demo --out MyExchanges
+python Tools/R4Interaction/study.py --concurrent-demo --out MyHands
 python Tools/R4Interaction/unity_evidence.py
 ```
 
@@ -18,6 +19,10 @@ python Tools/R4Interaction/unity_evidence.py
 分析已有目录可运行 `python Tools/R4Interaction/study.py Trial01 Trial02 --out MyStudy`。按发生顺序列出各试次目录，每个含 `events.jsonl` 和 `feedback.jsonl`。同一试次的重复快照不能当作独立试次。**记录持物轨迹** 默认关闭，启用后仅记录持有期间的虚拟物体中心。旧试次和缺采仍可查看事件，缺测的路径指标留空，交接与漏步之间不补点。
 
 打开 `MyExchanges/index.html` 查看单杯交接。第 1 至 3 轮从左手交到右手，第 4 轮反向。点击“交出”时，同一步的交出、接手和抬升一起高亮，图上只保留接手方的当前点。第 6 至 8 轮依次缺少连续三步、接手后的全部点、整轮点。第 9 轮关闭采样。第 10 轮停止时仍持杯。
+
+打开 `MyHands/index.html` 查看双手同时持杯的八轮示例。第 1 轮点击“等待松手”和“撤销松手”，观察一只手暂停记录时另一只手仍连续采样。第 2 轮右手少一个点。第 3 轮仍在等待松手，第 4 轮双手继续持杯，第 5 轮中断，第 6 轮关闭轨迹记录，第 7 轮等待后意外失去持有，第 8 轮只有一只手放稳。
+
+`simultaneous_peak` 按同时持有的目标数计算，不包括工具柄。每个物体独立保存等待步、撤销次数与末步状态。末步仍持有目标时，保留已获得的放稳计数、点数和轨迹，整轮放稳率及路径比较留空。禁止用这些记录更新练习历史。
 
 覆盖率逐次持有统计，从抓取步计到张开请求或实际脱手的前一步。交接步归接手方，收尾时仍持有的区间计至最后观察步。已记录的待张开时间不算漏采。旧记录无法还原中途撤回的张开请求，未观测区间保守视为缺采。缺采时保留可见轨迹，整轮路径、速度、效率与平滑对比留空。关闭采样时覆盖率也留空。中途结束、缺采或目标未全部尝试的记录不更新练习历史。
 
