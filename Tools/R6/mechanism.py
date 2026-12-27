@@ -125,7 +125,7 @@ class Machine:
             self.prev = None
             self.released += 1
             if self.released >= 2:
-                self.owner = None
+                self.owner = self.support = None
             if self.kind == "door":
                 self.turn *= exp(-self.j.damping * 0.05)
                 if self.q < 1:

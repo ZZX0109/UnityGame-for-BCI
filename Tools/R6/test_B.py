@@ -94,3 +94,14 @@ class Mechanisms(unittest.TestCase):
         for i, a in enumerate([0, -90, 0]):
             m.step(i + 3, grip=True, press=0.004, angle=a, bit="cross")
         self.assertAlmostEqual(m.q, 0.0005)
+
+    def test_support_is_not_carried_into_new_grip(self):
+        m = self.held("drawer")
+        m.step(3, grip=True, side="L")
+        self.assertEqual(m.support, "L")
+        for k in [4, 5]:
+            m.step(k, grip=False)
+        self.assertIsNone(m.support)
+        for k in range(6, 10):
+            m.step(k, grip=True, pull=0.085, place=True)
+        self.assertNotEqual(m.phase, "loaded")

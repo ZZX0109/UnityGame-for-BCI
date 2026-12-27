@@ -142,6 +142,7 @@ def replay(rows):
         if (
             r["schema"] != "r6.trial/1"
             or r["sample_index"] != i
+            or r["valid"] is not (r["event"] not in ("STOP", "cancel"))
             or not finite(r)
             or not 0 <= r["sample_ms"] <= r["arrival_ms"] <= r["applied_ms"]
         ):

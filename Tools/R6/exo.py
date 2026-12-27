@@ -142,6 +142,14 @@ class Plant:
         if cancel_at is not None and cancel_at <= now:
             self.stop_latency = now - cancel_at
             return self.freeze("cancel")
+        if (
+            np.shape(goal) != (2,)
+            or np.shape(intent) != (2,)
+            or (sensor is not None and np.shape(sensor) != (2,))
+        ):
+            return self.freeze("shape")
+        goal = np.asarray(goal, dtype=float)
+        intent = np.asarray(intent, dtype=float)
         if not 0 <= now - arrival <= 50:
             return self.freeze("stale")
         if stuck:

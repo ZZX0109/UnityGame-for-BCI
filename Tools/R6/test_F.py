@@ -61,3 +61,12 @@ class Exo(unittest.TestCase):
             p.step(i, p.rest + 0.45, np.ones(2))
             self.assertLessEqual(max(abs(p.aid - old)), 0.0600001)
         self.assertTrue(p.work[0] > 0)
+
+    def test_feedback_shape(self):
+        for field in ("goal", "intent", "sensor"):
+            p = Plant()
+            args = dict(goal=p.rest, intent=np.zeros(2), sensor=p.q)
+            args[field] = np.array([0.1])
+            self.assertFalse(p.step(0, **args))
+            self.assertEqual(p.stop, "shape")
+            self.assertFalse(np.any(p.aid))

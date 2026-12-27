@@ -61,3 +61,9 @@ class Signals(unittest.TestCase):
         self.assertIsInstance(w.feed(99, np.ones(8)), str)
         self.assertIsInstance(w.feed(100, np.ones(8)), str)
         self.assertIsNone(w.feed(101, np.ones(8)))
+
+    def test_log_rejects_disguised_invalid_frame(self):
+        rows = demo().frames
+        rows[-1].update(valid=False, accepted_action="close")
+        with self.assertRaises(ValueError):
+            list(replay(rows))
