@@ -1,5 +1,5 @@
 """All raw transports yield contiguous time-major blocks. No labels on this bus."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import csv
 import json
 from numbers import Real
@@ -86,6 +86,15 @@ def _clock(seq, first, hz, expected_seq, expected_first):
         raise ValueError("invalid stream clock or sequence")
 
 
+def _measurements(data):
+    """Do not expose the underlying value of a masked electrode."""
+    if data.dtype.kind not in "iuf":
+        raise ValueError("expected real-valued EEG measurements")
+    if np.ma.isMaskedArray(data):
+        return data.astype(float, copy=False).filled(np.nan)
+    return np.asarray(data, dtype=float)
+
+
 def checked(blocks, origin):
     identity = stamp = None
     first = 0
@@ -95,7 +104,8 @@ def checked(blocks, origin):
                 or not isinstance(b.names, tuple) or not 1 <= len(b.names) <= 256 or b.names != canonical(b.names)
                 or not isinstance(b.data, np.ndarray) or b.data.ndim != 2 or not len(b.data)
                 or b.data.shape[1] != len(b.names) or not isinstance(b.valid, np.ndarray)
-                or b.valid.shape != (len(b.data),) or not np.isin(b.valid, (0, 1)).all()):
+                or b.valid.shape != (len(b.data),) or b.valid.dtype.kind not in "biuf"
+                or np.ma.is_masked(b.valid) or not np.isin(b.valid, (0, 1)).all()):
             raise ValueError("invalid stream, clock, sequence, shape or units")
         current = (b.hz, b.names, b.unit)
         if identity and current != identity:
@@ -108,19 +118,23 @@ def checked(blocks, origin):
             if stamp is None:
                 anchor = b.device_ns
             stamp = b.device_ns
+        # Validate the entire transport block before interpreting sample loss.
+        data = _measurements(b.data)
         identity, first = current, b.stop
-        yield b
+        yield b if data is b.data else replace(b, data=data)
     if not first:
         raise ValueError("empty stream")
 
 
 def arrays(values, valid, hz, names, origin, unit="uV", size=64):
-    x = np.asarray(values, dtype=float)
-    mask = np.asarray(valid)
+    # Preserve masks through slicing. A later block must not supersede a
+    # terminal event in a block that has already been consumed.
+    x = np.asanyarray(values)
+    mask = np.asanyarray(valid)
     if x.ndim != 2 or mask.shape != (len(x),) or size <= 0:
         raise ValueError("bad samples")
     for seq, i in enumerate(range(0, len(x), size), 1):
-        yield Block(origin, seq, i, hz, canonical(names), unit, x[i:i+size], mask[i:i+size])
+        yield Block(origin, seq, i, hz, canonical(names), unit, _measurements(x[i:i+size]), mask[i:i+size])
 
 
 def simulation(seconds=20, seed=42):

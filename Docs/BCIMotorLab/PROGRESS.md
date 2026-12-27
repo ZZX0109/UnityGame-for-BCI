@@ -155,3 +155,9 @@ run_csharp.py 49 项通过，仅独立 .NET 和本机模拟环回。regression.p
 
 已核实远端代码 0e9ea81。架构和本地复测文档列出合法 JSON 单元格及格式错误优先级，报告已补齐命令行对照和 508 项 Python、83 项独立 C# 的结果。GitHub 未返回该提交对应的推送工作流。Unity 和真机继续按用户要求暂缓。
 恢复先核对两树 HEAD 和工作区，复跑 test_fragment_faults.py 和 test_numeric_limits.py。下一步用离线内存替身检查不同输入路径对有效掩码类型的处理。
+
+## 2026-12-27 16:03:07 北京时间 · preserve masked EEG samples and reject malformed array flags before decoding · 检查点 6c78a8e
+
+15:59 核对远端、两分支基线和工作树，起点 6c78a8e。新增 80 项，初测 56 项失败。NumPy 转换会读取被遮蔽电极的底层数值，掩码中的缺测或复数、时间间隔类型可误作二元标记。按块保留遮蔽信息，将缺测电极视为无效采样，先拒绝当前块中缺失或类型非法的有效性标记。保留布尔、整数、实数 0 和 1 兼容性。
+新 80 项及原输入 11 项通过。完整 Python 回归 588 项与 20 个子测试通过，Windows 共享锁 1 项跳过，anyio 弃用警告 1 条。独立 C# 83 项通过。只读流使用内存替身。Unity 和真机按用户要求暂缓。
+恢复时核对远端和分支，运行 test_array_validity.py、test_fragment_faults.py 及 regression.py。下一步补齐契约、报告和验收说明。
