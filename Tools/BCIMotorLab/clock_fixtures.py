@@ -54,3 +54,31 @@ def limit_stream(hz,model,mode):
         raise AssertionError("decoder read beyond deadline")
 
     return list(decode(blocks(),origin,model,session="test-only-limit"))
+
+
+def fragmented_tail(hz,model,tail,mode,split):
+    """Same samples with different transport boundaries, after one decision and one repeat."""
+    names = tuple(CHANNELS_32 if hz==250 else EEG)
+    origin = "synthetic" if hz==250 else "recorded"
+    start = (hz if hz==250 else 2*hz) + (25 if hz==250 else 64)
+    size = start+tail
+    data = np.random.default_rng(1333).normal(size=(size,len(names)))
+    valid = np.ones(size,bool)
+    # A nonzero flat value catches accidental mixing of display and model units.
+    data[-hz:,0] = 7
+    if mode=="short":
+        data[-hz,0] = 8
+    elif mode=="invalid":
+        valid[-1] = False
+    elif mode=="nan":
+        data[start+tail//2,0] = np.nan
+    elif mode!="flat":
+        raise ValueError(mode)
+    cuts = {"whole":(), "cross":(start-1,start+tail//2),
+            "single":range(start,size)}[split]
+    def blocks():
+        first = 0
+        for seq,end in enumerate((*cuts,size),1):
+            yield Block(origin,seq,first,hz,names,"uV",data[first:end],valid[first:end])
+            first = end
+    return list(decode(blocks(),origin,model,show_scope=True,session="test-only-tail"))

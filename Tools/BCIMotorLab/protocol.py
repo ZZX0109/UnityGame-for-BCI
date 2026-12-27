@@ -39,6 +39,14 @@ def decode(blocks, origin, model, *, show_scope=False, session=None):
                     decision=decision, command=command, prediction=prediction,
                     quality=quality, reason=reason, score=score, **extra)
 
+    def quality_window(samples, previous):
+        # Use identical units and a full second of observed samples for both
+        # the usual block boundary and the final, incomplete decoder block.
+        display = samples*1e6 if unit == "uV" and model.method != "sim32" else samples
+        window = np.concatenate((previous,display))[-hz:]
+        flat = len(window)==hz and np.any(np.ptp(window,axis=0)==0)
+        return display,window,flat
+
     for b in checked(blocks, origin):
         model.check(b)
         if not seq:
@@ -76,9 +84,8 @@ def decode(blocks, origin, model, *, show_scope=False, session=None):
             samples, pending = pending, pending[:0]
             count += step
             t = round(count*1000/hz)
-            display = samples*1e6 if unit == "uV" and model.method != "sim32" else samples
-            history = np.concatenate((history, display))[-hz:]
-            if len(history) == hz and np.any(np.ptp(history, axis=0) == 0):
+            display, history, flat = quality_window(samples,history)
+            if flat:
                 command, quality, reason = "STOP", "lost", "flat_channel"
                 prediction = score = None
                 yield packet()
@@ -97,7 +104,14 @@ def decode(blocks, origin, model, *, show_scope=False, session=None):
             yield packet(result is not None, **(scope(display, history, picks, hz) if show_scope else {}))
             seq += 1
     t = max(t+1, round((count+len(pending))*1000/hz))
-    command, reason, prediction, score = "STOP", "end", None, None
+    # A transport boundary alone never closes a window. Once the reader
+    # finishes, check the unconsumed tail without padding or classifying it.
+    reason = "end"
+    if len(pending):
+        _, _, flat = quality_window(pending,history)
+        if flat:
+            quality, reason = "lost", "flat_channel"
+    command, prediction, score = "STOP", None, None
     yield packet()
 
 

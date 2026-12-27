@@ -102,3 +102,8 @@ run_csharp.py 49 项通过，仅独立 .NET 和本机模拟环回。regression.p
 ## 2026-12-27 13:24:04 北京时间 · document offline deadline precedence and final-window checks · 检查点 4086257
 
 代码 4086257 已推送并核验，更新协议、专项复现与测试报告。36 秒合成演示逐字段不变。GitHub 暂无该提交工作流结果。未运行 Unity 或真机。恢复后先比较远端与 HEAD，再按 LOCAL_VALIDATION 的时限专项复测，后续检查末块跨输入分片的停止边界。
+
+## 2026-12-27 13:39:02 北京时间 · check the final partial EEG window across transport fragments · 检查点 0df7c10
+
+250 Hz 和 512 Hz 的末尾短块均复现最后一秒恒值仍报 end。将最后一段有效采样加入同单位的一秒质量窗，流结束时检查，不补点、不重复分类。Python 更正后旧 C# 会以 invalid_stop 拒读，现两端均只接受采样时钟对齐且已有整秒证据的恒值停止。每种尾长都比较整段输入、跨末块切分、尾部逐点输入，合计 87 种尾长、4 种输入状态、1044 条流。
+专项 94 项计入全量 262 项 Python 通过，另有 20 个子测试、1 项 Windows 文件锁跳过和 1 条 anyio 弃用警告。79 项独立 C# 检查通过，含 8 条末尾文件回放和本机模拟回环。36 秒示例逐字段一致。Unity 与真机暂缓。恢复按 test_integrity.py -k fragmented_terminal 和 run_csharp.py 复核。

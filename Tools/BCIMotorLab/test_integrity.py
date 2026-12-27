@@ -158,3 +158,27 @@ def test_deadline_signal_priority(hz):
                        dict(tMs=600001),dict(reason="end"),dict(score=0.1)):
             with pytest.raises(ValueError):
                 decisions(rows[:-1]+[dict(stop,**change)])
+
+
+@pytest.mark.parametrize("hz,block",[(250,25),(512,64)])
+def test_fragmented_terminal_window(hz,block):
+    from fractions import Fraction
+    from .clock_fixtures import fragmented_tail, limit_model
+    model = limit_model(hz)
+    prefix = (hz if hz==250 else 2*hz)+block
+    for tail in range(1,block):
+        for mode,reason in (("flat","flat_channel"),("short","end"),("invalid","invalid_signal"),("nan","invalid_signal")):
+            rows = fragmented_tail(hz,model,tail,mode,"whole")
+            for split in ("cross","single"):
+                assert fragmented_tail(hz,model,tail,mode,split)==rows
+            stop = rows[-1]
+            assert stop["reason"]==reason and stop["command"]=="STOP"
+            sent = tail//2+1 if mode=="nan" else tail
+            assert stop["tMs"]==round(Fraction((prefix+sent)*1000,hz))
+            assert stop["quality"]==("ok" if mode=="short" else "lost")
+            assert stop["prediction"] is None and stop["score"] is None and not stop["decision"]
+            assert len(decisions(rows))==1 and rows[-2]["score"]==rows[-3]["score"]
+            if mode=="flat" and tail==1:
+                for stamp in (rows[-2]["tMs"]+1,stop["tMs"]+1):
+                    with pytest.raises(ValueError,match="STOP"):
+                        decisions(rows[:-1]+[dict(stop,tMs=stamp)])

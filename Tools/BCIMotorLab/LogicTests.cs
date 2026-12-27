@@ -101,6 +101,30 @@ class LogicTests
         Check(valid==384 && invalid==6,"384 recorded-format stops and 6 off-clock mutations");
     }
 
+    static void FragmentedTail(string folder,int hz)
+    {
+        string origin=hz==250?"synthetic":"recorded";
+        foreach(string mode in new[]{"flat","invalid","short","nan"})
+        {
+            string reason=mode=="flat"?"flat_channel":mode=="short"?"end":"invalid_signal";
+            int stopMs=hz==250?(mode=="nan"?1128:1148):(mode=="nan"?2158:2188);
+            using var session=new MotorSession(MotorTask.Gaze,false,origin,
+                Path.Combine(folder,$"tail-{hz}-{mode}.jsonl"));
+            var report=new MotorReport(session);
+            for(int t=0;t<=stopMs+24;t+=25)
+            {
+                session.Step(t);
+                report.Add(session,new MotorTick{ms=t});
+            }
+            var last=report.Ticks.Last();
+            Check(last.command=="STOP" && last.sourceMs==stopMs && last.ms==(stopMs+24)/25*25 &&
+                  last.quality==(mode=="short"?"ok":"lost") && last.reason==reason &&
+                  report.Summary.decisions==1 && last.score==null && last.prediction==null &&
+                  !last.decision && !session.Fusion && !session.Gate.Receive(session.Gate.Last),
+                  $"{hz} Hz fragmented tail {mode} -> {reason} at {stopMs}");
+        }
+    }
+
     static void Deadline(string folder,int hz)
     {
         string path=Path.Combine(folder,$"deadline-{hz}.jsonl");
@@ -173,7 +197,12 @@ class LogicTests
         Check(gaze.Update(800,true,true,false) && !gaze.Update(825,true,true,true), "dwell and STOP precedence");
         var rows=MotorGate.Read(args[0],"synthetic");
         RecordedClocks(Path.Combine(Path.GetDirectoryName(args[0]),"clocks"));
-        foreach(int hz in new[]{250,512}) Deadline(Path.Combine(Path.GetDirectoryName(args[0]),"clocks"),hz);
+        foreach(int hz in new[]{250,512})
+        {
+            string folder=Path.Combine(Path.GetDirectoryName(args[0]),"clocks");
+            FragmentedTail(folder,hz);
+            Deadline(folder,hz);
+        }
         Integrity(rows);
         Check(rows.Any(x=>x.command=="CLOSE") && rows.Any(x=>x.command=="REJECT") &&
               rows.Any(x=>x.power?.Length==40), "Python to SDK Wire");

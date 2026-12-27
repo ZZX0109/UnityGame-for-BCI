@@ -80,7 +80,7 @@ namespace Neuralife.G2
             bool aligned=samples>=1 && samples<=block && Math.Round(absolute*1000.0/hz)==p.tMs;
             if (p.quality=="lost")
                 return p.reason=="invalid_signal" && aligned ||
-                       p.reason=="flat_channel" && elapsed==period && p.tMs>=1000 && p.tMs<=600000;
+                       p.reason=="flat_channel" && aligned && p.tMs>=1000 && p.tMs<=600000;
             return p.quality=="ok" && (
                 p.reason=="end" && (Last.tMs>0 && elapsed==1 || aligned && samples<block) ||
                 p.reason=="duration" && elapsed==period && p.tMs==600000);
