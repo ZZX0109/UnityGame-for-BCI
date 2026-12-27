@@ -90,7 +90,9 @@ namespace Neuralife.R4Interaction
             {
                 sample.Held=state.Owner==3 && state.LastSide==hand;
                 sample.Gap=-depth;
-                sample.Slip=slip;
+                // Attachment freezes the reference position. Its incoming
+                // displacement describes approach, not motion under load.
+                sample.Slip=sample.Held && !state.ContinuedToolHold ? null : slip;
             }
             return sample;
         }

@@ -329,6 +329,7 @@ namespace Neuralife.R4Interaction
         // settle interval. Later touches do not identify the releasing hand.
         public int PreviousSide { get; private set; }
         public int LastSide { get; private set; }
+        public bool ContinuedToolHold { get; private set; }
         // Only this step's former owner may receive a loss cue. Dropped is the
         // persistent display state of a free object, not an input for new grips.
         int lostOwner, lastStep;
@@ -343,6 +344,7 @@ namespace Neuralife.R4Interaction
             // the actual completed step, including any missed observations.
             // Rejected samples must not replay one-step edges from the last frame.
             UnownedLift=false;
+            ContinuedToolHold=false;
             lostOwner=0;
             LossReason=null;
             Departure=null;
@@ -381,6 +383,7 @@ namespace Neuralife.R4Interaction
                 StableFrom=null;
                 Stable=0;
             }
+            ContinuedToolHold=!gap && !s.PriorLost && Owner==3 && next==3 && LastSide==s.ToolSide;
             PreviousSide=LastSide;
             if(next!=0) LastSide=next==3?s.ToolSide:next;
             if (s.Touch && !touched) emit("touch");

@@ -145,6 +145,11 @@ partial class Check
             TraceProbe(32768,args.Length>1?args[1]:null);
             return;
         }
+        if(args.Length>0 && args[0]=="--regrip")
+        {
+            Regrip(args[1]);
+            return;
+        }
         if(args.Length>0 && args[0]=="--staggered")
         {
             Staggered(args[1]);
@@ -203,6 +208,7 @@ partial class Check
         Stress(1406,2048,rapid:true);
         SlipChecks(args);
         TargetSlip();
+        Regrip();
         Objects();
         RepeatPlacements();
         Continuity();
