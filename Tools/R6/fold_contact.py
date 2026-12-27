@@ -121,8 +121,9 @@ def fold(
     feedback=True,
     trace=None,
     project=True,
+    stable_normal=False,
 ):
-    s = Surface(n, material, sub)
+    s = Surface(n, material, sub, stable_normal=stable_normal)
     p = Pair(
         s,
         0 if case == "zero" else 0.04 if case == "slick" else 0.55,

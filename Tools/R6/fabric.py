@@ -9,7 +9,8 @@ from trial import dump
 
 
 class Surface(Cloth):
-    def __init__(self, n=7, material=2, sub=4, *, compact=True):
+    def __init__(self, n=7, material=2, sub=4, *, compact=True, stable_normal=False):
+        self.stable_normal = stable_normal
         super().__init__(n, material, sub)
         tri = []
         for i, j in itertools.product(range(n - 1), repeat=2):
@@ -134,7 +135,15 @@ class Surface(Cloth):
         near = before + time[:, None] * delta
         normal = unit(now)
         crossed = dot(before, now) < 0
+        if self.stable_normal:
+            # At exact coplanarity the sign of a round-off residual is not a side.
+            # Choose the last resolved side first, then the oriented primitive.
+            crossed |= norm(now) < 1e-10
         normal[crossed] = unit(before[crossed])
+        if self.stable_normal:
+            coincident = crossed & (norm(before) < 1e-10)
+            if coincident.any():
+                normal[coincident] = unit(np.cross(u[coincident], v[coincident]))
         depth = 2 * self.thick - dot(now, normal)
         use = valid & (norm(near) < 2 * self.thick) & (depth > 0)
         if not use.any():

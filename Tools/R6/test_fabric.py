@@ -5,6 +5,17 @@ from pages import turn
 
 
 class Contact(unittest.TestCase):
+    def test_coplanar_contact_keeps_entry_side(self):
+        for sign in (-1, 1):
+            for residual in (-1e-17, 0, 1e-17):
+                c = Surface(n=5, stable_normal=True)
+                c.x[:4] = [[.02, residual, .02], [0, 0, 0], [.08, 0, 0], [0, 0, .08]]
+                old = c.x.copy()
+                old[0, 1] = .003 * sign
+                c.resolve(old, c.w, np.array([[0, 1, 2, 3]]))
+                self.assertGreater(sign * c.x[0, 1], .001)
+                self.assertLess(abs(c.x[:4, 1].sum()), 1e-10)
+
     def test_pad(self):
         c = Surface(n=4)
         v = c.pad(c.x[0], [0.1, 0.0, 0.0], 0.02, 0.01)

@@ -70,7 +70,7 @@ def run(dest, n=7):
     rows = []
     for i, (name, sub, mat) in enumerate(specs):
         trace = []
-        r = fold(name, sub, n=n, material=mat, trace=trace)
+        r = fold(name, sub, n=n, material=mat, trace=trace, stable_normal=True)
         first = None
         peak = force = 0.0
         post = events = 0
@@ -135,6 +135,7 @@ def run(dest, n=7):
             cmd=sys.argv,
             rows=rows,
             grid=n,
+            stable_normal=True,
             steps=len(x),
             sha256=hashlib.sha256(inputs.read_bytes()).hexdigest(),
         ),

@@ -175,7 +175,9 @@ namespace Neuralife.R6
                 var diff=now-before;
                 var near=before+diff*Clamp(-before.Dot(diff)/Math.Max(1e-14,diff.Dot(diff)));
                 if(near.Length>=Gap)continue;
-                var normal=before.Dot(now)<0?before:now;
+                // The sign of a sub-nanometre residual is unreliable at coplanarity.
+                var normal=before.Dot(now)<0||now.Length<1e-10?before:now;
+                if(normal.Length<1e-10)normal=x.Cross(y);
                 normal/=Math.Max(1e-10,normal.Length);
                 double depth=Gap-now.Dot(normal);
                 if(depth<=0)continue;
