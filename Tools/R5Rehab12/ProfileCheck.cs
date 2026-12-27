@@ -9,6 +9,8 @@ static partial class Check
     {
         var data=JsonSerializer.Deserialize<double[][]>(Console.ReadLine());
         var result=new[]{new RigProfile("Elena",data[0],data[1]),new RigProfile("RH5",data[2],data[3])};
+        if(data.Length==5)
+            result=result.Append(new RigProfile("Elena",data[0],data[4])).ToArray();
         foreach(var p in result)
         {
             var hand=new TerminalHand{Model=p.Model=="Elena"?0:1,Width=0};

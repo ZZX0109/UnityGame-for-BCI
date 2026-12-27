@@ -20,6 +20,8 @@ static partial class Check
         RouteTests(folder);
         GazeTests(folder);
         HomeTrials();
+        SignalChecks(folder);
+        ClockSoak();
         results["checks"]=assertions;
         var json=JsonSerializer.Serialize(results,new JsonSerializerOptions{WriteIndented=true});
         File.WriteAllText(Path.Combine(folder,"research.json"),json+"\n");
