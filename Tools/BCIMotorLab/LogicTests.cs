@@ -367,6 +367,153 @@ class LogicTests
               $"stop ordering={cases} causes={causes} active={active} source={source} fields={oldFields} repeated={repeats} backwards={backwards}");
     }
 
+    // A render loop can poll more than once at the same simulation time.
+    // Neither an empty read nor a delayed callback is a new decision.
+    static void IdlePolls()
+    {
+        int cases=0, causes=0, evidence=0, staleReports=0, replays=0;
+        foreach(string model in new[]{"M1","tangent"})
+        foreach(int last in new[]{0,16})
+        foreach(int advance in new[]{0,25})
+        foreach(int delta in new[]{-1,0,1})
+        foreach(string tail in new[]{"empty","beat","end","invalid_signal","drift","old_beat","old_stop","null"})
+        {
+            long now=8000;
+            var packets=new System.Collections.Generic.Queue<byte[]>();
+            byte[] Read() => packets.Count==0?null:packets.Dequeue();
+            using var old=new MotorSession(MotorTask.Gaze,false,"live",null,null,Read,()=>now);
+            using var live=new MotorSession(MotorTask.Gaze,false,"live",null,null,Read,()=>now);
+            MotorPacket Beat(int seq) => new MotorPacket {
+                session=live.Id,origin="live",model=model,unit="uV",channels=61,hz=512,
+                seq=seq,tMs=seq*125,command=seq>=16?"CLOSE":"REST",decision=seq==16,
+                reason=seq>=16?"":"warmup",prediction=seq>=16?"CLOSE":null,
+                score=seq>=16?.85:null,sentMs=now
+            };
+            void Send(MotorPacket p) =>
+                packets.Enqueue(System.Text.Encoding.UTF8.GetBytes(Neuralife.Sdk.Wire.Encode(p)));
+            var oldStart=Beat(0); oldStart.session=old.Id;
+            Send(oldStart); old.Step(0); old.Gate.Stop("manual_stop"); old.Dispose();
+            // The new session has an independent UTC history.
+            now=5000;
+            live.Step(0);
+            if(!live.Waiting) throw new Exception("prior clock leaked into waiting session");
+            var report=new MotorReport(live);
+            live.Looking=true;
+            for(int n=0;n<=last;n++)
+            {
+                now=5000+125*n;
+                Send(Beat(n)); live.Step(n*125);
+            }
+            int ms=125*last+advance;
+            report.Add(live,new MotorTick{ms=last*125});
+            int decisions=last==16?1:0;
+            if(report.Summary.decisions!=decisions || live.Fusion!=(last==16))
+                throw new Exception("bad idle prefix");
+            var lateReport=new MotorReport(live);
+            lateReport.Add(old,new MotorTick{ms=5000});
+            lateReport.Add(live,new MotorTick{ms=last*125});
+            if(lateReport.Ticks.Count!=1 || lateReport.Ticks[0].seq!=last ||
+               lateReport.Summary.termination!=null || lateReport.Summary.decisions!=decisions) staleReports++;
+
+            now+=40;
+            live.Step(ms); // no packet, no pending dispatch
+            if(live.Fusion || live.Decision || live.DelayMs.HasValue || live.Gate.Stopped)
+                throw new Exception("decision replay on empty poll");
+            now+=delta;
+            var beat=Beat(last+1);
+            if(tail=="old_beat") beat.session=old.Id;
+            if(tail=="drift") beat.score=.7;
+            if(tail!="empty") Send(beat);
+            if(tail=="null") packets.Enqueue(System.Text.Encoding.UTF8.GetBytes("null"));
+            if(tail is "end" or "invalid_signal" or "drift" or "old_stop" or "old_beat")
+            {
+                bool loss=tail=="invalid_signal";
+                var stop=Beat(last+2);
+                stop.tMs=beat.tMs+(loss?2:1); stop.reason=loss?"invalid_signal":"end";
+                stop.command="STOP"; stop.prediction=null; stop.score=null; stop.decision=false;
+                stop.quality=loss?"lost":"ok";
+                if(tail=="old_stop") stop.session=old.Id;
+                Send(stop);
+            }
+            string expected=delta<0?"live_clock_reversed":tail switch {
+                "empty" or "beat"=>null, "drift"=>"heartbeat_changed",
+                "old_stop" or "old_beat"=>"session_or_clock", "null"=>"invalid_live", _=>tail
+            };
+            live.Step(ms);
+            var tick=new MotorTick{ms=ms};
+            report.Add(live,tick);
+            if(live.Gate.Termination!=expected || report.Summary.termination!=expected) causes++;
+            bool terminal=expected is "end" or "invalid_signal";
+            if(tick.seq!=(terminal?last+2:last) || tick.sourceMs!=(terminal?
+               beat.tMs+(expected=="end"?1:2):last*125) || tick.command!=(expected==null?
+               last==16?"CLOSE":"REST":"STOP") || tick.dispatchMs.HasValue ||
+               expected!=null && (tick.prediction!=null || tick.score!=null || tick.gazeConfirmed!=null)) evidence++;
+            if(expected!=null)
+            {
+                Send(Beat(last+1));
+                int pending=packets.Count;
+                live.Step(ms);
+                if(packets.Count!=pending || !live.Gate.Stopped) replays++;
+            }
+            else if(tail=="beat")
+            {
+                now+=85; live.Step(beat.tMs);
+                if(live.Gate.Last?.seq!=last+1 || live.Gate.Stopped) replays++;
+            }
+            if(live.Decision || live.Fusion || tick.decision || report.Summary.decisions!=decisions) replays++;
+            cases++;
+        }
+        Check(cases==192 && causes+evidence+staleReports+replays==0,
+              $"idle polls={cases} causes={causes} evidence={evidence} stale reports={staleReports} replay checks={replays}");
+    }
+
+    static void ReplayIsolation(string path)
+    {
+        using var first=new MotorSession(MotorTask.Sync,false,"synthetic",path);
+        using var again=new MotorSession(MotorTask.Sync,false,"synthetic",path);
+        if(first.Id==again.Id || first.Gate.Session!=again.Gate.Session)
+            throw new Exception("replay fixture requires one stream and two runs");
+        var current=new MotorReport(again);
+        var previous=new MotorReport(first);
+        var schedule=path+".targets.csv";
+        File.WriteAllLines(schedule,new[]{"0,REST","1000,OPEN"});
+        current.ReadTargets(schedule);
+        for(int ms=0;ms<=1000;ms+=25) first.Step(ms);
+        var delayed=new MotorTick{ms=1000};
+        current.Add(first,delayed);
+        previous.Add(first,delayed);
+        first.Dispose();
+        again.Step(0);
+        current.Add(again,new MotorTick{ms=0});
+        current.Add(first,new MotorTick{ms=1025});
+        again.Step(25);
+        current.Add(again,new MotorTick{ms=25});
+        Check(previous.Summary.decisions==1 && current.Summary.decisions==0 &&
+              current.Ticks.Count==2 && current.Summary.termination==null &&
+              current.Ticks.All(t=>t.target=="REST" && t.command=="REST" && t.seq==0) &&
+              current.ElapsedMs==25 && current.Events.Count==1 && !again.Gate.Stopped,
+              "same-file replay isolates delayed decisions, stops and evaluation cues");
+    }
+
+    static void IdleWatchdog()
+    {
+        long now=9000;
+        var packets=new System.Collections.Generic.Queue<byte[]>();
+        using var live=new MotorSession(MotorTask.Sync,false,"live",null,null,
+            () => packets.Count==0?null:packets.Dequeue(),()=>now);
+        var p=new MotorPacket {session=live.Id,origin="live",model="M1",unit="uV",channels=61,hz=512,
+                                seq=0,tMs=0,command="REST",reason="warmup",sentMs=now};
+        packets.Enqueue(System.Text.Encoding.UTF8.GetBytes(Neuralife.Sdk.Wire.Encode(p)));
+        live.Step(0);
+        for(int i=0;i<10;i++) { now+=25; live.Step(250); }
+        Check(!live.Gate.Stopped && live.Gate.Last?.seq==0 && !live.Decision,
+              "empty polls preserve inclusive source timeout");
+        now++;
+        live.Step(251);
+        Check(live.Gate.Termination=="signal_timeout" && live.Gate.Last?.seq==0 && live.ActiveEstimate==null,
+              "empty polls never refresh the source watchdog");
+    }
+
     static void LiveBurst()
     {
         MotorPacket Row(int seq, long sent) => new MotorPacket {
@@ -654,6 +801,9 @@ class LogicTests
         QueueBoundaries();
         ReceiptClock();
         StopOrdering(Path.GetDirectoryName(args[0]));
+        IdlePolls();
+        IdleWatchdog();
+        ReplayIsolation(args[0]);
         var takeover = new MotorGate("new","external");
         takeover.Receive(P(0)); takeover.Stop("manual");
         Check(!takeover.Receive(P(1,"CLOSE")) && takeover.Command=="STOP", "manual takeover");

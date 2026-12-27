@@ -118,10 +118,12 @@ namespace Neuralife.G2
                 // A future send time must not become valid by waiting in the queue.
                 if (!Gate.CheckLiveBatch(pending,ms,received)) return;
             }
-            if (pending.Count==0) return;
+            // Once the stream starts, even an idle poll is a UTC observation.
+            // It cannot refresh the source clock or create a decision.
+            if (pending.Count==0 && Gate.Last==null) return;
+            if (!ReadLiveTime(out long now) || pending.Count==0) return;
             // Recheck the complete prefix on the dispatch clock. Do not let
             // a newly arrived decision reset an already expired watchdog.
-            if (!ReadLiveTime(out long now)) return;
             if (!Gate.CheckLiveBatch(pending,ms,now) || pending.Peek().tMs>ms) return;
             var due=pending.Dequeue();
             if (pending.Count>0 && pending.Peek().tMs<=ms)

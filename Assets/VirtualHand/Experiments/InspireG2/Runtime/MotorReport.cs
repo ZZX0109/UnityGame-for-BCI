@@ -141,9 +141,10 @@ namespace Neuralife.G2
 
         public void Add(MotorSession m, MotorTick row)
         {
-            // A shutdown callback may follow a manual stop or protocol fault.
-            // Keep one terminal frame and preserve the first cause.
-            if (previous=="STOP") return;
+            // A delayed callback from the previous run must not consume
+            // this run's cues or close its report. Replays of one input
+            // share a source session but have independent local IDs.
+            if (m.Id!=Summary.session || previous=="STOP") return;
             var p=m.Gate.Last;
             var s=Summary;
             row.rejectedMs=m.RejectedStepMs;
