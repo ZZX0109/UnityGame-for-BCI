@@ -111,14 +111,68 @@ class Ground(Hybrid):
         )
 
 
+EXTENDED = MANIFEST.with_name("cmu-extended.json")
+
+
+def extra_training(folder):
+    import json
+
+    base, extra, extension = [
+        json.loads(p.read_text()) for p in (MANIFEST, EXTRA, EXTENDED)
+    ]
+    if any(
+        m[key] != base[key]
+        for m in (extra, extension)
+        for key in ["repository", "commit"]
+    ):
+        raise ValueError("CMU source")
+    seen = {v["sha256"] for m in (base, extra) for v in m["files"].values()}
+    names = []
+    for key, meta in sorted(extension["files"].items()):
+        if (
+            key in base["files"]
+            or key in extra["files"]
+            or Path(key).name != key
+            or not key.endswith(".amc")
+            or meta["split"] != "train"
+            or base["files"][key[:2] + ".asf"]["split"] != "train"
+            or meta["sha256"] in seen
+        ):
+            raise ValueError("extended split")
+        data = (folder / key).read_bytes()
+        if (
+            len(data) != meta["size"]
+            or hashlib.sha256(data).hexdigest() != meta["sha256"]
+        ):
+            raise ValueError(key)
+        seen.add(meta["sha256"])
+        names.append(key[:-4])
+    return names
+
+
+class Blend:
+    def __init__(self, baseline, expanded):
+        self.baseline, self.expanded = baseline, expanded
+
+    def infer(self, x):
+        return 0.5 * (self.baseline.infer(x) + self.expanded.infer(x))
+
+
 def measure(args):
-    raw, stem, model, net, dev = args
+    raw, stem, model, net, dev, larger = args
     code, clip = stem.split("_")
     methods = [
         ("fusion", lambda c: Hybrid(c, model)),
         ("ground", lambda c: Ground(c, model, net, floor=0.0)),
     ]
-    if dev:
+    if larger:
+        both = Blend(model, larger[0])
+        heads = Blend(net, larger[1])
+        methods = [
+            methods[1],
+            ("expanded", lambda c: Ground(c, both, heads, floor=0.0)),
+        ]
+    elif dev:
         methods.append(
             ("bounds", lambda c: Ground(c, model, net, floor=0.0, weight=0.0))
         )
@@ -130,9 +184,13 @@ def measure(args):
     return stem, result
 
 
-def run(raw, old, dest, split):
+def run(raw, old, dest, split, variant="base"):
     raw, old, path = map(lambda x: Path(x).resolve(), (raw, old, dest))
-    if path.is_relative_to(ROOT) or split not in ("dev", "confirm"):
+    if (
+        variant not in ("base", "extended")
+        or path.is_relative_to(ROOT)
+        or split not in ("dev", "confirm")
+    ):
         raise ValueError("path or split")
     path.mkdir(exist_ok=False)
     dev = split == "dev"
@@ -146,10 +204,14 @@ def run(raw, old, dest, split):
             ("new", raw, files(raw, "new")),
             ("additional", raw, additional(raw)),
         ]
+    more = extra_training(raw) if variant == "extended" else []
+    if dev:
+        more = [k for k in more if k[:2] not in {d[:2] for d in DEVELOP}]
     for _, _, ids in batches:
-        if {k[:2] for k in clips} & {k[:2] for k in ids}:
+        if {k[:2] for k in clips + more} & {k[:2] for k in ids}:
             raise ValueError("participant leakage")
     model, net, count = train_ground(raw, clips)
+    larger = train_ground(raw, clips + more) if more else None
     meta = dict(
         sha=revision(),
         cmd=sys.argv,
@@ -161,9 +223,18 @@ def run(raw, old, dest, split):
             hashlib.sha256(p.read_bytes()).hexdigest() for p in (MANIFEST, EXTRA)
         ],
     )
+    if larger:
+        meta.update(
+            extended=more,
+            extended_frames=larger[2],
+            extra_manifest=hashlib.sha256(EXTENDED.read_bytes()).hexdigest(),
+        )
     dump(path / "manifest.json", meta)
     if not dev:
-        faults = study(old, factory=lambda cfg: Ground(cfg, model, net, floor=0.0))
+        base, head = (
+            (Blend(model, larger[0]), Blend(net, larger[1])) if larger else (model, net)
+        )
+        faults = study(old, factory=lambda cfg: Ground(cfg, base, head, floor=0.0))
         dump(path / "faults.json", faults)
         if any(r["untrusted_enabled"] for r in faults["rows"]):
             raise ValueError("unsafe control")
@@ -171,11 +242,17 @@ def run(raw, old, dest, split):
         for group, folder, ids in batches:
             motions = {}
             for stem, result in pool.map(
-                measure, [(folder, k, model, net, dev) for k in ids]
+                measure, [(folder, k, model, net, dev, larger) for k in ids]
             ):
                 motions[stem] = result
                 dump(path / (stem + ".json"), dict(meta, stem=stem, metrics=result))
-            report = {} if dev else summary(motions, ("fusion", "ground"))
+            report = (
+                {}
+                if dev
+                else summary(
+                    motions, ("ground", "expanded") if larger else ("fusion", "ground")
+                )
+            )
             dump(path / (group + ".json"), dict(meta, motions=motions, summary=report))
 
 
