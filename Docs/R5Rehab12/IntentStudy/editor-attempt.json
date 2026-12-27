@@ -1,0 +1,13 @@
+{
+  "commit": "2d20098ed1452e832f873d0bad89aca8671265ad",
+  "editor": "2022.3.62f3c1",
+  "runs": [
+    {
+      "run": "Neuralife.Rehab.EditMode",
+      "exit": 1,
+      "ok": false,
+      "reason": "no_valid_run"
+    }
+  ],
+  "device": "not_run"
+}
