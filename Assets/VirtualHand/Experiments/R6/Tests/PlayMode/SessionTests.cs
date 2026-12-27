@@ -6,6 +6,22 @@ namespace Neuralife.R6.Tests
 {
     public class SessionTests
     {
+        [UnityTest] public IEnumerator ShoulderElbowResetAndHalt()
+        {
+            var go=new GameObject("R6.1 shoulder + elbow");
+            var lab=go.AddComponent<R6Lab>();
+            yield return null;
+            lab.SetReach(1,CoupledReach.Policy.Trim);
+            lab.Paused=true;
+            for(int i=0;i<25;i++)lab.Single();
+            Assert.AreEqual(25,lab.ReachSteps);
+            lab.Halt();lab.Single();
+            Assert.AreEqual(25,lab.ReachSteps);
+            lab.SetReach(2,CoupledReach.Policy.Settle);
+            Assert.AreEqual(0,lab.ReachSteps);
+            Object.Destroy(go);
+            yield return null;
+        }
         [UnityTest] public IEnumerator StepWhilePaused()
         {
             var go=new GameObject("R6.1 single-step");

@@ -64,11 +64,17 @@ namespace Neuralife.R6
             public string session,source,stage;
             public int step,page,link;
             public bool stopped,held;
-            public double slipMm,joule;
+            public double slipMm,joule,wristMm,axisMm,peakNm;
+            public string reachMode,reachReason;
+            public int aidMs;
         }
         public void Export(){
+            var reach=Page==5&&twoLink?coupled:Page==3&&chain>0?sequence.Reach:null;
             var record=new Summary{session=Session,step=tick,page=Page,link=link,stopped=Stopped,held=pair.Held,
-                stage=chain>0?sequence.Stage:fixture.Stage,slipMm=pair.Slip*1000,joule=chain>0?sequence.Arm.Positive:exo.Positive,
+                stage=Page==3&&chain>0?sequence.Stage:Page==5?"reach":fixture.Stage,
+                slipMm=pair.Slip*1000,joule=reach!=null?reach.Positive:Page==3&&chain>0?sequence.Work:exo.Positive,
+                reachMode=reach==null?"":reach.Mode.ToString(),reachReason=reach?.Reason??"",
+                wristMm=reach?.ErrorMm??0,axisMm=reach?.AxisMm??0,peakNm=reach?.Peak??0,aidMs=reach?.ActiveMs??0,
                 source=Page==0&&local?"local replay":source==1?"optical 26":"desktop"};
             try{
                 saved="R61-"+Session+"-"+tick+".json";
@@ -96,6 +102,16 @@ namespace Neuralife.R6
         readonly Vector3[] corners=new Vector3[Sheet.N*Sheet.N];
         readonly Vector3[] cord=new Vector3[17];
         Roll roll;
+        bool twoLink;
+        int height=1, reachPolicy=(int)CoupledReach.Policy.Trim;
+        CoupledReach coupled;
+        public void SetReach(int target,CoupledReach.Policy policy)
+        {
+            twoLink=true;height=target;reachPolicy=(int)policy;chain=0;
+            if(link!=4)link=0;
+            source=0; ResetLab(5);
+        }
+        public int ReachSteps => coupled?.Samples??0;
         VirtualElbow exo;VirtualElbow[] comparison;
         VirtualElbow.Mode mode=VirtualElbow.Mode.Need;
         Mesh mesh;
@@ -168,7 +184,9 @@ namespace Neuralife.R6
             cloth=softTask==0?null:new Sheet((Sheet.Kind)(softTask-1));
             if(cloth!=null)cloth.Substeps=2<<quality;
             softRemainder=0;path=0;
-            padY=0;sequence=new KeySequence();pair=chain>0?sequence.Body:new Pinch3(cup);roll=new Roll(-60);exo=new VirtualElbow();
+            coupled=twoLink && Page==5?new CoupledReach((CoupledReach.Policy)reachPolicy,height):null;
+            var approach=twoLink && Page==3 && chain>0?new CoupledReach(aid?CoupledReach.Policy.Trim:CoupledReach.Policy.None):null;
+            padY=0;sequence=new KeySequence(approach);pair=chain>0?sequence.Body:new Pinch3(cup);roll=new Roll(-60);exo=new VirtualElbow();
             comparison=new[]{new VirtualElbow(),new VirtualElbow(),new VirtualElbow()};
             Stopped=pause=grip=turn=move=false;thumb=contact=true;
             clock=new LabClock();ring=new Eyelet();input=flexion=0;measuredReady=false;missed=0;stamp=-1;requireFresh=true;trackingOrigin=null;saved="";tick=0;status="";faultA=false;StartReplay();
@@ -176,7 +194,7 @@ namespace Neuralife.R6
         public void Halt()
         {
             clock.Stop();live?.Stop();replay?.Dispose();replay=null;Stopped=true;move=turn=grip=false;
-            sequence?.Stop("cancel");fixture?.Stop();pair?.Stop();cloth?.Stop();signal?.Stop();door?.Move(false,false,false,0,0);foam?.Step(0,0,false);
+            coupled?.Stop();sequence?.Stop("cancel");fixture?.Stop();pair?.Stop();cloth?.Stop();signal?.Stop();door?.Move(false,false,false,0,0);foam?.Step(0,0,false);
             exo?.Step(0,0,mode,false);roll?.Step(0,0,false,.01f);
         }
         void OnApplicationFocus(bool focus) { if (!focus) Halt(); }
@@ -233,6 +251,13 @@ namespace Neuralife.R6
                     break;
                 case 4: flexion=Mathf.MoveTowards(flexion,input,.018f);break;
                 case 5:
+                    if(coupled!=null){
+                        if(coupled.Samples>=301){pause=true;return;}
+                        coupled.Step();
+                        if(coupled.Stopped){sourceError=coupled.Reason;Halt();return;}
+                        if(coupled.Samples==301)pause=true;
+                        break;
+                    }
                     double goal=Math.PI/9+input*1.45;
                     exo.Step(goal,.88*3*(goal-Math.PI/9),mode,true);
                     for(int i=0;i<3;i++)comparison[i].Step(goal,.88*3*(goal-Math.PI/9),(VirtualElbow.Mode)i,true);
@@ -388,7 +413,7 @@ namespace Neuralife.R6
             for(int s=-1;s<=1;s+=2)Box(new Vector3((float)(pair.Radius*5+(grip?.04:.18))*s,.45f+(float)padY*5,0),Vector3.one*.08f,s==1||thumb?Aqua:Slate,Quaternion.identity);
             if(chain>0){
                 Box(new Vector3(.29f,.85f,.23f),new Vector3(.16f,.12f,.05f),Slate,Quaternion.identity);
-                status=sequence.Stage+"  "+sequence.Reason+"  retries "+sequence.Retries+"  J "+sequence.Arm.Positive.ToString("F2");
+                status=sequence.Stage+"  "+sequence.Reason+"  retries "+sequence.Retries+"  J "+sequence.Work.ToString("F2")+(sequence.Reach==null?"":"  wrist mm "+sequence.Reach.ErrorMm.ToString("F1"));
                 return;
             }
             status=(pair.Held?"Hold":pair.Y>0?"Slip / fall":"Table")+"   residual N "+pair.Residual.ToString("F2")+"  slip mm "+(1000*pair.Slip).ToString("F1");
@@ -476,6 +501,19 @@ namespace Neuralife.R6
                 Wrist(target,w);
                 if(!bones)return;
             }
+            else if(coupled!=null)
+            {
+                var upper=Quaternion.Euler((float)coupled.Shoulder*Mathf.Rad2Deg,0,0);
+                var fore=Quaternion.Euler((float)(coupled.Shoulder+coupled.Elbow)*Mathf.Rad2Deg,0,0);
+                e=shoulder+upper*Vector3.down*(float)coupled.Upper;
+                w=e+fore*Vector3.down*(float)coupled.Fore;
+                var off=Vector3.right*.075f;
+                Bar(shoulder+off,e+off,.04f,Aqua);Bar(e+off,w+off,.04f,Aqua);
+                Bar(e-off,e+off,.045f,Gold);
+                status="2 joint "+coupled.Mode+"  wrist "+coupled.ErrorMm.ToString("F1")+" mm  W+ "+
+                    coupled.Positive.ToString("F3")+" J  "+coupled.ActiveMs+" ms"+
+                    (coupled.Samples<301?"":coupled.Reached?"  reached":"  missed");
+            }
             else
             {
                 e=shoulder-Vector3.up*.30f;
@@ -558,7 +596,10 @@ namespace Neuralife.R6
                 if(cc!=chain){chain=cc;link=0;ResetLab(Page);}
                 if(chain>0){
                     GUILayout.BeginHorizontal();
-                    grip=GUILayout.Toggle(grip,"Close");thumb=GUILayout.Toggle(thumb,"Thumb");boost=GUILayout.Toggle(boost,"Plan");center=GUILayout.Toggle(center,"Center");aid=GUILayout.Toggle(aid,"Exo");
+                    grip=GUILayout.Toggle(grip,"Close");thumb=GUILayout.Toggle(thumb,"Thumb");boost=GUILayout.Toggle(boost,"Plan");center=GUILayout.Toggle(center,"Center");bool ex=GUILayout.Toggle(aid,"Exo");
+                    bool two=GUILayout.Toggle(twoLink,"2 joints / Trim");
+                    if(two!=twoLink || (two && ex!=aid)){twoLink=two;aid=ex;ResetLab(Page);}
+                    aid=ex;
                     GUILayout.EndHorizontal();
                 }else{
                 bool c=GUILayout.Toggle(cup,"Cup instead of key");
@@ -586,10 +627,18 @@ namespace Neuralife.R6
             if(Page==5)
             {
                 if(link==4)chestAvailable=GUILayout.Toggle(chestAvailable,"Chest reference available");
-                int choice=GUILayout.Toolbar((int)mode,new[]{"None","Fixed","Need","Teach","Bounded"});
-                if(choice!=(int)mode){mode=(VirtualElbow.Mode)choice;ResetLab(Page);}
+                bool two=GUILayout.Toggle(twoLink,"Coupled shoulder + elbow / scripted effort 88%");
+                if(two!=twoLink){twoLink=two;ResetLab(Page);}
+                if(twoLink){
+                    int h=GUILayout.Toolbar(height,new[]{"Low","Mid","High"});
+                    int policy=GUILayout.Toolbar(reachPolicy,new[]{"None","Fixed","Need","Bounded","Trim","Settle"});
+                    if(h!=height||policy!=reachPolicy)SetReach(h,(CoupledReach.Policy)policy);
+                }else{
+                    int choice=GUILayout.Toolbar((int)mode,new[]{"None","Fixed","Need","Teach","Bounded"});
+                    if(choice!=(int)mode){mode=(VirtualElbow.Mode)choice;ResetLab(Page);}
+                }
             }
-            if(Page==2 || Page>=4)
+            if(Page==2 || Page==4 || (Page==5 && !twoLink))
             {
                 GUILayout.Label(Page==2?(softTask==0?"Press / release":"Pinch first, slide, then release"):"Target");
                 input=GUILayout.HorizontalSlider(input,0,1);

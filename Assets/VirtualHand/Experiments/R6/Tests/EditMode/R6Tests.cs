@@ -14,6 +14,18 @@ namespace Neuralife.R6.Tests
             Assert.AreEqual(185,calls);
             Assert.AreNotEqual(c.Session,new LabClock().Session);
         }
+        [TestCase(CoupledReach.Policy.Trim)] [TestCase(CoupledReach.Policy.Settle)]
+        public void ShoulderElbowHandoff(CoupledReach.Policy policy)
+        {
+            var reach=new CoupledReach(policy);
+            var key=new KeySequence(reach);
+            for(int i=0;i<1401&&!key.End;i++)
+                key.Tick(key.Stage!="reach"&&key.Stage!="open",true,true,true,true,false);
+            Assert.AreEqual("done",key.Stage,key.Reason);
+            Assert.LessOrEqual(reach.ErrorMm,35);
+            Assert.That(reach.Positive,Is.GreaterThan(0).And.LessThanOrEqualTo(10));
+            Assert.IsTrue(reach.Stopped && reach.ShoulderAid==0 && reach.ElbowAid==0 && !key.Body.Held);
+        }
         [Test] public void KeyContinuityAndCancellation()
         {
             var q=new KeySequence();var key=q.Body;

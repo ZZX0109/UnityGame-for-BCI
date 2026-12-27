@@ -32,6 +32,23 @@ static class CoreChecks
     }
     public static void Main(string[] args)
     {
+        if(args.Length==3 && args[0]=="reach"){
+            System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
+            using var output=new System.IO.StreamWriter(args[2]);
+            int caseId=0;
+            foreach(string line in System.IO.File.ReadLines(args[1])){
+                var r=Causal.Parse(line,7);
+                var reach=new CoupledReach((CoupledReach.Policy)(int)r[0],(int)r[1],r[2],r[3],r[4],r[5],r[6]);
+                for(int k=0;k<=300;k++){
+                    reach.Step();
+                    if(reach.Stopped)throw new Exception(reach.Reason);
+                    output.WriteLine(string.Join(",",caseId,k,reach.Shoulder,reach.Elbow,reach.ShoulderAid,
+                                      reach.ElbowAid,reach.Positive,reach.Negative,reach.AxisMm,reach.ErrorMm));
+                }
+                caseId++;
+            }
+            return;
+        }
         if(args.Length==1){
             using var recording=new System.IO.StreamReader(args[0]);
             var decoder=Causal.Read(recording);
@@ -121,6 +138,32 @@ static class CoreChecks
         Verify(!bounded.Stopped&&bounded.Positive<=10&&bounded.Positive>0,"F gated");
         bounded.Step(1.4,1.4,VirtualElbow.Mode.Bounded,false);
         Verify(bounded.Stopped&&bounded.Aid==0,"F revoke");
+        foreach(var policy in new[]{CoupledReach.Policy.Trim,CoupledReach.Policy.Settle}){
+            var f=new CoupledReach(policy);
+            for(int n=0;n<=300;n++)f.Step();
+            Verify(f.Reached && f.Positive>0 && f.Positive<10 && f.Peak<=2,"coupled "+policy);
+            f.Stop();f.Step();
+            Verify(f.Stopped && f.ShoulderAid==0 && f.ElbowAid==0 && f.Samples==301,"coupled stop "+policy);
+            f=new CoupledReach(policy,strength:0);
+            for(int n=0;n<=300;n++)f.Step();
+            Verify(f.Positive==0 && !f.Reached && f.ActiveMs==0,"no intent "+policy);
+        }
+        foreach(var fault in new[]{"jam","delay","sensor","invalid","axis"}){
+            var f=new CoupledReach(CoupledReach.Policy.Trim,offset:fault=="axis"?.021:0);
+            for(int n=0;n<70;n++)f.Step();
+            f.Step(fault!="invalid",fault=="delay"?51:0,fault=="jam",fault=="sensor"?double.NaN:0);
+            f.Step();
+            Verify(f.Stopped && f.Samples<=70 && f.ShoulderAid==0 && f.ElbowAid==0,"coupled "+fault);
+        }
+        var linked=new KeySequence(new CoupledReach(CoupledReach.Policy.Trim));
+        for(int n=0;n<1401&&!linked.End;n++)
+            linked.Tick(linked.Stage!="reach"&&linked.Stage!="open",true,true,true,true,false);
+        Verify(linked.Stage=="done"&&linked.Turned&&linked.Work>0&&linked.Reach.ErrorMm<=35&&
+               linked.Reach.ShoulderAid==0&&!linked.Body.Held,"coupled interaction "+linked.Reason);
+        linked=new KeySequence(new CoupledReach(CoupledReach.Policy.Trim));
+        for(int k=0;k<75;k++)linked.Tick(false,true,true,true,true,false);
+        linked.Tick(false,true,true,true,true,false,true);
+        Verify(linked.End&&linked.Reason=="cancel"&&linked.Reach.ElbowAid==0&&linked.Reach.ShoulderAid==0,"coupled interrupt");
         var seq=new KeySequence();
         for(int n=0;n<1401&&!seq.End;n++)
             seq.Tick(seq.Stage!="reach"&&seq.Stage!="open",true,true,true,true,false);

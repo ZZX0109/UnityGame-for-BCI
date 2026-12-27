@@ -10,8 +10,10 @@ namespace Neuralife.R6
         public double X,Y,Z,Offset=.012;
         public int Count,Retries;
         public bool End,Turned;
-        public KeySequence(){Body.Rad=-Math.PI/5;}
-        public void Stop(string why){End=true;Reason=why;Body.Stop();Arm.Step(0,0,VirtualElbow.Mode.None,false);}
+        public readonly CoupledReach Reach;
+        public double Work => Reach==null ? Arm.Positive : Reach.Positive;
+        public KeySequence(CoupledReach reach=null){Body.Rad=-Math.PI/5;Reach=reach;}
+        public void Stop(string why){End=true;Reason=why;Reach?.Stop(why);Body.Stop();Arm.Step(0,0,VirtualElbow.Mode.None,false);}
         public void Tick(bool grip,bool thumb,bool plan,bool center,bool aid,bool pickOnly,bool cancel=false)
         {
             if(End)return;
@@ -22,6 +24,14 @@ namespace Neuralife.R6
             double degrees=Body.Rad*180/Math.PI;
             if(Stage=="reach"){
                 if(grip){Stop("early closure");return;}
+                if(Reach!=null){
+                    if((Reach.Mode!=CoupledReach.Policy.None)!=aid){Stop("reset after policy change");return;}
+                    Reach.Step();
+                    if(Reach.Stopped)Stop(Reach.Reason);
+                    else if(Reach.Reached){Stage="contact";Reach.Stop("handoff");}
+                    else if(Reach.Samples>=301)Stop("endpoint");
+                    return;
+                }
                 Arm.Step(1.2,2.28,aid?VirtualElbow.Mode.Need:VirtualElbow.Mode.None,true);
                 if(Math.Abs(Arm.Angle-1.2)<.13) Stage="contact";
                 return;
