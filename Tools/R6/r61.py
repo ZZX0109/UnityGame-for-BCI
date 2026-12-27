@@ -69,6 +69,11 @@ def demo(a, path):
             policy = "none" if command == "off" else "both"
         t = []
         s = unlock.scenario(a.seed)
+        approach = None
+        if a.coupled:
+            from transfer import measure
+
+            approach = measure(s, "bounded" if policy != "none" else "none")
         v = unlock.trial(
             s,
             policy,
@@ -81,6 +86,8 @@ def demo(a, path):
             ),
             t,
             cancel=int(value or 180) if command == "stop" else -1,
+            approach=approach,
+            brake=a.coupled,
             regrasp=command == "regrasp",
             guided=command == "retry",
             force_open=int(value or 165) if command == "open" else -1,
@@ -92,6 +99,7 @@ def demo(a, path):
                 dict(
                     schema="r6.trial/1",
                     sha=revision(),
+                    coupled=a.coupled,
                     policy=policy,
                     seed=a.seed,
                     inputs=s,
@@ -110,6 +118,7 @@ def main():
     p.add_argument("--task", default="X05_key_unlock")
     p.add_argument("--report")
     p.add_argument("--config")
+    p.add_argument("--coupled", action="store_true")
     a = p.parse_args()
     if not a.report and a.command != "demo":
         p.error("provide --report")

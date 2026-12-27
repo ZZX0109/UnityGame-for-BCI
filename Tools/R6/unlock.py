@@ -100,6 +100,7 @@ def trial(
     *,
     approach=None,
     regrasp=False,
+    brake=False,
 ):
     mode = "need" if policy in ("exo", "both") else "none"
     planner = policy in ("plan", "both")
@@ -288,6 +289,11 @@ def trial(
             # Return to the physical table using pad velocity. Wait for support before open.
             if key.support:
                 enter("place", k)
+            elif brake:
+                # A virtual clearance sensor at 0.25 mm resolution, sampled at step start.
+                # Brake the pads before first support, never constrain the falling body.
+                clearance = max(0.0, round((key.p[1] - key.rest) * 4000.0) / 4000.0)
+                shift[1] = -min(0.003, max(0.00012, clearance * 0.48))
             else:
                 shift[1] = -min(0.003, max(0.0001, center[1] - key.rest + 0.0001))
         if reason:

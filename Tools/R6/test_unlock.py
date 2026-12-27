@@ -31,6 +31,18 @@ class Chain(unittest.TestCase):
             trial(s, fault="recover", cancel=163, regrasp=True)["reason"], "cancel"
         )
 
+    def test_touchdown(self):
+        from transfer import coupled_trial
+
+        before = coupled_trial(scenario(75016), fault="recover", regrasp=True)
+        self.assertEqual(before["reason"], "sustained_penetration")
+        t = []
+        improved = coupled_trial(
+            scenario(75016), fault="recover", regrasp=True, brake=True, trace=t
+        )
+        self.assertTrue(improved["ok"])
+        self.assertTrue(t[-1]["state"]["table"] and not t[-1]["state"]["owner"])
+
     def test_negative(self):
         s = scenario(71004)
         for fault in (

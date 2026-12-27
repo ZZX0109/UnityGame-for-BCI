@@ -44,7 +44,7 @@ def measure(s, method):
 
 
 def coupled_trial(
-    s, method="bounded", guide=False, fault="", regrasp=False, trace=None
+    s, method="bounded", guide=False, fault="", regrasp=False, trace=None, brake=False
 ):
     r, rows = measure(s, method)
     t = s["onset"] + math.ceil(unlock.evidence() / 20)
@@ -61,6 +61,7 @@ def coupled_trial(
         approach=(r, rows),
         fault=fault,
         regrasp=regrasp,
+        brake=brake,
         trace=trace,
         guided=guide,
         signals=events,
@@ -213,5 +214,34 @@ def run(path, split):
     )
 
 
+def landing(folder, confirm):
+    path = Path(folder)
+    path.mkdir(exist_ok=False)
+    tab = []
+    failures = []
+    for seed in range(77000, 77100) if confirm else range(71000, 71020):
+        s = unlock.scenario(seed)
+        rows = [
+            coupled_trial(s, fault="recover", regrasp=True, brake=b)
+            for b in (False, True)
+        ]
+        tab.append(rows)
+        if not rows[-1]["ok"]:
+            failures.append([seed, rows[-1]["reason"], rows[-1]["stage"]])
+        dump(
+            path / f"land-{seed}.json",
+            dict(seed=seed, sha=revision(), s=s, input_hash=digest(s), rows=rows),
+        )
+        if len(tab) % 10 == 0:
+            print(seed, flush=True)
+    dump(
+        path / "landing.json",
+        dict(sha=revision(), pairs=pairs(tab, ["old", "brake"]), failures=failures),
+    )
+
+
 if __name__ == "__main__":
-    run(*sys.argv[1:])
+    if sys.argv[2] in ("land-dev", "land-confirm"):
+        landing(sys.argv[1], sys.argv[2] == "land-confirm")
+    else:
+        run(*sys.argv[1:])
