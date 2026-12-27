@@ -1300,6 +1300,64 @@ def check_staggered(path):
     print("PASS 3200 staggered records, 960 current claims and 320 past claims distinguished")
 
 
+def check_jaw_gaps(root):
+    from study import analyse
+    trials = list(root.glob("*/*/events.jsonl"))
+    combinations = set()
+    snapshots = rejected = 0
+    for path in trials:
+        trial = analyse([path.parent])[0]
+        m = trial["metrics"]
+        a,b,release = trial["tool_detachments"]
+        missing = a["step"]-7
+        swapped = a["side"]!=b["side"]
+        combinations.add((m["tool"],a["side"],swapped,missing,a["reserved"],m["condition"]))
+        require(missing in (1,3) and b["step"]==15+2*missing and a["reserved"]==b["reserved"] and
+                all(d["outcome"]=="lost" and d["reason"]=="tracking" and not d["pinching"]
+                    for d in (a,b)), "missing repeated gap or inherited pinch")
+        require(m["drops"]==m["gap_departures"]==2 and m["handle_gap_departures"]==2*swapped and
+                m["departure_missing_steps"]==2*missing and trial["causes"]=={"sample_gap":2}
+                and not m["training_eligible"] and not m["placed"], "handle counted as a target or gap ignored")
+        target = [e for e in trial["timeline"] if e["id"]==310]
+        require([e["t"] for e in target if e["event"]=="clamp"]==[4,12+missing,20+2*missing] and
+                [(e["t"],e["side"],e["reason"],e["tool_reason"],e["missing_steps"])
+                 for e in target if e["event"] in ("lost","slip")]==
+                [(d["step"],d["side"],"sample_gap","tracking",missing) for d in (a,b)],
+                "duplicate target loss or early re-grip")
+        require(release["side"]==a["side"] and release["outcome"]=="unclamp" and
+                release["reason"]=="open" and
+                [e["t"] for e in target if e["event"]=="release"]==[23+2*missing],
+                "cancelled opening mistaken for a release")
+        seen = set()
+        for snap in path.parents[1].glob("snapshots/*/events.jsonl"):
+            report = audit(snap.parent,archive=path.parent)
+            seen.add(report["last_step"])
+            item, = [r for r in report["last_frame"] if r["object_id"]==310]
+            require(item["owner"]==0 and item["departure_missing_steps"]==
+                    (1 if report["last_step"]==a["step"] else 2)*missing, "stale gap snapshot")
+            snapshots += 1
+        require(seen=={a["step"],b["step"]},"missing gap snapshots")
+        data = list(map(json.loads,path.read_text().splitlines()))
+        hints = list(map(json.loads,(path.parent/"feedback.jsonl").read_text().splitlines()))
+        for d in (a,b):
+            at = [r for r in hints if r["step"]==d["step"]]
+            require(len(at)==2 and {r["zone"] for r in at}=={6,7} and
+                    all(r["event"]=="observation" and r["reason"]=="drop" and
+                        r["side"]==d["side"] and r["object_id"]==310 and r["output"]=="no_data"
+                        for r in at), "incorrect jaw gap cue")
+            for key,value in (("held",True),("slip_m",.001),("gap_m",-.003),("x",.1),("y",.1),("z",.1)):
+                bad = (dict(r,**{key:value}) if r is at[0] else r for r in hints)
+                try:
+                    audit_streams(iter(data),bad)
+                except ValueError as exc:
+                    require("jaw gap" in str(exc),str(exc))
+                    rejected += 1
+                else:
+                    raise AssertionError("accepted stale jaw contact during missing step")
+    require(len(trials)==len(combinations)==64 and snapshots==128 and rejected==768, "incomplete jaw gaps")
+    print("PASS 64 repeated jaw gaps, 128 paired snapshots, 768 stale contact records rejected")
+
+
 def check_jaw_exchanges(root):
     from study import analyse
     trials = list(root.glob("*/*/events.jsonl"))
@@ -1499,6 +1557,7 @@ def main():
         check_detachments(Path(temp)/"detachments")
         check_jaw_loss(Path(temp)/"jaw")
         check_jaw_exchanges(Path(temp)/"jaw-exchanges")
+        check_jaw_gaps(Path(temp)/"jaw-gaps")
         check_staggered(Path(temp)/"staggered.csv")
         check_plates(Path(temp)/"plates")
         check_tool_reset(Path(temp)/"plates")

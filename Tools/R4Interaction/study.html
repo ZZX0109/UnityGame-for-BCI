@@ -77,10 +77,13 @@ function choose(index){
  coverage.textContent=detail+(m.motion_coverage==null?"":"　"+m.motion_samples+" / "+m.motion_expected+" 点 · "+pct(m.motion_coverage))+(m.handoffs?"　交接 "+m.handoffs+" 次":"");
  const holds=el("holds");
  holds.replaceChildren();
+ const gapLosses=new Set(active.timeline.filter(e=>e.reason==="sample_gap"&&e.event==="lost").map(e=>e.t+"/"+e.id));
  for(const d of active.tool_detachments||[]){
-  if(d.reason!=="grip_changed"||d.reserved_ids==null)continue;
+  const gap=gapLosses.has(d.step+"/"+d.object_id);
+  if((d.reason!=="grip_changed"&&!gap)||d.reserved_ids==null)continue;
   const from=d.side==="left"?"左手":"右手",to=d.handle_owner===1?"左手":"右手";
-  const change=from===to?from+"重新握柄":from+"交柄给"+to;
+  const change=gap?from+"夹取中断"+(!d.handle_owner?"，手柄已松开":from===to?"，仍由原手持柄":"，改由"+to+"持柄"):
+               from===to?from+"重新握柄":from+"交柄给"+to;
   const others=d.reserved_ids.filter(id=>id!==d.object_id).map(id=>"#"+id);
   const claims=[];
   if(d.tether_reserved)claims.push("原目标被占用 #"+d.object_id);
@@ -88,9 +91,10 @@ function choose(index){
   const claim=claims.join("，")||"未发现占用冲突";
   holds.append(node("div","第 "+d.step+" 步　"+change+"　"+claim,"warn"));
  }
- if(m.simultaneous_peak>1 || m.cancelled_openings || m.unfinished_holds || m.retained_missing_steps || m.gap_departures){
+ if(m.simultaneous_peak>1 || m.cancelled_openings || m.unfinished_holds || m.retained_missing_steps || m.gap_departures || m.handle_gap_departures){
   holds.append(node("div","同时持物峰值 "+show(m.simultaneous_peak)+"　撤销松手 "+show(m.cancelled_openings)+" 次　末步持有 "+show(m.unfinished_holds)+" 件"));
   if(m.gap_departures)holds.append(node("div","丢步后持有失效 "+m.gap_departures+" 次","warn"));
+  if(m.handle_gap_departures)holds.append(node("div","手柄丢步后失效 "+m.handle_gap_departures+" 次，单独统计","warn"));
   for(const w of active.holds||[]){
    const side=w.side==="left"?"左手":"右手";
    const status=w.pending_open_step!=null?"仍在等待松手":w.outcome==="unfinished"?"仍持有":labels[w.outcome]||w.outcome;

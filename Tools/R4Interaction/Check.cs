@@ -150,6 +150,11 @@ partial class Check
             Staggered(args[1]);
             return;
         }
+        if(args.Length>0 && args[0]=="--jaw-gap-demo")
+        {
+            JawGaps(args[1],"synthetic-jaw-gap-demo",true);
+            return;
+        }
         if(args.Length>0 && args[0]=="--jaw-demo")
         {
             JawExchanges(args[1],"synthetic-jaw-demo",true);
@@ -229,6 +234,7 @@ partial class Check
             OpeningGaps(System.IO.Path.Combine(args[0],"gaps"),args[1]);
             RepeatedExchanges(System.IO.Path.Combine(args[0],"swaps"),args[1]);
             JawExchanges(System.IO.Path.Combine(args[0],"jaw-exchanges"),args[1]);
+            JawGaps(System.IO.Path.Combine(args[0],"jaw-gaps"),args[1]);
             RejectionProbe(256,System.IO.Path.Combine(args[0],"refusals"));
             RetryProbe(1024,128,System.IO.Path.Combine(args[0],"retry-probe"));
             TraceProbe(512,System.IO.Path.Combine(args[0],"contact-probe"));

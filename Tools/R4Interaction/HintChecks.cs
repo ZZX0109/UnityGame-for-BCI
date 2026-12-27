@@ -216,6 +216,22 @@ partial class Check
         Expect(!jaw.Proxy.HasValue,"no proxy on excessive depth");
 
         observer.Stop();
+        trace=new Trace("test",17,"jaw_gap","Fake",.02,"fixture");
+        observer=new HintObserver(trace,FeedbackMode.Fake,.02);
+        jaw=new PatchSample{Id=310,Tool=301,Side=1,Zone=6,Gap=0,Held=true};
+        observer.Observe(1,jaw);
+        observer.Observe(2,jaw);
+        jaw.Gap=null; jaw.Held=false; jaw.Dropped=true;
+        int anchor=trace.Sequence;
+        Expect(observer.Observe(5,jaw)==PatchStatus.Drop && trace.Sequence==anchor+1 &&
+               observer.LastHint[0]=="drop  #310" && observer.Receipts[0]=="no_data",
+               "missing drop evidence after two skipped jaw samples");
+        observer.Observe(5,jaw);
+        observer.Observe(6,jaw);
+        Expect(trace.Sequence==anchor+1 && observer.Fake.Received.Count==1,
+               "replayed gap drop or stale command");
+        observer.Stop();
+
         trace=new Trace("test",17,"slip_recovery","Fake",.02,"fixture");
         observer=new HintObserver(trace,FeedbackMode.Fake,.02);
         observer.Observe(10,left);

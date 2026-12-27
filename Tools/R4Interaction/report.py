@@ -240,7 +240,7 @@ class JawAudit:
                 and type(start.get("jaw_tool")) is int and start["jaw_tool"] > 0, "jaw metadata")
         self.tool = start["jaw_tool"]
         self.grip = self.holder = "none"
-        self.change_step = self.invalidated = self.loss = self.pending = None
+        self.change_step = self.invalidated = self.loss = self.pending = self.gap_step = None
         self.detachments = None
         self.target = 0
         self.receiver = None
@@ -333,6 +333,8 @@ class JawAudit:
                 require((step,obj,side) == self.pending and row["tool_id"] == self.tool, "wrong loss actor")
                 if self.detachments is not None:
                     require(row.get("release_signal") is False, "lost target claims a verified unclamp")
+                    if row.get("step_gap") is True:
+                        self.gap_step = step
                 if self.claims:
                     require(row.get("bound_after") is self.detachments[-1]["tether_reserved"],
                             "jaw claim contradicts object binding")
@@ -343,6 +345,11 @@ class JawAudit:
             if event != "observation" or row["zone"] < 6:
                 return
             require(row["tool_id"] == self.tool, "foreign jaw")
+            # JawFeedback cannot establish either tip's continuity on this step.
+            if step == self.gap_step:
+                require(row["valid"] is False and row["reason"] in ("drop","invalid")
+                        and row.get("held") is False and all(k in row and row[k] is None
+                        for k in ("gap_m","slip_m","proxy","x","y","z")), "jaw gap carries contact evidence")
             if row["reason"] == "drop":
                 require(self.loss == (step,obj,side) and self.pending is None, "orphan jaw drop")
             if row["valid"]:

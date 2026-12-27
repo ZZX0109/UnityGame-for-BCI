@@ -130,8 +130,14 @@ def measure(folder):
                                          if "hold_gap_v" in start else None)
     capture["departure_missing_steps"] = (sum(w["departure_missing_steps"] for w in windows)
                                           if "departure_gap_v" in start else None)
-    capture["gap_departures"] = (sum(d["reason"]=="sample_gap" for d in result["departures"])
+    # Keep handle interruptions out of object counts without clearing the
+    # training exclusion. A hand change can invalidate both on the same step.
+    gaps = {(d["step"],d["object_id"],d["side"]):d for d in result["departures"] or []
+            if d["reason"]=="sample_gap"}
+    capture["gap_departures"] = (sum(obj!=tool for _,obj,_ in gaps)
                                  if result["departures"] is not None else None)
+    capture["handle_gap_departures"] = (sum(obj==tool for _,obj,_ in gaps)
+                                        if tool and result["departures"] is not None else None)
     usable = (result["status"]=="ended" and result["stop_reason"]=="Manual" and
               bool(objects) and not capture["unfinished_holds"])
     drops = sum(r["drops"] for r in summaries if r["object_id"]!=tool) if summaries else None
@@ -164,7 +170,13 @@ def measure(folder):
                 track.pop(obj,None)
             if kind=="release" and event.get("handoff_to"):
                 kind="handoff"
-            timeline.append(dict(t=event["step"],id=obj,event=kind,side=event["side"],reason=event.get("reason")))
+            entry = dict(t=event["step"],id=obj,event=kind,side=event["side"],reason=event.get("reason"))
+            key = event["step"],obj,event["side"]
+            if kind=="lost" and key in gaps:
+                if key in jaw_losses:
+                    entry["tool_reason"] = entry["reason"]
+                entry.update(reason="sample_gap",missing_steps=gaps[key]["missing_steps"])
+            timeline.append(entry)
     zones = defaultdict(list)
     for h in hints:
         if h["event"]=="observation" and h["valid"] and h["proxy"] is not None:
@@ -181,8 +193,10 @@ def measure(folder):
                    peak_mm=round(max(depths)*1000,4) if depths else None,
                    open_delay_ms=median(timing) if timing else None)
     metrics.update(capture)
-    causes = Counter(r["reason"] for r in result["tool_detachments"] or [] if r["outcome"]=="lost")
-    causes.update(r["reason"] for r in result["departures"] or [] if r["reason"] and r["previous_owner"]!=3)
+    causes = Counter(gaps.get((r["step"],r["object_id"],r["side"]),r)["reason"]
+                     for r in result["tool_detachments"] or [] if r["outcome"]=="lost")
+    causes.update(r["reason"] for r in result["departures"] or []
+                  if r["reason"] and r["previous_owner"]!=3 and r["object_id"]!=tool)
     roster = [r["id"] for r in start.get("settle_rules",[]) if r["id"]!=tool]
     actors = sorted({(a["object_id"],a["side"]) for a in result["acquisitions"] if a["object_id"]!=tool})
     return dict(metrics=metrics, holds=windows, actors=actors, roster=roster, targets=objects, segments=segments, timeline=timeline, zones=matrix,
@@ -235,7 +249,7 @@ def analyse(folders):
         m.update(trial["comparison"]["off"])
         m["training_eligible"] = bool(m["usable"] and counts and m["acquired"]==counts
                 and m["wrong"] is not None and m["drops"] is not None and not m["unfinished_holds"]
-                and not m["retained_missing_steps"] and not m["gap_departures"]
+                and not m["retained_missing_steps"] and not m["gap_departures"] and not m["handle_gap_departures"]
                 and m["motion_status"] in ("complete","off"))
         if m["training_eligible"]:
             prior.append(m)
@@ -281,6 +295,7 @@ def main():
                       ("--exchange-demo","audit ten synthetic handoffs and motion gaps"),
                       ("--concurrent-demo","review simultaneous holds and cancelled openings"),
                       ("--gap-demo","review a retained hold after missed steps"),
+                      ("--jaw-gap-demo","compare repeated jaw gaps, handle changes and re-grips"),
                       ("--jaw-demo","compare jaw reservations during handle exchanges"),
                       ("--swap-demo","compare repeated exchanges with missing steps on one cup")):
         demo.add_argument(flag,dest="demo",action="store_const",const=flag,help=desc)

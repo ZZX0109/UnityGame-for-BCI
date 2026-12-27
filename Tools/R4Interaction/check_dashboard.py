@@ -1,4 +1,4 @@
-"""Smoke check --demo, optionally followed by --exchange-demo --concurrent-demo --gap-demo --swap-demo and --jaw-demo."""
+"""Smoke check --demo, optionally followed by --exchange-demo --concurrent-demo --gap-demo --swap-demo --jaw-demo and --jaw-gap-demo."""
 from playwright.sync_api import sync_playwright, expect
 from pathlib import Path
 import sys, json, re, shutil
@@ -140,6 +140,30 @@ with sync_playwright() as p:
                     expect(tab.locator('#chart circle')).to_have_count(1)
             assert tab.evaluate('document.documentElement.scrollWidth<=innerWidth')
             print(width,"PASS 24 jaw exchanges with distinct claims, one loss and re-grip")
+        if len(sys.argv)>7:
+            tab.close()
+            tab=page(width,errors,requests)
+            tab.set_content((Path(sys.argv[7])/'index.html').read_text(encoding='utf-8'))
+            expect(tab.locator('.run')).to_have_count(8)
+            for i in range(8):
+                tab.locator('.run').nth(i).click()
+                expect(tab.locator('#meta')).to_contain_text("餐夹连续夹取" if i<4 else "镊子连续夹取")
+                holds=tab.locator('#holds')
+                expect(holds).to_contain_text("丢步后持有失效 2 次")
+                expect(holds).to_contain_text("原目标被占用 #310" if i%2 else "未发现占用冲突")
+                expect(holds).to_contain_text("仍由原手持柄" if i%4<2 else "改由右手持柄")
+                assert ("手柄丢步后失效 2 次" in holds.inner_text())==(i%4>=2)
+                lost=tab.locator('.event').filter(has_text="丢步后失效  #310")
+                expect(lost).to_have_count(2)
+                for j,t in enumerate((10,21)):
+                    lost.nth(j).click()
+                    expect(tab.locator('#seek')).to_have_value(str(t))
+                    expect(tab.locator('#chart circle')).to_have_count(0)
+                tab.locator('.event').filter(has_text="夹住").last.click()
+                expect(tab.locator('#seek')).to_have_value("26")
+                expect(tab.locator('#chart circle')).to_have_count(1)
+            assert tab.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            print(width,"PASS repeated jaw gaps, handle and target separation, re-grip")
         assert not errors and not requests,(errors,requests)
         print(width,"PASS layout, select, seek, replay, JSON export/import, no remote requests")
         tab.close()

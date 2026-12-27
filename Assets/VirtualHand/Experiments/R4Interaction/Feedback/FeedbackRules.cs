@@ -177,9 +177,18 @@ namespace Neuralife.R4Interaction
             var key=(p.Side,p.Id,p.Zone);
             if(!state.TryGetValue(key,out var h)) state[key]=h=new History();
             if(step<=h.Last) return PatchStatus.NoData;
-            if(step!=h.Last+1) { h.ForgetContact(); h.Penetrating=false; }
+            // A host-confirmed drop belongs to the previous holder. A gap
+            // invalidates the contact, not that ownership transition.
+            bool gap=step!=h.Last+1;
+            bool jawLoss=gap && p.Zone>=6 && h.Tool==p.Tool && h.Held && p.Dropped;
+            if(gap) { h.ForgetContact(); h.Penetrating=false; }
             h.Last=step;
             h.Tool=p.Tool;
+            if(jawLoss)
+            {
+                Emit(step,new PatchSample{Side=p.Side,Id=p.Id,Zone=p.Zone,Tool=p.Tool},"drop",false);
+                return PatchStatus.Drop;
+            }
             bool dropped=p.Dropped && h.Held;
             if(!p.Valid || p.Gap<-.002f)
             {
