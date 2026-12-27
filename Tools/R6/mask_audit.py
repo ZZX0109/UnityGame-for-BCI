@@ -9,7 +9,7 @@ from body import MASKS
 from trial import dump, revision
 
 
-def study(folder, *, landmarks=True):
+def study(folder, *, landmarks=True, factory=None):
     out = []
     for code in ["01", "11"]:
         raw = list(frames(folder / (code + ".asf"), folder / (code + "_01.amc")))
@@ -19,7 +19,7 @@ def study(folder, *, landmarks=True):
             }
             cfg = calibration([visible(z) for z in raw[:10]])
             for fault, bad in [("brief", 3), ("long", 18), ("swap", 5), ("weak", 6)]:
-                model = Sparse(cfg, landmarks=landmarks)
+                model = factory(cfg) if factory else Sparse(cfg, landmarks=landmarks)
                 a = 40
                 end = a + bad
                 recovered = None

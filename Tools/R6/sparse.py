@@ -322,7 +322,7 @@ class Sparse(Moving):
         return result
 
 
-def evaluate(folder, code, *, include_old=True):
+def evaluate(folder, code, *, include_old=True, extra=()):
     asf = folder / (code + ".asf")
     amc = folder / (code + "_01.amc")
     if amc.stem.split("_")[0] != asf.stem:
@@ -354,7 +354,9 @@ def evaluate(folder, code, *, include_old=True):
             if include_old
             else []
         )
-        for name, solver in solvers + [("landmarks", Sparse(cfg))]:
+        for name, solver in (
+            solvers + [("landmarks", Sparse(cfg))] + [(n, f(cfg)) for n, f in extra]
+        ):
             first = None
             errors = []
             worst = (0, 0)
