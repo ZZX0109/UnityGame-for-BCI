@@ -7,9 +7,36 @@ import re
 import sys
 from collections import Counter
 
+COUNTS = ("tracking_lost", "timeout", "auto_return")
 COLUMNS = ("round", "input", "seed", "outcome", "first_attempt_s", "elapsed_s",
            "groups", "attempts", "stores", "undos", "hints", "interruptions",
-           "tracking_lost", "timeout", "auto_return")
+           *COUNTS, "level", "side", "goal", "policy", "source", "left_stores", "right_stores")
+GEOMETRY = ("reach", "spacing", "scale", "lift", "near", "far", "ceiling", "limitX", "belowEyes")
+SETTINGS = ("seed", "input", "source", "side", "level", "goal", "policy", *GEOMETRY)
+STORES = ("Stored", "Matched", "Won")
+
+
+def configuration(row, n):
+    mode = row["input"]
+    if mode not in ("ControllerRay", "Mouse", "PinchPractice", "ExternalHold"):
+        raise ValueError(f"Line {n}: unknown input")
+    # Old logs identified neither the course nor the controller hand.
+    new = {"level", "goal", "policy", "source", "side"}
+    if not new.intersection(row):
+        row.update(level=0, side="Either", goal=6, policy="Classic", source=mode)
+        return False
+    if not new.issubset(row):
+        raise ValueError(f"Line {n}: missing course fields")
+    level, goal, policy = row["level"], row["goal"], row["policy"]
+    if (type(level) is not int or type(goal) is not int or level not in range(4) or
+            goal != (2 * level if level else 6) or policy not in ("Classic", "Fixed", "Adaptive") or
+            (policy == "Classic") != (level == 0) or row["side"] not in ("Either", "Left", "Right") or
+            (row["source"] != mode and not (mode == "ExternalHold" and row["source"] == "W02"))):
+        raise ValueError(f"Line {n}: invalid course")
+    for key in GEOMETRY:
+        if type(row.get(key)) not in (float, int) or not math.isfinite(row[key]):
+            raise ValueError(f"Line {n}: invalid {key}")
+    return True
 
 
 def report(lines):
@@ -24,28 +51,45 @@ def report(lines):
         for name in ("seed", "groups", "slots", "stores", "undos", "attempts", "hints", "interruptions"):
             if type(row.get(name)) is not int or (name != "seed" and row[name] < 0):
                 raise ValueError(f"Line {n}: invalid {name}")
+        versioned = configuration(row, n)
         if action == "start":
             if key in sessions:
                 raise ValueError(f"Line {n}: duplicate round")
-            if row["input"] not in ("ControllerRay", "Mouse", "PinchPractice", "ExternalHold"):
-                raise ValueError(f"Line {n}: unknown input")
-            sessions[key] = dict(first=None, counts=Counter(), row=row, won=None, ended=False)
+            sessions[key] = dict(first=None, counts=Counter(), row=row, won=None, ended=False,
+                                 sides=Counter(), versioned=versioned)
         if key not in sessions:
             raise ValueError(f"Line {n}: missing start")
         current = sessions[key]
         previous = current["row"]
-        if previous["input"] != row["input"] or row["seed"] != previous["seed"]:
-            raise ValueError(f"Line {n}: configuration changed")
+        if current["ended"] or current["versioned"] != versioned or any(
+                row.get(k) != previous.get(k) for k in SETTINGS):
+            raise ValueError(f"Line {n}: configuration changed or round ended")
         t = row["seconds"]
-        if not math.isfinite(t) or t < 0 or t < previous["seconds"]:
+        if type(t) not in (int, float) or not math.isfinite(t) or t < 0 or t < previous["seconds"]:
             raise ValueError(f"Line {n}: invalid timestamp")
-        if (row["groups"] not in range(7) or row["slots"] not in range(8) or
-                row["stores"] - row["undos"] != row["groups"]*3 + row["slots"]):
+        if (row["groups"] > row["goal"] or row["slots"] not in range(8) or
+                row["stores"] - row["undos"] != row["groups"] * 3 + row["slots"] or
+                row["stores"] > row["attempts"]):
             raise ValueError(f"Line {n}: inconsistent tray")
+        if versioned:
+            if (row["stores"] != previous["stores"] + int(action in STORES) or
+                    row["groups"] != previous["groups"] + int(action in ("Matched", "Won")) or
+                    row["undos"] != previous["undos"] + int(action == "undo") or
+                    (action == "start" and any(row[k] for k in ("stores", "undos", "attempts", "hints", "interruptions"))) or
+                    (current["counts"]["setup_blocked"] and row["attempts"])):
+                raise ValueError(f"Line {n}: inconsistent event totals")
+            if action in STORES or action == "held":
+                hand = row.get("hand")
+                valid = (-1,) if row["input"] == "Mouse" else (0, 1)
+                if (type(hand) is not int or hand not in valid or
+                        row["side"] == "Left" and hand != 0 or row["side"] == "Right" and hand != 1):
+                    raise ValueError(f"Line {n}: invalid side")
+                if action in STORES:
+                    current["sides"][hand] += 1
         if current["first"] is None and action in ("held", "Stored", "Matched"):
             current["first"] = t
         if action == "Won":
-            if row["groups"] != 6 or row["slots"] or current["won"] is not None:
+            if row["groups"] != row["goal"] or row["slots"] or current["won"] is not None:
                 raise ValueError(f"Line {n}: invalid win")
             current["won"] = row
         if action == "round_end":
@@ -56,9 +100,14 @@ def report(lines):
     for key, session in sessions.items():
         row = session["won"] or session["row"]
         status = "won" if session["won"] else "reset" if session["ended"] else "unfinished"
+        if session["counts"]["setup_blocked"]:
+            status = "blocked"
+        sided = session["versioned"] and row["input"] != "Mouse"
         yield {**{k: row[k] for k in COLUMNS if k in row}, "round": key,
                "first_attempt_s": session["first"], "elapsed_s": row["seconds"],
-               "outcome": status, **{k: session["counts"][k] for k in COLUMNS[-3:]}}
+               "outcome": status, **{k: session["counts"][k] for k in COUNTS},
+               "left_stores": session["sides"][0] if sided else None,
+               "right_stores": session["sides"][1] if sided else None}
 
 
 if __name__ == "__main__":
