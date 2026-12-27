@@ -143,15 +143,15 @@ def frames(asf, amc):
         yield {k: v[i] for k, v in p.items()}
 
 
-def evaluate(asf, amc):
+def evaluate(asf, amc, factory=None):
     poses = [
         {MAP[k]: p for k, p in raw.items() if k in MAP} for raw in frames(asf, amc)
     ]
     profile = calibrate(poses[0])
     out = []
     for level, mask in enumerate(MASKS):
-        for full in [False, True]:
-            solver = Solver(profile, full)
+        for full in [False, True] if factory is None else [True]:
+            solver = Solver(profile, full) if factory is None else factory(poses[0])
             scores = []
             drift = []
             flags = limits = 0

@@ -73,3 +73,25 @@ class Body(unittest.TestCase):
         self.assertGreater(sum(neutral["region"]), 1000)
         self.assertTrue(skin.deform(scale=1.25)["p95"] > neutral["p95"])
         self.assertGreater(skin.deform(twist=80)["delta"], 0.01)
+
+
+class Axis(unittest.TestCase):
+    def test_masked_rotation_and_loss(self):
+        from heading import Moving
+
+        p = Profile()
+        neutral = reference(p, 0)
+        solver = Moving(neutral)
+        for i in range(20):
+            theta = i * 0.04
+            c, s = np.cos(theta), np.sin(theta)
+            R = np.array([[c, 0, -s], [0, 1, 0], [s, 0, c]])
+            frame = {k: R @ neutral[k] for k in MASKS[2]}
+            ans = solver.solve(frame)
+            self.assertLess(ans["drift"], 1e-6)
+            self.assertTrue(ans["limits"] == 0)
+        self.assertLess(
+            np.linalg.norm(ans["joints"]["Lhip"] - R @ neutral["Lhip"]), 0.01
+        )
+        self.assertIsNone(solver.solve({**frame, "Lknee": neutral["Lknee"]}))
+        self.assertIsNone(solver.solve(frame))
