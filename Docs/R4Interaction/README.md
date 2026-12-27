@@ -19,6 +19,7 @@ dotnet run --project Tools/R4Interaction/Check.csproj -- --staggered MyStaggered
 dotnet run --project Tools/R4Interaction/Check.csproj -- --regrip MyRegrip.csv
 dotnet run --project Tools/R4Interaction/Check.csproj -- --cooldown MyCooldown.csv
 dotnet run --project Tools/R4Interaction/Check.csproj -- --multi-contact MyMulti.csv
+dotnet run --project Tools/R4Interaction/Check.csproj -- --regions MyRegions.csv
 python Tools/R4Interaction/unity_evidence.py
 ```
 
@@ -48,11 +49,17 @@ python Tools/R4Interaction/unity_evidence.py
 
 打开 `MyStaggered.csv` 可查看 3200 组离线合夹记录。每轮从一次原目标失效开始，步号 1 是再次按下后的第一步。试次中的 `free_at` 表示 #310 解除占用的步号，`contact_at` 表示当前目标恢复双侧接触的步号。两者相差最多四步。按 `reason` 筛选可区分当步仍被占用的 `owned` 和恢复接触时已过期的按压 `retry_pinch`。正常接近时拒绝和重按栏留空。步号来自合成输入，不能换算为设备响应时间。
 
+打开 `MyRegions.csv` 对照 3072 组同物区域恢复。按 `reverse` 分组可比较正反读取顺序。另有 96 组同一步切换和 3840 组并发提示断言，仅在命令行报告。
+
+- `anchor` 是持续观察的区域，`returning` 是恢复区域。0、5 分别为拇指和掌面，6、7 为两个夹头。两区先同时接触，随后一区缺测。若 `continuous=False`，两区都中断。
+- 筛选 Fake、50 Hz、步差 9、`sliding=True`。若另一处始终保持同类状态，恢复区仍显示接触、滑移和稳定，三个回执均为 `continuing`，恢复阶段的 `requests` 为 0。两区都中断时，应看到三个 simulated 和三次请求。提前一步时仍为 cooldown。
+- 空白表示该条件未启用提示或未设置滑移事件。Visual 只记录视觉提示，Unsupported 记录请求和不支持回执。表中为合成观察，不能据此推断抓取成功率或真实触觉。
+
 打开 `MyMulti.csv` 查看 1152 组丢步后多物重触。每组先接触一个目标，再让两个目标同时恢复接触。试次只检查反馈。不同夹头碰到不同物体时不会据此判定已夹起。另有 96 组持有脱落的独立断言，不计入这份 CSV。
 
 - `tool` 为 0、301、302 时分别表示徒手、餐夹、镊子。`step_delta` 是两次接触确认的步号差。按 `reverse` 配对，除读取顺序外，输入和结果应一致。
 - 筛选 Fake、50 Hz、同一侧且未失追。间隔 8 步时，原目标仍在冷却，新目标产生一次请求。间隔 9 步时，两件物体都能产生请求。左右手分别计时。
-- `summary` 与 `receipt` 是此步的手侧摘要，每侧只展示一条。优先显示实际处理结果，其次是冷却、静默和缺测。同级时依次按提示类型和较小的物体编号选择。事件流保留全部记录。失追或关闭时两栏留空，`requests` 为该步实际请求数。
+- `summary` 与 `receipt` 是此步的手侧摘要，每侧只展示一条。优先显示实际处理结果，其次是冷却、静默、缺测和持续状态。同级时依次按提示类型和较小的物体编号选择。事件流保留全部记录。失追或关闭时两栏留空，`requests` 为该步实际请求数。
 
 打开 `MyCooldown.csv` 查看 1536 组接触与重绑对照。每行包含单一工具、原手侧和最终手侧、读入顺序、提示模式及步长。命令还会独立检查 144 组两次持物的情形，这部分只输出断言结果。
 
