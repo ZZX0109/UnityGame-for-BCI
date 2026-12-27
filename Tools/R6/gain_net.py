@@ -49,7 +49,7 @@ def models(rows):
                 yield f"relu{width}x{epoch+1}", Decoder(z, [net])
 
 
-def select(rows):
+def select(rows, *, refine=False):
     if len(rows) != 60 or {(r["person"], r["session"]) for r in rows} != {
         (p, s) for p in range(1, 31) for s in (1, 2)
     }:
@@ -88,7 +88,16 @@ def select(rows):
         ),
         key=lambda k: scores[k]["utility"],
     )
-    return choice, nets[choice], scores
+    return choice, (nets["raw"], nets[choice]) if refine else nets[choice], scores
+
+
+def noncommand(old, new):
+    # Preserve every old reject, rest, close, and open decision exactly.
+    return np.where(np.isin(old, [3, 4, 5, 6]) & np.isin(new, [3, 4, 5, 6]), new, old)
+
+
+def refine_only(row, pair):
+    return noncommand(*(classify(row, m) for m in pair))
 
 
 def run(folder, dest, split):
@@ -96,17 +105,29 @@ def run(folder, dest, split):
     if path.is_relative_to(ROOT) or path.exists():
         raise ValueError("new external file")
     records = list(emg.uci(Path(folder) / "uci.zip"))
-    choice, m, scores = select([study.extract(r) for r in records if r.person <= 30])
+    choice, m, scores = select(
+        [study.extract(r) for r in records if r.person <= 30], refine=split == "refine"
+    )
     result = dict(
         sha=revision(), cmd=sys.argv, dev=scores, selected=choice, thresholds=CUT
     )
-    if split == "regression":
+    if split in ("regression", "refine"):
         test = [study.extract(r) for r in records if r.person > 30]
         if len(test) != 12 or {(r["person"], r["session"]) for r in test} != {
             (p, s) for p in range(31, 37) for s in (1, 2)
         }:
             raise ValueError("regression split")
-        result["test"] = temporal.stats(test, m, LABELS, classify)
+        result["test"] = temporal.stats(
+            test, m, LABELS, refine_only if split == "refine" else classify
+        )
+        if split == "refine":
+            baseline = temporal.stats(test, m[0], LABELS, classify)
+            result["baseline"] = baseline
+            if any(
+                result["test"][key] != baseline[key]
+                for key in ("rest_starts", "rejected")
+            ):
+                raise ValueError("command mismatch")
     elif split != "dev":
         raise ValueError(split)
     dump(path, result)
