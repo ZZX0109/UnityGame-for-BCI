@@ -28,6 +28,10 @@
 
 `83fa742` 新增 `python Tools/R4Interaction/check.py --jaw-return-report MyJawReturn.csv`。核对 360 ms 缺测后的夹柄重绑、另一目标切换、各夹头独立确认和反馈停止。审计仅交叉核对确有 tip_contact 记录的接触批次，无变更事件的时刻不推断目标。后续可复查恢复中途目标再换、接触面歧义与第二次中断同现的情况。Unity 与真机继续暂缓。
 
+## 复夹与快照写盘重试
+
+`29a2325`、`a56fbe3` 和 `3ee50b3` 依次加入复夹接触变化、取消后重新计时与中断持有人检查。`1d41812` 将同一批试次扩展到写盘失败重试。运行 `python Tools/R4Interaction/check.py`，核对 `jaw restarts`、`jaw interruptions` 和 `queued jaw snapshots`。若发现差异，先核对快照步号、夹柄侧与反馈停止序号，再检查同一步保存的份数。对比两条 JSONL 时保留原始字节。
+
 ## 撤销与末步状态
 
 新桌面记录包含 `wait_v=1`。原持有者仍有约束时，每个等待步记录 `O.opening_wait`，不记位置。仅当原持有者在连续、有效的下一步收回松手意图时才记 `O.opening_cancelled`。两类记录的 `wait_since` 均指向本段起点。未改变抬升、滑脱与落稳判据。末帧对每件物体另记可空的 `pending_open_step`。快照不能替代最终归档。旧档案缺这些字段时保持未知。
