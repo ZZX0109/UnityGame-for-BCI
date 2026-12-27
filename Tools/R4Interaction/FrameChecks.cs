@@ -105,6 +105,6 @@ partial class Check
             states[1].Drops=99;
             log.Export(output);
         }
-        retry.Recover();
+        retry.Recover(240,96);
     }
 }

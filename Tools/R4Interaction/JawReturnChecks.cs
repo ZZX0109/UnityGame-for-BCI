@@ -71,6 +71,8 @@ partial class Check
     {
         InterruptedJawReturn();
         if(args.Length==0) return;
+        string sequenceRoot=Path.Combine(args[0],"jaw-sequence");
+        var delayed=new RetryBatch(sequenceRoot);
         int cases=0, restarts=0, cutoffs=0;
         foreach(bool fine in new[]{false,true})
         foreach(int first in new[]{1,2})
@@ -107,6 +109,15 @@ partial class Check
             if(restart) layout+=$"_{interruption}_{dwell}";
             if(early) layout+=$"_{cutoff}";
             var trace=new Trace(args[1],17,layout,mode.ToString(),1f/hz,"fixture",3,tool,items,states,true);
+            // Save at cancellation, then once per renewed dwell sample. At
+            // attachment keep both sides of the feedback stop, even in Off.
+            bool sequence=cutoff=="held";
+            void SaveApproach(int step)
+            {
+                if(!sequence || step!=interrupt && step!=retry && step!=retry+1) return;
+                delayed.Save(trace,step);
+                trace.Snapshot(Path.Combine(sequenceRoot,"reference"),step);
+            }
             var hints=mode==FeedbackMode.Off?null:new HintObserver(trace,mode,1f/hz);
             var spec=new ToolSpec(fine);
             var clamp=new Clamp();
@@ -185,7 +196,7 @@ partial class Check
                         trace.ObjectEvent(t,edge,states[i],side,id,tool,0,0,0,prior==3?route:null);
                     trace.Motion(t,states[i],id,tool,i==0?0:x,0,i==0?0:z);
                 }
-                if(hints==null) continue;
+                if(hints==null) { SaveApproach(t); continue; }
                 jaws.Begin(t,grip,true);
                 int before=hints.AcceptedCount;
                 bool active=hints.BeginStep(t,true,true);
@@ -211,6 +222,7 @@ partial class Check
                            "duplicate or missing cue after staggered return");
                 }
                 if(stop && t==close) { hints.Stop(FeedbackStop.User); stoppedAt=hints.AcceptedCount; }
+                SaveApproach(t);
             }
             if(stop) Expect(hints.AcceptedCount==stoppedAt,"post-stop request");
             string output=early?Path.Combine(args[0],"jaw-cutoff",trace.Id):
@@ -219,6 +231,7 @@ partial class Check
             {
                 Expect(clamp.Target==(cutoff=="held"?next:0) &&
                        clamp.Dwell==(cutoff=="cancel"?0:cutoff=="pending"?2:3),"wrong state at cutoff");
+                if(sequence) delayed.Save(trace,last);
                 trace.Snapshot(output,last);
             }
             hints?.Stop();
@@ -226,17 +239,20 @@ partial class Check
             {
                 int seq=trace.Sequence;
                 hints?.Stop();
+                if(sequence) delayed.Save(trace,last);
                 trace.Snapshot(output,last);
                 Expect(trace.Sequence==seq && !trace.Finished,"repeat stop or snapshot changed the trial");
             }
             trace.ToolEvent(last,"reset",incoming,0,tool,true,pair,0,"reset");
             for(int i=0;i<3;i++) trace.ObjectSummary(last,items[i].Id,tool,states[i]);
             trace.Finish(last,early?TrialStop.FocusLost:TrialStop.Manual);
+            if(sequence) delayed.End(trace);
             trace.Export(output);
             if(early) cutoffs++;
             else if(restart) restarts++;
             else cases++;
         }
+        delayed.Recover(640,128);
         Console.WriteLine($"PASS {cutoffs} jaw interruptions with snapshots before and after feedback stop");
         Console.WriteLine($"PASS {restarts} jaw restarts without a change of contact IDs");
         Console.WriteLine($"PASS {cases} staggered jaw returns with new bindings and long gaps");

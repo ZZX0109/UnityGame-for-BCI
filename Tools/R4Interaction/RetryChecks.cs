@@ -52,7 +52,7 @@ partial class Check
             File.WriteAllText(conflict,"keep trial");
         }
 
-        public void Recover()
+        public void Recover(int expectedCopies,int expectedTrials)
         {
             void Publish(string path) => Expect(published.Add(path),"replayed a completed export");
             Fails(()=>queue.Flush(root,Publish));
@@ -68,7 +68,8 @@ partial class Check
             File.Move(conflict,conflict+".bak");
             queue.Flush(root,Publish);
             queue.Flush(root,Publish);
-            Expect(queue.Count==0 && published.Count==copies+trials && copies==240 && trials==96,
+            Expect(queue.Count==0 && published.Count==copies+trials &&
+                   copies==expectedCopies && trials==expectedTrials,
                 "incomplete recovery or duplicate notification");
             Expect(Directory.GetDirectories(root,".partial-*",SearchOption.AllDirectories).Length==0,
                 "orphaned temporary export after retry");

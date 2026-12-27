@@ -1230,6 +1230,50 @@ def check_jaw_cutoffs(root):
           f"{sum(contradictions.values())} contradictory cutoff records rejected")
 
 
+def check_jaw_retries(root):
+    """A queued click can share its step and even its bytes with a second click."""
+    from collections import Counter, defaultdict
+
+    def copies(path):
+        groups = defaultdict(list)
+        for entry in path.glob("snapshots/*/events.jsonl"):
+            with entry.open(encoding="utf-8-sig") as stream:
+                groups[json.loads(next(stream))["trial_id"]].append(entry.parent)
+        return groups
+
+    def streams(folder):
+        return tuple((folder/name).read_bytes() for name in ("events.jsonl","feedback.jsonl"))
+
+    queued = copies(root/"retry")
+    approach = copies(root/"reference")
+    trials = {p.parent.name:p.parent for p in (root/"retry").glob("*/events.jsonl")}
+    require(len(trials)==128 and trials.keys()==queued.keys()==approach.keys(), "mixed jaw retry batches")
+    for trial, final in trials.items():
+        control = root.parent/"jaw-cutoff"/trial
+        require(streams(final)==streams(control/trial), "retry changed the interrupted jaw archive")
+        expected = approach[trial]+[p.parent for p in control.glob("snapshots/*/events.jsonl")]
+        # A set would miss dropped identical Off snapshots. Order of successful
+        # disk publication is not a substitute for the recorded step and sequence.
+        require(len(expected)==5 and Counter(map(streams,expected))==Counter(map(streams,queued[trial])),
+                "retry changed or lost a jaw snapshot")
+        archive = audit(final)
+        last = archive["last_step"]
+        cancel = last-(4 if "_spacing_" in archive["layout"] else 3)
+        snapshots = [audit(path,final) for path in queued[trial]]
+        require(Counter(s["last_step"] for s in snapshots)==Counter([cancel,last-2,last-1,last,last]),
+                "wrong queued jaw capture steps")
+        for snap in snapshots:
+            held = snap["last_step"]==last
+            require(snap["active_clamp"]==(310 if held else 0) and
+                    snap["last_observed_holds"]==archive["last_observed_holds"][:2 if held else 1],
+                    "later ownership leaked into a pending jaw snapshot")
+        stops = [s for s in snapshots if s["feedback_stop"] is not None]
+        require(len(stops)==int(archive["condition"]=="Fake") and
+                all(s["last_step"]==last and s["feedback_stop"]==archive["feedback_stop"] for s in stops),
+                "retry moved the feedback boundary")
+    print("PASS 640 queued jaw snapshots and 128 interrupted archives matched immediate exports byte for byte")
+
+
 def check_jaw_catch(root):
     from collections import Counter
     from study import analyse
@@ -2802,6 +2846,7 @@ def main():
         return_rows=check_jaw_return(Path(temp)/"jaw-return")
         check_jaw_restarts(Path(temp)/"jaw-restart")
         check_jaw_cutoffs(Path(temp)/"jaw-cutoff")
+        check_jaw_retries(Path(temp)/"jaw-sequence")
         check_handoffs(Path(temp)/"exchange")
         check_hand_gap_feedback(Path(temp)/"hand-loss")
         check_cooldown(Path(temp)/"cooldown")
