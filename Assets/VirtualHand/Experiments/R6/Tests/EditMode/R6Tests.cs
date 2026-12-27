@@ -4,6 +4,19 @@ namespace Neuralife.R6.Tests
 {
     public class R6Tests
     {
+        [Test] public void ContactsReleaseAndLatch()
+        {
+            var body=new ContactBody(reserve:true);
+            var points=new DPoint[26];
+            body.Pads(points,body.Position,0);
+            for(int i=0;i<10;i++)body.Tick(points);
+            Assert.AreEqual("R",body.Owner);
+            body.Tick(points,intent:false);
+            Assert.AreEqual("release",body.Phase);
+            body.Stop();body.Tick(points);
+            Assert.AreEqual(11,body.Steps);
+            Assert.AreEqual(0,body.Count);
+        }
         [TestCase(30)] [TestCase(72)] [TestCase(90)] [TestCase(120)]
         public void RenderClockCannotRestart(int fps)
         {

@@ -32,6 +32,30 @@ static class CoreChecks
     }
     public static void Main(string[] args)
     {
+        if(args.Length==3 && args[0]=="body"){
+            System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
+            using var output=new System.IO.StreamWriter(args[2]);
+            ContactBody model=null;
+            var points=new DPoint[26];
+            foreach(var line in System.IO.File.ReadLines(args[1])){
+                var r=Array.ConvertAll(line.Split(','),double.Parse);
+                if(r[1]==0)model=new ContactBody(new[]{"key","cup","box"}[(int)r[2]],r[3],r[4],r[5],r[6]!=0,
+                    new DPoint(r[7],0,r[8]),r[9],r[10]!=0);
+                for(int i=0;i<26;i++)points[i]=new DPoint(r[18+3*i],r[19+3*i],r[20+3*i]);
+                model.Tick(r[6]==0?points:null,r[6]!=0?points:null,r[11],r[11],r[12]!=0,r[13]!=0,
+                           new DPoint(r[14],r[15],r[16]),r[17]!=0);
+                output.Write(string.Join(",",r[0],r[1],model.Phase,model.Owner,model.Reason,model.Count,
+                    model.Steps,model.Supported?1:0,model.Slip,model.Residual,model.Margin));
+                foreach(var value in new[]{model.Position,model.X,model.Y,model.Z,model.Velocity,model.Spin})
+                    output.Write(","+value.X+","+value.Y+","+value.Z);
+                for(int i=0;i<model.Count;i++){
+                    var c=model.Graph[i];
+                    output.Write(","+string.Join(",",c.Index,c.Force.X,c.Force.Y,c.Force.Z,c.Gap,c.Age));
+                }
+                output.WriteLine();
+            }
+            return;
+        }
         if(args.Length==3 && args[0]=="reach"){
             System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
             using var output=new System.IO.StreamWriter(args[2]);
@@ -191,6 +215,45 @@ static class CoreChecks
         for(int k=0;k<70;k++)lost.Step(true,true,true,true,false);
         lost.Step(false,true,false,false,false);
         Verify(lost.Stopped && lost.Depth>=.02,"no extraction on loss");
+        foreach(bool pick in new[]{true,false}){
+            var full=new KeySequence(new CoupledReach(CoupledReach.Policy.Trim),true);
+            for(int i=0;i<1450&&!full.End;i++)
+                full.Tick(full.Stage!="reach"&&full.Stage!="open",true,true,true,true,pick);
+            Console.WriteLine($"3D pick={pick} {full.Stage} {full.Reason} {full.Count} {full.Body.Slip} {full.Contact.Angle} {full.Contact.Phase}");
+            Verify(full.Stage=="done"&&full.Contact.Phase=="release"&&full.Turned!=pick,"3D key");
+        }
+        foreach(string fault in new[]{"thumb","off","cancel","drop"}){
+            var full=new KeySequence(new CoupledReach(CoupledReach.Policy.Trim),true);
+            for(int i=0;i<1450&&!full.End;i++){
+                bool move=full.Stage=="move";
+                full.Tick(full.Stage!="reach"&&full.Stage!="open"&&!(move&&fault=="drop"),
+                    !(move&&fault=="thumb"),true,fault!="off",true,false,move&&fault=="cancel");
+            }
+            int count=full.Contact.Steps;
+            full.Tick(true,true,true,true,true,false);
+            Console.WriteLine($"3D fault={fault} {full.Stage} {full.Reason}");
+            Verify(full.End&&!full.Turned&&full.Contact.Stopped&&full.Contact.Steps==count&&
+              full.Reason==(fault=="off"?"retry limit":fault=="cancel"?"cancel":fault=="drop"?"dropped":"unconfirmed hold"),"3D "+fault);
+        }
+        var body=new ContactBody(reserve:true);
+        var pads=new DPoint[26];
+        body.Pads(pads,body.Position,0);
+        for(int i=0;i<10;i++)body.Tick(pads);
+        Verify(body.Owner=="R"&&body.Count==3&&body.Slip<.008,"contact equilibrium");
+        body.Tick(pads,pads,transferLeft:true);
+        Verify(body.Owner=="L","contact ownership");
+        body.Tick(null,null,cancel:true);
+        int frozen=body.Steps;
+        body.Tick(pads);
+        Verify(body.Stopped&&body.Count==0&&body.Steps==frozen&&body.Owner=="","abort latch");
+        body=new ContactBody();
+        body.Tick(new DPoint[25]);
+        Verify(body.Reason=="tracking","joint shape");
+        body=new ContactBody();
+        body.Pads(pads,body.Position,0);
+        pads[20].Z=double.NaN;
+        body.Tick(pads);
+        Verify(body.Reason=="tracking","nonfinite joint");
         var p3=new Pinch3();
         for(int n=0;n<20;n++)p3.Tick(.01,true,true,0,.001*n,0,0,.1,0,0,true);
         Verify(p3.Held&&p3.Y>.019,"D independent lift");

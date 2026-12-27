@@ -49,19 +49,29 @@ namespace Neuralife.R6
             var payload=f.declaredTypedPayload;
             foreach(var joint in payload)if(!joint.Valid||!(joint.Value.position.sqrMagnitude<100))return false;
             var wrist=payload[0].Value.position;
-            if(!measuredReady)origin=wrist;
+            if(!measuredReady){
+                origin=wrist;
+                if(FullGrip)jointOrigin=(payload[4].Value.position+payload[9].Value.position)*.5f;
+            }
             else if(Vector3.Distance(measuredWristPosition,wrist)>.12f)return false;
             measuredReady=true;measuredWristPosition=wrist;stamp=f.timestamp;missed=0;
+            if(FullGrip){
+                for(int i=0;i<26;i++){
+                    Vector3 p=payload[i].Value.position-jointOrigin;
+                    fingers[i]=new DPoint(p.x,p.y+spatial.Rest,p.z);
+                }
+            }
             aperture=Vector3.Distance(payload[5].Value.position,payload[10].Value.position);
             if(!(aperture>.001f&&aperture<.26f))return false;
-            grip=aperture<(grip?.055f:.035f);
+            grip=FullGrip?aperture<2*spatial.Radius+(grip?.038:.022):aperture<(grip?.055f:.035f);
             input=Mathf.Clamp01((wrist.y-origin.y)/.13f);
             return true;
         }
         string saved="";
         [Serializable] class Summary
         {
-            public string session,source,stage;
+            public string session,source,stage,solver,contactPhase,contactReason;
+            public int nodes,bodySteps;public double forceResidual,marginN,rollDeg;
             public int step,page,link;
             public bool stopped,held;
             public double slipMm,joule,wristMm,axisMm,peakNm;
@@ -70,9 +80,13 @@ namespace Neuralife.R6
         }
         public void Export(){
             var reach=Page==5&&twoLink?coupled:Page==3&&chain>0?sequence.Reach:null;
-            var record=new Summary{session=Session,step=tick,page=Page,link=link,stopped=Stopped,held=pair.Held,
-                stage=Page==3&&chain>0?sequence.Stage:Page==5?"reach":fixture.Stage,
-                slipMm=pair.Slip*1000,joule=reach!=null?reach.Positive:Page==3&&chain>0?sequence.Work:exo.Positive,
+            var current=Page==3&&full?spatial:null;
+            var record=new Summary{session=Session,step=tick,page=Page,link=link,stopped=Stopped,held=current!=null?current.Owner!="":pair.Held,
+                solver=current!=null?"ContactBody":Page==3?"Pinch3":"",
+                contactPhase=current?.Phase??"",contactReason=current?.Reason??"",nodes=current?.Count??0,
+                bodySteps=current?.Steps??0,forceResidual=current?.Residual??0,marginN=current?.Margin??0,rollDeg=current?.Angle??0,
+                stage=Page==3&&chain>0?sequence.Stage:current!=null?current.Phase:Page==5?"reach":fixture.Stage,
+                slipMm=(current?.Slip??pair.Slip)*1000,joule=reach!=null?reach.Positive:Page==3&&chain>0?sequence.Work:exo.Positive,
                 reachMode=reach==null?"":reach.Mode.ToString(),reachReason=reach?.Reason??"",
                 wristMm=reach?.ErrorMm??0,axisMm=reach?.AxisMm??0,peakNm=reach?.Peak??0,aidMs=reach?.ActiveMs??0,
                 source=Page==0&&local?"local replay":source==1?"optical 26":"desktop"};
@@ -186,7 +200,10 @@ namespace Neuralife.R6
             softRemainder=0;path=0;
             coupled=twoLink && Page==5?new CoupledReach((CoupledReach.Policy)reachPolicy,height):null;
             var approach=twoLink && Page==3 && chain>0?new CoupledReach(aid?CoupledReach.Policy.Trim:CoupledReach.Policy.None):null;
-            padY=0;sequence=new KeySequence(approach);pair=chain>0?sequence.Body:new Pinch3(cup);roll=new Roll(-60);exo=new VirtualElbow();
+            padY=0;sequence=new KeySequence(approach,full&&chain>0);
+            spatial=sequence.Contact??new ContactBody(cup?"cup":"key",cup?.21:.074,cup?.033:.024,
+                friction==1?.18:friction==2?.04:.52,left&&source==1,reserve:true);
+            Array.Clear(fingers,0,26);padAngle=padX=padZ=0;pair=chain>0?sequence.Body:new Pinch3(cup);roll=new Roll(-60);exo=new VirtualElbow();
             comparison=new[]{new VirtualElbow(),new VirtualElbow(),new VirtualElbow()};
             Stopped=pause=grip=turn=move=false;thumb=contact=true;
             clock=new LabClock();ring=new Eyelet();input=flexion=0;measuredReady=false;missed=0;stamp=-1;requireFresh=true;trackingOrigin=null;saved="";tick=0;status="";faultA=false;StartReplay();
@@ -194,7 +211,7 @@ namespace Neuralife.R6
         public void Halt()
         {
             clock.Stop();live?.Stop();replay?.Dispose();replay=null;Stopped=true;move=turn=grip=false;
-            coupled?.Stop();sequence?.Stop("cancel");fixture?.Stop();pair?.Stop();cloth?.Stop();signal?.Stop();door?.Move(false,false,false,0,0);foam?.Step(0,0,false);
+            coupled?.Stop();spatial?.Stop();sequence?.Stop("cancel");fixture?.Stop();pair?.Stop();cloth?.Stop();signal?.Stop();door?.Move(false,false,false,0,0);foam?.Step(0,0,false);
             exo?.Step(0,0,mode,false);roll?.Step(0,0,false,.01f);
         }
         void OnApplicationFocus(bool focus) { if (!focus) Halt(); }
@@ -242,6 +259,20 @@ namespace Neuralife.R6
                         sequence.Tick(grip,thumb,boost,center,aid,chain==1);
                         padY=sequence.Y;
                         if(sequence.End)pause=true;
+                        break;
+                    }
+                    if(FullGrip){
+                        if((tick&1)==0)break;
+                        if(source==0){
+                            padY=Mathf.MoveTowards((float)padY,input*.13f,.0024f);
+                            padX=Mathf.MoveTowards((float)padX,move?.07f:0,.002f);
+                            padZ=Mathf.MoveTowards((float)padZ,move?.025f:0,.001f);
+                            if(turn)padAngle+=.024;
+                            spatial.Pads(fingers,new DPoint(padX,padY+spatial.Rest,padZ),padAngle,thumb,grip,gripMode+2);
+                        }
+                        bool isLeft=left&&source==1;
+                        spatial.Tick(isLeft?null:fingers,isLeft?fingers:null,intent:grip,adapt:boost);
+                        if(spatial.Stopped){sourceError=spatial.Reason;Halt();}
                         break;
                     }
                     double next=Mathf.MoveTowards((float)padY,input*.13f,.0012f);
@@ -399,10 +430,47 @@ namespace Neuralife.R6
         }
         KeySequence sequence; int chain; bool aid=true;
         Pinch3 pair;
+        ContactBody spatial;
+        readonly DPoint[] fingers=new DPoint[26];
+        Vector3 jointOrigin;
+        double padAngle,padX,padZ;
+        int gripMode=1,friction;
+        bool full;
+        bool FullGrip=>full&&Page==3&&chain==0;
+        public int BodySteps=>spatial?.Steps??0;
+        public void SetContactLab(bool useCup){
+            full=true;cup=useCup;source=link=chain=0;ResetLab(3);
+        }
+        static Vector3 V3(DPoint p)=>new Vector3((float)p.X,(float)p.Y,(float)p.Z);
+        void DrawContact(){
+            var shift=new Vector3(0,.45f-(float)spatial.Rest*5,0);
+            var p=shift+5*V3(spatial.Position);
+            var rot=Quaternion.LookRotation(V3(spatial.Z),V3(spatial.Y));
+            if(cup)Box(p,new Vector3(.33f,.4f,.33f),Gold,rot);
+            else{
+                Box(p,new Vector3(.24f,.24f,.15f),Gold,rot);
+                Bar(p,p+rot*new Vector3(.35f,0,0),.07f,Gold);
+            }
+            if(source==1&&measuredReady||source==0&&spatial.Steps>0){
+                for(int i=0;i<26;i++){
+                    if(source==0&&(i%5!=4||i/5>=gripMode+2||(!thumb&&i==4)))continue;
+                    Box(shift+5*V3(fingers[i]),Vector3.one*.055f,Slate,Quaternion.identity);
+                }
+            }
+            for(int i=0;i<spatial.Count;i++){
+                var c=spatial.Graph[i];var at=p+5*V3(c.Arm);
+                Box(at,Vector3.one*.032f,Aqua,Quaternion.identity);
+                if(c.Force.Length>.001)Bar(at,at+.014f*V3(c.Force),.01f,Aqua);
+            }
+            status=(source==1&&!measuredReady?"Waiting for optical input":spatial.Phase+" "+spatial.Owner)+
+                "  nodes "+spatial.Count+"  residual N "+spatial.Residual.ToString("F3")+
+                "  margin N "+spatial.Margin.ToString("F3")+"  slip mm "+(1000*spatial.Slip).ToString("F2");
+        }
         double padY;
         bool cup,slick,boost;
         void Key()
         {
+            if(FullGrip){DrawContact();return;}
             Vector3 pos=new Vector3((float)pair.X*5,.45f+5*(float)pair.Y,5*(float)pair.Z);
             Quaternion spin=Quaternion.Euler(0,0,(float)pair.Rad*Mathf.Rad2Deg);
             if(pair.Cup) Box(pos,new Vector3(.33f,.4f,.33f),Gold,spin);
@@ -592,10 +660,13 @@ namespace Neuralife.R6
             }
             if(Page==3)
             {
+                bool enabled3=GUILayout.Toggle(full,"3D contact solver / 50 Hz");
+                if(enabled3!=full){full=enabled3;ResetLab(Page);}
                 int cc=GUILayout.Toolbar(chain,new[]{"D","X05 pick","X02 / unlock"});
                 if(cc!=chain){chain=cc;link=0;ResetLab(Page);}
                 if(chain>0){
                     GUILayout.BeginHorizontal();
+                    if(full)GUILayout.Label("Scripted pads / geometric socket. Optical controls grip only.");
                     grip=GUILayout.Toggle(grip,"Close");thumb=GUILayout.Toggle(thumb,"Thumb");boost=GUILayout.Toggle(boost,"Plan");center=GUILayout.Toggle(center,"Center");bool ex=GUILayout.Toggle(aid,"Exo");
                     bool two=GUILayout.Toggle(twoLink,"2 joints / Trim");
                     if(two!=twoLink || (two && ex!=aid)){twoLink=two;aid=ex;ResetLab(Page);}
@@ -604,14 +675,23 @@ namespace Neuralife.R6
                 }else{
                 bool c=GUILayout.Toggle(cup,"Cup instead of key");
                 if(c!=cup){cup=c; ResetLab(Page);}
+                if(full){
+                    int f=GUILayout.Toolbar(friction,new[]{"Normal","Reduced","Slick"});
+                    int m=source==1?gripMode:GUILayout.Toolbar(gripMode,new[]{"Pinch","Tripod","Wrap"});
+                    if(f!=friction||m!=gripMode){friction=f;gripMode=m;ResetLab(Page);}
+                    if(source==1)GUILayout.Label("First pad midpoint = fixed origin. Live joints, no snapping.");
+                }
                 GUILayout.BeginHorizontal();
-                grip=GUILayout.Toggle(grip,"Close");
-                slick=GUILayout.Toggle(slick,"Slick");
+                if(!full||source==0)grip=GUILayout.Toggle(grip,"Close");
+                if(!full)slick=GUILayout.Toggle(slick,"Slick");
+                else if(source==0)move=GUILayout.Toggle(move,"Move");
                 boost=GUILayout.Toggle(boost,"Boost");
-                thumb=GUILayout.Toggle(thumb,"Thumb contact");
-                turn=GUILayout.Toggle(turn,"Roll");
+                if(!full||source==0){
+                    thumb=GUILayout.Toggle(thumb,"Thumb contact");
+                    turn=GUILayout.Toggle(turn,"Roll");
+                }
                 GUILayout.EndHorizontal();
-                input=GUILayout.HorizontalSlider(input,0,1);
+                if(!full||source==0)input=GUILayout.HorizontalSlider(input,0,1);
                 }
             }
             if(Page==4)

@@ -1,7 +1,7 @@
 using System;
 namespace Neuralife.R6
 {
-    // Reduced desktop branch. Pinch3 alone integrates the key, including while in the socket.
+    // Desktop task. With a ContactBody, Pinch3 is a readout only. The socket uses geometric checks.
     public sealed class KeySequence
     {
         public readonly Pinch3 Body=new Pinch3();
@@ -12,8 +12,15 @@ namespace Neuralife.R6
         public bool End,Turned;
         public readonly CoupledReach Reach;
         public double Work => Reach==null ? Arm.Positive : Reach.Positive;
-        public KeySequence(CoupledReach reach=null){Body.Rad=-Math.PI/5;Reach=reach;}
-        public void Stop(string why){End=true;Reason=why;Reach?.Stop(why);Body.Stop();Arm.Step(0,0,VirtualElbow.Mode.None,false);}
+        public readonly ContactBody Contact;
+        readonly DPoint[] pads=new DPoint[26];
+        double commanded=-Math.PI/5;
+        int halfTick;
+        public KeySequence(CoupledReach reach=null,bool full=false){
+            Body.Rad=commanded;Reach=reach;
+            if(full)Contact=new ContactBody(angle:-36,reserve:true);
+        }
+        public void Stop(string why){End=true;Reason=why;Reach?.Stop(why);Contact?.Stop(why);Body.Stop();Arm.Step(0,0,VirtualElbow.Mode.None,false);}
         public void Tick(bool grip,bool thumb,bool plan,bool center,bool aid,bool pickOnly,bool cancel=false)
         {
             if(End)return;
@@ -36,6 +43,7 @@ namespace Neuralife.R6
                 if(Math.Abs(Arm.Angle-1.2)<.13) Stage="contact";
                 return;
             }
+            if(Contact!=null&&++halfTick%2!=0)return;
             if(Stage!="contact"&&!grip&&Stage!="open")Stage="drop";
             switch(Stage){
                 case "contact": if(Body.Held) Stage="lift";break;
@@ -66,12 +74,25 @@ namespace Neuralife.R6
                 case "return": if(Math.Abs(degrees)<=1)Stage="withdraw";else w=-1.2;break;
                 case "withdraw": if(Body.Z<.014)Stage="lower";else vz=-.10;break;
                 case "lower": if(Body.Y<=1e-6)Stage="open";else vy=-.10;break;
-                case "open": if(!grip&&Body.Y<=1e-6){Stage="done";End=true;}break;
+                case "open": if(!grip&&Body.Y<=1e-6&&(Contact==null||Contact.Phase=="release")){Stage="done";End=true;}break;
                 case "drop": if(Body.Y<=0)Stop("dropped");break;
             }
-            if(End&&Reason.Length!=0)return;
-            Body.Tick(.01,grip&&Stage!="drop",thumb,X,Y,Z,vx,vy,vz,w,plan);
-            X+=vx*.01;Y+=vy*.01;Z+=vz*.01;
+            if(End&&(Reason.Length!=0||Contact!=null))return;
+            if(Contact==null){
+                Body.Tick(.01,grip&&Stage!="drop",thumb,X,Y,Z,vx,vy,vz,w,plan);
+                X+=vx*.01;Y+=vy*.01;Z+=vz*.01;
+            }else{
+                bool holding=grip&&Stage!="drop";
+                X+=vx*ContactBody.Dt;Y+=vy*ContactBody.Dt;Z+=vz*ContactBody.Dt;
+                commanded+=w*ContactBody.Dt;
+                Contact.Pads(pads,new DPoint(X,Contact.Rest+Y,Z),commanded,thumb,holding);
+                Contact.Tick(pads,intent:holding,adapt:plan);
+                Body.X=Contact.Position.X;Body.Y=Contact.Position.Y-Contact.Rest;Body.Z=Contact.Position.Z;
+                Body.Slip=Contact.Slip;Body.Rad=Contact.Angle*Math.PI/180;
+                Body.Held=Contact.Owner!="";Body.Residual=Contact.Residual;
+                if(Contact.Stopped){Stop(Contact.Reason);return;}
+                if(Stage!="contact"&&Stage!="open"&&Stage!="drop"&&!Body.Held){Stop("unconfirmed hold");return;}
+            }
             if(Body.Stopped||Body.Slip>.008||(!thumb&&Stage!="contact"))Stop("contact lost");
         }
     }
