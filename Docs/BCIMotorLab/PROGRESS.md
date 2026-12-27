@@ -211,3 +211,8 @@ run_csharp.py 49 项通过，仅独立 .NET 和本机模拟环回。regression.p
 从 fb11588 恢复，基线、两树远端和工作树一致。原 Poll 遇到 STOP 直接使用结束原因，跳过队列及停止包校验。26 组合成本机回环中 22 组原因错误、4 组合法终止缺少时间与质量证据。修复后在独立的门控副本按序核对未执行的输入，保留首个异常，合法终止保留来源序号、时间和质量。立即停止，未执行排队 CLOSE，提前收到停止时不记录负延迟。
 独立 C# 95 项通过，含 26 组回环组合和 5 项排队心跳。新增 Python 48 项检查过期写入不得预读坏片、时钟与缺测优先级。只读流相关 275 项通过。Python 全量 752 + 14 + 20 + 33 + 32 + 12 + 2 = 865 项通过，另 20 个子测试通过、Windows 共享锁跳过 1 项、anyio 弃用警告 1 条。仅合成、内存及本机回环。Unity 和真机暂缓。
 恢复核对分支，运行 python Tools/BCIMotorLab/run_csharp.py 与 python -m pytest -q Tools/BCIMotorLab/test_live_bursts.py。下一步更新 STOP 优先级和兼容性说明。
+
+## 2026-12-27 19:06:20 北京时间 · Document terminal attribution and expired burst regressions · 检查点 faf079b
+
+远端代码 faf079b 已核验，未查询到 GitHub 推送工作流。补充排队停止归因、无原因旧 STOP 兼容条件、独立 C# 与 Python 复现步骤。未启动 Unity 或真机，端到端链路仍未验证。
+恢复时先核实两树及基线，按 LOCAL_VALIDATION.md 复测。下一步在内存中检查多条排队心跳和首次 REST 与停止同批到达。

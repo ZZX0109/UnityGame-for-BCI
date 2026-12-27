@@ -79,7 +79,9 @@ python Tools/BCIMotorLab/run_csharp.py
 
 `run_csharp.py` 还在临时目录生成 384 份 61 路、512 Hz 记录格式的随机短流，均止于预热阶段。检查输出 `384 recorded-format stops and 6 off-clock mutations`。这只验证数据读取和终止时钟。另在 Python 以随机夹具训练 M1 与 tangent，在 2000 ms 取得首次决策、2125 ms 复核心跳、2188 ms 分别检查正常结束与无效采样。两种终止均应保留一个有效决策，STOP 本身无预测值。未使用个人脑电或设备。
 
-单片多步专项运行 `python -m pytest -q Tools/BCIMotorLab/test_live_bursts.py`，预期 44 项。先保留 0、1、31、63 个采样，再用一个分片补齐两步。各步均可单独达到 250 ms，任一步超过 1 ns 时仅保留其前缀。检查同毫秒决策和心跳、发送时钟回退及末点缺测。独立 C# 的 `LiveBurst` 另用内存包核对接收端，到达年龄 250 ms 仍有效，251 ms 应停。超时后不得通过补包恢复。
+单片多步专项运行 `python -m pytest -q Tools/BCIMotorLab/test_live_bursts.py`，预期 92 项。先保留 0、1、31、63 个采样，再用一个分片补齐两步。各步均可单独达到 250 ms，任一步超过 1 ns 时仅保留其前缀。检查同毫秒决策和心跳、发送时钟回退及末点缺测。独立 C# 的 `LiveBurst` 另用内存包核对接收端，到达年龄 250 ms 仍有效，251 ms 应停。超时后不得通过补包恢复。
+
+排队停止复测包含在 `python Tools/BCIMotorLab/run_csharp.py`。预期 `queued stops=26, incorrect causes=0, incorrect evidence=0`，另有 5 项排队心跳对照。仅使用合成包、本机回环和内存，不连接设备。检查 2000 ms 决策尚未执行时就收到 2001 ms 正常结束或 2125 ms 缺测停止。已过期的决策应保留 stale_live。正常结束、异常停止和错包都必须立即锁止，决策数仍为 0。
 
 发布时效专项运行 `python -m pytest -q Tools/BCIMotorLab/test_live_freshness.py`，预期 93 项。时钟和套接字都换成内存替身。检查片内起步、分片拼接、编码延迟、发送前时钟倒退以及波形开关。在新增样本年龄恰好 250 ms 时允许决策或心跳，超出 1 ns 就拒绝。合法末片包含缺测点时可见一次 2250 ms 的 STOP。若该片已过期或末点来自未来，最后一条应为 2125 ms 心跳。
 
