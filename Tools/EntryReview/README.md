@@ -56,3 +56,5 @@ python3 -B street.py /path/to/local-copy Research/channels.jsonl
 两流分别生成会话标识。工具逐文件核查，拒绝跨会话、场景、记录类型拼接。在同次尝试中按 simulationSeconds 转毫秒。NearMiss、VehicleConflictAtEntry、Collision、CrossingEnd 为原始预警、接触或结束记录，无法确认首次可见危险、退键和实际停步。只有额外埋点 HazardOnset、InputWithdrawn、MotionStopped 按顺序齐备才计算耗时，旧版缺项留空。眼动注册行、相机方向和 measured=false 均不计眼动样本。没有独立目标区域时 eye_hits 始终为空。缺测区间终点 null 表示该流内未观测到恢复。
 
 目前 3D 导入回归使用合成行，正式 Unity 和设备记录仍需实测。终端结果中的 device_acceptance 固定为 NOT_TESTED。
+
+使用 `python -B probe_writers.py` 可在装有 .NET 8 SDK 且 Git 中已有上述提交的环境复查实际写入字段。程序先核对两个历史 C# 写入器的源码摘要，在临时目录编译原文件。存储路径、向量、警告和 JSON 序列化由 [小型测试替身](writer_probe/Probe.cs) 提供。测试对照三份合成输出，检查近失误不推算停步、两种文件的会话独立、未接设备的相机不算眼动、注册行与单次模拟眼动分开、无效脑电值不写入。没有运行 Unity 的 JsonUtility、实际车流、渲染或设备。
