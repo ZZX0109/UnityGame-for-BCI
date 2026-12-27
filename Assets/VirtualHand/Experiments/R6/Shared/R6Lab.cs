@@ -502,7 +502,7 @@ namespace Neuralife.R6
             if(page!=Page){link=0;source=0;chain=0;ResetLab(page);}
             int l=GUILayout.Toolbar(link,new[]{"Lab","X01","X02","X03","X04","X05","Unlock"});
             if(l!=link)Link(l);
-            GUILayout.Label("R6.1 | tick "+tick+" | "+(Page==0&&local?"recorded EMG":source==1?"26 joints / "+(left?"L":"R")+"  gap "+aperture.ToString("F3"):"desktop / simulated")+" | "+saved);
+            GUILayout.Label("R6.1 | tick "+tick+" | "+(Page==0&&local?(live!=null&&live.UsesNetwork?"recorded EMG / ReLU":"recorded EMG / linear"):source==1?"26 joints / "+(left?"L":"R")+"  gap "+aperture.ToString("F3"):"desktop / simulated")+" | "+saved);
             GUILayout.Label("R6   |   OFFLINE   |   "+(Stopped?"STOP / reset required "+sourceError:status));
             GUILayout.BeginHorizontal();
             if(GUILayout.Button("Reset")) ResetLab(Page);

@@ -45,7 +45,7 @@ def build(out, folder=None, people=(31,)):
     )
 
 
-def export_local(path, folder=None):
+def export_local(path, folder=None, net=False):
     """Single licensed local file for the offline viewer. Never commit."""
     import csv
 
@@ -54,11 +54,26 @@ def export_local(path, folder=None):
         raise ValueError("local data outside repository")
     if folder:
         data = list(uci(Path(folder) / "uci.zip"))
-        m = train([extract(r) for r in data if split(r) == "train"], list(range(1, 8)))
+        rows = [extract(r) for r in data if split(r) == "train"]
+        if net:
+            from intent_net import train as train_nets
+
+            m = train_nets(rows)["raw"]
+        else:
+            m = train(rows, list(range(1, 8)))
         r = next(a for a in data if a.person == 31 and a.session == 1)
     else:
+        if net:
+            raise ValueError("local licensed training data required for --net")
         r = synthetic(7)
         m = fit_fixture()
+    if net:
+        with path.open("x", newline="") as f:
+            w = csv.writer(f, lineterminator="\n")
+            m.write(w)
+            for t, x in zip(r.t, r.x):
+                w.writerow([t, *x])
+        return
     z, linear = m.model.steps[0][1], m.model.steps[1][1]
     if list(linear.classes_) != list(range(1, 8)):
         raise ValueError("7 classes required")
@@ -80,8 +95,11 @@ if __name__ == "__main__":
     p.add_argument("--data")
     p.add_argument("--people", type=int, nargs="+", default=[31])
     p.add_argument("--unity", action="store_true")
+    p.add_argument("--net", action="store_true")
     a = p.parse_args()
+    if a.net and not a.unity:
+        p.error("--net requires --unity")
     if a.unity:
-        export_local(a.out, a.data)
+        export_local(a.out, a.data, a.net)
     else:
         build(a.out, a.data, a.people)

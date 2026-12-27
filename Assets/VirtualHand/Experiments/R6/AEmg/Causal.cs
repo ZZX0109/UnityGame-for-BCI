@@ -10,6 +10,9 @@ namespace Neuralife.R6
         readonly Queue<double[]> window=new Queue<double[]>();
         readonly double[] mean,scale;
         readonly double[][] weights;
+        readonly double[][] hidden;
+        readonly double[] normalized=new double[24], units;
+        public bool UsesNetwork=>hidden!=null;
         readonly double[] cut;
         int previous,dwell;
         public int Prediction,Decision;
@@ -24,8 +27,10 @@ namespace Neuralife.R6
             if(!(Last>=0&&now>=Last&&now-Last<=20)){Stop();return false;}
             return true;
         }
-        public Causal(double[] mean,double[] scale,double[][] weights,double[] cut)
+        public Causal(double[] mean,double[] scale,double[][] weights,double[] cut,double[][] hidden=null)
         {
+            this.hidden=hidden;units=hidden==null?null:new double[hidden.Length];
+            if(cut.Length!=4||!(cut[0]>=0&&cut[0]<=1&&cut[1]>=0&&cut[1]<=1&&cut[3]>=0&&cut[3]<=1&&cut[2]>=1&&cut[2]<=32&&cut[2]%1==0))throw new FormatException("thresholds");
             this.mean=mean;this.scale=scale;this.weights=weights;this.cut=cut;
             for(int i=0;i<24;i++)if(!(scale[i]>0))throw new FormatException("scale");
         }
@@ -43,11 +48,15 @@ namespace Neuralife.R6
         }
         public static Causal Read(TextReader f)
         {
-            if(f.ReadLine()!="r61.local.8x7")throw new FormatException("model");
+            var header=f.ReadLine();
+            int count=header=="r61.local.relu,48"?48:header=="r61.local.relu,96"?96:0;
+            if(count==0&&header!="r61.local.8x7")throw new FormatException("model");
             var m=Parse(f.ReadLine(),24);var s=Parse(f.ReadLine(),24);
+            var hidden=count==0?null:new double[count][];
+            for(int i=0;i<count;i++)hidden[i]=Parse(f.ReadLine(),25);
             var weights=new double[7][];
-            for(int i=0;i<7;i++)weights[i]=Parse(f.ReadLine(),25);
-            return new Causal(m,s,weights,Parse(f.ReadLine(),4));
+            for(int i=0;i<7;i++)weights[i]=Parse(f.ReadLine(),count==0?25:count+1);
+            return new Causal(m,s,weights,Parse(f.ReadLine(),4),hidden);
         }
         public void Stop(){Stopped=true;Prediction=Decision=dwell=previous=0;Level=Confidence=0;window.Clear();}
         public void Feed(double[] row)
@@ -74,10 +83,21 @@ namespace Neuralife.R6
                 Features[j]=Math.Sqrt(sum/c);Features[j+8]=mav/c;Features[j+16]=length;
                 Level+=Features[j]/8;
             }
+            for(int i=0;i<24;i++) normalized[i]=(Features[i]-mean[i])/scale[i];
+            double[] input=normalized;
+            if(hidden!=null){
+                for(int j=0;j<hidden.Length;j++){
+                    double value=hidden[j][24];
+                    for(int i=0;i<24;i++)value+=normalized[i]*hidden[j][i];
+                    if(double.IsInfinity(value)||double.IsNaN(value)){Stop();return;}
+                    units[j]=Math.Max(0,value);
+                }
+                input=units;
+            }
             Prediction=1;
             for(int k=0;k<7;k++){
-                Scores[k]=weights[k][24];
-                for(int i=0;i<24;i++)Scores[k]+=(Features[i]-mean[i])/scale[i]*weights[k][i];
+                Scores[k]=weights[k][input.Length];
+                for(int i=0;i<input.Length;i++)Scores[k]+=input[i]*weights[k][i];
                 if(double.IsNaN(Scores[k])||double.IsInfinity(Scores[k])){Stop();return;}
                 if(Scores[k]>Scores[Prediction-1])Prediction=k+1;
             }

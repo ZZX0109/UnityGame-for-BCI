@@ -26,6 +26,30 @@ class Temporal(unittest.TestCase):
             with self.subTest(ms=bad):
                 self.assertEqual(door([(1000, 2), (bad, 2)])["reason"], "signal_loss")
 
+    def test_network_contract(self):
+        from intent_net import train, select, Decoder
+        from types import SimpleNamespace
+        from sklearn.preprocessing import StandardScaler
+        import io, csv
+
+        with self.assertRaises(ValueError):
+            train([dict(person=31, session=1)] * 48)
+        with self.assertRaises(ValueError):
+            select([dict(person=31)] * 60)
+        rng = np.random.default_rng(984)
+        x = rng.normal(size=(3, 24))
+        z = StandardScaler().fit(x)
+        h = SimpleNamespace(
+            coefs_=[rng.normal(size=(24, 48)), rng.normal(size=(48, 7))],
+            intercepts_=[np.zeros(48), np.ones(7)],
+        )
+        net = Decoder(z, [h])
+        np.testing.assert_allclose(net.logits(x[:1]), net.logits(x)[:1])
+        np.testing.assert_array_equal(net.infer(x)[0], Decoder(z, [h, h]).infer(x)[0])
+        buf = io.StringIO()
+        net.write(csv.writer(buf))
+        self.assertEqual(buf.getvalue().splitlines()[0], "r61.local.relu,48")
+
     def test_stream(self):
         from temporal import monitored
         from unlock import trial, scenario

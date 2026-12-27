@@ -160,7 +160,12 @@ def main():
         action="store_true",
         help="maintain tip centring only in engagement",
     )
+    p.add_argument(
+        "--net", action="store_true", help="ReLU parity with synthetic weights"
+    )
     a = p.parse_args()
+    if a.net and a.command != "parity":
+        p.error("--net requires parity")
     if a.trim and not a.coupled:
         p.error("--trim requires --coupled")
     if (a.trim or a.track_axis) and a.command != "demo":
@@ -179,7 +184,7 @@ def main():
     if a.command == "parity":
         from parity import run
 
-        return run(path)
+        return run(path, net=a.net)
     from bench import compare
 
     compare(path, Path(a.config))

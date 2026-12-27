@@ -9,16 +9,20 @@ from rigid import Rigid, pads
 from trial import dump, revision
 
 
-def fixture(path):
+def fixture(path, net=False):
     r = np.random.default_rng(6123)
     with path.open("x") as f:
         w = csv.writer(f, lineterminator="\n")
-        w.writerow(["r61.local.8x7"])
+        w.writerow(["r61.local.relu", 48] if net else ["r61.local.8x7"])
         w.writerow(np.arange(24) * 0.0005)
         w.writerow(np.r_[np.ones(16) * 0.05, np.ones(8) * 10])
         weights = r.normal(0, 0.012, (7, 25))
         weights[0, -1] = 3
         weights[1, 0:8] = 0.55
+        if net:
+            # Signed identity pair reconstructed through ReLU; deliberately not trained.
+            w.writerows(np.c_[np.r_[np.eye(24), -np.eye(24)], np.zeros(48)])
+            weights = np.c_[weights[:, :24], -weights[:, :24], weights[:, 24]]
         w.writerows(weights)
         w.writerow([0.32, 0.27, 1, 0.54])
         y = 0.0
@@ -52,10 +56,15 @@ def independent(path):
     scores = np.zeros(7)
     output = []
     with path.open() as f:
-        next(f)
+        header = next(f).strip().split(",")
         vector = lambda: np.fromstring(next(f), sep=",")
         mean = vector()
         scale = vector()
+        hidden = (
+            np.array([vector() for _ in range(int(header[1]))])
+            if header[0] == "r61.local.relu"
+            else None
+        )
         W = np.array([vector() for _ in range(7)])
         threshold, stay, dwell, close = vector()
         for row in csv.reader(f):
@@ -71,7 +80,10 @@ def independent(path):
                 actions += 1
                 if feat is not None:
                     A = feat
-                    scores = W @ np.r_[(A - mean) / scale, 1]
+                    features = (A - mean) / scale
+                    if hidden is not None:
+                        features = np.maximum(hidden @ np.r_[features, 1], 0)
+                    scores = W @ np.r_[features, 1]
                     pred = int(np.argmax(scores)) + 1
                     threshold_now = close if pred == 2 else threshold
                     if decision == pred:
@@ -113,9 +125,9 @@ def independent(path):
     return np.array(output)
 
 
-def run(path):
+def run(path, net=False):
     src = path / "synthetic.csv"
-    fixture(src)
+    fixture(src, net)
     exe = Path(__file__).with_name("core_check.py")
     subprocess.run(
         [sys.executable, str(exe), str(src), str(path / "net.csv")], check=True
