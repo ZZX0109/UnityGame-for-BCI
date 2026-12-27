@@ -75,3 +75,8 @@ pytest 专项 49 项通过。regression.py --urdf /workspace/scratch/right.urdf 
 
 北京时间 12:23:21 检查 ed1fd65 和远端一致，基线未变。合成流首次运行新测试 29 项失败、1 项通过，其中包含新增终止摘要尚不存在。修复评分或预测改写、预热与拒判原因冲突、停止仍携带旧值、结束时刻不落在采样时钟及重复 JSON 字段。保留明确的未标注区间及有效前缀。外部简略心跳可省略重复字段，补回时与上次有效决策对照。
 python -m pytest -q Tools/BCIMotorLab 82 项通过，1 条 anyio 弃用警告。两个原 512 Hz 分类器使用随机夹具互检。纯 C# 新增检查在第 1 个心跳未能拒绝注入分数，恢复后先修接收逻辑并执行 run_csharp.py。未启动 Unity，不做真机测试。
+
+## 2026-12-27 12:32:16 北京时间 · latch inconsistent heartbeats and prevent interrupted assistance pairs · 检查点 85cbf5e
+
+独立 C# 首个反例为第 1 个心跳中伪添分数。随后发现两轮都把末帧质量标错为 lost，仍可形成开关辅助对照。接收端现在停止并锁定冲突字段，文件预检拒绝异常 STOP、重复指令字段，真实断流前的有效决策仍保留。两个质量失效的末帧不能配对。原 history 与 preset 的时序保留。
+run_csharp.py 49 项通过，仅独立 .NET 和本机模拟环回。regression.py --urdf /workspace/scratch/right.urdf 合计 250 项通过，另有 20 个子测试，1 项 Windows 专属跳过及 1 条 anyio 弃用警告。合成示例原字段逐项相同，增加终止摘要。恢复复核协议文档和远端提交。Unity 与真机暂缓。

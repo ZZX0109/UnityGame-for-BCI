@@ -192,7 +192,7 @@ namespace Neuralife.G2
                 a.model!=b.model || a.hz!=b.hz || a.channels!=b.channels || a.unit!=b.unit ||
                 a.termination!=b.termination || !(b.termination is "stop" or "file_stop" or "end") ||
                 Ticks.Count==0 || prior.Ticks.Count!=Ticks.Count || Ticks[Ticks.Count-1].command!="STOP" ||
-                !Ticks.Any(t=>t.command=="CLOSE"))return false;
+                Ticks[Ticks.Count-1].quality=="lost" || !Ticks.Any(t=>t.command=="CLOSE"))return false;
             for(int i=0;i<Ticks.Count;i++)
             {
                 var x=prior.Ticks[i]; var y=Ticks[i];

@@ -36,6 +36,43 @@ class LogicTests
         Check(!gate.Receive(p) && gate.Stopped && !gate.Receive(P(2,"CLOSE")) &&
               gate.ClosingSince == -1, test);
     }
+    static void Integrity(System.Collections.Generic.List<MotorPacket> rows)
+    {
+        void Reject(int index,Action<MotorPacket> mutate,string cause)
+        {
+            var gate=new MotorGate(rows[0].session,"synthetic");
+            for(int i=0;i<index;i++)
+                if(!gate.Receive(rows[i])) throw new Exception("invalid prefix "+gate.Termination);
+            var p=Neuralife.Sdk.Wire.Decode<MotorPacket>(Neuralife.Sdk.Wire.Encode(rows[index]));
+            mutate(p);
+            Check(!gate.Receive(p) && gate.Termination==cause && gate.Command=="STOP" &&
+                  !gate.Receive(rows[index]) && gate.ClosingSince==-1,cause+" at "+index);
+        }
+        Reject(1,p=>p.score=.9,"heartbeat_changed");
+        Reject(10,p=>p.reason="invented","decoder_contract");
+        Reject(11,p=>p.score=.1234567,"heartbeat_changed");
+        Reject(11,p=>p.prediction=null,"heartbeat_changed");
+        Reject(11,p=>p.reason="warmup","heartbeat_changed");
+        Reject(rows.Count-1,p=>p.prediction="CLOSE","invalid_stop");
+        Reject(rows.Count-1,p=>p.quality="lost","invalid_stop");
+        Reject(rows.Count-1,p=>p.reason="duration","invalid_stop");
+        Reject(rows.Count-1,p=>p.decision=true,"invalid_stop");
+        var fault=new MotorGate(rows[0].session,"synthetic");
+        foreach(var row in rows.Take(12)) fault.Receive(row);
+        var end=Neuralife.Sdk.Wire.Decode<MotorPacket>(Neuralife.Sdk.Wire.Encode(rows.Last()));
+        end.tMs=1112; end.seq=12; end.reason="invalid_signal"; end.quality="lost";
+        Check(!fault.Receive(end) && fault.Last==end && fault.Termination=="invalid_signal" &&
+              !fault.Receive(rows[12]),"sample clock dropout latches");
+        var external=new MotorGate("new","external");
+        var close=P(1,"CLOSE"); close.score=.78; close.prediction="CLOSE";
+        var compact=P(2,"CLOSE"); compact.decision=false;
+        var repeat=P(3,"CLOSE"); repeat.decision=false; repeat.score=.78; repeat.prediction="CLOSE";
+        Check(external.Receive(P(0)) && external.Receive(close) && external.Receive(compact) &&
+              external.Receive(repeat),"optional external fields may be absent");
+        var changed=P(4,"CLOSE"); changed.decision=false; changed.score=.8;
+        Check(!external.Receive(changed) && external.Termination=="heartbeat_changed","external score drift");
+    }
+
     public static void Main(string[] args)
     {
         Bad("loss", p=>p.seq=3);
@@ -67,12 +104,24 @@ class LogicTests
         for(int t=0;t<800;t+=25)gaze.Update(t,true,false,false);
         Check(gaze.Update(800,true,true,false) && !gaze.Update(825,true,true,true), "dwell and STOP precedence");
         var rows=MotorGate.Read(args[0],"synthetic");
+        Integrity(rows);
         Check(rows.Any(x=>x.command=="CLOSE") && rows.Any(x=>x.command=="REJECT") &&
               rows.Any(x=>x.power?.Length==40), "Python to SDK Wire");
         string bad=args[0]+".truncated";
         File.WriteAllLines(bad,File.ReadLines(args[0]).Take(3));
         try{MotorGate.Read(bad,"synthetic"); throw new Exception("truncation");}
         catch(InvalidDataException){Check(true,"truncated file");}
+        var lines=File.ReadAllLines(args[0]);
+        File.WriteAllLines(bad,lines.Take(lines.Length-1).Append(lines.Last().Replace("\"end\"","\"invalid_signal\"")));
+        try{MotorGate.Read(bad,"synthetic"); throw new Exception("invalid terminal record");}
+        catch(InvalidDataException e){Check(e.Message=="invalid_stop","invalid STOP fails whole-file preflight");}
+        File.WriteAllLines(bad,lines.Select((line,i)=>i==11?"{\"command\":\"CLOSE\","+line.Substring(1):line));
+        bool duplicateRejected=false;
+        try{MotorGate.Read(bad,"synthetic");}
+        catch(Exception e) when (e is System.Runtime.Serialization.SerializationException ||
+                                 e is InvalidDataException || e is ArgumentException || e is FormatException)
+        { duplicateRejected=true; }
+        Check(duplicateRejected,"ambiguous command rejected by SDK reader");
         using var sim=new MotorSession(MotorTask.Sync,false,"synthetic",args[0]);
         for(int ms=0;ms<=sim.Duration+25;ms+=25)sim.Step(ms);
         Check(sim.Gate.Termination=="end", "full synthetic playback");
@@ -148,6 +197,10 @@ class LogicTests
         var off=Pair(false);
         var on=Pair(true);
         Check(on.PairWith(off) && on.Summary.pairedSession==off.Summary.session, "matched wrist assistance pair");
+        var interruptedOff=Pair(false);
+        var interruptedOn=Pair(true);
+        interruptedOff.Ticks.Last().quality=interruptedOn.Ticks.Last().quality="lost";
+        Check(!interruptedOn.PairWith(interruptedOff),"loss cannot masquerade as a completed pair");
         off.Ticks[50].command="REST";
         Check(!Pair(true).PairWith(off), "unmatched input cannot form a pair");
         Console.WriteLine(checks+" checks passed");

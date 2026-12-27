@@ -36,6 +36,7 @@ namespace Neuralife.G2
     {
         public readonly string Session, Origin;
         public MotorPacket Last { get; private set; }
+        MotorPacket estimate;
         public string Termination { get; private set; }
         public bool Stopped => Termination != null;
         public string Command => Stopped ? "STOP" : Last?.command ?? "REST";
@@ -61,6 +62,44 @@ namespace Neuralife.G2
         static bool Valid(double[] data) => data != null && data.Length > 0 && data.Length <= 256 &&
             Array.TrueForAll(data, x => double.IsFinite(x) && Math.Abs(x) < 1e16);
 
+        // Match the Python decoder clock including a short terminal block.
+        // Invalid termination still latches STOP but cannot validate a file.
+        bool ValidStop(MotorPacket p)
+        {
+            if (Origin is "preset" or "history" or "live") return true;
+            if (Last == null || p.decision || p.prediction != null || p.score.HasValue ||
+                p.c3 != null || p.c4 != null || p.cz != null || p.power != null) return false;
+            if (Origin=="external")
+                return p.quality=="ok" || p.quality=="lost" && !string.IsNullOrWhiteSpace(p.reason);
+            int hz=p.hz.Value, block=hz==250?25:64, period=hz==250?100:125;
+            int elapsed=p.tMs-Last.tMs, samples=(int)Math.Round(elapsed*hz/1000.0);
+            bool aligned=samples>=1 && samples<=block && Math.Round(samples*1000.0/hz)==elapsed;
+            if (p.quality=="lost")
+                return p.reason=="invalid_signal" && aligned ||
+                       p.reason=="flat_channel" && elapsed==period && p.tMs>=1000 && p.tMs<600000;
+            return p.quality=="ok" && (
+                p.reason=="end" && (elapsed==1 || aligned && samples<block) ||
+                p.reason=="duration" && elapsed==period && p.tMs==600000);
+        }
+
+        bool ValidHeartbeat(MotorPacket p,bool raw)
+        {
+            if (raw)
+            {
+                if (estimate==null)
+                    return p.prediction==null && p.score==null &&
+                           (p.reason=="warmup" || Origin=="live" && p.reason==null);
+                return p.prediction==estimate.prediction && p.score==estimate.score && p.reason==estimate.reason;
+            }
+            if (Origin!="external") return true;
+            if (Last==null) return p.prediction==null && p.score==null && (p.reason==null || p.reason=="warmup");
+            // External input may omit unchanged estimates. Changing to REST or
+            // HOLD without a decision cannot introduce a new estimate.
+            var prior=p.command==Command ? estimate : null;
+            return (p.prediction==null || p.prediction==prior?.prediction) &&
+                   (p.score==null || p.score==prior?.score) && (p.reason==null || p.reason==prior?.reason);
+        }
+
         public bool Receive(MotorPacket p, long nowUtcMs = 0)
         {
             if (Stopped) return false;
@@ -76,7 +115,12 @@ namespace Neuralife.G2
             if (Last != null && (p.model != Last.model || p.hz != Last.hz ||
                 p.channels != Last.channels || p.unit != Last.unit))
                 return Stop("stream_changed");
-            if (p.command == "STOP") { Last = p; return Stop(p.reason ?? "file_stop"); }
+            if (p.command == "STOP")
+            {
+                if (!ValidStop(p)) return Stop("invalid_stop");
+                Last = p;
+                return Stop(p.reason ?? "file_stop");
+            }
             if (p.quality != "ok") return Stop("signal_lost");
             bool raw = Origin is "synthetic" or "recorded" or "live";
             if (raw && (Origin == "synthetic"
@@ -98,15 +142,18 @@ namespace Neuralife.G2
             if (!(p.command is "OPEN" or "CLOSE" or "REST" or "HOLD" or "REJECT") ||
                 Last == null && p.command != "REST" || p.command == "HOLD" && ClosingSince < 0)
                 return Stop("invalid_command");
-            if (raw && (p.tMs != p.seq*(Origin=="synthetic"?100:125)
+            if (raw && (p.tMs>=600000 || p.tMs != p.seq*(Origin=="synthetic"?100:125)
                 || p.decision != (p.seq%2==0 && p.tMs >= (Origin=="synthetic"?1000:2000))
                 || !p.decision && p.command!=Command))
                 return Stop("sample_clock");
             if (raw && p.decision && (!p.score.HasValue || !(p.prediction is "OPEN" or "CLOSE" or "REST")
-                || p.command != (p.score < .6 ? "REJECT" : p.prediction)))
+                || p.command != (p.score < .6 ? "REJECT" : p.prediction)
+                || p.reason != (p.score < .6 ? "low_score" : "")))
                 return Stop("decoder_contract");
             if (!p.decision && p.command != Command && p.command != "REST" && p.command != "HOLD")
                 return Stop("unmarked_decision");
+            if (!p.decision && !ValidHeartbeat(p,raw)) return Stop("heartbeat_changed");
+            if (p.decision || Origin=="external" && (Last==null || p.command!=Command)) estimate=p;
             if (p.command == "CLOSE" && ClosingSince < 0) ClosingSince = p.tMs;
             if (p.command != "CLOSE" && p.command != "HOLD") ClosingSince = -1;
             Last = p;
