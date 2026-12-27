@@ -19,6 +19,8 @@
 
 开发分支为 `r4/bci-motor-control-lab`，拟审查目标为 `r3/b-hands-1710`。Git 基线 `715605452859f6e0b42edceff029552aadd85297`。交付限独立分支，未创建 PR、未合并、未改动 main 或 Game01–03。
 
+最新离线修复 `d732231` 覆盖已到达但被同一步 STOP 压制的输入。对照只在报告仍驻留内存时进行。用 [本地验证](LOCAL_VALIDATION.md) 核对 `masked stop`，并保留 `history stops`、`reclose` 和 `stop ordering` 回归。下一步可将连续多步缺测与手动提前终止叠加，核对配对失败后的重复导出。
+
 ## 建议的 PR 标题与内容
 
 **在 HandSyncLab 接入可验证的 EEG 意图管线、三手控制与实验报告**
