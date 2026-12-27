@@ -239,3 +239,9 @@ python Tools/R4Interaction/check.py 退出 0，9764 条独立断言、292 份快
 
 O 用 6 件和 12 件两种布局、17 与 81 两个种子中的 20 个方形实例复现边角出圈仍计分。旧算法按中心到圆心距离加半宽判断，中心偏移 38 mm 时判为 56 mm，实际最远角 58.822 mm，超过 58 mm 半径。现与镊子盘内判据共用八角投影检查，按求解后的刚体旋转判断。证据面板对参考或持有的积木和橡皮显示是否完整入圈。杯子、水果、原有任务和放稳步数未改。
 python Tools/R4Interaction/check.py 退出 0，10729 条断言通过。新增 240 组左右手、偏移、旋转或倾斜的合成搬运。120 组完整入圈第 16 个稳定步计分，120 组越界没有计分。另测移出后再进入不追补分数。工具和反馈回归通过，760 个损坏或错配变体均拒绝。面板及 Unity 源码在临时兼容工程编译通过，未运行 Unity 或真机。恢复后从本提交执行最终 check.py、全仓 pytest、非增量兼容编译，复核文档与发布边界。
+
+## 2026-12-27 09:14:51 · record retry, archive comparison and desktop placement evidence · 检查点 d32bbee
+
+北京时间 09:03:03 恢复，本次连续运行约 12 分钟，未满一小时。已复核 r4/interaction-tool-haptics、HEAD、工作树、git diff --stat、git diff --check、进度、失败样例和远端。最后代码提交 d32bbee69640651e2db84cc7e3c8761942ae957f，推送前远端 110e324，审查基线仍为 6ffc1f0。所有改动限三个 R4Interaction 目录。O 修复积木和普通橡皮的边角越界计分，T 复用相同的投影检查，H 与 O/T 在重试时保留原步记录，支持快照与正式归档配对。失败复现、测量方法和恢复命令见 TEST_REPORT.md 与 HANDOFF.md。
+最终 python Tools/R4Interaction/check.py、python Tools/R4Interaction/baseline.py 退出 0。6 项结构、10729 条独立断言、760 个异常变体、292 份快照配对和 4 个切片对照符合预期。python -m pytest -q 退出 0，275 项通过、0 失败、0 跳过，另有 181 个子测试通过和 1 条 anyio 弃用警告。dotnet build /workspace/scratch/r4only/R4.csproj --no-restore --no-incremental 退出 0，3 条既有宿主警告，0 错误。
+Unity Editor 缺失。41 个 EditMode 和 9 个 PlayMode 仅统计源码，物理抓放、连续装盘、界面、旧任务和性能均待桌面仿真。真机由用户暂缓。下次恢复按 HANDOFF.md 核对实际分支与远端、工作树、空档，复跑 check.py。优先检查多物密集接触时的选择证据、夹头碰撞时序，以及长试次报告在大量拒绝事件下的开销。
