@@ -7,7 +7,7 @@
 在仓库根目录运行。已验证 Python 3.12、.NET 8，基线提交需在本地可读。输出使用新目录。
 
 ```bash
-python Tools/R4Interaction/check.py --tip-report MyTips.csv --support-report MySupport.csv --exit-report MyExits.csv --loss-report MyLosses.csv --recatch-report MyRecatch.csv --brief-report MyBrief.csv --alternating-report MyAlternating.csv
+python Tools/R4Interaction/check.py --tip-report MyTips.csv --support-report MySupport.csv --exit-report MyExits.csv --loss-report MyLosses.csv --recatch-report MyRecatch.csv --brief-report MyBrief.csv --alternating-report MyAlternating.csv --jaw-catch-report MyJawCatch.csv
 python Tools/R4Interaction/study.py --demo --out MyDemo
 python Tools/R4Interaction/study.py --exchange-demo --out MyExchanges
 python Tools/R4Interaction/study.py --concurrent-demo --out MyHands
@@ -50,6 +50,13 @@ python Tools/R4Interaction/unity_evidence.py
 3. `zone6_output` 与 `zone7_output` 表示脱落当步的两区输出。Fake 只产生一次 simulated 回执。Unsupported 记为 unsupported，Visual 仅有视觉提示，Off 没有观察事件。空白表示该项没有记录。所有时间都是合成步号，不能用来估计设备延迟。
 
 打开 `MyStaggered.csv` 可查看 3200 组离线合夹记录。每轮从一次原目标失效开始，步号 1 是再次按下后的第一步。试次中的 `free_at` 表示 #310 解除占用的步号，`contact_at` 表示当前目标恢复双侧接触的步号。两者相差最多四步。按 `reason` 筛选可区分当步仍被占用的 `owned` 和恢复接触时已过期的按压 `retry_pinch`。正常接近时拒绝和重按栏留空。步号来自合成输入，不能换算为设备响应时间。
+
+打开 `MyJawCatch.csv` 核对 1152 组夹具释放与短暂接手的合成结果。持柄手不变。夹具在第 7 步请求松开，另一只手占用目标一步。后续经过夹头缺测、重新合夹、滑移和主动释放。没有装盘任务，`placed` 均为 0。
+
+- `claim_delay_steps=0` 表示目标在松夹当步被占用。占用优先，`exit=owned`，原夹具计一次脱落。`claim_delay_steps=1` 时夹具已完成主动释放，`exit=open`，后来的接手不会改写这一结果。
+- `tool=301` 为餐夹，青果由另一手持有一步。`tool=302` 为镊子，微型橡皮只模拟短暂占用，不具备徒手持有资格。`hand_hold_steps` 记录两种情形的区别。
+- `missing_tip_steps` 是连续缺失的夹头接触批次数，按 `hz` 换算时间。`interval_ms` 是两次滑移提示的间隔，包含重新确认接触与合夹的时间。目标在缺测期间平移 60 mm，复夹后滑移量仅取新起点之后的 2 mm。
+- `restored_slip` 按夹头读取顺序列出两个区域的判定。正向先 6 后 7，`reverse=True` 反向。Fake 和 Unsupported 在间隔不足 180 ms 时均为 cooldown/cooldown，从 180 ms 起为 request/cooldown。前者模拟接收，后者返回不支持。Visual 仅视觉，Off 静默。此处没有设备指令。
 
 打开 `MyAlternating.csv` 核对 384 组合成试次。原手与短暂接手方共经历六次脱落。原手三次接回后均撤销松手，最后仍持杯。每轮 `unfinished=1`，`training_eligible=False`。接手方每次只持有一步，未确认接触，没有额外脱落提示。
 
