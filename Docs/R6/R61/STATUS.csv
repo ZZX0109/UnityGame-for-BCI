@@ -15,8 +15,8 @@ D11,离线通过,Tools/R6/rigid.py
 D12,离线通过,Tools/R6/rigid.py
 D13,离线通过,Tools/R6/rigid.py
 D14,离线通过,Tools/R6/rigid.py
-D15,已实现待测,Tools/R6/rigid.py
-D16,未达目标,Tools/R6/rigid.py
+D15,离线通过,evidence/search.json
+D16,未达目标,evidence/mass.csv
 B11,离线通过,boundaries.csv
 B12,离线通过,boundaries.csv
 B13,离线通过,boundaries.csv
@@ -52,5 +52,5 @@ M02,离线通过,Tools/R6/rigid.py
 M03,离线通过,boundaries.csv
 M04,离线通过,Tools/R6/unlock.py
 M05,离线通过,Tools/R6/coupled.py
-M06,未开始,HANDOFF.md
-X05_key_unlock,未达目标,Tools/R6/unlock.py
+M06,进行中,HANDOFF.md
+X05_key_unlock,未达目标,evidence/coupling.json
