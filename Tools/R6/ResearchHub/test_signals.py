@@ -1,6 +1,6 @@
 import json
 import unittest
-from signals import Gate, Packet, replay_r6, demo_cases
+from signals import Gate, Packet, replay_r6, demo_cases, confirmation_cases
 
 
 def row(i, label="fist", stop=False):
@@ -59,6 +59,88 @@ class Signals(unittest.TestCase):
                        dict(valid=False), dict(event="STOP")):
             with self.assertRaises(ValueError):
                 replay_r6([row(0), dict(row(1), **update)])
+
+
+class Confirmation(unittest.TestCase):
+    def p(self, seq, t, action="CLOSE", confidence=.8, source="EMG"):
+        return Packet("S", source, seq, t, action, confidence)
+
+    def test_demo(self):
+        rows = confirmation_cases()
+        self.assertEqual(json.loads(json.dumps(rows, allow_nan=False)), rows)
+        self.assertEqual([r["action"] for r in rows], [
+            "NONE", "NONE", "CLOSE", "CLOSE", "NONE", "NONE", "NONE",
+            "STOP", "NONE", "NONE", "NONE", "CLOSE", "STOP"])
+        for i, reason in [(0, "持续确认"), (4, "维持"), (5, "进入"),
+                          (7, "断流"), (8, "已锁止"), (12, "序号缺失")]:
+            self.assertIn(reason, rows[i]["reason"])
+
+    def test_ttl_boundary(self):
+        for age, action in [(-.1, "STOP"), (250, "CLOSE"), (250.001, "STOP")]:
+            g = Gate("S", ttl_ms=250, timeout_ms=500)
+            self.assertEqual(g.step(300, [self.p(0, 300-age)])["action"], action)
+
+    def test_duration_is_sample_time(self):
+        g = Gate("S", confirm_ms=100)
+        self.assertEqual(g.step(10, [self.p(0, 0)])["action"], "NONE")
+        self.assertEqual(g.tick(110)["action"], "NONE")
+        self.assertEqual(g.step(120, [self.p(1, 99)])["action"], "NONE")
+        self.assertEqual(g.step(121, [self.p(2, 100)])["action"], "CLOSE")
+        self.assertEqual(g.step(122, [self.p(3, 122, "OPEN")])["action"], "NONE")
+
+    def test_hold_only_after_entry(self):
+        g = Gate("S", confirm_ms=100, hold_threshold=.4)
+        values = [.6, .59, .8, .7, .65, .4, .39, .41]
+        outcomes = [g.step(50*i, [self.p(i, 50*i, confidence=x)])["action"]
+                    for i, x in enumerate(values)]
+        self.assertEqual(outcomes, ["NONE"]*4 + ["CLOSE"]*2 + ["NONE"]*2)
+
+    def test_no_observer_or_late_keepalive(self):
+        for source in ["EMG", "HAND", "EEG"]:
+            g = Gate("S", controls=["EEG", "EMG"], timeout_ms=100)
+            g.step(0, [self.p(0, 0)])
+            g.step(75, [self.p(0, 75, source="GAZE")])
+            self.assertEqual(g.step(101, [self.p(1, 101, source=source)])["action"], "STOP")
+            self.assertEqual(g.step(102, [self.p(2, 102)])["action"], "NONE")
+
+    def test_clock_and_gap(self):
+        g = Gate("S")
+        g.tick(50)
+        self.assertEqual(g.step(40, [self.p(0, 40)])["action"], "STOP")
+        g = Gate("S")
+        g.step(0, [self.p(0, 0)])
+        self.assertEqual(g.step(50, [self.p(2, 50)])["action"], "STOP")
+
+    def test_sources_independent_and_conflict_resets(self):
+        for reverse in (True, False):
+            g = Gate("S", controls=("EMG", "EEG"), confirm_ms=100)
+            g.step(0, [self.p(0, 0)])
+            self.assertEqual(g.step(100, [self.p(0, 100, source="EEG")])["action"], "NONE")
+            batch = [self.p(1, 150), self.p(1, 150, "OPEN", source="EEG")]
+            self.assertIn("冲突", g.step(150, batch[::-1] if reverse else batch)["reason"])
+            self.assertEqual(g.step(200, [self.p(2, 200)])["action"], "NONE")
+
+    def test_reset_starts_from_zero(self):
+        g = Gate("S", confirm_ms=30)
+        g.step(0, [self.p(0, 0)])
+        self.assertEqual(g.step(30, [self.p(1, 30)])["action"], "CLOSE")
+        self.assertIn("停止优先", g.step(300, [self.p(3, 300, "STOP")])["reason"])
+        g.reset("fresh")
+        self.assertEqual(g.stop_reason, "")
+        self.assertEqual(g.step(300, [Packet("fresh","EMG",0,300,"CLOSE")])["action"], "NONE")
+
+    def test_grouped_replay(self):
+        rows = [dict(row(0), applied_ms=50), row(1, "rest_release")]
+        self.assertEqual(replay_r6(rows)[0]["action"], "NONE")
+        self.assertEqual([r["action"] for r in replay_r6([row(0),row(1),row(2)],
+                                                          confirm_ms=100)],
+                         ["NONE", "NONE", "CLOSE"])
+
+    def test_config(self):
+        for kw in [dict(confirm_ms=-1),dict(timeout_ms=float("inf")),
+                   dict(hold_threshold=.7),dict(hold_threshold=True)]:
+            with self.assertRaises(ValueError):
+                Gate("S", **kw)
 
 
 if __name__ == "__main__":

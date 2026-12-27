@@ -8,12 +8,13 @@
 <main>
 <section class="pane" id="grip"><div class="bar"><h2>抓握诊断</h2><span class="tag" id="src"></span></div>
 <div class="panel"><div class="stats" id="stats"></div></div>
-<div class="grid"><div class="panel"><div class="bar"><h3>接触与滑移 · mm</h3><span><b style="color:#08776b">● 滑移</b>　<b class="warn">● 穿透</b></span></div><div id="gchart"></div><input id="seek" aria-label="定位抓握帧" type="range" min="0" value="0"><div class="bar"><div class="line"><button id="play" class="accent">播放</button><button id="back">上一帧</button><button id="next">下一帧</button></div><b id="at"></b></div><p id="state"></p><small>虚线为工程参考线。断线和横杠表示缺测，触点数不等于手指数。</small></div>
+<div class="grid"><div class="panel"><div class="bar"><h3>接触与滑移 · mm</h3><span><b style="color:#08776b">● 滑移</b>　<b class="warn">● 穿透</b></span></div><div id="gchart"></div><input id="seek" aria-label="定位抓握帧" type="range" min="0" value="0"><div class="bar"><div class="line"><button id="play" class="accent">播放</button><button id="back">上一帧</button><button id="next">下一帧</button></div><b id="at"></b></div><p id="state"></p><small>虚线为 3 mm 穿透与 8 mm 滑移参考线。断线和横杠表示缺测，触点数不等于手指数。</small></div>
 <div class="panel"><h3>事件定位</h3><p class="sub">选择事件可跳到对应帧。</p><div id="events"></div></div></div>
+<div class="panel scroll"><h3>异常区间定位</h3><p class="sub"><span id="limits"></span>按连续观测的首末时间计算。选择时间可跳到对应帧，单帧尖峰保留为 0 ms。</p><div id="periods"></div></div>
 <details class="panel"><summary>如何读入自己的抓握记录</summary>在代码目录执行 <code>python -B hub.py --trial 单条试次.jsonl --out 工程外的新目录</code>，打开新目录中的 ResearchHub.html。仅抓握页采用所选记录，其他页继续使用合成样例。报告包含轨迹，请保存在本机。</details></section>
-<section class="pane" hidden><h2>运动质量对照</h2><p>选择工程扰动，比较同一伸手目标下的动作变化。</p><div class="chips tabs" id="cases"></div>
-<div class="panel"><div class="bar"><h3 id="mtitle"></h3><select id="channel" aria-label="运动指标"><option value="z_mm">右腕前伸 · mm</option><option value="x_mm">右腕横移 · mm</option><option value="left_z_mm">左腕前伸 · mm</option><option value="middle_deg">中指屈曲 · °</option><option value="trunk_mm">躯干前移 · mm</option></select></div><p id="desc"></p><div id="mchart"></div><small>灰线为基准动作，绿线为当前轨迹。横轴为模拟时间。平滑度越接近零，动作越平滑。</small></div><div class="panel scroll" id="mtable"></div></section>
-<section class="pane" hidden><h2>输入与控制权限</h2><p>合成事件按执行时钟排列。眼动和手追踪只观察，已解码的脑电或肌电意图可请求单步模拟动作。</p><div class="line"><button id="advance" class="accent">下一步</button><button id="showall">查看全部</button><button id="reset">从头复查</button></div><div class="panel scroll" id="signals"></div><small>STOP 撤销同一时刻的动作。重开需新会话，上一会话迟到的输入不可复用。示例不进行原始信号解码。</small></section>
+<section class="pane" hidden><h2>运动质量对照</h2><p>选择工程扰动，比较同一伸手目标下的动作变化。</p><div class="chips tabs" id="cases"></div><label><input type="checkbox" id="dropout"> 模拟 700–900 ms 间断流</label><p class="sub" id="coverage"></p>
+<div class="panel"><div class="bar"><h3 id="mtitle"></h3><select id="channel" aria-label="运动指标"><option value="z_mm">右腕前伸 · mm</option><option value="x_mm">右腕横移 · mm</option><option value="left_z_mm">左腕前伸 · mm</option><option value="middle_deg">中指屈曲 · °</option><option value="trunk_mm">躯干前移 · mm</option></select></div><p id="desc"></p><div id="mchart"></div><small>灰线为基准，绿线为当前动作。SPARC 描述速度频谱，平滑度使用位置三阶差分。请在相同分段、采样率和滤波设置下比较。</small></div><div class="panel scroll" id="mtable"></div></section>
+<section class="pane" hidden><h2>输入与控制权限</h2><p>合成事件按执行时钟排列。眼动和手追踪只观察，已解码的脑电或肌电意图可请求单步模拟动作。</p><div class="chips tabs"><button class="on" id="instant">单步仲裁</button><button id="confirmed">持续确认与超时</button></div><p class="sub" id="policy"></p><div class="line"><button id="advance" class="accent">下一步</button><button id="showall">查看全部</button><button id="reset">从头复查</button></div><div class="panel scroll" id="signals"></div><small>STOP 撤销同一时刻的动作。重开需新会话，上一会话迟到的输入不可复用。示例不进行原始信号解码。</small></section>
 <section class="pane" hidden><div class="bar"><h2>跨分支验收清单</h2><button class="accent" id="download">导出本次验收 JSON</button></div><p>记录本机复测结果。当前会话内保留，关闭前请导出。R4 入口需单独检出，链接指向固定版本的文档。</p>
 <div class="line"><input type="search" id="search" placeholder="搜索钥匙、轮椅、M08…" aria-label="搜索任务"><select aria-label="分支" id="branch"><option value="">全部分支</option></select><b id="count"></b></div><div class="panel scroll" id="catalog"></div>
 <div class="panel"><h3>各分支离线命令</h3><div id="commands"></div></div></section>
@@ -29,7 +30,7 @@ function click(parent,txt,act){let b=make('button',parent,txt);b.onclick=act;ret
 function table(parent,headers){parent.replaceChildren();let t=make('table',parent),r=make('tr',make('thead',t));for(let h of headers)make('th',r,h);return make('tbody',t)}
 function row(t,items){let r=make('tr',t);return items.map(v=>make('td',r,fmt(v)))}
 function save(name,obj){let a=document.createElement('a');a.download=name+'.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(obj,null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-function plot(el,lines,cursor=null,guides=[]){
+function plot(el,lines,cursor=null,guides=[],maxGap=Infinity){
  let ymin=0,ymax=1,lo=Infinity,hi=-Infinity;
  for(let [rows,k] of lines)for(let s of rows){lo=Math.min(lo,s.t_ms);hi=Math.max(hi,s.t_ms);if(s[k]!=null){ymin=Math.min(ymin,s[k]);ymax=Math.max(ymax,s[k])}}
  for(let h of guides)ymax=Math.max(ymax,h);
@@ -39,7 +40,9 @@ function plot(el,lines,cursor=null,guides=[]){
  d+='<path stroke="#dde7e7" d="M60 '+Y(y)+'h620"/><text x="48" text-anchor="end" y="'+(Y(y)+5)+'">'+fmt(y)+'</text><text y="250" x="'+X(x)+'" text-anchor="middle">'+Math.round(x)+'</text>'}
  d+='<text x="696" y="266">ms</text>';
  for(let h of guides)d+='<path stroke="#ab7654" stroke-dasharray="4 6" d="M60 '+Y(h)+'h620"/>';
- for(let [rows,k,color] of lines){let path='',start=true;for(let s of rows){if(s[k]==null){start=true;continue}path+=(start?'M':'L')+X(s.t_ms)+' '+Y(s[k]);start=false}
+ for(let [rows,k,color] of lines){let path='',start=true,prev=null;for(let s of rows){
+ if(prev&&(s.break_before||s.t_ms-prev.t_ms>maxGap||s.object_id!==prev.object_id))start=true;
+ prev=s;if(s[k]==null){start=true;continue}path+=(start?'M':'L')+X(s.t_ms)+' '+Y(s[k]);start=false}
  if(path)d+='<path d="'+path+'" stroke="'+color+'" stroke-width="3" fill="none" stroke-linejoin="round"/>'}
  if(cursor!=null)d+='<path stroke="#283f47" stroke-width="2" d="M'+X(cursor)+' 18V225"/>';
  el.innerHTML=d+'</svg>'
@@ -49,7 +52,7 @@ function pause(){clearTimeout(timer);timer=null;$('play').textContent='播放'}
 function show(i){idx=Math.min(frames.length-1,Math.max(0,i));$('seek').value=idx;let v=frames[idx];
  $('at').textContent=fmt(v.t_ms)+' ms · '+(idx+1)+' / '+frames.length;
  $('state').textContent=[fmt(v.state),'接触点 '+fmt(v.contacts),'滑移 '+fmt(v.slip_mm)+' mm','穿透 '+fmt(v.penetration_mm)+' mm'].join('　');
- plot($('gchart'),[[frames,'slip_mm','#08776b'],[frames,'penetration_mm','#b65320']],v.t_ms,[3,8])}
+ plot($('gchart'),[[frames,'slip_mm','#08776b'],[frames,'penetration_mm','#b65320']],v.t_ms,[3,8],group.thresholds.max_gap_ms)}
 function tick(){if(idx+1>=frames.length){pause();return}timer=setTimeout(()=>{show(idx+1);tick()},Math.min(2000,frames[idx+1].t_ms-frames[idx].t_ms))}
 $('play').onclick=()=>{if(timer!=null)return pause();if(idx===frames.length-1)show(0);$('play').textContent='暂停';tick()};
 $('seek').max=frames.length-1;$('seek').oninput=e=>{pause();show(+e.target.value)};
@@ -58,18 +61,43 @@ let summary=group.summary;$('src').textContent=data.custom?'本地输入 · '+fm
 for(let [key,val] of [['轨迹帧数',frames.length],['滑移峰值 / mm',summary.max_slip_mm],['穿透峰值 / mm',summary.max_penetration_mm],['事件数',group.events.length]]){let d=make('div',$('stats'));make('small',d,key);make('b',d,fmt(val)).className='num'}
 let labels={penetration_over_3mm:'穿透超过 3 mm',slip:'开始滑移',slip_over_8mm:'滑移超过 8 mm',drop:'物体脱落',contact_lost:'接触丢失',unexpected_release:'意外释放',lost_support:'失去支撑'};
 for(let e of group.events)click($('events'),fmt(e.t_ms)+' ms　'+(Object.hasOwn(labels,e.reason)?labels[e.reason]:e.reason),()=>{pause();show(frames.findIndex(f=>f.t_ms===e.t_ms))});
+$('limits').textContent='缺测或间隔超过 '+group.thresholds.max_gap_ms+' ms 时拆段。连续达到 '+group.thresholds.sustained_ms+' ms 标记为持续。';
+let periods = table($('periods'),['异常类型','起始 / ms','终点 / ms','持续 / ms','帧数','峰值 / mm','持续判据']);
+for(const e of group.episodes){
+ let c=row(periods,[labels[e.reason]||e.reason,'',e.end_ms,e.duration_ms,e.samples,e.peak_mm,e.sustained?'达到':'未达']);
+ click(c[1],fmt(e.start_ms),()=>{pause();show(frames.findIndex(f=>f.t_ms===e.start_ms))});
+}
+if(!group.episodes.length) make('p',$('periods'),'未检出异常区间。请结合原始字段的可用性判断。');
 if(!group.events.length)make('p',$('events'),'没有识别到事件，请检查可用字段。');show(0);
 let baseline=data.motion[0],selected=data.motion[2];
 function motion(change){let o=selected;
  if(change)$('channel').value=({tremor:'x_mm',coupling:'middle_deg',asymmetry:'left_z_mm',trunk:'trunk_mm'})[o.id]||'z_mm';
  for(let [i,b] of [...$('cases').children].entries())b.classList.toggle('on',data.motion[i]===o);
  $('mtitle').textContent=o.name;$('desc').textContent=o.description;let k=$('channel').value;
- plot($('mchart'),[[baseline.series,k,'#b6c4c9'],[o.series,k,'#08776b']]);
+ const gap=$('dropout').checked;
+ const visible=c=>gap?c.series.filter(r=>r.t_ms<=700||r.t_ms>=900):c.series;
+ plot($('mchart'),[[visible(baseline),k,'#b6c4c9'],[visible(o),k,'#08776b']],null,[],30);
+ $('coverage').textContent=gap?'观测覆盖 '+o.dropout.coverage_pct+'% · 可评分覆盖 '+o.dropout.scored_pct+'% · 缺口两侧独立计算，时段不同则隐藏基准值':'完整合成轨迹 · 100 Hz';
+ if(gap){
+  let t=table($('mtable'),['时间段 / ms','工程指标','基准','当前']);
+  o.dropout.segments.forEach((seg,i)=>{
+   const ref=baseline.dropout.segments[i];
+   for(const key of Object.keys(seg.metrics))row(t,[seg.start_ms+'–'+seg.end_ms,key,ref.start_ms===seg.start_ms&&ref.end_ms===seg.end_ms?ref.metrics[key]:null,seg.metrics[key]])
+  });
+  return
+ }
  let t=table($('mtable'),['工程指标','基准','当前','变化量']);for(let key of Object.keys(o.metrics)){let a=baseline.metrics[key],b=o.metrics[key];row(t,[key,a,b,a==null||b==null?null:b-a])}}
-for(let o of data.motion)click($('cases'),o.name,()=>{selected=o;motion(true)});$('channel').onchange=()=>motion(false);motion(true);
-let limit=data.signals.length;
-function signal(){let t=table($('signals'),['会话','时间 / ms','来源','动作','处理','原因']);for(let v of data.signals.slice(0,limit)){let cells=row(t,[v.session,v.t_ms,v.source,v.action,v.result,v.reason]);if(v.action==='STOP')cells[4].className='warn'}$('advance').disabled=limit>=data.signals.length}
-$('reset').onclick=()=>{limit=1;signal()};$('advance').onclick=()=>{limit++;signal()};$('showall').onclick=()=>{limit=data.signals.length;signal()};signal();
+for(let o of data.motion)click($('cases'),o.name,()=>{selected=o;motion(true)});$('dropout').onchange=$('channel').onchange=()=>motion(false);motion(true);
+let stream=data.signals, limit=stream.length;
+function selectStream(active){
+ stream=active?data.confirmed:data.signals;limit=stream.length;
+ $('instant').classList.toggle('on',!active);$('confirmed').classList.toggle('on',active);
+ $('policy').textContent=active?'连续 100 ms 达到 0.65 才确认，确认后维持阈值为 0.45。模拟时钟检测到断流超过 120 ms 时锁止。':'逐步查看弱信号、不同来源冲突和同一时刻收到停止指令的结果。';
+ signal()
+}
+$('instant').onclick=()=>selectStream(false);$('confirmed').onclick=()=>selectStream(true);
+function signal(){let t=table($('signals'),['会话','时间 / ms','来源','动作','处理','原因']);for(let v of stream.slice(0,limit)){let cells=row(t,[v.session,v.t_ms,v.source,v.action,v.result,v.reason]);if(v.action==='STOP')cells[4].className='warn'}$('advance').disabled=limit>=stream.length}
+$('reset').onclick=()=>{limit=1;signal()};$('advance').onclick=()=>{limit++;signal()};$('showall').onclick=()=>{limit=stream.length;signal()};selectStream(false);
 const checklist=data.catalog.map(v=>({...v,status:'待验',note:''})), seen=new Set();
 for(let v of checklist)if(!seen.has(v.branch)){seen.add(v.branch);make('option',$('branch'),v.branch);let details=make('details',$('commands'));make('summary',details,v.branch+' · '+v.sha.slice(0,8));make('code',details,v.cmd)}
 function catalog(){let q=$('search').value.trim().toLowerCase(),b=$('branch').value;
@@ -81,6 +109,6 @@ let i=make('input',c[4]);i.placeholder='现象或日志编号';i.value=v.note;i.
 $('count').textContent=t.rows.length+' / '+checklist.length+' 项'}
 $('search').oninput=catalog;$('branch').onchange=catalog;catalog();
 $('download').onclick=()=>save('ResearchHub-checklist',{time:new Date().toISOString(),tasks:checklist});
-$('save').onclick=()=>save(['grip','motion','signals','checklist'][tab],[group,selected,data.signals,checklist][tab]);
+$('save').onclick=()=>save(['grip','motion','signals','checklist'][tab],[group,selected,stream,checklist][tab]);
 ['抓握诊断','运动对照','输入仲裁','验收清单'].forEach((v,i)=>{let b=click($('nav'),v,()=>{pause();tab=i;document.querySelectorAll('.pane').forEach((el,j)=>el.hidden=i!==j);[...$('nav').children].forEach((x,j)=>x.classList.toggle('on',i===j))});if(i===0)b.className='on'});
 </script></html>

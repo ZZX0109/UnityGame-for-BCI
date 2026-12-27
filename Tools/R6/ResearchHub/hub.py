@@ -73,8 +73,14 @@ def payload(path=None):
     if not any(any(row[k] is not None for k in ("contacts","slip_mm","penetration_mm"))
                for row in result["series"]):
         raise ValueError("没有可辨识的抓握字段，请检查输入格式")
+    cases = motion.demo_cases()
+    # Identical synthetic dropout across cases. Never infer a path through the gap.
+    for case in cases:
+        kept = [r for r in case["series"] if not 700 < r["t_ms"] < 900]
+        case["dropout"] = motion.segmented_metrics(kept)
     return dict(catalog=catalog(), grip=result, custom=bool(path),
-                motion=motion.demo_cases(), signals=signals.demo_cases())
+                motion=cases, signals=signals.demo_cases(),
+                confirmed=signals.confirmation_cases())
 
 
 def build(data):
