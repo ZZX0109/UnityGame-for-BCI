@@ -145,6 +145,11 @@ partial class Check
             TraceProbe(32768,args.Length>1?args[1]:null);
             return;
         }
+        if(args.Length>0 && args[0]=="--jaw-demo")
+        {
+            JawExchanges(args[1],"synthetic-jaw-demo",true);
+            return;
+        }
         if(args.Length>0 && args[0]=="--swap-demo")
         {
             RepeatedExchanges(args[1],"synthetic-swap-demo",true);
@@ -213,6 +218,7 @@ partial class Check
             ConcurrentHolds(System.IO.Path.Combine(args[0],"concurrent"),args[1]);
             OpeningGaps(System.IO.Path.Combine(args[0],"gaps"),args[1]);
             RepeatedExchanges(System.IO.Path.Combine(args[0],"swaps"),args[1]);
+            JawExchanges(System.IO.Path.Combine(args[0],"jaw-exchanges"),args[1]);
             RejectionProbe(256,System.IO.Path.Combine(args[0],"refusals"));
             RetryProbe(1024,128,System.IO.Path.Combine(args[0],"retry-probe"));
             TraceProbe(512,System.IO.Path.Combine(args[0],"contact-probe"));

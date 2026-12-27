@@ -383,3 +383,9 @@ check.py 通过 18775 个独立断言。48 轮换手、192 份快照配对通过
 ## 2026-12-27 13:25:03 北京时间 · record repeated exchange evidence and offline replay steps · 检查点 49741ba
 
 代码 49741ba 已推送并核验，补全 README、HANDOFF 和复测报告，记录 6 轮示例与 192 份快照的对账方法。GitHub 暂无该代码提交工作流结果。未运行 Unity 或真机。恢复先比对远端与工作树，按 README 复跑 --swap-demo 和 check.py，后续检查工具争抢与换手叠加。
+
+## 2026-12-27 13:43:15 北京时间 · reconcile jaw reservations and holder changes during competing grabs · 检查点 6f1d0d3
+
+从 6f1d0d3 恢复。原先换柄会撤销旧动作，但离线审计放过了 240 份占用或持柄信息被改写的记录。现在交叉核对夹头、旧目标、接柄者与物体绑定。换手或同手重绑均只向原手计一次脱落。回放合并同一步的工具和物体失效标记，两条原记录仍可查。旧记录的具体占用物体保留未知。
+check.py 通过 20535 个断言。新增 80 轮、240 份快照和 800 个拒绝用例，另读回 80 份旧格式。压力种子 1333 跑完 50000 轮共 640 万步。仓库 Python 282 项通过，另 181 个子测试，1 条 anyio 弃用警告。6 种离线页面均通过 1440 与 390 像素检查，含 20 轮新示例。Unity 与真机按用户要求暂缓。
+恢复时核对本分支与远端，运行 python Tools/R4Interaction/check.py，使用 study.py --jaw-demo 复查第 7 与第 12 步。下一步更新交接说明，继续核对多目标占用与接触恢复。

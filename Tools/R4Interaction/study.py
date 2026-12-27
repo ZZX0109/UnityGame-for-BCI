@@ -137,6 +137,10 @@ def measure(folder):
     drops = sum(r["drops"] for r in summaries if r["object_id"]!=tool) if summaries else None
     depths = [s["peak_m"] for s in summaries or [] if s["peak_m"] is not None and s["object_id"]!=tool]
     timing = [r["open_delay_ms"] for r in result["departures"] or [] if r["open_delay_ms"] is not None and r["object_id"]!=tool]
+    # One jaw loss produces both a tool edge and a matching object edge.
+    # Keep both in the audit but show one physical loss on the timeline.
+    jaw_losses = {(d["step"],d["object_id"],d["side"]) for d in result["tool_detachments"] or []
+                  if d["outcome"]=="lost"}
     track, segments, timeline = {}, [], []
     for event in events:
         obj = event["object_id"]
@@ -151,6 +155,9 @@ def measure(folder):
                 segments.append(prev)
             prev["points"].append([event[k] for k in ("step","x_m","y_m","z_m")])
         elif kind in ("hold_gap","opening_wait","opening_cancelled","grab","lift","release","lost","slip","placed","clamp","unclamp","slip_warning","rejected"):
+            if (event["module"]=="O" and kind in ("lost","slip") and
+                    (event["step"],obj,event["side"]) in jaw_losses):
+                continue
             if kind=="opening_wait" and event["step"]!=event["wait_since"]:
                 continue
             if kind in ("hold_gap","grab","lost","release","slip"):
@@ -274,6 +281,7 @@ def main():
                       ("--exchange-demo","audit ten synthetic handoffs and motion gaps"),
                       ("--concurrent-demo","review simultaneous holds and cancelled openings"),
                       ("--gap-demo","review a retained hold after missed steps"),
+                      ("--jaw-demo","compare jaw reservations during handle exchanges"),
                       ("--swap-demo","compare repeated exchanges with missing steps on one cup")):
         demo.add_argument(flag,dest="demo",action="store_const",const=flag,help=desc)
     args = cli.parse_args()

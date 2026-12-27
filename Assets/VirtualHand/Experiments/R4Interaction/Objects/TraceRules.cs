@@ -114,7 +114,7 @@ namespace Neuralife.R4Interaction
             }
             Event(0,"O","reset",0,0,0,true,Fields("build",build,"seed",seed,"layout",layout,
                 "condition",condition,"fixed_dt_s",dt,"input","simulated","reason","start","ownership_v",1,"feedback_v",1)+
-                (plate?Fields("jaw_v",1,"jaw_tool",jawTool,"plate_v",1,"jaw_contact_v",1,"jaw_detach_v",1):"")+
+                (plate?Fields("jaw_v",1,"jaw_tool",jawTool,"plate_v",1,"jaw_contact_v",1,"jaw_detach_v",1,"jaw_claim_v",1):"")+
                 (managed?Fields("archive_v",1,"object_count",objectCount,"departure_v",1,"opening_v",1):"")+
                 (motion || observed!=null?Fields("wait_v",1,"hold_gap_v",1,"departure_gap_v",1):"")+
                 (motion?Fields("motion_v",1):"")+(recordRest?RestRules(items):"")+(observed!=null?Fields("frame_v",1):"")+
@@ -274,7 +274,8 @@ namespace Neuralife.R4Interaction
                 "slip_m",pair.Left>0 && pair.Left==pair.Right?(float?)pair.Slip:null);
             bool departing=kind=="unclamp" || kind=="lost";
             if(plate && departing)
-                detail+=Fields("pinching",pair.Pinching,"joint_broken",pair.Broken,"reserved",pair.Reserved);
+                detail+=Fields("pinching",pair.Pinching,"joint_broken",pair.Broken,"reserved",pair.Reserved,
+                    "left_reserved",pair.LeftReserved,"right_reserved",pair.RightReserved,"tether_reserved",pair.TetherReserved);
             if(plate && (kind=="clamp" || kind=="tool_lift" || kind=="slip_warning" || departing))
             {
                 bool left=pair.HasTipBatch && pair.Left>0, right=pair.HasTipBatch && pair.Right>0;

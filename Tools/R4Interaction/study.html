@@ -77,6 +77,14 @@ function choose(index){
  coverage.textContent=detail+(m.motion_coverage==null?"":"　"+m.motion_samples+" / "+m.motion_expected+" 点 · "+pct(m.motion_coverage))+(m.handoffs?"　交接 "+m.handoffs+" 次":"");
  const holds=el("holds");
  holds.replaceChildren();
+ for(const d of active.tool_detachments||[]){
+  if(d.reason!=="grip_changed"||d.reserved_ids==null)continue;
+  const from=d.side==="left"?"左手":"右手",to=d.handle_owner===1?"左手":"右手";
+  const change=from===to?from+"重新握柄":from+"交柄给"+to;
+  const ids=d.reserved_ids.map(id=>"#"+id).join("、");
+  const claim=d.tether_reserved?"原目标被占用 "+ids:ids?"夹头接触其他已占用物 "+ids:"未发现占用冲突";
+  holds.append(node("div","第 "+d.step+" 步　"+change+"　"+claim,"warn"));
+ }
  if(m.simultaneous_peak>1 || m.cancelled_openings || m.unfinished_holds || m.retained_missing_steps || m.gap_departures){
   holds.append(node("div","同时持物峰值 "+show(m.simultaneous_peak)+"　撤销松手 "+show(m.cancelled_openings)+" 次　末步持有 "+show(m.unfinished_holds)+" 件"));
   if(m.gap_departures)holds.append(node("div","丢步后持有失效 "+m.gap_departures+" 次","warn"));
@@ -105,7 +113,7 @@ function choose(index){
  el("trend").textContent="同条件完整放稳 "+active.trend.matches+" 轮　耗时变异系数 "+pct(active.trend.duration_cv)+"　近三轮与前三轮耗时比 "+show(active.trend.duration_ratio);
  const durations=active.trend.durations_s||[];
  el("spark").replaceChildren(...durations.map(d=>{let n=node("div",d+"s");n.style.cssText="border-bottom:2px solid #50dfc0;font:11px monospace;background:#193e47;flex:1;line-height:18px;text-align:center;height:"+Math.round(48*d/Math.max(...durations))+"px";return n}));
- el("events").replaceChildren(...active.timeline.map(e=>{let n=node("button","","event");n.title=e.reason??"";n.append(node("small",(e.t*m.dt).toFixed(2)+" s"),node("span",(e.reason==="sample_gap"?"丢步后失效":labels[e.event]||e.event)+"  #"+e.id,["lost","slip","slip_warning"].includes(e.event)?"warn":""),node("small",e.side==="left"?"左手":e.side==="right"?"右手":"—"));n.onclick=()=>{stop();el("seek").value=e.t;draw()};return n}));
+ el("events").replaceChildren(...active.timeline.map(e=>{let n=node("button","","event");n.title=e.reason??"";n.append(node("small",(e.t*m.dt).toFixed(2)+" s"),node("span",(e.reason==="sample_gap"?"丢步后失效":e.reason==="grip_changed"?"换柄失效":labels[e.event]||e.event)+"  #"+e.id,["lost","slip","slip_warning"].includes(e.event)?"warn":""),node("small",e.side==="left"?"左手":e.side==="right"?"右手":"—"));n.onclick=()=>{stop();el("seek").value=e.t;draw()};return n}));
  el("seek").max=m.steps;el("seek").value=m.steps;draw()
 }
 function draw(){

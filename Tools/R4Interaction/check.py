@@ -1212,7 +1212,7 @@ def check_plates(root):
                 else:
                     raise AssertionError(f"accepted invalid plate evidence: {obj} {event} {key}")
             # Pre-versioned trials remain readable without reconstructing their path.
-            old_keys = {"jaw_detach_v","pinching","joint_broken","reserved","jaw_contact_v","left_dot","right_dot","max_tip_depth_m","contact_span_m","grip_fresh"}
+            old_keys = {"jaw_claim_v","tether_reserved","left_reserved","right_reserved","jaw_detach_v","pinching","joint_broken","reserved","jaw_contact_v","left_dot","right_dot","max_tip_depth_m","contact_span_m","grip_fresh"}
             prior = [{k:v for k,v in r.items() if k not in old_keys} for r in main]
             path.write_text("\n".join(map(json.dumps,prior)))
             old = audit(folder)
@@ -1277,6 +1277,80 @@ def check_detachments(root):
             path.write_text(original)
     require(len(trials)==76 and rejected==784, "incomplete detachment matrix")
     print(f"PASS {len(trials)} jaw faults with competing inputs, {rejected} contradictions rejected")
+
+
+def check_jaw_exchanges(root):
+    from study import analyse
+    trials = list(root.glob("*/*/events.jsonl"))
+    require(len(trials)==80, "missing jaw exchange cases")
+    rejected = snapshots = 0
+    for path in trials:
+        tool, first, swap, _, claim = path.parents[1].name.split("-")
+        tool,first = int(tool),int(first)
+        incoming = 3-first if swap=="True" else first
+        side = "left" if first==1 else "right"
+        tether = claim in ("target","blind")
+        reserved = [310] if tether else [311] if claim=="split" else []
+        trial = analyse([path.parent])[0]
+        edge, = trial["tool_detachments"]
+        require(edge["step"]==7 and edge["outcome"]=="lost" and edge["reason"]=="grip_changed"
+                and edge["side"]==side and edge["handle_owner"]==incoming and not edge["pinching"]
+                and edge["reserved_ids"]==reserved and edge["tether_reserved"]==tether, "wrong jaw claimant")
+        require(trial["metrics"]["drops"]==1 and not trial["metrics"]["placed"] and
+                not trial["metrics"]["training_eligible"] and trial["causes"]=={"grip_changed":1},
+                "mistaken jaw credit or double loss")
+        require(sum(e["event"] in ("lost","slip") for e in trial["timeline"])==1 and
+                [e["t"] for e in trial["timeline"] if e["event"]=="clamp"]==[4,12],
+                "duplicate jaw loss or premature recovery")
+        seen = set()
+        for snap in path.parents[1].glob("snapshots/*/events.jsonl"):
+            report = audit(snap.parent,archive=path.parent)
+            t = report["last_step"]
+            seen.add(t)
+            owners = {r["object_id"]:r["owner"] for r in report["last_frame"]}
+            takeover = tool==301 and t!=12
+            require(owners=={tool:incoming,310:3 if t==12 else 3-incoming if takeover and tether else 0,
+                             311:3-incoming if takeover and claim in ("neighbor","split") else 0},
+                    "competing reservation promoted to a grip")
+            snapshots += 1
+        require(seen=={7,8,12},"incomplete jaw snapshot sequence")
+        data = list(map(json.loads,path.read_text().splitlines()))
+        hints = list(map(json.loads,(path.parent/"feedback.jsonl").read_text().splitlines()))
+        at_change = [r for r in hints if r["step"]==7]
+        require({r["zone"] for r in at_change}=={6,7} and len(at_change)==2 and
+                all(r["event"]=="observation" and r["side"]==side and r["reason"]=="drop" and
+                    r["output"]=="no_data" and r["proxy"] is None for r in at_change),
+                "inherited contact or pulse on handle exchange")
+        events = {r["event"]:r for r in data if r["step"]==7 and r["module"]=="T"}
+        loss = events["lost"]
+        # Change all matching tip claims as well, so only the outgoing
+        # object's independent binding evidence exposes the contradiction.
+        conflict = dict(tether_reserved=not tether,reserved=not tether or claim=="split")
+        for tip in ("left","right"):
+            if loss[tip+"_tip"]==310:
+                conflict[tip+"_reserved"] = not tether
+        changes = [(loss,dict(reserved=not loss["reserved"])),(loss,dict(left_reserved=None)),
+                   (loss,dict(tether_reserved=not tether)),(loss,dict(pinching=True)),(loss,conflict),
+                   (events["tool_release"],dict(handle_owner=0)),
+                   (events["tool_release"],dict(handle_owner=3-incoming)),
+                   (events["tool_release"],dict(clamp_owner=0)),(events["tool_grab"],dict(clamp_owner=0)),
+                   (data[0],dict(jaw_claim_v=True))]
+        for row,change in changes:
+            bad = [dict(r,**change) if r is row else r for r in data]
+            try:
+                audit_streams(iter(bad),iter(hints))
+            except ValueError as exc:
+                require(any(word in str(exc) for word in ("claim","recipient","handle transition","stale pinch")),str(exc))
+                rejected += 1
+            else:
+                raise AssertionError("accepted contradictory jaw evidence")
+        for row in data:
+            for key in ("jaw_claim_v","left_reserved","right_reserved","tether_reserved"):
+                row.pop(key,None)
+        legacy = audit_streams(iter(data),iter(hints))
+        require(legacy["tool_detachments"][0]["reserved_ids"] is None, "invented legacy claimant")
+    require(rejected==800 and snapshots==240,"incomplete jaw exchange regression")
+    print("PASS 80 jaw exchanges, 240 paired snapshots, 800 invalid reservation and handle records rejected")
 
 
 def check_jaw_loss(root):
@@ -1403,6 +1477,7 @@ def main():
         check_drift(Path(temp)/"drift")
         check_detachments(Path(temp)/"detachments")
         check_jaw_loss(Path(temp)/"jaw")
+        check_jaw_exchanges(Path(temp)/"jaw-exchanges")
         check_plates(Path(temp)/"plates")
         check_tool_reset(Path(temp)/"plates")
         check_settling(Path(temp)/"settling")

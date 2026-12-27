@@ -242,20 +242,42 @@ class JawAudit:
         self.grip = self.holder = "none"
         self.change_step = self.invalidated = self.loss = self.pending = None
         self.detachments = None
+        self.target = 0
+        self.receiver = None
+        self.claims = "jaw_claim_v" in start
+        if self.claims:
+            require(type(start["jaw_claim_v"]) is int and start["jaw_claim_v"]==1 and
+                    "jaw_detach_v" in start, "jaw claim metadata")
         if "jaw_detach_v" in start:
             require(type(start["jaw_detach_v"]) is int and start["jaw_detach_v"]==1 and
                     "jaw_contact_v" in start and "departure_v" in start, "jaw detachment metadata")
             self.detachments = []
 
     def check_detachment(self, row):
-        flags = ("pinching","joint_broken","reserved")
         event, reason = row["event"], row.get("reason")
+        flags = ("pinching","joint_broken","reserved")
+        claims = ("left_reserved","right_reserved","tether_reserved")
+        if not self.claims or event not in ("unclamp","lost"):
+            require(not any(k in row for k in claims), "unexpected jaw claims")
         if self.detachments is None or event not in ("unclamp","lost"):
             require(not any(k in row for k in flags), "unversioned jaw detachment")
             return
         require(all(type(row.get(k)) is bool for k in flags+("grip_fresh","handle_opening","tip_batch"))
                 and all(k in row for k in PlateAudit.contact_fields+("slip_m",)), "missing detachment evidence")
         left, right = row["left_tip"], row["right_tip"]
+        reserved_ids = None
+        if self.claims:
+            # The prior tether can still be occupied with neither tip visible.
+            # A tip on another occupied prop must not imply a claim on this one.
+            require(all(type(row.get(k)) is bool for k in claims), "missing jaw claims")
+            occupied = {}
+            for obj,key in zip((left,right,row["object_id"]),claims):
+                require((obj>0 or not row[key]) and (obj not in occupied or occupied[obj]==row[key]),
+                        "contradictory jaw claims")
+                occupied[obj] = row[key]
+            reserved_ids = sorted(obj for obj,bound in occupied.items() if bound)
+            require(row["reserved"]==bool(reserved_ids), "jaw claims disagree with reservation")
+            require(not row["pinching"] or self.invalidated is None, "stale pinch during grip change")
         require((left>0 or row["left_dot"] is None) and (right>0 or row["right_dot"] is None)
                 and (left==right>0 or all(row[k] is None for k in ("contact_span_m","max_tip_depth_m","slip_m"))),
                 "geometry without matching jaw contacts")
@@ -289,11 +311,19 @@ class JawAudit:
         else:
             require(event=="unclamp" and reason=="open" and not row["pinching"], "unverified jaw release")
         self.detachments.append(dict(step=row["step"], object_id=row["object_id"], side=row["side"],
-                tool_id=self.tool, outcome=event, reason=reason, pinching=row["pinching"]))
+                tool_id=self.tool, outcome=event, reason=reason, pinching=row["pinching"],
+                handle_owner=owner, reserved=row["reserved"], reserved_ids=reserved_ids,
+                tether_reserved=row.get("tether_reserved"),
+                left_reserved=row.get("left_reserved"),right_reserved=row.get("right_reserved")))
 
     def observe(self, row):
         module, event, step = row["module"], row["event"], row["step"]
         obj, side = row["object_id"], row["side"]
+        receiving = self.receiver is not None
+        if receiving:
+            require(module=="T" and event=="tool_grab" and (step,row.get("handle_owner"))==self.receiver,
+                    "missing same-step handle recipient")
+            self.receiver = None
         if self.pending:
             require(self.pending[0] == step, "tool loss without same-step object loss")
         if self.invalidated is not None:
@@ -303,6 +333,10 @@ class JawAudit:
                 require((step,obj,side) == self.pending and row["tool_id"] == self.tool, "wrong loss actor")
                 if self.detachments is not None:
                     require(row.get("release_signal") is False, "lost target claims a verified unclamp")
+                if self.claims:
+                    require(row.get("bound_after") is self.detachments[-1]["tether_reserved"],
+                            "jaw claim contradicts object binding")
+                    require(self.tool!=302 or row.get("next_owner")==0, "miniature hand takeover")
                 self.pending = None
             return
         if module == "H":
@@ -325,6 +359,15 @@ class JawAudit:
             require(event not in ("clamp","unclamp","tool_lift"), "opening hand cannot drive jaws")
         if event == "lost" and row.get("reason") == "handle_opening":
             require(opening, "missing opening evidence")
+        if self.claims and event in ("tool_release","tool_grab"):
+            owner = row.get("handle_owner")
+            require(obj==0 and row["valid"] and type(owner) is int and owner in (0,1,2) and
+                    type(row.get("clamp_owner")) is int and row["clamp_owner"]==self.target,
+                    "incorrect clamp at handle transition")
+            if event=="tool_release" and owner:
+                self.receiver = step,owner
+            if event=="tool_grab" and self.change_step==step:
+                require(receiving, "wrong handle recipient")
         if event == "tool_grab":
             require(self.grip == "none" and side in ("left","right") and
                     row["handle_owner"] == (1 if side=="left" else 2), "invalid handle acquisition")
@@ -340,18 +383,21 @@ class JawAudit:
             require(side == self.grip != "none" and self.invalidated is None, "stale grip")
             if event == "clamp":
                 self.holder = side
+                self.target = obj
             elif event == "unclamp":
                 self.holder = "none"
+                self.target = 0
         elif event == "lost":
             require(side == self.holder != "none", "tool loss credited to wrong hand")
             self.pending = self.loss = (step,obj,side)
+            self.target = 0
             self.holder = "none"
             self.invalidated = None
         elif event == "reset":
             self.grip = self.holder = "none"
 
     def finish(self):
-        require(self.invalidated is None and self.pending is None, "missing loss evidence")
+        require(self.invalidated is None and self.pending is None and self.receiver is None, "missing loss evidence")
 
 
 class PlateAudit:
@@ -1087,7 +1133,7 @@ def audit_streams(main, feedback, *, rejection_limit=None):
     require(("jaw_v" in start) == ("jaw_tool" in start), "missing jaw metadata")
     jaws = JawAudit(start) if "jaw_v" in start else None
     plate = PlateAudit(start) if "plate_v" in start else None
-    require(plate or not {"jaw_contact_v","jaw_detach_v"}.intersection(start), "jaw evidence without plate metadata")
+    require(plate or not {"jaw_contact_v","jaw_detach_v","jaw_claim_v"}.intersection(start), "jaw evidence without plate metadata")
     last_step = -1
     counts = Counter()
     # rows() verifies each input independently. Merge needs just one lookahead per file.

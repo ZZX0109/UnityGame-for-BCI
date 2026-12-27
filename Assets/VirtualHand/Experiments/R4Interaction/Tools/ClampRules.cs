@@ -232,11 +232,18 @@ namespace Neuralife.R4Interaction
         public HandleGrip Grip;
         public bool Fresh,Reserved,Pinching,Broken,HandleOpening,HasTipBatch;
 
+        // Retain each claim independently even if grip loss wins arbitration.
+        public bool LeftReserved,RightReserved,TetherReserved;
+
         // Reserve either contact, including a one-sided approach. A missing
         // patch cannot hide a competing binding on the already tethered body.
         public void CheckReservation(int id,bool bound,int tethered)
         {
-            if(bound && id>0 && (id==Left || id==Right || id==tethered)) Reserved=true;
+            if(!bound || id<=0) return;
+            LeftReserved|=id==Left;
+            RightReserved|=id==Right;
+            TetherReserved|=id==tethered;
+            Reserved|=LeftReserved || RightReserved || TetherReserved;
         }
     }
 
