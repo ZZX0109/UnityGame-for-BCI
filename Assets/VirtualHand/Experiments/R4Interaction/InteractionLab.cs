@@ -124,7 +124,7 @@ namespace Neuralife.R4Interaction
                 int id=p.Spec.Id;
                 if(host.contactDriver.ActiveGraspHost.TryGetGraspOwner(id,out var owner) && owner==side)
                     held=id;
-                var e=new Evidence{Id=id,Blocked=id==clamped};
+                var e=new Evidence{Id=id};
                 if(host.contactDriver.TryGetManualGraspProximity(side,id,out var s))
                 {
                     p.Remember(h,tick,s);
@@ -140,7 +140,7 @@ namespace Neuralife.R4Interaction
                 else p.Previous[h]=null;
                 samples.Add(e);
             }
-            int pick=gates[h].Choose(tick,samples,held);
+            int pick=gates[h].Choose(tick,samples,held,clamped,host.contactDriver.ManualIntent[h]);
             // Always submit the releasing owner's unmodified open / invalid observation.
             if(held!=0 && !host.contactDriver.ManualIntent[h]) return held;
             return pick;
@@ -219,7 +219,7 @@ namespace Neuralife.R4Interaction
         {
             host.contactDriver.ManualIntent[h]=false;
             requested[h]=previous[h]=0;
-            gates[h].CancelPending();
+            gates[h].EndGesture();
             attempts[h].End();
             if(toolSide==h+1) jawControl.Cancel();
         }

@@ -478,6 +478,7 @@ class ObjectAudit:
         self.summaries = {}
         self.depths = {}
         self.selection_counts = Counter()
+        self.had_clamp = False
 
     @staticmethod
     def rest_rules(start):
@@ -523,7 +524,9 @@ class ObjectAudit:
                     and isinstance(leaders,list) and len(leaders)<=ready
                     and all(type(i) is int and i in self.rules for i in leaders)
                     and leaders==sorted(set(leaders)), "invalid selection counts or leaders")
-            require(reason=="no_support" and not qualified or reason=="dwell" and qualified and not ready
+            if reason=="retry_grip":
+                require(self.had_clamp, "hand contention without an earlier tool acquisition")
+            require(reason in ("no_support","retry_grip") and not qualified or reason=="dwell" and qualified and not ready
                     or reason=="ambiguous" and len(leaders)>=2, "rejection reason disagrees with ranking")
         self.selection_counts[reason]+=1
 
@@ -649,6 +652,7 @@ class ObjectAudit:
             owner = (3 if tools.target == obj else person) if event in {"grab","lift"} else 0
             require(type(row.get("owner")) is int and row["owner"] == owner, "owner disagrees with event")
             if owner == 3:
+                self.had_clamp = True
                 require(person == tools.holder, "tool target credited to wrong hand")
             require(type(row.get("handoff_to")) is int and
                     (row["handoff_to"] == 0 or event == "release" and row["handoff_to"] == 3-person),

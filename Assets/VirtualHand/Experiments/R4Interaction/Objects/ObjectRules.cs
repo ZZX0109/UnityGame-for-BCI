@@ -115,6 +115,7 @@ namespace Neuralife.R4Interaction
     {
         readonly Dictionary<int,(int step,int count)> history=new Dictionary<int,(int,int)>();
         readonly HashSet<int> seen=new HashSet<int>();
+        readonly HashSet<int> contested=new HashSet<int>();
         readonly List<int> leaders=new List<int>(12);
         public IReadOnlyList<int> Leaders => leaders;
         public bool Ranked { get; private set; }
@@ -125,7 +126,13 @@ namespace Neuralife.R4Interaction
         // Discard dwell without rolling back the last accepted step.
         public void CancelPending() => history.Clear();
 
-        public int Choose(int step, IReadOnlyList<Evidence> all, int held)
+        public void EndGesture()
+        {
+            CancelPending();
+            contested.Clear();
+        }
+
+        public int Choose(int step, IReadOnlyList<Evidence> all, int held, int clamped=0, bool closing=true)
         {
             leaders.Clear();
             QualifiedCount=ReadyCount=0;
@@ -158,13 +165,14 @@ namespace Neuralife.R4Interaction
                 Reason="duplicate_candidate";
                 return 0;
             }
+            if(!closing) EndGesture();
             // Only a free hand can accumulate acquisition evidence. A brush
             // during another hold cannot count towards the next object's dwell.
             if(held!=0)
             {
                 history.Clear();
                 for(int i=0;i<all.Count;i++)
-                    if(all[i].Id==held && all[i].Qualified)
+                    if(held!=clamped && all[i].Id==held && all[i].Qualified)
                     {
                         Reason="supported";
                         return held;
@@ -175,9 +183,19 @@ namespace Neuralife.R4Interaction
             Ranked=true;
             int top=int.MinValue;
             Reason="no_support";
+            if(!closing) return 0;
             for(int i=0;i<all.Count;i++)
             {
                 var e=all[i];
+                // Block only a qualifying bid on the tool's actual target.
+                // The same press may still pick a different, free prop.
+                if(e.Qualified && e.Id==clamped) contested.Add(e.Id);
+                if(contested.Contains(e.Id))
+                {
+                    history.Remove(e.Id);
+                    if(e.Qualified && QualifiedCount==0) Reason="retry_grip";
+                    continue;
+                }
                 history.TryGetValue(e.Id,out var prior);
                 int dwell=e.Qualified ? (prior.step==step-1?prior.count:0)+1 : 0;
                 history[e.Id]=(step,dwell);

@@ -291,3 +291,8 @@ python Tools/R4Interaction/check.py 退出 0，14841 条独立断言，16 份左
 
 T 在旧报告分别把 lost 原因改成 open、unclamp 改成 joint_lost 均会被接收。新版 jaw_detach_v=1 核对当步合夹、断约束、占用、原持柄关系和工作面。试验中发现 owned 与 O.release_signal=true 的矛盾仍被接受，现已要求 O 的脱落和夹具核实的松夹互斥。缺少匹配双侧触点时不写入虚构距离与深度。
 python Tools/R4Interaction/check.py 退出 0，15069 条独立断言。新增 76 组夹具异常，拒绝 784 个矛盾变体，原 24 组含模拟反馈的夹具过渡扩至 148 个变体。复核上轮 100 组旧日志，保留原结果、缺失字段为 null。临时兼容编译通过。未执行 Unity 和用户暂缓的真机测试。恢复执行 check.py，下一步反向复查已被夹住时的徒手请求能否在松夹后偷跑。
+
+## 2026-12-27 11:10:03 · prevent a sustained hand grip from taking a freshly unclamped target · 检查点 52817d8
+
+O/T 反向复现 old hand press stole released fruit。徒手对已夹住物体提供有效支撑时，仅该手针对该物体的旧请求失效。重复物理步不解锁，手动撤销或松手后重新累计三步。另一件可正常抓取。界面和 O.rejected 增加 retry_grip。持续争抢在餐夹连续装盘样例中仅记一次，第二件先于第一件放稳，两件各计一次。
+python Tools/R4Interaction/check.py 退出 0，15197 条独立断言，含双侧、双目标、两种枚举次序及 H 模拟反馈回归。新增两个 EditMode 源码用例，临时兼容编译无错误。Unity 未执行，真机继续暂缓。恢复从本提交复跑独立测试、仓库 pytest、非增量编译和旧协议检查。

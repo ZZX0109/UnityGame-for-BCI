@@ -329,6 +329,10 @@ def check_settling(root):
             require(order==[(101,4,7,26)] and result["handoffs"]==1 and
                     result["placements"][0]["side"]!=side, "interrupted cup settling credited early")
         elif scenario=="overlap":
+            if tool==301:
+                refused, = (r for r in rows if r["event"]=="rejected")
+                require(result["selection_counts"]=={"retry_grip":1} and refused["side"]!=side and
+                        refused["step"]==5 and refused["reference_id"]==310, "lost reverse hand contention")
             require(order==[(311,16,16,31),(310,8,20,35)] and
                     [r["placed_step"] for r in result["plate_routes"]]==[35,31], "mixed overlapping releases")
         elif scenario=="retry":

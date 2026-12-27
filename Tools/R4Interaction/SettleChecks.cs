@@ -54,6 +54,9 @@ partial class Check
         var edges=new List<string>();
         int delay=scenario=="overlap" || scenario=="retry"?8:24;
         bool loss=scenario=="lost_after_score";
+        var freeHand=new Arbiter();
+        var attempt=new GraspAttempt();
+        var fruit=new[]{new Evidence{Id=310,Mask=3,Fresh=true}};
         for(int step=1;step<=50;step++)
         {
             int phase=step>delay?step-delay:step;
@@ -66,6 +69,13 @@ partial class Check
                 trace.ToolEvent(step,kind,side,target,tool,valid,pair,clamp.Target,reason);
             if(step==1) Edge("tool_grab",0,"grip");
             int previous=clamp.Target;
+            if(!fine && scenario=="overlap" && step>=5 && step<=12)
+            {
+                // The hand selector sees the prior clamp, before this step's ToolStep.
+                Expect(freeHand.Choose(step,fruit,0,previous)==0 && freeHand.Reason=="retry_grip",
+                    "held hand press cannot interrupt either fruit's settlement");
+                attempt.Observe(trace,step,3-side,true,310,freeHand);
+            }
             clamp.Tick(pair,spec);
             if(previous==0 && clamp.Target!=0) Edge("clamp",id,"opposed");
             if(phase==5) Edge("tool_lift",id,"above_rim");

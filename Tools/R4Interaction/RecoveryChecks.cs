@@ -110,8 +110,8 @@ partial class Check
             int Pick(int step)
             {
                 var evidence=Array.ConvertAll(order,k=>new Evidence{
-                    Id=k,Mask=k==id?3:0,Fresh=true,Blocked=k==clamp.Target});
-                return gate.Choose(step,evidence,0);
+                    Id=k,Mask=k==id?3:0,Fresh=true});
+                return gate.Choose(step,evidence,0,clamp.Target);
             }
             // Both mature on the same step. Only a confirmed host binding reserves the body.
             for(int step=1;step<=6;step++)
@@ -135,8 +135,19 @@ partial class Check
             Expect(clamp.Target==id,"unrelated hand binding never blocks jaws");
             for(int step=7;step<=10;step++) Expect(Pick(step)==0,"no hand takeover or dwell during clamp");
             clamp.Tick(open,tool);
-            Expect(clamp.Released==id && Pick(11)==0 && Pick(12)==0 && Pick(13)==id,
-                "hand needs three free samples after unclamp");
+            Expect(clamp.Released==id,"voluntary release");
+            for(int step=11;step<=16;step++) Expect(Pick(step)==0,"old hand press stole released fruit");
+            Expect(gate.Reason=="retry_grip" && gate.QualifiedCount==0,"tell operator to re-grip");
+            Expect(Pick(16)==0 && Pick(17)==0 && gate.Reason=="retry_grip","duplicate cannot clear contention");
+            gate.EndGesture();
+            Expect(Pick(18)==0 && Pick(19)==0 && Pick(20)==id,"new hand closure needs three fresh samples");
+            gate=new Arbiter();
+            var neighbors=Array.ConvertAll(order,k=>new Evidence{Id=k,Mask=3,Fresh=true});
+            for(int step=1;step<=3;step++)
+                Expect(gate.Choose(step,neighbors,0,step==1?id:0)==(step==3?other:0),
+                    "blocked claim cannot exclude a free neighbor");
+            Expect(gate.Choose(4,neighbors,0,0,false)==0,"opening the hand resets its blocked targets");
+            Expect(Pick(5)==0 && Pick(6)==0 && Pick(7)==id,"re-arm through host input");
             foreach(int contact in new[]{0,1,2})
             {
                 var p=pair;

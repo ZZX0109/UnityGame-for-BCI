@@ -7,6 +7,20 @@ namespace Neuralife.R4Interaction.Tests
 {
     public class InteractionRulesTests
     {
+        [TestCase(310)]
+        [TestCase(311)]
+        public void ClosingOnClampedFruitCannotStealItAfterRelease(int id)
+        {
+            var gate=new Arbiter();
+            var samples=new[]{new Evidence{Id=id,Mask=3,Fresh=true}};
+            for(int i=1;i<=8;i++)
+                Assert.Zero(gate.Choose(i,samples,0,i<=3?id:0));
+            Assert.AreEqual("retry_grip",gate.Reason);
+            gate.EndGesture();
+            for(int i=9;i<=11;i++)
+                Assert.AreEqual(i==11?id:0,gate.Choose(i,samples,0));
+        }
+
         [TestCase(false,1)]
         [TestCase(false,2)]
         [TestCase(true,1)]
