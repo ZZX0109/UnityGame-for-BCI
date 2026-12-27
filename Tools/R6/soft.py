@@ -157,7 +157,7 @@ class Net:
 
     def step(
         self, targets=None, depth=0.0, center=0.045, valid=True, capsules=(), palm=None,
-        *, contact_step=None
+        *, contact_step=None, contact_project=None
     ):
         if self.stop:
             return False
@@ -224,6 +224,8 @@ class Net:
                         & free
                     )
                     self.x[mask, 1] = np.minimum(self.x[mask, 1], y - self.thick)
+                if contact_project is not None:
+                    contact_project(self,w,h)
                 for cap in capsules:
                     self.capsule(*cap, w)
                 if self.kind == "rope":
