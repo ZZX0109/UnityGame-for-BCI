@@ -8,9 +8,9 @@
 
 1. 核对当前分支与远端 SHA，按 [README](README.md) 的离线入口复跑。遇到问题保留种子、手侧、工具、目标和首个出错步。完整回归范围见 [验证记录](TEST_REPORT.md)。
 2. 在仓库根目录运行 `dotnet run --project Tools/R4Interaction/Check.csproj -- --stress 1123 50000 LocalFailures`。每组 128 步。出现异常时保留原序列与缩减序列，按输出中的工具标记、频率和字符串重放，例如 `dotnet run --project Tools/R4Interaction/Check.csproj -- --replay True 90 p...o`。这里的字母表示合成观察，不能用来驱动设备。
-3. 已生成 MyDemo、MyExchanges、MyHands、MyGaps 且本地已有 Python Playwright 和 Chromium 时，可运行 `python Tools/R4Interaction/check_dashboard.py MyDemo MyExchanges MyHands MyGaps`。该测试将 HTML 内容送入无头页面。若使用不同浏览器，本地文件打开行为需另行核对。
+3. 已生成 MyDemo、MyExchanges、MyHands、MyGaps、MySwaps 且本地已有 Python Playwright 和 Chromium 时，可运行 `python Tools/R4Interaction/check_dashboard.py MyDemo MyExchanges MyHands MyGaps MySwaps`。该测试将 HTML 内容送入无头页面。若使用不同浏览器，本地文件打开行为需另行核对。
 4. 用 `python Tools/R4Interaction/unity_evidence.py` 仅列源码数量。收到与检出版本一致的两份 Unity NUnit XML 后，可运行 `python Tools/R4Interaction/unity_evidence.py --edit ../oth-edit.xml --play ../oth-play.xml`。要求同一模块完整方法名、参数值和数量吻合、名称唯一、全部通过。检查器目前只解析现有整数、布尔、浮点和 Form 枚举字面量，新增参数类型或修改命名规则后应先更新检查器。工具无法验证 XML 的来源、构建版本或物理结果。保留生成 XML 时的提交 SHA、编辑器版本与日志。
-5. 离线交接复测应核对第 4 轮只匹配 1 轮反向记录，第 6 轮只有 9 / 12 点且整轮指标留空。双手同步示例第 1 轮为 19/19，第 2 轮为 18/19，第 3 轮仍持两杯。丢步示例第 1 轮恢复步为 8，第 4 轮只撤销一次，第 7 轮持有失效。下一步核对同一物体多次丢步与换手叠加。Unity 桌面留待检查关节解除延迟、滑移预警频率和抓取约束。真机用户暂缓。
+5. 离线交接复测应核对第 4 轮只匹配 1 轮反向记录，第 6 轮只有 9 / 12 点且整轮指标留空。双手同步示例第 1 轮为 19/19，第 2 轮为 18/19，第 3 轮仍持两杯。丢步示例第 1 轮恢复步为 8，第 4 轮只撤销一次，第 7 轮持有失效。双杯换手示例第 6 轮正常交接 4 次、丢步失效 2 次，实采 32 / 39 点。后续复核夹具争抢与换手时间重合的情形。Unity 桌面留待检查关节解除延迟、滑移预警频率和抓取约束。真机用户暂缓。
 
 脑电离线评估单独保留在 `r4/bci-motor-control-lab`，两套自检相互独立。
 
@@ -19,6 +19,8 @@
 新桌面记录包含 `wait_v=1`。原持有者仍有约束时，每个等待步记录 `O.opening_wait`，不记位置。仅当原持有者在连续、有效的下一步收回松手意图时才记 `O.opening_cancelled`。两类记录的 `wait_since` 均指向本段起点。未改变抬升、滑脱与落稳判据。末帧对每件物体另记可空的 `pending_open_step`。快照不能替代最终归档。旧档案缺这些字段时保持未知。
 
 `hold_gap_v=1` 时，同一物体跳过固定步后再次观察到原持有者，先记 `O.hold_gap`。其中 `previous_step` 为上次实际观察步，`wait_since` 指向被打断的松手请求，之前没有请求则为空。当步仍松手时，重新从当步记等待。两端之间的状态未知，不能算主动撤销、补位置点或沿用此前搬运证据。若恢复时已脱手，仍按 `sample_gap` 失效。末帧逐物核对 `retained_missing_steps`，分析表分别给出目标缺步数及 `gap_departures` 次数。关闭轨迹记录也保留这些事件。旧版无标记时缺步数留空，无法证明的末帧冲突仍拒绝。
+
+`departure_gap_v=1` 时，释放、失效与滑脱记录的 `last_hold_step` 表示原持有者最后一次被观察到的固定步。审计要求它不早于同一物体的已知持有、等待、恢复与位置证据。离手步减去该步再减一得到 `missing_steps`，结果须与 `step_gap` 一致。出现缺口且另一手当步已持有，依次记原手失效、新手抓取。接手位置和搬运证据从该步重新计算。逐次持有、末帧和分析表分别汇总 `departure_missing_steps`，与原手恢复的 `retained_missing_steps` 分开。旧档案仍可核对失效次数，缺失的时长保持未知。
 
 离线审计在步末核对单手持有权，允许同一步先取得另一件再交还上一件的事件枚举顺序。持柄人与夹持目标的驱动分开。分析按持有区间分别计算应采样步数，只减掉有等待证据的暂停，最后一次松手已从请求步截断，不再扣第二次。覆盖率与是否完成试次分别判断。
 
