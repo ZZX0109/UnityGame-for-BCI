@@ -344,7 +344,15 @@ def check_drift(root):
                 audit_streams(iter(damaged),iter(()))
             except ValueError:
                 bad += 1
-    require(len(seen)==12 and bad==60, "slip matrix incomplete")
+        for step in (4,5):
+            damaged = (dict(r,step=step,t_us=round(data[0]["fixed_dt_s"]*step*1e6))
+                       if r is watch else r for r in data)
+            try:
+                audit_streams(damaged, iter(()))
+            except ValueError as exc:
+                require("early jaw trend" in str(exc),str(exc))
+                bad += 1
+    require(len(seen)==12 and bad==84, "slip matrix incomplete")
     print(f"PASS {len(seen)} drift trials, {bad} inconsistent warnings rejected")
 
 
@@ -1326,12 +1334,57 @@ def check_staggered(path):
     print("PASS 3200 staggered records, 960 current claims and 320 past claims distinguished")
 
 
+def move_visual_cue(data, hints, cue, step, reason, **fields):
+    # Only Visual trials. No request references need to be renumbered.
+    altered = dict(cue, step=step, t_us=round(step*data[0]["fixed_dt_s"]*1e6),
+                   reason=reason, held=True, proxy=cue["proxy"]+.18, output="visual", **fields)
+    stream = sorted((altered if r is cue else r for r in data+hints), key=lambda r:(r["step"],r["seq"]))
+    main, feedback = [], []
+    for seq, r in enumerate(stream, 1):
+        (feedback if r["module"]=="H" else main).append(dict(r, seq=seq))
+    return main, feedback
+
+
+def check_regrip_cues(data, hints):
+    rejected=0
+    require(data[0].get("jaw_slip_v")==2,"missing regrip evidence version")
+    partial = {k:v for k,v in data[0].items() if k not in ("feedback_v","feedback_stop_v")}
+    try:
+        audit_streams(iter([partial,*data[1:]]),iter(hints))
+    except ValueError as exc:
+        require("missing jaw feedback version" in str(exc),str(exc))
+        rejected+=1
+    else:
+        raise AssertionError("accepted missing feedback metadata")
+    for cue in (r for r in hints if r["reason"]=="release"):
+        # The clamp at step 16 establishes a new reference, even though
+        # both the hand and the object ID match the earlier acquisition.
+        main, feedback=move_visual_cue(data,hints,cue,17,"slip",slip_m=.002)
+        require(audit_streams(iter(main),iter(feedback))["jaw_slip_v"]==2,"lost jaw version")
+        for step,reason,fields in [(15,"slip",dict(slip_m=.002)),(16,"slip",dict(slip_m=.002)),
+                                   (17,"stable",dict(slip_m=0)),(17,"slip",dict(slip_m=.0031)),
+                                   (17,"slip",dict(slip_m=.002,object_id=cue["tool_id"]))]:
+            main, feedback=move_visual_cue(data,hints,cue,step,reason,**fields)
+            if step==16:
+                # Archived v1 records may contain this old approach cue.
+                legacy=audit_streams(iter([dict(main[0],jaw_slip_v=1),*main[1:]]),iter(feedback))
+                require(legacy["jaw_slip_v"]==1,"upgraded archived slip evidence")
+            try:
+                audit_streams(iter(main),iter(feedback))
+            except ValueError as exc:
+                require("current hold" in str(exc) or "early jaw stability" in str(exc),str(exc))
+                rejected+=1
+            else:
+                raise AssertionError("accepted impossible cue after regrip")
+    return rejected
+
+
 def check_alternating_tips(root):
     from study import analyse
     trials=sorted(root.glob("*/*/events.jsonl"))
     evidence=[]
     comparisons={}
-    snapshots=rejected=0
+    snapshots=rejected=regrip_errors=0
     for path in trials:
         tool,hand,kept,reverse,free,mode=path.parents[1].name.split("-")
         tool,hand,kept=int(tool),int(hand),int(kept)
@@ -1362,6 +1415,8 @@ def check_alternating_tips(root):
         loss,=[r for r in data if r["event"]=="lost" and r["module"]=="T"]
         require((loss["left_tip"],loss["right_tip"])==((310,0) if kept==6 else (0,310))
                 and loss["side"]==side and loss["step"]==6,"missing one-tip loss")
+        if mode=="Visual":
+            regrip_errors+=check_regrip_cues(data,hints)
         at=[h for h in hints if h["step"]==loss["step"]]
         cues=[h for h in at if h["event"]=="observation"]
         outputs=[r for r in at if r["event"]!="observation"]
@@ -1408,6 +1463,8 @@ def check_alternating_tips(root):
     for group in comparisons.values():
         require(len(group)==8 and all(rows==group["False","Off"] for rows in group.values()),
                 "feedback or tip order changed object/tool history")
+    require(regrip_errors==528,"incomplete jaw regrip audit")
+    print("PASS 480 impossible regrip cues and 48 incomplete headers rejected, 96 onset and 96 legacy controls accepted")
     print("PASS 192 alternating tip trials, 576 paired snapshots, 864 contradictory jaw records rejected")
     return evidence
 

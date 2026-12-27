@@ -244,10 +244,14 @@ class JawAudit:
         self.detachments = self.detached = None
         self.target = 0
         self.receiver = None
+        self.clamp_step = None
+        self.held_slip = start.get("jaw_slip_v")==2
         self.slip_targets = "jaw_slip_v" in start
         if self.slip_targets:
-            require(type(start["jaw_slip_v"]) is int and start["jaw_slip_v"]==1 and
+            require(type(start["jaw_slip_v"]) is int and start["jaw_slip_v"] in (1,2) and
                     "jaw_detach_v" in start, "jaw slip metadata")
+        if self.held_slip:
+            require("feedback_v" in start, "missing jaw feedback version")
         self.claims = "jaw_claim_v" in start
         if self.claims:
             require(type(start["jaw_claim_v"]) is int and start["jaw_claim_v"]==1 and
@@ -391,6 +395,17 @@ class JawAudit:
                         and row.get("held") is False and all(k in row and row[k] is None
                         for k in ("gap_m","slip_m","proxy","x","y","z")), "jaw gap carries contact evidence")
             self.check_tip(row)
+            if self.held_slip and row.get("held"):
+                # The attachment step has an approach delta only. A later
+                # observation must still refer to the active tool target.
+                require(obj==self.target>0 and side==self.holder and self.clamp_step is not None,
+                        "jaw cue outside current hold")
+                age = step-self.clamp_step
+                slip = row.get("slip_m")
+                require(slip is None or age>=1 and finite(slip) and 0<=slip<=.003000001,
+                        "jaw displacement outside current hold")
+                if row["reason"]=="stable":
+                    require(age>=2, "early jaw stability")
             if row["reason"] == "drop":
                 require(self.loss == (step,obj,side) and self.pending is None, "orphan jaw drop")
             if row["valid"]:
@@ -416,6 +431,9 @@ class JawAudit:
                 self.receiver = step,owner
             if event=="tool_grab" and self.change_step==step:
                 require(receiving, "wrong handle recipient")
+        if self.held_slip and event=="slip_warning":
+            require(self.clamp_step is not None and step>=self.clamp_step+2,
+                    "early jaw trend")
         if event == "tool_grab":
             require(self.grip == "none" and side in ("left","right") and
                     row["handle_owner"] == (1 if side=="left" else 2), "invalid handle acquisition")
@@ -430,6 +448,7 @@ class JawAudit:
         elif event in ("clamp","tool_lift","unclamp"):
             require(side == self.grip != "none" and self.invalidated is None, "stale grip")
             if event == "clamp":
+                self.clamp_step = step
                 self.holder = side
                 self.target = obj
             elif event == "unclamp":
@@ -1234,7 +1253,7 @@ def audit_streams(main, feedback, *, rejection_limit=None):
                 condition=start["condition"], layout=start["layout"], seed=start["seed"], clock=start["clock"],
                 feedback_stop=hints.stop, cue_decisions=dict(hints.outputs) if hints.strict else None,
                 placements=objects.placements, plate_routes=plate.routes if plate else None,
-                tool_detachments=jaws.detachments if jaws else None,
+                tool_detachments=jaws.detachments if jaws else None, jaw_slip_v=start.get("jaw_slip_v"),
                 jaw_contact_checks=sum(counts["T."+event] for event in plate.pairs)
                     if plate and plate.contact else None,
                 placed=sorted(objects.placed), handoffs=objects.handoffs, active_clamp=tools.target, events=dict(counts),
