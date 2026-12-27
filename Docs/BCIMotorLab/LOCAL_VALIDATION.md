@@ -90,6 +90,8 @@ python Tools/BCIMotorLab/run_csharp.py
 - `empty polls` 两项覆盖来源时间间隔恰好 250 ms 和 251 ms。重复轮询不能刷新断流时限。
 - `same-file replay` 将同一个临时合成文件打开两次。上一次的决策和停止回调不能改变当前试次的目标、时间轴和终止状态。这组目标由独立评价文件提供。
 
+用 `python Tools/BCIMotorLab/run_csharp.py` 核对双轮抓握。应看到 `grasp rounds 48 counts=0 timing=0 pairs=0 source=0 stale=False gaps=0`。两轮从 100、700 ms 开始闭合，分别在 50 ms 后响应、225 ms 后取得抓持。每轮可在 HOLD 后再次发出 CLOSE。脚本改变辅助开关及三路反馈，核对请求分母、缺测、掉落和辅助对照。另查 7 个共同缺帧位置、不同指令下撤销旧配对以及 JSON 和 HTML 导出。另外应看到 `independent drop evidence across 24 paired rounds, errors=0`。三种输入分别为整轮无脱落标志、脱落时缺抓持读数、两帧脱落之间缺一次标志，配对后的脱落计数依次为空、1、1。全部使用 SDK 的 SIM 测试序列，无需脑电数据或设备。
+
 报告重复写入复测包含在 `python Tools/BCIMotorLab/run_csharp.py`。预期看到 `report writes=30 reference frames=4151 exports=90 summary=0 frames=0 events=0 terminal=0` 和 `repeated preset steps errors=0`。每组保留一次正常写入的对照报告，再向另一份报告注入重复、冲突、超前、迟到、复用或同毫秒停止回调。自动比较汇总、逐帧数据、事件和终止状态，并逐字节比对 frames.csv、results.json 和 report.html。所有临时文件由测试程序生成并清理。
 
 停止顺序复测同样运行 `python Tools/BCIMotorLab/run_csharp.py`，预期看到 `stop ordering=96 causes=0 active=0 source=0 fields=0 repeated=0 backwards=0`。测试只改变内存时钟。2000 ms 已确认的 CLOSE 应保留在历史帧。若会话从 2075 回退到 2050 ms，终止时间应为 2075，rejectedMs 为 2050，sourceMs 为 2000。若接收或派发时本机 UTC 从 10050 回退到 10025，终止原因为 live_clock_reversed，rejectedMs 为空。若手动停止先发生，则后续数据报不得被读取。程序自动回读临时 JSON、CSV 和 HTML，核对终止帧、来源和原因。
