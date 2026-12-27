@@ -84,3 +84,14 @@ python -B -m unittest discover -p test_decision_audit.py
 ```
 
 只允许冻结日之后的 R4 recorded、独立事后标注与无丢失的完整运行。自由静息需声明为专门无提示记录，CSV 从 `session,0,REST` 连续到 STOP，中间不切段。按天累加从首次有效决策到 STOP 的暴露秒数，启动次数乘 60 后除以暴露秒数。没有专门记录时频率留空。重复任务的静息段单列，不参与每分钟率。每类至少两段且有专门静息记录时 `has_both_tasks` 为真，只描述覆盖情况。真实日期、模型冻结时间、原始文件身份和无提示条件依赖受控采集记录，工具无法自行鉴定。跨日测试和设备验收仍需现场完成。
+
+## 找回旧目录后先清点
+
+用 Python 3.11 或更高版本在已获准的本地目录运行。优先找当次 `retest` 导出，复核已保存的事件只需三份文件。要从头运行旧模型再查第二个目录。
+
+```powershell
+python -B r3c_files.py retest "D:\path\to\retest"
+python -B r3c_files.py root "D:\Neuralife-R3C\root"
+```
+
+工具仅读取指定目录中预定的相对路径，使用文件字节摘要，不加载数组、不遍历其他文件夹。第一种检查 audit.json 和两张 CSV 的摘要，随后仍需用上面的 decision_audit 重算。第二种按 [R3C 数据接口](https://github.com/ZZX0109/UnityGame-for-BCI/blob/9c9fd1dfb487fb735aab58391d3e8743be46f624/Tools/R3C/data.py) 枚举 231 个文件，其中 212 个有上级清单摘要可核对，另 19 个只检查可读的非空 JSON 对象。报告列出缺件或链接、空文件、损坏、无参考摘要和内容改变。正常退出仅说明本地清单检查通过，仍需独立核对归档来源、外部冻结摘要、源版本和划分并执行旧版 validate-data。若只有新重建结果，须与旧实验分别报告。
