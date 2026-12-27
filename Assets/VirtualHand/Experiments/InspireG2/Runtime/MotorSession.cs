@@ -28,6 +28,11 @@ namespace Neuralife.G2
         public bool Waiting => Live && Gate.Last == null && !Gate.Stopped;
         public bool Decision { get; private set; }
         public string Target { get; private set; }
+        // Last retains source evidence after STOP. Only the active estimate
+        // can supply a displayed prediction or a score in a report.
+        public MotorPacket ActiveEstimate => Gate.Stopped ? null : Gate.Last;
+        public int LastStepMs { get; private set; }
+        public int? RejectedStepMs { get; private set; }
         public int AppliedMs { get; private set; }
         public int? DelayMs => !Decision || Gate.Stopped || Gate.Last == null || Gate.Last.tMs>AppliedMs
             ? null : AppliedMs-Gate.Last.tMs;
@@ -36,6 +41,7 @@ namespace Neuralife.G2
         UdpClient receiver;
         readonly Func<byte[]> readLive;
         readonly Func<long> utcNowMs;
+        long? lastLiveUtcMs;
         int next;
         readonly Queue<MotorPacket> pending = new Queue<MotorPacket>();
 
@@ -78,13 +84,22 @@ namespace Neuralife.G2
             return receiver.Receive(ref endpoint);
         }
 
+        bool ReadLiveTime(out long now)
+        {
+            now=utcNowMs();
+            if (now<lastLiveUtcMs) return Gate.Stop("live_clock_reversed");
+            lastLiveUtcMs=now;
+            return true;
+        }
+
         void Poll(int ms)
         {
             // Inspect even the packets after a not-yet-due sample. STOP preempts
             // every queued confirmation, including an earlier CLOSE in this tick.
-            void Reject(string reason) => Gate.CheckLiveBatch(pending,ms,utcNowMs(),reason);
             while (readLive() is byte[] data)
             {
+                if (!ReadLiveTime(out long received)) return;
+                void Reject(string reason) => Gate.CheckLiveBatch(pending,ms,received,reason);
                 MotorPacket p;
                 try { p = Wire.Decode<MotorPacket>(new UTF8Encoding(false, true).GetString(data)); }
                 catch (Exception ex) when (ex is DecoderFallbackException || ex is SerializationException)
@@ -94,19 +109,19 @@ namespace Neuralife.G2
                 { Reject("session_or_clock"); return; }
                 if (p.command == "STOP")
                 {
-                    Gate.PreemptLiveStop(pending,p,ms,utcNowMs());
+                    Gate.PreemptLiveStop(pending,p,ms,received);
                     return;
                 }
                 if (pending.Count >= 3 || p.seq != (Gate.Last?.seq ?? -1)+1+pending.Count)
                 { Reject("live_sequence"); return; }
                 pending.Enqueue(p);
                 // A future send time must not become valid by waiting in the queue.
-                if (!Gate.CheckLiveBatch(pending,ms,utcNowMs())) return;
+                if (!Gate.CheckLiveBatch(pending,ms,received)) return;
             }
             if (pending.Count==0) return;
             // Recheck the complete prefix on the dispatch clock. Do not let
             // a newly arrived decision reset an already expired watchdog.
-            long now=utcNowMs();
+            if (!ReadLiveTime(out long now)) return;
             if (!Gate.CheckLiveBatch(pending,ms,now) || pending.Peek().tMs>ms) return;
             var due=pending.Dequeue();
             if (pending.Count>0 && pending.Peek().tMs<=ms)
@@ -148,8 +163,16 @@ namespace Neuralife.G2
         {
             Decision = false;
             var previous = Gate.Last;
+            // The simulation clock may move backwards even when the new
+            // value still exceeds Last.tMs. Reject before reading the queue.
+            if (Live && !Gate.Stopped && ms<LastStepMs)
+            {
+                RejectedStepMs=ms;
+                Gate.Stop("session_clock_reversed");
+            }
             if (!Gate.Stopped)
             {
+                LastStepMs=ms;
                 if (Live) Poll(ms);
                 else if (history != null) History(ms);
                 else if (rows == null) Script(ms);
@@ -171,6 +194,7 @@ namespace Neuralife.G2
         public void Dispose()
         {
             Gate.Stop("disposed");
+            Decision=Fusion=Looking=false;
             receiver?.Close();
             receiver = null;
             history?.Dispose();

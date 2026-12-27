@@ -186,7 +186,7 @@ namespace Neuralife.G2
                 Text(1278,y,name,16,muted,94);
                 Text(1372,y,value??"—",16,color,195);
             }
-            Field(338,"分数",p?.score?.ToString("F3"),blue);
+            Field(338,"分数",m?.ActiveEstimate?.score?.ToString("F3"),blue);
             Field(373,"模型",p?.model,Color.white);
             Field(408,"目标",latest?.target,Color.white);
             Field(443,"控制",m==null?"就绪":m.Gate.Stopped?"已锁止":m.Waiting?"等待本机信号":Playing?"运行中":"暂停",cyan);
@@ -204,7 +204,7 @@ namespace Neuralife.G2
         {
             Fill(new Rect(24,717,1551,204),panel);
             Text(42,729,"事件时间轴",19,Color.white,176);
-            Text(230,729,m==null?"—":$"{Trial.TimeS:F3}  /  {m.Duration*.001:F2} s",16,blue,263);
+            Text(230,729,m==null?"—":$"{Results.ElapsedMs*.001:F3}  /  {m.Duration*.001:F2} s",16,blue,263);
             if(task==MotorTask.Gaze)Text(485,729,"鼠标模拟眼动   ·   中央目标驻留 800 ms + CLOSE，仅预览",16,gold,660);
             else if(m!=null)Text(485,729,$"决策 {Results.Summary.decisions}    拒判 {Results.Summary.rejects}    错误触发 {Results.Summary.falseTriggers?.ToString()??"—"}",16,muted,610);
             if(Key(1220,726,335,m==null && Results!=null?"导出上次试次":"导出   CSV   /   JSON   /   HTML") && Results!=null)
@@ -223,7 +223,7 @@ namespace Neuralife.G2
             if(m!=null)
             {
                 float X(int ms)=>42+1511*Mathf.Clamp01((float)ms/Math.Max(1,m.Duration));
-                Fill(new Rect(42,778,X(Row.t_ms)-42,4),cyan);
+                Fill(new Rect(42,778,X(Results.ElapsedMs)-42,4),cyan);
                 var events=Results.Events;
                 if(Event.current.type==EventType.Repaint)
                     foreach(var e in events)

@@ -23,7 +23,7 @@ namespace Neuralife.G2
     public sealed class MotorTick
     {
         public int ms;
-        public int? sourceMs, seq, dispatchMs;
+        public int? sourceMs, seq, dispatchMs, rejectedMs;
         public string target, prediction, command, reason, quality;
         public bool decision;
         public double? score, deviation, wristRequestMm;
@@ -52,6 +52,7 @@ namespace Neuralife.G2
         public readonly MotorSummary Summary = new MotorSummary();
         public readonly List<MotorTick> Ticks = new List<MotorTick>();
         public readonly List<MotorTick> Events = new List<MotorTick>();
+        public int ElapsedMs => Ticks.Count==0?0:Ticks[Ticks.Count-1].ms;
         readonly Queue<(int ms,string cmd)> cues = new Queue<(int,string)>();
         readonly LaneTracker[] trackers = {new LaneTracker(), new LaneTracker(), new LaneTracker()};
         string target, previous;
@@ -140,8 +141,13 @@ namespace Neuralife.G2
 
         public void Add(MotorSession m, MotorTick row)
         {
+            // A shutdown callback may follow a manual stop or protocol fault.
+            // Keep one terminal frame and preserve the first cause.
+            if (previous=="STOP") return;
             var p=m.Gate.Last;
             var s=Summary;
+            row.rejectedMs=m.RejectedStepMs;
+            if (row.rejectedMs.HasValue) row.ms=m.LastStepMs;
             s.model=p?.model; s.hz=p?.hz; s.channels=p?.channels; s.unit=p?.unit;
             s.termination=m.Gate.Termination;
             while (cues.Count>0 && cues.Peek().ms<=row.ms) target=cues.Dequeue().cmd;
@@ -151,16 +157,18 @@ namespace Neuralife.G2
             row.decision=m.Decision && !m.Gate.Stopped;
             row.reason=s.termination??p?.reason;
             row.quality=m.Gate.Stopped && p?.command!="STOP" ? "stopped" : p?.quality;
-            if (row.command!="STOP")
+            row.prediction=m.ActiveEstimate?.prediction;
+            row.score=m.ActiveEstimate?.score;
+            row.gazeConfirmed=m.Task==MotorTask.Gaze && row.decision?m.Fusion:null;
+            row.dispatchMs=m.DelayMs;
+            if (m.Gate.Stopped)
             {
-                row.prediction=p?.prediction;
-                row.score=p?.score;
-                if (m.Task==MotorTask.Gaze && row.decision) row.gazeConfirmed=m.Fusion;
+                row.lanes=null;
+                row.wristRequestMm=row.deviation=null;
             }
             if (row.decision)
             {
                 s.decisions++;
-                row.dispatchMs=m.DelayMs;
                 if (row.command=="REJECT") s.rejects++;
                 if (row.target!=null)
                 {
@@ -223,7 +231,7 @@ namespace Neuralife.G2
             Directory.CreateDirectory(folder);
             using var csv=new StreamWriter(Path.Combine(folder,"frames.csv"),false,new UTF8Encoding(true));
             using var json=new StreamWriter(Path.Combine(folder,"results.json"),false,new UTF8Encoding(false));
-            csv.WriteLine("session,origin,task,model,feedback,hardware,assisted,ms,seq,sourceMs,target,prediction,score,command,decision,reason,quality,dispatchMs,gazeConfirmed,lane,state,request,actual,closure,responseMs,completeMs,grip,released,dropped,geometry,penetrationMm,wristRequestMm,wristMm,deviation,falseTriggers,rejects,graspRate,dropCount");
+            csv.WriteLine("session,origin,task,model,feedback,hardware,assisted,ms,seq,sourceMs,target,prediction,score,command,decision,reason,quality,dispatchMs,gazeConfirmed,lane,state,request,actual,closure,responseMs,completeMs,grip,released,dropped,geometry,penetrationMm,wristRequestMm,wristMm,deviation,falseTriggers,rejects,graspRate,dropCount,rejectedMs");
             json.Write("{\"summary\":"+Wire.Encode(s)+",\"frames\":[");
             bool first=true;
             foreach (var r in Ticks)
@@ -239,7 +247,7 @@ namespace Neuralife.G2
                         r.command,r.decision,r.reason,r.quality,r.dispatchMs,r.gazeConfirmed,Names[i],l?.state,
                         l?.requested,l?.actual,l?.closure,l?.responseMs,l?.completeMs,l?.grip,l?.released,l?.dropped,
                         l?.geometry,l?.penetrationMm,r.wristRequestMm,l?.wristMm,r.deviation,s.falseTriggers,
-                        s.rejects,s.graspRate[i],s.drops[i]}.Select(Csv)));
+                        s.rejects,s.graspRate[i],s.drops[i],r.rejectedMs}.Select(Csv)));
                 }
             }
             json.Write("]}");
@@ -268,7 +276,8 @@ td,th{border-bottom:1px solid #284453;text-align:left;padding:8px}th{color:#75ca
             html.Write("<h2>事件与响应</h2><small>各手列为状态与首次响应 / 完成耗时。偏差为三路归一化闭合度极差。派发为仿真时钟差。</small><table><tr><th>时间<th>目标<th>预测 / 分数<th>执行<th>派发<th>抬腕请求 mm<th>Elena<th>ZRH300<th>RH5DG2<th>偏差<th>原因");
             foreach(var r in Events)
             {
-                html.Write($"<tr><td>{r.ms}<td>{H(r.target)}<td>{H(r.prediction)} / {H(r.score?.ToString("F3"))}<td>{H(r.command)}<td>{H(r.dispatchMs)}<td>{H(r.wristRequestMm)}");
+                string time=r.rejectedMs.HasValue?$"{r.ms}（拒绝回退至 {r.rejectedMs}）":N(r.ms);
+                html.Write($"<tr><td>{time}<td>{H(r.target)}<td>{H(r.prediction)} / {H(r.score?.ToString("F3"))}<td>{H(r.command)}<td>{H(r.dispatchMs)}<td>{H(r.wristRequestMm)}");
                 for(int i=0;i<3;i++)
                 {
                     var l=r.lanes?[i];

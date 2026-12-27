@@ -283,6 +283,7 @@ namespace Neuralife.G2
             if(Trial?.Motor==null || Trial.Stopped)return;
             Playing=false;
             Trial.Halt(reason);
+            reason=Trial.Issue;
             bare.Reset();wearer.Reset();
             Row=new SyncFrame{session=Trial.Motor.Id,trial=Trial.Motor.Task.ToString(),
                 seq=Trial.Index+1,t_ms=(Trial.Index+1)*25,intent="STOP",termination=reason,

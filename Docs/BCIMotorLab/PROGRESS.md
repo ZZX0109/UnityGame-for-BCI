@@ -238,3 +238,9 @@ run_csharp.py 49 项通过，仅独立 .NET 和本机模拟环回。regression.p
 
 远端代码 739cee6 已核验。补充 216 组来源时钟与包龄交叉检查、10 组 UTC 入队与派发检查、失败记录和延迟字段定义。GitHub 未返回代码提交的推送工作流。Unity 和真机继续暂缓，无设备或场景验证结论。
 恢复核实本分支与远端，按 LOCAL_VALIDATION.md 复跑内存和回环测试。下一步核实手动停止与时钟回退重合时的来源时间、终止帧和界面数据源。
+
+## 2026-12-27 21:07:05 北京时间 · Latch the first live stop and isolate clock rollback from terminal evidence · 检查点 1b3e31e
+
+从 1b3e31e 恢复，核对了远端与两树。新增 96 组内存时钟、心跳与停止顺序对照。旧版有 24 组原因不符、48 组活动状态残留、16 组来源不符、48 组字段残留、96 组可重复写终止帧和 8 组时间倒退，各项可重叠。
+入队与派发检查 UTC 回退，轮询前检查会话时钟回退。首个停止原因保留，终止帧不复用分数、眼动和关节数据。被拒绝的会话时间单列 rejectedMs。96 组偏差清零，复核 CSV、JSON 和 HTML。独立 C# 108 项通过。Python 865 项和 20 个子测试通过，Windows 共享锁跳过 1 项，anyio 弃用警告 1 条。界面及试次接线仅源码检查，Unity 与真机均按要求暂缓。
+恢复时核对远端与分支，在项目根目录运行 python Tools/BCIMotorLab/run_csharp.py 和 regression.py。下一步补齐停止顺序、文件字段和重放说明。

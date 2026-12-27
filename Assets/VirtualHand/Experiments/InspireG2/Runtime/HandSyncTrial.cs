@@ -126,6 +126,7 @@ namespace Neuralife.G2
             if(Motor!=null)
             {
                 Motor.Gate.Stop(reason);
+                Issue=Motor.Gate.Termination;
                 Motor.Dispose();
                 Elena=Worn=null;
                 Config.handGoal=Vector3.zero;

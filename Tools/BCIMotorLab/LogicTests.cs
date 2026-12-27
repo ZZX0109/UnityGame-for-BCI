@@ -228,6 +228,145 @@ class LogicTests
         }
     }
 
+    // Simulate clock changes without changing the system clock. Each
+    // scenario starts after a previously accepted CLOSE + gaze confirmation.
+    static void StopOrdering(string root)
+    {
+        int cases=0, causes=0, active=0, source=0, oldFields=0, repeats=0, backwards=0;
+        foreach(string model in new[]{"M1","tangent"})
+        foreach(string manual in new[]{"manual_stop","manual_takeover"})
+        foreach(bool manualFirst in new[]{true,false})
+        foreach(bool populated in new[]{true,false})
+        foreach(string fault in new[]{"host","receipt","dispatch","sender","valid","lost"})
+        {
+            long now=8000;
+            bool reverseOnDrain=false;
+            int reads=0;
+            var packets=new System.Collections.Generic.Queue<byte[]>();
+            byte[] Read()
+            {
+                reads++;
+                if(packets.Count>0) return packets.Dequeue();
+                if(reverseOnDrain) { now-=25; reverseOnDrain=false; }
+                return null;
+            }
+            using var live=new MotorSession(MotorTask.Gaze,false,"live",null,null,Read,()=>now);
+            var report=new MotorReport(live);
+            void Send(int n)
+            {
+                bool close=n==16 || n==17;
+                var p=new MotorPacket {
+                    session=live.Id,origin="live",model=model,unit="uV",channels=61,hz=512,
+                    seq=n,tMs=n*125,command=close?"CLOSE":"REST",reason=close?"":"warmup",
+                    prediction=close?"CLOSE":null,score=close?.85:null,decision=n==16,
+                    sentMs=n==17 && fault=="sender"?9999:8000+Math.Min(n,16)*125
+                };
+                if(n==18)
+                {
+                    p.command="STOP";
+                    p.tMs=fault=="lost"?2127:2126;
+                    p.reason=fault=="lost"?"invalid_signal":"end";
+                    p.quality=fault=="lost"?"lost":"ok";
+                }
+                packets.Enqueue(System.Text.Encoding.UTF8.GetBytes(Neuralife.Sdk.Wire.Encode(p)));
+            }
+            live.Looking=true;
+            for(int n=0;n<=16;n++) { now=8000+125*n; Send(n); live.Step(n*125); }
+            var confirmed=new MotorTick{ms=2000};
+            report.Add(live,confirmed);
+            if(!live.Fusion || !confirmed.decision || confirmed.score!=.85 || confirmed.gazeConfirmed!=true)
+                throw new Exception("invalid gaze prefix");
+            void Manual() { live.Gate.Stop(manual); live.Dispose(); }
+            int lastRead=reads;
+            int stamp=manualFirst?2025:fault=="host"?2050:2075;
+            if(manualFirst)
+            {
+                Send(17); Send(18);
+                Manual();
+                if(live.Decision || live.Fusion || live.Looking) active++;
+                now-=25;
+                live.Step(1975);
+                if(reads!=lastRead) throw new Exception("manual stop consumed trailing traffic");
+            }
+            else
+            {
+                now=10050; Send(17);
+                int first=fault=="host"?2075:2050;
+                live.Step(first);
+                if(!live.Gate.Stopped) report.Add(live,new MotorTick{ms=first});
+                if(fault=="receipt") now-=25;
+                if(fault=="dispatch") reverseOnDrain=true;
+                else Send(18);
+                live.Step(stamp);
+                Manual();
+            }
+            string expected=manualFirst?manual:fault switch {
+                "host"=>"session_clock_reversed","receipt" or "dispatch"=>"live_clock_reversed",
+                "sender"=>"stale_live","lost"=>"invalid_signal",_=>"end"
+            };
+            bool accepted=expected=="end" || expected=="invalid_signal";
+            var stop=new MotorTick{ms=stamp};
+            if(populated)
+            {
+                stop.score=.85; stop.prediction="CLOSE"; stop.gazeConfirmed=true; stop.dispatchMs=0;
+                stop.wristRequestMm=80; stop.deviation=.2;
+                stop.lanes=Enumerable.Range(0,3).Select(_=>new MotorLane{state="stale"}).ToArray();
+            }
+            report.Add(live,stop);
+            if(live.Gate.Termination!=expected || stop.reason!=expected || report.Summary.termination!=expected)
+                causes++;
+            if(stop.command!="STOP" || stop.seq!=(accepted?18:16) ||
+               stop.sourceMs!=(accepted?(fault=="lost"?2127:2126):2000) ||
+               stop.quality!=(accepted?(fault=="lost"?"lost":"ok"):"stopped")) source++;
+            if(stop.decision || stop.score!=null || stop.prediction!=null || stop.gazeConfirmed!=null ||
+               stop.dispatchMs!=null || stop.wristRequestMm!=null || stop.deviation!=null) oldFields++;
+            if(stop.ms<report.Ticks[report.Ticks.Count-2].ms) backwards++;
+            int size=report.Ticks.Count;
+            live.Step(0);
+            report.Add(live,new MotorTick{ms=0});
+            if(report.Ticks.Count!=size || report.Summary.decisions!=1 ||
+               report.Events.Count(t=>t.command=="STOP")!=1) repeats++;
+            int? rejected=expected=="session_clock_reversed"?2050:null;
+            if(live.ActiveEstimate!=null || live.Gate.Last==null || live.Gate.ClosingSince!=-1 ||
+               live.DelayMs!=null || stop.rejectedMs!=rejected || report.ElapsedMs!=stop.ms ||
+               confirmed.prediction!="CLOSE" || confirmed.score!=.85 || confirmed.gazeConfirmed!=true)
+                throw new Exception("stale estimate or lost audit prefix");
+            string path=report.Export(root);
+            using var exported=System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(path,"results.json")));
+            var frames=exported.RootElement.GetProperty("frames");
+            var last=frames[frames.GetArrayLength()-1];
+            var missing=System.Text.Json.JsonValueKind.Null;
+            if(frames.GetArrayLength()!=size || last.GetProperty("reason").GetString()!=expected ||
+               last.GetProperty("ms").GetInt32()!=stop.ms || last.GetProperty("seq").GetInt32()!=stop.seq ||
+               last.GetProperty("sourceMs").GetInt32()!=stop.sourceMs ||
+               (rejected.HasValue?last.GetProperty("rejectedMs").GetInt32()!=rejected:
+                                  last.GetProperty("rejectedMs").ValueKind!=missing) ||
+               new[]{"score","prediction","dispatchMs","gazeConfirmed","lanes","deviation","wristRequestMm"}
+                   .Any(k=>last.GetProperty(k).ValueKind!=missing))
+                throw new Exception("inconsistent terminal JSON "+expected);
+            // This fixture contains only scalar values without quoted commas.
+            var csv=File.ReadAllLines(Path.Combine(path,"frames.csv"));
+            var columns=csv[0].Split(',');
+            if(csv.Length!=1+3*size) throw new Exception("terminal CSV row count");
+            foreach(string line in csv.Skip(csv.Length-3))
+            {
+                var values=line.Split(',');
+                string Get(string name) => values[Array.IndexOf(columns,name)].Trim('"');
+                if(values.Length!=columns.Length || Get("command")!="STOP" || Get("reason")!=expected ||
+                   Get("ms")!=stop.ms.ToString() || Get("rejectedMs")!=rejected.ToString() ||
+                   Get("sourceMs")!=stop.sourceMs.ToString() || Get("quality")!=stop.quality ||
+                   new[]{"prediction","score","dispatchMs","gazeConfirmed","actual","state"}.Any(k=>Get(k)!=""))
+                    throw new Exception("inconsistent terminal CSV "+expected);
+            }
+            string html=File.ReadAllText(Path.Combine(path,"report.html"));
+            if(!html.Contains(expected) || html.Contains("拒绝回退至 2050")!=rejected.HasValue)
+                throw new Exception("inconsistent terminal HTML "+expected);
+            cases++;
+        }
+        Check(cases==96 && causes+active+source+oldFields+repeats+backwards==0,
+              $"stop ordering={cases} causes={causes} active={active} source={source} fields={oldFields} repeated={repeats} backwards={backwards}");
+    }
+
     static void LiveBurst()
     {
         MotorPacket Row(int seq, long sent) => new MotorPacket {
@@ -514,6 +653,7 @@ class LogicTests
         HeartbeatStops();
         QueueBoundaries();
         ReceiptClock();
+        StopOrdering(Path.GetDirectoryName(args[0]));
         var takeover = new MotorGate("new","external");
         takeover.Receive(P(0)); takeover.Stop("manual");
         Check(!takeover.Receive(P(1,"CLOSE")) && takeover.Command=="STOP", "manual takeover");
