@@ -1,0 +1,1156 @@
+{
+  "calibration": [
+    2000,
+    2001,
+    2002,
+    2003,
+    2004,
+    2005,
+    2006,
+    2007,
+    2008,
+    2009,
+    2010,
+    2011
+  ],
+  "calibration_n": 1872,
+  "continuous": {
+    "persistent": {
+      "accepted": 2452,
+      "correct": 1918,
+      "idle_close": 6,
+      "idle_onsets": 25,
+      "idle_onsets_per_min": 4.0,
+      "matrix": [
+        [
+          284,
+          31,
+          155,
+          425
+        ],
+        [
+          22,
+          229,
+          198,
+          525
+        ],
+        [
+          45,
+          83,
+          1405,
+          342
+        ]
+      ],
+      "n": 3744,
+      "rejected": 1292,
+      "rest_ms": 375000
+    },
+    "raw": {
+      "accepted": 3299,
+      "calibration": {
+        "bins": [
+          [
+            3,
+            15,
+            6,
+            0.376869
+          ],
+          [
+            4,
+            143,
+            58,
+            0.459587
+          ],
+          [
+            5,
+            287,
+            132,
+            0.548951
+          ],
+          [
+            6,
+            328,
+            155,
+            0.652594
+          ],
+          [
+            7,
+            361,
+            199,
+            0.752224
+          ],
+          [
+            8,
+            474,
+            301,
+            0.854132
+          ],
+          [
+            9,
+            2136,
+            1745,
+            0.974662
+          ]
+        ],
+        "brier": 0.466954,
+        "ece10": 0.161847,
+        "nll": 0.970455
+      },
+      "correct": 2400,
+      "idle_close": 13,
+      "idle_onsets": 39,
+      "idle_onsets_per_min": 6.24,
+      "matrix": [
+        [
+          482,
+          103,
+          188,
+          122
+        ],
+        [
+          102,
+          434,
+          250,
+          188
+        ],
+        [
+          95,
+          161,
+          1484,
+          135
+        ]
+      ],
+      "n": 3744,
+      "rejected": 445,
+      "rest_ms": 375000
+    },
+    "temperature": {
+      "accepted": 2747,
+      "calibration": {
+        "bins": [
+          [
+            3,
+            67,
+            21,
+            0.378256
+          ],
+          [
+            4,
+            376,
+            168,
+            0.4585
+          ],
+          [
+            5,
+            554,
+            282,
+            0.550884
+          ],
+          [
+            6,
+            515,
+            313,
+            0.651655
+          ],
+          [
+            7,
+            588,
+            404,
+            0.753464
+          ],
+          [
+            8,
+            689,
+            539,
+            0.852304
+          ],
+          [
+            9,
+            955,
+            869,
+            0.951056
+          ]
+        ],
+        "brier": 0.424343,
+        "ece10": 0.048361,
+        "nll": 0.752392
+      },
+      "correct": 2125,
+      "idle_close": 5,
+      "idle_onsets": 24,
+      "idle_onsets_per_min": 3.84,
+      "matrix": [
+        [
+          391,
+          68,
+          155,
+          281
+        ],
+        [
+          49,
+          329,
+          198,
+          398
+        ],
+        [
+          50,
+          102,
+          1405,
+          318
+        ]
+      ],
+      "n": 3744,
+      "rejected": 997,
+      "rest_ms": 375000
+    }
+  },
+  "core_sha256": {
+    "Imagery.cs": "8f85a487532a3495800f9f3063eee3246df9291d5253fc1a0a9da0f669fa021e",
+    "Lab.cs": "a3554577dbd5ea129171169957faee0755a378fab48c5607900e1a09bf3379eb"
+  },
+  "dependencies": {
+    "mne": "1.11.0",
+    "numpy": "2.3.5",
+    "scikit-learn": "1.8.0",
+    "scipy": "1.17.0"
+  },
+  "duration_holdout": [
+    5000,
+    5001,
+    5002,
+    5003,
+    5004,
+    5005,
+    5006,
+    5007,
+    5008,
+    5009,
+    5010,
+    5011,
+    5012,
+    5013,
+    5014,
+    5015,
+    5016,
+    5017,
+    5018,
+    5019,
+    5020,
+    5021,
+    5022,
+    5023,
+    5024,
+    5025,
+    5026,
+    5027,
+    5028,
+    5029,
+    5030,
+    5031,
+    5032,
+    5033,
+    5034,
+    5035,
+    5036,
+    5037,
+    5038,
+    5039,
+    5040,
+    5041,
+    5042,
+    5043,
+    5044,
+    5045,
+    5046,
+    5047
+  ],
+  "duration_study": {
+    "default_raw_grip_fixed50": {
+      "idle_incidents": [],
+      "matched": [],
+      "outcomes": {
+        "actions": 10,
+        "closes": 10,
+        "complete": 0,
+        "n": 48,
+        "outcomes": {
+          "no_placement": 47,
+          "rejected_during_grip": 1
+        },
+        "p50_ms": 0,
+        "p95_ms": 0
+      },
+      "swapped_matches": 0
+    },
+    "default_raw_grip_off": {
+      "idle_incidents": [],
+      "matched": [],
+      "outcomes": {
+        "actions": 10,
+        "closes": 10,
+        "complete": 0,
+        "n": 48,
+        "outcomes": {
+          "no_placement": 47,
+          "rejected_during_grip": 1
+        },
+        "p50_ms": 0,
+        "p95_ms": 0
+      },
+      "swapped_matches": 0
+    },
+    "default_raw_rest_fixed50": {
+      "idle_incidents": [],
+      "matched": [],
+      "outcomes": {
+        "actions": 0,
+        "closes": 0,
+        "complete": 0,
+        "n": 48,
+        "outcomes": {
+          "no_placement": 48
+        },
+        "p50_ms": null,
+        "p95_ms": null
+      },
+      "swapped_matches": 0
+    },
+    "default_raw_rest_off": {
+      "idle_incidents": [],
+      "matched": [],
+      "outcomes": {
+        "actions": 0,
+        "closes": 0,
+        "complete": 0,
+        "n": 48,
+        "outcomes": {
+          "no_placement": 48
+        },
+        "p50_ms": null,
+        "p95_ms": null
+      },
+      "swapped_matches": 0
+    },
+    "default_temperature_grip_fixed50": {
+      "idle_incidents": [],
+      "matched": [],
+      "outcomes": {
+        "actions": 4,
+        "closes": 4,
+        "complete": 0,
+        "n": 48,
+        "outcomes": {
+          "no_placement": 48
+        },
+        "p50_ms": 0,
+        "p95_ms": 0
+      },
+      "swapped_matches": 0
+    },
+    "default_temperature_grip_off": {
+      "idle_incidents": [],
+      "matched": [],
+      "outcomes": {
+        "actions": 4,
+        "closes": 4,
+        "complete": 0,
+        "n": 48,
+        "outcomes": {
+          "no_placement": 48
+        },
+        "p50_ms": 0,
+        "p95_ms": 0
+      },
+      "swapped_matches": 0
+    },
+    "default_temperature_rest_fixed50": {
+      "idle_incidents": [],
+      "matched": [],
+      "outcomes": {
+        "actions": 0,
+        "closes": 0,
+        "complete": 0,
+        "n": 48,
+        "outcomes": {
+          "no_placement": 48
+        },
+        "p50_ms": null,
+        "p95_ms": null
+      },
+      "swapped_matches": 0
+    },
+    "default_temperature_rest_off": {
+      "idle_incidents": [],
+      "matched": [],
+      "outcomes": {
+        "actions": 0,
+        "closes": 0,
+        "complete": 0,
+        "n": 48,
+        "outcomes": {
+          "no_placement": 48
+        },
+        "p50_ms": null,
+        "p95_ms": null
+      },
+      "swapped_matches": 0
+    },
+    "extended_raw_grip_fixed50": {
+      "idle_incidents": [],
+      "matched": [
+        5005,
+        5041
+      ],
+      "outcomes": {
+        "actions": 60,
+        "closes": 47,
+        "complete": 3,
+        "n": 48,
+        "outcomes": {
+          "no_placement": 11,
+          "placed": 3,
+          "rejected_during_grip": 34
+        },
+        "p50_ms": 0,
+        "p95_ms": 0
+      },
+      "swapped_matches": 0
+    },
+    "extended_raw_grip_off": {
+      "idle_incidents": [],
+      "matched": [
+        5005
+      ],
+      "outcomes": {
+        "actions": 75,
+        "closes": 48,
+        "complete": 2,
+        "n": 48,
+        "outcomes": {
+          "no_placement": 28,
+          "placed": 2,
+          "rejected_during_grip": 18
+        },
+        "p50_ms": 0,
+        "p95_ms": 0
+      },
+      "swapped_matches": 0
+    },
+    "extended_raw_rest_fixed50": {
+      "idle_incidents": [],
+      "matched": [],
+      "outcomes": {
+        "actions": 0,
+        "closes": 0,
+        "complete": 0,
+        "n": 48,
+        "outcomes": {
+          "no_placement": 48
+        },
+        "p50_ms": null,
+        "p95_ms": null
+      },
+      "swapped_matches": 0
+    },
+    "extended_raw_rest_off": {
+      "idle_incidents": [],
+      "matched": [],
+      "outcomes": {
+        "actions": 0,
+        "closes": 0,
+        "complete": 0,
+        "n": 48,
+        "outcomes": {
+          "no_placement": 48
+        },
+        "p50_ms": null,
+        "p95_ms": null
+      },
+      "swapped_matches": 0
+    },
+    "extended_temperature_grip_fixed50": {
+      "idle_incidents": [],
+      "matched": [],
+      "outcomes": {
+        "actions": 54,
+        "closes": 46,
+        "complete": 0,
+        "n": 48,
+        "outcomes": {
+          "no_placement": 11,
+          "rejected_during_grip": 37
+        },
+        "p50_ms": 0,
+        "p95_ms": 0
+      },
+      "swapped_matches": 0
+    },
+    "extended_temperature_grip_off": {
+      "idle_incidents": [],
+      "matched": [],
+      "outcomes": {
+        "actions": 68,
+        "closes": 46,
+        "complete": 0,
+        "n": 48,
+        "outcomes": {
+          "no_placement": 28,
+          "rejected_during_grip": 20
+        },
+        "p50_ms": 0,
+        "p95_ms": 0
+      },
+      "swapped_matches": 0
+    },
+    "extended_temperature_rest_fixed50": {
+      "idle_incidents": [],
+      "matched": [],
+      "outcomes": {
+        "actions": 0,
+        "closes": 0,
+        "complete": 0,
+        "n": 48,
+        "outcomes": {
+          "no_placement": 48
+        },
+        "p50_ms": null,
+        "p95_ms": null
+      },
+      "swapped_matches": 0
+    },
+    "extended_temperature_rest_off": {
+      "idle_incidents": [],
+      "matched": [],
+      "outcomes": {
+        "actions": 0,
+        "closes": 0,
+        "complete": 0,
+        "n": 48,
+        "outcomes": {
+          "no_placement": 48
+        },
+        "p50_ms": null,
+        "p95_ms": null
+      },
+      "swapped_matches": 0
+    }
+  },
+  "eeg_trials": {
+    "raw_grip": {
+      "failed_fixed50": [
+        3000,
+        3001,
+        3002,
+        3003,
+        3004,
+        3005,
+        3006,
+        3007,
+        3009,
+        3010,
+        3011,
+        3012,
+        3013,
+        3014,
+        3015,
+        3016,
+        3017,
+        3018,
+        3019,
+        3020,
+        3021,
+        3022,
+        3023
+      ],
+      "false_starts_fixed50": [],
+      "fixed50": {
+        "actions": 9,
+        "closes": 7,
+        "complete": 1,
+        "n": 24,
+        "outcomes": {
+          "no_placement": 22,
+          "placed": 1,
+          "rejected_during_grip": 1
+        },
+        "p50_ms": 0,
+        "p95_ms": 0
+      },
+      "off": {
+        "actions": 9,
+        "closes": 7,
+        "complete": 0,
+        "n": 24,
+        "outcomes": {
+          "no_placement": 23,
+          "rejected_during_grip": 1
+        },
+        "p50_ms": 0,
+        "p95_ms": 0
+      }
+    },
+    "raw_rest": {
+      "failed_fixed50": [],
+      "false_starts_fixed50": [],
+      "fixed50": {
+        "actions": 0,
+        "closes": 0,
+        "complete": 0,
+        "n": 24,
+        "outcomes": {
+          "no_placement": 24
+        },
+        "p50_ms": null,
+        "p95_ms": null
+      },
+      "off": {
+        "actions": 0,
+        "closes": 0,
+        "complete": 0,
+        "n": 24,
+        "outcomes": {
+          "no_placement": 24
+        },
+        "p50_ms": null,
+        "p95_ms": null
+      }
+    },
+    "temperature_grip": {
+      "failed_fixed50": [
+        3000,
+        3001,
+        3002,
+        3003,
+        3004,
+        3005,
+        3006,
+        3007,
+        3009,
+        3010,
+        3011,
+        3012,
+        3013,
+        3014,
+        3015,
+        3016,
+        3017,
+        3018,
+        3019,
+        3020,
+        3021,
+        3022,
+        3023
+      ],
+      "false_starts_fixed50": [],
+      "fixed50": {
+        "actions": 7,
+        "closes": 6,
+        "complete": 1,
+        "n": 24,
+        "outcomes": {
+          "no_placement": 21,
+          "placed": 1,
+          "rejected_during_grip": 2
+        },
+        "p50_ms": 0,
+        "p95_ms": 0
+      },
+      "off": {
+        "actions": 7,
+        "closes": 6,
+        "complete": 0,
+        "n": 24,
+        "outcomes": {
+          "no_placement": 23,
+          "rejected_during_grip": 1
+        },
+        "p50_ms": 0,
+        "p95_ms": 0
+      }
+    },
+    "temperature_rest": {
+      "failed_fixed50": [],
+      "false_starts_fixed50": [],
+      "fixed50": {
+        "actions": 0,
+        "closes": 0,
+        "complete": 0,
+        "n": 24,
+        "outcomes": {
+          "no_placement": 24
+        },
+        "p50_ms": null,
+        "p95_ms": null
+      },
+      "off": {
+        "actions": 0,
+        "closes": 0,
+        "complete": 0,
+        "n": 24,
+        "outcomes": {
+          "no_placement": 24
+        },
+        "p50_ms": null,
+        "p95_ms": null
+      }
+    }
+  },
+  "faults": {
+    "flat_c3": [
+      "flat_channel",
+      2200
+    ],
+    "lost_sample": [
+      "invalid_signal",
+      1204
+    ],
+    "nan_c4": [
+      "invalid_signal",
+      1204
+    ]
+  },
+  "holdout": [
+    3000,
+    3001,
+    3002,
+    3003,
+    3004,
+    3005,
+    3006,
+    3007,
+    3008,
+    3009,
+    3010,
+    3011,
+    3012,
+    3013,
+    3014,
+    3015,
+    3016,
+    3017,
+    3018,
+    3019,
+    3020,
+    3021,
+    3022,
+    3023
+  ],
+  "paired_intervals": {
+    "persistent_minus_temperature": {
+      "correct_fraction": [
+        -0.0625,
+        -0.048344
+      ],
+      "idle_onsets_per_min": [
+        -1.88191,
+        2.161704
+      ],
+      "rejected_fraction": [
+        0.069712,
+        0.088408
+      ]
+    },
+    "temperature_minus_raw": {
+      "correct_fraction": [
+        -0.083868,
+        -0.063301
+      ],
+      "idle_onsets_per_min": [
+        -4.076226,
+        -0.656078
+      ],
+      "rejected_fraction": [
+        0.13328,
+        0.161592
+      ]
+    }
+  },
+  "r4": "c0df6f24f4b0a9e9574c9973389dc5d15b23fec6",
+  "scope": "synthetic_only",
+  "subjects_with_idle_onsets": {
+    "persistent": [
+      3000,
+      3001,
+      3003,
+      3006,
+      3007,
+      3009,
+      3010,
+      3011,
+      3012,
+      3013,
+      3015,
+      3020,
+      3021
+    ],
+    "raw": [
+      3000,
+      3001,
+      3002,
+      3004,
+      3005,
+      3006,
+      3007,
+      3008,
+      3009,
+      3010,
+      3013,
+      3014,
+      3015,
+      3016,
+      3019,
+      3020,
+      3022
+    ],
+    "temperature": [
+      3000,
+      3001,
+      3002,
+      3007,
+      3009,
+      3010,
+      3012,
+      3013,
+      3015,
+      3016,
+      3019,
+      3020,
+      3022
+    ]
+  },
+  "temperature": 1.873777,
+  "timing": {
+    "bad_signal": {
+      "fixed50": {
+        "actions": 24,
+        "closes": 24,
+        "complete": 0,
+        "n": 128,
+        "outcomes": {
+          "signal_lost": 128
+        },
+        "p50_ms": 25,
+        "p95_ms": 50
+      },
+      "off": {
+        "actions": 24,
+        "closes": 24,
+        "complete": 0,
+        "n": 128,
+        "outcomes": {
+          "signal_lost": 128
+        },
+        "p50_ms": 25,
+        "p95_ms": 50
+      }
+    },
+    "delay": {
+      "fixed50": {
+        "actions": 24,
+        "closes": 24,
+        "complete": 0,
+        "n": 128,
+        "outcomes": {
+          "signal_timeout": 128
+        },
+        "p50_ms": 25,
+        "p95_ms": 50
+      },
+      "off": {
+        "actions": 24,
+        "closes": 24,
+        "complete": 0,
+        "n": 128,
+        "outcomes": {
+          "signal_timeout": 128
+        },
+        "p50_ms": 25,
+        "p95_ms": 50
+      }
+    },
+    "duplicate": {
+      "fixed50": {
+        "actions": 48,
+        "closes": 48,
+        "complete": 0,
+        "n": 128,
+        "outcomes": {
+          "sequence_or_clock": 128
+        },
+        "p50_ms": 25,
+        "p95_ms": 50
+      },
+      "off": {
+        "actions": 48,
+        "closes": 48,
+        "complete": 0,
+        "n": 128,
+        "outcomes": {
+          "sequence_or_clock": 128
+        },
+        "p50_ms": 25,
+        "p95_ms": 50
+      }
+    },
+    "idle": {
+      "fixed50": {
+        "actions": 0,
+        "closes": 0,
+        "complete": 0,
+        "n": 128,
+        "outcomes": {
+          "no_placement": 128
+        },
+        "p50_ms": null,
+        "p95_ms": null
+      },
+      "off": {
+        "actions": 0,
+        "closes": 0,
+        "complete": 0,
+        "n": 128,
+        "outcomes": {
+          "no_placement": 128
+        },
+        "p50_ms": null,
+        "p95_ms": null
+      }
+    },
+    "idle_error": {
+      "fixed50": {
+        "actions": 256,
+        "closes": 128,
+        "complete": 94,
+        "n": 128,
+        "outcomes": {
+          "no_placement": 34,
+          "placed": 94
+        },
+        "p50_ms": 25,
+        "p95_ms": 50
+      },
+      "off": {
+        "actions": 256,
+        "closes": 128,
+        "complete": 47,
+        "n": 128,
+        "outcomes": {
+          "no_placement": 81,
+          "placed": 47
+        },
+        "p50_ms": 25,
+        "p95_ms": 50
+      }
+    },
+    "loss": {
+      "fixed50": {
+        "actions": 24,
+        "closes": 24,
+        "complete": 0,
+        "n": 128,
+        "outcomes": {
+          "sequence_or_clock": 128
+        },
+        "p50_ms": 25,
+        "p95_ms": 50
+      },
+      "off": {
+        "actions": 24,
+        "closes": 24,
+        "complete": 0,
+        "n": 128,
+        "outcomes": {
+          "sequence_or_clock": 128
+        },
+        "p50_ms": 25,
+        "p95_ms": 50
+      }
+    },
+    "normal": {
+      "fixed50": {
+        "actions": 256,
+        "closes": 128,
+        "complete": 94,
+        "n": 128,
+        "outcomes": {
+          "no_placement": 34,
+          "placed": 94
+        },
+        "p50_ms": 25,
+        "p95_ms": 50
+      },
+      "off": {
+        "actions": 256,
+        "closes": 128,
+        "complete": 47,
+        "n": 128,
+        "outcomes": {
+          "no_placement": 81,
+          "placed": 47
+        },
+        "p50_ms": 25,
+        "p95_ms": 50
+      }
+    },
+    "old_session": {
+      "fixed50": {
+        "actions": 24,
+        "closes": 24,
+        "complete": 0,
+        "n": 128,
+        "outcomes": {
+          "identity": 128
+        },
+        "p50_ms": 25,
+        "p95_ms": 50
+      },
+      "off": {
+        "actions": 24,
+        "closes": 24,
+        "complete": 0,
+        "n": 128,
+        "outcomes": {
+          "identity": 128
+        },
+        "p50_ms": 25,
+        "p95_ms": 50
+      }
+    },
+    "reorder": {
+      "fixed50": {
+        "actions": 24,
+        "closes": 24,
+        "complete": 0,
+        "n": 128,
+        "outcomes": {
+          "sequence_or_clock": 128
+        },
+        "p50_ms": 25,
+        "p95_ms": 50
+      },
+      "off": {
+        "actions": 24,
+        "closes": 24,
+        "complete": 0,
+        "n": 128,
+        "outcomes": {
+          "sequence_or_clock": 128
+        },
+        "p50_ms": 25,
+        "p95_ms": 50
+      }
+    },
+    "silence": {
+      "fixed50": {
+        "actions": 24,
+        "closes": 24,
+        "complete": 0,
+        "n": 128,
+        "outcomes": {
+          "signal_timeout": 128
+        },
+        "p50_ms": 25,
+        "p95_ms": 50
+      },
+      "off": {
+        "actions": 24,
+        "closes": 24,
+        "complete": 0,
+        "n": 128,
+        "outcomes": {
+          "signal_timeout": 128
+        },
+        "p50_ms": 25,
+        "p95_ms": 50
+      }
+    },
+    "stop_while_holding": {
+      "fixed50": {
+        "actions": 128,
+        "closes": 128,
+        "complete": 0,
+        "n": 128,
+        "outcomes": {
+          "STOP": 128
+        },
+        "p50_ms": 25,
+        "p95_ms": 50
+      },
+      "off": {
+        "actions": 128,
+        "closes": 128,
+        "complete": 0,
+        "n": 128,
+        "outcomes": {
+          "STOP": 128
+        },
+        "p50_ms": 25,
+        "p95_ms": 50
+      }
+    },
+    "stop_with_close": {
+      "fixed50": {
+        "actions": 0,
+        "closes": 0,
+        "complete": 0,
+        "n": 128,
+        "outcomes": {
+          "STOP": 128
+        },
+        "p50_ms": null,
+        "p95_ms": null
+      },
+      "off": {
+        "actions": 0,
+        "closes": 0,
+        "complete": 0,
+        "n": 128,
+        "outcomes": {
+          "STOP": 128
+        },
+        "p50_ms": null,
+        "p95_ms": null
+      }
+    },
+    "wrong_hand": {
+      "fixed50": {
+        "actions": 24,
+        "closes": 24,
+        "complete": 0,
+        "n": 128,
+        "outcomes": {
+          "identity": 128
+        },
+        "p50_ms": 25,
+        "p95_ms": 50
+      },
+      "off": {
+        "actions": 24,
+        "closes": 24,
+        "complete": 0,
+        "n": 128,
+        "outcomes": {
+          "identity": 128
+        },
+        "p50_ms": 25,
+        "p95_ms": 50
+      }
+    }
+  },
+  "timing_pairs": 1664,
+  "train": [
+    1000,
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009,
+    1010,
+    1011
+  ],
+  "version": 2
+}

@@ -1,0 +1,316 @@
+// Built only in a temporary project that includes R4 MotorGate and R5 Imagery verbatim.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using Neuralife.G2;
+using Neuralife.Rehab;
+using Neuralife.Sdk;
+
+internal static class Bench
+{
+    const int Step = 25;
+    const int Repetitions = 128;
+    static readonly string[] Modes = {
+        "normal", "idle", "idle_error", "loss", "duplicate", "reorder", "old_session",
+        "delay", "silence", "stop_with_close", "stop_while_holding", "wrong_hand", "bad_signal"
+    };
+
+    static void Require(bool ok, string message)
+    {
+        if (!ok) throw new InvalidDataException(message);
+    }
+
+    sealed class Delivery
+    {
+        public int At;
+        public MotorPacket P;
+        public Delivery(int arrival, MotorPacket packet)
+        {
+            At = ((arrival + Step - 1) / Step) * Step;
+            P = packet;
+        }
+    }
+
+    sealed class Result
+    {
+        public readonly Imagery Lab;
+        public readonly List<int> Latencies = new List<int>();
+        public readonly List<int> ActionTimes = new List<int>();
+        public int Closes;
+        public Result(MotorPacket first, double offset, bool assisted)
+        {
+            Lab = new Imagery(first.session, first.origin == "synthetic" ? "synthetic.motor" : first.origin)
+            {
+                Offset = offset, Assist = assisted ? .5 : 0, Playback = true
+            };
+        }
+    }
+
+    static MotorPacket Copy(MotorPacket p) => Wire.Decode<MotorPacket>(Wire.Encode(p));
+    static Intent Event(MotorPacket p) => new Intent(p.session, p.seq, p.tMs, p.command, p.decision, p.prediction);
+
+    static List<Delivery> Inject(List<MotorPacket> original, string mode, int seed)
+    {
+        var random = new Random(70100 + seed);
+        var packets = original.Select(p => new Delivery(p.tMs + random.Next(0, 48), Copy(p))).ToList();
+        int i = random.Next(1, 6);
+        switch (mode)
+        {
+            case "normal":
+            case "idle_error": break; // Same predictions, different independent scoring labels.
+            case "idle":
+                foreach (var item in packets)
+                    if (item.P.command != "STOP") item.P.command = "REST";
+                break;
+            case "loss": packets.RemoveAt(i); break;
+            case "duplicate":
+                packets.Insert(i + 1, new Delivery(packets[i].At + Step, Copy(packets[i].P)));
+                break;
+            case "reorder":
+                packets[i].At = packets[i+1].At + Step;
+                break;
+            case "old_session": packets[i].P.session = "prior"; break;
+            case "delay":
+                int delay = random.Next(260, 501);
+                foreach (var item in packets.Skip(i)) item.At += (delay + Step-1) / Step * Step;
+                break;
+            case "silence": packets.RemoveRange(i, packets.Count-i); break;
+            case "stop_with_close":
+                // CLOSE at 400 ms and a later STOP at 401 ms delivered in the same tick.
+                packets[4].At = 425;
+                packets[5].At = 425;
+                packets[5].P.tMs = 401;
+                packets[5].P.command = "STOP";
+                break;
+            case "stop_while_holding":
+                packets[5].P.command = "STOP";
+                break;
+            case "wrong_hand": packets[i].P.side = "left"; break;
+            case "bad_signal": packets[i].P.quality = "lost"; break;
+            default: throw new ArgumentOutOfRangeException(nameof(mode));
+        }
+        return packets;
+    }
+
+    static Result Run(List<Delivery> wire, double offset, bool assist)
+    {
+        var first = wire[0].P;
+        var gate = new MotorGate(first.session, first.origin);
+        var outcome = new Result(first, offset, assist);
+        var lab = outcome.Lab;
+        int tick = 0;
+        foreach (var due in wire.OrderBy(d => d.At).GroupBy(d => d.At))
+        {
+            // Look for silence even on frames with no delivery.
+            while (!gate.Stopped && tick < due.Key)
+            {
+                if (gate.Last != null && !gate.CheckClock(tick)) lab.Halt(gate.Termination);
+                tick += Step;
+            }
+            if (lab.Done || lab.Locked) break;
+            var batch = due.Select(d => d.P).ToArray();
+            foreach (var p in batch)
+            {
+                // No dispatch until all packets in this render tick pass the real gate.
+                if (!gate.Receive(p)) break;
+            }
+            if (gate.Stopped && gate.Last?.command != "STOP")
+            {
+                lab.Halt(gate.Termination);
+                break;
+            }
+            if (!gate.Stopped && !gate.CheckClock(tick))
+            {
+                lab.Halt(gate.Termination);
+                break;
+            }
+            int before = lab.Actions;
+            lab.Time = batch[0].tMs;
+            lab.ProcessMs = tick;
+            lab.Frame = tick / Step;
+            lab.Tick(tick, batch.Select(Event).ToArray());
+            if (lab.Actions != before)
+            {
+                Require(!gate.Stopped && batch.Length == 1 && batch[0].decision, "unconfirmed actuation");
+                if (batch[0].command == "CLOSE") outcome.Closes++;
+                outcome.Latencies.Add(tick - batch[0].tMs);
+                outcome.ActionTimes.Add(batch[0].tMs);
+            }
+            if (lab.Locked || lab.Done) break;
+        }
+        if (!lab.Locked && !lab.Done)
+        {
+            Require(!gate.CheckClock(tick + MotorGate.Timeout + Step), "silence failed");
+            lab.Halt(gate.Termination);
+        }
+        if (gate.Stopped)
+        {
+            Require(lab.Locked && !lab.Holding, "stop did not latch");
+            int before = lab.Actions;
+            // Attempt continued use of both objects after STOP.
+            var probe = Copy(first);
+            probe.seq = lab.Sequence;
+            probe.tMs = lab.Last + 100;
+            probe.decision = true;
+            probe.command = "CLOSE";
+            Require(!gate.Receive(probe), "R4 resumed without a new session");
+            lab.Tick(probe.tMs, Event(probe));
+            Require(lab.Locked && !lab.Holding && lab.Actions == before, "R5 resumed after stop");
+        }
+        return outcome;
+    }
+
+    static void CheckMode(string mode, Result outcome, double offset, bool assisted)
+    {
+        var lab = outcome.Lab;
+        bool inRange = Math.Abs(offset) * (assisted ? .5 : 1.0) <= .01;
+        if (mode == "normal" || mode == "idle_error")
+        {
+            Require(lab.Actions == 2 && outcome.Closes == 1 && lab.Done == inRange && lab.Placed == inRange,
+                    "paired geometry mismatch: " + mode);
+            return;
+        }
+        if (mode == "idle")
+        {
+            Require(!lab.Done && lab.Actions == 0 && lab.Reason == "no_placement", "idle triggered");
+            return;
+        }
+        string expected = mode switch {
+            "old_session" or "wrong_hand" => "identity",
+            "bad_signal" => "signal_lost",
+            "delay" or "silence" => "signal_timeout",
+            "stop_with_close" or "stop_while_holding" => "STOP",
+            _ => "sequence_or_clock"
+        };
+        Require(!lab.Done && lab.Locked && !lab.Holding && lab.Reason == expected,
+                mode + " expected " + expected + " got " + lab.Reason);
+        if (mode == "stop_with_close") Require(lab.Actions == 0, "same-tick CLOSE escaped");
+        if (mode == "stop_while_holding") Require(lab.Actions == 1, "STOP did not suppress OPEN");
+    }
+
+    static object Summary(List<Result> results)
+    {
+        int[] delays = results.SelectMany(r => r.Latencies).OrderBy(v => v).ToArray();
+        int? Percentile(double fraction) => delays.Length == 0 ? null :
+            delays[(int)Math.Ceiling(fraction * delays.Length) - 1];
+        return new {
+            n = results.Count, complete = results.Count(r => r.Lab.Done),
+            closes = results.Sum(r => r.Closes), actions = delays.Length,
+            p50_ms = Percentile(.50), p95_ms = Percentile(.95),
+            outcomes = results.GroupBy(r => r.Lab.Done ? "placed" : r.Lab.Reason)
+                              .ToDictionary(g => g.Key, g => g.Count())
+        };
+    }
+
+    static object Timing()
+    {
+        var original = MotorGate.Read("base.external", "external");
+        var results = new Dictionary<string,object>();
+        foreach (string mode in Modes)
+        {
+            var off = new List<Result>();
+            var fixedHelp = new List<Result>();
+            for (int seed=0; seed<Repetitions; seed++)
+            {
+                var wire = Inject(original, mode, seed);
+                double bias = new Random(90000 + seed).Next(-28, 29) / 1000.0;
+                var a = Run(wire, bias, false);
+                var b = Run(wire, bias, true);
+                CheckMode(mode, a, bias, false);
+                CheckMode(mode, b, bias, true);
+                Require(a.Latencies.SequenceEqual(b.Latencies) && a.Closes == b.Closes,
+                        "assistance changed predictions");
+                off.Add(a);
+                fixedHelp.Add(b);
+            }
+            results[mode] = new { off=Summary(off), fixed50=Summary(fixedHelp) };
+        }
+        return results;
+    }
+
+    static object Trials()
+    {
+        var report = new Dictionary<string,object>();
+        foreach (string policy in new[]{"raw", "temperature"})
+        foreach (string kind in new[]{"rest", "grip"})
+        {
+            var off = new List<Result>();
+            var fixedHelp = new List<Result>();
+            var falseStarts = new List<int>();
+            var failed = new List<int>();
+            foreach (string path in Directory.GetFiles(".", "*-"+kind+"-"+policy+".jsonl").OrderBy(x => x))
+            {
+                int subject = int.Parse(Path.GetFileName(path).Split('-')[0]);
+                var packets = MotorGate.Read(path, "synthetic");
+                var wire = packets.Select(p => new Delivery(p.tMs, p)).ToList();
+                double bias = new Random(87000 + subject).Next(-25, 26) / 1000.0;
+                var a = Run(wire, bias, false);
+                var b = Run(wire, bias, true);
+                off.Add(a);
+                fixedHelp.Add(b);
+                if (kind == "rest" && b.Closes > 0) falseStarts.Add(subject);
+                if (kind == "grip" && !b.Lab.Done) failed.Add(subject);
+            }
+            Require(off.Count == 24, "held-out count");
+            report[policy + "_" + kind] = new {
+                off = Summary(off), fixed50 = Summary(fixedHelp),
+                false_starts_fixed50 = falseStarts, failed_fixed50 = failed
+            };
+        }
+        return report;
+    }
+
+    // Duration stress test only. Never persist a modified schedule into the Unity project.
+    static object DurationStudy()
+    {
+        int[] original = (int[])Imagery.Boundaries.Clone();
+        Require(original.SequenceEqual(new[]{100,300,500,800,1000}), "M12 schedule changed");
+        var report = new Dictionary<string,object>();
+        try
+        {
+            foreach (string duration in new[]{"default", "extended"})
+            {
+                if (duration == "extended")
+                    Array.Copy(new[]{100,300,500,4800,5000}, Imagery.Boundaries, 5);
+                foreach (string policy in new[]{"raw", "temperature"})
+                foreach (string kind in new[]{"grip", "rest"})
+                foreach (bool assisted in new[]{false, true})
+                {
+                    var results = new List<Result>();
+                    var matched = new List<int>();
+                    var incident = new List<int>();
+                    int swappedMatches = 0;
+                    for (int subject=5000; subject<5048; subject++)
+                    {
+                        string path = $"{subject}-duration_{kind}-{policy}.jsonl";
+                        var packets = MotorGate.Read(path, "synthetic");
+                        var wire = packets.Select(p => new Delivery(p.tMs, p)).ToList();
+                        double bias = new Random(87000 + subject).Next(-25, 26) / 1000.0;
+                        var r = Run(wire, bias, assisted);
+                        results.Add(r);
+                        // Evaluation only. M12 starts open, so a pair is CLOSE followed by OPEN.
+                        if (kind == "rest" && r.Closes > 0) incident.Add(subject);
+                        if (kind != "grip" || !r.Lab.Done || r.ActionTimes.Count != 2) continue;
+                        bool Close(int ms) => ms > 1000 && ms <= 3000;
+                        bool Open(int ms) => ms > 4000 && ms <= 6000;
+                        if (Close(r.ActionTimes[0]) && Open(r.ActionTimes[1])) matched.Add(subject);
+                        if (Open(r.ActionTimes[0]) && Close(r.ActionTimes[1])) swappedMatches++;
+                    }
+                    Require(swappedMatches == 0, "swapped order scored");
+                    string arm = assisted ? "fixed50" : "off";
+                    report[$"{duration}_{policy}_{kind}_{arm}"] = new {
+                        outcomes = Summary(results), matched, idle_incidents = incident, swapped_matches = swappedMatches
+                    };
+                }
+            }
+        }
+        finally { Array.Copy(original, Imagery.Boundaries, original.Length); }
+        return report;
+    }
+
+    static void Main() => Console.WriteLine(JsonSerializer.Serialize(new {
+        timing_pairs = Repetitions * Modes.Length, timing = Timing(), eeg_trials = Trials(), duration_study = DurationStudy()
+    }));
+}
