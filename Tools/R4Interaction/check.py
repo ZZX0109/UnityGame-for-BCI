@@ -87,6 +87,26 @@ def check_handoffs(root):
 
 
 def check_buffers(root):
+    probe = root/"retry-probe"
+    archive, = probe.glob("*/events.jsonl")
+    final = audit(archive.parent)
+    require(final["last_step"]==1024 and final["status"]=="ended", "long retry fixture")
+    copies = {}
+    for path in probe.glob("snapshots/*/events.jsonl"):
+        snap = audit(path.parent)
+        step = snap["last_step"]
+        require(step not in copies and snap["status"]=="snapshot" and snap["trial_id"]==final["trial_id"],
+                "lost trial identity across chunks")
+        copies[step] = path.parent
+    require(sorted(copies)==list(range(128,1025,128)), "missing chunked snapshot")
+    for name,header,rate in (("events.jsonl",1,2), ("feedback.jsonl",0,4)):
+        lines = (archive.parent/name).read_bytes().splitlines(keepends=True)
+        for step, folder in copies.items():
+            captured = (folder/name).read_bytes().splitlines(keepends=True)
+            require((captured[:-1] if header else captured)==lines[:header+step//16*rate],
+                    "retry lost or borrowed bytes across a chunk boundary")
+    print("PASS 8 snapshots retained their two stream boundaries over 1024 steps")
+
     path, = root.glob("contact-probe/*/events.jsonl")
     report = audit(path.parent)
     require(report["status"]=="ended" and report["layout"]=="12 件 · 双手"

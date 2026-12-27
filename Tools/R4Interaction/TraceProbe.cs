@@ -1,12 +1,13 @@
 using System;
 using System.Runtime.CompilerServices;
+using System.IO;
 using Neuralife.R4Interaction;
 
 partial class Check
 {
     // One simulated contact per hand every 16 ticks. No scene, device or pose solver.
     // Warm the same methods before sampling retained and cumulative managed bytes.
-    static Trace RecordContacts(int steps,FeedbackMode mode,out HintObserver observer)
+    static Trace RecordContacts(int steps,FeedbackMode mode,out HintObserver observer,Action<Trace,int> capture=null)
     {
         var items=Item.Layout(12,17);
         var log=new Trace("offline-probe",17,"12 件 · 双手",mode.ToString(),.02,"fixture",items.Length);
@@ -26,6 +27,7 @@ partial class Check
                     observer.Observe(tick,new PatchSample{Side=side,Id=items[i].Id,Zone=zone,Gap=near?0f:.03f});
                 }
             }
+            capture?.Invoke(log,tick);
         }
         return log;
     }
@@ -77,6 +79,48 @@ partial class Check
         Console.WriteLine($"Fake {steps} steps, {trace.Sequence} rows: {kept} commands per sink, observer delta {observerBytes} bytes");
         if(folder!=null) trace.Export(folder);
         GC.KeepAlive(trace);
+    }
+
+    // Hold the completed trace across both GC samples. Only the failed
+    // snapshots should disappear when the queue goes out of scope.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static Trace PendingCopies(int steps,int interval,string blocked,string destination,out long live)
+    {
+        var queue=new ExportQueue();
+        void Capture(Trace trial,int step)
+        {
+            if(step%interval!=0) return;
+            try { queue.SaveSnapshot(trial,step,blocked); }
+            catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) { }
+            Expect(queue.SnapshotCount==step/interval,"lost snapshot during long trial");
+        }
+        var log=RecordContacts(steps,FeedbackMode.Visual,out var observer,Capture);
+        observer.Stop();
+        FinishProbe(log,steps);
+        observer=null;
+        live=GC.GetTotalMemory(true);
+        if(destination!=null)
+        {
+            queue.Add(log);
+            queue.Flush(destination,null);
+            Expect(queue.Count==0,"pending copies survived successful retry");
+        }
+        GC.KeepAlive(queue);
+        return log;
+    }
+
+    static void RetryProbe(int steps,int interval,string destination)
+    {
+        string blocked=Path.GetTempFileName();
+        try
+        {
+            PendingCopies(256,64,blocked,null,out _);
+            var trace=PendingCopies(steps,interval,blocked,destination,out long live);
+            long extra=live-GC.GetTotalMemory(true);
+            Console.WriteLine($"Retry {steps} steps, {steps/interval} snapshots: retained queue delta {extra} bytes");
+            GC.KeepAlive(trace);
+        }
+        finally { File.Delete(blocked); }
     }
 
     static void TraceProbe(int steps,string folder)

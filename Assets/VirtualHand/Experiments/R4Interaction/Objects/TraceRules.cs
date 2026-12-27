@@ -33,14 +33,14 @@ namespace Neuralife.R4Interaction
         Chunk current;
         public int Count { get; private set; }
 
-        public void Add(string row)
+        public void Add(char[] row,int length)
         {
-            int bytes=checked(Utf8.GetByteCount(row)+Newline.Length);
+            int bytes=checked(Utf8.GetByteCount(row,0,length)+Newline.Length);
             if(current==null || current.Data.Length-current.Used<bytes)
             {
                 current=new Chunk(Math.Max(current==null?2048:16384,bytes),current);
             }
-            current.Used+=Utf8.GetBytes(row,0,row.Length,current.Data,current.Used);
+            current.Used+=Utf8.GetBytes(row,0,length,current.Data,current.Used);
             Newline.CopyTo(current.Data,current.Used);
             current.Used+=Newline.Length;
             Count++;
@@ -81,6 +81,7 @@ namespace Neuralife.R4Interaction
         readonly double dt;
         readonly TraceBuffer events=new TraceBuffer(), feedback=new TraceBuffer();
         StringBuilder rowBuilder=new StringBuilder(512);
+        readonly char[] encodingBuffer=new char[1024];
         int last, serial;
         readonly bool managed, plate, recordRest, recordFeedbackStop;
         readonly string feedbackCondition;
@@ -177,13 +178,17 @@ namespace Neuralife.R4Interaction
         {
             if(Finished) throw new InvalidOperationException("trial already ended");
             if(module=="H" && feedbackClosed) throw new InvalidOperationException("feedback already stopped");
-            string row=Row(step,module,kind,side,obj,tool,valid,extra);
-            if(module=="H") feedback.Add(row); else events.Add(row);
+            // Encode directly from reusable storage. Rare oversized metadata
+            // rows use their own array without expanding the live trial's cache.
+            var row=Row(step,module,kind,side,obj,tool,valid,extra);
+            var buffer=row.Length<=encodingBuffer.Length?encodingBuffer:new char[row.Length];
+            row.CopyTo(0,buffer,0,row.Length);
+            (module=="H"?feedback:events).Add(buffer,row.Length);
             last=step;
             return ++serial;
         }
 
-        string Row(int step,string module,string kind,int side,int obj,int tool,bool valid,string extra)
+        StringBuilder Row(int step,string module,string kind,int side,int obj,int tool,bool valid,string extra)
         {
             if(step<last) throw new ArgumentException("step went backwards");
             // The fixed envelope is reused on the main thread. Keep the event order
@@ -200,9 +205,8 @@ namespace Neuralife.R4Interaction
                 .Append(",\"tool_id\":").Append(tool.ToString(CultureInfo.InvariantCulture))
                 .Append(",\"source\":\"synthetic\",\"valid\":").Append(valid?"true":"false")
                 .Append(",\"assisted\":false").Append(extra).Append('}');
-            string row=text.ToString();
             if(text.Capacity>8192) rowBuilder=new StringBuilder(512);
-            return row;
+            return text;
         }
         // Called after Transfer.Step, in the order its transitions were emitted.
         public void ObjectEvent(int step,string kind,Transfer state,int contactSide,int obj,int tool,
@@ -282,7 +286,7 @@ namespace Neuralife.R4Interaction
         {
             if(!managed || Finished) throw new InvalidOperationException("inactive trial");
             // Freeze the last solver frame and both stream boundaries together.
-            string footer=Row(step,"O","reset",0,0,0,true,Footer(step,"snapshot",null));
+            string footer=Row(step,"O","reset",0,0,0,true,Footer(step,"snapshot",null)).ToString();
             return new TraceExport(id+"-"+serial+"-"+Guid.NewGuid().ToString("N"),events,feedback,footer);
         }
 
