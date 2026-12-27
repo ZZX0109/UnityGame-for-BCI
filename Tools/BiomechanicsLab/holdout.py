@@ -10,7 +10,7 @@ import numpy as np
 
 from elbow import VERSION, number
 
-NAMES = ("kinematics", "plus_external_emg", "plus_model")
+NAMES = ("kinematics", "plus_external_emg", "plus_net_torque", "plus_model")
 
 
 def features(r):
@@ -19,8 +19,9 @@ def features(r):
     a = [sin(q), cos(q)]
     b = a + [sum(f[k] for f in r["forces"]) for k in ("fx_n", "fy_n")]
     b.extend([emg["flexor_rms_uv"], emg["extensor_rms_uv"]])
-    c = b + [r["required_nm"]] + [m["fraction"] for m in r["allocation"]["paths"]]
-    return (a, b, c)
+    c = b + [r["required_nm"]]
+    d = c + [m["fraction"] for m in r["allocation"]["paths"]]
+    return (a, b, c, d)
 
 
 def trial(entry, root):
@@ -28,7 +29,7 @@ def trial(entry, root):
     if result["model"] != VERSION or result["origin"] != "trace":
         raise ValueError("need trace/results.json from this model")
     side = entry["side"]
-    if side not in (1, 2):
+    if type(side) is not int or side not in (1, 2):
         raise ValueError("invalid side")
     rows = [r for r in result["rows"] if r["side"] == side]
     usable = []
@@ -49,7 +50,7 @@ def trial(entry, root):
         raise ValueError("no complete, aligned measurements in a trial")
     # Pool within trial first. Consecutive frames are not independent replicates.
     return (result["motion_sha256"], len(rows)-len(usable),
-            [np.mean([u[0][i] for u in usable], axis=0) for i in range(3)],
+            [np.mean([u[0][i] for u in usable], axis=0) for i in range(len(NAMES))],
             float(np.mean([u[1] for u in usable])))
 
 
@@ -88,15 +89,21 @@ def score(manifest):
                 raise ValueError("date or payload overlap")
         y_train = np.array([r[5] for r in train])
         pred = np.stack([ridge(np.stack([r[4][i] for r in train]), y_train,
-                               np.stack([r[4][i] for r in test])) for i in range(3)])
+                               np.stack([r[4][i] for r in test])) for i in range(len(NAMES))])
         error = np.abs(pred - np.array([r[5] for r in test]))
-        delta = error[2]-error[1]
+        # Preserve the original package-vs-signals contrast. The matched contrast
+        # holds geometry/torque information fixed and adds only the muscle features.
+        delta = error[3]-error[1]
+        muscle_delta = error[3]-error[2]
         out.append(dict(subject=group[0], side=group[1], assisted=group[2], origin=group[3],
                         train=len(train), test=len(test), excluded_frames=sum(r[3] for r in entries),
                         mae_nm=dict(zip(NAMES, error.mean(axis=1).tolist())),
                         paired_model_delta_nm=delta.tolist(),
                         delta_range_nm=[float(delta.min()), float(delta.max())],
                         worse_trial_indices=[i for i, v in enumerate(delta) if v > 0],
+                        paired_muscle_delta_nm=muscle_delta.tolist(),
+                        muscle_delta_range_nm=[float(muscle_delta.min()), float(muscle_delta.max())],
+                        worse_muscle_trial_indices=[i for i, v in enumerate(muscle_delta) if v > 0],
                         predictions_nm=dict(zip(NAMES, pred.tolist()))))
     return out
 

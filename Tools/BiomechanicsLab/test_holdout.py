@@ -58,6 +58,24 @@ class Holdout(unittest.TestCase):
                 score(self.manifest)
             self.entries[3][col] = keep
 
+    def test_muscle_ablation_holds_torque_constant(self):
+        from holdout import score
+        before = score(self.manifest)[0]
+        self.assertEqual(set(before["mae_nm"]),
+                         {"kinematics", "plus_external_emg", "plus_net_torque", "plus_model"})
+        mean = sum(before["paired_muscle_delta_nm"])/before["test"]
+        self.assertAlmostEqual(mean, before["mae_nm"]["plus_model"] -
+                               before["mae_nm"]["plus_net_torque"])
+        path = self.manifest.parent / self.entries[-1]["file"]
+        sample = json.loads(path.read_text())
+        sample["rows"][1]["allocation"]["paths"][0]["fraction"] = .99
+        path.write_text(json.dumps(sample))
+        after = score(self.manifest)[0]
+        for name in ("kinematics", "plus_external_emg", "plus_net_torque"):
+            self.assertEqual(before["predictions_nm"][name], after["predictions_nm"][name])
+        self.assertNotEqual(before["predictions_nm"]["plus_model"],
+                            after["predictions_nm"]["plus_model"])
+
 
 if __name__ == "__main__":
     unittest.main()
