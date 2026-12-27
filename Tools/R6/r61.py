@@ -93,7 +93,8 @@ def demo(a, path):
         if a.coupled:
             from transfer import measure
 
-            approach = measure(s, "bounded" if policy != "none" else "none")
+            method = ("trim" if a.trim else "bounded") if policy != "none" else "none"
+            approach = measure(s, method)
         v = unlock.trial(
             s,
             policy,
@@ -110,6 +111,7 @@ def demo(a, path):
             stream_id=stream,
             approach=approach,
             brake=a.coupled,
+            track_axis=a.track_axis,
             regrasp=command == "regrasp",
             guided=command == "retry",
             force_open=int(value or 165) if command == "open" else -1,
@@ -123,6 +125,8 @@ def demo(a, path):
                     sha=revision(),
                     source=stream,
                     coupled=a.coupled,
+                    trim=a.trim,
+                    track_axis=a.track_axis,
                     policy=policy,
                     seed=a.seed,
                     inputs=s,
@@ -146,7 +150,21 @@ def main():
     p.add_argument("--report")
     p.add_argument("--config")
     p.add_argument("--coupled", action="store_true")
+    p.add_argument(
+        "--trim",
+        action="store_true",
+        help="coupled reach with bounded integral correction",
+    )
+    p.add_argument(
+        "--track-axis",
+        action="store_true",
+        help="maintain tip centring only in engagement",
+    )
     a = p.parse_args()
+    if a.trim and not a.coupled:
+        p.error("--trim requires --coupled")
+    if (a.trim or a.track_axis) and a.command != "demo":
+        p.error("assistance options require demo")
     if a.source == "grabmyo" and a.command != "demo":
         p.error("GRABMyo is only available in demo")
     if a.source == "synthetic" and (a.rest or a.calibrated or a.data):

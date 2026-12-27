@@ -44,7 +44,14 @@ def measure(s, method):
 
 
 def coupled_trial(
-    s, method="bounded", guide=False, fault="", regrasp=False, trace=None, brake=False
+    s,
+    method="bounded",
+    guide=False,
+    fault="",
+    regrasp=False,
+    trace=None,
+    brake=False,
+    track_axis=False,
 ):
     r, rows = measure(s, method)
     t = s["onset"] + math.ceil(unlock.evidence() / 20)
@@ -62,6 +69,7 @@ def coupled_trial(
         fault=fault,
         regrasp=regrasp,
         brake=brake,
+        track_axis=track_axis,
         trace=trace,
         guided=guide,
         signals=events,

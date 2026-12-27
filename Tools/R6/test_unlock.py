@@ -42,6 +42,29 @@ class Chain(unittest.TestCase):
         self.assertGreaterEqual(t[-1]["state"]["p"][2], 0.0399)
         self.assertFalse(t[-1]["state"]["owner"])
 
+    def test_turn_compensation(self):
+        from transfer import coupled_trial
+
+        s = scenario(77098)
+        trace = []
+        v = coupled_trial(
+            s, fault="recover", regrasp=True, brake=True, track_axis=True, trace=trace
+        )
+        self.assertTrue(v["ok"] and v["turned"] and v["returned"])
+        self.assertGreater(v["axis_trim_mm"], 0.0)
+        self.assertLessEqual(v["axis_trim_mm"], 4.00001)
+        self.assertLessEqual(v["center_mm"], 24.00001)
+        self.assertLessEqual(
+            max(
+                b["axis_trim_mm"] - a["axis_trim_mm"] for a, b in zip(trace, trace[1:])
+            ),
+            0.35001,
+        )
+        self.assertFalse(trial(s, track_axis=True, fault="profile")["ok"])
+        self.assertEqual(
+            trial(s, centering=False, track_axis=True)["axis_trim_mm"], 0.0
+        )
+
     def test_touchdown(self):
         from transfer import coupled_trial
 

@@ -39,6 +39,34 @@ class Dynamics(unittest.TestCase):
             if f == "zero":
                 self.assertEqual(r["aid"], 0)
 
+    def test_bias_control(self):
+        s = scene(71001)
+        self.assertFalse(run(s)["ok"])
+        self.assertTrue(run(s, "trim")["ok"])
+        for fault in (
+            "zero",
+            "reverse",
+            "jam",
+            "cancel",
+            "delay",
+            "axis",
+            "sensor",
+            "move",
+        ):
+            t = []
+            v = run(s, "trim", fault, trace=t)
+            self.assertFalse(v["ok"])
+            self.assertFalse(t[-1]["aid"].any())
+            self.assertEqual(v["early"], 0)
+            self.assertLessEqual(v["peak"], 2)
+            self.assertLessEqual(v["aid"], 10)
+        a = Arm("trim")
+        for _ in range(60):
+            a.control(a.q + 0.15, np.ones(2))
+        self.assertTrue(a.bias.any())
+        a.control(a.q + 0.15, np.zeros(2))
+        self.assertFalse(a.bias.any() or a.aid.any())
+
     def test_contract(self):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "reviewed.csv"

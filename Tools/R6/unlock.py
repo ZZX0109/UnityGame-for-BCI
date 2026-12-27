@@ -101,6 +101,7 @@ def trial(
     approach=None,
     regrasp=False,
     brake=False,
+    track_axis=False,
 ):
     mode = "need" if policy in ("exo", "both") else "none"
     planner = policy in ("plan", "both")
@@ -125,6 +126,7 @@ def trial(
     pending = False
     queue = np.zeros(3)
     actual = 0.0
+    trim_m = 0.0
     since_open = None
     elapsed = 0
     assist = 0.0
@@ -282,6 +284,28 @@ def trial(
                 enter(controller.stage, k)
             shift = clamp(cmd, 0.002)
             queue = cmd - shift
+            # During engagement, correct lateral drift in measured tip coordinates.
+            # Never issue axial retreat or rotate a blocked key. Motion goes to pads only.
+            if (
+                track_axis
+                and centering
+                and contact == "engaged"
+                and key.owner
+                and not controller.reason
+                and phase in ("turn", "return")
+                and norm(cmd) < 1e-9
+                and trim_m < 0.004
+                and actual < 0.024
+            ):
+                sensed = (
+                    np.round((measured["xy"] + np.array([0.0002, -0.0001])) * 4000)
+                    / 4000
+                )
+                if norm(sensed) > 0.001:
+                    shift[:2] = clamp(
+                        -0.18 * sensed, min(0.00035, 0.004 - trim_m, 0.024 - actual)
+                    )
+                    trim_m += norm(shift[:2])
             actual += norm(shift[:2])
             spin = float(np.clip(np.degrees(da[2]), -2, 2))
         elif phase == "lower":
@@ -363,6 +387,7 @@ def trial(
                     action=action,
                     aid_deg=assist,
                     pad_correction_mm=pad_correction * 1000,
+                    axis_trim_mm=1000 * trim_m,
                     retries=controller.retries,
                     reason=reason,
                 )
@@ -383,6 +408,7 @@ def trial(
         aid=work,
         plan_deg=assist,
         center_mm=1000 * actual,
+        axis_trim_mm=1000 * trim_m,
         retries=controller.retries,
         slip_mm=1000 * key.slip,
         angle=key.angle,

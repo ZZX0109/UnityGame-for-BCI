@@ -1,0 +1,147 @@
+"""Per-seed factorial check. Hold all external scripts, faults and times constant."""
+
+from pathlib import Path
+import sys, time
+from collections import Counter
+import numpy as np
+from trial import ROOT, revision, dump
+from historical import digest, pairs
+from transfer import coupled_trial
+import coupled, unlock
+
+
+def summary(rows, arms, seeds):
+    matches = pairs(rows, arms)
+    for v in matches:
+        for key in ("regressions", "recovered"):
+            v[key] = [seeds[k] for k in v[key]]
+        i, j = [arms.index(a) for a in v["pair"]]
+        same = [r for r in rows if r[i]["ok"] and r[j]["ok"]]
+        if same:
+            v["both_success_J"] = [np.mean([r[k]["aid"] for r in same]) for k in (i, j)]
+
+    def metrics(rr):
+        return dict(
+            n=len(rr),
+            success=sum(v["ok"] for v in rr),
+            fail=dict(Counter(v["reason"] for v in rr if not v["ok"])),
+            mean_J=np.mean([v["aid"] for v in rr]),
+            p95_cpu_ms=np.percentile([v["cpu_ms"] for v in rr], 95),
+            max_by_field={
+                k: max(v[k] for v in rr)
+                for k in [
+                    "peak",
+                    "axis_trim_mm",
+                    "center_mm",
+                    "early",
+                    "on_ms",
+                    "error_mm",
+                    "slip_mm",
+                    "maxaxis_mm",
+                ]
+                if k in rr[0]
+            },
+        )
+
+    return dict(
+        pairs=matches,
+        totals={arm: metrics([r[i] for r in rows]) for i, arm in enumerate(arms)},
+    )
+
+
+def run(dest, task, split):
+    folder = Path(dest).resolve()
+    if folder.is_relative_to(ROOT):
+        raise ValueError("external report only")
+    folder.mkdir(exist_ok=False)
+    if task not in ("F", "turn", "nominal"):
+        raise ValueError(task)
+    reach = task == "F"
+    scene = coupled.scene if reach else unlock.scenario
+    seeds = {"dev": range(71000, 71020), "confirm": range(79000, 79100)}[split]
+    previous = [71000, 72000, 75000, 77000] if split == "confirm" else []
+    exclude = {
+        digest(scene(i))
+        for start in previous
+        for i in range(start, start + (20 if start == 71000 else 100))
+    }
+    arms = (
+        ["bounded", "trim"]
+        if reach
+        else ["bounded", "bounded+axis", "trim", "trim+axis"]
+    )
+    rows = []
+    fault = "recover" if task == "turn" else ""
+    inputs = []
+    for k in seeds:
+        s = scene(k)
+        h = digest(s)
+        if h in exclude:
+            raise ValueError("duplicate")
+        exclude.add(h)
+        inputs.append(s)
+        group = []
+        for arm in arms:
+            method = arm.split("+")[0]
+            t = time.process_time()
+            result = (
+                coupled.run(s, method)
+                if reach
+                else coupled_trial(
+                    s,
+                    method,
+                    fault=fault,
+                    regrasp=True,
+                    brake=True,
+                    track_axis=arm.endswith("+axis"),
+                )
+            )
+            result["cpu_ms"] = 1000 * (time.process_time() - t)
+            if result["aid"] > 10 or not result["ok"] and not result["reason"]:
+                raise ValueError((arm, k))
+            if reach:
+                if (
+                    result["early"]
+                    or result["peak"] > 2
+                    or result["maxaxis_mm"] > 15
+                    or abs(result["tilt"]) > 8
+                ):
+                    raise ValueError(k)
+            elif (
+                result["axis_trim_mm"] > 4.00001
+                or result["center_mm"] > 24.00001
+                or result["retries"] > 3
+            ):
+                raise ValueError((arm, k))
+            group.append(result)
+        rows.append(group)
+        dump(
+            folder / f"{task}-{k}.json",
+            dict(
+                sha=revision(), s=s, seed=k, hash=h, fault=fault, arms=arms, rows=group
+            ),
+        )
+        if len(rows) % 10 == 0:
+            print(task, k, flush=True)
+    out = summary(rows, arms, seeds)
+    if reach:
+        out["strata"] = {}
+        for field in ["low", "mid", "high", "weak", "strong"]:
+            take = [
+                i
+                for i, s in enumerate(inputs)
+                if field == s["target"]
+                or field == ("weak" if s["strength"] < 0.86 else "strong")
+            ]
+            if take:
+                out["strata"][field] = summary(
+                    [rows[i] for i in take], arms, [seeds[i] for i in take]
+                )["totals"]
+    dump(
+        folder / (task + ".json"),
+        dict(sha=revision(), split=split, cmd=sys.argv, **out),
+    )
+
+
+if __name__ == "__main__":
+    run(*sys.argv[1:])
