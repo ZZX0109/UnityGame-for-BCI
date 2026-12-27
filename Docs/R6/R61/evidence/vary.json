@@ -1,0 +1,1250 @@
+[
+  {
+    "seed": 65000,
+    "change": "same",
+    "input": {
+      "scale": 1.0271966749426968,
+      "strength": 0.7617149982655463,
+      "bias": 0.004530385574582975,
+      "slot": -0.0005826829317478136,
+      "onset": 108,
+      "rate": 0.8423500327592931,
+      "impulse": -0.0003293380045223046
+    },
+    "X04": {
+      "ok": false,
+      "reason": "endpoint",
+      "aid": 1.432247234850145,
+      "error_mm": 57.240154970617745,
+      "steps": 151,
+      "ready": null
+    },
+    "X05": {
+      "ok": false,
+      "reason": "early_closure",
+      "stage": "reach",
+      "entries": {
+        "reach": 0
+      },
+      "times": {
+        "reachable": 0,
+        "wrist": null,
+        "contact": null,
+        "decision": 2460,
+        "accepted": null
+      },
+      "steps": 124,
+      "aid": 1.4322246862033516,
+      "plan_deg": 0.0,
+      "center_mm": 0.0,
+      "retries": 0,
+      "slip_mm": 0.0,
+      "angle": -36.0,
+      "depth": 0.0,
+      "turned": false,
+      "returned": false,
+      "recovered": false,
+      "object_id": "key-1",
+      "source": "synthetic"
+    }
+  },
+  {
+    "seed": 65000,
+    "change": "later",
+    "input": {
+      "scale": 1.0271966749426968,
+      "strength": 0.7617149982655463,
+      "bias": 0.004530385574582975,
+      "slot": -0.0005826829317478136,
+      "onset": 122,
+      "rate": 0.8423500327592931,
+      "impulse": -0.0003293380045223046
+    },
+    "X04": {
+      "ok": false,
+      "reason": "endpoint",
+      "aid": 1.432247234850145,
+      "error_mm": 57.240154970617745,
+      "steps": 151,
+      "ready": null
+    },
+    "X05": {
+      "ok": false,
+      "reason": "early_closure",
+      "stage": "reach",
+      "entries": {
+        "reach": 0
+      },
+      "times": {
+        "reachable": 0,
+        "wrist": null,
+        "contact": null,
+        "decision": 2740,
+        "accepted": null
+      },
+      "steps": 138,
+      "aid": 1.4322412082478009,
+      "plan_deg": 0.0,
+      "center_mm": 0.0,
+      "retries": 0,
+      "slip_mm": 0.0,
+      "angle": -36.0,
+      "depth": 0.0,
+      "turned": false,
+      "returned": false,
+      "recovered": false,
+      "object_id": "key-1",
+      "source": "synthetic"
+    }
+  },
+  {
+    "seed": 65000,
+    "change": "strength",
+    "input": {
+      "scale": 1.0271966749426968,
+      "strength": 1.0,
+      "bias": 0.004530385574582975,
+      "slot": -0.0005826829317478136,
+      "onset": 108,
+      "rate": 0.8423500327592931,
+      "impulse": -0.0003293380045223046
+    },
+    "X04": {
+      "ok": true,
+      "reason": "",
+      "aid": 1.0757847261799545,
+      "error_mm": 4.530595885769788,
+      "steps": 151,
+      "ready": 1180
+    },
+    "X05": {
+      "ok": true,
+      "reason": "",
+      "stage": "done",
+      "entries": {
+        "reach": 0,
+        "contact": 1700,
+        "lift": 2500,
+        "move": 3080,
+        "lower": 3640,
+        "place": 4220,
+        "done": 8340
+      },
+      "times": {
+        "reachable": 0,
+        "wrist": 1180,
+        "contact": 1700,
+        "decision": 2460,
+        "accepted": 2500
+      },
+      "steps": 418,
+      "aid": 1.0757847261799545,
+      "plan_deg": 0.0,
+      "center_mm": 0.0,
+      "retries": 0,
+      "slip_mm": 3.0018332394940197,
+      "angle": -35.99985488797828,
+      "depth": 0.0,
+      "turned": false,
+      "returned": false,
+      "recovered": false,
+      "object_id": "key-1",
+      "source": "synthetic"
+    }
+  },
+  {
+    "seed": 65000,
+    "change": "wrist",
+    "input": {
+      "scale": 1.0271966749426968,
+      "strength": 0.7617149982655463,
+      "bias": 0.04,
+      "slot": -0.0005826829317478136,
+      "onset": 108,
+      "rate": 0.8423500327592931,
+      "impulse": -0.0003293380045223046
+    },
+    "X04": {
+      "ok": false,
+      "reason": "endpoint",
+      "aid": 1.432247234850145,
+      "error_mm": 69.68436659399256,
+      "steps": 151,
+      "ready": null
+    },
+    "X05": {
+      "ok": false,
+      "reason": "early_closure",
+      "stage": "reach",
+      "entries": {
+        "reach": 0
+      },
+      "times": {
+        "reachable": 0,
+        "wrist": null,
+        "contact": null,
+        "decision": 2460,
+        "accepted": null
+      },
+      "steps": 124,
+      "aid": 1.4322246862033516,
+      "plan_deg": 0.0,
+      "center_mm": 0.0,
+      "retries": 0,
+      "slip_mm": 0.0,
+      "angle": -36.0,
+      "depth": 0.0,
+      "turned": false,
+      "returned": false,
+      "recovered": false,
+      "object_id": "key-1",
+      "source": "synthetic"
+    }
+  },
+  {
+    "seed": 65011,
+    "change": "same",
+    "input": {
+      "scale": 1.0316879006955562,
+      "strength": 0.8470558837008186,
+      "bias": -0.0003464433089745804,
+      "slot": 0.0014469416738612422,
+      "onset": 106,
+      "rate": 0.734062003110025,
+      "impulse": -0.005858122755506789
+    },
+    "X04": {
+      "ok": false,
+      "reason": "endpoint",
+      "aid": 1.3099950402529743,
+      "error_mm": 36.585209609835125,
+      "steps": 151,
+      "ready": null
+    },
+    "X05": {
+      "ok": false,
+      "reason": "early_closure",
+      "stage": "reach",
+      "entries": {
+        "reach": 0
+      },
+      "times": {
+        "reachable": 0,
+        "wrist": null,
+        "contact": null,
+        "decision": 2420,
+        "accepted": null
+      },
+      "steps": 122,
+      "aid": 1.3099696937871637,
+      "plan_deg": 0.0,
+      "center_mm": 0.0,
+      "retries": 0,
+      "slip_mm": 0.0,
+      "angle": -36.0,
+      "depth": 0.0,
+      "turned": false,
+      "returned": false,
+      "recovered": false,
+      "object_id": "key-1",
+      "source": "synthetic"
+    }
+  },
+  {
+    "seed": 65011,
+    "change": "later",
+    "input": {
+      "scale": 1.0316879006955562,
+      "strength": 0.8470558837008186,
+      "bias": -0.0003464433089745804,
+      "slot": 0.0014469416738612422,
+      "onset": 120,
+      "rate": 0.734062003110025,
+      "impulse": -0.005858122755506789
+    },
+    "X04": {
+      "ok": false,
+      "reason": "endpoint",
+      "aid": 1.3099950402529743,
+      "error_mm": 36.585209609835125,
+      "steps": 151,
+      "ready": null
+    },
+    "X05": {
+      "ok": false,
+      "reason": "early_closure",
+      "stage": "reach",
+      "entries": {
+        "reach": 0
+      },
+      "times": {
+        "reachable": 0,
+        "wrist": null,
+        "contact": null,
+        "decision": 2700,
+        "accepted": null
+      },
+      "steps": 136,
+      "aid": 1.3099891392193301,
+      "plan_deg": 0.0,
+      "center_mm": 0.0,
+      "retries": 0,
+      "slip_mm": 0.0,
+      "angle": -36.0,
+      "depth": 0.0,
+      "turned": false,
+      "returned": false,
+      "recovered": false,
+      "object_id": "key-1",
+      "source": "synthetic"
+    }
+  },
+  {
+    "seed": 65011,
+    "change": "strength",
+    "input": {
+      "scale": 1.0316879006955562,
+      "strength": 1.0,
+      "bias": -0.0003464433089745804,
+      "slot": 0.0014469416738612422,
+      "onset": 106,
+      "rate": 0.734062003110025,
+      "impulse": -0.005858122755506789
+    },
+    "X04": {
+      "ok": true,
+      "reason": "",
+      "aid": 1.0757847261799545,
+      "error_mm": 0.3492066616118479,
+      "steps": 151,
+      "ready": 1180
+    },
+    "X05": {
+      "ok": true,
+      "reason": "",
+      "stage": "done",
+      "entries": {
+        "reach": 0,
+        "contact": 1700,
+        "lift": 2460,
+        "move": 3040,
+        "lower": 3600,
+        "place": 4180,
+        "done": 8340
+      },
+      "times": {
+        "reachable": 0,
+        "wrist": 1180,
+        "contact": 1700,
+        "decision": 2420,
+        "accepted": 2460
+      },
+      "steps": 418,
+      "aid": 1.0757847261799545,
+      "plan_deg": 0.0,
+      "center_mm": 0.0,
+      "retries": 0,
+      "slip_mm": 3.031718791936323,
+      "angle": -35.999853891829986,
+      "depth": 0.0,
+      "turned": false,
+      "returned": false,
+      "recovered": false,
+      "object_id": "key-1",
+      "source": "synthetic"
+    }
+  },
+  {
+    "seed": 65011,
+    "change": "wrist",
+    "input": {
+      "scale": 1.0316879006955562,
+      "strength": 0.8470558837008186,
+      "bias": 0.04,
+      "slot": 0.0014469416738612422,
+      "onset": 106,
+      "rate": 0.734062003110025,
+      "impulse": -0.005858122755506789
+    },
+    "X04": {
+      "ok": false,
+      "reason": "endpoint",
+      "aid": 1.3099950402529743,
+      "error_mm": 54.2066189614261,
+      "steps": 151,
+      "ready": null
+    },
+    "X05": {
+      "ok": false,
+      "reason": "early_closure",
+      "stage": "reach",
+      "entries": {
+        "reach": 0
+      },
+      "times": {
+        "reachable": 0,
+        "wrist": null,
+        "contact": null,
+        "decision": 2420,
+        "accepted": null
+      },
+      "steps": 122,
+      "aid": 1.3099696937871637,
+      "plan_deg": 0.0,
+      "center_mm": 0.0,
+      "retries": 0,
+      "slip_mm": 0.0,
+      "angle": -36.0,
+      "depth": 0.0,
+      "turned": false,
+      "returned": false,
+      "recovered": false,
+      "object_id": "key-1",
+      "source": "synthetic"
+    }
+  },
+  {
+    "seed": 65020,
+    "change": "same",
+    "input": {
+      "scale": 0.9619120884389895,
+      "strength": 0.8469098550418055,
+      "bias": -0.007036144472997254,
+      "slot": 0.00698303785644563,
+      "onset": 102,
+      "rate": 0.9959761159392783,
+      "impulse": 0.011387463880140197
+    },
+    "X04": {
+      "ok": true,
+      "reason": "",
+      "aid": 1.3102084286236277,
+      "error_mm": 34.85970048112687,
+      "steps": 151,
+      "ready": 1500
+    },
+    "X05": {
+      "ok": true,
+      "reason": "",
+      "stage": "done",
+      "entries": {
+        "reach": 0,
+        "contact": 1700,
+        "lift": 2380,
+        "move": 2960,
+        "lower": 3520,
+        "place": 4100,
+        "done": 8340
+      },
+      "times": {
+        "reachable": 0,
+        "wrist": 1500,
+        "contact": 1700,
+        "decision": 2340,
+        "accepted": 2380
+      },
+      "steps": 418,
+      "aid": 1.3100805984544024,
+      "plan_deg": 0.0,
+      "center_mm": 0.0,
+      "retries": 0,
+      "slip_mm": 3.0616075813350676,
+      "angle": -35.99985189953349,
+      "depth": 0.0,
+      "turned": false,
+      "returned": false,
+      "recovered": false,
+      "object_id": "key-1",
+      "source": "synthetic"
+    }
+  },
+  {
+    "seed": 65020,
+    "change": "later",
+    "input": {
+      "scale": 0.9619120884389895,
+      "strength": 0.8469098550418055,
+      "bias": -0.007036144472997254,
+      "slot": 0.00698303785644563,
+      "onset": 116,
+      "rate": 0.9959761159392783,
+      "impulse": 0.011387463880140197
+    },
+    "X04": {
+      "ok": true,
+      "reason": "",
+      "aid": 1.3102084286236277,
+      "error_mm": 34.85970048112687,
+      "steps": 151,
+      "ready": 1500
+    },
+    "X05": {
+      "ok": true,
+      "reason": "",
+      "stage": "done",
+      "entries": {
+        "reach": 0,
+        "contact": 1700,
+        "lift": 2660,
+        "move": 3240,
+        "lower": 3800,
+        "place": 4380,
+        "done": 8340
+      },
+      "times": {
+        "reachable": 0,
+        "wrist": 1500,
+        "contact": 1700,
+        "decision": 2620,
+        "accepted": 2660
+      },
+      "steps": 418,
+      "aid": 1.3100805984544024,
+      "plan_deg": 0.0,
+      "center_mm": 0.0,
+      "retries": 0,
+      "slip_mm": 3.0616059748630766,
+      "angle": -35.9998588725711,
+      "depth": 0.0,
+      "turned": false,
+      "returned": false,
+      "recovered": false,
+      "object_id": "key-1",
+      "source": "synthetic"
+    }
+  },
+  {
+    "seed": 65020,
+    "change": "strength",
+    "input": {
+      "scale": 0.9619120884389895,
+      "strength": 1.0,
+      "bias": -0.007036144472997254,
+      "slot": 0.00698303785644563,
+      "onset": 102,
+      "rate": 0.9959761159392783,
+      "impulse": 0.011387463880140197
+    },
+    "X04": {
+      "ok": true,
+      "reason": "",
+      "aid": 1.0757847261799545,
+      "error_mm": 7.036263222763288,
+      "steps": 151,
+      "ready": 1180
+    },
+    "X05": {
+      "ok": true,
+      "reason": "",
+      "stage": "done",
+      "entries": {
+        "reach": 0,
+        "contact": 1700,
+        "lift": 2380,
+        "move": 2960,
+        "lower": 3520,
+        "place": 4100,
+        "done": 8340
+      },
+      "times": {
+        "reachable": 0,
+        "wrist": 1180,
+        "contact": 1700,
+        "decision": 2340,
+        "accepted": 2380
+      },
+      "steps": 418,
+      "aid": 1.0757847261799545,
+      "plan_deg": 0.0,
+      "center_mm": 0.0,
+      "retries": 0,
+      "slip_mm": 3.0616075813350676,
+      "angle": -35.99985189953349,
+      "depth": 0.0,
+      "turned": false,
+      "returned": false,
+      "recovered": false,
+      "object_id": "key-1",
+      "source": "synthetic"
+    }
+  },
+  {
+    "seed": 65020,
+    "change": "wrist",
+    "input": {
+      "scale": 0.9619120884389895,
+      "strength": 0.8469098550418055,
+      "bias": 0.04,
+      "slot": 0.00698303785644563,
+      "onset": 102,
+      "rate": 0.9959761159392783,
+      "impulse": 0.011387463880140197
+    },
+    "X04": {
+      "ok": false,
+      "reason": "endpoint",
+      "aid": 1.3102084286236277,
+      "error_mm": 52.58984111583708,
+      "steps": 151,
+      "ready": null
+    },
+    "X05": {
+      "ok": false,
+      "reason": "early_closure",
+      "stage": "reach",
+      "entries": {
+        "reach": 0
+      },
+      "times": {
+        "reachable": 0,
+        "wrist": null,
+        "contact": null,
+        "decision": 2340,
+        "accepted": null
+      },
+      "steps": 118,
+      "aid": 1.3101803328595238,
+      "plan_deg": 0.0,
+      "center_mm": 0.0,
+      "retries": 0,
+      "slip_mm": 0.0,
+      "angle": -36.0,
+      "depth": 0.0,
+      "turned": false,
+      "returned": false,
+      "recovered": false,
+      "object_id": "key-1",
+      "source": "synthetic"
+    }
+  },
+  {
+    "seed": 65041,
+    "change": "same",
+    "input": {
+      "scale": 0.9655069124391227,
+      "strength": 0.8478608909812233,
+      "bias": 0.007976209937449902,
+      "slot": 0.0028780744106643103,
+      "onset": 101,
+      "rate": 0.7887762088055814,
+      "impulse": -0.019642740201723602
+    },
+    "X04": {
+      "ok": true,
+      "reason": "",
+      "aid": 1.3088184181588842,
+      "error_mm": 34.9763838923707,
+      "steps": 151,
+      "ready": 1500
+    },
+    "X05": {
+      "ok": true,
+      "reason": "",
+      "stage": "done",
+      "entries": {
+        "reach": 0,
+        "contact": 1700,
+        "lift": 2360,
+        "move": 2940,
+        "lower": 3500,
+        "place": 4080,
+        "done": 8340
+      },
+      "times": {
+        "reachable": 0,
+        "wrist": 1500,
+        "contact": 1700,
+        "decision": 2320,
+        "accepted": 2360
+      },
+      "steps": 418,
+      "aid": 1.308690304289356,
+      "plan_deg": 0.0,
+      "center_mm": 0.0,
+      "retries": 0,
+      "slip_mm": 3.106230950260498,
+      "angle": -35.99985140145753,
+      "depth": 0.0,
+      "turned": false,
+      "returned": false,
+      "recovered": false,
+      "object_id": "key-1",
+      "source": "synthetic"
+    }
+  },
+  {
+    "seed": 65041,
+    "change": "later",
+    "input": {
+      "scale": 0.9655069124391227,
+      "strength": 0.8478608909812233,
+      "bias": 0.007976209937449902,
+      "slot": 0.0028780744106643103,
+      "onset": 115,
+      "rate": 0.7887762088055814,
+      "impulse": -0.019642740201723602
+    },
+    "X04": {
+      "ok": true,
+      "reason": "",
+      "aid": 1.3088184181588842,
+      "error_mm": 34.9763838923707,
+      "steps": 151,
+      "ready": 1500
+    },
+    "X05": {
+      "ok": true,
+      "reason": "",
+      "stage": "done",
+      "entries": {
+        "reach": 0,
+        "contact": 1700,
+        "lift": 2640,
+        "move": 3220,
+        "lower": 3780,
+        "place": 4360,
+        "done": 8340
+      },
+      "times": {
+        "reachable": 0,
+        "wrist": 1500,
+        "contact": 1700,
+        "decision": 2600,
+        "accepted": 2640
+      },
+      "steps": 418,
+      "aid": 1.308690304289356,
+      "plan_deg": 0.0,
+      "center_mm": 0.0,
+      "retries": 0,
+      "slip_mm": 3.106229344290056,
+      "angle": -35.99985837449475,
+      "depth": 0.0,
+      "turned": false,
+      "returned": false,
+      "recovered": false,
+      "object_id": "key-1",
+      "source": "synthetic"
+    }
+  },
+  {
+    "seed": 65041,
+    "change": "strength",
+    "input": {
+      "scale": 0.9655069124391227,
+      "strength": 1.0,
+      "bias": 0.007976209937449902,
+      "slot": 0.0028780744106643103,
+      "onset": 101,
+      "rate": 0.7887762088055814,
+      "impulse": -0.019642740201723602
+    },
+    "X04": {
+      "ok": true,
+      "reason": "",
+      "aid": 1.0757847261799545,
+      "error_mm": 7.976315476148814,
+      "steps": 151,
+      "ready": 1180
+    },
+    "X05": {
+      "ok": true,
+      "reason": "",
+      "stage": "done",
+      "entries": {
+        "reach": 0,
+        "contact": 1700,
+        "lift": 2360,
+        "move": 2940,
+        "lower": 3500,
+        "place": 4080,
+        "done": 8340
+      },
+      "times": {
+        "reachable": 0,
+        "wrist": 1180,
+        "contact": 1700,
+        "decision": 2320,
+        "accepted": 2360
+      },
+      "steps": 418,
+      "aid": 1.0757847261799545,
+      "plan_deg": 0.0,
+      "center_mm": 0.0,
+      "retries": 0,
+      "slip_mm": 3.106230950260498,
+      "angle": -35.99985140145753,
+      "depth": 0.0,
+      "turned": false,
+      "returned": false,
+      "recovered": false,
+      "object_id": "key-1",
+      "source": "synthetic"
+    }
+  },
+  {
+    "seed": 65041,
+    "change": "wrist",
+    "input": {
+      "scale": 0.9655069124391227,
+      "strength": 0.8478608909812233,
+      "bias": 0.04,
+      "slot": 0.0028780744106643103,
+      "onset": 101,
+      "rate": 0.7887762088055814,
+      "impulse": -0.019642740201723602
+    },
+    "X04": {
+      "ok": false,
+      "reason": "endpoint",
+      "aid": 1.3088184181588842,
+      "error_mm": 52.53310865749537,
+      "steps": 151,
+      "ready": null
+    },
+    "X05": {
+      "ok": false,
+      "reason": "early_closure",
+      "stage": "reach",
+      "entries": {
+        "reach": 0
+      },
+      "times": {
+        "reachable": 0,
+        "wrist": null,
+        "contact": null,
+        "decision": 2320,
+        "accepted": null
+      },
+      "steps": 117,
+      "aid": 1.3087901360621492,
+      "plan_deg": 0.0,
+      "center_mm": 0.0,
+      "retries": 0,
+      "slip_mm": 0.0,
+      "angle": -36.0,
+      "depth": 0.0,
+      "turned": false,
+      "returned": false,
+      "recovered": false,
+      "object_id": "key-1",
+      "source": "synthetic"
+    }
+  },
+  {
+    "seed": 65013,
+    "change": "same",
+    "input": {
+      "scale": 1.0325941117616162,
+      "strength": 0.8216217123361057,
+      "bias": -0.0047289602450967015,
+      "slot": -0.006969599501816365,
+      "onset": 120,
+      "rate": 0.9287122427100818,
+      "impulse": 0.030441888697171536
+    },
+    "X04": {
+      "ok": false,
+      "reason": "endpoint",
+      "aid": 1.3469466428578583,
+      "error_mm": 43.03689545833274,
+      "steps": 151,
+      "ready": null
+    },
+    "X05": {
+      "ok": false,
+      "reason": "early_closure",
+      "stage": "reach",
+      "entries": {
+        "reach": 0
+      },
+      "times": {
+        "reachable": 0,
+        "wrist": null,
+        "contact": null,
+        "decision": 2700,
+        "accepted": null
+      },
+      "steps": 136,
+      "aid": 1.3469399747454565,
+      "plan_deg": 0.0,
+      "center_mm": 0.0,
+      "retries": 0,
+      "slip_mm": 0.0,
+      "angle": -36.0,
+      "depth": 0.0,
+      "turned": false,
+      "returned": false,
+      "recovered": false,
+      "object_id": "key-1",
+      "source": "synthetic"
+    }
+  },
+  {
+    "seed": 65013,
+    "change": "later",
+    "input": {
+      "scale": 1.0325941117616162,
+      "strength": 0.8216217123361057,
+      "bias": -0.0047289602450967015,
+      "slot": -0.006969599501816365,
+      "onset": 134,
+      "rate": 0.9287122427100818,
+      "impulse": 0.030441888697171536
+    },
+    "X04": {
+      "ok": false,
+      "reason": "endpoint",
+      "aid": 1.3469466428578583,
+      "error_mm": 43.03689545833274,
+      "steps": 151,
+      "ready": null
+    },
+    "X05": {
+      "ok": false,
+      "reason": "early_closure",
+      "stage": "reach",
+      "entries": {
+        "reach": 0
+      },
+      "times": {
+        "reachable": 0,
+        "wrist": null,
+        "contact": null,
+        "decision": 2980,
+        "accepted": null
+      },
+      "steps": 150,
+      "aid": 1.3469465311122484,
+      "plan_deg": 0.0,
+      "center_mm": 0.0,
+      "retries": 0,
+      "slip_mm": 0.0,
+      "angle": -36.0,
+      "depth": 0.0,
+      "turned": false,
+      "returned": false,
+      "recovered": false,
+      "object_id": "key-1",
+      "source": "synthetic"
+    }
+  },
+  {
+    "seed": 65013,
+    "change": "strength",
+    "input": {
+      "scale": 1.0325941117616162,
+      "strength": 1.0,
+      "bias": -0.0047289602450967015,
+      "slot": -0.006969599501816365,
+      "onset": 120,
+      "rate": 0.9287122427100818,
+      "impulse": 0.030441888697171536
+    },
+    "X04": {
+      "ok": true,
+      "reason": "",
+      "aid": 1.0757847261799545,
+      "error_mm": 4.729163848337649,
+      "steps": 151,
+      "ready": 1180
+    },
+    "X05": {
+      "ok": true,
+      "reason": "",
+      "stage": "done",
+      "entries": {
+        "reach": 0,
+        "contact": 1700,
+        "lift": 2740,
+        "move": 3320,
+        "lower": 3880,
+        "place": 4460,
+        "done": 8340
+      },
+      "times": {
+        "reachable": 0,
+        "wrist": 1180,
+        "contact": 1700,
+        "decision": 2700,
+        "accepted": 2740
+      },
+      "steps": 418,
+      "aid": 1.0757847261799545,
+      "plan_deg": 0.0,
+      "center_mm": 0.0,
+      "retries": 0,
+      "slip_mm": 3.164603801244859,
+      "angle": -35.9998608648825,
+      "depth": 0.0,
+      "turned": false,
+      "returned": false,
+      "recovered": false,
+      "object_id": "key-1",
+      "source": "synthetic"
+    }
+  },
+  {
+    "seed": 65013,
+    "change": "wrist",
+    "input": {
+      "scale": 1.0325941117616162,
+      "strength": 0.8216217123361057,
+      "bias": 0.04,
+      "slot": -0.006969599501816365,
+      "onset": 120,
+      "rate": 0.9287122427100818,
+      "impulse": 0.030441888697171536
+    },
+    "X04": {
+      "ok": false,
+      "reason": "endpoint",
+      "aid": 1.3469466428578583,
+      "error_mm": 58.56459088640299,
+      "steps": 151,
+      "ready": null
+    },
+    "X05": {
+      "ok": false,
+      "reason": "early_closure",
+      "stage": "reach",
+      "entries": {
+        "reach": 0
+      },
+      "times": {
+        "reachable": 0,
+        "wrist": null,
+        "contact": null,
+        "decision": 2700,
+        "accepted": null
+      },
+      "steps": 136,
+      "aid": 1.3469399747454565,
+      "plan_deg": 0.0,
+      "center_mm": 0.0,
+      "retries": 0,
+      "slip_mm": 0.0,
+      "angle": -36.0,
+      "depth": 0.0,
+      "turned": false,
+      "returned": false,
+      "recovered": false,
+      "object_id": "key-1",
+      "source": "synthetic"
+    }
+  },
+  {
+    "seed": 65002,
+    "change": "same",
+    "input": {
+      "scale": 0.9617134942184685,
+      "strength": 0.9794018523275836,
+      "bias": 0.0021665112602646756,
+      "slot": 0.004329801747442187,
+      "onset": 111,
+      "rate": 0.7576525456038449,
+      "impulse": 0.017348080757555312
+    },
+    "X04": {
+      "ok": true,
+      "reason": "",
+      "aid": 1.107102984246826,
+      "error_mm": 11.607321441601103,
+      "steps": 151,
+      "ready": 1200
+    },
+    "X05": {
+      "ok": true,
+      "reason": "",
+      "stage": "done",
+      "entries": {
+        "reach": 0,
+        "contact": 1700,
+        "lift": 2560,
+        "move": 3140,
+        "lower": 3700,
+        "place": 4280,
+        "done": 8340
+      },
+      "times": {
+        "reachable": 0,
+        "wrist": 1200,
+        "contact": 1700,
+        "decision": 2520,
+        "accepted": 2560
+      },
+      "steps": 418,
+      "aid": 1.107102984246826,
+      "plan_deg": 0.0,
+      "center_mm": 0.0,
+      "retries": 0,
+      "slip_mm": 3.093826133877042,
+      "angle": -35.999856382202886,
+      "depth": 0.0,
+      "turned": false,
+      "returned": false,
+      "recovered": false,
+      "object_id": "key-1",
+      "source": "synthetic"
+    }
+  },
+  {
+    "seed": 65002,
+    "change": "later",
+    "input": {
+      "scale": 0.9617134942184685,
+      "strength": 0.9794018523275836,
+      "bias": 0.0021665112602646756,
+      "slot": 0.004329801747442187,
+      "onset": 125,
+      "rate": 0.7576525456038449,
+      "impulse": 0.017348080757555312
+    },
+    "X04": {
+      "ok": true,
+      "reason": "",
+      "aid": 1.107102984246826,
+      "error_mm": 11.607321441601103,
+      "steps": 151,
+      "ready": 1200
+    },
+    "X05": {
+      "ok": true,
+      "reason": "",
+      "stage": "done",
+      "entries": {
+        "reach": 0,
+        "contact": 1700,
+        "lift": 2840,
+        "move": 3420,
+        "lower": 3980,
+        "place": 4560,
+        "done": 8340
+      },
+      "times": {
+        "reachable": 0,
+        "wrist": 1200,
+        "contact": 1700,
+        "decision": 2800,
+        "accepted": 2840
+      },
+      "steps": 418,
+      "aid": 1.107102984246826,
+      "plan_deg": 0.0,
+      "center_mm": 0.0,
+      "retries": 0,
+      "slip_mm": 3.0938245306544836,
+      "angle": -35.99986335524071,
+      "depth": 0.0,
+      "turned": false,
+      "returned": false,
+      "recovered": false,
+      "object_id": "key-1",
+      "source": "synthetic"
+    }
+  },
+  {
+    "seed": 65002,
+    "change": "strength",
+    "input": {
+      "scale": 0.9617134942184685,
+      "strength": 1.0,
+      "bias": 0.0021665112602646756,
+      "slot": 0.004329801747442187,
+      "onset": 111,
+      "rate": 0.7576525456038449,
+      "impulse": 0.017348080757555312
+    },
+    "X04": {
+      "ok": true,
+      "reason": "",
+      "aid": 1.0757847261799545,
+      "error_mm": 2.1668967317399477,
+      "steps": 151,
+      "ready": 1180
+    },
+    "X05": {
+      "ok": true,
+      "reason": "",
+      "stage": "done",
+      "entries": {
+        "reach": 0,
+        "contact": 1700,
+        "lift": 2560,
+        "move": 3140,
+        "lower": 3700,
+        "place": 4280,
+        "done": 8340
+      },
+      "times": {
+        "reachable": 0,
+        "wrist": 1180,
+        "contact": 1700,
+        "decision": 2520,
+        "accepted": 2560
+      },
+      "steps": 418,
+      "aid": 1.0757847261799545,
+      "plan_deg": 0.0,
+      "center_mm": 0.0,
+      "retries": 0,
+      "slip_mm": 3.093826133877042,
+      "angle": -35.999856382202886,
+      "depth": 0.0,
+      "turned": false,
+      "returned": false,
+      "recovered": false,
+      "object_id": "key-1",
+      "source": "synthetic"
+    }
+  },
+  {
+    "seed": 65002,
+    "change": "wrist",
+    "input": {
+      "scale": 0.9617134942184685,
+      "strength": 0.9794018523275836,
+      "bias": 0.04,
+      "slot": 0.004329801747442187,
+      "onset": 111,
+      "rate": 0.7576525456038449,
+      "impulse": 0.017348080757555312
+    },
+    "X04": {
+      "ok": false,
+      "reason": "endpoint",
+      "aid": 1.107102984246826,
+      "error_mm": 41.593703129293495,
+      "steps": 151,
+      "ready": null
+    },
+    "X05": {
+      "ok": false,
+      "reason": "early_closure",
+      "stage": "reach",
+      "entries": {
+        "reach": 0
+      },
+      "times": {
+        "reachable": 0,
+        "wrist": null,
+        "contact": null,
+        "decision": 2520,
+        "accepted": null
+      },
+      "steps": 127,
+      "aid": 1.107102984246826,
+      "plan_deg": 0.0,
+      "center_mm": 0.0,
+      "retries": 0,
+      "slip_mm": 0.0,
+      "angle": -36.0,
+      "depth": 0.0,
+      "turned": false,
+      "returned": false,
+      "recovered": false,
+      "object_id": "key-1",
+      "source": "synthetic"
+    }
+  }
+]

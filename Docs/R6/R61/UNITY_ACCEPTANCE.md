@@ -1,0 +1,61 @@
+# R6.1 桌面与现场复测
+
+云端未装 Unity Editor。以下是待签收步骤。请先保存手头场景。复测时记录 git rev-parse HEAD、工作树、系统、Unity 和包版本、屏幕分辨率。仅用隔离实验场景。不要连接电机、串口、刺激器或真实外骨骼。
+
+## 在没有 Unity 的机器先看整段
+
+在仓库根目录打开终端。按 [交接](HANDOFF.md) 准备 Python 依赖。输出放新目录。
+
+```bash
+python -B Tools/R6/r61.py demo --task X05_key_unlock --source synthetic --coupled --report ../R61-live
+```
+
+每行输入一条，依次试 run、off、on、early、retry、open、stop 417、recover、regrasp、quit。依次应见完成、换姿误差、完成、过早握拳、新意图后完成、空中掉落、中止、回程深穿、恢复后完成。每条从同一初态重新算。这里用户选择策略、故障和停止步，腕轨迹、闭合输入与放手脚本由仿真提供。另可执行 `python -B Tools/R6/review.py ../key-review.html --verify`，浏览器逐帧看原始曲线。只读页无控制效力。
+
+## 打开编辑器
+
+1. Unity Hub 打开含 Assets、Packages、ProjectSettings 的仓库根目录。版本使用 ProjectSettings/ProjectVersion.txt 中的 **2022.3.62f3c1**，配好 Windows Build Support、Test Framework 和仓库锁定的包。先排除 Console 编译错误。不要通过升级全项目解决缺包。
+2. 选择 **Neuralife → R6 → Open Lab** 或同级 A–F 菜单。按提示保存原场景。新建临时场景后点 Play。上排选模块，下排选 Lab、X01–05、Unlock。应看到 R6.1、tick、输入来源和阻塞原因。选错任务可切回 Lab 后重开。
+3. R 重开，P 暂停，暂停时句点单步，空格切换握持，Esc 停止，E 导出。输入后端不读旧键盘时直接点同名按钮。导出到 Application.persistentDataPath 下 R61-会话号-步号.json，Windows 通常在 %USERPROFILE%\AppData\LocalLow\公司名\产品名。只留诊断摘要，不含原始 EMG。相同步号重复导出可能覆盖，请按场次归档。
+4. 每项做成功、故障和停止后重开。停止后 tick 和执行计数不再增加，旧输入不能复活，重开 session 必须变化。切出窗口、失焦、禁用组件、积压超过 0.25 s 和退出也要核对。对同一带时间戳输入分别限 30/60/90 Hz，按 10 ms 模拟步比事件顺序、首次分歧、停止步和终态。不得按显示帧数计分。
+
+| 顺序 | 操作与应见结果 | 能力边界 |
+|---|---|---|
+| A、X01 | Synthetic fist 后看波形与判定。Inject gap 后旧握拳不能触发。重开后切 Local 8ch replay。X01 有握持再 Turn lever 和 Pull door，单独拉门不解锁 | 实录文件是本地时序回放。没有文件时应拒绝并说明来源。无连续握力真值 |
+| E、F、X04 | 选择 3/4/6，切 Input、IK / bind、Skin、Proxy，拖 Target。F 同目标切 None、Fixed、Need、Bounded 看叠图和正功。X04 去掉胸参考应停 | 桌面默认合成估计与单肘模型。E 可在 Inspector 绑定 measuredWrist、可读 SkinnedMeshRenderer wristMesh 和 wristProxy。缺网格应显示不可用。叠图不能替代 Python 全身验证 |
+| D | 先 Close，双侧接触后上移滑块，观察 held 与 slip。切杯或钥匙，改 Slick、Boost、Roll。抬起后去掉 Thumb contact 或松手，应滑移、落下或拒绝持有。回桌再抓 | 受限指垫模型。无设备时由用户给合拢和目标高度 |
+| B | Door、Drawer、Key、Driver、Shears 分别切换。先勾 Contact、Grip、Support，再 Advance 和相应 Twist。故意关 Center，观察偏位退回。重开启用 Center。去掉 Profile / edge 或 Support 不得伪造成功 | 五种简化机构，X03 是独立弹性孔缘代理。实物接触和衣料穿扣待验 |
+| X05、X02、Unlock | 先重开，选 Exo、Plan、Center，等 reach 变 contact 才勾 Close，保持到 open 再松开。X05 只取放，X02 与 Unlock 共用含换姿、退回、重插、旋转、回正和拔出的链。分别提前闭合、空中松手、关闭纠偏和点停止 | 桌面用户给闭合和辅助开关。C# 用简化接触和程序轨迹，未移植完整 Python 耦合优化器。停后用 Reset 重来 |
+| C | Sponge 拖动压下再释放。Towel、Page、Rope 先夹两端、拖动再松开。相同输入比较 2/4/8 steps 与三材料，导出。毛巾放手后看满 60 步 | 交互参数试验。CPU 完整碰撞、单角与等预算对照见 evidence/grid.json、fold.json |
+
+有许可的本地 UCI 缓存可执行 `python -B Tools/R6/replay_emg.py ../r61-local.csv --unity --data ../R61-cache`，将生成文件仅在本机复制到上述持久目录。绝不提交、共享或将患者标识写入文件名。
+
+## 批处理与桌面构建
+
+Windows PowerShell 从项目根目录执行。将 Unity.exe 位置替换为 Hub 实际安装路径。关闭同项目的 Editor，确认有可用授权。每次用新输出目录。
+
+```powershell
+$unity = "C:\Unity\2022.3.62f3c1\Editor\Unity.exe"
+$root = (Get-Location).Path
+$out = Join-Path (Split-Path $root) ("R61-" + (Get-Date -Format yyyyMMdd-HHmmss))
+New-Item -ItemType Directory -Path $out | Out-Null
+foreach ($m in @("EditMode","PlayMode")) {
+  $xml = "$out\$m.xml"
+  & $unity -batchmode -projectPath $root -runTests -testPlatform $m -assemblyNames "Neuralife.R6.$m" -testResults $xml -logFile "$out\$m.log" | Out-Host
+  if ($LASTEXITCODE -ne 0 -or !(Test-Path $xml)) { throw "$m failed or missing XML" }
+  $r = ([xml](Get-Content -Raw $xml)).'test-run'
+  if ([int]$r.passed -lt 1 -or [int]$r.failed -gt 0 -or [int]$r.skipped -gt 0 -or $r.result -ne "Passed") { throw "Inspect $xml" }
+}
+$env:NEURALIFE_R61_EXE = "$out\R61.exe"
+& $unity -batchmode -quit -projectPath $root -buildTarget Win64 -executeMethod Neuralife.R6.Editor.OpenLab.BuildStandalone -logFile "$out\build.log" | Out-Host
+if ($LASTEXITCODE -ne 0 -or !(Test-Path $env:NEURALIFE_R61_EXE)) { throw "Build failed" }
+& $env:NEURALIFE_R61_EXE -logFile "$out\player.log"
+```
+
+检查 XML 实际数量和全部日志。构建仅包含临时 R6 场景，结束应清除临时场景且原 Build Settings 不变。用独立播放器重复上表，检查材质显示、字体、窗口缩放、场景切换和导出文件。分别签收 Editor、构建和播放器。仅有 exe 不能签收交互。
+
+## PICO 现场
+
+使用公司的隔离 XR 测试场景和已授权 SDK 配置。先在相同数据源、物体尺寸、左右手、轨迹和版本下比桌面及设备回放，再测实时。将已有 XRHandsPoseProvider 拖到 R6Lab.optical，选 D 或 E 的 Optical 26 并确认手侧。检查有效 device 来源、非镜像、26 点布局、原点和递增时间戳。首帧建立时基，缺源、过期或换原点应阻塞。控制器姿态不能代替光学关节。未接入适配器的任务仅按合成或人工输入登记。
+
+同一人同一场景左右手各 10 轮，逐轮测握放、遮挡及恢复、旋腕、交接、拿钥匙、抓杯。交接用原隔离场景额外复验。留匿名表，列版本、头显型号、刷新率、SDK、输入源、左右、任务、轮次、追踪丢帧、尝试、完成、掉落、误释放、重复所有权、峰值穿透、滑移、恢复毫秒、停止后执行数。Profiler 导出帧时、物理耗时及 GC 分配的 P50/P95，对照 1000/刷新率 ms。未采到的项填 NA。禁止默认录制视频。发现停止后继续执行、自动吸附、过期重放或非有限值时立即停止该路径，保存匿名证据。

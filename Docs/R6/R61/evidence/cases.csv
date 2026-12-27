@@ -1,0 +1,52 @@
+task,arm,first,worst,reason,stage,regressed
+Bkey,manual,72001,72073,retry_limit,approach,
+Bkey,hint,72001,72073,retry_limit,approach,
+Bdriver,manual,72000,72012,retry_limit,approach,
+Bdriver,hint,72000,72012,retry_limit,approach,
+Dreduced,fixed,73000,73109,slip,,
+Dreduced,adaptive,73021,73221,slip,,
+Dslick,fixed,73000,73286,incomplete,,
+Dslick,adaptive,73000,73274,slip,,
+Droll,manual,72000,72048,angle,,
+Droll,hint,72000,72048,angle,,
+Droll,plan,72000,72012,angle,,72002 72018 72028
+X04,none,72001,72066,endpoint,,
+X04,fixed,72000,72066,endpoint,,72000 72029 72030 72031 72039 72043 72045 72048 72050 72067 72080 72085 72093 72096
+X04,need,72001,72066,endpoint,,
+X05,none,72001,72001,early_closure,reach,
+X05,both,72001,72001,early_closure,reach,
+X02,exo,72001,72001,early_closure,reach,
+X02,both,72001,72001,early_closure,reach,
+X02,both+center,72001,72001,early_closure,reach,
+X05_key_unlock,none,72001,72001,early_closure,reach,
+X05_key_unlock,none+center,72001,72001,early_closure,reach,
+X05_key_unlock,exo,72001,72001,early_closure,reach,
+X05_key_unlock,exo+center,72001,72001,early_closure,reach,
+X05_key_unlock,plan,72001,72001,early_closure,reach,
+X05_key_unlock,plan+center,72001,72001,early_closure,reach,
+X05_key_unlock,both,72001,72001,early_closure,reach,
+X05_key_unlock,both+center,72001,72001,early_closure,reach,
+Csponge,2x6,72003,72064,material_target,,
+Cpage,all,72000,72000,material_target,,
+Cpage,nearest,72002,72002,material_target,,
+X03,proxy,72004,72094,rim_collision,,
+F,none,72000,72004,endpoint,,
+F,fixed,72000,72004,endpoint,,72006 72011 72012 72023 72027 72040 72043 72044 72045 72048 72051 72055 72059 72061 72062 72086 72094
+F,need,72000,72004,endpoint,,
+F,bounded,72000,72004,endpoint,,
+Xcoupled,need,75004,75004,early_closure,reach,
+Xcoupled,bounded,75004,75004,early_closure,reach,
+Xcoupled,prompted,75004,75004,wrist_outside,reach,
+Xcoupled,loss,75000,75009,sustained_penetration,return,75000 75001 75003 75006 75008 75009 75010 75011 75013 75015 75017 75018 75020 75022 75030 75034 75035 75036 75037 75039 75043 75044 75050 75051 75058 75059 75060 75063 75064 75066 75067 75070 75074 75075 75077 75084 75088 75091 75094
+Xcoupled,regrasp,75004,75004,early_closure,reach,75010 75011 75034 75045 75070 75074 75080 75088 75099
+Xcoupled,early,75000,75000,early_closure,reach,75000 75001 75002 75003 75006 75008 75009 75010 75011 75013 75014 75015 75017 75018 75020 75021 75022 75023 75025 75028 75029 75030 75032 75034 75035 75036 75037 75039 75040 75041 75043 75044 75045 75048 75050 75051 75052 75056 75058 75059 75060 75061 75062 75063 75064 75065 75066 75067 75068 75070 75074 75075 75077 75080 75081 75082 75084 75085 75086 75087 75088 75091 75094 75099
+Xcoupled,early_guided,75004,75004,wrist_outside,reach,
+Dactions,manual,76000,76000,angle,,
+Dactions,hint,76000,76000,angle,,
+Dactions,plan,76009,76061,angle,,76034
+Xlanding,old,77000,77098,extraction_lock,turn,
+Xlanding,brake,77002,77098,extraction_lock,turn,
+PB_reduced,adaptive,74000-pinch,74033-pinch,drift,,
+PB_reduced,preload,74000-pinch,74097-tripod,slip,,74011-pinch 74011-tripod 74015-pinch 74029-pinch 74035-pinch 74051-pinch 74062-wrap 74073-pinch 74085-tripod 74091-pinch
+PB_slick,adaptive,74000-pinch,74040-pinch,slip,,
+PB_slick,preload,74000-pinch,74020-wrap,slip,,

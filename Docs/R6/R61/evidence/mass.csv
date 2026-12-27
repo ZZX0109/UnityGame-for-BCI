@@ -1,0 +1,9 @@
+task,arm,band,n,ok,drop,reject,false_hold,load_residual_gt08
+Dreduced,fixed,all,300,93,0,195,0,0
+Dreduced,fixed,heavy,81,0,0,81,0,0
+Dreduced,adaptive,all,300,276,0,1,0,0
+Dreduced,adaptive,heavy,81,57,0,1,0,0
+Dslick,fixed,all,300,0,0,300,0,275
+Dslick,fixed,heavy,81,0,0,81,0,81
+Dslick,adaptive,all,300,2,0,295,0,275
+Dslick,adaptive,heavy,81,0,0,81,0,81

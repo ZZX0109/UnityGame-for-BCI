@@ -1,0 +1,69 @@
+{
+  "sha": "9941e062dce3b495404ac79ae4f32b0409d4c954",
+  "split": "confirm",
+  "cells": {
+    "reduced_adaptive_all": {
+      "n": 300,
+      "ok": 180,
+      "strict_8mm": 176,
+      "slip": 91,
+      "drift": 27,
+      "placed": 180,
+      "unsupported": 1,
+      "missing_support": 1
+    },
+    "reduced_adaptive_heavy": {
+      "n": 75,
+      "ok": 0,
+      "strict_8mm": 0,
+      "slip": 67,
+      "drift": 8
+    },
+    "reduced_preload_all": {
+      "n": 300,
+      "ok": 208,
+      "strict_8mm": 204,
+      "slip": 69,
+      "drift": 22,
+      "placed": 208,
+      "missing_support": 1
+    },
+    "reduced_preload_heavy": {
+      "n": 75,
+      "ok": 3,
+      "strict_8mm": 3,
+      "slip": 64,
+      "drift": 8,
+      "placed": 3
+    },
+    "slick_adaptive_all": {
+      "n": 300,
+      "ok": 0,
+      "strict_8mm": 0,
+      "slip": 226,
+      "drift": 74
+    },
+    "slick_adaptive_heavy": {
+      "n": 75,
+      "ok": 0,
+      "strict_8mm": 0,
+      "slip": 60,
+      "drift": 15
+    },
+    "slick_preload_all": {
+      "n": 300,
+      "ok": 0,
+      "strict_8mm": 0,
+      "slip": 228,
+      "drift": 72
+    },
+    "slick_preload_heavy": {
+      "n": 75,
+      "ok": 0,
+      "strict_8mm": 0,
+      "slip": 61,
+      "drift": 14
+    }
+  },
+  "historical_changes": []
+}

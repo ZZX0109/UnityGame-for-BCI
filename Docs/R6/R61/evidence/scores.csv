@@ -1,0 +1,56 @@
+task,arm,started,valid,passed,sha,failures
+Bkey,manual,100,100,26,672e3fcc3,retry_limit 74
+Bkey,hint,100,100,26,672e3fcc3,retry_limit 74
+Bkey,bounded,100,100,100,672e3fcc3,
+Bdriver,manual,100,100,9,672e3fcc3,retry_limit 91
+Bdriver,hint,100,100,9,672e3fcc3,retry_limit 91
+Bdriver,bounded,100,100,100,672e3fcc3,
+Dreduced,fixed,300,300,93,672e3fcc3,incomplete 151 / slip 43 / sustained_penetration 13
+Dreduced,adaptive,300,300,276,672e3fcc3,slip 24
+Dslick,fixed,300,300,0,672e3fcc3,unsupported 275 / incomplete 25
+Dslick,adaptive,300,300,2,672e3fcc3,unsupported 275 / slip 19 / incomplete 3 / sustained_penetration 1
+Droll,manual,100,100,30,672e3fcc3,angle 70
+Droll,hint,100,100,30,672e3fcc3,angle 70
+Droll,plan,100,100,93,672e3fcc3,angle 7
+X04,none,100,100,17,672e3fcc3,endpoint 83
+X04,fixed,100,100,50,672e3fcc3,endpoint 50
+X04,need,100,100,51,672e3fcc3,endpoint 49
+X05,none,100,100,16,672e3fcc3,early_closure 84
+X05,both,100,100,52,672e3fcc3,early_closure 48
+X02,exo,100,100,9,672e3fcc3,early_closure 48 / roll_error 23 / retry_limit 20
+X02,both,100,100,17,672e3fcc3,early_closure 48 / retry_limit 35
+X02,both+center,100,100,52,672e3fcc3,early_closure 48
+X05_key_unlock,none,100,100,2,672e3fcc3,early_closure 84 / retry_limit 9 / roll_error 5
+X05_key_unlock,none+center,100,100,11,672e3fcc3,early_closure 84 / roll_error 5
+X05_key_unlock,exo,100,100,9,672e3fcc3,early_closure 48 / roll_error 23 / retry_limit 20
+X05_key_unlock,exo+center,100,100,29,672e3fcc3,early_closure 48 / roll_error 23
+X05_key_unlock,plan,100,100,3,672e3fcc3,early_closure 84 / retry_limit 13
+X05_key_unlock,plan+center,100,100,16,672e3fcc3,early_closure 84
+X05_key_unlock,both,100,100,17,672e3fcc3,early_closure 48 / retry_limit 35
+X05_key_unlock,both+center,100,100,52,672e3fcc3,early_closure 48
+Csponge,2x6,100,100,87,ae4cd4d27,material_target 13
+Csponge,4x6,100,100,100,ae4cd4d27,
+Cpage,all,100,100,25,ae4cd4d27,material_target 75
+Cpage,nearest,100,100,71,ae4cd4d27,material_target 29
+X03,proxy,100,100,56,ae4cd4d27,rim_collision 44
+X03,deform,100,100,100,ae4cd4d27,
+F,none,100,100,19,6abd6eb35,endpoint 81
+F,fixed,100,100,46,6abd6eb35,endpoint 54
+F,need,100,100,52,6abd6eb35,endpoint 48
+F,bounded,100,100,76,6abd6eb35,endpoint 24
+Xcoupled,need,100,100,64,827cec659,early_closure 35 / extraction_lock 1
+Xcoupled,bounded,100,100,84,827cec659,early_closure 15 / extraction_lock 1
+Xcoupled,prompted,100,100,84,827cec659,wrist_outside 15 / extraction_lock 1
+Xcoupled,loss,100,100,38,827cec659,sustained_penetration 39 / extraction_lock 6 / early_closure 15 / lost_support 2
+Xcoupled,regrasp,100,100,75,827cec659,early_closure 15 / extraction_lock 4 / lost_support 2 / sustained_penetration 4
+Xcoupled,early,100,100,0,827cec659,early_closure 100
+Xcoupled,early_guided,100,100,84,827cec659,wrist_outside 15 / extraction_lock 1
+Dactions,manual,100,100,12,3382a6fd2,angle 88
+Dactions,hint,100,100,12,3382a6fd2,angle 88
+Dactions,plan,100,100,96,3382a6fd2,angle 4
+Xlanding,old,100,100,54,98a29e8e5,sustained_penetration 12 / lost_support 6 / early_closure 21 / extraction_lock 6 / air_drop 1
+Xlanding,brake,100,100,66,98a29e8e5,lost_support 6 / early_closure 21 / extraction_lock 6 / air_drop 1
+PB_reduced,adaptive,300,300,180,9941e062d,slip 91 / drift 27 / unsupported 1 / missing_support 1
+PB_reduced,preload,300,300,208,9941e062d,slip 69 / drift 22 / missing_support 1
+PB_slick,adaptive,300,300,0,9941e062d,slip 226 / drift 74
+PB_slick,preload,300,300,0,9941e062d,slip 228 / drift 72

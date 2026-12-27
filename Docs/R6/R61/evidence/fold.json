@@ -1,0 +1,138 @@
+[
+  {
+    "ok": false,
+    "case": "dual",
+    "n": 7,
+    "material": 2,
+    "sub": 2,
+    "peak": 0.001095836734379743,
+    "contacts": [
+      39,
+      142
+    ],
+    "ms95": 8.935219606064493,
+    "overlap": 0.0,
+    "stretch": 0.0973783425393302,
+    "collision": 0.0,
+    "reason": "fold_unstable"
+  },
+  {
+    "ok": true,
+    "case": "dual",
+    "n": 7,
+    "material": 2,
+    "sub": 4,
+    "peak": 0.0009150887779999532,
+    "contacts": [
+      1612,
+      5171
+    ],
+    "ms95": 18.654788094136162,
+    "overlap": 1.0,
+    "stretch": 0.03930518837194419,
+    "collision": 0.0,
+    "reason": ""
+  },
+  {
+    "ok": true,
+    "case": "dual",
+    "n": 7,
+    "material": 2,
+    "sub": 8,
+    "peak": 0.0003225473048742442,
+    "contacts": [
+      2661,
+      8711
+    ],
+    "ms95": 38.65679899572569,
+    "overlap": 1.0,
+    "stretch": 0.014761005712047082,
+    "collision": 0.0,
+    "reason": ""
+  },
+  {
+    "ok": false,
+    "case": "single",
+    "n": 7,
+    "material": 2,
+    "sub": 4,
+    "peak": 6.250509235108254e-08,
+    "contacts": [
+      9,
+      0
+    ],
+    "ms95": 16.255921843912798,
+    "overlap": 0.0,
+    "stretch": 9.769962616701378e-15,
+    "collision": 0.0,
+    "reason": "fold_unstable"
+  },
+  {
+    "ok": true,
+    "case": "asymmetric",
+    "n": 7,
+    "material": 2,
+    "sub": 4,
+    "peak": 0.0011443214769311016,
+    "contacts": [
+      635,
+      4743
+    ],
+    "ms95": 26.940917851970877,
+    "overlap": 0.9523809523809523,
+    "stretch": 0.04204144777979901,
+    "collision": 0.0,
+    "reason": ""
+  },
+  {
+    "ok": false,
+    "case": "lost",
+    "n": 7,
+    "material": 2,
+    "sub": 4,
+    "peak": 2.848036358337955e-07,
+    "contacts": [
+      37,
+      0
+    ],
+    "ms95": 25.84835869711241,
+    "overlap": 0.0,
+    "stretch": 9.325873406851315e-15,
+    "collision": 0.0,
+    "reason": "fold_unstable"
+  },
+  {
+    "ok": false,
+    "case": "loss",
+    "n": 7,
+    "material": 2,
+    "sub": 4,
+    "peak": 0,
+    "contacts": [
+      0,
+      0
+    ],
+    "ms95": 13.892018499609547,
+    "overlap": 0.0,
+    "stretch": 0.04160199605578874,
+    "collision": 0.0,
+    "reason": "loss_or_jump"
+  },
+  {
+    "ok": true,
+    "case": "relift",
+    "n": 7,
+    "material": 2,
+    "sub": 4,
+    "peak": 0.0011852609868056767,
+    "contacts": [
+      1249,
+      3365
+    ],
+    "ms95": 27.46399005045532,
+    "overlap": 1.0,
+    "stretch": 0.03925469450688146,
+    "collision": 0.0,
+    "reason": ""
+  }
+]

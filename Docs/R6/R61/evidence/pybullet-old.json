@@ -1,0 +1,70 @@
+{
+  "sha": "7d9c41845044a90216c211b4c1f956a1f7e90b10",
+  "split": "legacy",
+  "cells": {
+    "reduced_original_all": {
+      "n": 300,
+      "ok": 19,
+      "strict_8mm": 19,
+      "release": 44,
+      "no_lift": 236,
+      "placed": 19,
+      "unstable": 1
+    },
+    "reduced_adaptive_all": {
+      "n": 300,
+      "ok": 155,
+      "strict_8mm": 153,
+      "placed": 155,
+      "slip": 107,
+      "drift": 30,
+      "missing_support": 3,
+      "no_opposition": 1,
+      "release": 1,
+      "unsupported": 3
+    },
+    "slick_original_all": {
+      "n": 300,
+      "ok": 0,
+      "strict_8mm": 0,
+      "no_lift": 300
+    },
+    "slick_adaptive_all": {
+      "n": 300,
+      "ok": 0,
+      "strict_8mm": 0,
+      "slip": 224,
+      "drift": 75,
+      "no_opposition": 1
+    },
+    "reduced_original_heavy": {
+      "n": 102,
+      "ok": 0,
+      "strict_8mm": 0,
+      "no_lift": 102
+    },
+    "reduced_adaptive_heavy": {
+      "n": 102,
+      "ok": 2,
+      "strict_8mm": 2,
+      "slip": 92,
+      "drift": 8,
+      "placed": 2
+    },
+    "slick_original_heavy": {
+      "n": 102,
+      "ok": 0,
+      "strict_8mm": 0,
+      "no_lift": 102
+    },
+    "slick_adaptive_heavy": {
+      "n": 102,
+      "ok": 0,
+      "strict_8mm": 0,
+      "slip": 88,
+      "drift": 13,
+      "no_opposition": 1
+    }
+  },
+  "historical_changes": []
+}
