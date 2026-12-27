@@ -28,7 +28,7 @@ namespace Neuralife.G2
         public bool Decision { get; private set; }
         public string Target { get; private set; }
         public int AppliedMs { get; private set; }
-        public int? DelayMs => Gate.Last == null ? null : AppliedMs-Gate.Last.tMs;
+        public int? DelayMs => Gate.Last == null || Gate.Last.tMs>AppliedMs ? null : AppliedMs-Gate.Last.tMs;
         readonly List<MotorPacket> rows;
         readonly SdkHistory history;
         UdpClient receiver;
@@ -72,7 +72,11 @@ namespace Neuralife.G2
                 if (p.session != Gate.Session || p.origin != "live" || p.side != "right" ||
                     p.v != MotorPacket.Version || p.tMs > ms + MotorGate.Timeout)
                 { Gate.Stop("session_or_clock"); return; }
-                if (p.command == "STOP") { Gate.Stop(p.reason ?? "live_stop"); return; }
+                if (p.command == "STOP")
+                {
+                    Gate.PreemptLiveStop(pending,p,ms,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                    return;
+                }
                 if (pending.Count >= 3 || p.seq != (Gate.Last?.seq ?? -1)+1+pending.Count)
                 { Gate.Stop("live_sequence"); return; }
                 pending.Enqueue(p);

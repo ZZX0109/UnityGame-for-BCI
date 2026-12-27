@@ -34,7 +34,7 @@ def publish(monkeypatch, model):
     encode = protocol.encode
 
     def run(rows, *, partial=0, first_age=LIMIT, second_age=LIMIT, utc_delta=0,
-            separate=False, invalid=False, show=False):
+            separate=False, invalid=False, show=False, following=None):
         data = np.random.default_rng(1838).normal(size=(START+128, len(EEG)))
         valid = np.ones(len(data), bool)
         valid[-1] = not invalid
@@ -59,6 +59,19 @@ def publish(monkeypatch, model):
                 first = end
             if invalid:
                 raise AssertionError("consumed input after STOP")
+            if following:
+                if first_age>LIMIT or second_age>LIMIT:
+                    raise AssertionError("read ahead after an expired write")
+                # Every variant has a bad first sample. Transport and
+                # validity metadata must pass before that flag has meaning.
+                stamp = BASE+first*PERIOD
+                flags = np.array([0, 2 if following=="mask" else 1])
+                if following=="clock":
+                    stamp -= PERIOD
+                if following=="stale":
+                    now = stamp+LIMIT+1
+                yield Block("live", seq+1, first, FS, tuple(EEG), "uV", data[:2], flags, stamp)
+                raise AssertionError("read beyond final fault")
 
         def timed_encode(row):
             nonlocal now, utc
@@ -120,3 +133,24 @@ def test_terminal_second_step_preempts_heartbeat_even_if_encoding_is_slow(publis
     stop = rows[17]
     assert (stop["command"],stop["reason"],stop["quality"])==("STOP","invalid_signal","lost")
     assert not stop["decision"] and stop["score"] is stop["prediction"] is None
+
+
+@pytest.mark.parametrize("partial", [0, 1, 31, 63])
+@pytest.mark.parametrize("late", [16, 17, None])
+@pytest.mark.parametrize("following", ["mask", "clock", "stale", "loss"])
+def test_expired_write_precedes_later_fragment_faults(publish, partial, late, following):
+    rows = []
+    if late or following!="loss":
+        error = "stale" if late else {"mask":"invalid stream", "clock":"acquisition clock",
+                                      "stale":"stale"}[following]
+        with pytest.raises(ValueError, match=error):
+            publish(rows, partial=partial, following=following, first_age=LIMIT+(late==16),
+                    second_age=LIMIT+(late==17))
+        assert len(rows)==(late or 18)
+        assert all(r["command"]!="STOP" for r in rows)
+    else:
+        publish(rows, partial=partial, following=following)
+        assert len(rows)==19
+        stop = rows[-1]
+        assert (stop["command"],stop["reason"],stop["tMs"])==("STOP","invalid_signal",2127)
+    assert sum(r["decision"] for r in rows)==int(late!=16)

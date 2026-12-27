@@ -66,9 +66,12 @@ namespace Neuralife.G2
         // Invalid termination still latches STOP but cannot validate a file.
         bool ValidStop(MotorPacket p)
         {
-            if (Origin is "preset" or "history" or "live") return true;
+            if (Origin is "preset" or "history") return true;
             if (Last == null || p.decision || p.prediction != null || p.score.HasValue ||
                 p.c3 != null || p.c4 != null || p.cz != null || p.power != null) return false;
+            // Legacy live adapters may issue an unannotated stop. It must
+            // still be free of predictions and carry a valid stream clock.
+            if (Origin=="live" && p.reason==null) return p.quality=="ok";
             if (Origin=="external")
                 return p.quality=="ok" || p.quality=="lost" && !string.IsNullOrWhiteSpace(p.reason);
             int hz=p.hz.Value, block=hz==250?25:64, period=hz==250?100:125;
@@ -123,7 +126,7 @@ namespace Neuralife.G2
             {
                 if (!ValidStop(p)) return Stop("invalid_stop");
                 Last = p;
-                return Stop(p.reason ?? "file_stop");
+                return Stop(p.reason ?? (Origin=="live"?"live_stop":"file_stop"));
             }
             if (p.quality != "ok") return Stop("signal_lost");
             bool raw = Origin is "synthetic" or "recorded" or "live";
@@ -162,6 +165,29 @@ namespace Neuralife.G2
             if (p.command != "CLOSE" && p.command != "HOLD") ClosingSince = -1;
             Last = p;
             return true;
+        }
+
+        // Preempt pending motion immediately, but only attribute an end to
+        // the sender when the whole received prefix validates in order.
+        internal void PreemptLiveStop(IEnumerable<MotorPacket> pending,MotorPacket stop,int ms,long nowUtcMs)
+        {
+            if (Stopped) return;
+            if (Origin!="live" || stop?.command!="STOP") { Stop("invalid_stop"); return; }
+            // Receive replaces references and never mutates packets. The
+            // probe may validate a queued decision without applying it.
+            var probe=(MotorGate)MemberwiseClone();
+            foreach (var packet in pending)
+            {
+                if (!probe.Receive(packet,nowUtcMs)) { Stop(probe.Termination); return; }
+                if (packet.tMs<ms-Timeout) { Stop("late_packet"); return; }
+            }
+            probe.Receive(stop,nowUtcMs);
+            if (probe.Last==stop)
+            {
+                if (stop.tMs<ms-Timeout) { Stop("late_packet"); return; }
+                Last=stop;
+            }
+            Stop(probe.Termination);
         }
 
         public bool CheckClock(int ms)

@@ -62,6 +62,105 @@ class LogicTests
         var reversed=Begin();
         Check(!reversed.Receive(Row(17,2999),3001) && reversed.Termination=="stale_live",
               "heartbeat cannot predate its decision");
+        foreach(string fault in new[]{"ok","drift","stale","late_stop","wrong_clock"})
+        {
+            var gate=Begin();
+            var beat=Row(17,3000);
+            var terminal=Row(18,3000);
+            terminal.command="STOP"; terminal.tMs=2126;
+            terminal.prediction=null; terminal.score=null; terminal.reason="end";
+            int now=3250, ms=2100;
+            string expected="end";
+            MotorPacket[] pending={beat};
+            if(fault=="drift") { beat.score=.7; expected="heartbeat_changed"; }
+            if(fault=="stale") { now++; expected="stale_live"; }
+            if(fault=="wrong_clock") { terminal.tMs=2250; expected="invalid_stop"; }
+            if(fault=="late_stop")
+            {
+                gate.Receive(beat,now);
+                pending=Array.Empty<MotorPacket>();
+                ms=2377; expected="late_packet";
+            }
+            var before=gate.Last;
+            gate.PreemptLiveStop(pending,terminal,ms,now);
+            Check(gate.Termination==expected && gate.Command=="STOP" && gate.ClosingSince==-1 &&
+                  gate.Last==(fault=="ok"?terminal:before) && !gate.Receive(Row(18,now),now),
+                  "queued heartbeat before terminal marker "+fault);
+        }
+    }
+
+    // Exercise Poll with locally generated packets only. A queued CLOSE must
+    // never be applied, even while validating the terminal sample clock.
+    static void QueuedStops()
+    {
+        int trials=0, wrongCause=0, wrongEvidence=0;
+        foreach(bool split in new[]{false,true})
+        foreach(string fault in new[]{"end","loss","stale_close","stale_stop","expired_both",
+            "bad_score","wrong_model","extra_estimate","bad_quality","bad_time","missing","decision","late"})
+        {
+            using var live=new MotorSession(MotorTask.Sync,false,"live");
+            using var sender=new System.Net.Sockets.UdpClient();
+            var report=new MotorReport(live);
+            MotorPacket Packet(int seq) => new MotorPacket {
+                session=live.Id, origin="live", model="M1", unit="uV", channels=61, hz=512,
+                seq=seq, tMs=seq*125, command="REST", reason="warmup",
+                sentMs=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+            };
+            void Send(MotorPacket p)
+            {
+                byte[] bytes=System.Text.Encoding.UTF8.GetBytes(Neuralife.Sdk.Wire.Encode(p));
+                sender.Send(bytes,bytes.Length,"127.0.0.1",17540);
+            }
+            for(int i=0;i<16;i++)
+            {
+                Send(Packet(i));
+                live.Step(i*125);
+                if(live.Gate.Last?.seq!=i || live.Gate.Stopped) throw new Exception("invalid live prefix");
+            }
+            var close=Packet(16);
+            close.decision=true;
+            close.command=close.prediction="CLOSE";
+            close.reason="";
+            close.score=.95;
+            var stop=Packet(17);
+            stop.command="STOP";
+            stop.tMs=2001;
+            stop.reason="end";
+            string expected="end";
+            switch(fault)
+            {
+                case "loss": stop.reason=expected="invalid_signal"; stop.quality="lost"; stop.tMs=2125; break;
+                case "stale_close": close.sentMs-=251; expected="stale_live"; break;
+                case "stale_stop": stop.sentMs-=251; expected="stale_live"; break;
+                case "expired_both": close.sentMs-=251; stop.score=.5; expected="stale_live"; break;
+                case "bad_score": close.score=1.1; expected="score"; break;
+                case "wrong_model": stop.model="tangent"; expected="stream_changed"; break;
+                case "extra_estimate": stop.prediction="CLOSE"; expected="invalid_stop"; break;
+                case "bad_quality": stop.quality="lost"; expected="invalid_stop"; break;
+                case "bad_time": stop.tMs=2125; expected="invalid_stop"; break;
+                case "missing": stop.seq++; expected="sequence_or_clock"; break;
+                case "decision": stop.decision=true; expected="invalid_stop"; break;
+                case "late": expected="late_packet"; break;
+            }
+            Send(close);
+            if(split) live.Step(1900);
+            Send(stop);
+            int ms=fault=="late"?2275:1925;
+            live.Step(ms);
+            var tick=new MotorTick{ms=ms};
+            report.Add(live,tick);
+            if(live.Gate.Termination!=expected || tick.reason!=expected) wrongCause++;
+            bool clean=fault=="end" || fault=="loss";
+            if(tick.seq!=(clean?17:15) || tick.sourceMs!=(clean?stop.tMs:1875) ||
+               tick.quality!=(clean?stop.quality:"stopped") || clean && live.DelayMs.HasValue) wrongEvidence++;
+            if(live.Gate.Command!="STOP" || live.Gate.ClosingSince!=-1 || live.Decision || live.Fusion ||
+               tick.prediction!=null || tick.score!=null || tick.dispatchMs!=null ||
+               report.Summary.decisions!=0 || live.Gate.Receive(close,close.sentMs.Value))
+                throw new Exception("queued action escaped stop "+fault);
+            trials++;
+        }
+        Check(wrongCause==0 && wrongEvidence==0,
+              $"queued stops={trials}, incorrect causes={wrongCause}, incorrect evidence={wrongEvidence}");
     }
 
     static void Integrity(System.Collections.Generic.List<MotorPacket> rows)
@@ -219,6 +318,7 @@ class LogicTests
         p.origin="live"; p.sentMs=1000; p.channels=61; p.hz=512; p.decision=false;
         Check(!new MotorGate("new","live").Receive(p,1251), "old live packet");
         LiveBurst();
+        QueuedStops();
         var takeover = new MotorGate("new","external");
         takeover.Receive(P(0)); takeover.Stop("manual");
         Check(!takeover.Receive(P(1,"CLOSE")) && takeover.Command=="STOP", "manual takeover");

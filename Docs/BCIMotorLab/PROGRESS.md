@@ -205,3 +205,9 @@ run_csharp.py 49 项通过，仅独立 .NET 和本机模拟环回。regression.p
 
 已核验远端代码 9436977。架构、交接和复测记录已补充单片连续解码时的 250 ms 边界、单调时钟倒退、相同发送毫秒及超时恢复规则。未查询到 GitHub 推送工作流。未运行 Unity 或真机，未验证端到端时延。
 恢复先核实分支与远端，再按 LOCAL_VALIDATION.md 执行多步专项和独立 C#。下一轮继续核对过期决策与后续分片错误交错时的顺序。
+
+## 2026-12-27 19:05:00 北京时间 · Validate queued live decisions before attributing a preemptive STOP · 检查点 fb11588
+
+从 fb11588 恢复，基线、两树远端和工作树一致。原 Poll 遇到 STOP 直接使用结束原因，跳过队列及停止包校验。26 组合成本机回环中 22 组原因错误、4 组合法终止缺少时间与质量证据。修复后在独立的门控副本按序核对未执行的输入，保留首个异常，合法终止保留来源序号、时间和质量。立即停止，未执行排队 CLOSE，提前收到停止时不记录负延迟。
+独立 C# 95 项通过，含 26 组回环组合和 5 项排队心跳。新增 Python 48 项检查过期写入不得预读坏片、时钟与缺测优先级。只读流相关 275 项通过。Python 全量 752 + 14 + 20 + 33 + 32 + 12 + 2 = 865 项通过，另 20 个子测试通过、Windows 共享锁跳过 1 项、anyio 弃用警告 1 条。仅合成、内存及本机回环。Unity 和真机暂缓。
+恢复核对分支，运行 python Tools/BCIMotorLab/run_csharp.py 与 python -m pytest -q Tools/BCIMotorLab/test_live_bursts.py。下一步更新 STOP 优先级和兼容性说明。
