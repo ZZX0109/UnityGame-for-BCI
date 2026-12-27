@@ -997,6 +997,101 @@ def check_settling(root):
     print(f"PASS {len(seen)} release histories and {rejected} rejected settling mutations")
 
 
+def check_exit_feedback(root):
+    trials, groups, rows = {}, set(), []
+    rejected = attempted = 0
+    for path in root.glob("*/events.jsonl"):
+        data, hints = read_pair(path.parent)
+        result = audit(path.parent)
+        _, hand, reverse, stop, end = result["layout"].split("-")
+        mode = result["condition"]
+        trials[result["trial_id"]] = path.parent
+        groups.add((hand,reverse,stop,end,mode))
+        departures = result["departures"]
+        loss = end in ("slip","invalid","gap")
+        departed = loss or end=="release"
+        expected = {"release":"release","slip":"slip","invalid":"lost","gap":"lost"}
+        require([r["outcome"] for r in departures]==([expected[end]] if departed else []),
+                "terminal release and loss disagree")
+        holds = result["last_observed_holds"]
+        frame = {r["object_id"]:r for r in result["last_frame"]}
+        require([r["object_id"] for r in holds]==([102] if departed else [101,102]) and
+                frame[102]["owner"]==3-int(hand) and frame[101]["owner"]==(0 if departed else int(hand)) and
+                frame[101]["pending_open_step"]==(5 if end=="waiting" else None) and
+                frame[101]["drops"]==int(loss) and frame[102]["drops"]==0 and not result["placed"],
+                "cleanup changed a hold, pending request or score")
+        require(result["events"].get("O.opening_cancelled",0)==int(end=="cancel") and
+                result["stop_reason"]==stop and result["feedback_stop"]["reason"]=="TrialEnd" and
+                hints[-1]["event"]=="stop" and hints[-1]["step"]==6, "wrong stop boundary")
+        final = [r for r in hints if r["step"]==6 and r["event"]=="observation"]
+        require([(r["object_id"],r["reason"]) for r in final if r["object_id"]==101]==
+                ([(101,"drop" if loss else "release")]*2 if departed else []) and
+                [r["reason"] for r in final if r["object_id"]==102]==["slip","slip"],
+                "terminal cues mixed across cups")
+        requests = sum(r["step"]==6 and r["event"]=="request" for r in hints)
+        require(requests==(0 if mode=="Visual" else 1+int(end=="slip")), "repeated terminal request")
+        rows.append(dict(source="synthetic",condition=mode,side_101=hand,reverse=reverse,
+                         stop=stop,scenario=end,held_at_end=len(holds),pending=frame[101]["pending_open_step"],
+                         departure=departures[0]["outcome"] if departed else None,drops=frame[101]["drops"],
+                         final_requests=requests,feedback_stop=hints[-1]["reason"]))
+
+        def contradict(changed, expected_error, main=data):
+            nonlocal rejected, attempted
+            attempted += 1
+            try:
+                audit_streams(iter(main),iter(changed))
+            except ValueError as exc:
+                require(expected_error in str(exc), str(exc))
+                rejected += 1
+
+        for key, value in (("zone",0),("held",False),("gap_m",0),("slip_m",.002),("x",.01),
+                           ("output","request"),("continued_from",0),("slip_observed_mask",1)):
+            contradict([*hints[:-1],dict(hints[-1],**{key:value})], "stop must not carry")
+        # Mutate request and receipt together with their observation. The
+        # feedback stream alone looks valid, the object stream contradicts it.
+        def change_loss(**fields):
+            return [dict(r,**fields) if r["step"]==6 and r.get("reason")=="drop" else r for r in hints]
+        if loss:
+            contradict(change_loss(object_id=102),"drop without matching departure")
+            contradict(change_loss(tool_id=301),"drop without matching departure")
+            contradict([dict(r,zone=6 if r["zone"]==0 else 7) if r.get("reason")=="drop" else r
+                        for r in hints], "drop without matching departure")
+            # Preserve a consecutive global stream and all request references
+            # while moving the first loss observation before its source.
+            cause, = (r for r in data if r["object_id"]==101 and r["event"] in ("lost","slip"))
+            cue = next(r for r in hints if r.get("reason")=="drop")
+            def swap(row):
+                changed = row.copy()
+                if row is cause:
+                    changed["seq"] = cue["seq"]
+                if row is cue:
+                    changed["seq"] = cause["seq"]
+                if row.get("source_seq")==cue["seq"]:
+                    changed["source_seq"] = cause["seq"]
+                return changed
+            contradict(sorted(map(swap,hints),key=lambda r:r["seq"]), "drop without matching departure",
+                       sorted(map(swap,data),key=lambda r:r["seq"]))
+            if end!="gap":
+                contradict(change_loss(side="right" if hand=="1" else "left"),"drop without matching departure")
+        if mode=="Visual" and end=="release":
+            contradict([dict(r,reason="drop",output="visual") if r.get("reason")=="release" else r
+                        for r in hints], "drop without matching departure")
+        if mode=="Visual":
+            contradict([dict(r,reason="drop",held=False,proxy=.5) if r.get("reason")=="slip" else r
+                        for r in hints], "drop without matching departure")
+
+    paired = set()
+    for path in root.glob("snapshots/*/events.jsonl"):
+        trial_id = read_pair(path.parent)[0][0]["trial_id"]
+        snap = audit(path.parent,trials[trial_id])
+        require(snap["feedback_stop"] is None and snap["last_step"]==6, "late stop in snapshot")
+        paired.add(trial_id)
+    require(len(trials)==len(groups)==len(rows)==168 and paired==set(trials), "incomplete terminal matrix")
+    require(rejected==attempted==1744, f"exit feedback rejected {rejected}/{attempted}")
+    print(f"PASS {len(rows)} paired trial exits and {rejected} inconsistent final feedback records rejected")
+    return sorted(rows,key=lambda r:(r["condition"],r["side_101"],r["reverse"],r["stop"],r["scenario"]))
+
+
 def check_feedback_stops(root):
     seen, trials, rejected = set(), {}, 0
     for path in root.glob("*/events.jsonl"):
@@ -1978,8 +2073,9 @@ def main():
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--tip-report",type=Path,help="write audited synthetic jaw trials to a new CSV after all checks pass")
     cli.add_argument("--support-report",type=Path,help="write audited synthetic slip support trials to a new CSV")
+    cli.add_argument("--exit-report",type=Path,help="write audited synthetic final-step trials to a new CSV")
     args=cli.parse_args()
-    outputs=[path.resolve() for path in (args.tip_report,args.support_report) if path]
+    outputs=[path.resolve() for path in (args.tip_report,args.support_report,args.exit_report) if path]
     if len(outputs)!=len(set(outputs)) or any(path.exists() for path in outputs):
         cli.error("report paths must be distinct and unused")
     subprocess.run([sys.executable, str(HERE/"baseline.py")], cwd=ROOT, check=True)
@@ -2014,6 +2110,7 @@ def main():
         check_retries(Path(temp))
         check_pairs(Path(temp))
         check_feedback_stops(Path(temp)/"stops")
+        exit_rows=check_exit_feedback(Path(temp)/"exit-feedback")
         check_handoffs(Path(temp)/"exchange")
         check_hand_gap_feedback(Path(temp)/"hand-loss")
         check_cooldown(Path(temp)/"cooldown")
@@ -2079,7 +2176,7 @@ def main():
         check_failed_trial(Path(temp)/reports["Off"]["trial_id"])
         print(f"PASS 4 condition comparisons, 1 loss variant retained, {len(cases)+2} corrupted streams rejected")
     kitchen()
-    for path, rows in ((args.tip_report,tip_rows),(args.support_report,support_rows)):
+    for path, rows in ((args.tip_report,tip_rows),(args.support_report,support_rows),(args.exit_report,exit_rows)):
         if path:
             with path.open("x",encoding="utf-8-sig",newline="") as f:
                 writer=csv.DictWriter(f,fieldnames=list(rows[0]))

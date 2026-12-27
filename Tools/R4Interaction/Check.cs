@@ -268,6 +268,7 @@ partial class Check
         SettlementTrials(args);
         FrameTrials(args);
         FeedbackStops(args);
+        ExitFeedback(args);
         DenseAttempts(args);
         DesktopBoxes();
         LayoutProbe();

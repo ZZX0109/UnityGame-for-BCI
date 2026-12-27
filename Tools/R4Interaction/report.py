@@ -83,6 +83,7 @@ class FeedbackAudit:
         self.region_tools = {}
         self.anchors = {}
         self.hand_gaps = {}
+        self.drop_sources = {} if self.strict and "departure_v" in start else None
         self.requests = {}
         self.received = set()
         self.expected = set()
@@ -183,6 +184,15 @@ class FeedbackAudit:
                         and all(k in row and row[k] is None for k in ("proxy","gap_m","slip_m","x","y","z")),
                         "hand gap drop has wrong side or measurements")
             self.hand_gaps.clear()
+        if self.drop_sources is not None:
+            # Multiple patches can describe one departure. Never require
+            # a cue for an unobserved patch or after feedback has stopped.
+            for row in self.anchors.values():
+                if row["reason"]=="drop":
+                    source = (row["object_id"],row["side"],row["tool_id"],row["zone"]>=6)
+                    require(source in self.drop_sources and self.drop_sources[source]<row["seq"],
+                            "drop without matching departure")
+            self.drop_sources.clear()
         # Commit observations together. A region read earlier in this same
         # step cannot establish or erase the preceding step's evidence.
         if self.version in (3,4):
@@ -221,7 +231,10 @@ class FeedbackAudit:
                     and row["valid"] and row.get("reason") in ("TrackingLeft","TrackingRight","TrackingBoth",
                     "StaleFrame","User","Disconnected","TrialEnd"), "invalid feedback stop")
             require("measurement" in row and "latency_us" in row and
-                    all(row.get(k) is None for k in ("measurement","latency_us","source_seq","amplitude","proxy")),
+                    all(row.get(k) is None for k in (
+                        "measurement","latency_us","source_seq","amplitude","proxy","zone","held",
+                        "gap_m","slip_m","x","y","z","output","continued_from","prior_slip_missing",
+                        "slip_observed_mask","slip_memory_mask")),
                     "stop must not carry feedback intensity or measurements")
             self.stop = dict(step=row["step"],seq=row["seq"],reason=row["reason"])
             return
@@ -1312,9 +1325,12 @@ def audit_streams(main, feedback, *, rejection_limit=None):
             tools.observe(row)
         else:
             objects.observe(row, tools)
-            if hints.strict and objects.departures and event=="lost" and row.get("step_gap"):
-                loss=objects.departures[-1]
-                if loss["previous_owner"] in (1,2):
+            # The global interruption marker has no object or prior holder.
+            if hints.drop_sources is not None and row["object_id"] and event in ("lost","slip"):
+                loss = objects.departures[-1]
+                jaw = loss["previous_owner"]==3
+                hints.drop_sources[loss["object_id"],loss["side"],row["tool_id"],jaw] = row["seq"]
+                if not jaw and row["step_gap"]:
                     hints.hand_gaps[loss["object_id"]]=loss["side"]
         if jaws:
             jaws.observe(row)
