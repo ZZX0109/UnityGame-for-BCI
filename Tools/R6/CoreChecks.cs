@@ -32,6 +32,28 @@ static class CoreChecks
     }
     public static void Main(string[] args)
     {
+        if(args.Length==3 && args[0]=="pilot"){
+            System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
+            using var output=new System.IO.StreamWriter(args[2]);
+            foreach(var line in System.IO.File.ReadLines(args[1])){
+                var r=Array.ConvertAll(line.Split(','),double.Parse);
+                var tool=new ToolPilot(r[1]>0,(ToolPilot.Aid)r[2],(int)r[3],r[4],r[5],r[6],r[7],r[8],r[9],r[10]);
+                var g=tool.Gauge;
+                for(int k=0;k<180;k++){
+                    tool.Step(!(r[11]==1&&k==5), r[11]!=2, r[11]!=3&&!(r[11]==4&&k==14),r[11]==5,r[11]==6);
+                    output.WriteLine(string.Join(",",r[0],k,tool.Stage,g.Sensor,tool.Retries,tool.Reason,tool.Passed?1:0,
+                        g.Error.X,g.Error.Y,g.Depth,g.Tilt,tool.Roll,g.Angle,g.Feed,tool.Move.X,tool.Move.Y,tool.Move.Z,
+                        tool.Spin.X,tool.Spin.Y,tool.Spin.Z,tool.Cost,tool.Angular,tool.Hint.X,tool.Hint.Y,
+                        tool.Center.X,tool.Center.Y,tool.Center.Z,tool.X.X,tool.X.Y,tool.X.Z,tool.Y.X,tool.Y.Y,tool.Y.Z,
+                        tool.Z.X,tool.Z.Y,tool.Z.Z));
+                    if(tool.End)break;
+                }
+                var point=tool.Center;int ticks=tool.Steps;
+                for(int k=0;k<4;k++)tool.Step();
+                if(!tool.End||ticks!=tool.Steps||(point-tool.Center).Length>0)throw new Exception("post-stop tool motion");
+            }
+            return;
+        }
         if(args.Length==3 && args[0]=="pages"){
             System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
             using var output=new System.IO.StreamWriter(args[2]);
@@ -145,6 +167,21 @@ static class CoreChecks
             return;
         }
         if(args.Length>0){Compare(args);return;}
+        foreach(bool driver in new[]{false,true}){
+            foreach(int side in new[]{-1,1}){
+                var run=new ToolPilot(driver,ToolPilot.Aid.Bounded,side,1,.018,.07,-26,2,3,.0002);
+                var hint=new ToolPilot(driver,ToolPilot.Aid.Hint,side,1,.018,.07,-26,2,3,.0002);
+                for(int i=0;i<190;i++){run.Step();hint.Step();}
+                Verify(run.Passed&&run.Retries==2&&run.Cost<=.01600001&&(driver?
+                    run.Gauge.Feed>=.002:run.Gauge.Withdrawn),"pivot and socket");
+                Verify(!hint.Passed&&hint.Reason=="retry_limit"&&hint.Cost==0&&hint.Angular==0,"no hidden hint correction");
+                var stop=new ToolPilot(driver,ToolPilot.Aid.Bounded,side,1,0,.07,-26,0,0,0);
+                for(int i=0;i<15;i++)stop.Step();
+                var oldCenter=stop.Center;stop.Step(false);stop.Step();
+                Verify(stop.Reason=="tracking"&&stop.Move.Length+stop.Spin.Length==0&&
+                    (oldCenter-stop.Center).Length==0&&!stop.Passed,"latch on loss");
+            }
+        }
         foreach(int hz in new[]{30,60,90,120}){
             var clock=new LabClock();int events=0;
             for(int k=0;k<hz*3;k++)clock.Pump(1.0/hz,()=>{if(++events==231)clock.Stop();});

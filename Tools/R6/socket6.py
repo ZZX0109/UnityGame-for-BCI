@@ -103,7 +103,8 @@ class Gauge:
 
 
 class Guide:
-    def __init__(self, arm, kind="key", sign=1):
+    def __init__(self, arm, kind="key", sign=1, guarded=False):
+        self.guarded = guarded
         self.arm = arm
         self.sign = sign
         self.stage = "approach"
@@ -140,11 +141,12 @@ class Guide:
             self.stage = "retreat"
             self.retries += 1
         if self.stage == "retreat":
-            if p["depth"] > -0.004:
+            # In the cross-runtime controller require clearance past the boundary.
+            if p["depth"] > -0.004 - (1e-10 if self.guarded else 0):
                 dp[2] = -0.002
             elif (
                 self.driver
-                and abs(p["roll"]) > 5
+                and abs(p["roll"]) > 5 - (1e-9 if self.guarded else 0)
                 and self.arm == "bounded"
                 and self.angular < 180
             ):
@@ -194,7 +196,7 @@ class Guide:
         return dp, da
 
 
-def run(kind, s, arm, fault="", trace=None):
+def run(kind, s, arm, fault="", trace=None, *, guarded=False):
     origin = np.array([0.12, 0.61, 0.36])
     basis = R.from_euler("yx", [s["yaw"], 12], degrees=True).as_matrix()
     obj = (
@@ -203,7 +205,7 @@ def run(kind, s, arm, fault="", trace=None):
     tip = origin + basis @ np.array([s["offset"], 0, -0.008])
     center = tip - s["grip"] * obj[:, 2]
     port = Gauge(kind, s["scale"], s["hand"])
-    guide = Guide(arm, kind, s["hand"])
+    guide = Guide(arm, kind, s["hand"], guarded)
     initial = pose(center, obj, s["grip"], origin, basis)
     for k in range(180):
         p = pose(center, obj, s["grip"], origin, basis)
@@ -217,6 +219,9 @@ def run(kind, s, arm, fault="", trace=None):
         dp, da = guide.step(
             sensor, obs, port.angle, not (fault == "occlusion" and k == 5)
         )
+        if guarded and k == 179 and not guide.reason and guide.stage != "done":
+            guide.reason = "timeout"
+            dp[:] = da[:] = 0
         if fault == "reverse":
             da[2] = -abs(da[2]) * s["hand"]
         if fault == "friction":
@@ -239,11 +244,15 @@ def run(kind, s, arm, fault="", trace=None):
                 )
             )
         if guide.reason or guide.stage == "done":
+            if trace is not None:
+                trace[-1].update(center=center.copy(), basis=obj.copy())
             break
         # Tip pivot. Integrate the incremental command, never assign a target transform.
         new = basis @ R.from_rotvec(da).as_matrix() @ basis.T @ obj
         center += basis @ dp + s["grip"] * (obj[:, 2] - new[:, 2])
         obj = new
+        if trace is not None:
+            trace[-1].update(center=center.copy(), basis=obj.copy())
     ok = port.passed() and guide.stage == "done" and not guide.reason
     return dict(
         ok=ok,

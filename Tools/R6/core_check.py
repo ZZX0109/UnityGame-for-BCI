@@ -67,6 +67,7 @@ if __name__ == "__main__":
             "PagePair",
             "ButtonCloth",
             "KeyGauge",
+            "ToolPilot",
             "VirtualElbow",
             "CoupledReach",
         ]
