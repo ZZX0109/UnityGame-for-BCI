@@ -19,6 +19,8 @@ namespace Neuralife.Rehab
         public bool Mirror, Frozen;
         int observed,total;
         int? leftOn,rightOn;
+        int previousMs=-1;
+        bool onsetUnknown;
         Vector3[] neutral;
         float size;
         public static Vector3 Local(Vector3 point,Pose head)=>Vector3.Transform(point-head.P,Quaternion.Inverse(head.Q));
@@ -46,11 +48,20 @@ namespace Neuralife.Rehab
             if(Frozen || Locked || Done)return;
             if(ms<Time){Halt("clock");return;}
             if(values.Length!=5 || values.Any(v=>v.HasValue && !(v>=0 && v<=1))) {Halt("invalid_weights");return;}
-            Time=ms; Array.Copy(values,Values,5);
+            // A first onset is only identifiable at a continuous, observed rising edge.
+            if((!leftOn.HasValue || !rightOn.HasValue) &&
+                (previousMs>=0 && (ms-previousMs>150 || ms<=previousMs) ||
+                !leftOn.HasValue && (!values[1].HasValue || previousMs<0 && values[1]>.1) ||
+                !rightOn.HasValue && (!values[2].HasValue || previousMs<0 && values[2]>.1)))
+                onsetUnknown=true;
+            if(!onsetUnknown && previousMs>=0)
+            {
+                if(Values[1]<=.1 && values[1]>.1 && leftOn==null)leftOn=ms;
+                if(Values[2]<=.1 && values[2]>.1 && rightOn==null)rightOn=ms;
+            }
+            previousMs=Time=ms; Array.Copy(values,Values,5);
             total+=5;observed+=values.Count(v=>v.HasValue);
             Missing=values.Any(v=>!v.HasValue);
-            if(values[1]>.1 && leftOn==null)leftOn=ms;
-            if(values[2]>.1 && rightOn==null)rightOn=ms;
             Metrics["coverage"]=Ratio(observed,total);
             Metrics["leftMinusRight"]=values[1]-values[2];Metrics["onsetGapMs"]=leftOn-rightOn;
             for(int i=0;i<5;i++)Metrics[Channels[i]]=values[i];

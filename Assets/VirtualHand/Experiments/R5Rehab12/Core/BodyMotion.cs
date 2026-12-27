@@ -31,6 +31,7 @@ namespace Neuralife.Rehab
             if(!(bend.LengthSquared()>1e-7 && bend.LengthSquared()<1e6))return false;
             float u=(thigh*thigh-shin*shin+length*length)/(2*length);
             var knee=hip+d*u+Vector3.Normalize(bend)*(float)Math.Sqrt(Math.Max(0,thigh*thigh-u*u));
+            if(!(hip.Y>=0 && knee.Y>=0))return false;
             float dot=Vector3.Dot(knee-hip,ankle-knee)/(thigh*shin);
             leg=new SeatedLeg{Hip=hip,Knee=knee,Ankle=ankle,Heel=ankle+heel,Forefoot=ankle+front,
                 Toe=ankle+toe,HasToe=toeDeg.HasValue,KneeFlexion=Math.Acos(Math.Max(-1,Math.Min(1,dot)))*180/Math.PI};

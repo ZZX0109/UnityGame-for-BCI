@@ -54,7 +54,9 @@ namespace Neuralife.Rehab
                 if(i==0)continue;
                 int a=route[i-1];
                 if(!Open(a,b))return null;
-                d+=Distance(a,b);
+                int leg=Distance(a,b);
+                if(d>int.MaxValue-leg)return null;
+                d+=leg;
             }
             return d;
         }

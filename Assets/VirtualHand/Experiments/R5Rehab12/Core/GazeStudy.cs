@@ -47,7 +47,8 @@ namespace Neuralife.Rehab
         }
         public bool End()
         {
-            if(active==null || !active.Done || active.Locked)throw new InvalidOperationException("incomplete");
+            if(active==null || !active.Done && !active.Locked)throw new InvalidOperationException("incomplete");
+            if(active.Locked){active=null;Excluded++;return false;}
             var items=active.Items;active=null;
             if(Array.Exists(items,t=>t.Visible==0)) {Excluded++;return false;}
             Eligible++;

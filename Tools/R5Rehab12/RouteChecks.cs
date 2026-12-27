@@ -8,12 +8,12 @@ using Neuralife.Rehab;
 static partial class Check
 {
     // Independent all-pairs oracle. No route generation or A* heuristic shared.
-    static int? ReferenceCost(RoomPlan m,int start,int end)
+    static int? ReferenceCost(RoomPlan m,int start,int end,int gap=780)
     {
         const int size=RoomPlan.Count, inf=100000000;
         var dist=new int[size,size];
         for(int i=0;i<size;i++) for(int j=0;j<size;j++)
-            dist[i,j]=i==j?0:m.Doors[i,j]<780 || m.Blocked[i,j]?inf:(int)Vector2.Distance(m.Centers[i],m.Centers[j]);
+            dist[i,j]=i==j?0:m.Doors[i,j]<gap || m.Blocked[i,j]?inf:(int)Vector2.Distance(m.Centers[i],m.Centers[j]);
         for(int k=0;k<size;k++) for(int i=0;i<size;i++) for(int j=0;j<size;j++)
             dist[i,j]=Math.Min(dist[i,j],dist[i,k]+dist[k,j]);
         return dist[start,end]==inf?null:dist[start,end];
@@ -63,6 +63,11 @@ static partial class Check
         door.Doors[0,1]=780;Is(door.Open(0,1),"threshold");
         Is(RoomPlan.LandmarkErrors(new[]{1,2,3},new[]{1,2,1,2,3})==2 &&
             RoomPlan.LandmarkErrors(new[]{1,2},new[]{1,2})==0,"memory");
+        foreach(int width in new[]{550,700,1200})
+        {
+            var other=new RoomPlan(56,width,70);
+            Is(other.Cost(other.Route(0,end))==ReferenceCost(other,0,end,width+140),"chair width");
+        }
         results["M06"]=new{maps=1000,oracleMatches=3000,detours,meanExtraM=extra/1e6,maxExtraM=worst*.001,deadEnds};
     }
 }

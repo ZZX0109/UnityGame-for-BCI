@@ -124,8 +124,8 @@
     "frames": 2000,
     "validChannels": 9770,
     "missing": 230,
-    "singlePointRmse": 0.15317,
-    "regionRmse": 0.00771
+    "singlePointRmse": 0.08982,
+    "regionRmse": 0.00772
   },
   "M11": {
     "samples": 1000,
@@ -142,5 +142,5 @@
     "previews": 43200,
     "resets": 43201
   },
-  "checks": 123956
+  "checks": 123966
 }

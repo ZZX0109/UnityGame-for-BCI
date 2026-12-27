@@ -24,7 +24,7 @@ static partial class Check
             bool hidden=i%90<10;
             for(int k=0;k<15;k++)
             {
-                double dx=(rng.NextDouble()-.5)*.001+(k%3==0 && i%11==0?.009:0);
+                double dx=(rng.NextDouble()-.5)*.001+(k%3==(i/11)%3 && i%11==0?.009:0);
                 double dy=truth[k/3]*.016*(k<3?-1:1)+dx;
                 var p=landmarks[k]+Vector3.UnitY*(float)dy;
                 points[k]=head.P+Vector3.Transform(p,head.Q);
@@ -43,10 +43,20 @@ static partial class Check
             }
         }
         Is(n+missing==10000 && err<one && f.Curve.Count==240,"robust landmarks");
+        Is(!f.Metrics["onsetGapMs"].HasValue,"hidden onset cannot be timed");
+        var observed=new Face();
+        observed.Feed(0,0,0,0,0,0);observed.Feed(40,0,.4,0,0,0);observed.Feed(80,0,.6,.4,0,0);
+        Is(observed.Metrics["onsetGapMs"]==-40,"signed onset delay");
         tracker.Sample(f,40000,default,new Vector3?[15],new double[15]);
         Is(f.Values.All(v=>v==null),"invalid head pose");
         results["M10"]=new{frames=2000,validChannels=n,missing,singlePointRmse=Round(Math.Sqrt(one/n)),regionRmse=Round(Math.Sqrt(err/n))};
 
+        foreach(double dc in new[]{0,999.99,-823.123})
+        {
+            var rest=new ActivationWindow(0,.00001);
+            for(int i=0;i<300;i++)rest.Feed(i,dc);
+            Is(rest.Value==0,"DC-only false detection");
+        }
         var window=new ActivationWindow(.025,.7);
         var hands=new[]{new TerminalHand(),new TerminalHand{Model=1},new TerminalHand{Model=2}};
         int activated=-1,released=-1;

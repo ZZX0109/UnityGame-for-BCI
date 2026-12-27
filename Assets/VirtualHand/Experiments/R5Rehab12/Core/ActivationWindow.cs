@@ -8,7 +8,6 @@ namespace Neuralife.Rehab
         readonly double[] samples;
         readonly double rest,span;
         int last=-1,filled,next;
-        double sum,squares;
         public bool Lost {get;private set;}
         public double? Value {get;private set;}
         public ActivationWindow(double restingRms,double activeRms,int windowMs=50)
@@ -23,13 +22,19 @@ namespace Neuralife.Rehab
             if(Lost || !(Math.Abs(signal)<=1000) || ms<0 || last>=0 && ms-last!=1)
             {Lost=true;Value=null;return null;}
             last=ms;
-            double old=samples[next];
             samples[next]=signal;next=(next+1)%samples.Length;
-            sum+=signal-old;squares+=signal*signal-old*old;
             if(filled<samples.Length)filled++;
             if(filled<samples.Length)return null;
-            double avg=sum/filled;
-            double rms=Math.Sqrt(Math.Max(0,squares/filled-avg*avg));
+            // Center before squaring. E[x²]-E[x]² can trigger on pure DC.
+            double avg=0, squares=0;
+            foreach(double x in samples)avg+=x-samples[0];
+            avg/=filled;
+            foreach(double x in samples)
+            {
+                double centered=(x-samples[0])-avg;
+                squares+=centered*centered;
+            }
+            double rms=Math.Sqrt(squares/filled);
             Value=Math.Min(1,Math.Max(0,(rms-rest)/span));
             return Value;
         }

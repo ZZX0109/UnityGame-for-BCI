@@ -59,5 +59,5 @@ M11,gripper wide,synthetic,8,800,1,0,rejected,object_out_of_range,"{""activation
 M11,gripper narrow,synthetic,8,800,1,1,supported_release,,"{""activation"":null,""apertureMm"":65,""closeMs"":100,""delayMs"":null,""holdMs"":100,""ownership"":null,""trackingErrorMm"":0}"
 M10,正常,synthetic,8,800,1,1,comparison,,"{""BrowLeft"":0,""BrowRight"":0,""JawOpen"":0,""SmileLeft"":0.8,""SmileRight"":0,""coverage"":1,""leftMinusRight"":0.8,""onsetGapMs"":0}"
 M10,反例,synthetic,3,300,0,0,rejected,missing_channels,"{""BrowLeft"":null,""BrowRight"":0.2,""JawOpen"":0,""SmileLeft"":null,""SmileRight"":0.35,""coverage"":0.8,""leftMinusRight"":null,""onsetGapMs"":null}"
-M10,镜像,synthetic,6,600,1,1,comparison,,"{""BrowLeft"":0,""BrowRight"":0,""JawOpen"":0,""SmileLeft"":0,""SmileRight"":0.8,""coverage"":1,""leftMinusRight"":-0.8,""onsetGapMs"":-200}"
+M10,镜像,synthetic,6,600,1,1,comparison,,"{""BrowLeft"":0,""BrowRight"":0,""JawOpen"":0,""SmileLeft"":0,""SmileRight"":0.8,""coverage"":1,""leftMinusRight"":-0.8,""onsetGapMs"":null}"
 M10,单侧,synthetic,4,400,1,1,comparison,,"{""BrowLeft"":0,""BrowRight"":0,""JawOpen"":0,""SmileLeft"":0.8,""SmileRight"":0.8,""coverage"":1,""leftMinusRight"":0,""onsetGapMs"":-100}"

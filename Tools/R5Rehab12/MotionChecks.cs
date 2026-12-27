@@ -41,6 +41,7 @@ static partial class Check
             toe,.43f,.44f,pole,out var leg) && leg.HasToe==toe.HasValue;
         Is(!Case(2,Vector3.UnitZ,0) && !Case(.4f,Vector3.Zero,0) && !Case(.4f,Vector3.UnitZ,56)
             && Case(.4f,Vector3.UnitZ,null),"unreachable or missing toe");
+        Is(!SeatedLeg.Solve(new Vector3(0,.30f,0),new Vector2(0,.55f),0,0,0,.43f,.44f,-Vector3.UnitY,out _),"knee through floor");
         results["M01"]=new{frames,pedals.Hits,pedals.Errors,minKneeDeg=Round(low),maxKneeDeg=Round(high),
             maxLengthErrorMicrons=Round(maxBone*1e6)};
 

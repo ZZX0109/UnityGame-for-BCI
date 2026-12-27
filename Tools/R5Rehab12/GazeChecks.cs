@@ -9,6 +9,9 @@ static partial class Check
     static void GazeTests(string folder)
     {
         var r=new Random(504);
+        var interrupted=new SearchStaircase();
+        interrupted.Begin(0).Step("loss",1);
+        Is(!interrupted.End() && interrupted.Excluded==1 && interrupted.Begin(1).Time==0,"manual new block");
         var staircase=new SearchStaircase();
         int visible=0,excluded=0,missed=0,notTouched=0;
         var n=new int[2];var absent=new int[2];
