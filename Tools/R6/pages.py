@@ -9,7 +9,19 @@ from soft import Net, norm, np
 from trial import dump, revision
 
 
-def turn(seed, nearest=True, loss=None, material_contact=False):
+def first_contact(corners, probe, radius=0.012):
+    """Intersect a pad descending along -Y with eligible corners. No layer identity."""
+    hits = []
+    for i, p in enumerate(corners):
+        q = p - probe
+        if not np.isfinite(q).all() or q @ q > radius**2:
+            continue
+        planar = q[0] ** 2 + q[2] ** 2
+        hits.append((-(p[1] + np.sqrt(max(0.0, radius**2 - planar))), planar, i))
+    return min(hits)[2] if hits else None
+
+
+def turn(seed, nearest=True, loss=None, material_contact=False, *, approach=False):
     rng = random.Random(seed)
     dx, dy, spacing = (
         rng.uniform(-0.012, 0.012),
@@ -24,6 +36,9 @@ def turn(seed, nearest=True, loss=None, material_contact=False):
         j = int(top.grid[-1, 0, idx])
         probe = top.x[j] + [dx, dy, 0.0]
         order = sorted((top, bottom), key=lambda p: norm(p.x[j] - probe))
+        if approach:
+            idx = first_contact([s.x[j] for s in order], probe)
+            order = [] if idx is None else [order[idx]]
         for p in order[:1] if nearest else order:
             if p.grip(hand, j, probe):
                 tips[p, hand] = p.x[j].copy()

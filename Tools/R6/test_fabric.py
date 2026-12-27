@@ -27,6 +27,26 @@ class Contact(unittest.TestCase):
         self.assertGreater(c.counts[0], 0)
         self.assertGreater(c.worst[0], 0.006)
 
+    def test_candidates(self):
+        rng = np.random.default_rng(742)
+        for n in (3, 5, 7, 9, 10):
+            c = Surface(n=n)
+            for _ in range(3):
+                y = c.x + rng.uniform(-0.018, 0.018, c.x.shape)
+                for old, new in zip(c.broad(y), c.candidates(y)):
+                    np.testing.assert_array_equal(old, new)
+        from pages import first_contact
+
+        upper = np.array([0.003, 0.004, 0])
+        lower = np.zeros(3)
+        for order in ([lower, upper], [upper, lower]):
+            i = first_contact(order, np.zeros(3))
+            self.assertIs(order[i], upper)
+            self.assertIsNone(first_contact(order, np.ones(3)))
+        self.assertFalse(
+            turn(71004, loss=4, material_contact=True, approach=True)["pins"]
+        )
+
     def test_rim(self):
         self.assertTrue(rim(0.001)["ok"])
         for f in ("reverse", "support", "back"):

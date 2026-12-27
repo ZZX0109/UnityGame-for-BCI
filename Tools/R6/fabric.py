@@ -9,7 +9,7 @@ from trial import dump
 
 
 class Surface(Cloth):
-    def __init__(self, n=7, material=2, sub=4):
+    def __init__(self, n=7, material=2, sub=4, *, compact=True):
         super().__init__(n, material, sub)
         tri = []
         for i, j in itertools.product(range(n - 1), repeat=2):
@@ -37,6 +37,36 @@ class Surface(Cloth):
             <= 1
         )
         self.counts = [0, 0]
+        # Small grids allow a precomputed topology mask. Keep spatial hashing for large grids.
+        self.pair_masks = []
+        if compact and n <= 9:
+            verts = np.arange(n * n)[:, None]
+            for a, b in ((verts, self.tri), (self.edges, self.edges)):
+                ok = np.ones((len(a), len(b)), bool)
+                for i in a.T:
+                    for j in b.T:
+                        ok &= ~self.near[i[:, None], j[None, :]]
+                if a is b:
+                    ok = np.triu(ok, k=1)
+                self.pair_masks.append((a, b, ok))
+
+    def candidates(self, prev):
+        if not self.pair_masks:
+            return self.broad(prev)
+        lo = np.minimum(self.x, prev)
+        hi = np.maximum(self.x, prev)
+        out = []
+        for l, r, topology in self.pair_masks:
+            ok = topology.copy()
+            low = lo[l].min(1)
+            high = hi[l].max(1)
+            low2, high2 = (low, high) if l is r else (lo[r].min(1), hi[r].max(1))
+            for j in range(3):
+                ok &= low[:, None, j] - high2[None, :, j] < 2 * self.thick
+                ok &= low2[None, :, j] - high[:, None, j] < 2 * self.thick
+            i, k = np.nonzero(ok)
+            out.append(np.column_stack((l[i], r[k])))
+        return tuple(out)
 
     def broad(self, prev):
         """Hash overlapping swept AABBs. Exclude shared vertices and one-ring neighbours."""
@@ -128,7 +158,7 @@ class Surface(Cloth):
         np.add.at(self.x, ids[use], 0.42 * scale[use, :, None] * dx[use, None, :])
 
     def swept(self, old, w, h):
-        vt, ee = self.broad(old)
+        vt, ee = self.candidates(old)
         self.resolve(old, w, vt)
         self.resolve(old, w, ee, True)
 
@@ -152,8 +182,8 @@ class Surface(Cloth):
         return velocity - impulse / mass
 
 
-def towel(case="dual", n=7, sub=4, material=2, trace=None):
-    c = Surface(n, material, sub)
+def towel(case="dual", n=7, sub=4, material=2, trace=None, *, compact=True):
+    c = Surface(n, material, sub, compact=compact)
     peak = 0
     elapsed = []
     for k in range(160):
