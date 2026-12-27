@@ -24,9 +24,10 @@ def audit(root):
         ("carry", 103000),
         ("brake", 104000),
         ("edge", 108000),
+        ("traction", 110000),
     ]:
         d = root / name
-        full = name in ("carry", "brake", "edge")
+        full = name in ("carry", "brake", "edge", "traction")
         main = read(d / ("carriage.json" if full else "guard.json"))
         seeds = main["seeds"]
         if name == "light":
@@ -121,6 +122,7 @@ def audit(root):
                             "Preload": "preload",
                             "Brake": "brake",
                             "EdgeRelief": "relief",
+                            "Traction": "traction",
                         }[arm]
                     ]
                     counts = {
@@ -161,6 +163,20 @@ def audit(root):
                     )
                     if full:
                         row[arm]["cpu_ms"] = sum(r["cpu_ms"] for r in rs) / len(rs)
+                        failed = [r for r in rs if r["refuse"]]
+                        if failed:
+                            row[arm]["mean_refusal_slip_mm"] = sum(
+                                r["slip_mm"] for r in failed
+                            ) / len(failed)
+                        early = [r for r in rs if r["stop"] == "traction_shortfall"]
+                        require(
+                            all(not r["strict"] and 0 < r["abort_tick"] < 96 for r in early),
+                            (name, group, arm),
+                        )
+                        row[arm]["early_vs_success"] = sum(
+                            pair[i]["stop"] == "traction_shortfall" and pair[0]["strict"]
+                            for pair in sub
+                        )
                         wrong = [r for r in rs if r["accepted"] and not r["strict"]]
                         if wrong:
                             row[arm]["worst_accepted"] = max(

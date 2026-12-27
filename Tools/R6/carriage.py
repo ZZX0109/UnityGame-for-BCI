@@ -81,6 +81,47 @@ class Brake(Differential):
         return cmd
 
 
+class Traction(Brake):
+    """Measure transfer of load from table to pads before the horizontal motion."""
+
+    def __init__(self):
+        super().__init__()
+        self.stalled = 0
+
+    def step(self, k, s, encoders):
+        if k == 19 and self.weight >= 1.55:
+            self.light = True  # select the earlier closing schedule
+        cmd = super().step(k, s, encoders)
+        if self.stop or self.hold_height is not None or self.start is None:
+            return cmd
+        # Only while still on the table. Never infer friction from the trial label.
+        if self.start < k < 96:
+            stalled = (
+                s.both
+                and s.stage - s.z > 0.001
+                and s.z < 0.0005
+                and self.weight > 0
+                and s.support > 0.20 * self.weight
+            )
+            self.stalled = self.stalled + 1 if stalled else 0
+            if self.stalled >= 2:
+                self.abort(k, "traction_shortfall", s.stage)
+                return cmd._replace(lift=s.stage)
+        if not self.light or self.start >= 64:
+            return cmd
+        # Reduce acceleration against gravity on both outward and return strokes.
+        if self.start < k < 118:
+            t = (k - self.start) / (118 - self.start)
+        elif 150 <= k < 214:
+            t = (214 - k) / 64
+        else:
+            return cmd
+        a = 0.89
+        return cmd._replace(
+            lift=0.064 * (t * t / a if t < a else 1 - (1 - t) ** 2 / (1 - a))
+        )
+
+
 class EdgeRelief(Brake):
     """When the outer pads advance beyond the stalled middle pair, avoid grazing a side wall."""
 
@@ -273,6 +314,8 @@ def run(path, split):
         "brake": range(104000, 104300),
         "edge-dev": range(107000, 107020),
         "edge": range(108000, 108300),
+        "traction-dev": range(109000, 109020),
+        "traction": range(110000, 110300),
     }[split]
     controllers = (
         (Differential, Brake)
@@ -287,6 +330,9 @@ def run(path, split):
     if split.startswith("edge"):
         controllers = (Brake, EdgeRelief)
         arms = ("brake", "relief")
+    if split.startswith("traction"):
+        controllers = (Brake, Traction)
+        arms = ("brake", "traction")
     blocks = []
     examples = set()
     seen = set()
