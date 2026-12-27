@@ -79,6 +79,8 @@ python Tools/BCIMotorLab/run_csharp.py
 
 `run_csharp.py` 还在临时目录生成 384 份 61 路、512 Hz 记录格式的随机短流，均止于预热阶段。检查输出 `384 recorded-format stops and 6 off-clock mutations`。这只验证数据读取和终止时钟。另在 Python 以随机夹具训练 M1 与 tangent，在 2000 ms 取得首次决策、2125 ms 复核心跳、2188 ms 分别检查正常结束与无效采样。两种终止均应保留一个有效决策，STOP 本身无预测值。未使用个人脑电或设备。
 
+时限专项可运行 `python -m pytest -q Tools/BCIMotorLab/test_integrity.py -k deadline`。每种采样率都以离线随机信号模拟完整 600 秒，实际运行无需等待十分钟。最后一秒整段恒值应得到 `flat_channel`。在相同恒值窗的最后一点同时标无效应得到 `invalid_signal`。全程正常应得到 `duration`。三种情况均只产生一个末尾 STOP。独立 C# 输出中分别核对 `250 Hz final flat window beats deadline`、`512 Hz final flat window beats deadline` 与相邻采样边界。
+
 正常 36 秒合成示例应显示 `termination.status` 为 ended，末包在 36001 ms，独立决策 176 次。带明确无效样本或恒值通道的流显示 signal_loss，保留此前的有效决策。收到 STOP 后继续发送旧包的合成用例必须保持停止。旧版异常文件若保留了预测分数，新校验会拒绝，保留原文件并从原始信号重新解码。
 
 ## 离线阈值和融合预览

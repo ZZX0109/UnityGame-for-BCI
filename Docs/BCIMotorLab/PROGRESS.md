@@ -98,3 +98,7 @@ run_csharp.py 49 项通过，仅独立 .NET 和本机模拟环回。regression.p
 
 修复前 250 Hz 和 512 Hz 的最后一秒刚好恒值时均返回 duration。先修正 Python 后，C# 旧接收器以 invalid_stop 拒绝该文件。现按无效采样、完整恒值窗、时限的顺序终止，均不再产生决策。两种采样率各跑完整 600 秒的随机输入，覆盖正常时限、恒值与末样本同时无效。独立 C# 经 SDK 文件、25 ms 仿真时钟与报告检查，确认末帧丢失和旧包锁止。
 专项 92 项计入全量 Python 的 260 项通过，另有 20 个子测试、1 项 Windows 文件锁跳过与 1 条 anyio 弃用警告。独立 C# 71 项通过，含本地模拟回环。Unity 与所有真机按用户要求暂缓。恢复先运行 test_integrity.py -k deadline 和 run_csharp.py，再复核远端与交接文档。
+
+## 2026-12-27 13:24:04 北京时间 · document offline deadline precedence and final-window checks · 检查点 4086257
+
+代码 4086257 已推送并核验，更新协议、专项复现与测试报告。36 秒合成演示逐字段不变。GitHub 暂无该提交工作流结果。未运行 Unity 或真机。恢复后先比较远端与 HEAD，再按 LOCAL_VALIDATION 的时限专项复测，后续检查末块跨输入分片的停止边界。

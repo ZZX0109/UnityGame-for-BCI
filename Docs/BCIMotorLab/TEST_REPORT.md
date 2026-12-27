@@ -2,6 +2,19 @@
 
 云端 Linux，2026-12-26 UTC。基线 `715605452859f6e0b42edceff029552aadd85297`。Python 回归对应 `a15d6be` 的 Python 源码。当天的纯 C# 测试和兼容编译对应 `8911cc7` 的运行时代码。工程使用 Unity 2022.3.62f3c1，云端无该 Editor。
 
+## 2026-12-27 13:17 北京时间离线复查
+
+代码 `40862573dcc96213809fba72725c22edc0c6f13b`。从 `1a55c6f` 恢复。修复前 250 Hz 和 512 Hz 两个专项均失败，解码器在最后一秒刚好成为恒值时仍输出正常到期。更正 Python 后，旧 C# 读取该文件报 `invalid_stop`。两端均已修复。
+
+| 范围 | 实测结果 |
+| --- | --- |
+| 时限碰撞 | 两种采样率各 3 条完整 600 秒离线随机输入。末点无效与整秒恒值同时发生时为 invalid_signal，只有恒值为 flat_channel，两者质量均为 lost。清洁输入为 duration、ok。未读取时限后的块。末包没有分数、预测与新决策 |
+| Python | `python -m pytest -q Tools/BCIMotorLab` 92 项通过，包含在完整回归中。`python Tools/BCIMotorLab/regression.py --urdf /workspace/scratch/right.urdf` 常规 147 项及旧脚本 14、20、33、32、12、2 项，共 260 项通过，另计 20 个子测试。Windows 文件锁跳过 1 项，anyio 弃用警告 1 条。历史打包使用临时测试替身 |
+| 独立 C# | `python Tools/BCIMotorLab/run_csharp.py` 71 项通过。SDK 预检、每 25 ms 会话推进和报告保留 lost 与 flat_channel。验证时限前最后可用采样 599996 和 599998 ms、到期原因冲突及停止后锁定。含本机模拟回环 |
+| 原示例 | `python -m Tools.BCIMotorLab.evaluate --demo` 输出与之前的 36 秒合成示例逐字段一致。176 次决策，157 接受、19 拒判 |
+
+使用合成域分类器和随机训练的 61 路 tangent 测试夹具，不评价受试者表现。未运行 Unity 或真机。GitHub 未返回该代码提交的工作流记录。
+
 ## 2026-12-27 13:03 北京时间离线复查
 
 代码 `2579dc7b8f9ea110916af81b1192a6e9115ed1a5`。从 `905c0e4` 恢复。512 Hz 第 96 点对应 187.5 ms，解码器按绝对时间输出 188 ms。旧 Python 与 C# 校验按相对块时长取整，只接受 187 ms。正常结束与信号丢失均可复现。初版测试将前后各 1 ms 都视为非法，检查发现相邻样本可能正好落在其中一个时间点，已将反例限定为半毫秒时相反的舍入结果。两端在修复前都拒绝了正确的 188 ms。
