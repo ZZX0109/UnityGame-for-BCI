@@ -46,20 +46,50 @@ def point(x):
     return tuple(number(i) for i in x)
 
 
+CHANNELS = ("mouse", "keyboard", "host", "bci", "unknown")
+
+
+def provenance(samples, declared=None):
+    """Observed spans only. Gaps, pauses and intervals after the last sample are not imputed."""
+    require(declared is None or declared in CHANNELS)
+    spans, seen = [], set()
+    previous = -1
+    split = False
+    for ms, channel in samples:
+        require(type(ms) is int and ms >= previous and (channel is None or channel in CHANNELS))
+        previous = ms
+        if channel is None:  # pause or focus boundary
+            split = True
+            continue
+        if split or not spans or spans[-1]["channel"] != channel:
+            spans.append(dict(channel=channel, first_ms=ms, last_ms=ms, samples=0))
+        spans[-1]["last_ms"] = ms
+        spans[-1]["samples"] += 1
+        seen.add(channel)
+        split = False
+    takeover = "mouse" in seen and (declared == "bci" or "bci" in seen)
+    return dict(group="mixed" if len(seen) > 1 or takeover else next(iter(seen), "none"),
+                mouse_takeover=takeover, unknown="unknown" in seen, spans=spans)
+
+
 def audit(doc):
     require(doc["schema"] == "host-trace/1" and doc["module"] in GAMES)
     game = doc["module"]
     require(doc["source"] in ("fixture","export") and type(doc["seed"]) is int)
     active = paused = ended = held = finished = False
     active_ms = last = 0
-    inputs, issues, times, timings, errors = set(), [], [], [], []
+    samples, issues, times, timings, errors = [], [], [], [], []
+    timeline, invalid_gaze = [], []
+    withdrawn = gaze_gap = island = None
+    rearm = False
+    require(doc.get("pause_policy", "freeze") in ("freeze","release"))
     stats = Counter()
     mode = direction = hazard = hold_start = None
     stack = []
     require(isinstance(doc["events"],list) and doc["events"])
     for i, e in enumerate(doc["events"], 1):
         t, kind, source = e["ms"], e["event"], e["input"]
-        require(type(t) is int and t >= last and source in ("mouse","keyboard","host","bci","system"))
+        require(type(t) is int and t >= last and source in (*CHANNELS, "system"))
         if active and not paused:
             active_ms += t-last
         last = t
@@ -85,17 +115,29 @@ def audit(doc):
             if held:
                 stats["unfinished_holds"] += 1
         elif kind in ("pause","blur","resume"):
+            if paused == (kind != "resume"):
+                flag("duplicate_pause_boundary")
+            samples.append((active_ms, None))
             paused = kind != "resume"
+            if game == "rhythm" and held and paused and doc.get("pause_policy") == "release":
+                held = False
+                rearm = True
+                stats["cancelled_holds"] += 1
             direction = None
         elif paused:
-            if kind == "up" and game == "rhythm":
+            if kind == "up" and game == "rhythm" and (held or rearm):
+                if rearm:
+                    stats["orphan_release"] += 1
+                    continue
                 held = False
                 stats["cancelled_holds"] += 1
             else:
                 flag("during_pause")
         else:
-            if source != "system":
-                inputs.add(source)
+            is_input = kind in ("shot","sample","down","up","direction","withdraw",
+                                "confirm","move","undo","reset")
+            if is_input:
+                samples.append((active_ms, "unknown" if source == "system" else source))
             if game == "pointer" and kind in ("shot","sample"):
                 require(all(type(e[key]) is int and e[key] >= 0 for key in ("draw_frame","input_frame")))
                 if (kind == "shot") != (mode == "aim") or e["draw_frame"] != e["input_frame"]:
@@ -111,6 +153,10 @@ def audit(doc):
                     flag("alignment")
                 stats[kind] += 1
             elif game == "rhythm" and kind in ("down","up"):
+                if rearm and kind == "up":
+                    stats["orphan_release"] += 1
+                    continue
+                rearm = False
                 if (kind == "down") == held:
                     flag("duplicate_edge")
                     continue
@@ -122,32 +168,63 @@ def audit(doc):
                     times.append(duration)
                     require(number(doc["hold_ms"]) > 0)
                     stats["short" if duration < doc["hold_ms"] else "full"] += 1
-            elif game == "traffic" and kind in ("direction","withdraw","hazard","position","gaze"):
-                if kind == "direction":
+            elif game == "traffic" and kind in ("direction","withdraw","hazard","position","gaze","island_enter","island_exit"):
+                if kind != "position" and kind != "gaze":
+                    timeline.append(dict(event=kind,ms=active_ms))
+                if kind == "island_enter":
+                    if island is not None:
+                        flag("duplicate_island")
+                    island = active_ms
+                elif kind == "island_exit":
+                    if island is None or direction is None:
+                        flag("bad_island_resume")
+                    else:
+                        stats["island_wait_ms"] += active_ms-island
+                        stats["island_resumes"] += 1
+                    island = None
+                elif kind == "direction":
+                    if withdrawn is not None:
+                        flag("direction_before_stop_evidence")
+                        withdrawn = None
                     direction = e["direction"]
-                    require(direction in (-1,1))
+                    require(type(direction) is int and direction in (-1,1))
                 elif kind == "withdraw":
                     direction = None
+                    withdrawn = active_ms
                 elif kind == "hazard":
                     if hazard is not None:
                         flag("unresolved_hazard")
                     hazard = active_ms
                 elif kind == "gaze":
                     if e["sensor"] == "eye" and e["valid"] is True:
+                        if gaze_gap is not None:
+                            invalid_gaze.append([gaze_gap, active_ms])
+                            gaze_gap = None
+                        require(type(e["on_target"]) is bool)
                         stats["eye_hits"] += int(e["on_target"] is True)
                         stats["eye_samples"] += 1
                     else:
+                        if gaze_gap is None:
+                            gaze_gap = active_ms
                         stats["gaze_unknown"] += 1
                 else:
                     step = number(e["delta"])
                     if step and (not direction or direction*step < 0):
                         flag("movement_after_stop")
-                    if hazard is not None and not step:
-                        timings.append(active_ms-hazard)
-                        hazard = None
+                    if not step and withdrawn is not None:
+                        timeline.append(dict(event="stop", ms=active_ms, withdraw_stop_ms=active_ms-withdrawn))
+                        if hazard is not None and withdrawn >= hazard:
+                            timings.append(active_ms-hazard)
+                            hazard = None
+                        withdrawn = None
                     a,b = point(e["player"]),point(e["vehicle"])
                     require(a[0] < a[1] and b[0] < b[1] and type(e["same_lane"]) is bool)
-                    stats["collision_samples"] += int(e["same_lane"] and max(a[0],b[0]) < min(a[1],b[1]))
+                    collision = e["same_lane"] and max(a[0],b[0]) < min(a[1],b[1])
+                    if collision:
+                        timeline.append(dict(event="collision_sample", ms=active_ms))
+                        if island is not None:
+                            flag("island_collision")
+                    stats["collision_samples"] += int(collision)
                     stats["goal_samples"] += int(e["at_goal"] is True)
             elif game == "claw" and kind in ("preview","confirm"):
                 if kind == "preview":
@@ -180,9 +257,15 @@ def audit(doc):
                     flag("illegal_progress")
             else:
                 flag("unsupported_event")
-    input_type = "mixed" if len(inputs)>1 else next(iter(inputs), "none")
+    if withdrawn is not None:
+        issues.append(dict(row=i, ms=last, reason="missing_stop_evidence"))
+    if gaze_gap is not None:
+        invalid_gaze.append([gaze_gap, active_ms])
+    channels = provenance(samples, doc.get("declared_input"))
+    input_type = channels["group"]
     return dict(module=game, mode=mode, source=doc["source"], seed=doc["seed"], input=input_type,
-                ended=ended, eligible_bci=finished and hazard is None and input_type=="bci"
+                channels=channels, timeline=timeline, invalid_gaze_ms=invalid_gaze,
+                ended=ended, eligible_bci=finished and withdrawn is None and hazard is None and input_type=="bci"
                 and doc["source"]=="export" and not issues and not held and not paused,
                 active_ms=active_ms, counters=dict(stats), hold_ms=times,
                 alignment_error=errors, hazard_stop_ms=timings, open_hazard=hazard is not None,

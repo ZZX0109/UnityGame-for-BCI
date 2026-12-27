@@ -17,3 +17,42 @@ python -B entry.py --trace /path/one-round.json --out round.json
 - claw 检查提前泄露、确认与取消。其余三类按前后状态摘要检查非法推进、撤销及重装。legal 由独立规则或人工复核提供，此工具不证明关卡几何可行。
 
 尚需真实宿主日志映射、每关回归、DPI/输入链和发布回退实测。任一 issues、未结束、未解决危险均须回查该行，不能作为宿主通过证据。
+
+## 逐事件复算与证据边界
+
+`python3 -B -m unittest -v` 执行纯合成回归。每个入口都只检查已有记录，不能改变应用行为。保留原始文件及其版本到授权的本地目录，不提交真实记录。示例字段和可直接运行的合成记录见 [test_replay.py](test_replay.py)。外部应用的私有映射应单独保管。
+
+### 输入来源、暂停与停步
+
+`entry.py` 的 `host-trace/1` 支持下列补充字段。
+
+- G02 用 declared_input 指明本局预期渠道，实际渠道按每次操作的 input 分段。channels.spans 包含首末样本有效毫秒与样本数，暂停切段。unknown 表示无从判断，host 仅表示宿主转发。预期脑控而样本均为鼠标也列为 mixed。系统生成的位置采样不充当输入。跨段空白不补时，不能据此推算连续脑控的占空比。
+- G03 菜单仅允许鼠标启动，失焦时中止坐标检查，resume 后用当帧 origin_px、scale、draw_frame、input_frame 重新核对。测试覆盖 3 种缩放的九点、负坐标窗口原点和失焦跨屏恢复。正式多屏、真实点击及同帧证据仍需另采。
+- G04 默认 pause_policy 为 freeze，剔除暂停时长后续算。若宿主在暂停时释放按键，明确设置 release，恢复后必须重新按下，孤立抬键计作 orphan_release。island_enter 与 island_exit 标记进入安全岛及恢复方向后离开。碰撞采样数不能直接当作独立碰撞次数。
+- G16 timeline 使用去暂停的活动毫秒，依次核对 hazard、withdraw 和首次零位移 position，退键后仍移动会报告异常。少一环时不补停步时间。invalid_gaze_ms 汇总显式无效区间，未测得有效眼动时 eye_hits 为空。
+
+### 独立的行为记录
+
+在仓库外新建独立目录，放入 UTF-8 的 events.json，运行 `python3 -B replay.py /path/to/evidence`。schema 填 replay/1，source 为 fixture 或 export，game 与 events 的约定见下表。各事件均需 event 和不倒退的整数毫秒 ms。输入渠道不可按文件名、设备标签或预定实验分组补写。测试例均为自造。
+
+| game | 所需事件与字段 | 核对结果 |
+| --- | --- | --- |
+| pointer | start 带 mode 与 input，可选 declared。pursuit 的 sample 记 error，aim 的 shot 记 trial、distance、radius、blocked、hit。以 finish 或 cancel 收尾 | 两模式独立。追踪仅给采样点平均误差，打靶按距圆心距离和遮挡重算。重复试次或异常命中不计分 |
+| sokoban | level 后按方向 action 配对 request、result。outcome 取 push、walk、blocked_push、wall，另记 undo、complete | 首次决策延迟、推箱与无效推动、撞墙、撤销和完成数。缺失的首次决策保持空值 |
+| claw | trial、confirm、result 用 id 关联。confirm 记录 input，result 记录 hit 及 success、near 或 miss。preview 只传已向玩家显示的字段。末尾 finish 或 cancel | 逐次确认来源与三类结局。未确认、提前泄露、异常、取消或未结束不给成绩。界面可见性需核对画面 |
+| traffic | level 提供 seed 和 finish。motion 给 position，collision 给同一时点的 position、half_width、half_depth、lane 区间、vehicle_length 和 vehicle_offset。goal 取最后一次位置 | 按已有几何样本核查碰撞和越过终点。采样间漏碰与车辆生成过程需单独复测 |
+| towers | preview 的 goal 与 level 的 initial、goal、capacities、game、level 核对。place 或 reject 记录 from、to、piece，complete 附 level、moves、illegal | 顺序重放三关汉诺塔和两关伦敦塔，复查非法推进与到达目标 |
+| lock | level 含 level 和 pieces，partial、extract 记录 piece 和三轴 before、after，另记 undo、reset、complete | 复算位移连续性、撤销栈和独立抽出数量。目标图、误点、双通道与独立许可状态图另见 [Acceptance.md](Acceptance.md) |
+
+### 直接读取 Unity 三维过街 JSONL
+
+按公开项目 [StreetEventLog](https://github.com/ZZX0109/UnityGame-for-BCI/blob/5d2b2351070974c0c87d73927c36bc864b46ad8e/Assets/StreetCrossing/Scripts/Save/StreetEventLog.cs) 和 [StreetResearchLog](https://github.com/ZZX0109/UnityGame-for-BCI/blob/5d2b2351070974c0c87d73927c36bc864b46ad8e/Assets/StreetCrossing/Scripts/Save/StreetResearchLog.cs) 的原生行结构分别运行。文件名以实际导出为准。
+
+```sh
+python3 -B street.py /path/to/local-copy Logs/attempt.jsonl
+python3 -B street.py /path/to/local-copy Research/channels.jsonl
+```
+
+两流分别生成会话标识。工具逐文件核查，拒绝跨会话、场景、记录类型拼接。在同次尝试中按 simulationSeconds 转毫秒。NearMiss、VehicleConflictAtEntry、Collision、CrossingEnd 为原始预警、接触或结束记录，无法确认首次可见危险、退键和实际停步。只有额外埋点 HazardOnset、InputWithdrawn、MotionStopped 按顺序齐备才计算耗时，旧版缺项留空。眼动注册行、相机方向和 measured=false 均不计眼动样本。没有独立目标区域时 eye_hits 始终为空。缺测区间终点 null 表示该流内未观测到恢复。
+
+目前 3D 导入回归使用合成行，正式 Unity 和设备记录仍需实测。终端结果中的 device_acceptance 固定为 NOT_TESTED。

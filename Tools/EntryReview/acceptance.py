@@ -228,10 +228,20 @@ def puzzles(doc, root):
         require(key[0] in PUZZLES and key[1] in ("mouse", alternate) and key not in runs,
                 "Unknown or duplicate puzzle run")
         runs[key] = run["levels"]
+    combined = doc.get("layout") == "combined"
+    if combined:
+        for channel in ("mouse", alternate):
+            sequence = [run["game"] for run in doc["runs"]
+                        if run["input"] == channel and run["game"] != "luban"]
+            if sequence != ["hanoi", "london"]:
+                issues.append(f"tower_{channel}_order")
+    require(doc.get("layout", "separate") in ("separate", "combined"))
     for game in PUZZLES:
         levels = doc["reference"][game]
+        order = {"hanoi": [1, 2, 3], "london": [4, 5]}.get(game) if combined else None
+        order = order or [1, 2, 3, 4, 5]
         require(all(type(s["level"]) is int for s in levels) and
-                [s["level"] for s in levels] == [1,2,3,4,5], "Five ordered reference levels required")
+                [s["level"] for s in levels] == order, "Incorrect reference order")
         hashes = []
         for spec in levels:
             actual = digest(checked(root, spec["image"]))
@@ -239,7 +249,7 @@ def puzzles(doc, root):
             hashes.append(actual)
         for channel in ("mouse", alternate):
             rows = runs.get((game, channel), [])
-            if len(rows) != 5:
+            if len(rows) != len(order):
                 issues.append(f"{game}_{channel}_incomplete")
             for spec, row, target in zip(levels, rows, hashes):
                 review = audit_level(game, spec, row, channel, target)
