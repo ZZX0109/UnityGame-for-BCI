@@ -117,6 +117,7 @@ def demo(a, path):
             brake=a.coupled,
             track_axis=a.track_axis,
             smooth_move=a.ease,
+            ramp=a.ramp,
             loss_tick=a.loss_tick,
             regrasp=command == "regrasp",
             guided=command == "retry",
@@ -137,6 +138,7 @@ def demo(a, path):
                     argument=value,
                     track_axis=a.track_axis,
                     smooth_move=a.ease,
+                    ramp=a.ramp,
                     loss_tick=a.loss_tick,
                     policy=policy,
                     seed=a.seed,
@@ -186,7 +188,12 @@ def main():
         type=int,
         help="missing thumb tick in recover/regrasp",
     )
+    p.add_argument(
+        "--ramp", action="store_true", help="four-step hand acceleration on translation"
+    )
     a = p.parse_args()
+    if a.ramp and a.ease:
+        p.error("--ramp and --ease are exclusive")
     if a.net and a.command != "parity":
         p.error("--net requires parity")
     if not 0 <= a.loss_tick < 441:
@@ -196,7 +203,7 @@ def main():
     if a.trim and not a.coupled:
         p.error("--trim requires --coupled")
     if (
-        a.trim or a.track_axis or a.settle or a.ease or a.loss_tick != 162
+        a.trim or a.track_axis or a.settle or a.ease or a.ramp or a.loss_tick != 162
     ) and a.command != "demo":
         p.error("assistance options require demo")
     if a.source == "grabmyo" and a.command != "demo":

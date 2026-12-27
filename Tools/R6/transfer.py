@@ -53,6 +53,7 @@ def coupled_trial(
     brake=False,
     track_axis=False,
     smooth_move=False,
+    ramp=False,
     loss_tick=162,
 ):
     r, rows = measure(s, method)
@@ -73,6 +74,7 @@ def coupled_trial(
         brake=brake,
         track_axis=track_axis,
         smooth_move=smooth_move,
+        ramp=ramp,
         loss_tick=loss_tick,
         trace=trace,
         guided=guide,

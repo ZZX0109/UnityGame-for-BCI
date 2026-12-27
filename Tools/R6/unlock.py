@@ -91,6 +91,11 @@ def transfer_step(step):
     return 0.074 * (0.2 if a == 1 else 0.8 if a == 2 else 1.0) / 25.0 if a > 0 else 0.0
 
 
+def ramp_step(step):
+    # Include the unused transition sample. Four-step ramps, symmetric on both ends.
+    return 0.074 * max(0, min(4, step, 29 - step)) / 100
+
+
 def trial(
     s,
     policy="both",
@@ -109,6 +114,7 @@ def trial(
     brake=False,
     track_axis=False,
     smooth_move=False,
+    ramp=False,
     loss_tick=162,
 ):
     mode = "need" if policy in ("exo", "both") else "none"
@@ -244,9 +250,14 @@ def trial(
                 enter("move", k)
                 shift[:] = 0
         elif phase == "move":
-            shift[0] = transfer_step(u) if smooth_move else 0.074 / 27
+            shift[0] = (
+                ramp_step(u)
+                if ramp
+                else transfer_step(u) if smooth_move else 0.074 / 27
+            )
             if u > 27:
-                shift[:] = 0
+                if not ramp:
+                    shift[:] = 0
                 if task == "X05":
                     enter("lower", k)
                 else:

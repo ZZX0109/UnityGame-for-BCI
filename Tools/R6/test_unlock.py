@@ -93,6 +93,36 @@ class Chain(unittest.TestCase):
             "cancel",
         )
 
+    def test_distributed_acceleration(self):
+        from transfer import coupled_trial
+        from unlock import ramp_step
+
+        profile = [ramp_step(i) for i in range(30)]
+        self.assertAlmostEqual(sum(profile), 0.074)
+        self.assertEqual(profile, profile[::-1])
+        self.assertLessEqual(
+            max(abs(a - b) for a, b in zip(profile, profile[1:])), 0.000741
+        )
+        for seed, tick, reason in [(83009, 156, "lost_support"), (83071, 174, "slip")]:
+            args = dict(
+                method="trim",
+                fault="recover",
+                track_axis=True,
+                brake=True,
+                regrasp=True,
+                loss_tick=tick,
+            )
+            self.assertEqual(
+                coupled_trial(scenario(seed), smooth_move=True, **args)["reason"],
+                reason,
+            )
+            self.assertTrue(
+                coupled_trial(scenario(seed), ramp=True, **args)["recovered"]
+            )
+        self.assertFalse(
+            trial(scenario(71004), fault="thumb", ramp=True, regrasp=True)["ok"]
+        )
+
     def test_touchdown(self):
         from transfer import coupled_trial
 

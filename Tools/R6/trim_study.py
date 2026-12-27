@@ -54,15 +54,34 @@ def run(dest, task, split):
     if folder.is_relative_to(ROOT):
         raise ValueError("external report only")
     folder.mkdir(exist_ok=False)
-    if task not in ("F", "turn", "nominal", "effort", "jitter", "corner"):
+    if task not in (
+        "F",
+        "turn",
+        "nominal",
+        "effort",
+        "jitter",
+        "corner",
+        "ramp",
+        "fixed",
+        "control",
+    ):
         raise ValueError(task)
     reach = task in ("F", "effort")
     scene = coupled.scene if reach else unlock.scenario
-    start = {"effort": 82000, "jitter": 83000, "corner": 84000}.get(task, 79000)
+    start = {
+        "effort": 82000,
+        "jitter": 83000,
+        "corner": 84000,
+        "ramp": 85000,
+        "fixed": 86000,
+        "control": 87000,
+    }.get(task, 79000)
     seeds = {"dev": range(71000, 71020), "confirm": range(start, start + 100)}[split]
     previous = [71000, 72000, 75000, 77000] if split == "confirm" else []
     previous.extend(
-        v for v in (79000, 82000, 83000) if v < start and split == "confirm"
+        v
+        for v in (79000, 82000, 83000, 84000, 85000, 86000)
+        if v < start and split == "confirm"
     )
     exclude = {
         digest(scene(i))
@@ -78,12 +97,18 @@ def run(dest, task, split):
         arms = ["bounded", "trim", "settle"]
     if task in ("jitter", "corner"):
         arms = ["trim+axis", "trim+ease+axis", "settle+ease+axis"]
+    if task in ("ramp", "fixed", "control"):
+        arms = ["trim+axis", "trim+ramp+axis"]
     rows = []
-    fault = "recover" if task in ("turn", "jitter", "corner") else ""
+    fault = "recover" if task in ("turn", "jitter", "corner", "ramp", "fixed") else ""
     inputs = []
     for k in seeds:
         s = scene(k)
-        tick = random.Random(612170 + k).randint(150, 175) if task == "jitter" else 162
+        tick = (
+            random.Random(612170 + k).randint(150, 175)
+            if task in ("jitter", "ramp")
+            else 162
+        )
         h = digest(s)
         if h in exclude:
             raise ValueError("duplicate")
@@ -104,6 +129,7 @@ def run(dest, task, split):
                     brake=True,
                     track_axis=arm.endswith("+axis"),
                     smooth_move="+ease" in arm,
+                    ramp="+ramp" in arm,
                     loss_tick=tick,
                 )
             )
