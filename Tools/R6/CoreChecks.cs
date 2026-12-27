@@ -221,6 +221,11 @@ static class CoreChecks
             enc[2]=0;load=new TransferPilot(policy);
             for(int k=0;k<264;k++)load.Step(k,default,enc);
             Verify(load.Reason=="no_opposition"&&load.Release<0&&!load.Step(264,default,enc),"unsupported release");
+            load=new TransferPilot(policy);
+            for(int k=0;k<70;k++)load.Step(k,k<67?default:sample,enc);
+            Verify(load.Release==69&&load.Reason=="no_opposition","support dwell");
+            load.Stop();
+            Verify(!load.Step(70,sample,enc)&&load.Trim==0&&load.Limit==0&&load.Lift==0,"explicit transfer stop");
         }
         foreach(var mode in new[]{FingerPilot.Aid.Manual,FingerPilot.Aid.Hint,FingerPilot.Aid.Plan}){
             var fp=new FingerPilot(mode,-40);

@@ -4,6 +4,21 @@ namespace Neuralife.R6.Tests
 {
     public class R6Tests
     {
+        [TestCase(TransferPilot.Policy.Braked)]
+        [TestCase(TransferPilot.Policy.Early)]
+        [TestCase(TransferPilot.Policy.Rim)]
+        public void TransferOnlyReleasesUnderSupport(TransferPilot.Policy policy){
+            var sim=new TransferPilot(policy);
+            var encoders=new double[5];
+            for(int k=0;k<67;k++)Assert.IsTrue(sim.Step(k,default,encoders));
+            Assert.AreEqual("no_opposition",sim.Reason);
+            Assert.AreEqual(-1,sim.Release);
+            for(int k=67;k<70;k++)
+                Assert.IsTrue(sim.Step(k,new TransferPilot.Sample{Support=2},encoders));
+            Assert.AreEqual(69,sim.Release);
+            sim.Stop();Assert.IsFalse(sim.Step(70,default,encoders));
+            Assert.Zero(sim.Limit);Assert.Zero(sim.Trim);Assert.Zero(sim.Lift);
+        }
         [TestCase(5)]
         [TestCase(7)]
         [TestCase(9)]
