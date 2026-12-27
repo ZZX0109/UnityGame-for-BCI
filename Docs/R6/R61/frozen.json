@@ -1,0 +1,75 @@
+{
+  "split": "confirm",
+  "main": [
+    72000,
+    100
+  ],
+  "pad": [
+    73000,
+    300
+  ],
+  "tasks": {
+    "Bkey": [
+      "manual",
+      "hint",
+      "bounded"
+    ],
+    "Bdriver": [
+      "manual",
+      "hint",
+      "bounded"
+    ],
+    "Dreduced": [
+      "fixed",
+      "adaptive"
+    ],
+    "Dslick": [
+      "fixed",
+      "adaptive"
+    ],
+    "Droll": [
+      "manual",
+      "hint",
+      "plan"
+    ],
+    "X04": [
+      "none",
+      "fixed",
+      "need"
+    ],
+    "X05": [
+      "none",
+      "both"
+    ],
+    "X02": [
+      "exo",
+      "both",
+      "both+center"
+    ],
+    "X05_key_unlock": [
+      "none",
+      "none+center",
+      "exo",
+      "exo+center",
+      "plan",
+      "plan+center",
+      "both",
+      "both+center"
+    ]
+  },
+  "code": {
+    "rigid": "ce38c12d94f1786063f2918af90e2e8fba37fd4cc4a5cff1380f7ac00ee25422",
+    "socket6": "4d2504288c5c71db6cb11376ee3714ba6e3edc80c3cb19b68ad9cb15eb92fe42",
+    "unlock": "6c14b2f8d3117b5b021b2b853155d8e98d349b9d85e391d5aec9ec171940b75d",
+    "exo": "061cef9826ddb8b7e0e3001b4ba7e5b2c8f7ab30b61e63a64fe7f03b7da53384",
+    "emg": "2d2e0cbfa448e3da0014f8ff71fd51c4eae9e5473f946bd5b59da08fe15692b8",
+    "bench": "c681416d9eb83dfec50671c67258e7264e6db17e2639f714303cc4d316e32f15",
+    "mechanism": "19cd15b68571429fd85cfd231efa3884bff8f2cbe14c7cfa2dc588ff0aa81ab0",
+    "tracking": "4c2d97aeb9167bb2f55a4b3949b827a00b5443f59f2ca1800613f830716a5862",
+    "body": "4bdee5eeba38553651a3e58ede8e1ce93b3254cc4711a546e2017ab6203b3b40",
+    "historical": "f3b62b66cff73aaf399fa2577222e932134fb7b5cc0bfdc7f6674a9ae3a585ae"
+  },
+  "version": "R6.1.1",
+  "retries": 3,
+  "key_budget_ticks": 441
+}

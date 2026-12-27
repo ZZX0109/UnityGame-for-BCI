@@ -88,8 +88,8 @@ def uci(path):
             )
 
 
-def grab(folder, day, gesture):
-    name = f"session{day}_participant1_gesture{gesture}_trial1"
+def grab(folder, day, gesture, person=1):
+    name = f"session{day}_participant{person}_gesture{gesture}_trial1"
     path = Path(folder) / name
     header = [
         s.split()
@@ -116,7 +116,7 @@ def grab(folder, day, gesture):
         gain, zero = re.fullmatch(r"([.0-9eE+-]+)\((-?\d+)\)/mV", ch[2]).groups()
         out.append((x[:, i].astype(float) - int(zero)) / float(gain))
     return Record(
-        1,
+        person,
         day,
         name,
         np.arange(10240) * 1000 / 2048,
