@@ -1,0 +1,46 @@
+{
+  "M02": {
+    "frames": 10000,
+    "eligible": 9450,
+    "excluded": 550,
+    "rawRmsMm": 4.60499,
+    "filteredRmsMm": 2.38346,
+    "peakMm": 7.3413,
+    "latchedFaults": 6
+  },
+  "M05": [
+    {
+      "factor": "gain",
+      "n": 250,
+      "rawRmsMm": 5.0168,
+      "rawRmsDeg": 1.47983,
+      "meanDisplayDeltaMm": 63.67513,
+      "meanDisplayDeltaDeg": 0
+    },
+    {
+      "factor": "off",
+      "n": 250,
+      "rawRmsMm": 5.0168,
+      "rawRmsDeg": 1.47983,
+      "meanDisplayDeltaMm": 0,
+      "meanDisplayDeltaDeg": 0
+    },
+    {
+      "factor": "delay",
+      "n": 250,
+      "rawRmsMm": 5.0168,
+      "rawRmsDeg": 1.47983,
+      "meanDisplayDeltaMm": 20.55915,
+      "meanDisplayDeltaDeg": 8.04176
+    },
+    {
+      "factor": "offset",
+      "n": 250,
+      "rawRmsMm": 5.0168,
+      "rawRmsDeg": 1.47983,
+      "meanDisplayDeltaMm": 30,
+      "meanDisplayDeltaDeg": 0
+    }
+  ],
+  "checks": 40908
+}

@@ -65,6 +65,7 @@ static partial class Check
     }
     static void Main(string[] args)
     {
+        if(args.Length==2 && args[0]=="research") {Research(args[1]);return;}
         if(args.Length>0 && args[0]=="read") {Environment.ExitCode=Import(args);return;}
         if(args.Length>0 && args[0]=="profiles") {Profiles();return;}
         if(args.Length>0 && args[0]=="scenarios") {Scenarios();return;}
