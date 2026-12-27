@@ -96,7 +96,7 @@ def _measurements(data):
 
 
 def checked(blocks, origin):
-    identity = stamp = None
+    identity = stamp = anchor = None
     first = 0
     for seq, b in enumerate(blocks, 1):
         _clock(b.seq, b.first, b.hz, seq, first)
@@ -111,13 +111,22 @@ def checked(blocks, origin):
         if identity and current != identity:
             raise ValueError("stream changed")
         if origin == "live":
-            if (b.unit.startswith("GDF:") or type(b.device_ns) is not int or b.device_ns < 0
-                    or (stamp is not None and (b.device_ns <= stamp or
-                        abs((b.device_ns - anchor) * b.hz / 1e9 - first) > 1))):
+            if b.unit.startswith("GDF:") or type(b.device_ns) is not int or b.device_ns < 0:
                 raise ValueError("unmapped or discontinuous acquisition clock")
             if stamp is None:
                 anchor = b.device_ns
-            stamp = b.device_ns
+            else:
+                # A shift can be small relative to the first block yet span
+                # two samples relative to the last one. Compare in integer
+                # nanoseconds times Hz to avoid rounding long timestamps.
+                ns = 1_000_000_000
+                hz = int(b.hz)
+                total = (b.device_ns - anchor) * hz - first * ns
+                local = (b.device_ns - stamp) * hz - previous_size * ns
+                # At exactly -1 the first sample repeats the previous last.
+                if abs(total) > ns or not -ns < local <= ns:
+                    raise ValueError("discontinuous acquisition clock")
+            stamp, previous_size = b.device_ns, len(b.data)
         # Validate the entire transport block before interpreting sample loss.
         data = _measurements(b.data)
         identity, first = current, b.stop
