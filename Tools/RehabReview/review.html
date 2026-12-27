@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<title>训练与仿真复盘</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#153039;background:#edf2f3;font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1250px;margin:auto;padding:32px 3.2vw}
+header{background:#0e323d;border-radius:16px;color:#f4feff;padding:22px 25px;display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;align-items:center}
+h1,h2,p,h3{margin:0}h1{font-size:25px}header p{color:#b4d7dc}header small{font-size:11px;letter-spacing:.14em;color:#74d9c8;font-weight:700}
+header span{background:#214955;padding:6px 12px;border-radius:8px}
+nav{display:flex;gap:7px;flex-wrap:wrap;margin:18px 0}button{cursor:pointer;border-radius:24px;color:#35505a;border:1px solid #c6dcdd;background:#fff;font:inherit;padding:7px 14px}
+button:hover,button:focus-visible{border-color:#087468}button[aria-pressed=true]{background:#087468;color:white;border-color:#087468}
+h2{font-size:17px;margin:18px 0 10px}section div.list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}article{border-radius:13px;padding:16px 18px;background:white;border:1px solid #d9e5e7;display:flex;flex-direction:column}
+.top,li{display:flex;align-items:baseline;justify-content:space-between;gap:4px}h3{font-size:15px}small{font-size:12px;color:#56737c}
+.top{flex-wrap:wrap}.tag{color:#087468;background:#e1f6f1;border-radius:6px;padding:2px 6px}
+ul{list-style:none;padding:0;margin:10px 0 5px}li{border-top:1px solid #e7eeee;padding:6px 0;flex-wrap:wrap}li div{font-size:16px;font-weight:650}
+li small{font-weight:400;margin-left:5px}.note,footer{margin-top:auto;color:#57717c;font-size:12px}
+footer{padding-top:22px}.pass{color:#137359}.warn{color:#a34919}.fail{color:#a43825}article[data-suite]{padding:13px 16px}
+article[data-suite] .note{font-weight:600;font-size:14px}section[data-checks] .list{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+@media(max-width:760px){section div.list{grid-template-columns:1fr}main{padding:14px 12px}header{padding:17px 15px}button{padding:6px 12px}h1{font-size:22px}}
+</style>
+<main>
+<header><div><small>REHAB REVIEW　/　离线复盘</small><h1>训练与仿真复盘</h1><p>按任务、来源和输入方式分别查看。不同模块的记录没有逐人或逐帧配对。</p></div><span id="overview"></span></header>
+<nav aria-label="模块筛选"></nav><div id="panels"></div>
+<footer>报告只汇总提供的文件。缺少输入的项目未运行或未纳入。未测数据不计为零，离线通过不代表临床效果或真机验收。</footer>
+</main>
+<script type="application/json" id="data">__SUMMARY__</script>
+<script>
+const groups=JSON.parse(document.getElementById('data').textContent).groups;
+const domains=[...new Set(groups.map(g=>g.domain))];
+function add(parent,tag,content,category){
+ const o=document.createElement(tag);if(content!=null)o.textContent=content;if(category)o.className=category;parent.append(o);return o
+}
+const host=document.getElementById('panels'),tabs=document.querySelector('nav');
+const summary=groups.filter(g=>g.domain!=='自动化回归');
+const onlySynthetic=summary.length&&summary.every(g=>g.origin.startsWith('合成'));
+document.getElementById('overview').textContent=onlySynthetic?'合成数据演示':domains.length+' 个模块 · '+groups.length+' 组';
+for(const domain of domains){
+ const section=add(host,'section');section.dataset.name=domain;
+ const suite=domain==='自动化回归';
+ if(suite)section.dataset.checks='';
+ add(section,'h2',domain);
+ const list=add(section,'div',null,'list');
+ for(const g of groups.filter(g=>g.domain===domain)){
+   const box=add(list,'article');if(suite)box.dataset.suite='';
+   const title=add(box,'div',null,'top');add(title,'h3',g.title);add(title,'small',g.origin,'tag');
+   const ul=add(box,'ul');
+   for(const m of g.values){
+     const row=add(ul,'li');add(row,'span',m.label);
+     const v=add(row,'div',m.value==null?'未测':m.value+' '+m.unit);
+     if(m.total!=null)add(v,'small','（'+m.n+' / '+m.total+'）');
+   }
+   const note=add(box,'p',g.note,'note');
+   if(suite)note.classList.add(g.note==='通过'?'pass':g.note==='失败'?'fail':'warn');
+ }
+}
+for(const name of ['全部',...domains]){
+ const button=add(tabs,'button',name);
+ button.onclick=()=>{
+  for(const tab of tabs.children)tab.setAttribute('aria-pressed',String(tab===button));
+  for(const section of host.children)section.hidden=name!=='全部'&&section.dataset.name!==name
+ }
+}
+tabs.firstChild.click()
+</script>
+</html>
