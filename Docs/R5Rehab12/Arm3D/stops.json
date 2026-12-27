@@ -1,0 +1,98 @@
+[
+  {
+    "closestLoadedGapMm": [
+      -0.009748,
+      -0.014645
+    ],
+    "event": "slip",
+    "gatedN": [
+      0.0,
+      8.97406
+    ],
+    "landedAfterSlip": false,
+    "maxAlignment": [
+      0.874895,
+      1.0
+    ],
+    "maxVerticalSlipMm": 0.0309,
+    "phase": "transfer",
+    "rawN": [
+      7.87873,
+      8.97406
+    ],
+    "seed": 10087,
+    "timeMs": 3710.0
+  },
+  {
+    "closestLoadedGapMm": [
+      -0.009799,
+      -0.028006
+    ],
+    "event": "slip",
+    "gatedN": [
+      8.97031,
+      0.0
+    ],
+    "landedAfterSlip": false,
+    "maxAlignment": [
+      0.999999,
+      0.870572
+    ],
+    "maxVerticalSlipMm": 0.3224,
+    "phase": "transfer",
+    "rawN": [
+      8.97031,
+      8.89695
+    ],
+    "seed": 10098,
+    "timeMs": 4100.0
+  },
+  {
+    "closestLoadedGapMm": [
+      -0.009012,
+      -0.024135
+    ],
+    "event": "slip",
+    "gatedN": [
+      0.0,
+      7.88592
+    ],
+    "landedAfterSlip": false,
+    "maxAlignment": [
+      0.830791,
+      0.999999
+    ],
+    "maxVerticalSlipMm": 0.0199,
+    "phase": "transfer",
+    "rawN": [
+      7.44675,
+      9.3647
+    ],
+    "seed": 10103,
+    "timeMs": 3467.5
+  },
+  {
+    "closestLoadedGapMm": [
+      -0.021514,
+      -0.039835
+    ],
+    "event": "slip",
+    "gatedN": [
+      0.0,
+      8.97081
+    ],
+    "landedAfterSlip": false,
+    "maxAlignment": [
+      0.872318,
+      1.0
+    ],
+    "maxVerticalSlipMm": 0.3629,
+    "phase": "transfer",
+    "rawN": [
+      7.4941,
+      8.97081
+    ],
+    "seed": 10132,
+    "timeMs": 3477.5
+  }
+]

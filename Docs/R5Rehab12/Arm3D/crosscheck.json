@@ -1,0 +1,74 @@
+{
+  "dlsFailures": [
+    {
+      "analytic": "ok",
+      "analyticDegrees": 1.564887447304088e-14,
+      "analyticMm": 2.779024842816778e-13,
+      "dls": "iteration_limit",
+      "dlsDegrees": "0.044813",
+      "dlsMm": "0.2015449",
+      "jointDistanceRad": 0.5667325172250148,
+      "seed": 10278
+    },
+    {
+      "analytic": "ok",
+      "analyticDegrees": 2.3390733386941284e-14,
+      "analyticMm": 8.326672684688674e-14,
+      "dls": "iteration_limit",
+      "dlsDegrees": "0.0879773",
+      "dlsMm": "0.3422309",
+      "jointDistanceRad": 0.8055009176799985,
+      "seed": 10293
+    },
+    {
+      "analytic": "ok",
+      "analyticDegrees": 1.2381660870088098e-14,
+      "analyticMm": 2.364320550091284e-13,
+      "dls": "iteration_limit",
+      "dlsDegrees": "0.086671",
+      "dlsMm": "0.4597237",
+      "jointDistanceRad": 0.7102102425545869,
+      "seed": 10301
+    },
+    {
+      "analytic": "ok",
+      "analyticDegrees": 2.5360977601953497e-14,
+      "analyticMm": 3.925231146709438e-14,
+      "dls": "iteration_limit",
+      "dlsDegrees": "0.0145023",
+      "dlsMm": "0.1299924",
+      "jointDistanceRad": 0.43536521235497366,
+      "seed": 10399
+    },
+    {
+      "analytic": "ok",
+      "analyticDegrees": 0.0,
+      "analyticMm": 8.469999434971913e-14,
+      "dls": "iteration_limit",
+      "dlsDegrees": "0.0306206",
+      "dlsMm": "0.1980654",
+      "jointDistanceRad": 0.5983657031631523,
+      "seed": 10837
+    },
+    {
+      "analytic": "ok",
+      "analyticDegrees": 8.24904105669579e-15,
+      "analyticMm": 6.509259464525837e-14,
+      "dls": "iteration_limit",
+      "dlsDegrees": "0.0868713",
+      "dlsMm": "0.3241096",
+      "jointDistanceRad": 0.5452702294472774,
+      "seed": 10946
+    }
+  ],
+  "jointSpaceDistanceRad": {
+    "max": 0.9416898,
+    "median": 0.4580638,
+    "min": 0.1459303,
+    "p95": 0.7029539
+  },
+  "n": 1024,
+  "outcomes": {
+    "ok": 1024
+  }
+}

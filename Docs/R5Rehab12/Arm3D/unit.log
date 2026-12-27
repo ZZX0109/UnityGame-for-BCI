@@ -1,0 +1,21 @@
+pybullet build time: Jan 29 2025 23:17:20
+test_dls_limit_case_is_reproducible (test_arm.Kinematics.test_dls_limit_case_is_reproducible) ... ok
+test_jacobian_against_finite_differences (test_arm.Kinematics.test_jacobian_against_finite_differences) ... ok
+test_pose_with_roll_pitch_and_yaw (test_arm.Kinematics.test_pose_with_roll_pitch_and_yaw) ... ok
+test_reject_inputs_and_no_partial_solution (test_arm.Kinematics.test_reject_inputs_and_no_partial_solution) ... ok
+test_rotation_boundary (test_arm.Kinematics.test_rotation_boundary) ... ok
+test_sweep_fk_matches_reference (test_arm.Kinematics.test_sweep_fk_matches_reference) ... ok
+test_clear_endpoints_cannot_hide_a_collision (test_arm.Planning.test_clear_endpoints_cannot_hide_a_collision) ... ok
+test_invalid_requests (test_arm.Planning.test_invalid_requests) ... ok
+test_routes_limits_continuity (test_arm.Planning.test_routes_limits_continuity) ... ok
+test_unknown_obstacle_does_not_start (test_arm.Planning.test_unknown_obstacle_does_not_start) ... ok
+test_cancel_with_and_without_gear (test_arm.RigidBody.test_cancel_with_and_without_gear) ... ok
+test_dynamic_clearance_box_and_cylinder (test_arm.RigidBody.test_dynamic_clearance_box_and_cylinder) ... ok
+test_fk_and_axes_against_bullet (test_arm.RigidBody.test_fk_and_axes_against_bullet) ... ok
+test_force_drop_measured (test_arm.RigidBody.test_force_drop_measured) ... ok
+test_pads_never_trigger_without_valid_target (test_arm.RigidBody.test_pads_never_trigger_without_valid_target) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 7.464s
+
+OK

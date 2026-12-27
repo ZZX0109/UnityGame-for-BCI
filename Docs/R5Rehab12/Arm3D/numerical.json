@@ -1,0 +1,56 @@
+{
+  "count": 1024,
+  "firstSeed": 10000,
+  "fullPose": {
+    "acceptedDegrees": {
+      "max": 0.024517,
+      "median": 0.0002404,
+      "min": 2.3e-06,
+      "p95": 0.00975
+    },
+    "acceptedIterations": {
+      "max": 72.0,
+      "median": 4.0,
+      "min": 2.0,
+      "p95": 7.0
+    },
+    "acceptedMm": {
+      "max": 0.0792948,
+      "median": 0.002637,
+      "min": 6.8e-06,
+      "p95": 0.0568898
+    },
+    "outcomes": {
+      "iteration_limit": 6,
+      "ok": 1018
+    }
+  },
+  "model": "generic-6r/1",
+  "planning": {
+    "acceptedDurationS": {
+      "max": 8.77,
+      "median": 6.82,
+      "min": 5.53,
+      "p95": 8.24
+    },
+    "acceptedObstacleClearanceMm": {
+      "max": 130.001,
+      "median": 73.3115,
+      "min": 6.258,
+      "p95": 127.0838
+    },
+    "attemptedSweepSamples": 2605381,
+    "detected": 512,
+    "moving": 512,
+    "outcomes": {
+      "ok": 1024
+    },
+    "replanned": 512,
+    "routes": {
+      "around": 87,
+      "direct": 512,
+      "inward": 76,
+      "over": 349
+    }
+  }
+}

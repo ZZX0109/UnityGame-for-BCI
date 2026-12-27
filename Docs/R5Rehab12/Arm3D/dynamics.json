@@ -1,0 +1,251 @@
+{
+  "controls": {
+    "cancel": {
+      "events": {
+        "held": 32
+      },
+      "landedAfterSlip": 0,
+      "liftEnabled": 32,
+      "minFrictionRatio": {
+        "max": 13.4707,
+        "median": 7.44215,
+        "min": 4.3207,
+        "p95": 12.790315
+      },
+      "n": 32,
+      "pauseDriftMm": {
+        "max": 0.5451,
+        "median": 0.0282,
+        "min": 0.0147,
+        "p95": 0.20673
+      }
+    },
+    "cancelUncoupled": {
+      "events": {
+        "held": 5,
+        "hold_failed": 27
+      },
+      "landedAfterSlip": 0,
+      "liftEnabled": 32,
+      "minFrictionRatio": {
+        "max": 13.1451,
+        "median": 7.14305,
+        "min": 3.8405,
+        "p95": 12.53663
+      },
+      "n": 32,
+      "pauseDriftMm": {
+        "max": 30.1552,
+        "median": 12.2272,
+        "min": 0.0696,
+        "p95": 26.028895
+      }
+    },
+    "no_contact": {
+      "events": {
+        "no_contact": 32
+      },
+      "landedAfterSlip": 0,
+      "liftEnabled": 0,
+      "minFrictionRatio": null,
+      "n": 32,
+      "pauseDriftMm": null
+    },
+    "weak": {
+      "events": {
+        "slip": 32
+      },
+      "landedAfterSlip": 32,
+      "liftEnabled": 32,
+      "minFrictionRatio": {
+        "max": 0.2324,
+        "median": 0.0834,
+        "min": 0.0445,
+        "p95": 0.19212
+      },
+      "n": 32,
+      "pauseDriftMm": null
+    },
+    "wrong": {
+      "events": {
+        "wrong_target": 32
+      },
+      "landedAfterSlip": 0,
+      "liftEnabled": 0,
+      "minFrictionRatio": null,
+      "n": 32,
+      "pauseDriftMm": null
+    }
+  },
+  "hz": 400,
+  "primary": {
+    "failureSeeds": [
+      10087,
+      10098,
+      10103,
+      10132
+    ],
+    "metrics": {
+      "armAbsWorkJ": {
+        "n": 256,
+        "values": {
+          "max": 19.7095,
+          "median": 11.40495,
+          "min": 3.7788,
+          "p95": 18.57195
+        }
+      },
+      "forcePeakN": {
+        "n": 256,
+        "values": {
+          "max": 15.036,
+          "median": 12.21735,
+          "min": 10.0109,
+          "p95": 12.7396
+        }
+      },
+      "goalErrorMm": {
+        "n": 252,
+        "values": {
+          "max": 2.915,
+          "median": 0.276,
+          "min": 0.01,
+          "p95": 1.10605
+        }
+      },
+      "maxVerticalSlipMm": {
+        "n": 256,
+        "values": {
+          "max": 1.3419,
+          "median": 0.0814,
+          "min": 0.0157,
+          "p95": 0.61445
+        }
+      },
+      "minFrictionRatio": {
+        "n": 256,
+        "values": {
+          "max": 13.8673,
+          "median": 6.7798,
+          "min": 2.5434,
+          "p95": 11.754775
+        }
+      },
+      "neighborDriftMm": {
+        "n": 256,
+        "values": {
+          "max": 0.0896,
+          "median": 0.0666,
+          "min": 0.044,
+          "p95": 0.08435
+        }
+      },
+      "peakSpeedRadS": {
+        "n": 256,
+        "values": {
+          "max": 1.6997,
+          "median": 1.3915,
+          "min": 1.3142,
+          "p95": 1.6952
+        }
+      },
+      "peakTorqueNm": {
+        "n": 256,
+        "values": {
+          "max": 9.1208,
+          "median": 7.96265,
+          "min": 6.1665,
+          "p95": 8.773225
+        }
+      },
+      "peakTrackingMm": {
+        "n": 256,
+        "values": {
+          "max": 6.0384,
+          "median": 5.00075,
+          "min": 3.4543,
+          "p95": 5.702225
+        }
+      },
+      "speedRatio": {
+        "n": 256,
+        "values": {
+          "max": 0.99983,
+          "median": 0.9949,
+          "min": 0.89235,
+          "p95": 0.99909
+        }
+      }
+    },
+    "n": 256,
+    "placed": 252,
+    "routes": {
+      "around": {
+        "events": {
+          "placed": 21
+        },
+        "n": 21
+      },
+      "direct": {
+        "events": {
+          "placed": 125,
+          "slip": 3
+        },
+        "n": 128
+      },
+      "inward": {
+        "events": {
+          "placed": 19,
+          "slip": 1
+        },
+        "n": 20
+      },
+      "over": {
+        "events": {
+          "placed": 87
+        },
+        "n": 87
+      }
+    },
+    "shapes": {
+      "box": {
+        "events": {
+          "placed": 126,
+          "slip": 2
+        },
+        "n": 128
+      },
+      "cylinder": {
+        "events": {
+          "placed": 126,
+          "slip": 2
+        },
+        "n": 128
+      }
+    }
+  },
+  "pybullet": "3.2.7",
+  "trials": 416,
+  "unexpectedSynced": [
+    [
+      10087,
+      "normal",
+      "slip"
+    ],
+    [
+      10098,
+      "normal",
+      "slip"
+    ],
+    [
+      10103,
+      "normal",
+      "slip"
+    ],
+    [
+      10132,
+      "normal",
+      "slip"
+    ]
+  ]
+}
