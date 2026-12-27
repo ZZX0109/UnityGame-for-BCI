@@ -112,7 +112,7 @@ namespace Neuralife.R4Interaction
             }
             Event(0,"O","reset",0,0,0,true,Fields("build",build,"seed",seed,"layout",layout,
                 "condition",condition,"fixed_dt_s",dt,"input","simulated","reason","start","ownership_v",1,"feedback_v",1)+
-                (plate?Fields("jaw_v",1,"jaw_tool",jawTool,"plate_v",1):"")+
+                (plate?Fields("jaw_v",1,"jaw_tool",jawTool,"plate_v",1,"jaw_contact_v",1):"")+
                 (managed?Fields("archive_v",1,"object_count",objectCount):"")+
                 (recordRest?RestRules(items):"")+(observed!=null?Fields("frame_v",1):"")+
                 (recordFeedbackStop?Fields("feedback_stop_v",1):""));
@@ -234,9 +234,14 @@ namespace Neuralife.R4Interaction
 
         public void ToolEvent(int step,string kind,int side,int obj,int tool,bool valid,Pair pair,int clamped,string reason)
         {
-            Event(step,"T",kind,side,obj,tool,valid,Fields("tip_batch",pair.HasTipBatch,"left_tip",pair.Left,"right_tip",pair.Right,
+            string detail=Fields("tip_batch",pair.HasTipBatch,"left_tip",pair.Left,"right_tip",pair.Right,
                 "gap_mm",pair.Gap*1000,"handle_owner",pair.Grip.Side,"handle_opening",pair.HandleOpening,"clamp_owner",clamped,"reason",reason,
-                "slip_m",pair.Left>0 && pair.Left==pair.Right?(float?)pair.Slip:null));
+                "slip_m",pair.Left>0 && pair.Left==pair.Right?(float?)pair.Slip:null);
+            // Only confirmed transitions have complete two-face evidence.
+            if(plate && (kind=="clamp" || kind=="tool_lift" || kind=="unclamp"))
+                detail+=Fields("grip_fresh",pair.Fresh,"left_dot",pair.LeftDot,"right_dot",pair.RightDot,
+                    "contact_span_m",pair.Distance,"max_tip_depth_m",pair.Penetration);
+            Event(step,"T",kind,side,obj,tool,valid,detail);
         }
 
         public void ObjectSummary(int step,int obj,int tool,Transfer state)

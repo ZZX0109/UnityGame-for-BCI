@@ -297,15 +297,39 @@ class JawAudit:
 class PlateAudit:
     """Reconcile completed jaw transitions with object events from the same fixed step."""
     pairs = {"clamp":"grab", "tool_lift":"lift", "unclamp":"release"}
+    contact_fields = ("grip_fresh","left_dot","right_dot","contact_span_m","max_tip_depth_m")
+    spans_mm = {301:30,302:14}
 
     def __init__(self, start):
         require(type(start["plate_v"]) is int and start["plate_v"] == 1
                 and "jaw_v" in start and "ownership_v" in start, "plate metadata")
         self.tool = start["jaw_tool"]
+        self.contact = "jaw_contact_v" in start
+        if self.contact:
+            require(type(start["jaw_contact_v"]) is int and start["jaw_contact_v"]==1
+                    and self.tool in self.spans_mm, "unknown jaw contact format or tool")
         self.clamp_step = self.lift_step = None
         self.pending = []
         self.waiting = {}
         self.routes = []
+
+    def check_contact(self, row):
+        # Match Clamp.ContactFailure using the exported units. The small
+        # tolerance covers conversion of the float gap into millimetres.
+        gap = row["gap_mm"]
+        span = self.spans_mm.get(self.tool)
+        if span is not None:
+            require(span-.45001<=gap<=span+1.20001, "jaw opening outside contact range")
+        if not self.contact:
+            require(not any(k in row for k in self.contact_fields), "unversioned jaw contact")
+            return
+        require(row.get("grip_fresh") is True, "stale grip at jaw transition")
+        require(all(finite(row.get(k)) and .75<=row[k]<=1.000001 for k in ("left_dot","right_dot")),
+                "wrong jaw face")
+        require(finite(row.get("contact_span_m")) and abs(row["contact_span_m"]*1000-gap)<=2.00001,
+                "jaw contact spacing")
+        require(finite(row.get("max_tip_depth_m")) and 0<=row["max_tip_depth_m"]<=.002000001,
+                "invalid jaw penetration")
 
     def observe(self, row):
         step, obj, event = row["step"], row["object_id"], row["event"]
@@ -316,6 +340,7 @@ class PlateAudit:
                 self.waiting.clear()
             if event not in self.pairs:
                 return
+            self.check_contact(row)
             require(row.get("tip_batch") is True and row["left_tip"] == row["right_tip"] == obj
                     and finite(row.get("slip_m")) and 0 <= row["slip_m"] <= .003,
                     "missing or conflicting plate contacts")
@@ -796,6 +821,7 @@ def audit_streams(main, feedback, *, rejection_limit=None):
     require(("jaw_v" in start) == ("jaw_tool" in start), "missing jaw metadata")
     jaws = JawAudit(start) if "jaw_v" in start else None
     plate = PlateAudit(start) if "plate_v" in start else None
+    require(plate or "jaw_contact_v" not in start, "jaw contact without plate metadata")
     last_step = -1
     counts = Counter()
     # rows() verifies each input independently. Merge needs just one lookahead per file.
@@ -844,6 +870,8 @@ def audit_streams(main, feedback, *, rejection_limit=None):
                 condition=start["condition"], layout=start["layout"], seed=start["seed"], clock=start["clock"],
                 feedback_stop=hints.stop, cue_decisions=dict(hints.outputs) if hints.strict else None,
                 placements=objects.placements, plate_routes=plate.routes if plate else None,
+                jaw_contact_checks=sum(counts["T."+event] for event in plate.pairs)
+                    if plate and plate.contact else None,
                 placed=sorted(objects.placed), handoffs=objects.handoffs, active_clamp=tools.target, events=dict(counts),
                 last_observed_holds=archive.holds, last_handle_side=archive.handle_side,
                 last_frame=audit_frame(start, archive, objects),

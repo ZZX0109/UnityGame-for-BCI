@@ -777,7 +777,7 @@ def check_plates(root):
         original = path.read_text()
         main = list(map(json.loads, original.splitlines()))
         routes = report["plate_routes"]
-        require(routes and len(routes) == 2, "missing plate routes")
+        require(routes and len(routes) == 2 and report["jaw_contact_checks"]==6, "missing plate routes or contact checks")
         side, tool = routes[0]["side"], main[0]["jaw_tool"]
         mode, layout = report["condition"], report["layout"]
         actual = {k:v for k,v in report["events"].items() if k.startswith("H.")}
@@ -809,6 +809,12 @@ def check_plates(root):
             (310,"placed","step",24), (310,"placed","stable_steps",15),
             (311,"placed","stable_steps","omit"),
         ]
+        cases.extend((310,event,key,value)
+                     for event in ("clamp","tool_lift","unclamp")
+                     for key,value in (("gap_mm",999),("gap_mm",0),("grip_fresh",False),
+                                       ("left_dot",.74),("right_dot",-1),("right_dot",1.2),
+                                       ("contact_span_m",0),("contact_span_m","omit"),
+                                       ("max_tip_depth_m",.0021),("max_tip_depth_m",True)))
         try:
             for obj,event,key,value in cases:
                 data = [r.copy() for r in main]
@@ -827,8 +833,13 @@ def check_plates(root):
                 else:
                     raise AssertionError(f"accepted invalid plate evidence: {obj} {event} {key}")
             # Pre-versioned trials remain readable without reconstructing their path.
+            old_keys = {"jaw_contact_v","left_dot","right_dot","max_tip_depth_m","contact_span_m","grip_fresh"}
+            prior = [{k:v for k,v in r.items() if k not in old_keys} for r in main]
+            path.write_text("\n".join(map(json.dumps,prior)))
+            old = audit(folder)
+            require(old["jaw_contact_checks"] is None and old["plate_routes"]==routes, "legacy contact invented")
             legacy = [{k:v for k,v in r.items() if k not in ("plate_v","outside_step","inside_step","stable_steps")}
-                      for r in main]
+                      for r in prior]
             path.write_text("\n".join(map(json.dumps,legacy)))
             old = audit(folder)
             require(old["plate_routes"] is None and old["placements"] is None and old["placed"]==report["placed"], "legacy route changed")
@@ -836,7 +847,7 @@ def check_plates(root):
             path.write_text(original)
     expected = {(side,tool,layout,mode) for side in ("left","right") for tool in (301,302)
                 for layout in ("clear","lip") for mode in ("Off","Visual","Fake","Unsupported")}
-    require(trials==expected and rejected==76, "plate matrix incomplete")
+    require(trials==expected and rejected==196, "plate matrix incomplete")
     print(f"PASS {len(trials)} two-pick plate trials, {rejected} corrupt routes rejected")
 
 
