@@ -825,6 +825,90 @@ class LogicTests
         Check(commands==0 && clocks==0 && metadata==0,"compare every masked input before pairing");
     }
 
+    static void CoverageRounds(string file)
+    {
+        const string csv="R2_INTENT,0,SIM\n0,0,REST\n1,100,CLOSE\n2,200,HOLD\n3,300,CLOSE\n"+
+            "4,400,HOLD\n5,500,OPEN\n6,600,REST\n7,700,CLOSE\n8,800,HOLD\n9,900,CLOSE\n"+
+            "10,1000,HOLD\n11,1100,OPEN\n12,1200,REST\n13,1300,STOP\n";
+        string root=Path.GetDirectoryName(file);
+        MotorReport Run(bool assisted,int model,bool firstPartial,int end)
+        {
+            using var m=new MotorSession(MotorTask.Assistance,assisted,"history",
+                sdk:new SdkHistory(csv,"coverage",true));
+            var log=new MotorReport(m);
+            for(int t=0;t<=end;t+=25)
+            {
+                m.Step(t);
+                int u=t%600;
+                var lanes=Enumerable.Range(0,3).Select(i=>{
+                    bool gap=i==model && u>=225 && u<=(t<600?250:275);
+                    if(gap && firstPartial!=(t<600)) return null;
+                    return new MotorLane{state="synthetic",closure=u>=150 && u<525?1:0,
+                        grip=gap?null:u>=200 && u<500,geometry=true,released=u==500,
+                        dropped=gap,penetrationMm=gap?(t<600?1.5:2.5):.125};
+                }).ToArray();
+                log.Add(m,new MotorTick{ms=t,lanes=lanes});
+                log.Add(m,new MotorTick{ms=t,lanes=lanes});
+            }
+            if(!m.Gate.Stopped) m.Gate.Stop("manual_stop");
+            log.Add(m,new MotorTick{ms=end});
+            return log;
+        }
+
+        int cases=0, peaks=0, missing=0, pairs=0, writes=0;
+        foreach(bool assist in new[]{false,true})
+        foreach(bool firstPartial in new[]{false,true})
+        foreach(int i in Enumerable.Range(0,3))
+        foreach(int end in new[]{850,1100,1300})
+        {
+            cases++;
+            var report=Run(assist,i,firstPartial,end);
+            var other=Run(!assist,i,!firstPartial,1300);
+            var s=report.Summary;
+            int second=end==850?2:3, full=firstPartial?second:2, partial=firstPartial?2:second;
+            double peak=firstPartial?1.5:2.5;
+            if(s.peakPenetrationMm[i]!=peak) peaks++;
+            if(s.missingFrames[i]!=full || s.longestMissingRun[i]!=full || s.drops[i]!=1 ||
+               s.attempts[i]!=2 || s.successes[i]!=0 || report.Ticks.Count(t=>t.command=="STOP")!=1 ||
+               report.Ticks.Count(t=>t.lanes?[i]?.penetrationMm==peak)!=partial ||
+               Enumerable.Range(0,3).Any(j=>i!=j && (s.peakPenetrationMm[j]!=.125 ||
+                  s.successes[j]!=(end==1300?2:1)))) throw new Exception("changed independent coverage fixture");
+            if(report.PairWith(other)!=(end==1300)) pairs++;
+            string a=report.Export(root), b=report.Export(root);
+            if(new[]{"frames.csv","results.json","report.html"}.Any(name=>
+                !File.ReadAllBytes(Path.Combine(a,name)).SequenceEqual(File.ReadAllBytes(Path.Combine(b,name))))) writes++;
+            using var doc=System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(a,"results.json")));
+            var summary=doc.RootElement.GetProperty("summary");
+            var html=File.ReadAllText(Path.Combine(a,"report.html"));
+            if(!summary.TryGetProperty("missingGripFrames",out var count) || count[i].GetInt32()!=partial ||
+               !html.Contains("抓持缺测") || summary.GetProperty("peakPenetrationMm")[i].GetDouble()!=peak) missing++;
+            var lines=File.ReadAllLines(Path.Combine(a,"frames.csv"));
+            var gripGap=lines[1+3*((firstPartial?225:825)/25)+i].Split(',');
+            var laneGap=lines[1+3*((firstPartial?825:225)/25)+i].Split(',');
+            if(gripGap[26]!="" || gripGap[30]!="\""+peak.ToString(System.Globalization.CultureInfo.InvariantCulture)+"\"" ||
+               laneGap[23]!="" || laneGap[30]!="" || !html.Contains(peak.ToString("F3"))) writes++;
+            if(end!=1300) continue;
+            if(!summary.TryGetProperty("pairedMissingFrames",out var absent) || absent[i].GetInt32()!=partial ||
+               !summary.TryGetProperty("pairedMissingGripFrames",out var grip) || grip[i].GetInt32()!=full ||
+               !html.Contains("上次缺测")) pairs++;
+            if(report.PairWith(Run(!assist,i,!firstPartial,850))) pairs++;
+            using var replaced=System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(report.Export(root),"results.json")));
+            if(replaced.RootElement.GetProperty("summary").EnumerateObject().Any(p=>
+                p.Name.StartsWith("paired") && p.Value.ValueKind!=System.Text.Json.JsonValueKind.Null)) pairs++;
+        }
+        using(var control=new MotorSession(MotorTask.Sync,false,"preset"))
+        {
+            var report=new MotorReport(control);
+            control.Step(0);
+            report.Add(control,new MotorTick{ms=0,lanes=new[]{new MotorLane(),null,null}});
+            if(report.Summary.missingGripFrames.Any(x=>x.HasValue))
+                throw new Exception("gesture-only task counted missing grip");
+        }
+        Console.WriteLine($"coverage rounds={cases} peaks={peaks} exports={missing} pairs={pairs} writes={writes}");
+        Check(peaks==0 && missing==0,"grip gaps preserve independent depth and model coverage");
+        Check(pairs==0 && writes==0,"opposite assistance coverage and repeat exports survive interrupted rounds");
+    }
+
     static void InterruptedExports(string file)
     {
         const string csv="R2_INTENT,0,SIM\n0,0,REST\n1,100,CLOSE\n2,200,HOLD\n3,300,REJECT\n"+
@@ -1359,6 +1443,7 @@ class LogicTests
         HistoryBoundary(args[0]);
         MaskedStop(args[0]);
         InterruptedExports(args[0]);
+        CoverageRounds(args[0]);
         ReportWrites(args[0]);
         RepeatedPresetSteps();
         var takeover = new MotorGate("new","external");

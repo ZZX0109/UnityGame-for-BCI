@@ -56,7 +56,7 @@ namespace Neuralife.G2
         public string feedback="virtual", hardwareFeedback, historyRun, unit;
         public string pairedSession;
         public double?[] pairedGraspRate;
-        public int?[] pairedDrops;
+        public int?[] pairedDrops, pairedMissingFrames, pairedMissingGripFrames;
         public bool assisted;
         public int? hz, channels, falseTriggers;
         public int decisions, rejects;
@@ -64,6 +64,7 @@ namespace Neuralife.G2
         // Only complete lane absences on recorded active frames. No active
         // frames means no coverage denominator, so counts remain unknown.
         public int?[] missingFrames = new int?[3], longestMissingRun = new int?[3];
+        public int?[] missingGripFrames = new int?[3];
         public int[] attempts = new int[3], successes = new int[3];
         public double?[] graspRate = new double?[3], peakPenetrationMm = new double?[3];
     }
@@ -118,6 +119,10 @@ namespace Neuralife.G2
                 missingRun=lane==null ? missingRun+1 : 0;
                 s.missingFrames[i]=(s.missingFrames[i]??0)+(lane==null?1:0);
                 s.longestMissingRun[i]=Math.Max(s.longestMissingRun[i]??0,missingRun);
+                // Missing model and missing grip are disjoint. Only tasks with
+                // a virtual object expect grip readings from a present lane.
+                if (wrap && lane!=null)
+                    s.missingGripFrames[i]=(s.missingGripFrames[i]??0)+(lane.grip.HasValue?0:1);
                 bool close=row.command=="CLOSE" || row.command=="HOLD";
                 // A new decision can reaffirm the same physical closure. Match
                 // MotorGate.ClosingSince without erasing an earlier loss.
@@ -186,10 +191,11 @@ namespace Neuralife.G2
                     if (lane.dropped.Value && !wasDropped) s.drops[i]++;
                     wasDropped=lane.dropped.Value;
                 }
-                if (!lane.grip.HasValue) return;
+                // A missing grip flag cannot erase an independently measured
+                // penetration, just as it cannot erase a reported drop.
                 if (lane.penetrationMm.HasValue)
                     s.peakPenetrationMm[i]=Math.Max(s.peakPenetrationMm[i]??0,lane.penetrationMm.Value);
-                if (!attempt) return;
+                if (!lane.grip.HasValue || !attempt) return;
                 invalid |= wasDropped || lane.geometry!=true;
                 held |= lane.grip==true && !inheritedGrip && !releasing;
                 if (releasing && !lane.grip.Value && lane.released==true) released=true;
@@ -293,6 +299,7 @@ namespace Neuralife.G2
             b.pairedSession=null;
             b.pairedGraspRate=null;
             b.pairedDrops=null;
+            b.pairedMissingFrames=b.pairedMissingGripFrames=null;
             if (a==null || completedAt!=ElapsedMs || prior.completedAt!=prior.ElapsedMs ||
                 !preempted.SequenceEqual(prior.preempted) ||
                 b.task!="Assistance" || a.task!=b.task || a.assisted==b.assisted ||
@@ -316,6 +323,8 @@ namespace Neuralife.G2
             b.pairedSession=a.session;
             b.pairedGraspRate=(double?[])a.graspRate.Clone();
             b.pairedDrops=(int?[])a.drops.Clone();
+            b.pairedMissingFrames=(int?[])a.missingFrames.Clone();
+            b.pairedMissingGripFrames=(int?[])a.missingGripFrames.Clone();
             return true;
         }
 
@@ -364,18 +373,18 @@ td,th{border-bottom:1px solid #284453;text-align:left;padding:8px}th{color:#75ca
 <h1>Neuralife　运动控制实验</h1><small>仅右手虚拟仿真　·　无硬件反馈　·　— 表示缺测　·　时间单位 ms</small>");
             html.Write($"<p>{H(s.session)}　{H(s.task)}　{H(s.origin)} {H(s.historyRun??"")} / {H(s.model)}　腕部辅助 {H(s.assisted)}　结束 {H(s.termination)}</p>");
             html.Write($"<p>决策 <b>{s.decisions}</b>　拒判 <b>{s.rejects}</b>　错误触发 <b>{H(s.falseTriggers)}</b>　目标来源 {H(s.targets)}</p>");
-            html.Write("<h2>独立模拟反馈</h2><table><tr><th>模型<th>抓握成功 / 请求<th>成功率<th>脱手<th>最大代理穿透 mm<th>缺测步数<th>最长连续缺测步数");
+            html.Write("<h2>独立模拟反馈</h2><table><tr><th>模型<th>抓握成功 / 请求<th>成功率<th>脱手<th>最大代理穿透 mm<th>整路缺测步数<th>最长连续缺测步数<th>抓持缺测步数");
             for(int i=0;i<3;i++)
             {
                 string ratio=s.attempts[i]>0?$"{s.successes[i]} / {s.attempts[i]}":"—";
-                html.Write($"<tr><td>{Names[i]}<td>{ratio}<td>{H(s.graspRate[i]?.ToString("P1"))}<td>{H(s.drops[i])}<td>{H(s.peakPenetrationMm[i]?.ToString("F3"))}<td>{H(s.missingFrames[i])}<td>{H(s.longestMissingRun[i])}");
+                html.Write($"<tr><td>{Names[i]}<td>{ratio}<td>{H(s.graspRate[i]?.ToString("P1"))}<td>{H(s.drops[i])}<td>{H(s.peakPenetrationMm[i]?.ToString("F3"))}<td>{H(s.missingFrames[i])}<td>{H(s.longestMissingRun[i])}<td>{H(s.missingGripFrames[i])}");
             }
-            html.Write("</table><p>成功要求稳定抓持后按指令释放并回到张手区间，全程无脱手和几何失效。未完成请求计入分母。</p><p>缺测按已记录的活动帧统计，仅计该模型整路反馈缺失的步数。停止帧不参与统计。</p>");
+            html.Write("</table><p>成功要求稳定抓持后按指令释放并回到张手区间，全程无脱手和几何失效。未完成请求计入分母。</p><p>缺测只统计活动帧。抓持缺测仅计有模型反馈但缺少抓持读数的物体任务帧，与整路缺测分开。</p>");
             if(s.pairedSession!=null)
             {
-                html.Write($"<h2>同一输入序列的辅助对照</h2><small>配对试次 {H(s.pairedSession)} · 成功率 / 脱手次数</small><table><tr><th>模型<th>上次辅助 {H(!s.assisted)}<th>本次辅助 {H(s.assisted)}");
+                html.Write($"<h2>同一输入序列的辅助对照</h2><small>配对试次 {H(s.pairedSession)} · 成功率 / 脱手次数　·　缺测步数按整路 / 抓持列出</small><table><tr><th>模型<th>上次辅助 {H(!s.assisted)}<th>本次辅助 {H(s.assisted)}<th>上次缺测<th>本次缺测");
                 for(int i=0;i<3;i++)
-                    html.Write($"<tr><td>{Names[i]}<td>{H(s.pairedGraspRate[i]?.ToString("P1"))} / {H(s.pairedDrops[i])}<td>{H(s.graspRate[i]?.ToString("P1"))} / {H(s.drops[i])}");
+                    html.Write($"<tr><td>{Names[i]}<td>{H(s.pairedGraspRate[i]?.ToString("P1"))} / {H(s.pairedDrops[i])}<td>{H(s.graspRate[i]?.ToString("P1"))} / {H(s.drops[i])}<td>{H(s.pairedMissingFrames[i])} / {H(s.pairedMissingGripFrames[i])}<td>{H(s.missingFrames[i])} / {H(s.missingGripFrames[i])}");
                 html.Write("</table>");
             }
             html.Write("<h2>事件与响应</h2><small>各手列为状态与首次响应 / 完成耗时。偏差为三路归一化闭合度极差。派发为仿真时钟差。</small><table><tr><th>时间<th>目标<th>预测 / 分数<th>执行<th>派发<th>抬腕请求 mm<th>Elena<th>ZRH300<th>RH5DG2<th>偏差<th>原因");
