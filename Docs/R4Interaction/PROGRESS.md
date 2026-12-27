@@ -322,3 +322,7 @@ check.py 通过 18177 条独立断言和 3 项训练逻辑单测，6 组确定�
 ## 2026-12-27 11:35:52 · ship self-contained study playback, contact map and local JSON and CSV export · 检查点 7b397ac
 
 R4.4 通过 study.py 从审计后的试次生成离线 index.html、study.json 和 metrics.csv。八轮双杯合成示例包含两次失败与六次完整放稳，允许演示自适应变化和同条件耗时趋势。未将演示数据作为真实治疗结果。check.py 通过 18181 条断言、6 项结构和 4 项分析测试，拒绝 40 个轨迹变体。浏览器第一次直接访问 file URL 被环境策略拦截，改为在无头 Chromium 中使用页面源文本。校正测试的首个事件步号和不兼容 CSP 的等待函数后，1440 与 390 宽度下的切换、投影、定位、播放、导出和导入均通过，网络请求为 0。未执行 Unity，真机暂缓。恢复从 check.py 及 check_dashboard.py 复跑。下一步在独立脑电分支进行离线评估。
+
+## 2026-12-27 11:40:17 · check Unity evidence against the current source inventory without launching the editor · 检查点 c8ee937
+
+R4.6 增加 unity_evidence.py。无输入仅输出 source_only 及源码清点，53 项 EditMode、9 项 PlayMode。提供两份 NUnit XML 时核对本模块用例完整名称去重、各方法个数、跳过和失败。仅给一份证据时退出非零。test_evidence.py 的两个独立测试使用内存合成 XML，覆盖两套的 16 个反例。不存在 Unity 通过结论。真机按用户要求暂缓。恢复先执行 check.py 和 pytest 并检查新工作流。

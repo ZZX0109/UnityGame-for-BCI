@@ -1138,6 +1138,7 @@ def check_streaming(folder, fake, scored):
 def main():
     subprocess.run([sys.executable, str(HERE/"baseline.py")], cwd=ROOT, check=True)
     subprocess.run([sys.executable, str(HERE/"test_study.py")], cwd=ROOT, check=True)
+    subprocess.run([sys.executable, str(HERE/"test_evidence.py")], cwd=ROOT, check=True)
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     with tempfile.TemporaryDirectory() as temp:
         subprocess.run(["dotnet","run","--project",str(HERE/"Check.csproj"),"--",temp,revision],
