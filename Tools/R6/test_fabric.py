@@ -70,6 +70,16 @@ class Contact(unittest.TestCase):
             turn(71004, loss=4, material_contact=True, approach=True)["pins"]
         )
 
+    def test_cloth_eyelet(self):
+        for mode in ("proxy", "deform", "cloth"):
+            with self.subTest(mode=mode):
+                self.assertTrue(rim(0, mode)["ok"])
+                for offset in (-0.03, 0.03, float("nan")):
+                    self.assertFalse(rim(offset, mode)["ok"])
+                for fault in ("support", "back", "late_loss", "reverse", "partial"):
+                    self.assertFalse(rim(0, mode, fault)["ok"])
+        self.assertEqual(rim(0.009, "cloth")["reason"], "strain")
+
     def test_rim(self):
         self.assertTrue(rim(0.001)["ok"])
         for f in ("reverse", "support", "back"):

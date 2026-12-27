@@ -26,6 +26,14 @@ namespace Neuralife.R6.Tests
             Assert.That(reach.Positive,Is.GreaterThan(0).And.LessThanOrEqualTo(10));
             Assert.IsTrue(reach.Stopped && reach.ShoulderAid==0 && reach.ElbowAid==0 && !key.Body.Held);
         }
+        [Test] public void ButtonMustClearTheRim()
+        {
+            var eye=new Eyelet();
+            for(int k=0;k<55;k++)eye.Tick(true,true,true,0);
+            Assert.IsTrue(eye.AtPlane && !eye.Crossed);
+            eye.Tick(true,false,true,0);
+            Assert.IsTrue(eye.Blocked && !eye.Crossed);
+        }
         [Test] public void KeyContinuityAndCancellation()
         {
             var q=new KeySequence();var key=q.Body;

@@ -171,6 +171,14 @@ static class CoreChecks
         seq=new KeySequence();
         seq.Tick(true,true,true,true,true,false);
         Verify(seq.End&&seq.Reason=="early closure","X05 early");
+        var eye=new Eyelet();
+        for(int k=0;k<55;k++)eye.Tick(true,true,true,0);
+        Verify(eye.AtPlane&&!eye.Crossed,"X03 partial");
+        for(int k=0;k<20;k++)eye.Tick(true,true,true,0);
+        Verify(eye.Crossed,"X03 through");
+        eye=new Eyelet();
+        for(int k=0;k<100;k++)eye.Tick(true,true,true,.03);
+        Verify(!eye.Crossed&&eye.Blocked,"X03 no bypass");
         var fix=new Fixture(Fixture.Tool.Key,.018);
         for(int i=0;i<150;i++)fix.Step(true,true,true,true,true);
         Verify(fix.Turned&&fix.Retries==2,"key retry");

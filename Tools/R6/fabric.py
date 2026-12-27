@@ -233,6 +233,12 @@ def towel(case="dual", n=7, sub=4, material=2, trace=None, *, compact=True):
 
 def rim(offset, mode="deform", fault="", trace=None):
     """Compliant eyelet proxy, not a garment/button solver."""
+    from cloth_hole import inside, pass_button
+
+    if not np.isfinite(offset):
+        return dict(ok=False, reason="invalid_offset", cut=0, steps=0, aid=0)
+    if mode not in ("deform", "proxy", "cloth"):
+        raise ValueError(mode)
     m = Machine("scissors")
     for k, q in enumerate(commands("scissors")):
         if fault == "back":
@@ -240,6 +246,8 @@ def rim(offset, mode="deform", fault="", trace=None):
         m.step(k, **q)
     if len(m.cuts) != 1:
         return dict(ok=False, reason="back_or_miss", cut=0, steps=k + 1, aid=0)
+    if mode == "cloth":
+        return pass_button(offset, fault, trace)
     a = np.arange(24) * np.pi / 12
     radial = np.column_stack([np.sin(a), np.cos(a)])
     rest = 0.013 * radial
@@ -251,11 +259,13 @@ def rim(offset, mode="deform", fault="", trace=None):
     reason = ""
     h = 0.005
     for k, z in enumerate(np.linspace(-0.03, 0.03, 49)):
-        if fault == "support" and k == 12:
+        if fault == "support" and k == 12 or fault == "late_loss" and k == 48:
             reason = "support_lost"
             break
         if fault == "reverse":
             z = -z
+        if fault == "partial":
+            z = min(z, 0.004)
         d = x - [offset, 0]
         r = np.sqrt(norm(d) ** 2 + z * z)
         gap = np.maximum(0, 0.010 - r)
@@ -271,11 +281,15 @@ def rim(offset, mode="deform", fault="", trace=None):
         peak = max(peak, pen)
         if prev < 0 <= z:
             crossed = 1
+            if not inside(x, [offset, 0]):
+                reason = "outside_aperture"
         if prev > 0 >= z:
             crossed = -1
         prev = z
         if trace is not None:
             trace.append(dict(k=k, z=z, penetration=pen, radial=norm(x)))
+    if not reason and crossed == 1 and z < 0.01:
+        reason = "incomplete"
     ok = not reason and crossed == 1 and peak <= 0.003
     return dict(
         ok=bool(ok),

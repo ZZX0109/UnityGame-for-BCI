@@ -4,7 +4,7 @@ namespace Neuralife.R6
     // Button hole cross-section. Compression against the lip of a compliant ring.
     public sealed class Eyelet
     {
-        public bool Crossed,Blocked;
+        public bool Crossed,Blocked,AtPlane;
         public double Z=-.03,Radius=.013,Peak;
         double speed;
         public void Tick(bool cut,bool support,bool forward,double offset)
@@ -19,7 +19,12 @@ namespace Neuralife.R6
             if(overlap>.003){Blocked=true;return;}
             speed=.72*speed+.01*(400*(.013-Radius)+700*overlap)/.09;
             Radius+=speed*.01;
-            if(before<0 && Z>=0)Crossed=true;
+            if(before<0 && Z>=0) {
+                if(Math.Abs(offset)>=Radius){Blocked=true;return;}
+                AtPlane=true;
+            }
+            if(before>=0 && Z<0) AtPlane=false;
+            if(AtPlane && Z>=.010 && forward)Crossed=true;
         }
     }
 }

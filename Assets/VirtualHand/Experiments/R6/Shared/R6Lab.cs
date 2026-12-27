@@ -351,7 +351,7 @@ namespace Neuralife.R6
                     var ctr=new Vector3(0,1.18f,0);
                     for(int i=0;i<24;i++)Box(ctr+Quaternion.Euler(0,0,15*i)*Vector3.right*(float)ring.Radius*9,Vector3.one*.025f,White,Quaternion.identity);
                     Box(ctr+new Vector3(.108f*input,0,(float)ring.Z*9),Vector3.one*.11f,Aqua,Quaternion.identity);
-                    status="Eyelet proxy  cut "+fixture.Cuts+" / "+(ring.Crossed?"through":ring.Blocked?"blocked":"ready");return;
+                    status="Eyelet proxy  cut "+fixture.Cuts+" / "+(ring.Crossed?"through":ring.Blocked?"blocked":ring.AtPlane?"clear far lip":"ready");return;
                 }
                 status=fixture.Stage+"   retries "+fixture.Retries+"  offset mm "+(fixture.Offset*1000).ToString("F1")+"  angle "+fixture.Angle+"   "+(fixture.Done?"done":"");
                 return;
