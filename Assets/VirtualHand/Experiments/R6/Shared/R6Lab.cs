@@ -27,7 +27,7 @@ namespace Neuralife.R6
         readonly Vector3[] corners=new Vector3[Sheet.N*Sheet.N];
         readonly Vector3[] cord=new Vector3[17];
         Roll roll;
-        VirtualElbow exo;
+        VirtualElbow exo;VirtualElbow[] comparison;
         VirtualElbow.Mode mode=VirtualElbow.Mode.Need;
         Mesh mesh;
         GameObject surface;
@@ -98,6 +98,7 @@ namespace Neuralife.R6
             if(cloth!=null)cloth.Substeps=2<<quality;
             softRemainder=0;path=0;
             padY=0;sequence=new KeySequence();pair=chain>0?sequence.Body:new Pinch3(cup);roll=new Roll(-60);exo=new VirtualElbow();
+            comparison=new[]{new VirtualElbow(),new VirtualElbow(),new VirtualElbow()};
             Stopped=pause=grip=turn=move=false;thumb=contact=true;
             input=flexion=accumulator=0;tick=0;status="";faultA=false;StartReplay();
         }
@@ -151,6 +152,7 @@ namespace Neuralife.R6
                 case 5:
                     double goal=Math.PI/9+input*1.45;
                     exo.Step(goal,.88*3*(goal-Math.PI/9),mode,true);
+                    for(int i=0;i<3;i++)comparison[i].Step(goal,.88*3*(goal-Math.PI/9),(VirtualElbow.Mode)i,true);
                     if(exo.Stopped) Halt();
                     break;
             }
@@ -365,7 +367,13 @@ namespace Neuralife.R6
                 Bar(e-off,e+off,.05f,Gold);
                 Box((shoulder+e)*.5f,new Vector3(.18f,.05f,.14f),Slate,Quaternion.identity);
                 Box((e+w)*.5f,new Vector3(.18f,.05f,.14f),Slate,Quaternion.Euler((float)exo.Angle*Mathf.Rad2Deg,0,0));
-                status=mode+" virtual elbow  |  aid Nm "+exo.Aid.ToString("F2")+"  W+ J "+exo.Positive.ToString("F2");
+                for(int i=0;i<3;i++)
+                    {
+                        var hinge=e+Vector3.right*(.025f*i);
+                        var q=Quaternion.Euler((float)comparison[i].Angle*Mathf.Rad2Deg,0,0);
+                        Bar(hinge,hinge+q*Vector3.down*.26f,.013f,i==0?White:i==1?Gold:Aqua);
+                    }
+                    status=mode+" virtual elbow  |  aid Nm "+exo.Aid.ToString("F2")+"  W+ J "+exo.Positive.ToString("F2");
             }
             Bar(shoulder,e,.07f,White);Bar(e,w,.065f,White);Box(w,Vector3.one*.075f,Aqua,Quaternion.identity);
         }
@@ -446,7 +454,7 @@ namespace Neuralife.R6
             }
             if(Page==5)
             {
-                int choice=GUILayout.Toolbar((int)mode,new[]{"None","Fixed","Need","Teach"});
+                int choice=GUILayout.Toolbar((int)mode,new[]{"None","Fixed","Need","Teach","Bounded"});
                 if(choice!=(int)mode){mode=(VirtualElbow.Mode)choice;ResetLab(Page);}
             }
             if(Page==2 || Page>=4)

@@ -63,6 +63,11 @@ static class CoreChecks
             grid=new Sheet(kind);grid.Step(0,true,1);
             Verify(!grid.Step(0,true,1,false) && !grid.Held && !grid.Step(0,true,1),"C loss "+kind);
         }
+        var bounded=new VirtualElbow();
+        for(int i=0;i<100;i++)bounded.Step(1.4,1.4,VirtualElbow.Mode.Bounded,true);
+        Verify(!bounded.Stopped&&bounded.Positive<=10&&bounded.Positive>0,"F gated");
+        bounded.Step(1.4,1.4,VirtualElbow.Mode.Bounded,false);
+        Verify(bounded.Stopped&&bounded.Aid==0,"F revoke");
         var seq=new KeySequence();
         for(int n=0;n<1401&&!seq.End;n++)
             seq.Tick(seq.Stage!="reach"&&seq.Stage!="open",true,true,true,true,false);

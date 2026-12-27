@@ -31,10 +31,10 @@ C11,离线通过,Tools/R6/fabric_study.py
 C12,离线通过,Tools/R6/fabric_study.py
 C13,离线通过,Tools/R6/fabric_study.py
 C14,离线通过,Tools/R6/fabric_study.py
-F11,未开始,HANDOFF.md
-F12,未开始,HANDOFF.md
-F13,未开始,HANDOFF.md
-F14,未开始,HANDOFF.md
+F11,离线通过,Tools/R6/coupled.py
+F12,离线通过,Tools/R6/coupled.py
+F13,离线通过,Tools/R6/coupled.py
+F14,阻塞,DATASETS.md
 X01,离线通过,day.json
 X02,离线通过,Tools/R6/unlock.py
 X03,离线通过,Tools/R6/fabric_study.py
@@ -51,6 +51,6 @@ M01,离线通过,pose.json
 M02,离线通过,Tools/R6/rigid.py
 M03,离线通过,boundaries.csv
 M04,离线通过,Tools/R6/unlock.py
-M05,未开始,HANDOFF.md
+M05,离线通过,Tools/R6/coupled.py
 M06,未开始,HANDOFF.md
 X05_key_unlock,未达目标,Tools/R6/unlock.py
