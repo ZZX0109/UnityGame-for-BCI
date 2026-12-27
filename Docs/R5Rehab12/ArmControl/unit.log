@@ -1,0 +1,16 @@
+pybullet build time: Jan 29 2025 23:17:20
+test_pivot_has_fixed_tool_centre (test_control.ControlTests.test_pivot_has_fixed_tool_centre) ... ok
+test_predeclared_pairs (test_control.ControlTests.test_predeclared_pairs) ... ok
+test_preserve_scene_and_recheck_clock (test_control.ControlTests.test_preserve_scene_and_recheck_clock) ... ok
+test_reject_blocked_and_invalid_orientation (test_control.ControlTests.test_reject_blocked_and_invalid_orientation) ... ok
+test_unmodified_small_turn (test_control.ControlTests.test_unmodified_small_turn) ... ok
+test_unsafe_retiming_never_accepted (test_control.ControlTests.test_unsafe_retiming_never_accepted) ... ok
+test_both_directions_of_change_are_counted (test_control.EvidenceTests.test_both_directions_of_change_are_counted) ... ok
+test_incomplete_pair_cannot_be_counted (test_control.EvidenceTests.test_incomplete_pair_cannot_be_counted) ... ok
+test_controls_remain_enforced (test_control.PhysicsTests.test_controls_remain_enforced) ... ok
+test_protective_stops_reproduced_with_same_400_hz_simulator (test_control.PhysicsTests.test_protective_stops_reproduced_with_same_400_hz_simulator) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 34.880s
+
+OK

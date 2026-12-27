@@ -1,0 +1,741 @@
+{
+  "controls": {
+    "cancel": {
+      "baseline": {
+        "collisionTrials": 0,
+        "events": {
+          "held": 24
+        },
+        "failures": [],
+        "landedAfterSlip": 0,
+        "liftEnabled": 24
+      },
+      "controlled": {
+        "collisionTrials": 0,
+        "events": {
+          "held": 24
+        },
+        "failures": [],
+        "landedAfterSlip": 0,
+        "liftEnabled": 24
+      },
+      "n": 24
+    },
+    "no_contact": {
+      "baseline": {
+        "collisionTrials": 0,
+        "events": {
+          "no_contact": 24
+        },
+        "failures": [],
+        "landedAfterSlip": 0,
+        "liftEnabled": 0
+      },
+      "controlled": {
+        "collisionTrials": 0,
+        "events": {
+          "no_contact": 24
+        },
+        "failures": [],
+        "landedAfterSlip": 0,
+        "liftEnabled": 0
+      },
+      "n": 24
+    },
+    "weak": {
+      "baseline": {
+        "collisionTrials": 0,
+        "events": {
+          "slip": 24
+        },
+        "failures": [],
+        "landedAfterSlip": 24,
+        "liftEnabled": 24
+      },
+      "controlled": {
+        "collisionTrials": 0,
+        "events": {
+          "slip": 24
+        },
+        "failures": [],
+        "landedAfterSlip": 24,
+        "liftEnabled": 24
+      },
+      "n": 24
+    },
+    "wrong": {
+      "baseline": {
+        "collisionTrials": 0,
+        "events": {
+          "wrong_target": 24
+        },
+        "failures": [],
+        "landedAfterSlip": 0,
+        "liftEnabled": 0
+      },
+      "controlled": {
+        "collisionTrials": 0,
+        "events": {
+          "wrong_target": 24
+        },
+        "failures": [],
+        "landedAfterSlip": 0,
+        "liftEnabled": 0
+      },
+      "n": 24
+    }
+  },
+  "new": {
+    "baseline": {
+      "collisionTrials": 0,
+      "events": {
+        "placed": 188,
+        "slip": 4
+      },
+      "failures": [
+        52002,
+        52161,
+        52171,
+        52183
+      ],
+      "landedAfterSlip": 0,
+      "liftEnabled": 192
+    },
+    "byRoute": {
+      "around": {
+        "baseline": 12,
+        "both": 12,
+        "controlled": 13,
+        "exactPairedP": 1.0,
+        "n": 13,
+        "neither": 0,
+        "recovered": 1,
+        "regressed": 0
+      },
+      "direct": {
+        "baseline": 94,
+        "both": 94,
+        "controlled": 94,
+        "exactPairedP": null,
+        "n": 96,
+        "neither": 2,
+        "recovered": 0,
+        "regressed": 0
+      },
+      "inward": {
+        "baseline": 13,
+        "both": 13,
+        "controlled": 14,
+        "exactPairedP": 1.0,
+        "n": 14,
+        "neither": 0,
+        "recovered": 1,
+        "regressed": 0
+      },
+      "over": {
+        "baseline": 69,
+        "both": 68,
+        "controlled": 68,
+        "exactPairedP": 1.0,
+        "n": 69,
+        "neither": 0,
+        "recovered": 0,
+        "regressed": 1
+      }
+    },
+    "byShape": {
+      "box": {
+        "baseline": 95,
+        "both": 94,
+        "controlled": 95,
+        "exactPairedP": 1.0,
+        "n": 96,
+        "neither": 0,
+        "recovered": 1,
+        "regressed": 1
+      },
+      "cylinder": {
+        "baseline": 93,
+        "both": 93,
+        "controlled": 94,
+        "exactPairedP": 1.0,
+        "n": 96,
+        "neither": 2,
+        "recovered": 1,
+        "regressed": 0
+      }
+    },
+    "completed": {
+      "armAbsWorkJ": {
+        "baselineMedian": 11.2574,
+        "baselineP95": 18.34536,
+        "controlledMedian": 11.2574,
+        "controlledP95": 18.34536,
+        "medianDifference": 0.0,
+        "n": 187
+      },
+      "finalYawErrorDeg": {
+        "baselineMedian": 0.032929,
+        "baselineP95": 0.228122,
+        "controlledMedian": 0.03355,
+        "controlledP95": 0.200568,
+        "medianDifference": 0.0,
+        "n": 187
+      },
+      "goalErrorMm": {
+        "baselineMedian": 0.246,
+        "baselineP95": 1.1668,
+        "controlledMedian": 0.262,
+        "controlledP95": 1.2431,
+        "medianDifference": 0.0,
+        "n": 187
+      },
+      "peakTrackingMm": {
+        "baselineMedian": 4.9807,
+        "baselineP95": 5.73861,
+        "controlledMedian": 4.9807,
+        "controlledP95": 5.73861,
+        "medianDifference": 0.0,
+        "n": 187
+      }
+    },
+    "controlled": {
+      "collisionTrials": 0,
+      "events": {
+        "placed": 189,
+        "slip": 3
+      },
+      "failures": [
+        52094,
+        52171,
+        52183
+      ],
+      "landedAfterSlip": 0,
+      "liftEnabled": 192
+    },
+    "intervention": {
+      "pivot_wait_0ms": 51,
+      "pivot_wait_375ms": 1,
+      "small_turn": 140
+    },
+    "plannedS": {
+      "baselineMedian": 6.67,
+      "baselineP95": 8.15,
+      "controlledMedian": 7.5,
+      "controlledP95": 9.499,
+      "medianDifference": 0.0,
+      "n": 192
+    },
+    "revised": {
+      "baseline": 48,
+      "both": 47,
+      "controlled": 49,
+      "exactPairedP": 1.0,
+      "n": 52,
+      "neither": 2,
+      "recovered": 2,
+      "regressed": 1
+    },
+    "revisedCompleted": {
+      "armAbsWorkJ": {
+        "baselineMedian": 11.057,
+        "baselineP95": 18.13318,
+        "controlledMedian": 11.0323,
+        "controlledP95": 18.14012,
+        "medianDifference": -0.0227,
+        "n": 47
+      },
+      "finalYawErrorDeg": {
+        "baselineMedian": 0.051491,
+        "baselineP95": 0.443403,
+        "controlledMedian": 0.067939,
+        "controlledP95": 0.442826,
+        "medianDifference": 0.000349,
+        "n": 47
+      },
+      "goalErrorMm": {
+        "baselineMedian": 0.2,
+        "baselineP95": 0.9551,
+        "controlledMedian": 0.29,
+        "controlledP95": 1.2228,
+        "medianDifference": 0.019,
+        "n": 47
+      },
+      "maxPadDifferenceN": {
+        "baselineMedian": 0.785927,
+        "baselineP95": 1.882809,
+        "controlledMedian": 0.643511,
+        "controlledP95": 1.6155,
+        "medianDifference": 0.0,
+        "n": 47
+      },
+      "maxVerticalSlipMm": {
+        "baselineMedian": 0.0762,
+        "baselineP95": 0.82744,
+        "controlledMedian": 0.0924,
+        "controlledP95": 0.89611,
+        "medianDifference": 0.0006,
+        "n": 47
+      },
+      "minCos": {
+        "baselineMedian": 0.999993,
+        "baselineP95": 0.999999,
+        "controlledMedian": 0.999997,
+        "controlledP95": 1.0,
+        "medianDifference": 0.0,
+        "n": 47
+      },
+      "peakTrackingMm": {
+        "baselineMedian": 4.3235,
+        "baselineP95": 5.72075,
+        "controlledMedian": 4.3236,
+        "controlledP95": 5.72063,
+        "medianDifference": 0.0,
+        "n": 47
+      },
+      "peakYawRadS": {
+        "baselineMedian": 0.644165,
+        "baselineP95": 0.907387,
+        "controlledMedian": 0.410443,
+        "controlledP95": 0.449265,
+        "medianDifference": -0.246184,
+        "n": 47
+      }
+    },
+    "revisedPlanS": {
+      "baselineMedian": 7.055,
+      "baselineP95": 8.256,
+      "controlledMedian": 8.57,
+      "controlledP95": 9.907,
+      "medianDifference": 1.43,
+      "n": 52
+    },
+    "success": {
+      "baseline": 188,
+      "both": 187,
+      "controlled": 189,
+      "exactPairedP": 1.0,
+      "n": 192,
+      "neither": 2,
+      "recovered": 2,
+      "regressed": 1
+    }
+  },
+  "pairs": 356,
+  "prior": {
+    "baseline": {
+      "collisionTrials": 0,
+      "events": {
+        "slip": 4
+      },
+      "failures": [
+        10087,
+        10098,
+        10103,
+        10132
+      ],
+      "landedAfterSlip": 0,
+      "liftEnabled": 4
+    },
+    "byRoute": {
+      "direct": {
+        "baseline": 0,
+        "both": 0,
+        "controlled": 3,
+        "exactPairedP": 0.25,
+        "n": 3,
+        "neither": 0,
+        "recovered": 3,
+        "regressed": 0
+      },
+      "inward": {
+        "baseline": 0,
+        "both": 0,
+        "controlled": 1,
+        "exactPairedP": 1.0,
+        "n": 1,
+        "neither": 0,
+        "recovered": 1,
+        "regressed": 0
+      }
+    },
+    "byShape": {
+      "box": {
+        "baseline": 0,
+        "both": 0,
+        "controlled": 2,
+        "exactPairedP": 0.5,
+        "n": 2,
+        "neither": 0,
+        "recovered": 2,
+        "regressed": 0
+      },
+      "cylinder": {
+        "baseline": 0,
+        "both": 0,
+        "controlled": 2,
+        "exactPairedP": 0.5,
+        "n": 2,
+        "neither": 0,
+        "recovered": 2,
+        "regressed": 0
+      }
+    },
+    "completed": {
+      "armAbsWorkJ": {
+        "n": 0
+      },
+      "finalYawErrorDeg": {
+        "n": 0
+      },
+      "goalErrorMm": {
+        "n": 0
+      },
+      "peakTrackingMm": {
+        "n": 0
+      }
+    },
+    "controlled": {
+      "collisionTrials": 0,
+      "events": {
+        "placed": 4
+      },
+      "failures": [],
+      "landedAfterSlip": 0,
+      "liftEnabled": 4
+    },
+    "intervention": {
+      "pivot_wait_0ms": 3,
+      "pivot_wait_500ms": 1
+    },
+    "plannedS": {
+      "baselineMedian": 6.525,
+      "baselineP95": 6.9715,
+      "controlledMedian": 8.26,
+      "controlledP95": 9.231,
+      "medianDifference": 1.795,
+      "n": 4
+    },
+    "revised": {
+      "baseline": 0,
+      "both": 0,
+      "controlled": 4,
+      "exactPairedP": 0.125,
+      "n": 4,
+      "neither": 0,
+      "recovered": 4,
+      "regressed": 0
+    },
+    "revisedCompleted": {
+      "armAbsWorkJ": {
+        "n": 0
+      },
+      "finalYawErrorDeg": {
+        "n": 0
+      },
+      "goalErrorMm": {
+        "n": 0
+      },
+      "maxPadDifferenceN": {
+        "n": 0
+      },
+      "maxVerticalSlipMm": {
+        "n": 0
+      },
+      "minCos": {
+        "n": 0
+      },
+      "peakTrackingMm": {
+        "n": 0
+      },
+      "peakYawRadS": {
+        "n": 0
+      }
+    },
+    "revisedPlanS": {
+      "baselineMedian": 6.525,
+      "baselineP95": 6.9715,
+      "controlledMedian": 8.26,
+      "controlledP95": 9.231,
+      "medianDifference": 1.795,
+      "n": 4
+    },
+    "success": {
+      "baseline": 0,
+      "both": 0,
+      "controlled": 4,
+      "exactPairedP": 0.125,
+      "n": 4,
+      "neither": 0,
+      "recovered": 4,
+      "regressed": 0
+    }
+  },
+  "priorReplay": {
+    "archived": 4,
+    "fieldsChanged": {}
+  },
+  "runs": 712,
+  "stress": {
+    "baseline": {
+      "collisionTrials": 0,
+      "events": {
+        "placed": 47,
+        "slip": 17
+      },
+      "failures": [
+        70005,
+        70006,
+        70007,
+        70018,
+        70023,
+        70035,
+        70037,
+        70039,
+        70041,
+        70043,
+        70045,
+        70053,
+        70055,
+        70057,
+        70059,
+        70061,
+        70063
+      ],
+      "landedAfterSlip": 0,
+      "liftEnabled": 64
+    },
+    "byRoute": {
+      "around": {
+        "baseline": 8,
+        "both": 7,
+        "controlled": 8,
+        "exactPairedP": 1.0,
+        "n": 10,
+        "neither": 1,
+        "recovered": 1,
+        "regressed": 1
+      },
+      "direct": {
+        "baseline": 24,
+        "both": 23,
+        "controlled": 24,
+        "exactPairedP": 1.0,
+        "n": 32,
+        "neither": 7,
+        "recovered": 1,
+        "regressed": 1
+      },
+      "inward": {
+        "baseline": 3,
+        "both": 3,
+        "controlled": 3,
+        "exactPairedP": null,
+        "n": 4,
+        "neither": 1,
+        "recovered": 0,
+        "regressed": 0
+      },
+      "over": {
+        "baseline": 12,
+        "both": 11,
+        "controlled": 12,
+        "exactPairedP": 1.0,
+        "n": 18,
+        "neither": 5,
+        "recovered": 1,
+        "regressed": 1
+      }
+    },
+    "byShape": {
+      "box": {
+        "baseline": 30,
+        "both": 30,
+        "controlled": 31,
+        "exactPairedP": 1.0,
+        "n": 32,
+        "neither": 1,
+        "recovered": 1,
+        "regressed": 0
+      },
+      "cylinder": {
+        "baseline": 17,
+        "both": 14,
+        "controlled": 16,
+        "exactPairedP": 1.0,
+        "n": 32,
+        "neither": 13,
+        "recovered": 2,
+        "regressed": 3
+      }
+    },
+    "completed": {
+      "armAbsWorkJ": {
+        "baselineMedian": 11.3063,
+        "baselineP95": 18.557535,
+        "controlledMedian": 11.29375,
+        "controlledP95": 18.587725,
+        "medianDifference": -0.0383,
+        "n": 44
+      },
+      "finalYawErrorDeg": {
+        "baselineMedian": 0.052931,
+        "baselineP95": 0.438875,
+        "controlledMedian": 0.040583,
+        "controlledP95": 0.346013,
+        "medianDifference": -0.00115,
+        "n": 44
+      },
+      "goalErrorMm": {
+        "baselineMedian": 0.206,
+        "baselineP95": 1.1614,
+        "controlledMedian": 0.298,
+        "controlledP95": 1.1647,
+        "medianDifference": 0.026,
+        "n": 44
+      },
+      "peakTrackingMm": {
+        "baselineMedian": 3.78055,
+        "baselineP95": 5.73749,
+        "controlledMedian": 3.7543,
+        "controlledP95": 5.291235,
+        "medianDifference": -0.0001,
+        "n": 44
+      }
+    },
+    "controlled": {
+      "collisionTrials": 0,
+      "events": {
+        "placed": 47,
+        "slip": 17
+      },
+      "failures": [
+        70001,
+        70005,
+        70006,
+        70007,
+        70023,
+        70025,
+        70035,
+        70037,
+        70039,
+        70041,
+        70043,
+        70047,
+        70053,
+        70055,
+        70057,
+        70061,
+        70063
+      ],
+      "landedAfterSlip": 0,
+      "liftEnabled": 64
+    },
+    "intervention": {
+      "pivot_wait_0ms": 63,
+      "pivot_wait_375ms": 1
+    },
+    "plannedS": {
+      "baselineMedian": 6.885,
+      "baselineP95": 8.7085,
+      "controlledMedian": 8.92,
+      "controlledP95": 10.721,
+      "medianDifference": 2.03,
+      "n": 64
+    },
+    "revised": {
+      "baseline": 47,
+      "both": 44,
+      "controlled": 47,
+      "exactPairedP": 1.0,
+      "n": 64,
+      "neither": 14,
+      "recovered": 3,
+      "regressed": 3
+    },
+    "revisedCompleted": {
+      "armAbsWorkJ": {
+        "baselineMedian": 11.3063,
+        "baselineP95": 18.557535,
+        "controlledMedian": 11.29375,
+        "controlledP95": 18.587725,
+        "medianDifference": -0.0383,
+        "n": 44
+      },
+      "finalYawErrorDeg": {
+        "baselineMedian": 0.052931,
+        "baselineP95": 0.438875,
+        "controlledMedian": 0.040583,
+        "controlledP95": 0.346013,
+        "medianDifference": -0.00115,
+        "n": 44
+      },
+      "goalErrorMm": {
+        "baselineMedian": 0.206,
+        "baselineP95": 1.1614,
+        "controlledMedian": 0.298,
+        "controlledP95": 1.1647,
+        "medianDifference": 0.026,
+        "n": 44
+      },
+      "maxPadDifferenceN": {
+        "baselineMedian": 0.948294,
+        "baselineP95": 1.412914,
+        "controlledMedian": 0.90117,
+        "controlledP95": 1.601275,
+        "medianDifference": 0.0,
+        "n": 44
+      },
+      "maxVerticalSlipMm": {
+        "baselineMedian": 0.1556,
+        "baselineP95": 0.49769,
+        "controlledMedian": 0.2335,
+        "controlledP95": 0.797695,
+        "medianDifference": 0.04455,
+        "n": 44
+      },
+      "minCos": {
+        "baselineMedian": 0.999994,
+        "baselineP95": 0.999999,
+        "controlledMedian": 0.999996,
+        "controlledP95": 0.999999,
+        "medianDifference": 1e-06,
+        "n": 44
+      },
+      "peakTrackingMm": {
+        "baselineMedian": 3.78055,
+        "baselineP95": 5.73749,
+        "controlledMedian": 3.7543,
+        "controlledP95": 5.291235,
+        "medianDifference": -0.0001,
+        "n": 44
+      },
+      "peakYawRadS": {
+        "baselineMedian": 0.939829,
+        "baselineP95": 1.280358,
+        "controlledMedian": 0.448699,
+        "controlledP95": 0.449671,
+        "medianDifference": -0.491484,
+        "n": 44
+      }
+    },
+    "revisedPlanS": {
+      "baselineMedian": 6.885,
+      "baselineP95": 8.7085,
+      "controlledMedian": 8.92,
+      "controlledP95": 10.721,
+      "medianDifference": 2.03,
+      "n": 64
+    },
+    "success": {
+      "baseline": 47,
+      "both": 44,
+      "controlled": 47,
+      "exactPairedP": 1.0,
+      "n": 64,
+      "neither": 14,
+      "recovered": 3,
+      "regressed": 3
+    }
+  }
+}
