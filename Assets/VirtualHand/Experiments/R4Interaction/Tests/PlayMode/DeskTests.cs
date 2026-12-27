@@ -124,6 +124,37 @@ namespace Neuralife.R4Interaction.Tests
         }
 
         [UnityTest]
+        public IEnumerator TwoSnapshotsDoNotAdvanceOrFinishTheLiveTrial()
+        {
+            Assert.True(lab.SelectLayout(4,81));
+            lab.Begin();
+            yield return new WaitForSeconds(1.1f);
+            Assert.True(host.ManualContactReady);
+            int step=lab.Step;
+            string id=lab.ActiveTrialId;
+            lab.ExportSnapshot();
+            lab.ExportSnapshot();
+            Assert.AreEqual(step,lab.Step);
+            Assert.AreEqual(id,lab.ActiveTrialId);
+            Assert.Zero(lab.PendingExports);
+            string root=System.IO.Path.Combine(Application.persistentDataPath,"NL-OTH");
+            var copies=System.IO.Directory.GetDirectories(System.IO.Path.Combine(root,"snapshots"),id+"-*");
+            Assert.AreEqual(2,copies.Length);
+            string[] Read(string dir) => System.IO.File.ReadAllLines(System.IO.Path.Combine(dir,"events.jsonl"));
+            string[] first=Read(copies[0]);
+            CollectionAssert.AreEqual(first,Read(copies[1]));
+            Assert.True(first.Last().Contains("\"status\":\"snapshot\""));
+            Assert.AreEqual(step,JsonUtility.FromJson<PlacingRow>(first.Last()).step);
+            yield return new WaitForFixedUpdate();
+            Assert.Greater(lab.Step,step);
+            lab.StopTrial();
+            var final=Read(System.IO.Path.Combine(root,id));
+            CollectionAssert.AreEqual(first.Take(first.Length-1),final.Take(first.Length-1));
+            CollectionAssert.AreEqual(first,Read(copies[0]));
+            Assert.Zero(lab.PendingExports);
+        }
+
+        [UnityTest]
         public IEnumerator TimeStopArchivesOnceAndRestartUsesNewTrial()
         {
             Assert.True(lab.SelectLayout(3,17));

@@ -375,6 +375,28 @@ def check_feedback_stops(root):
     print(f"PASS {len(trials)} feedback stops, {len(copies)} snapshots, {rejected} invalid endings rejected")
 
 
+def check_retries(root):
+    """Compare both streams with an immediate export made at the original solver step."""
+    def index(*folders):
+        result = {}
+        for folder in folders:
+            for path in folder.rglob("events.jsonl"):
+                report = audit(path.parent)
+                key = report["trial_id"], report["status"], report["last_step"]
+                require(key not in result, "retried the same copy twice")
+                result[key] = path.parent
+        return result
+
+    reference = index(root/"frames",root/"frame-feedback")
+    recovered = index(root/"retry")
+    require(reference.keys()==recovered.keys() and len(reference)==336, "lost or mixed pending trial")
+    for key, folder in reference.items():
+        for name in ("events.jsonl","feedback.jsonl"):
+            require((folder/name).read_bytes()==(recovered[key]/name).read_bytes(),
+                    f"retry changed the captured {name} for {key}")
+    print("PASS 240 retried snapshots and 96 final archives matched both original streams byte for byte")
+
+
 def check_frame_feedback(root):
     """A simulated stop during lift must not change any subsequent O/T evidence."""
     def normalized(path):
@@ -747,6 +769,7 @@ def main():
         check_settling(Path(temp)/"settling")
         check_frames(Path(temp)/"frames")
         check_frame_feedback(Path(temp))
+        check_retries(Path(temp))
         check_feedback_stops(Path(temp)/"stops")
         check_handoffs(Path(temp)/"exchange")
         check_cues(Path(temp)/"decisions")

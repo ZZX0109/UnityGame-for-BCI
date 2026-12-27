@@ -297,25 +297,27 @@ namespace Neuralife.R4Interaction
             props.Clear();
             if(PendingExports>0) Export();
         }
+        public void ExportSnapshot() => Export(true);
         void Export(bool snapshot=false)
         {
             try
             {
-                if(!snapshot && PendingExports>0)
+                if(snapshot)
                 {
-                    int count=PendingExports;
-                    exports.Flush(Output,path=>Debug.Log(path));
-                    status=$"已归档 {count} 份试次";
-                }
-                else if(trace!=null)
-                {
-                    Debug.Log(trace.Snapshot(Output,step));
+                    if(trace==null) return;
+                    Debug.Log(exports.SaveSnapshot(trace,step,Output));
                     status=$"已导出快照  ·  步 {step}";
+                }
+                else if(PendingExports>0)
+                {
+                    int trials=exports.TrialCount, copies=exports.SnapshotCount;
+                    exports.Flush(Output,path=>Debug.Log(path));
+                    status=$"已保存  ·  试次 {trials}  ·  快照 {copies}";
                 }
             }
             catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException)
             {
-                status="导出失败，请检查目录权限和空间后重试";
+                status=snapshot?$"步 {step} 的快照已暂存，请检查目录后重试":"部分记录未保存，请检查目录权限和空间后重试";
                 Debug.LogWarning(ex.Message);
             }
         }

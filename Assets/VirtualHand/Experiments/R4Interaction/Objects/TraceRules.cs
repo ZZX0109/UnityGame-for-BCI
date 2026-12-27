@@ -20,12 +20,16 @@ namespace Neuralife.R4Interaction
         {
             public readonly byte[] Data;
             public int Used;
-            public Chunk(int size) { Data=new byte[size]; }
+            public readonly Chunk Previous;
+            public Chunk(int size,Chunk previous)
+            {
+                Data=new byte[size];
+                Previous=previous;
+            }
         }
 
         static readonly Encoding Utf8=new UTF8Encoding(false,true);
         static readonly byte[] Newline=Utf8.GetBytes(Environment.NewLine);
-        readonly List<Chunk> chunks=new List<Chunk>();
         Chunk current;
         public int Count { get; private set; }
 
@@ -34,8 +38,7 @@ namespace Neuralife.R4Interaction
             int bytes=checked(Utf8.GetByteCount(row)+Newline.Length);
             if(current==null || current.Data.Length-current.Used<bytes)
             {
-                current=new Chunk(Math.Max(current==null?2048:16384,bytes));
-                chunks.Add(current);
+                current=new Chunk(Math.Max(current==null?2048:16384,bytes),current);
             }
             current.Used+=Utf8.GetBytes(row,0,row.Length,current.Data,current.Used);
             Newline.CopyTo(current.Data,current.Used);
@@ -43,15 +46,30 @@ namespace Neuralife.R4Interaction
             Count++;
         }
 
-        public void Write(string path,string footer=null)
+        // Older chunks are sealed. A live trial can only append to the tail or
+        // allocate another chunk. A saved boundary never retains later chunks.
+        public readonly struct Prefix
         {
-            using(var file=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+            readonly Chunk tail;
+            readonly int used;
+            public Prefix(TraceBuffer source)
             {
-                foreach(var chunk in chunks) file.Write(chunk.Data,0,chunk.Used);
-                if(footer==null) return;
-                var bytes=Utf8.GetBytes(footer);
-                file.Write(bytes,0,bytes.Length);
-                file.Write(Newline,0,Newline.Length);
+                tail=source.current;
+                used=tail?.Used??0;
+            }
+
+            public void Write(string path,string footer=null)
+            {
+                using(var file=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+                {
+                    var order=new Stack<Chunk>();
+                    for(var part=tail;part!=null;part=part.Previous) order.Push(part);
+                    foreach(var chunk in order) file.Write(chunk.Data,0,chunk==tail?used:chunk.Used);
+                    if(footer==null) return;
+                    var bytes=Utf8.GetBytes(footer);
+                    file.Write(bytes,0,bytes.Length);
+                    file.Write(Newline,0,Newline.Length);
+                }
             }
         }
     }
@@ -260,24 +278,45 @@ namespace Neuralife.R4Interaction
             Finished=true;
         }
 
-        public string Snapshot(string root,int step)
+        internal TraceExport CaptureSnapshot(int step)
         {
             if(!managed || Finished) throw new InvalidOperationException("inactive trial");
-            // The footer belongs only to this copy. It consumes no live sequence number.
+            // Freeze the last solver frame and both stream boundaries together.
             string footer=Row(step,"O","reset",0,0,0,true,Footer(step,"snapshot",null));
-            return Publish(Path.Combine(root,"snapshots"),id+"-"+serial+"-"+Guid.NewGuid().ToString("N"),
-                footer);
+            return new TraceExport(id+"-"+serial+"-"+Guid.NewGuid().ToString("N"),events,feedback,footer);
         }
 
-        public string Export(string root)
+        internal TraceExport CaptureFinal()
         {
             if(managed && !Finished) throw new InvalidOperationException("use Snapshot during a trial");
-            return Publish(root,id);
+            return new TraceExport(id,events,feedback,null);
         }
 
-        string Publish(string root,string name,string footer=null)
+        public string Snapshot(string root,int step) => CaptureSnapshot(step).Publish(root);
+        public string Export(string root) => CaptureFinal().Publish(root);
+    }
+
+    // No references to the observer, live states, scene or trial. Retries use
+    // the original name and bytes, even after the solver has started a new run.
+    sealed class TraceExport
+    {
+        public readonly string Name;
+        readonly TraceBuffer.Prefix events, feedback;
+        readonly string footer;
+        public bool IsSnapshot => footer!=null;
+
+        public TraceExport(string name,TraceBuffer main,TraceBuffer hints,string end)
         {
-            string path=Path.Combine(root,name);
+            Name=name;
+            events=new TraceBuffer.Prefix(main);
+            feedback=new TraceBuffer.Prefix(hints);
+            footer=end;
+        }
+
+        public string Publish(string root)
+        {
+            if(IsSnapshot) root=Path.Combine(root,"snapshots");
+            string path=Path.Combine(root,Name);
             if(Directory.Exists(path) || File.Exists(path)) throw new IOException("Existing trial: "+path);
             string staging=Path.Combine(root,".partial-"+Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(staging);
@@ -307,13 +346,28 @@ namespace Neuralife.R4Interaction
     // Main-thread only. A conflicting destination must not prevent later trials from saving.
     public sealed class ExportQueue
     {
-        readonly List<Trace> pending=new List<Trace>();
+        readonly List<TraceExport> pending=new List<TraceExport>();
         public int Count => pending.Count;
+        public int SnapshotCount { get; private set; }
+        public int TrialCount => Count-SnapshotCount;
 
         public void Add(Trace trial)
         {
-            if(!trial.Finished || pending.Contains(trial)) throw new InvalidOperationException("not a new final trial");
-            pending.Add(trial);
+            if(!trial.Finished || pending.Exists(item=>item.Name==trial.Id))
+                throw new InvalidOperationException("not a new final trial");
+            pending.Add(trial.CaptureFinal());
+        }
+
+        public string SaveSnapshot(Trace trial,int step,string root)
+        {
+            var copy=trial.CaptureSnapshot(step);
+            try { return copy.Publish(root); }
+            catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException)
+            {
+                pending.Add(copy);
+                SnapshotCount++;
+                throw;
+            }
         }
 
         public void Flush(string root,Action<string> onSaved)
@@ -322,12 +376,13 @@ namespace Neuralife.R4Interaction
             for(int i=pending.Count-1;i>=0;i--)
             {
                 string path;
-                try { path=pending[i].Export(root); }
+                try { path=pending[i].Publish(root); }
                 catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException)
                 {
                     if(first==null) first=ex;
                     continue;
                 }
+                if(pending[i].IsSnapshot) SnapshotCount--;
                 pending.RemoveAt(i);
                 onSaved?.Invoke(path);
             }

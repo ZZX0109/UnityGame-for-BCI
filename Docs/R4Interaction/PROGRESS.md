@@ -218,3 +218,9 @@ python Tools/R4Interaction/check.py 退出 0，6 项结构、9074 条独立断�
 北京时间 07:59:34 恢复，本次连续运行约 15 分钟，未满一小时。已复核 r4/interaction-tool-haptics、HEAD、工作树、git diff --stat、git diff --check、进度、失败样例和远端。最后代码提交 918ec96af83d9fa2026cd4ec70ac347caac27ece，推送前远端 c3d76f9，审查基线仍为 6ffc1f0。改动限三个 R4Interaction 目录。O/T 增加最后观测、快照和清理前的持有者检查。H 停止状态绑定试次，单独记录停止和缺测后的穿入警告。三模块联合检查的 72 个非静默试次及 180 份快照与静默对照一致。复现、实际范围和限制见 TEST_REPORT.md。
 python Tools/R4Interaction/check.py、python Tools/R4Interaction/baseline.py 退出 0，6 项结构检查、9074 条独立断言、676 个损坏变体和 4 组原切片条件符合预期。共审计 284 份快照。python -m pytest -q 退出 0，275 项通过、0 失败、0 跳过，另有 181 个子测试通过和 1 条 anyio 弃用警告。dotnet build /workspace/scratch/r4only/R4.csproj --no-restore --no-incremental 退出 0，3 条既有宿主警告，0 错误。
 云端缺少 Unity Editor。38 个 EditMode、8 个 PlayMode 仅为源码统计，物理抓放、连续装盘、现场显示、旧场景和性能未实测。真机由用户暂缓。恢复按 HANDOFF.md 核对远端、实际 HEAD、工作树与空档，再执行 check.py。下一轮优先检查快照和归档写入失败后的重试、跨试次隔离和长试次内存占用。
+
+## 2026-12-27 09:06:32 · retain failed snapshots at the original solver step across trial resets · 检查点 110e324
+
+北京时间 09:03:03 恢复，距上次 08:14:44 约 48 分钟，空档未补记。已核对远端、HEAD、工作树、git diff --stat、git diff --check、进度、失败记录、任务规格和包依赖。工作树干净，开发分支与远端同为 110e3240b15e7c399b53ba25052892a3cd58cb36，审查基线 6ffc1f0 未变。未发现适用的 AGENTS.md。起点 check.py 通过 9074 条断言、676 个损坏变体。
+旧版本遇到 snapshots 被文件占用时，第 5 步快照失败，队列仍为 0，恢复后再次点击得到第 6 步。现在将末帧、文件名和两条流的写入边界同时冻结。O/T、H 只共享已写入的字节，重试时不读取变化的运行状态。面板分别提示待保存试次和快照。按试次重新开始以及夹具或手侧变化时，失败的记录仍可单独重试。
+python Tools/R4Interaction/check.py 退出 0，6 项结构检查、9751 条独立断言、676 个异常变体和 4 个切片对照符合预期。连续阻塞快照及一份归档，再分批恢复，240 份快照与 96 份正式归档的双流均与原步对照逐字节一致。这些副本不另计试次。临时兼容编译通过，新增 EditMode 和 PlayMode 各 1 条源码。未安装 Unity 2022.3.62f3c1 Editor，未运行场景测试，真机用户暂缓。恢复后从本提交复跑 check.py，下一步检查长试次的内存占用及复查快照和最终记录间的一致性。

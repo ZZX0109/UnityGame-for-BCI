@@ -50,13 +50,13 @@ namespace Neuralife.R4Interaction
             if(GUILayout.Button(Running?"重置并开始":"开始试次")) Begin();
             if(GUILayout.Button("结束") && Running) StopTrial();
             GUI.enabled=trace!=null;
-            if(GUILayout.Button("导出快照")) Export(true);
+            if(GUILayout.Button("导出快照")) ExportSnapshot();
             GUI.enabled=true;
             GUILayout.EndHorizontal();
             GUILayout.Label(status);
             if(PendingExports>0)
             {
-                GUILayout.Label($"尚有 {PendingExports} 份试次只在内存中，请在退出前重试");
+                GUILayout.Label($"仅存于内存  ·  试次 {exports.TrialCount}  ·  快照 {exports.SnapshotCount}\n请在退出前重试");
                 if(GUILayout.Button("重试导出")) Export();
             }
             if(Running && host.ManualContactReady)

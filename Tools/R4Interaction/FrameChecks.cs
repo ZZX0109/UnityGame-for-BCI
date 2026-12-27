@@ -9,6 +9,7 @@ partial class Check
     static void FrameTrials(string[] args)
     {
         if(args.Length==0) return;
+        var retry=new RetryBatch(args[0]);
         foreach(var mode in new[]{FeedbackMode.Off,FeedbackMode.Visual,FeedbackMode.Fake,FeedbackMode.Unsupported})
         foreach(int tool in new[]{0,301,302})
         foreach(int side in new[]{1,2})
@@ -34,6 +35,7 @@ partial class Check
             void Snapshot(int step)
             {
                 int before=log.Sequence;
+                retry.Save(log,step);
                 log.Snapshot(output,step);
                 Expect(log.Sequence==before && !log.Finished,"snapshot changed live stream");
             }
@@ -97,10 +99,12 @@ partial class Check
             if(tool!=0) log.ToolEvent(end,"reset",pair.Grip.Side,0,tool,true,pair,0,"reset");
             for(int i=0;i<2;i++) log.ObjectSummary(end,items[i].Id,tool,states[i]);
             log.Finish(end,end==0?TrialStop.Restart:end==5?TrialStop.FocusLost:end==10?TrialStop.Disabled:TrialStop.Manual);
+            retry.End(log);
             // A queued archive cannot borrow state from the next trial.
             states[0].Owner=0;
             states[1].Drops=99;
             log.Export(output);
         }
+        retry.Recover();
     }
 }

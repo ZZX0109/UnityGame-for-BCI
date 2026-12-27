@@ -1,4 +1,5 @@
 using System.Linq;
+using System.IO;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -6,6 +7,41 @@ namespace Neuralife.R4Interaction.Tests
 {
     public class InteractionRulesTests
     {
+        [Test]
+        public void FailedSnapshotKeepsOriginalFrameWhenRetryingAfterRestart()
+        {
+            string root=Path.Combine(Path.GetTempPath(),"nl-oth-"+System.Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            try
+            {
+                string blocked=Path.Combine(root,"snapshots");
+                File.WriteAllText(blocked,"occupied");
+                var queue=new ExportQueue();
+                var trace=new Trace("edit",17,"cups","Off",.02,"fixture",1);
+                trace.Event(1,"O","touch",1,101,0,true);
+                try { queue.SaveSnapshot(trace,1,root); }
+                catch(IOException) { }
+                catch(System.UnauthorizedAccessException) { }
+                Assert.AreEqual(1,queue.SnapshotCount);
+                trace.Event(2,"O","push",1,101,0,true);
+                trace.ObjectSummary(2,101,0,new Transfer());
+                trace.Finish(2,TrialStop.Restart);
+                queue.Add(trace);
+                Assert.AreEqual(1,queue.TrialCount);
+                File.Move(blocked,blocked+".bak");
+                queue.Flush(root,null);
+                queue.Flush(root,null);
+                Assert.Zero(queue.Count);
+                string copy=Directory.GetDirectories(blocked).Single();
+                string[] rows=File.ReadAllLines(Path.Combine(copy,"events.jsonl"));
+                Assert.AreEqual(3,rows.Length);
+                Assert.True(rows.Last().Contains("\"step\":1,"));
+                Assert.True(rows.Last().Contains("\"status\":\"snapshot\""));
+                Assert.True(File.ReadAllText(Path.Combine(root,trace.Id,"events.jsonl")).Contains("\"push\""));
+            }
+            finally { Directory.Delete(root,true); }
+        }
+
         [TestCase(2,17)] [TestCase(6,17)] [TestCase(12,17)]
         [TestCase(2,81)] [TestCase(6,81)] [TestCase(12,81)]
         public void EqualCupsAreRefusedInEitherOrder(int count,int seed)
