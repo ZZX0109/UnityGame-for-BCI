@@ -19,7 +19,9 @@
 
 开发分支为 `r4/bci-motor-control-lab`，拟审查目标为 `r3/b-hands-1710`。Git 基线 `715605452859f6e0b42edceff029552aadd85297`。交付限独立分支，未创建 PR、未合并、未改动 main 或 Game01–03。
 
-本轮 `8aa36b2` 处理提前停止与多步模型缺测。按 [本地验证](LOCAL_VALIDATION.md) 检查 `interrupt exports`。模型数组按固定位置读取。中间模型缺测须保留 null。后续可检查缺测跨越两次 CLOSE 及辅助开关切换后导出，区分整路缺失和仅无抓持读数。
+最新修复 `beb2388` 已把整路缺测与抓持字段缺测分开，在 grip 缺失时仍保留独立的穿模峰值。按 [本地验证](LOCAL_VALIDATION.md) 复查 `coverage rounds`。后续可核对跨越指令切换的连续缺测与首次响应时间，检查重新配对后对照信息的独立性。
+
+此前 `8aa36b2` 处理提前停止与多步模型缺测。按 [本地验证](LOCAL_VALIDATION.md) 检查 `interrupt exports`。模型数组按固定位置读取。中间模型缺测须保留 null。
 
 此前修复 `d732231` 覆盖已到达但被同一步 STOP 压制的输入。对照只在报告仍驻留内存时进行。用 [本地验证](LOCAL_VALIDATION.md) 核对 `masked stop`，并保留 `history stops`、`reclose` 和 `stop ordering` 回归。
 

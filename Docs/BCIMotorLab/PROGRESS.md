@@ -339,3 +339,8 @@ run_csharp.py 49 项通过，仅独立 .NET 和本机模拟环回。regression.p
 核对两工作树、远端及基线，从 27a86af 恢复。在两轮 CLOSE/HOLD 抓握中交替缺少整个模型和单个 grip 字段。原先只要抓持标记缺失，仍有数值的代理穿模深度就无法进入峰值，36 组合成试次全部低估。已将深度汇总与抓持判定分离。按模型分开统计整路与抓持缺测，配对时复制两项计数，配对失效即清除。仅影响虚拟反馈评价。
 独立 C# 131 项通过。新增 36 组各导出两次，包括 24 组提前停止，另对 12 组完整试次撤销配对再导出。三种文件重复导出内容一致。Python 865 项及 20 个子测试通过，跳过 1 项 Windows 共享锁，anyio 弃用警告 1 条。使用 SDK SIM、离线替身及本机回环。Unity 与真机按用户要求暂缓。
 恢复先核对工作树与远端，运行 python Tools/BCIMotorLab/run_csharp.py 校验 coverage rounds 和 interrupt exports。下一步记录缺测计数的分母和适用范围。
+
+## 2026-12-28 02:12:08 北京时间 · Document missing grip coverage and paired export checks · 检查点 beb2388
+
+代码 beb2388 已推送且远端一致，未查到该代码推送的 GitHub 工作流。记录 36 组双轮回放及 84 次临时导出的验证范围。抓持缺测只计模型反馈存在且任务需要抓握物体的帧。整路缺测单列。仅离线仿真数据，Unity 和真机继续按用户要求暂缓。
+恢复先核对远端和工作树，按 LOCAL_VALIDATION.md 核对 coverage rounds 及 interrupt exports。下一步可复查缺测跨越动作切换时的首次响应时间和对照重选。
