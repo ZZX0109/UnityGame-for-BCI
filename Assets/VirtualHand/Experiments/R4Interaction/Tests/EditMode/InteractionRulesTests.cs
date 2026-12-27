@@ -7,6 +7,37 @@ namespace Neuralife.R4Interaction.Tests
 {
     public class InteractionRulesTests
     {
+        [TestCase(false,1)]
+        [TestCase(false,2)]
+        [TestCase(true,1)]
+        [TestCase(true,2)]
+        public void InterruptedDwellRequiresFreshClosure(bool fine,int side)
+        {
+            var spec=new ToolSpec(fine);
+            var clamp=new Clamp();
+            var pair=new Pair{Left=310,Right=310,Grip=new HandleGrip(side,5),Pinching=true,Fresh=true,
+                HasTipBatch=true,LeftDot=1,RightDot=1,Gap=spec.Min,Distance=spec.Span};
+            clamp.Tick(pair,spec);
+            clamp.Tick(pair,spec);
+            var reserved=pair;
+            reserved.Left=0;
+            reserved.CheckReservation(310,true,0);
+            clamp.Tick(reserved,spec);
+            Assert.AreEqual("owned",clamp.Reason);
+            for(int i=0;i<4;i++) clamp.Tick(pair,spec);
+            Assert.True(clamp.AwaitingOpen);
+            Assert.Zero(clamp.Target);
+            pair.Pinching=false;
+            clamp.Tick(pair,spec);
+            Assert.Zero(clamp.Released);
+            pair.Pinching=true;
+            for(int i=1;i<=3;i++)
+            {
+                clamp.Tick(pair,spec);
+                Assert.AreEqual(i==3?310:0,clamp.Target);
+            }
+        }
+
         [Test]
         public void FailedSnapshotKeepsOriginalFrameWhenRetryingAfterRestart()
         {

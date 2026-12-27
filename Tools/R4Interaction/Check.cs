@@ -155,6 +155,7 @@ partial class Check
         DisplayFeedback();
         TipSamples();
         JawInput();
+        Recovery();
         JawLoss(args);
         PlateTrials(args);
         SettlementTrials(args);

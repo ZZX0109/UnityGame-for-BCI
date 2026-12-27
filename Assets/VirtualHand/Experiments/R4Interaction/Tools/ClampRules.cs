@@ -231,6 +231,13 @@ namespace Neuralife.R4Interaction
         public float Gap,Distance,LeftDot,RightDot,Slip,Penetration;
         public HandleGrip Grip;
         public bool Fresh,Reserved,Pinching,Broken,HandleOpening,HasTipBatch;
+
+        // Reserve either contact, including a one-sided approach. A missing
+        // patch cannot hide a competing binding on the already tethered body.
+        public void CheckReservation(int id,bool bound,int tethered)
+        {
+            if(bound && id>0 && (id==Left || id==Right || id==tethered)) Reserved=true;
+        }
     }
 
     public sealed class Clamp
@@ -266,7 +273,10 @@ namespace Neuralife.R4Interaction
                 problem=ContactFailure(p,s);
             if(problem!=null)
             {
-                if(Target!=0 || !p.Grip.Valid || !p.Fresh || p.HandleOpening || problem=="grip_changed") interlocked=true;
+                // An incomplete approach may continue. Once dwell starts, a
+                // break or substitution must end the gesture just like a loss.
+                if(candidate!=0 || p.Reserved && p.Pinching || !p.Grip.Valid || !p.Fresh || p.HandleOpening)
+                    interlocked=true;
                 Clear(problem);
                 return;
             }
@@ -295,7 +305,7 @@ namespace Neuralife.R4Interaction
         {
             if(!p.HasTipBatch) return "no_batch";
             if(p.Left<=0 || p.Right<=0) return "no_pair";
-            if(p.Left!=p.Right || Target!=0 && p.Left!=Target) return "different_targets";
+            if(p.Left!=p.Right || candidate!=0 && p.Left!=candidate) return "different_targets";
             if(!TipContact.Facing(p.LeftDot) || !TipContact.Facing(p.RightDot)) return "wrong_face";
             if(!(p.Gap>=s.Min-.0001f && p.Gap<=s.Span+.0012f &&
                  p.Distance>=p.Gap-.002f && p.Distance<=p.Gap+.002f)) return "spacing";

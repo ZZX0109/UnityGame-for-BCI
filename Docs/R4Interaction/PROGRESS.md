@@ -272,3 +272,12 @@ python Tools/R4Interaction/check.py 退出 0，12209 条断言通过。4 个夹�
 北京时间 10:03:44 恢复，本次连续工作约 11 分钟，未满一小时。核查工作树、分支、HEAD、git diff --stat、git diff --check、失败样例和远端。最后代码提交 8c1ec91eb442b4f2023facd7fe6908a58aa82876，推送前远端 1205734，基线仍为 6ffc1f0。所有改动限 R4Interaction 的源码、工具和文档。O 补齐独立空握和并列证据，T 修复正间隙误夹和批次重用，H 避免背面与无效触点提供代理，报告可限制拒绝明细并核验夹持几何。复现与实测详见 TEST_REPORT.md。
 最终 python Tools/R4Interaction/check.py、python Tools/R4Interaction/baseline.py 退出 0，6 项结构、12209 条独立断言、955 个异常变体、292 份快照配对及 4 个切片对照符合预期。python -m pytest -q 退出 0，275 项通过、0 失败、0 跳过，另有 181 个子测试通过和 1 条 anyio 弃用警告。dotnet build /workspace/scratch/r4only/R4.csproj --no-restore --no-incremental 退出 0，3 条既有宿主警告，0 错误。
 缺 Unity Editor，45 个 EditMode 与 9 个 PlayMode 均为源码计数。未测场景夹持间隙抖动、实际装盘、界面与旧任务物理回归。真机用户暂缓。恢复按 HANDOFF.md 核对远端、HEAD、工作树、间隔和失败样例后复跑 check.py。下一轮优先检查连续夹取中的单侧接触中断与再闭合、手与夹具同时争抢同一目标，以及报告能否区分手动撤回和约束丢失。
+
+## 2026-12-27 10:57:45 · 本轮恢复 · 检查点 96233fe
+
+北京时间上次记录 10:14:52，间隔约 43 分钟。核对原工作树与远端同为 96233fe，基线 6ffc1f0，工作树干净。原自检通过 12209 个断言。10:59:27 在独立测试复现徒手占有刚解除，夹具沿用旧合夹输入自动夹住目标。当前正在修复连续夹取恢复、争抢和释放证据，保留同一每小时复查任务，避免重复写入。真机按用户要求暂缓。
+
+## 2026-12-27 11:00:52 · cancel interrupted jaw gestures and reserve both tips against hand claims · 检查点 96233fe
+
+旧代码的首个失败为 stale auto-grab: owned after 0。T 将左右单侧接触和原约束目标一并对照徒手绑定，避免只查左夹头。发生占用、已开始三步确认后中断或换物即撤销旧输入，重新按下后重新累计。无占用且尚未形成有效夹对时允许正常接近。O 继续使用宿主实际绑定，已有夹持期间手部不累计，H 沿用原观察器。
+python Tools/R4Interaction/check.py 退出 0，14777 条独立断言通过，含 80 组中断后重新越沿放稳、16 组接近对照和 8 组同物争抢。临时兼容编译 0 错误。增加 4 个 EditMode 源码用例，未执行 Unity，真机用户暂缓。恢复执行 check.py，下一步核查徒手释放、约束失效和夹具脱落事件报告。

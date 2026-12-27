@@ -74,16 +74,19 @@ namespace Neuralife.R4Interaction
             // the most recently completed collision batch, once.
             bool hasBatch=jaws.TryTake(out leftTip,out rightTip);
             DeskProp target=null;
-            if(leftTip.Id>0)
-                foreach(var prop in props)
-                    if(prop.Spec.Id==leftTip.Id) { target=prop; break; }
             pair=new Pair{
                 HasTipBatch=hasBatch,
                 Left=leftTip.Id,Right=rightTip.Id,LeftDot=leftTip.Dot,RightDot=rightTip.Dot,
                 Distance=Vector3.Dot(rightTip.World-leftTip.World,handle.transform.forward),
                 Gap=gap,Penetration=Mathf.Max(leftTip.Depth,rightTip.Depth),
-                Grip=handle.Grip,Fresh=toolFresh,Reserved=target && target.Bound,
+                Grip=handle.Grip,Fresh=toolFresh,
                 Pinching=jawControl.Pinching,HandleOpening=opening,Broken=clamped!=0 && !tether};
+            foreach(var prop in props)
+            {
+                if(!prop.Spec.ToolTarget) continue;
+                pair.CheckReservation(prop.Spec.Id,prop.Bound,clamped);
+                if(prop.Spec.Id==pair.Left) target=prop;
+            }
             if(target)
             {
                 var local=handle.transform.InverseTransformPoint(target.Body.position);
