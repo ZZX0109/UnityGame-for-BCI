@@ -30,3 +30,37 @@ class Links(unittest.TestCase):
         self.assertEqual(x03().frames[-1]["outcome"], "success")
         for case in ["back", "support", "cross"]:
             self.assertFalse(x03(case).frames[-1]["outcome"] == "success")
+
+    def test_seated(self):
+        from links import x04
+
+        self.assertTrue(x04("axis").stopped and x04("far").stopped)
+        self.assertEqual(x04("chest").frames[-1]["outcome"], "degraded")
+        self.assertEqual(x04().frames[-1]["outcome"], "success")
+        self.assertEqual(x04(mode="fixed").frames[-1]["outcome"], "success")
+        self.assertEqual(x04(baseline=True).frames[-1]["outcome"], "failed")
+
+    def test_pick(self):
+        from links import x05
+
+        for case in [
+            "early",
+            "loss",
+            "lost_wrist",
+            "cancel_reach",
+            "cancel_grip",
+            "cancel_roll",
+            "cancel_release",
+        ]:
+            tr = x05(case)
+            self.assertTrue(tr.stopped, case)
+            self.assertIsNone(tr.frames[-1]["accepted_action"])
+            if case.startswith("cancel"):
+                self.assertEqual(tr.frames[-1]["reason"], "cancel", case)
+        tr = x05()
+        self.assertEqual(tr.frames[-1]["outcome"], "success")
+        self.assertEqual(
+            set(f["state"]["phase"] for f in tr.frames),
+            {"reach", "grip", "roll", "release", "done"},
+        )
+        self.assertNotEqual(x05(baseline=True).frames[-1]["outcome"], "success")

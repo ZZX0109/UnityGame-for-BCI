@@ -1,0 +1,31 @@
+using System;
+namespace Neuralife.R6
+{
+    public sealed class VirtualElbow
+    {
+        public enum Mode { None, Fixed, Need, Teach }
+        public double Angle=.3490658503988659, Speed, Aid, Positive, Negative;
+        public bool Stopped;
+        public void Step(double target,double user,Mode mode,bool valid,double offset=0)
+        {
+            if (!valid || !(Math.Abs(offset)<=.015 && target>=0 && target<=2.53 && Math.Abs(user)<20))
+                Stopped=true;
+            if (Stopped) { Speed=Aid=0; return; }
+            if (mode==Mode.Teach) { Angle=target; Speed=Aid=0; return; }
+            double e=target-Angle, request=0;
+            if (Math.Abs(user)>.03)
+            {
+                if (mode==Mode.Fixed) request=.42*Math.Sign(user);
+                if (mode==Mode.Need && e*user>0 && Math.Abs(e)>.035)
+                    request=6*e*Math.Max(0,Math.Min(1,1-Speed*Math.Sign(e)/1.8));
+            }
+            Aid+=Math.Max(-.06,Math.Min(.06,Math.Max(-2,Math.Min(2,request))-Aid));
+            Speed+=.01*(user+Aid-1.1*Speed-3*(Angle-Math.PI/9))/.095;
+            double next=Angle+.01*Speed;
+            if (next<-.08 || next>2.531) { Stopped=true;Speed=Aid=0;return; }
+            Angle=next;
+            Positive+=Math.Max(0,Aid*Speed*.01);
+            Negative+=Math.Min(0,Aid*Speed*.01);
+        }
+    }
+}

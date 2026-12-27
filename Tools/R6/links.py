@@ -93,7 +93,8 @@ def x03(fault="", baseline=False, seed=1):
     for k in range(24):
         valid = not (fault == "support" and k == 10)
         if not baseline:
-            cloth.step({"L": cloth.base[0] + [0, 0.005, 0]}, valid=valid)
+            for _ in range(k * 60 // 50, (k + 1) * 60 // 50):
+                cloth.step({"L": cloth.base[0] + [0, 0.005, 0]}, valid=valid)
         support = valid if baseline else "L" in cloth.pins
         offset = 0 if baseline else float(cloth.x[0, 0] - cloth.base[0, 0])
         ev = drive(
@@ -115,4 +116,168 @@ def x03(fault="", baseline=False, seed=1):
         )
         if p.stop:
             break
+    return tr
+
+
+def x04(fault="", baseline=False, seed=1, mode=None):
+    from exo import Plant, schedule, TARGETS
+    from body import Solver, Profile, MASKS, length
+    import numpy as np
+
+    mode = mode or ("none" if baseline else "need")
+    tr = Trial("X04", "seated", condition=fault or mode)
+    p = Plant(
+        Profile.size(0.96 + seed % 5 * 0.02),
+        mode,
+        offset=0.04 if fault == "axis" else 0,
+    )
+    solver = Solver(p.profile)
+    target = p.geometry(np.deg2rad(TARGETS["mid"]))[1]
+    for k in range(301):
+        goal, intent = schedule(p, "mid", k)
+        if fault == "far" and k == 50:
+            goal += 3
+        p.step(k, goal, intent)
+        if k % 5 and not p.stop:
+            continue
+        frame = p.state(target)
+        obs = {j: frame["joints"][j] for j in MASKS[1]}
+        if fault != "chest":
+            obs["chest"] = frame["joints"]["chest"]
+        solved = solver.solve(obs)
+        frame.update(
+            estimated_wrist=solved["joints"]["Rwrist"],
+            trunk=solved["trunk"],
+            chest_source="estimated" if fault == "chest" else "simulation",
+        )
+        tr.log(
+            k * 10,
+            frame,
+            "STOP" if p.stop else "step",
+            p.stop,
+            assist=mode,
+            observed=list(obs),
+            estimated=sorted(solved["joints"].keys() - obs.keys()),
+        )
+        if p.stop:
+            break
+    if not p.stop:
+        tr.frames[-1]["outcome"] = (
+            "degraded"
+            if fault == "chest"
+            else "success"
+            if frame["error"] <= 0.035 and p.work[0] <= 10
+            else "failed"
+        )
+    return tr
+
+
+def x05(fault="", baseline=False, seed=1, mode=None):
+    import numpy as np
+    from exo import Plant, schedule, TARGETS
+    from body import Solver, Profile, MASKS, length
+    from dexterity import Palm, drive
+
+    mode = mode or ("none" if baseline else "need")
+    tr = Trial("X05", "seated_key", condition=fault or mode)
+    r = synthetic(seed, (2 if fault == "early" else 1, 1, 2, 2, 1), 1200)
+    if fault == "loss":
+        r.x[2850] = np.nan
+    outputs = iter(stream(r, fit_fixture()))
+    packet = next(outputs, None)
+    p = Plant(Profile.size(1.0), mode)
+    solver = Solver(p.profile)
+    target = p.geometry(np.deg2rad(TARGETS["mid"]))[1]
+    palm = Palm("key", -60)
+    phase = "reach"
+    tick = 0
+    decision = {}
+    ev = ""
+    key_pos = target.copy()
+    for k in range(601):
+        ms = k * 10
+        cancel = fault == "cancel_" + phase
+        if packet and packet[0] <= ms:
+            decision = packet[1]
+            packet = next(outputs, None)
+        goal, u = schedule(p, "mid", k)
+        p.step(
+            k,
+            goal,
+            u,
+            valid="stop" not in decision,
+            cancel_at=ms - 4 if cancel else None,
+        )
+        state = p.state(target)
+        obs = {j: state["joints"][j] for j in MASKS[1]}
+        if fault == "lost_wrist" and k == 285:
+            obs.pop("Rwrist")
+        pose = solver.solve(obs)
+        if pose is None:
+            p.freeze("wrist")
+        closed = decision.get("action") == "fist" and decision["closure"] >= 0.5
+        if not p.stop:
+            if phase == "reach":
+                if closed:
+                    p.freeze("early_closure")
+                elif (
+                    state["error"] <= 0.035
+                    and length(pose["joints"]["Rwrist"] - target) <= 0.035
+                ):
+                    phase = "grip"
+            elif phase == "grip":
+                if state["error"] > 0.035:
+                    phase = "reach"
+                elif closed:
+                    phase = "roll"
+                    local = key_pos - state["wrist"]
+            elif phase == "roll":
+                key_pos = state["wrist"] + local
+                if decision.get("closure", 0) < 0.45:
+                    p.freeze("dropped")
+                elif k % 2 == 0:
+                    ev = drive(palm, tick, "manual" if baseline else "plan", error=0.09)
+                    tick += 1
+                    if palm.stop:
+                        p.freeze(palm.stop)
+                    if tick >= 32:
+                        if palm.score():
+                            phase = "release"
+                        else:
+                            p.freeze("roll_failure")
+            elif phase == "release":
+                key_pos = state["wrist"] + local
+                if (
+                    decision.get("action") == "rest_release"
+                    and decision["closure"] <= 0.1
+                ):
+                    phase = "done"
+        if k % 5 == 0 or p.stop or phase == "done":
+            state = p.state(target)
+            state.update(
+                phase=phase,
+                emg=decision,
+                palm=palm.state() if tick else None,
+                key_position=key_pos,
+            )
+            tr.log(
+                ms,
+                state,
+                "STOP" if p.stop else phase,
+                p.stop,
+                decision.get("prediction"),
+                decision.get("action"),
+                dict(
+                    exo=mode,
+                    hand="manual script" if baseline else "assisted reorientation",
+                ),
+                obj=palm.obj.id,
+                observed=list(obs),
+                estimated=sorted(pose["joints"].keys() - obs.keys()) if pose else [],
+                outcome="success" if phase == "done" and not p.stop else "running",
+            )
+        if p.stop or phase == "done":
+            break
+    if not p.stop and phase != "done":
+        tr.frames[-1]["outcome"] = "failed"
     return tr
