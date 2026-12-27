@@ -145,6 +145,20 @@ partial class Check
             TraceProbe(32768,args.Length>1?args[1]:null);
             return;
         }
+        if(args.Length>0 && args[0]=="--stress")
+        {
+            Stress(int.Parse(args[1]),int.Parse(args[2]),args.Length>3?args[3]:null);
+            return;
+        }
+        if(args.Length>0 && args[0]=="--replay")
+        {
+            string error=Replay(args[3],bool.Parse(args[1]),int.Parse(args[2]));
+            if(error!=null) throw new Exception(error);
+            Console.WriteLine("PASS replay");
+            return;
+        }
+        Stress(1710,2048);
+        SlipChecks(args);
         Objects();
         RepeatPlacements();
         Continuity();

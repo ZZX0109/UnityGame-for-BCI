@@ -240,6 +240,37 @@ namespace Neuralife.R4Interaction
         }
     }
 
+    // A passive warning only. Never smooth or delay the hard release checks.
+    public struct SlipTrend
+    {
+        HandleGrip grip;
+        int target, last, rising;
+        float previous;
+        public bool Warning { get; private set; }
+        public float? Speed { get; private set; }
+
+        public bool Observe(int step,float dt,int id,HandleGrip hand,float slip)
+        {
+            if(id<=0 || !hand.Valid || !(dt>0 && dt<=.1f && slip>=0 && slip<=.003f))
+            {
+                this=default;
+                return false;
+            }
+            bool continuous=target==id && hand.Matches(grip) && step==last+1;
+            if(!continuous) this=default;
+            else
+            {
+                Speed=(slip-previous)/dt;
+                rising=Speed>=.003f?Math.Min(2,rising+1):0;
+            }
+            previous=slip; grip=hand; target=id; last=step;
+            if(slip<.0007f) Warning=false;
+            if(Warning || rising<2 || slip<.0009f || slip+.12f*Speed.Value<.0018f) return false;
+            Warning=true;
+            return true;
+        }
+    }
+
     public sealed class Clamp
     {
         public int Target { get; private set; }

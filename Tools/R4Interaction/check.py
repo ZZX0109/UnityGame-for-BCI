@@ -46,6 +46,26 @@ def check_failed_trial(folder):
         path.write_text(original)
 
 
+def check_drift(root):
+    seen, bad = set(), 0
+    for path in root.glob("*/events.jsonl"):
+        data = list(map(json.loads,path.read_text().splitlines()))
+        result = audit(path.parent)
+        watch, = (row for row in data if row["event"]=="slip_warning")
+        loss, = result["tool_detachments"]
+        require(watch["step"]==6 and loss["step"]==10 and loss["reason"]=="slip"
+                and result["placed"]==[], "warning changed hard limit")
+        seen.add((watch["side"],watch["tool_id"],round(1/data[0]["fixed_dt_s"])))
+        for k,v in (("side","none"),("slip_m",0),("clamp_owner",0),("left_dot",.5),("grip_fresh",False)):
+            damaged = [dict(r,**{k:v}) if r is watch else r for r in data]
+            try:
+                audit_streams(iter(damaged),iter(()))
+            except ValueError:
+                bad += 1
+    require(len(seen)==12 and bad==60, "slip matrix incomplete")
+    print(f"PASS {len(seen)} drift trials, {bad} inconsistent warnings rejected")
+
+
 def check_release_delays(root):
     count = rejected = 0
     for path in root.glob("*/events.jsonl"):
@@ -1093,6 +1113,7 @@ def main():
         check_rejection_window(Path(temp)/"refusals")
         check_departures(Path(temp)/"departures")
         check_release_delays(Path(temp)/"delays")
+        check_drift(Path(temp)/"drift")
         check_detachments(Path(temp)/"detachments")
         check_jaw_loss(Path(temp)/"jaw")
         check_plates(Path(temp)/"plates")

@@ -17,6 +17,7 @@ namespace Neuralife.R4Interaction
         string lastReason;
         Vector3 relative,locked;
         Pair pair;
+        SlipTrend trend;
         JawContacts.Patch leftTip,rightTip;
 
         partial void Configure()
@@ -54,6 +55,7 @@ namespace Neuralife.R4Interaction
             lastGrip=default;
             jawControl.Reset(); pair=new Pair{Gap=gap}; toolFresh=lifted=false;
             lastReason=null;
+            trend=default;
             clamp.Reset();
         }
 
@@ -107,6 +109,7 @@ namespace Neuralife.R4Interaction
                 ToolEvent("tip_contact",pair.Left==pair.Right?Mathf.Max(0,pair.Left):0,"change",pair.Left>=0 && pair.Right>=0);
                 lastLeft=pair.Left; lastRight=pair.Right;
             }
+            bool wasHeld=clamped!=0;
             clamp.Tick(pair,tool);
             if(clamp.AwaitingOpen) jawControl.Cancel();
             if(clamped!=0 && clamp.Target==0)
@@ -124,6 +127,8 @@ namespace Neuralife.R4Interaction
                 lifted=false;
                 ToolEvent("clamp",clamped,"opposed");
             }
+            if(trend.Observe(step,Time.fixedDeltaTime,clamped,pair.Grip,wasHeld?pair.Slip:0))
+                ToolEvent("slip_warning",clamped,"rising_slip");
             if(clamped!=0 && !lifted && target.Profile.colliders[0].bounds.min.y>front.y+Rim)
             {
                 lifted=true;
@@ -203,6 +208,7 @@ namespace Neuralife.R4Interaction
             GUILayout.Label($"夹头 A  {TipText(pair.Left)}      夹头 B  {TipText(pair.Right)}");
             string target=clamped>0?$"#{clamped}":"无";
             GUILayout.Label($"夹持  {target}    {Describe(clamp.Reason)}");
+            if(trend.Warning) GUILayout.Label($"滑移预警  ·  当前偏移 {pair.Slip*1000:F2} mm");
             var center=handle.transform.TransformPoint(-tool.Reach,tool.OffsetY,0);
             foreach(var p in props)
                 if(p.Spec.ToolTarget)

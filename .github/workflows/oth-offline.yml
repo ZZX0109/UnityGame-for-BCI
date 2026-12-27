@@ -1,0 +1,37 @@
+name: R4 interaction offline checks
+on:
+  push:
+    branches: [r4/interaction-tool-haptics]
+    paths:
+      - 'Tools/R4Interaction/**'
+      - 'Assets/VirtualHand/Experiments/R4Interaction/**'
+      - 'Assets/VirtualHand/Experiments/PhysicalGrasp/**'
+      - 'Assets/VirtualHand/Experiments/ContactGrasp/**'
+      - 'Assets/VirtualHand/Scripts/Runtime/Feedback/FeedbackCommand.cs'
+      - '.github/workflows/oth-offline.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  simulation:
+    if: github.ref == 'refs/heads/r4/interaction-tool-haptics'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            Assets/VirtualHand/Experiments/R4Interaction
+            Assets/VirtualHand/Experiments/PhysicalGrasp
+            Assets/VirtualHand/Experiments/ContactGrasp
+            Assets/VirtualHand/Scripts/Runtime/Feedback
+            Tools/R4Interaction
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Fetch the reviewed desktop baseline
+        run: git fetch --no-tags --depth=1 --filter=blob:none origin 6ffc1f05d26bfdbc266b8cc251ba869b9bc15cf5
+      - name: Verify rules, synthetic traces and reporting
+        run: python3 Tools/R4Interaction/check.py
+      - name: Stress synthetic inputs
+        run: dotnet run --no-build --project Tools/R4Interaction/Check.csproj -- --stress 1123 50000

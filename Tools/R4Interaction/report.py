@@ -11,7 +11,7 @@ from pathlib import Path
 
 EVENTS = {
     "O": set("touch push grab lift release placed slip lost reset rejected".split()),
-    "T": set("tool_grab tool_open tip_contact clamp tool_lift unclamp tool_release lost reset rejected".split()),
+    "T": set("tool_grab tool_open tip_contact clamp tool_lift slip_warning unclamp tool_release lost reset rejected".split()),
     "H": set("observation request simulated driver_ack unsupported driver_refused cooldown refused stop".split()),
 }
 
@@ -207,6 +207,12 @@ class ToolAudit:
                     and row["clamp_owner"] == obj, "invalid clamp")
             self.target, self.holder = obj, owner
             self.released.discard(obj)
+        elif event == "slip_warning":
+            require(row["valid"] and row.get("reason")=="rising_slip" and row.get("tip_batch") is True
+                    and row.get("handle_opening") is False and obj==self.target==row["clamp_owner"]>0
+                    and obj==row["left_tip"]==row["right_tip"] and owner==self.holder
+                    and row["side"]==("left" if owner==1 else "right") and finite(row.get("slip_m"))
+                    and row["slip_m"]>=.0009, "invalid slip warning")
         elif event == "tool_lift":
             require(obj == self.target > 0 and owner == self.holder and row["clamp_owner"] == obj,
                     "lift without an active clamp")
@@ -399,6 +405,10 @@ class PlateAudit:
         if row["module"] == "T":
             if event in ("tool_release","tool_grab","reset"):
                 self.waiting.clear()
+            if event=="slip_warning":
+                require(self.contact, "missing warning contact metadata")
+                self.check_contact(row)
+                return
             if event not in self.pairs:
                 return
             self.check_contact(row)
@@ -973,6 +983,8 @@ def audit_streams(main, feedback, *, rejection_limit=None):
         if row["module"] == "H":
             hints.observe(row)
         elif row["module"] == "T":
+            if event=="slip_warning":
+                require(plate and plate.contact, "warning without tool trial")
             tools.observe(row)
         else:
             objects.observe(row, tools)

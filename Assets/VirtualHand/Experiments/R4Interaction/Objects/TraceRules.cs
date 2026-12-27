@@ -244,7 +244,7 @@ namespace Neuralife.R4Interaction
             bool departing=kind=="unclamp" || kind=="lost";
             if(plate && departing)
                 detail+=Fields("pinching",pair.Pinching,"joint_broken",pair.Broken,"reserved",pair.Reserved);
-            if(plate && (kind=="clamp" || kind=="tool_lift" || departing))
+            if(plate && (kind=="clamp" || kind=="tool_lift" || kind=="slip_warning" || departing))
             {
                 bool left=pair.HasTipBatch && pair.Left>0, right=pair.HasTipBatch && pair.Right>0;
                 bool same=left && right && pair.Left==pair.Right;
