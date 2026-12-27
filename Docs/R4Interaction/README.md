@@ -13,6 +13,7 @@ python Tools/R4Interaction/study.py --exchange-demo --out MyExchanges
 python Tools/R4Interaction/study.py --concurrent-demo --out MyHands
 python Tools/R4Interaction/study.py --gap-demo --out MyGaps
 python Tools/R4Interaction/study.py --swap-demo --out MySwaps
+python Tools/R4Interaction/study.py --jaw-demo --out MyJaws
 python Tools/R4Interaction/unity_evidence.py
 ```
 
@@ -27,6 +28,10 @@ python Tools/R4Interaction/unity_evidence.py
 打开 `MyGaps/index.html` 查看双手分别持杯时左手漏掉第 5 至 7 步的七轮示例。右手保持连续采样。第 1 轮恢复即结束，双手仍持物。第 2 轮从第 8 步重新计算松手延迟，第 9 步释放。第 3 与第 4 轮只统计新一段等待后的主动撤销。第 5 轮在恢复后脱落，第 6 轮丢步前没有松手请求，第 7 轮恢复时已失去持有。七轮都不更新后续练习。
 
 打开 `MySwaps/index.html` 查看两手各持一杯、三次互换的六轮合成试次。点击“丢步后失效”定位第 10 和 17 步。#101 在原手恢复时共缺 2 步，在另两次换手前分别缺 2、3 步。#102 全程连续。第 1 至 3 轮分别为换手即停止、接手即放下、接手后重新搬运。第 4 至 6 轮在相同动作中加入松手等待。第 6 轮放稳两杯但只有 32 / 39 个位置点，仍不更新练习历史。
+
+打开 `MyJaws/index.html` 查看 24 轮合成夹取。第 1 至 12 轮是餐夹，后 12 轮是镊子。每种工具先看左手交给右手，再看左手重新握柄。每组六轮依次为无占用、原目标被占用、夹头无数据但原目标被占用、邻物被占用但没有接触、夹头接触已占用的邻物、原目标与夹头接触的邻物同时被占用。
+
+点击“换柄失效”定位第 7 步。第 6 轮中 #310 是原目标，#311 是另一件已占用物。占用不代表已经确认接手。原手只记一次脱落，换柄不会继承夹紧指令。第 10 步重新按下，点击末次“夹住”可定位到第 12 步。轨迹坐标仅用于示意，每轮结束时仍夹着物体，不计入练习历史。
 
 `simultaneous_peak` 按同时持有的目标数计算，不包括工具柄。每个物体独立保存等待步、撤销次数与末步状态。末步仍持有目标时，保留已获得的放稳计数、点数和轨迹，整轮放稳率及路径比较留空。禁止用这些记录更新练习历史。
 

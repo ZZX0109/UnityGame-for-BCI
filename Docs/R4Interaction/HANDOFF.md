@@ -8,9 +8,9 @@
 
 1. 核对当前分支与远端 SHA，按 [README](README.md) 的离线入口复跑。遇到问题保留种子、手侧、工具、目标和首个出错步。完整回归范围见 [验证记录](TEST_REPORT.md)。
 2. 在仓库根目录运行 `dotnet run --project Tools/R4Interaction/Check.csproj -- --stress 1123 50000 LocalFailures`。每组 128 步。出现异常时保留原序列与缩减序列，按输出中的工具标记、频率和字符串重放，例如 `dotnet run --project Tools/R4Interaction/Check.csproj -- --replay True 90 p...o`。这里的字母表示合成观察，不能用来驱动设备。
-3. 已生成 MyDemo、MyExchanges、MyHands、MyGaps、MySwaps 且本地已有 Python Playwright 和 Chromium 时，可运行 `python Tools/R4Interaction/check_dashboard.py MyDemo MyExchanges MyHands MyGaps MySwaps`。该测试将 HTML 内容送入无头页面。若使用不同浏览器，本地文件打开行为需另行核对。
+3. 已生成 MyDemo、MyExchanges、MyHands、MyGaps、MySwaps、MyJaws 且本地已有 Python Playwright 和 Chromium 时，可运行 `python Tools/R4Interaction/check_dashboard.py MyDemo MyExchanges MyHands MyGaps MySwaps MyJaws`。该测试将 HTML 内容送入无头页面。若使用不同浏览器，本地文件打开行为需另行核对。
 4. 用 `python Tools/R4Interaction/unity_evidence.py` 仅列源码数量。收到与检出版本一致的两份 Unity NUnit XML 后，可运行 `python Tools/R4Interaction/unity_evidence.py --edit ../oth-edit.xml --play ../oth-play.xml`。要求同一模块完整方法名、参数值和数量吻合、名称唯一、全部通过。检查器目前只解析现有整数、布尔、浮点和 Form 枚举字面量，新增参数类型或修改命名规则后应先更新检查器。工具无法验证 XML 的来源、构建版本或物理结果。保留生成 XML 时的提交 SHA、编辑器版本与日志。
-5. 离线交接复测应核对第 4 轮只匹配 1 轮反向记录，第 6 轮只有 9 / 12 点且整轮指标留空。双手同步示例第 1 轮为 19/19，第 2 轮为 18/19，第 3 轮仍持两杯。丢步示例第 1 轮恢复步为 8，第 4 轮只撤销一次，第 7 轮持有失效。双杯换手示例第 6 轮正常交接 4 次、丢步失效 2 次，实采 32 / 39 点。后续复核夹具争抢与换手时间重合的情形。Unity 桌面留待检查关节解除延迟、滑移预警频率和抓取约束。真机用户暂缓。
+5. 离线交接复测应核对第 4 轮只匹配 1 轮反向记录，第 6 轮只有 9 / 12 点且整轮指标留空。双手同步示例第 1 轮为 19/19，第 2 轮为 18/19，第 3 轮仍持两杯。丢步示例第 1 轮恢复步为 8，第 4 轮只撤销一次，第 7 轮持有失效。双杯换手示例第 6 轮正常交接 4 次、丢步失效 2 次，实采 32 / 39 点。夹具示例第 6 轮的第 7 步应分列 #310 和 #311，只记录一次脱落，第 12 步才重新夹住。后续检查争抢解除与接触恢复相差一步时能否正确重新夹取。Unity 桌面留待检查关节解除延迟、滑移预警频率和抓取约束。真机用户暂缓。
 
 脑电离线评估单独保留在 `r4/bci-motor-control-lab`，两套自检相互独立。
 
@@ -51,6 +51,7 @@
 - 夹具持有期间，空手对同一物体提出合格抓取会记录 retry_grip。按手和物体隔离，到操作者松手或撤回手势才解除限制。重复步和相邻物体不会重启旧请求。夹具在开始三步接触确认前可以单侧接近。确认过程中断则清除夹头请求、鼠标编辑与持续步数。重新抓取要重新确认并从盘外越沿。
 - 新归档的 `departure_v=1` 在 O.release、O.slip、O.lost 记录 release_signal、bound_after、source_fresh、prior_invalid、step_gap、next_owner 和 physical_drop。徒手的 release_signal 表示手动握持输入已撤回。夹具的该字段表示 Clamp 已确认正常松夹。执行器记录只读取上次观测之后、物体和原手匹配的 physical_drop。普通手指接触取消本身不能证明发生滑脱。未见明确的执行器脱落记录写 null。序列号只在单次试次内比较。
 - `jaw_detach_v=1` 在 T.unclamp 与 T.lost 记录 pinching、joint_broken、reserved、持柄与接触证据。pinching 是控制器本步有效状态，自动撤销也可能为 false。先判追踪、持柄及关节变化，再核对约束、松手、占用和接触。无匹配夹对时距离与双侧最大穿入写 null。脱落必须与同一步、同目标、原手侧的 O.slip 或 O.lost 配对。采样间断、未核实绑定和约束异常不能靠后续静止恢复得分。
+- `jaw_claim_v=1` 将左右夹头与原目标的占用拆成 left_reserved、right_reserved 和 tether_reserved。相同物体的占用须一致，三者任一成立时 reserved 为真。换柄时 T.tool_release 和紧随其后的 T.tool_grab 必须指向同一接柄人和原夹持目标。失效时对照原物体的 bound_after，不从邻物的占用推断原目标归属。旧格式的 reserved_ids 留空，新格式的空列表表示没有相关占用。
 - 现场桌面仿真应着重观察手指主动打开到执行器撤销记录之间的时间，以及稳定夹持中偶发单侧碰撞丢失的频度。离线规则使用逐步提供的故障和绑定信息，不能证明 PhysX 在对应时刻一定产生这些事件。
 
 ### 多物选择与夹头采样
