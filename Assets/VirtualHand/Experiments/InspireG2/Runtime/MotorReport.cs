@@ -102,9 +102,7 @@ namespace Neuralife.G2
         {
             double baseline, prior;
             int? onset;
-            bool closing, responded, complete, attempt, releasing, held, invalid, wasDropped, released;
-
-            bool awaitingGrip;
+            bool closing, responded, complete, awaitingGrip, attempt, releasing, held, invalid, wasDropped, released;
 
             public void Add(int i, MotorSummary s, MotorTick row, MotorLane lane, bool edge, bool wrap)
             {
@@ -135,7 +133,7 @@ namespace Neuralife.G2
                     attempt=true;
                     s.attempts[i]++;
                 }
-                if (lane==null || !lane.grip.HasValue)
+                if (lane==null || !lane.grip.HasValue || !lane.dropped.HasValue)
                 {
                     if (attempt || awaitingGrip) invalid=true;
                     if (lane==null) return;
@@ -158,10 +156,15 @@ namespace Neuralife.G2
                     }
                 }
                 prior=lane.closure;
+                // Missing drop feedback is neither a measured zero nor a
+                // falling edge. A reported loss can outlive the grip sample.
+                if (lane.dropped.HasValue)
+                {
+                    s.drops[i] ??= 0;
+                    if (lane.dropped.Value && !wasDropped) s.drops[i]++;
+                    wasDropped=lane.dropped.Value;
+                }
                 if (!lane.grip.HasValue) return;
-                s.drops[i] ??= 0;
-                if (lane.dropped==true && !wasDropped) s.drops[i]++;
-                wasDropped=lane.dropped==true;
                 if (lane.penetrationMm.HasValue)
                     s.peakPenetrationMm[i]=Math.Max(s.peakPenetrationMm[i]??0,lane.penetrationMm.Value);
                 if (!attempt) return;

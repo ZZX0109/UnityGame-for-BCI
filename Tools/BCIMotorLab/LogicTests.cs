@@ -538,11 +538,15 @@ class LogicTests
                 int u=t%600;
                 if(t<m.Duration && u>=100 && u<500 && m.Gate.ClosingSince!=t-u+100) throw new Exception($"changed close clock at {t} {m.Gate.Command} {m.Gate.ClosingSince} {m.Gate.Termination}");
                 var lanes=Enumerable.Range(0,3).Select(i=>{
-                    bool hole=i==2 && (fault=="missing" && t==225 || fault=="late" && t==100 || fault=="blind");
+                    bool dropOnly=i==2 && fault=="drop_only" && t==225;
+                    bool hole=dropOnly || i==2 && (fault=="missing" && t==225 || fault=="late" && t==100 || fault=="blind");
+                    bool noDrop=(hole && !dropOnly) || i==2 && (fault=="no_drop_channel" || fault=="drop_gap" && t==250);
+                    bool dropped=dropOnly || i==0 && fault=="drop" && t>=225 && t<=250 ||
+                                 i==2 && fault=="drop_gap" && (t==225 || t==275);
                     return new MotorLane{
                         closure=u<150 || u>=525 ? 0 : u<200 ? .25 : 1,
                         grip=hole?null:u>=325 && u<500, geometry=hole?null:!(i==1 && fault=="geometry" && t==225),
-                        dropped=hole?null:i==0 && fault=="drop" && t>=225 && t<=250,
+                        dropped=noDrop?null:dropped,
                         released=hole?null:u==500
                     };
                 }).ToArray();
@@ -574,6 +578,18 @@ class LogicTests
             if(s.decisions!=6+(mask&1)+(mask>>1) || a.Events.Count(t=>t.decision)!=s.decisions) source++;
             cases++;
         }
+        int dropErrors=0;
+        foreach(int mask in Enumerable.Range(0,4))
+        foreach(string fault in new[]{"no_drop_channel","drop_only","drop_gap"})
+        foreach(bool assist in new[]{false,true})
+        {
+            var a=Run(assist,mask,fault);
+            var b=Run(!assist,mask);
+            int? expected=fault=="no_drop_channel"?null:1;
+            if(a.Summary.drops[2]!=expected || a.Summary.successes[2]!=(expected.HasValue?1:0) ||
+               !b.PairWith(a) || b.Summary.pairedDrops[2]!=expected) dropErrors++;
+        }
+        Check(dropErrors==0,$"independent drop evidence across 24 paired rounds, errors={dropErrors}");
         var on=Run(true,3);
         var off=Run(false,3,"drop");
         bool matched=on.PairWith(off);
