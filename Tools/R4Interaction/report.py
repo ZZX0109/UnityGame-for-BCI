@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 EVENTS = {
-    "O": set("touch push grab lift release placed slip lost reset rejected".split()),
+    "O": set("motion touch push grab lift release placed slip lost reset rejected".split()),
     "T": set("tool_grab tool_open tip_contact clamp tool_lift slip_warning unclamp tool_release lost reset rejected".split()),
     "H": set("observation request simulated driver_ack unsupported driver_refused cooldown refused stop".split()),
 }
@@ -494,6 +494,12 @@ class ObjectAudit:
         self.depths = {}
         self.selection_counts = Counter()
         self.had_clamp = False
+        self.motion = None
+        self.motion_tool = start.get("jaw_tool",0)
+        if "motion_v" in start:
+            require(type(start["motion_v"]) is int and start["motion_v"]==1 and
+                    self.rules and self.departures is not None, "motion metadata")
+            self.motion = {}
 
     @staticmethod
     def rest_rules(start):
@@ -666,6 +672,15 @@ class ObjectAudit:
             self.handoffs += 1
         if event == "reset":
             self.grabbed.pop(obj,None)
+            return
+        if event=="motion":
+            require(self.motion is not None and row["valid"] and obj in self.drivers and
+                    self.grabbed.get(obj)==person and type(row.get("owner")) is int and
+                    row["owner"]==self.drivers[obj][0] and row["tool_id"]==self.motion_tool and
+                    row["step"]>self.motion.get(obj,0) and
+                    all(finite(row.get(k)) and abs(row[k])<1e6 for k in ("x_m","y_m","z_m")),
+                    "invalid motion sample")
+            self.motion[obj] = row["step"]
             return
         if event == "lost" and obj == 0:
             return

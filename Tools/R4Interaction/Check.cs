@@ -145,6 +145,11 @@ partial class Check
             TraceProbe(32768,args.Length>1?args[1]:null);
             return;
         }
+        if(args.Length>0 && args[0]=="--study-demo")
+        {
+            StudyBatch(args[1],"synthetic-study-demo");
+            return;
+        }
         if(args.Length>0 && args[0]=="--stress")
         {
             Stress(int.Parse(args[1]),int.Parse(args[2]),args.Length>3?args[3]:null);
@@ -183,6 +188,7 @@ partial class Check
         LayoutProbe();
         if(args.Length>0)
         {
+            StudyBatch(System.IO.Path.Combine(args[0],"study"),args[1]);
             RejectionProbe(256,System.IO.Path.Combine(args[0],"refusals"));
             RetryProbe(1024,128,System.IO.Path.Combine(args[0],"retry-probe"));
             TraceProbe(512,System.IO.Path.Combine(args[0],"contact-probe"));

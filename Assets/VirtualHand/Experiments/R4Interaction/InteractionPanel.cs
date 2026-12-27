@@ -6,7 +6,7 @@ namespace Neuralife.R4Interaction
     public sealed partial class InteractionLab
     {
         Vector2 scroll;
-        bool fine;
+        bool fine, captureMotion;
         static readonly Color Mint=new Color(.41f,.94f,.83f);
         static string Describe(string code) => code switch
         {
@@ -49,6 +49,7 @@ namespace Neuralife.R4Interaction
             Caption("NEURALIFE    /    桌面交互    ·    模拟");
             GUI.enabled=!Running;
             layout=GUILayout.Toolbar(layout,layouts);
+            captureMotion=GUILayout.Toggle(captureMotion,"记录持物轨迹  ·  本地分析");
             seed=GUILayout.Toolbar(seed==17?0:1,new[]{"种子 17","种子 81"})==0?17:81;
             GUI.enabled=true;
             GUILayout.BeginHorizontal();

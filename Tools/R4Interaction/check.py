@@ -46,6 +46,37 @@ def check_failed_trial(folder):
         path.write_text(original)
 
 
+def check_study(root):
+    from study import analyse, write_tables
+    folders = [p.parent for p in sorted(root.glob("*/*/events.jsonl"))]
+    batch = analyse(folders)
+    require(len(batch)==6 and [r["metrics"]["placed"] for r in batch]==[1,2,2,1,2,2], "changed study score")
+    require(all(len(r["segments"])==2 and r["metrics"]["efficiency"]<1 and r["zones"][1][6] is None
+                and r["comparison"]["fixed"]["shift_rms_mm"]>0 for r in batch), "motion or missing evidence")
+    require(analyse(folders[:3])==batch[:3], "future trial changed the prefix")
+    try:
+        analyse(folders[:1]*2)
+    except ValueError as exc:
+        require("duplicate trial" in str(exc), "unexpected duplicate error")
+    else:
+        raise AssertionError("duplicate trial counted twice")
+    write_tables(batch,root/"results")
+    require(json.loads((root/"results"/"study.json").read_text(encoding="utf-8"))[0]["metrics"]==batch[0]["metrics"],
+            "export mismatch")
+    for folder in folders:
+        events = list(map(json.loads,(folder/"events.jsonl").read_text().splitlines()))
+        feedback = list(map(json.loads,(folder/"feedback.jsonl").read_text().splitlines()))
+        motion = next(e for e in events if e["event"]=="motion")
+        for key,value in (("side","none"),("owner",3),("x_m",None),("y_m",True),("tool_id",301)):
+            try:
+                audit_streams(iter([dict(e,**{key:value}) if e is motion else e for e in events]),iter(feedback))
+            except ValueError as exc:
+                require("motion" in str(exc), "unexpected motion failure")
+            else:
+                raise AssertionError("corrupt motion sample accepted")
+    print("PASS 6 study trials and 30 invalid motion samples rejected")
+
+
 def check_drift(root):
     seen, bad = set(), 0
     for path in root.glob("*/events.jsonl"):
@@ -1104,10 +1135,12 @@ def check_streaming(folder, fake, scored):
 
 def main():
     subprocess.run([sys.executable, str(HERE/"baseline.py")], cwd=ROOT, check=True)
+    subprocess.run([sys.executable, str(HERE/"test_study.py")], cwd=ROOT, check=True)
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     with tempfile.TemporaryDirectory() as temp:
         subprocess.run(["dotnet","run","--project",str(HERE/"Check.csproj"),"--",temp,revision],
                        cwd=ROOT, check=True)
+        check_study(Path(temp)/"study")
         check_buffers(Path(temp))
         check_dense(Path(temp)/"dense")
         check_rejection_window(Path(temp)/"refusals")

@@ -83,7 +83,7 @@ namespace Neuralife.R4Interaction
         StringBuilder rowBuilder=new StringBuilder(512);
         readonly char[] encodingBuffer=new char[1024];
         int last, serial;
-        readonly bool managed, plate, recordRest, recordFeedbackStop;
+        readonly bool managed, plate, recordRest, recordFeedbackStop, motion;
         readonly string feedbackCondition;
         bool feedbackAttached, feedbackClosed;
         readonly (int id,Transfer state)[] observed;
@@ -92,12 +92,14 @@ namespace Neuralife.R4Interaction
         public int Sequence => serial;
         public int LastStep => last;
         public Trace(string build, int seed, string layout, string condition, double seconds, string timer="fixed",int? objectCount=null,int jawTool=0,
-            IReadOnlyList<Item> items=null,IReadOnlyList<Transfer> states=null)
+            IReadOnlyList<Item> items=null,IReadOnlyList<Transfer> states=null,bool motion=false)
         {
             if (!(seconds>0 && seconds<1)) throw new ArgumentOutOfRangeException(nameof(seconds));
             if(objectCount<1) throw new ArgumentOutOfRangeException(nameof(objectCount));
             dt=seconds; clockField=Fields("clock",timer);
             managed=objectCount.HasValue;
+            if(motion && items==null) throw new ArgumentException("motion requires object roster");
+            this.motion=motion;
             plate=jawTool>0;
             feedbackCondition=condition;
             recordFeedbackStop=states!=null && condition!=FeedbackMode.Off.ToString();
@@ -114,7 +116,7 @@ namespace Neuralife.R4Interaction
                 "condition",condition,"fixed_dt_s",dt,"input","simulated","reason","start","ownership_v",1,"feedback_v",1)+
                 (plate?Fields("jaw_v",1,"jaw_tool",jawTool,"plate_v",1,"jaw_contact_v",1,"jaw_detach_v",1):"")+
                 (managed?Fields("archive_v",1,"object_count",objectCount,"departure_v",1,"opening_v",1):"")+
-                (recordRest?RestRules(items):"")+(observed!=null?Fields("frame_v",1):"")+
+                (motion?Fields("motion_v",1):"")+(recordRest?RestRules(items):"")+(observed!=null?Fields("frame_v",1):"")+
                 (recordFeedbackStop?Fields("feedback_stop_v",1):""));
         }
         static string RestRules(IReadOnlyList<Item> items)
@@ -234,6 +236,17 @@ namespace Neuralife.R4Interaction
                 if(recordRest) detail+=Fields("release_step",state.ReleaseStep,"stable_from_step",state.StableFrom);
             }
             Event(step,"O",kind,side,obj,tool,kind!="lost",detail);
+        }
+
+        // Opt-in simulated object centres only. Skip an opening hand and
+        // non-finite samples. The analyser splits tracks across missing steps.
+        public void Motion(int step,Transfer state,int id,int tool,float x,float y,float z)
+        {
+            if(!motion || state.Owner==0 || state.OpeningSince.HasValue ||
+                !(Math.Abs(x)<float.PositiveInfinity && Math.Abs(y)<float.PositiveInfinity &&
+                  Math.Abs(z)<float.PositiveInfinity)) return;
+            Event(step,"O","motion",state.LastSide,id,tool,true,
+                Fields("owner",state.Owner,"x_m",x,"y_m",y,"z_m",z));
         }
 
         public void ToolEvent(int step,string kind,int side,int obj,int tool,bool valid,Pair pair,int clamped,string reason)

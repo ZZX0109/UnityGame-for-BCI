@@ -105,7 +105,7 @@ namespace Neuralife.R4Interaction
                 trialDelta=Time.fixedDeltaTime;
                 lastObservation=Time.realtimeSinceStartupAsDouble;
                 trace=new Trace(Build,seed,initial,EffectiveMode.ToString(),trialDelta,objectCount:props.Count,
-                    jawTool:toolId,items:props.Select(p=>p.Spec).ToArray(),states:props.Select(p=>p.State).ToArray());
+                    jawTool:toolId,items:props.Select(p=>p.Spec).ToArray(),states:props.Select(p=>p.State).ToArray(),motion:captureMotion);
                 StartFeedback();
                 status="等待手动输入";
             }
@@ -293,6 +293,7 @@ namespace Neuralife.R4Interaction
                     kind=="lost" || kind=="slip"?prior==3?clamp.Reason:p.State.LossReason:kind;
                 status=$"{p.Spec.Name} #{id}  ·  {Describe(message)}";
             }
+            trace.Motion(step,p.State,id,toolId,at.x,at.y,at.z);
         }
 
         public void StopTrial() => End(TrialStop.Manual);
