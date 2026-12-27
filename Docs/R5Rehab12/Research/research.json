@@ -63,5 +63,62 @@
     "maxExtraM": 61.4,
     "deadEnds": 1000
   },
-  "checks": 48315
+  "M04": {
+    "items": 2400,
+    "visible": 2207,
+    "excluded": 193,
+    "missed": 219,
+    "notTouched": 170,
+    "levels": 6,
+    "blocksUsed": 432,
+    "blocksExcluded": 168,
+    "left": {
+      "visible": 1106,
+      "miss": 158
+    },
+    "right": {
+      "visible": 1101,
+      "miss": 61
+    }
+  },
+  "M07": [
+    {
+      "shift": 0,
+      "threshold": 575,
+      "intended": 500,
+      "incidental": 500,
+      "fixedFalse": 124,
+      "calibratedFalse": 27,
+      "fixedMiss": 57,
+      "calibratedMiss": 127
+    },
+    {
+      "shift": 150,
+      "threshold": 725,
+      "intended": 500,
+      "incidental": 500,
+      "fixedFalse": 305,
+      "calibratedFalse": 33,
+      "fixedMiss": 0,
+      "calibratedMiss": 124
+    },
+    {
+      "shift": 300,
+      "threshold": 875,
+      "intended": 500,
+      "incidental": 500,
+      "fixedFalse": 453,
+      "calibratedFalse": 31,
+      "fixedMiss": 0,
+      "calibratedMiss": 140
+    }
+  ],
+  "M09": {
+    "trials": 10000,
+    "accepted": 3000,
+    "canceled": 1000,
+    "stale": 1000,
+    "reconnected": 1000
+  },
+  "checks": 77520
 }

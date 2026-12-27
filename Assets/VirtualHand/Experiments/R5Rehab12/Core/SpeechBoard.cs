@@ -55,6 +55,21 @@ namespace Neuralife.Rehab
         public Func<string,bool> LocalVoice;
         int samples,invalid;
         public SpeechBoard() { Source="synthetic";Condition="2x2"; }
+        // In-memory, explicitly configured. Never export phrases to trial logs.
+        public bool Configure(string[] phrases,int? calibratedMs)
+        {
+            if(Locked || Done || State!="ready" || phrases==null || phrases.Length!=Phrases.Length ||
+                calibratedMs.HasValue && !(calibratedMs>=350 && calibratedMs<=1000))return false;
+            for(int i=0;i<phrases.Length;i++)
+            {
+                string p=phrases[i];
+                if(string.IsNullOrWhiteSpace(p) || p.Length>16 || p.Trim()!=p ||
+                    Array.Exists(p.ToCharArray(),char.IsControl) || Array.IndexOf(phrases,p)!=i)return false;
+            }
+            Clear();Array.Copy(phrases,Phrases,phrases.Length);Gate.EnterMs=calibratedMs??500;
+            Icons=false; // default icons carry the original meanings
+            return true;
+        }
         public int Hit(double x,double y)
         {
             x=(x-16-Dx)*Size/768; y=(y-12-Dy)*Size/324;

@@ -55,11 +55,11 @@ namespace Neuralife.Rehab
         }
         public void Acknowledge(int session,int serial,int device,bool value,int ms)
         {
-            if(Locked || Done || !Pending || session!=Session || serial!=Serial || device!=Selected || Desired!=value) return;
+            if(Locked || Done || !Pending || ms<Time || session!=Session || serial!=Serial || device!=Selected || Desired!=value) return;
             var d=Devices[device];
             if(ms-Issued>800 || !d.Available) {Cancel(true);Reject("timeout");return;}
             if(ms-Issued<d.Latency) return;
-            d.Value=value;Pending=false;Readback=true;State="readback";Event="simulated_ack";
+            Time=ms;d.Value=value;Pending=false;Readback=true;State="readback";Event="simulated_ack";
             Metrics["ackMs"]=ms-Issued; Metrics["executions"]=++Executed;
         }
         public void Confirm(Intent p)

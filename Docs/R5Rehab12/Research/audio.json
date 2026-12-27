@@ -1,0 +1,21 @@
+{
+  "syntheticStereo": {
+    "left": {
+      "rightLagSamples": 20,
+      "leftMinusRightDb": 6.023,
+      "hz": 48000
+    },
+    "right": {
+      "rightLagSamples": -20,
+      "leftMinusRightDb": -6.023,
+      "hz": 48000
+    }
+  },
+  "offlineTts": {
+    "engine": "espeak-ng",
+    "voice": "cmn",
+    "hz": 22050,
+    "frames": 21815,
+    "phraseId": "P0"
+  }
+}
