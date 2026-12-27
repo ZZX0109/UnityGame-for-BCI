@@ -66,3 +66,7 @@ pytest 专项 49 项通过。regression.py --urdf /workspace/scratch/right.urdf 
 ## 2026-12-27 12:14:49 北京时间 · document annotation intervals, replay checks and session evidence · 检查点 c27f536
 
 更新会话列格式、空标签结束行示例和复测边界。git diff --check 通过。恢复按 LOCAL_VALIDATION 的离线阈值和融合预览操作，下一轮补查心跳与异常终止。Unity 未执行，真机暂缓。
+
+## 2026-12-27 12:17:46 北京时间 · link offline regression evidence to published GitHub commits · 检查点 fc17b82
+
+原生 Git 短暂无法认证，已通过同一仓库的 GitHub 连接器以预期父提交逐阶段发布，未强推。恢复后 git fetch 和 git cherry 证实两次等价提交，c27f536 对应 f5f4707，69c0036 对应 fc17b82。两对 tree SHA 分别为 50ca5a6dae72dd66d4c0de5b8d934b34f543f823、4a6d734ade189d950678a0a911b8cdef7f5a194f。保留本地备份后工作树已与远端一致。仅更新证据定位，不变更算法。恢复先检查 git status 和远端提交，再按 LOCAL_VALIDATION 复跑。Unity 未执行，真机暂缓。
