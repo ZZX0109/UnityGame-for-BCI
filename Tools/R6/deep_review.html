@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Neuralife R6.1 · 抓握复盘</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f3;color:#122e35;font:15px/1.65 system-ui,sans-serif}main{max-width:1120px;margin:auto;padding:28px}header,nav,.tools,.legend,.head,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,.head{justify-content:space-between}small,footer{color:#4b686c}h1{font-size:27px;margin:0}button{background:white;font:inherit;color:inherit;border:1px solid #c4d3d1;padding:6px 14px;border-radius:7px;cursor:pointer}button:hover{border-color:#0a746a}button.on,#play{background:#075d58;color:white}nav{margin-top:20px}.tools{background:#142f36;color:#fff;padding:14px;border-radius:12px}.tools button{background:#23464e;border:none}.tools input{flex:1;min-width:150px;accent-color:#6dddc7}.legend{margin:16px 0;font-size:14px}.legend span{display:inline-block;height:4px;width:25px;background:var(--c)}#cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}article{background:white;padding:16px;border-radius:13px;border:1px solid #d7e0de}strong{font-size:18px}.pass,.fail{font-weight:600;color:#00665a}.fail{color:#ac451f}.plot{font-size:13px;font-weight:600;margin-top:9px}svg{width:100%;display:block}.row{justify-content:space-between}output,.row{font-variant-numeric:tabular-nums}footer{margin-top:15px;font-size:13px}#title{font-weight:650}section p{margin:12px 0}#note{color:#34545b} @media(max-width:740px){#cards{grid-template-columns:1fr}main{padding:14px}nav{gap:5px}button{padding:5px 9px}article{padding:12px}.tools input{flex-basis:100%}}
+</style><main><header><h1>抓握与搬运复盘</h1><small id="build"></small></header>
+<nav></nav><section><p id="title"></p><p id="note"></p></section>
+<div class="tools"><button id="play">播放</button><button id="left">上一步</button><button id="right">下一步</button><button id="focus">关键帧</button><input aria-label="物理步" type="range" min="0" max="263" step="1"><output></output></div>
+<div class="legend"><span style="--c:#087e77"></span>物体或拇指 <span style="--c:#7863c2"></span>手架或对侧指垫 <span style="--c:#c25024"></span>滑移上限 8 mm　浅色区为保持窗</div>
+<div id="cards"></div>
+<footer>离线合成仿真 · 240 Hz · 播放速度为原速的 1/8。各图共用同一时间轴和两臂量程，绿点标记当前物体高度、滑移或拇指反力。反力来自接触求解，可能高于电机限幅，不代表人体安全值。完整动作还需通过横移、支撑和主动释放检查。</footer>
+</main><script>
+const data=/*PAYLOAD*/;
+const $=s=>document.querySelector(s),range=$('input'),nav=$('nav');
+let current,clock;
+$('#build').textContent='Neuralife R6.1   /   PyBullet   /   '+data.sha.slice(0,8);
+const fmt=x=>x.toFixed(2), px=k=>42+k*394/263;
+function plot(frames,cols,ceiling,k,threshold=false){
+ const py=v=>89-v*78/ceiling;
+ const path=cols.map((i,n)=>'<polyline fill="none" stroke="'+(n?'#7863c2':'#087e77')+'" stroke-width="2" points="'+frames.map((row,x)=>px(x)+','+py(row[i])).join(' ')+'"/>').join('');
+ return '<svg viewBox="0 0 440 105"><rect width="394" height="78" x="42" y="11" fill="#f6f8fa"/><rect width="'+(px(150)-px(118))+'" height="78" x="'+px(118)+'" y="11" fill="#e4efec"/><g font-size="12" fill="#526a72"><text x="4" y="15">'+ceiling+'</text><text x="4" y="92">0</text></g>'+path+
+ (threshold?'<path stroke="#c25024" stroke-dasharray="5 3" d="M42 '+py(8)+'h394"/>':'')+
+ '<path stroke="#132e35" d="M'+px(k)+' 4v92"/><circle cx="'+px(k)+'" cy="'+py(frames[k][cols[0]])+'" r="4" fill="#078878" stroke="white"/></svg>';
+}
+function draw(){
+ let k=+range.value;
+ $('output').textContent=k+' / 263  ·  '+(k/240).toFixed(3)+' s';
+ const peak=(cols,min)=>Math.max(min,Math.ceil(Math.max(...current.methods.flatMap(m=>m.frames.flatMap(t=>cols.map(i=>t[i]))))));
+ const maxSlip=peak([4],10),maxForce=peak([5,6],12);
+ $('#cards').innerHTML=current.methods.map(({row:r,frames:f})=>{
+ const t=f[k],state=t[8]?'停机 '+t[8]:t[9]>=0?'主动释放':t[7]>.002?'桌面支撑':'离桌';
+ return '<article><div class="head"><strong>'+r.arm+'</strong><span class="'+(r.strict?'pass':'fail')+'">'+(r.strict?'严格通过':'未通过 · '+(r.stop||r.outcome))+'</span></div>'+
+ '<div class="row"><small>'+state+'</small><small>横移 '+fmt(t[0]-f[95][0])+' mm　支撑 '+fmt(t[7])+' N</small></div>'+
+ '<div class="plot">高度　'+fmt(t[1])+' / '+fmt(t[3])+' mm</div>'+plot(f,[1,3],75,k)+
+ '<div class="plot">截至当前的最大滑移　'+fmt(t[4])+' mm</div>'+plot(f,[4],maxSlip,k,true)+
+ '<div class="plot">两侧接触反力　'+fmt(t[5])+' / '+fmt(t[6])+' N</div>'+plot(f,[5,6],maxForce,k)+
+ '<div class="row"><small>整段最大滑移 '+fmt(r.slip_mm)+' mm</small><small>整段反力峰值 '+fmt(r.peak_reaction)+' N</small></div></article>';
+ }).join('');
+}
+function stop(){clearInterval(clock);clock=null;$('#play').textContent='播放'}
+function seek(k){range.value=k;draw()}
+function choose(i){
+ stop();current=data.cases[i];
+ Array.from(nav.children).forEach((b,j)=>b.className=i===j?'on':'');
+ const r=current.methods[0].row;
+ $('#title').textContent='#'+r.seed+'　'+({pinch:'捏握',tripod:'三指',wrap:'包握'})[r.mode]+'　'+(r.shape==='box'?'方块':'圆柱')+'　'+r.mass_g+' g　μ = '+r.mu;
+ $('#note').textContent=current.note;seek(current.focus);
+}
+data.cases.forEach((c,i)=>{let b=document.createElement('button');b.textContent=c.name;b.onclick=()=>choose(i);nav.appendChild(b)});
+$('#play').onclick=()=>{if(clock){stop();return}if(+range.value===263)seek(0);$('#play').textContent='暂停';clock=setInterval(()=>{seek(+range.value+1);if(+range.value>=263)stop()},1000/30)};
+$('#left').onclick=()=>{stop();seek(+range.value-1)};$('#right').onclick=()=>{stop();seek(+range.value+1)};$('#focus').onclick=()=>{stop();seek(current.focus)};
+range.oninput=()=>{stop();draw()};choose(0);
+</script></html>
