@@ -109,6 +109,9 @@ class FeedbackAudit:
         witness = row.get("continued_from")
         if self.version == 3:
             require("continued_from" in row, "missing continuity evidence")
+        if "prior_slip_missing" in row:
+            require(row["prior_slip_missing"] is True and reason=="slip" and witness is not None,
+                    "invalid slip memory")
         if witness is not None:
             require(self.version == 3 and type(witness) is int and 0 <= witness <= 7
                     and witness != row["zone"] and row["valid"] and reason in ("first","stable","slip")

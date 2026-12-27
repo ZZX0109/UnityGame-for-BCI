@@ -101,19 +101,20 @@ namespace Neuralife.R4Interaction
     public sealed class HintObserver
     {
         [Flags]
-        enum Activity { None=0, Touch=1, Stable=2, Slide=4 }
+        enum Activity { None=0, Touch=1, Stable=2, Slide=4, SlipMissing=8 }
 
         sealed class History
         {
-            public bool Contact,Stable,Slip,Penetrating,Held,Released;
+            public bool Contact,Stable,Slip,SlipMissing,Penetrating,Held,Released;
             public int Count,StableCount,Last,Tool;
             public Activity Prior;
             public Activity Active => (Contact?Activity.Touch:0) |
-                (Stable?Activity.Stable:0) | (Slip?Activity.Slide:0);
+                (Stable?Activity.Stable:0) | (Slip?Activity.Slide:0) |
+                (SlipMissing?Activity.SlipMissing:0);
             public void ForgetContact()
             {
                 Count=StableCount=0;
-                Contact=Stable=Slip=Held=Released=false;
+                Contact=Stable=Slip=SlipMissing=Held=Released=false;
             }
         }
         readonly Dictionary<(int,int,int),History> state=new Dictionary<(int,int,int),History>();
@@ -201,6 +202,8 @@ namespace Neuralife.R4Interaction
                 Emit(step,new PatchSample{Side=p.Side,Id=p.Id,Zone=p.Zone,Tool=p.Tool},"drop",false);
                 return PatchStatus.Drop;
             }
+            // Displacement is a magnitude. Invalid values are missing, never zero.
+            if (!(p.Slip>=0 && p.Slip<float.PositiveInfinity)) p.Slip=null;
             bool dropped=p.Dropped && h.Held;
             if(!p.Valid || p.Gap<-.002f)
             {
@@ -232,13 +235,17 @@ namespace Neuralife.R4Interaction
             h.StableCount=h.Held?h.StableCount+1:0;
             if(h.StableCount==0) h.Stable=false;
             if(h.StableCount>=3 && !h.Stable) { h.Stable=true; Emit(step,p,"stable",true); }
-            bool sliding=h.Held && p.Slip<float.PositiveInfinity && p.Slip>=(h.Slip?.0008f:.0018f);
+            // Keep hysteresis for one unknown displacement only while the
+            // same contact stays held. Never display a slide from memory.
+            bool sliding=h.Held && p.Slip>=(h.Slip?.0008f:.0018f);
             if(sliding && !h.Slip) Emit(step,p,"slip",true);
-            h.Slip=sliding;
+            h.SlipMissing=h.Held && h.Slip && !h.SlipMissing && !p.Slip.HasValue;
+            h.Slip=sliding || h.SlipMissing;
             if(dropped) return PatchStatus.Drop;
             if(ended) return PatchStatus.Released;
             if(!near) return PatchStatus.Separated;
             if(sliding) return PatchStatus.Sliding;
+            if(h.SlipMissing) return PatchStatus.Held;
             if(h.Stable) return PatchStatus.Stable;
             if(h.Held) return PatchStatus.Held;
             return h.Contact?PatchStatus.Touch:PatchStatus.Pending;
@@ -287,8 +294,9 @@ namespace Neuralife.R4Interaction
 
         // A new region can confirm the same ongoing object-level cue
         // after its cooldown expires. Keep the observation, not a new pulse.
-        int? ContinuingZone(int step,PatchSample p,string reason)
+        int? ContinuingZone(int step,PatchSample p,string reason,out bool priorSlipMissing)
         {
+            priorSlipMissing=false;
             Activity cue=reason switch { "first"=>Activity.Touch, "stable"=>Activity.Stable,
                                          "slip"=>Activity.Slide, _=>Activity.None };
             if(cue==Activity.None) return null;
@@ -297,7 +305,9 @@ namespace Neuralife.R4Interaction
                 if(zone==p.Zone || !state.TryGetValue((p.Side,p.Id,zone),out var other) || other.Tool!=p.Tool)
                     continue;
                 var prior=other.Last==step?other.Prior:other.Last==step-1?other.Active:Activity.None;
-                if((prior & cue)!=0) return zone;
+                if((prior & cue)==0) continue;
+                priorSlipMissing=cue==Activity.Slide && (prior & Activity.SlipMissing)!=0;
+                return zone;
             }
             return null;
         }
@@ -306,19 +316,21 @@ namespace Neuralife.R4Interaction
         {
             var key=(p.Side,p.Id,reason);
             int? continuing=null;
+            bool priorSlipMissing=false;
             string output=!valid?"no_data":reason=="release"?"silent":
                 mode==FeedbackMode.Visual?"visual":
                 recent.TryGetValue(key,out int then) && InCooldown(step-then)?"cooldown":"request";
             if(output=="request")
             {
-                continuing=ContinuingZone(step,p,reason);
+                continuing=ContinuingZone(step,p,reason,out priorSlipMissing);
                 if(continuing.HasValue) output="continuing";
             }
             int source=trace.Event(step,"H","observation",p.Side,p.Id,p.Tool,valid,
                 Trace.Fields("zone",p.Zone,"reason",reason,"output",output,"held",p.Held,
                     "gap_m",p.Gap,"slip_m",p.Slip,"continued_from",continuing,
                     "proxy",valid?p.Proxy:null,"x",p.X,"y",p.Y,"z",p.Z,"measurement",null,
-                    "algorithm","gap-v1","latency_us",null,"latency_basis","no_sensor_clock"));
+                    "algorithm","gap-v1","latency_us",null,"latency_basis","no_sensor_clock")+
+                (priorSlipMissing?Trace.Fields("prior_slip_missing",true):""));
             if(output!="request") { ShowReceipt(step,p,reason,output); return; }
             recent[key]=step;
             float amplitude=Math.Min(.45f,.08f+.37f*p.Proxy.Value);

@@ -630,6 +630,40 @@ def read_pair(parent):
             for name in ("events.jsonl","feedback.jsonl")]
 
 
+def check_slip_continuity(root):
+    cases = marked = rejected = 0
+    for path in root.glob("*/events.jsonl"):
+        data, hints = read_pair(path.parent)
+        result = audit(path.parent)
+        _, fault, delta = result["layout"].split("-")
+        delta = int(delta)
+        steps = (3+delta, 3+2*delta)
+        short = fault in ("missing","nan","infinite","negative")
+        resumed = [r for r in hints if r.get("prior_slip_missing")]
+        expected = [t for t in steps if t-3>=round(.18/data[0]["fixed_dt_s"])] if short else []
+        require([r["step"] for r in resumed]==expected, "incorrect slip memory interval")
+        if short:
+            prior = [r for r in hints if r["step"]+1 in steps and r["event"]=="observation" and r["reason"]=="first"]
+            require(len(prior)==2 and all(r["slip_m"] is None for r in prior), "invented displacement")
+        for row in resumed:
+            require(row["output"]=="continuing" and row["reason"]=="slip" and
+                    row["continued_from"]==(0 if row["step"]==steps[0] else 2), "wrong previous region")
+            marked += 1
+            for mutation in (dict(prior_slip_missing=1),dict(prior_slip_missing=False),
+                             dict(continued_from=None),dict(reason="stable")):
+                changed = (dict(r,**mutation) if r is row else r for r in hints)
+                try:
+                    audit_streams(iter(data),changed)
+                except ValueError as exc:
+                    require("invalid slip memory" in str(exc), str(exc))
+                    rejected += 1
+                else:
+                    raise AssertionError("accepted corrupt slip memory")
+        cases += 1
+    require((cases,marked,rejected)==(48,40,160),"incomplete slip continuity matrix")
+    print("PASS 48 three-region archives, 40 short losses, 160 invalid slip records rejected")
+
+
 def check_regions(root):
     switches = 0
     for path in root.with_name("region-transition").glob("*/events.jsonl"):
@@ -1865,6 +1899,7 @@ def main():
         check_hand_gap_feedback(Path(temp)/"hand-loss")
         check_cooldown(Path(temp)/"cooldown")
         check_regions(Path(temp)/"regions")
+        check_slip_continuity(Path(temp)/"slip-continuity")
         check_cues(Path(temp)/"decisions")
         check_archives(Path(temp)/"archives"/"published")
         reports = {r["condition"]:r for r in (audit(path.parent) for path in Path(temp).glob("*/events.jsonl"))}
