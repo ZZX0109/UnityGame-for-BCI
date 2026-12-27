@@ -32,6 +32,26 @@ static class CoreChecks
     }
     public static void Main(string[] args)
     {
+        if(args.Length==1&&args[0]=="transfer"){
+            System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
+            TransferPilot ctl=null;
+            var enc=new double[5];
+            string input;
+            Console.WriteLine("ready");
+            while((input=Console.ReadLine())!=null){
+                var r=Array.ConvertAll(input.Split(','),double.Parse);
+                if(r.Length!=14)throw new ArgumentException("sample length");
+                int k=(int)r[1];
+                if(k==0)ctl=new TransferPilot((TransferPilot.Policy)r[0]);
+                Array.Copy(r,9,enc,0,5);
+                var sample=new TransferPilot.Sample{
+                    Stage=r[2],Z=r[3],Thumb=r[4],Opposing=r[5],Support=r[6],X=r[7],Y=r[8]};
+                if(!ctl.Step(k,sample,enc))throw new Exception("controller halted "+ctl.Reason);
+                Console.WriteLine(string.Join(",",k,ctl.Reason,ctl.AbortTick,ctl.Release,ctl.Lift,
+                    ctl.Limit,ctl.Trim,ctl.Pads[0],ctl.Pads[1],ctl.Pads[2],ctl.Pads[3],ctl.Pads[4]));
+            }
+            return;
+        }
         if(args.Length==3 && args[0]=="fingers"){
             System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
             using var output=new System.IO.StreamWriter(args[2]);
@@ -189,6 +209,19 @@ static class CoreChecks
             return;
         }
         if(args.Length>0){Compare(args);return;}
+        foreach(var policy in new[]{TransferPilot.Policy.Braked,TransferPilot.Policy.Early,TransferPilot.Policy.Rim}){
+            var load=new TransferPilot(policy);
+            var enc=new double[5];
+            var sample=new TransferPilot.Sample{Support=2.4};
+            for(int i=0;i<10;i++)load.Step(i,sample,enc);
+            Verify(!load.Step(11,sample,enc)&&load.Halted&&load.Limit==0&&!load.Step(10,sample,enc),"transfer clock");
+            load=new TransferPilot(policy);
+            enc[2]=double.NaN;
+            Verify(!load.Step(0,sample,enc)&&load.Reason=="encoder"&&load.Limit==0,"encoder stop");
+            enc[2]=0;load=new TransferPilot(policy);
+            for(int k=0;k<264;k++)load.Step(k,default,enc);
+            Verify(load.Reason=="no_opposition"&&load.Release<0&&!load.Step(264,default,enc),"unsupported release");
+        }
         foreach(var mode in new[]{FingerPilot.Aid.Manual,FingerPilot.Aid.Hint,FingerPilot.Aid.Plan}){
             var fp=new FingerPilot(mode,-40);
             for(int k=0;k<94;k++)fp.Step(k>=15&&k<45?.9:0,0);

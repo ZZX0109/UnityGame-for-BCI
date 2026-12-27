@@ -69,6 +69,7 @@ if __name__ == "__main__":
             "KeyGauge",
             "ToolPilot",
             "FingerPilot",
+            "TransferPilot",
             "VirtualElbow",
             "CoupledReach",
         ]
