@@ -1,0 +1,6 @@
+event,seed,kind,commands,reference_1400_to_5600,offset_mm,base_actions_ms,base_reason,base_end_ms,two_actions_ms,two_reason,two_end_ms
+strict_lost,10031,grip,RRCCCCCCCCCCRRRRRCCCCCCOOOO,CCCCCCCCCRRRRROOOOOOOO,-16,1400|5600,strict,6000,1600,unfinished,6000
+new_wrong,10033,grip,RROOOOOOO?CCRRRRROOOOOOOOOO,CCCCCCCCCRRRRROOOOOOOO,-14,3000|4400,strict,6000,3200|4600,placed_wrong,6000
+strict_gained|removed_wrong,10056,grip,RRCO?CCCCCCCRRRRROOOOOOOOOO,CCCCCCCCCRRRRROOOOOOOO,-13,1400|1600|2000|4400,placed_wrong,6000,2200|4600,strict,6000
+new_abort,10408,grip,RRCCCCCCCCCCRRRRRO?OOOOOOOO,CCCCCCCCCRRRRROOOOOOOO,-19,1400|4400,strict,6000,1600,held_reject,4600
+strict_in_extension,10432,grip,RRC?OCCCCCCCRRRRRCOOOOOOOOC,CCCCCCCCCRRRRROOOOOOOO,9,1400,held_reject,1600,2200|4800,strict,6000

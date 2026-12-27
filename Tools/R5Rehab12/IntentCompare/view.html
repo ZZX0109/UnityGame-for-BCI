@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>M12 · 抓放决策对照</title>
+<style>
+:root{
+  --ink:#172d37;--muted:#536975;--line:#d9e2e5;--teal:#006b5c;--mint:#e2f6ef;
+  --blue:#2959a9;--red:#ae3144;--rose:#ffe6eb;--grey:#edf1f3;
+  --label:5.5rem;--cell:28px;--gap:3px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7f8;color:var(--ink);font:14px/1.5 "Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1190px;margin:auto;padding:28px 32px}
+button,input{font:inherit;color:inherit;min-width:0;border:0;border-radius:8px}
+button{background:none;cursor:pointer;padding:0;transition:background .12s}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #4386cf;outline-offset:2px}
+button:disabled{opacity:.38;cursor:default}
+button:enabled:hover{background:#e6f1f1}
+button[aria-pressed=true]{background:var(--ink);color:white}
+header,.brand,.flex,.summary,.tools,.nav,.result,.explain,.legend,.groupname,.chip,.metrics,.inspect,.filters,.trial,.guide{
+  display:flex;align-items:center;gap:12px
+}
+header,.tools,.result,.explain,.groupname,.inspect,.trial{justify-content:space-between}
+header{margin-bottom:20px;gap:5px}
+.brand{gap:14px}
+.brand svg{width:41px;height:41px;flex:none}
+h1,h2,p{margin:0}
+h1{font-size:26px;line-height:1.25;letter-spacing:.02em}
+h2{font-size:17px;line-height:1.4}
+small,.small,.groupname,.chip,footer{font-size:12px;color:var(--muted)}
+.eyebrow{letter-spacing:.13em;font:700 12px/1.8 ui-monospace,monospace;color:var(--teal)}
+.tag{border:1px solid #b4ccce;background:#edf7f6;color:#2e5b60;padding:4px 9px;border-radius:6px;font-size:12px;white-space:nowrap}
+.summary{align-items:stretch;margin-bottom:18px;gap:16px}
+.group{flex:1;background:white;padding:15px 20px 17px;text-align:left;border-radius:14px;border:1px solid var(--line)}
+.group[aria-pressed=true]{background:white;border:1px solid var(--teal);box-shadow:inset 0 0 0 1px var(--teal);color:var(--ink)}
+.group:enabled:hover{background:#f8fffd}
+.groupname{margin-bottom:11px}
+.groupname strong{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink)}
+.groupname strong:before{content:"";width:11px;height:11px;border-radius:50%;border:1px solid #a8b9bf}
+.group[aria-pressed=true] strong:before{border-color:var(--teal);box-shadow:inset 0 0 0 2px white;background:var(--teal)}
+.metrics{justify-content:space-between;gap:8px}
+.metric{display:flex;align-items:center;gap:12px}
+.metric .title{font-size:13px;color:var(--muted)}
+.values{display:flex;gap:10px;align-items:baseline;font:600 24px/1.25 "Segoe UI",Arial,sans-serif}
+.values b{color:var(--teal)}
+.values i{font:400 16px/1 sans-serif;color:#778d92}
+.values small{margin-left:-5px;font-size:14px;font-weight:400}
+.divider{height:25px;border-left:1px solid var(--line)}
+.panel{background:white;border:1px solid var(--line);border-radius:16px;box-shadow:0 4px 14px #15283305}
+.tools{padding:15px 21px;border-bottom:1px solid var(--line);gap:10px;flex-wrap:wrap}
+.filters{gap:4px}
+.filters button{padding:7px 13px;font-size:13px;white-space:nowrap}
+.filters b{font:600 12px/1.2 Arial,sans-serif;margin-left:6px}
+.filters button:not([aria-pressed=true]) b{color:var(--muted)}
+.filters button[aria-pressed=true]:hover{background:#26434f}
+.nav{gap:6px}
+.nav button,.nav input{text-align:center;height:34px;border:1px solid #c8d4d8;background:white}
+.nav button{width:34px;font:22px/1 Arial,sans-serif}
+#jump{width:46px;font:500 13px/1 "Noto Sans CJK SC",sans-serif}
+.nav input{width:84px;font:600 16px/1.3 ui-monospace,monospace}
+#count{margin-left:6px;min-width:74px;text-align:right}
+#error{color:var(--red);font-size:13px}
+#error:empty{display:none}
+.content{padding:18px 22px}
+.trial{gap:8px;flex-wrap:wrap}
+.trial .flex{gap:10px}
+.badge{display:inline-block;padding:3px 9px;border-radius:6px;background:var(--grey);font:500 12px/1.55 "Noto Sans CJK SC",sans-serif;color:#415560}
+.good{color:var(--teal);background:var(--mint)}
+.bad{color:var(--red);background:var(--rose)}
+.legend{flex-wrap:wrap;gap:9px}
+.chip{gap:4px;font-size:12px;white-space:nowrap}
+.chip i{font:600 12px/17px Arial,sans-serif;width:17px;text-align:center;border-radius:4px}
+.grid{display:grid;grid-template-columns:var(--label) repeat(27,minmax(0,1fr));gap:var(--gap);align-items:center}
+.track{margin:8px 0 12px}
+.tick{text-align:center;font:12px/25px ui-monospace,monospace;color:var(--muted)}
+.rowtitle{font-size:12px;color:var(--muted)}
+.cell{height:var(--cell);display:grid;place-items:center;font:600 13px/1 Arial,sans-serif;border-radius:5px;cursor:crosshair}
+.C{color:#174c91;background:#dae9ff}
+.O{color:#623e9c;background:#eee4ff}
+.R{color:#52636c;background:#eaf0f3}
+.Q{background:#ffedcb;color:#914f00}
+.skip{color:#63747e;background:repeating-linear-gradient(-45deg,#eef1f3 0 3px,#dce4e7 3px 4px)}
+.none{background:#f6f8f9;color:#96a8ae}
+.pass{color:#647981;background:#eef3f4}
+.act.C{color:white;background:#205dab}
+.act.O{color:white;background:#7545b2}
+.stop{color:white;background:var(--red)}
+.end{background:#cbf0e4;color:var(--teal)}
+.fault{box-shadow:inset 0 0 0 2px #cc3d42}
+.cell.on{outline:2px solid var(--ink);outline-offset:0}
+.tick.on{font-weight:700;color:var(--ink)}
+.tick.alt{color:#9cb3b7}
+.model{border-top:1px solid var(--line);padding:11px 0 0}
+.result{gap:6px;flex-wrap:wrap}
+.model strong{font-size:15px}
+.model .track{margin-top:8px}
+.explain{gap:8px}
+.result .flex{gap:9px;flex-wrap:wrap}
+.desc{font-size:12px;color:var(--muted)}
+.inspect{background:#f0f5f6;border-radius:10px;padding:10px 14px;gap:14px;display:grid;grid-template-columns:1fr 1fr 1fr}
+.inspect strong{font-size:14px}
+.inspect p{font-size:13px}
+.inspect p small{display:block;margin-bottom:3px}
+.inspect p+p{border-left:1px solid #d0dfe2;padding-left:15px}
+input[type=range]{accent-color:var(--teal);margin:0;width:100%;cursor:pointer}
+.guide{display:grid;grid-template-columns:var(--label) auto;gap:var(--gap);margin-top:4px;margin-bottom:9px}
+.guide label{font-size:12px;color:var(--muted)}
+.notes{display:block;font-size:12px;line-height:1.8;color:var(--muted);margin:12px 0 0}
+footer{margin-top:14px;line-height:1.8;padding:0 4px}
+summary{cursor:pointer;color:var(--ink);font-size:13px;font-weight:600;margin-bottom:4px}
+footer p{margin-top:4px}
+@media(max-width:1040px){
+  .metric{align-items:flex-start;flex-direction:column;gap:3px}
+  .metrics{justify-content:space-evenly}
+  .summary{gap:10px}
+  .group{padding:12px 15px}
+  .values{font-size:22px}
+  .trial .flex{gap:7px}
+  .content{padding:16px}
+  .tools{padding:12px 16px}
+  :root{--label:4rem;--gap:2px}
+}
+@media(max-width:810px){
+  main{padding:18px 14px}
+  .tools,.trial{gap:11px}
+  .tools{padding:10px 14px;justify-content:space-between}
+  .filters button{padding:7px 9px}
+  .legend{gap:7px}
+  .values{gap:7px}
+  .values small{margin-left:-2px}
+  .groupname{margin-bottom:8px}
+  .groupname strong{font-size:14px}
+  .groupname{gap:4px}
+  :root{--label:3rem;--cell:24px}
+  .cell{font-size:11px;border-radius:3px}
+  .tick{font-size:10px}
+  .tick.alt{color:transparent}
+  .inspect{padding:10px;gap:9px;grid-template-columns:.75fr 1fr 1fr}
+  .inspect p+p{padding-left:10px}
+  h1{font-size:22px}
+}
+@media(max-width:610px){
+  main{padding:14px 8px}
+  header{padding:0 4px;margin-bottom:14px}
+  .brand{gap:7px}
+  .brand svg{width:34px;height:34px}
+  .eyebrow{font-size:10px}
+  h1{font-size:19px}
+  h2{font-size:15px}
+  .tag{font-size:10px;padding:4px 6px}
+  .summary{margin-bottom:10px;gap:6px}
+  .group{padding:10px 9px;border-radius:10px}
+  .groupname{font-size:10px}
+  .groupname strong{gap:5px;font-size:13px}
+  .groupname strong:before{height:9px;width:9px}
+  .metrics{flex-direction:column;align-items:stretch;gap:4px}
+  .metric{flex-direction:row;align-items:baseline;justify-content:space-between;gap:1px}
+  .metric .title{font-size:11px}
+  .values{font-size:16px;gap:4px}
+  .values small{font-size:11px;margin-left:0}
+  .values i{font-size:12px}
+  .divider{display:none}
+  .tools,.content{padding:10px}
+  .panel{border-radius:12px}
+  .nav,.filters{width:100%;justify-content:space-between;gap:3px}
+  .filters button{flex-grow:1;padding:7px 3px;font-size:12px}
+  .filters b{margin-left:3px}
+  #count{margin-left:0}
+  .nav input{width:80px}
+  .trial{gap:9px}
+  .chip{font-size:11px;gap:2px}
+  .chip i{font-size:11px;line-height:14px;width:14px}
+  .legend{gap:5px}
+  :root{--label:2rem;--cell:22px;--gap:1px}
+  .rowtitle,.guide label{font-size:10px}
+  .grid{row-gap:3px}
+  .cell{font-size:9px;border-radius:2px}
+  .cell.on{outline-width:1px}
+  .fault{box-shadow:inset 0 0 0 1px #cc3d42}
+  .tick{font-size:10px;line-height:17px}
+  .model{padding-top:8px}
+  .model strong{font-size:14px}
+  .model .track,.track{margin:6px 0 9px}
+  .result{gap:4px}
+  .result .flex{gap:6px}
+  .badge,.desc{font-size:11px}
+  .badge{padding:2px 6px}
+  .desc{width:100%}
+  .inspect strong{font-size:13px}
+  .inspect p{font-size:12px}
+  .inspect{grid-template-columns:1fr 1fr;gap:6px}
+  .inspect p:first-child{grid-column:1/-1}
+  .inspect p:first-child small{display:inline;margin-right:8px}
+  .inspect p:nth-child(2){padding:0;border:0}
+  .notes,footer{font-size:11px;line-height:1.6}
+}
+@media(max-width:370px){
+  .groupname{font-size:9px}
+  .metric .title{font-size:10px}
+  .values{font-size:14px}
+  .values small{font-size:10px}
+  .group{padding:8px 5px}
+  .filters button,.filters b{font-size:11px}
+  .cell{font-size:8px}
+  .nav label{white-space:nowrap;font-size:11px}
+  .nav input{width:62px}
+  .nav button{width:29px}
+  #jump{width:38px;font-size:12px}
+  #count{min-width:64px;font-size:11px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 44 44" aria-hidden="true">
+      <rect width="44" height="44" rx="12" fill="#173341"/>
+      <path d="M8 23h6l4-12 7 22 4-14 3 4h4" stroke="#84e4c7" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div><div class="eyebrow">M12 · R5.2</div><h1>抓放决策对照</h1></div>
+  </div>
+  <span class="tag">合成回放 · 固定 50% 辅助</span>
+</header>
+<div class="summary" id="groups" role="group" aria-label="选择试验组，指标均从原版 R4 指向改进版 filtered"></div>
+<section class="panel" aria-label="逐例对照">
+  <div class="tools">
+    <div class="filters" id="filters" role="group" aria-label="筛选配对试次"></div>
+    <div class="nav">
+      <label for="seed" class="small">种子号</label>
+      <button id="prev" aria-label="上一例">‹</button>
+      <input id="seed" inputmode="numeric" maxlength="5" autocomplete="off" aria-describedby="count" title="输入种子号后按回车，可跨组跳转">
+      <button id="jump">跳转</button>
+      <button id="next" aria-label="下一例">›</button>
+      <span id="count" class="small"></span>
+    </div>
+    <span role="alert" id="error"></span>
+  </div>
+  <div class="content">
+    <div class="trial">
+      <div class="flex" aria-live="polite"><h2 id="title"></h2><span id="delta"></span><span class="small" id="offset"></span></div>
+      <div class="legend">
+        <span class="chip"><i class="C">C</i>闭合</span><span class="chip"><i class="O">O</i>张开</span>
+        <span class="chip"><i class="R">R</i>静息</span><span class="chip"><i class="Q">?</i>拒判</span>
+        <span class="chip"><i class="stop">×</i>停止</span><span class="chip"><i class="end">✓</i>放好</span>
+        <span class="chip"><i class="skip">–</i>未执行</span>
+      </div>
+    </div>
+    <div id="chart"></div>
+    <div class="guide"><label for="time">逐帧</label><input type="range" min="0" max="26" id="time" aria-label="查看决策时刻"></div>
+    <div class="inspect" id="inspect" aria-live="polite"></div>
+    <p class="notes">每格 200 ms。点选任一格或拖动滑块查看同一时刻。模型行保留整段离线输出，采纳行只标实际动作，状态行标拒判和终止。圆点表示已处理，斜纹表示未执行。参考从 5.8 秒起留空。</p>
+  </div>
+</section>
+<footer>
+  <details><summary>指标与筛选口径</summary>
+    <p>上方两组均按原版 R4 → 改进版 filtered 排列，分母为该组全部配对抓放试次。历史组供复现，独立组为主要评价。只纳入原始记录的 old、new 两组，固定 50% 辅助。</p>
+    <p>放好以合成任务最终状态为准。严格完成还要求仅闭合、张开各一次，且采纳时刻的末样本都命中对应参考区间。采纳窗口为 1.3 秒至 5.8 秒，右端不含，红框标出错时采纳。即使有闭合动作，也可能没有接触物体。</p>
+    <p>改善和回退按严格完成状态的变化计算。错放包含任一版放好却未严格完成的配对，可与改善或回退重合。输入种子号可跨组跳转，如果目标不在筛选结果中，会自动切回全部。</p>
+  </details>
+  <p>仅供合成算法分析。数据来自 M12 离线实验，不代表人体、真机或临床结果。</p>
+</footer>
+</main>
+<script id="records" type="application/json">__TRIALS__</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const {groups, times} = JSON.parse($("records").textContent);
+const names = {old:"历史复现",new:"独立留出"};
+const models = {r4:"原版 R4",filtered:"改进版 filtered"};
+const outcomes = {
+  strict:"严格完成", placed_wrong:"放好但未严格完成", held_reject:"握持中拒判停止",
+  no_close:"未闭合", miss:"闭合未接触", unfinished:"未完成放置"
+};
+const words = {C:"闭合",O:"张开",R:"静息","?":"拒判","-":"无参考"};
+const strict = record => Number(record.code==="strict");
+const placed = record => strict(record) || record.code==="placed_wrong";
+const delta = pair => strict(pair.filtered) - strict(pair.r4);
+const filters = {
+  all:["全部",()=>true], up:["改善",p=>delta(p)>0], down:["回退",p=>delta(p)<0],
+  wrong:["错放",p=>[p.r4,p.filtered].some(r=>r.code==="placed_wrong")]
+};
+const second = ms => (ms/1000).toFixed(1);
+let cohort="old", category="all", shown, index, trial;
+
+function button(key, html, onClick) {
+  const b = document.createElement("button");
+  b.id = key;
+  b.innerHTML = html;
+  b.addEventListener("click", onClick);
+  return b;
+}
+function metric(data, label, match) {
+  const totals = Object.keys(models).map(key => data.filter(p=>match(p[key])).length);
+  return '<span class="metric"><span class="title">'+label+'</span><span class="values">'+
+    totals[0]+'<i>→</i><b>'+totals[1]+'</b><small>/ '+data.length+'</small></span></span>';
+}
+function makeControls() {
+  for (const [key, data] of Object.entries(groups)) {
+    const info = '<span class="groupname"><strong>'+names[key]+'</strong><span>R4 → filtered</span></span>';
+    const stats = metric(data,"放好",placed)+'<span class="divider"></span>'+metric(data,"严格完成",strict);
+    const card = button(key,info+'<span class="metrics">'+stats+'</span>',()=>select(key,"all"));
+    card.className="group";
+    $("groups").append(card);
+  }
+  for (const [key,[label]] of Object.entries(filters)) {
+    const b = button(key,label+"<b></b>",()=>select(cohort,key));
+    $("filters").append(b);
+  }
+}
+function select(group, filter, seed) {
+  cohort=group;
+  category=filter;
+  for (const key in groups) $(key).setAttribute("aria-pressed", key===group);
+  for (const [key,[,test]] of Object.entries(filters)) {
+    const count = groups[group].filter(test).length;
+    $(key).setAttribute("aria-pressed", key===filter);
+    $(key).querySelector("b").textContent = count;
+    $(key).disabled = !count;
+  }
+  shown = groups[group].filter(filters[filter][1]);
+  render(Math.max(0,shown.findIndex(p=>p.seed===seed)));
+}
+
+function jump() {
+  const raw=$("seed").value.trim();
+  const seed=Number(raw);
+  const key=Object.keys(groups).find(k=>groups[k].some(p=>p.seed===seed));
+  if (!/^\d+$/.test(raw) || !key) {
+    $("error").textContent="请输入 5000–5047 或 10000–11023。";
+    $("seed").focus();
+    $("seed").select();
+    return;
+  }
+  select(key,shown.some(p=>p.seed===seed)?category:"all",seed);
+}
+function row(label, values) {
+  return '<span class="rowtitle">'+label+'</span>'+values.map(([style,tag],i)=>
+    '<span data-i="'+i+'" class="cell '+style+'">'+tag+'</span>').join("");
+}
+function command(symbol) {
+  return symbol==="-" ? ["none",""] : [symbol==="?"?"Q":symbol,symbol];
+}
+function action(r,i) {
+  if(i>=r.n) return ["skip","–"];
+  if(!r.times.includes(times[i])) return ["none","·"];
+  const c = r.cmd[i];
+  return ["act "+c+(c===trial.ref[i]?"":" fault"),c];
+}
+function status(r,i) {
+  if (i>=r.n) return ["skip","–"];
+  if (r.halt===times[i]) return ["stop","×"];
+  if (i===r.n-1 && placed(r)) return ["end","✓"];
+  if (r.cmd[i]==="?") return ["Q","?"];
+  return ["pass","·"];
+}
+function reference() {
+  const ticks = times.map((t,i)=>'<span data-i="'+i+'" class="tick '+(i%5?"alt":"")+'">'+
+    (i%5===0 ? second(t):"·")+'</span>').join("");
+  return '<div class="grid track"><span class="rowtitle">秒</span>'+ticks+
+    row("参考",Array.from(trial.ref,command))+'</div>';
+}
+function series(key) {
+  const r = trial[key];
+  const tone = strict(r)?"good":r.code==="placed_wrong" || r.code==="held_reject"?"bad":"";
+  const result = '<div class="flex"><strong>'+models[key]+'</strong><span class="badge '+tone+'">'+
+    outcomes[r.code]+'</span></div>';
+  const events = r.times.map((ms,n)=>(n%2?"开":"闭")+second(ms)+"s");
+  if (r.halt) events.push("停"+second(r.halt)+"s");
+  const detail = events.join(" · ")+"　拒判 "+r.rejects+"/"+r.n+"　错时 "+r.wrong;
+  const tracks = row("模型",Array.from(r.cmd,command))+
+    row("采纳",times.map((_,i)=>action(r,i)))+row("状态",times.map((_,i)=>status(r,i)));
+  return '<section class="model" id="track-'+key+'"><div class="result">'+result+
+    '<span class="desc">'+detail+'</span></div><div class="grid track">'+tracks+'</div></section>';
+}
+function render(n) {
+  index=n;
+  trial=shown[index];
+  $("seed").value=trial.seed;
+  $("error").textContent="";
+  $("count").textContent=(index+1)+" / "+shown.length;
+  $("prev").disabled=index===0;
+  $("next").disabled=index===shown.length-1;
+  $("title").textContent="种子 "+trial.seed;
+  $("offset").textContent="物体偏移 "+(trial.mm>0?"+":"")+trial.mm+" mm";
+  const diff=delta(trial);
+  $("delta").className="badge "+(diff>0?"good":diff<0?"bad":"");
+  $("delta").textContent=diff>0?"改善":diff<0?"回退":strict(trial.r4)?"均严格完成":"均未严格完成";
+  $("chart").innerHTML=reference()+series("r4")+series("filtered");
+  const halt = [trial.r4.halt,trial.filtered.halt].find(t=>t && t<6000);
+  const t = halt || trial.filtered.times[0] || trial.r4.times[0] || 1400;
+  inspect(times.indexOf(t));
+}
+function explain(r,i) {
+  const cmd=r.cmd[i];
+  let note;
+  if(i>=r.n) note="未执行";
+  else if(r.times.includes(times[i])) note=cmd===trial.ref[i]?"已采纳":"错时采纳";
+  else if(r.halt===times[i]) note="停止";
+  else if(i===r.n-1 && placed(r)) note="结束，已放好";
+  else if(cmd==="?") note="继续";
+  else if(times[i]<1300 || times[i]>=5800) note="动作窗外";
+  else note="无新动作";
+  return words[cmd]+" · "+note;
+}
+function inspect(i) {
+  $("time").value=i;
+  const at=second(times[i])+" 秒";
+  $("time").setAttribute("aria-valuetext",at);
+  $("chart").querySelectorAll(".on").forEach(e=>e.classList.remove("on"));
+  $("chart").querySelectorAll('[data-i="'+i+'"]').forEach(e=>e.classList.add("on"));
+  $("inspect").innerHTML='<p><small>参考</small><strong>'+at+" · "+words[trial.ref[i]]+'</strong></p>'+
+    Object.keys(models).map(k=>'<p><small>'+models[k]+'</small>'+explain(trial[k],i)+'</p>').join("");
+}
+$("chart").addEventListener("click",ev=>{if(ev.target.dataset.i!==undefined) inspect(+ev.target.dataset.i)});
+$("time").addEventListener("input",ev=>inspect(+ev.target.value));
+$("prev").onclick=()=>render(index-1);
+$("next").onclick=()=>render(index+1);
+$("jump").onclick=jump;
+$("seed").addEventListener("keydown",ev=>{if(ev.key==="Enter") jump()});
+makeControls();
+select("old","all");
+</script>
+</body>
+</html>

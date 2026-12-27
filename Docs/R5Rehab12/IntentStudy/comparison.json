@@ -1,0 +1,36 @@
+{
+  "source": "synthetic_only",
+  "rows": 39360,
+  "inputs": 3936,
+  "sha256": "3bb2c0ab170312b7abd06eea6bde03881c5ff089c042a139db378db029a0b5fa",
+  "primary": {
+    "pairs": 1024,
+    "improved": 569,
+    "regressed": 8,
+    "unchanged": 447,
+    "difference_pp": 54.785,
+    "paired_bootstrap_95_pp": [
+      51.66,
+      57.91
+    ],
+    "baseline_strict_wilson95_pct": [
+      1.659,
+      3.579
+    ],
+    "filtered_strict_wilson95_pct": [
+      54.175,
+      60.224
+    ],
+    "primary_filter_threshold_crossings": {
+      "became_accepted": 720,
+      "before_or_at_termination": 593,
+      "correct_time": 11,
+      "resulting_actions": 13,
+      "wrong_time": 2
+    },
+    "idle_any_action_wilson95_pct": [
+      0,
+      0.374
+    ]
+  }
+}

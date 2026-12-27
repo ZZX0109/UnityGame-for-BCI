@@ -1,0 +1,20 @@
+{
+  "analysis": "exploratory_offline",
+  "baseline_held_reject": 4787,
+  "baseline_verified_rows": 39360,
+  "groups": 110,
+  "new_grip_filtered_fixed50": {
+    "n": 1024,
+    "paired_bootstrap_95_pp": [
+      -0.293,
+      1.66
+    ],
+    "strict_difference_pp": 0.684
+  },
+  "rows": 39360,
+  "source": "synthetic_only",
+  "trial_csv_sha256": "3bb2c0ab170312b7abd06eea6bde03881c5ff089c042a139db378db029a0b5fa",
+  "two_actions": 30671,
+  "two_held_reject": 4539,
+  "two_verified_rows": 39360
+}

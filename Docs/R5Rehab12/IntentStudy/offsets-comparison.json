@@ -1,0 +1,39 @@
+{
+  "source": "synthetic_only",
+  "rows": 5376,
+  "inputs": 896,
+  "sha256": "3deb6120330340791e52a6dbfeabb4d51f1eb3e3e4bb0181d7b5c961611f201c",
+  "primary": null,
+  "dc_checks": {
+    "filtered_grip": {
+      "command_sequences_changed": 0,
+      "action_sequences_changed": 0,
+      "n": 128
+    },
+    "filtered_idle": {
+      "command_sequences_changed": 0,
+      "action_sequences_changed": 0,
+      "n": 128
+    },
+    "tuned_bands_grip": {
+      "command_sequences_changed": 91,
+      "action_sequences_changed": 74,
+      "n": 128
+    },
+    "tuned_bands_idle": {
+      "command_sequences_changed": 1,
+      "action_sequences_changed": 0,
+      "n": 128
+    },
+    "joint_fit_grip": {
+      "command_sequences_changed": 0,
+      "action_sequences_changed": 0,
+      "n": 128
+    },
+    "joint_fit_idle": {
+      "command_sequences_changed": 0,
+      "action_sequences_changed": 0,
+      "n": 128
+    }
+  }
+}
