@@ -1,0 +1,283 @@
+"""Additional PyBullet transfer task. Two finite-force wrist rails, no object commands."""
+
+import sys, math, time
+from pathlib import Path
+from load_guard import LoadGuard, p, base, LIMIT, scene_hash, aggregate
+from scene import setup, Sensors
+from trial import ROOT, dump, revision
+
+
+def mount(mode):
+    offsets = base.GRASPS[mode]
+    opposing = offsets + [0.060 + 0.017 * k for k in range(4 - len(offsets))]
+    pad = p.createCollisionShape(p.GEOM_BOX, halfExtents=(0.006, 0.007, 0.016))
+    rig = p.createMultiBody(
+        baseMass=0,
+        baseCollisionShapeIndex=-1,
+        basePosition=[0, 0, 0.043],
+        linkMasses=[0.18] * 3 + [0.023] * 5,
+        linkCollisionShapeIndices=[-1] * 3 + [pad] * 5,
+        linkVisualShapeIndices=[-1] * 8,
+        linkPositions=[base.ZERO] * 3
+        + [(-0.056, 0, 0)]
+        + [(0.056, y, 0) for y in opposing],
+        linkOrientations=[base.ROT] * 8,
+        linkInertialFramePositions=[base.ZERO] * 8,
+        linkInertialFrameOrientations=[base.ROT] * 8,
+        linkParentIndices=[0, 1, 2] + [3] * 5,
+        linkJointTypes=[p.JOINT_PRISMATIC] * 8,
+        linkJointAxis=[(1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 0, 0)] + [(-1, 0, 0)] * 4,
+    )
+    for i in range(3, 8):
+        p.changeDynamics(
+            rig, i, lateralFriction=0.8, spinningFriction=0.0005, restitution=0
+        )
+    return rig
+
+
+class Differential(LoadGuard):
+    def step(self, k, s, encoders):
+        if k == 19 and self.weight >= 1.8:
+            # Reuse the earlier closing schedule for high support loads.
+            self.light = True
+        return super().step(k, s, encoders)
+
+    def correction(self, x, k):
+        if k <= 95:
+            self.neutral = self.prev_x = x
+            return 0.0
+        v = 240 * (x - self.prev_x)
+        self.prev_x = x
+        return max(-1.4, min(1.4, -600 * (x - self.neutral) - 18 * v))
+
+
+def lift(seed, mode, condition, controller, trace, align=True):
+    start = time.process_time()
+    old, obj, plane, meta = setup(seed, mode, condition)
+    p.removeBody(old)
+    rig = mount(mode)
+    n = len(base.GRASPS[mode])
+    ctl = controller()
+    indices = tuple(range(8))
+    last = Sensors(0, 0, 0, 0, 0)
+    target = 0.0
+    ax = ay = 0.0
+    stable = open_frames = supported = 0
+    high = False
+    drop = False
+    lag = slip = 0.0
+    reaction = 0.0
+    charge = 0.0
+    anchor = None
+    origin = None
+    cross = False
+    arrival = None
+    for k in range(264):
+        joint = [q[0] for q in p.getJointStates(rig, indices)]
+        if k == 1 and align:
+            ax, ay = last.x, last.y
+        if not ctl.stop and k >= 96 and not cross:
+            if last.both and last.support <= LIMIT and last.z > 0.025:
+                cross = True
+            else:
+                ctl.abort(k, "transfer_interlock", last.stage)
+        action = ctl.step(k, last, joint[3:])
+        if (
+            action.load > 9.6
+            or action.lift > 0.064
+            or (ctl.release == k and last.support <= LIMIT)
+        ):
+            raise ValueError("budget or release")
+        delta = (
+            ctl.correction(last.x, k)
+            if isinstance(ctl, Differential) and not ctl.stop and ctl.release < 0
+            else 0.0
+        )
+        thumb_limit = action.load + min(0.0, delta)
+        other_limit = action.load - max(0.0, delta)
+        if min(thumb_limit, other_limit) < 0:
+            raise ValueError("negative load")
+        charge += (thumb_limit + other_limit) * 0.5
+        if cross and not ctl.stop:
+            target = 0.032 * base.smooth((k - 96) / 53)
+        centering = base.smooth((k - 1) / 13)
+        cmd = [
+            ax * centering + target,
+            ay * centering,
+            action.lift,
+            *action.pads[: n + 1],
+            *([0.0] * (4 - n)),
+        ]
+        forces = (
+            [80.0, 80.0, 80.0, thumb_limit] + [other_limit / n] * n + [2.0] * (4 - n)
+        )
+        p.setJointMotorControlArray(
+            rig,
+            indices,
+            p.POSITION_CONTROL,
+            targetPositions=cmd,
+            forces=forces,
+            positionGains=[0.4] * 8,
+        )
+        p.stepSimulation()
+        x, y, h = [q[0] for q in p.getJointStates(rig, indices[:3])]
+        pos = p.getBasePositionAndOrientation(obj)[0]
+        thumb = opp = 0.0
+        for point in p.getContactPoints(rig, obj):
+            if point[9] <= LIMIT:
+                continue
+            if point[3] == 3:
+                thumb += point[9]
+            elif 4 <= point[3] <= 3 + n:
+                opp += point[9]
+        reaction = max(reaction, thumb, opp)
+        support = sum(c[9] for c in p.getContactPoints(obj, plane) if c[9] > LIMIT)
+        z = pos[2] - 0.04
+        last = Sensors(h, z, thumb, opp, support, pos[0] - x, pos[1] - y)
+        on = support > LIMIT
+        if k == 95:
+            origin = pos
+        if k == 149:
+            arrival = pos
+        if action.lift > 0 and last.both and anchor is None:
+            anchor = (last.x, last.y, z - h)
+        if anchor and (ctl.release < 0 or k < ctl.release):
+            slip = max(slip, math.dist(anchor, (last.x, last.y, z - h)))
+        if z > 0.05 and not on:
+            high = True
+        if high and on and k < 150:
+            drop = True
+        if 118 <= k < 150:
+            stable += int(z > 0.05 and last.both and not on)
+            lag = max(lag, 0.064 - z)
+        if 211 <= k < 218:
+            supported += int(on and last.both)
+        if k >= 254:
+            open_frames += int(on and not (thumb or opp) and abs(z) < 0.002)
+        if trace is not None:
+            trace.append(
+                dict(
+                    k=k,
+                    position=pos,
+                    wrist=[x, y, h],
+                    target=cmd,
+                    load=action.load,
+                    correction=delta,
+                    sensors=last._asdict(),
+                    release=ctl.release,
+                    stop=ctl.stop,
+                    slip=slip,
+                )
+            )
+    moved = arrival[0] - origin[0]
+    landing = math.hypot(pos[0] - origin[0] - 0.032, pos[1] - origin[1])
+    failures = [
+        (not high or anchor is None, "no_lift"),
+        (drop, "drop"),
+        (stable < 30, "unstable"),
+        (moved < 0.025 or landing > 0.008, "transfer"),
+        (not supported, "unsupported"),
+        (open_frames < 8 or ctl.release < 0, "release"),
+        (max(lag, slip) > 0.008, "lag_or_slip"),
+    ]
+    outcome = next((name for fail, name in failures if fail), "placed")
+    strict = not ctl.stop and outcome == "placed"
+    return dict(
+        meta,
+        arm=controller.__name__,
+        stop=ctl.stop,
+        abort_tick=ctl.stop_tick,
+        accepted=not ctl.stop and not any(b for b, _ in failures[:-1]),
+        strict=strict,
+        outcome=outcome,
+        refuse=bool(ctl.stop and not high),
+        drop=drop,
+        false_hold=bool(strict and (drop or not cross)),
+        stable=stable,
+        lag_mm=lag * 1000,
+        slip_mm=slip * 1000,
+        moved_mm=moved * 1000,
+        landing_mm=landing * 1000,
+        release=ctl.release,
+        supported=supported,
+        opened=open_frames,
+        mean_limit=charge / 264,
+        peak_reaction=reaction,
+        cpu_ms=(time.process_time() - start) * 1e3,
+    )
+
+
+def run(path, split):
+    folder = Path(path).resolve()
+    if folder.is_relative_to(ROOT):
+        raise ValueError("external")
+    folder.mkdir(exist_ok=False)
+    seeds = {"dev": range(102000, 102020), "confirm": range(103000, 103300)}[split]
+    blocks = []
+    examples = set()
+    seen = set()
+    sha = revision()
+    p.connect(p.DIRECT)
+    try:
+        for seed in seeds:
+            block = []
+            key = scene_hash(seed)
+            if key in seen:
+                raise ValueError("duplicate")
+            seen.add(key)
+            for mode in ("pinch", "tripod", "wrap"):
+                for cond in ("reduced", "slick"):
+                    traces = [[], []]
+                    pair = [
+                        lift(seed, mode, cond, cls, t)
+                        for cls, t in zip([LoadGuard, Differential], traces)
+                    ]
+                    block.append(pair)
+                    label = cond + "".join(str(int(r["strict"])) for r in pair)
+                    if label not in examples:
+                        dump(
+                            folder / ("example-" + label + ".json"),
+                            dict(sha=sha, pair=pair, traces=traces),
+                        )
+                        examples.add(label)
+            blocks.append(block)
+            dump(
+                folder / f"{seed}.json",
+                dict(seed=seed, sha=sha, input_hash=key, pairs=block),
+            )
+            if len(blocks) % 20 == 0:
+                print(len(blocks), flush=True)
+    finally:
+        p.disconnect()
+    out = {}
+    for cond in ("reduced", "slick"):
+        for heavy in (False, True):
+            q = aggregate(blocks, cond, heavy)
+            if not q["n"]:
+                continue
+            q["differential"] = q.pop("timed")
+            q["guard"] = q.pop("preload")
+            for idx, label in enumerate(["guard", "differential"]):
+                rs = [
+                    pair[idx]
+                    for block in blocks
+                    for pair in block
+                    if pair[idx]["condition"] == cond
+                    and (not heavy or pair[idx]["mass_g"] >= 200)
+                ]
+                q[label].update(
+                    {
+                        key: sum(r[key] for r in rs)
+                        for key in ("refuse", "drop", "false_hold")
+                    }
+                )
+            out[cond + ("_heavy" if heavy else "")] = q
+            print(cond, heavy, q["guard"]["strict"], q["differential"], flush=True)
+    dump(
+        folder / "carriage.json",
+        dict(cmd=sys.argv, sha=sha, seeds=list(seeds), summary=out),
+    )
+
+
+if __name__ == "__main__":
+    run(*sys.argv[1:])
