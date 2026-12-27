@@ -19,6 +19,7 @@ if __name__ == "__main__":
             "VirtualGrip",
             "Hinge",
             "Compression",
+            "Sheet",
             "Roll",
             "VirtualElbow",
         ]

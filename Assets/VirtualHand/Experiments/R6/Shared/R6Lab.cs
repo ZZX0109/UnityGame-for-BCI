@@ -21,6 +21,11 @@ namespace Neuralife.R6
         EmgWindow signal;
         Hinge door;
         Compression foam;
+        Sheet cloth;
+        int softTask,softRemainder;
+        float path;
+        readonly Vector3[] corners=new Vector3[Sheet.N*Sheet.N];
+        readonly Vector3[] cord=new Vector3[17];
         Roll roll;
         VirtualElbow exo;
         VirtualElbow.Mode mode=VirtualElbow.Mode.Need;
@@ -61,6 +66,8 @@ namespace Neuralife.R6
         {
             Page=Mathf.Clamp(page,0,5);
             signal=new EmgWindow();door=new Hinge();foam=new Compression();
+            cloth=softTask==0?null:new Sheet((Sheet.Kind)(softTask-1));
+            softRemainder=0;path=0;
             roll=new Roll(-60);exo=new VirtualElbow();
             Stopped=pause=grip=turn=move=false;thumb=contact=true;
             input=flexion=accumulator=0;tick=0;status="";
@@ -68,7 +75,7 @@ namespace Neuralife.R6
         public void Halt()
         {
             Stopped=true;move=turn=grip=false;
-            signal?.Stop();door?.Move(false,false,false,0,0);foam?.Step(0,0,false);
+            cloth?.Stop();signal?.Stop();door?.Move(false,false,false,0,0);foam?.Step(0,0,false);
             exo?.Step(0,0,mode,false);roll?.Step(0,0,false,.01f);
         }
         void OnApplicationFocus(bool focus) { if (!focus) Halt(); }
@@ -92,7 +99,15 @@ namespace Neuralife.R6
                     }
                     break;
                 case 1: door.Move(true,contact,grip,turn ? .8f : 0,move ? .003f : 0);break;
-                case 2: foam.Step(input*.025,new[]{.00002,.0002,.002}[material],true);break;
+                case 2:
+                    if(softTask==0)foam.Step(input*.025,new[]{.00002,.0002,.002}[material],true);
+                    else if((softRemainder+=60)>=100)
+                    {
+                        softRemainder-=100;
+                        path=Mathf.MoveTowards(path,input,1f/48);
+                        if(!cloth.Step(path,grip,material))Halt();
+                    }
+                    break;
                 case 3: roll.Step(turn ? .015f : 0,turn?-.015f:0,thumb,.01f);if(roll.Dropped) Halt();break;
                 case 4: flexion=Mathf.MoveTowards(flexion,input,.018f);break;
                 case 5:
@@ -112,7 +127,7 @@ namespace Neuralife.R6
                 while(!Stopped && accumulator>=.01f){Advance();accumulator-=.01f;}
             }
             used=0;
-            surface.SetActive(Page==2);
+            surface.SetActive(Page==2 && softTask!=3);
             if(Page==0) Hand();
             else if(Page==1) Door();
             else if(Page==2) Sponge();
@@ -169,8 +184,28 @@ namespace Neuralife.R6
             Bar(h,h+rot*Quaternion.Euler(0,0,door.Lever)*Vector3.left*.23f,.052f,door.Unlocked?Aqua:Gold);
             status=(door.Unlocked?"Unlocked":"Locked")+"  lever "+door.Lever.ToString("F1")+"  door "+door.Angle.ToString("F1");
         }
+        void Fabric()
+        {
+            var pts=softTask==3?cord:corners;
+            float scale=softTask==3?3.8f:4.5f;
+            var origin=new Vector3(softTask==1?-.45f:0,.58f,-.22f);
+            for(int i=0;i<pts.Length;i++)
+            {
+                var q=cloth.Points[i];
+                pts[i]=origin+scale*new Vector3(q.X,q.Y,q.Z);
+                if(i>0 && (softTask==3 || i%Sheet.N!=0))Bar(pts[i-1],pts[i],softTask==3?.024f:.011f,Aqua);
+                if(i>=Sheet.N && softTask!=3)Bar(pts[i-Sheet.N],pts[i],.012f,White);
+                Box(pts[i],Vector3.one*.032f,Gold,Quaternion.identity);
+            }
+            if(softTask==3)
+                Bar(origin,origin+Vector3.up*.49f,.072f*scale,Slate);
+            else Surface.UpdateMesh(mesh,corners,Sheet.N);
+            status="One-way XPBD  |  "+cloth.Task+"   "+(cloth.Held?"Pinched":"Free")+
+                (softTask==3?"   length error "+cloth.LengthError().ToString("P1"):"");
+        }
         void Sponge()
         {
+            if(softTask!=0){Fabric();return;}
             for(int i=0;i<25;i++)
             {
                 float y=(float)foam.Y[i]*9;
@@ -248,7 +283,13 @@ namespace Neuralife.R6
                 turn=GUILayout.Toggle(turn,"Twist");
                 move=GUILayout.Toggle(move,"Pull");
             }
-            if(Page==2) material=GUILayout.Toolbar(material,new[]{"Firm","Medium","Soft"});
+            if(Page==2)
+            {
+                int next=GUILayout.Toolbar(softTask,new[]{"Sponge","Towel","Page","Rope"});
+                if(next!=softTask){softTask=next;ResetLab(Page);}
+                if(softTask!=0)grip=GUILayout.Toggle(grip,"Pinch both ends at start / release");
+                material=GUILayout.Toolbar(material,new[]{"Firm","Medium","Soft"});
+            }
             if(Page==3)
             {
                 thumb=GUILayout.Toggle(thumb,"Thumb contact");
@@ -261,7 +302,7 @@ namespace Neuralife.R6
             }
             if(Page==2 || Page>=4)
             {
-                GUILayout.Label(Page==2?"Press / release":"Target");
+                GUILayout.Label(Page==2?(softTask==0?"Press / release":"Pinch first, slide, then release"):"Target");
                 input=GUILayout.HorizontalSlider(input,0,1);
             }
             GUI.enabled=true;GUILayout.EndArea();

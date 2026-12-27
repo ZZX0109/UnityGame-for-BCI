@@ -30,6 +30,25 @@ static class CoreChecks
         Verify(pad.Y[12]<=.041,"C press");
         for(int i=0;i<80;i++)pad.Step(0,.0002,true);
         Verify(Math.Abs(pad.Y[12]-.06)<.004,"C release");
+        foreach(Sheet.Kind kind in Enum.GetValues(typeof(Sheet.Kind)))
+        {
+            var grid=new Sheet(kind);
+            float peak=0,pen=0;
+            for(int i=0;i<85;i++)
+            {
+                if(!grid.Step(Math.Min(1,i/48f),i<52,1))throw new Exception("sheet "+kind);
+                peak=Math.Max(peak,grid.Points[12].Y);
+                pen=Math.Max(pen,grid.Penetration);
+            }
+            var corner=grid.Points[12];
+            Console.WriteLine(kind+" corner "+corner+" peak "+peak+" post "+pen);
+            Verify(!grid.Held && !grid.Stopped,"C release "+kind);
+            if(kind==Sheet.Kind.Towel)Verify(peak>.06f && corner.Y<.012f,"C towel");
+            if(kind==Sheet.Kind.Page)Verify(corner.X<-.06f && corner.Y<.012f,"C page");
+            if(kind==Sheet.Kind.Rope)Verify(grid.LengthError()<=.1f && pen<=.003f && grid.Points[0].Z>.1f && grid.Points[8].Z<0,"C rope");
+            grid=new Sheet(kind);grid.Step(0,true,1);
+            Verify(!grid.Step(0,true,1,false) && !grid.Held && !grid.Step(0,true,1),"C loss "+kind);
+        }
         var key=new Roll(-60);
         for(int i=0;i<20;i++)key.Step(.031416f,-.031416f,true,.02f);
         Verify(Math.Abs(key.PalmDegrees)<1,"D roll");

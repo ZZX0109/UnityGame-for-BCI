@@ -36,6 +36,22 @@ namespace Neuralife.R6.Tests
             }
             finally { Object.DestroyImmediate(mesh); }
         }
+        [Test] public void SoftObjectsResetAfterLoss()
+        {
+            foreach(Sheet.Kind kind in System.Enum.GetValues(typeof(Sheet.Kind)))
+            {
+                var s=new Sheet(kind);
+                Assert.IsTrue(s.Step(0,true,1));
+                Assert.IsFalse(s.Step(0,true,1,false));
+                Assert.IsFalse(s.Held);
+                Assert.IsFalse(s.Step(0,true,1));
+                s=new Sheet(kind);
+                for(int i=0;i<85;i++)Assert.IsTrue(s.Step(Mathf.Min(i/48f,1),i<52,1));
+                Assert.IsFalse(s.Held);
+                if(kind==Sheet.Kind.Page)Assert.Less(s.Points[12].X,-.06f);
+                if(kind==Sheet.Kind.Rope)Assert.LessOrEqual(s.LengthError(),.10f);
+            }
+        }
         [Test] public void LostThumb()
         {
             var r=new Roll(20);r.Step(0,0,false,.01f);r.Step(.1f,0,true,.01f);
