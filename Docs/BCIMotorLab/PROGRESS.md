@@ -57,3 +57,8 @@ python -m pytest -q Tools/BCIMotorLab 通过 43 项，检查改标签不改预�
 ## 2026-12-27 11:42:51 北京时间 · document offline evaluation, independent calibration and regression results · 检查点 6443b34
 
 补充五份说明并核对变更路径。常规 98 项与 6 组旧脚本合计 211 项通过，另有 20 个子测试。Windows 文件锁用例在 Linux 跳过。独立 C# 34 项通过。新示例只使用合成输入，176 次独立决策，原阈值接受 157 次、拒判 19 次，4 次眼动预览。Unity 未运行，真机用户暂缓。下一步从此分支执行 LOCAL_VALIDATION.md 离线入口，复核标签末端覆盖和跨会话隔离，禁止把合成结果视为临床表现。
+
+## 2026-12-27 12:14:10 北京时间 · isolate calibration replays and session-bound labels with explicit gaps · 检查点 5b84784
+
+北京时间 12:06:18 核对基线与 HEAD，起点 5b84784 与远端一致。12:11 复现截短并改名的评价流能用于校准 126 个决策，且无法标出目标有效期结束。5 项新增测试先失败。现在连续 20 次带变化分数的决策与评价集完全相同即拒绝校准，标签表可明确结束有效期，目标、校准与眼动 CSV 逐行核对可选会话号。回归新增 CLI 交叉会话拒绝且不产生输出文件。
+pytest 专项 49 项通过。regression.py --urdf /workspace/scratch/right.urdf 共 217 项通过、1 项 Windows 锁跳过，20 个子测试另列。run_csharp.py 34 项通过。未改变原解码或控制，合成演示除两个新增覆盖字段外与上次逐项相同。未运行 Unity，真机用户暂缓。恢复先复跑离线示例与专项测试，再核查文档和文件范围。
