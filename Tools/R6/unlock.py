@@ -85,6 +85,12 @@ def reach(s, mode="need", fault="", limit=150):
     )
 
 
+def transfer_step(step):
+    # Endpoint easing, preserving total displacement, peak <3 mm, and all 27 samples.
+    a = min(step, 28 - step)
+    return 0.074 * (0.2 if a == 1 else 0.8 if a == 2 else 1.0) / 25.0 if a > 0 else 0.0
+
+
 def trial(
     s,
     policy="both",
@@ -102,6 +108,8 @@ def trial(
     regrasp=False,
     brake=False,
     track_axis=False,
+    smooth_move=False,
+    loss_tick=162,
 ):
     mode = "need" if policy in ("exo", "both") else "none"
     planner = policy in ("plan", "both")
@@ -236,7 +244,7 @@ def trial(
                 enter("move", k)
                 shift[:] = 0
         elif phase == "move":
-            shift[0] = 0.074 / 27
+            shift[0] = transfer_step(u) if smooth_move else 0.074 / 27
             if u > 27:
                 shift[:] = 0
                 if task == "X05":
@@ -337,7 +345,7 @@ def trial(
         j = pads(center, angle, key.r, "key")
         if (fault == "thumb" and k >= 165) or fault == "single":
             j[4, 0] += 1
-        if fault == "recover" and k == 162:
+        if fault == "recover" and k == loss_tick:
             j[4, 0] += 1
         push = (s["impulse"] + (0.55 if fault == "push" else 0)) if k == 164 else 0
         frames = {} if phase == "reach" or opened else {"R": (j, 1.0)}

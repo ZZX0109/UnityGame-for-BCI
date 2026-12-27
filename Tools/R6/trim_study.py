@@ -1,7 +1,7 @@
 """Per-seed factorial check. Hold all external scripts, faults and times constant."""
 
 from pathlib import Path
-import sys, time
+import sys, time, random
 from collections import Counter
 import numpy as np
 from trial import ROOT, revision, dump
@@ -54,12 +54,16 @@ def run(dest, task, split):
     if folder.is_relative_to(ROOT):
         raise ValueError("external report only")
     folder.mkdir(exist_ok=False)
-    if task not in ("F", "turn", "nominal"):
+    if task not in ("F", "turn", "nominal", "effort", "jitter", "corner"):
         raise ValueError(task)
-    reach = task == "F"
+    reach = task in ("F", "effort")
     scene = coupled.scene if reach else unlock.scenario
-    seeds = {"dev": range(71000, 71020), "confirm": range(79000, 79100)}[split]
+    start = {"effort": 82000, "jitter": 83000, "corner": 84000}.get(task, 79000)
+    seeds = {"dev": range(71000, 71020), "confirm": range(start, start + 100)}[split]
     previous = [71000, 72000, 75000, 77000] if split == "confirm" else []
+    previous.extend(
+        v for v in (79000, 82000, 83000) if v < start and split == "confirm"
+    )
     exclude = {
         digest(scene(i))
         for start in previous
@@ -70,11 +74,16 @@ def run(dest, task, split):
         if reach
         else ["bounded", "bounded+axis", "trim", "trim+axis"]
     )
+    if task == "effort":
+        arms = ["bounded", "trim", "settle"]
+    if task in ("jitter", "corner"):
+        arms = ["trim+axis", "trim+ease+axis", "settle+ease+axis"]
     rows = []
-    fault = "recover" if task == "turn" else ""
+    fault = "recover" if task in ("turn", "jitter", "corner") else ""
     inputs = []
     for k in seeds:
         s = scene(k)
+        tick = random.Random(612170 + k).randint(150, 175) if task == "jitter" else 162
         h = digest(s)
         if h in exclude:
             raise ValueError("duplicate")
@@ -94,6 +103,8 @@ def run(dest, task, split):
                     regrasp=True,
                     brake=True,
                     track_axis=arm.endswith("+axis"),
+                    smooth_move="+ease" in arm,
+                    loss_tick=tick,
                 )
             )
             result["cpu_ms"] = 1000 * (time.process_time() - t)
@@ -118,7 +129,15 @@ def run(dest, task, split):
         dump(
             folder / f"{task}-{k}.json",
             dict(
-                sha=revision(), s=s, seed=k, hash=h, fault=fault, arms=arms, rows=group
+                sha=revision(),
+                s=s,
+                seed=k,
+                hash=h,
+                fault=fault,
+                loss_tick=tick if fault else None,
+                script_hash=digest([s, fault, tick]),
+                arms=arms,
+                rows=group,
             ),
         )
         if len(rows) % 10 == 0:

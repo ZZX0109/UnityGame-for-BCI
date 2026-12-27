@@ -52,6 +52,8 @@ def coupled_trial(
     trace=None,
     brake=False,
     track_axis=False,
+    smooth_move=False,
+    loss_tick=162,
 ):
     r, rows = measure(s, method)
     t = s["onset"] + math.ceil(unlock.evidence() / 20)
@@ -70,6 +72,8 @@ def coupled_trial(
         regrasp=regrasp,
         brake=brake,
         track_axis=track_axis,
+        smooth_move=smooth_move,
+        loss_tick=loss_tick,
         trace=trace,
         guided=guide,
         signals=events,

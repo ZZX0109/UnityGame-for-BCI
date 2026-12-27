@@ -39,6 +39,28 @@ class Dynamics(unittest.TestCase):
             if f == "zero":
                 self.assertEqual(r["aid"], 0)
 
+    def test_settlement(self):
+        s = scene(71001)
+        agent = Arm("settle")
+        goal = agent.q + 0.12
+        for k in range(9):
+            agent.advance(k, goal + k * 0.002, np.ones(2) * 0.3, agent.q.copy())
+            self.assertFalse(agent.bias.any())
+        self.assertTrue(run(s, "settle")["ok"])
+        for fault in (
+            "zero",
+            "reverse",
+            "cancel",
+            "delay",
+            "jam",
+            "axis",
+            "sensor",
+            "move",
+        ):
+            trace = []
+            self.assertFalse(run(s, "settle", fault, trace)["ok"])
+            self.assertFalse(trace[-1]["aid"].any())
+
     def test_bias_control(self):
         s = scene(71001)
         self.assertFalse(run(s)["ok"])

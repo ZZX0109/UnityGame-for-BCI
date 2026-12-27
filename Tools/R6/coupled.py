@@ -21,6 +21,7 @@ class Arm(Plant):
         self.peak = 0.0
         self.early = 0
         self.last_travel = None
+        self.target_still = 0
 
     def terms(self, q, v):
         a, b = q
@@ -57,23 +58,25 @@ class Arm(Plant):
                 6 * err * np.clip(1 - speed / 1.8, 0, 1),
                 0,
             )
-        if self.policy in ("bounded", "trim"):
+        if self.policy in ("bounded", "trim", "settle"):
             self.stall = np.where((speed < 0.52) & active, self.stall + DT, 0.0)
             allowed = active & (err * u > 0) & (abs(err) > 0.025) & (self.stall >= 0.06)
             cmd = np.where(allowed, 11 * err - 0.55 * self.velocity, 0.0)
-            if self.policy == "trim":
+            if self.policy in ("trim", "settle"):
                 # Correct static tracking offset only after initiated motion has stalled.
                 # Do not keep winding against saturation or carry bias across intent changes.
                 same = active & (err * u > 0) & (self.bias * u >= 0)
                 self.bias = np.where(same, self.bias, 0.0)
                 add = allowed & (abs(cmd + self.bias) < 2.0) & (speed < 0.22)
+                if self.policy == "settle":
+                    add &= (self.target_still >= 6) & (abs(err) > 0.045)
                 self.bias = np.clip(
                     self.bias + np.where(add, 12 * DT * err, 0.0), -0.85, 0.85
                 )
                 cmd += self.bias
             cmd = np.where(cmd * u > 0, cmd, 0.0)
         self.aid += np.clip(np.clip(cmd, -2, 2) - self.aid, -0.06, 0.06)
-        if self.policy in ("bounded", "trim"):
+        if self.policy in ("bounded", "trim", "settle"):
             self.aid = np.where(active & (self.aid * u > 0), self.aid, 0.0)
         self.early += int(self.start_ms is None and np.any(self.aid))
         self.peak = max(self.peak, max(abs(self.aid)))
@@ -98,6 +101,12 @@ class Arm(Plant):
             return self.freeze("target_jump")
         if (goal - self.rest) @ u < -0.2:
             return self.freeze("reverse")
+        self.target_still = (
+            self.target_still + 1
+            if self.previous_goal is not None
+            and np.max(abs(goal - self.previous_goal)) < 1.0e-4
+            else 0
+        )
         self.previous_goal = goal.copy()
         self.last = k
         self.estimate = 0.6 * obs + 0.4 * self.previous

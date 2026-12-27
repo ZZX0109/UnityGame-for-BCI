@@ -65,6 +65,34 @@ class Chain(unittest.TestCase):
             trial(s, centering=False, track_axis=True)["axis_trim_mm"], 0.0
         )
 
+    def test_eased_corner(self):
+        from transfer import coupled_trial
+        from unlock import transfer_step
+
+        profile = [transfer_step(i) for i in range(1, 28)]
+        self.assertAlmostEqual(sum(profile), 0.074)
+        self.assertLess(max(profile), 0.003)
+        self.assertEqual(profile, profile[::-1])
+        s = scenario(79025)
+        args = dict(
+            method="trim", fault="recover", track_axis=True, brake=True, regrasp=True
+        )
+        self.assertEqual(coupled_trial(s, **args)["reason"], "lost_support")
+        self.assertTrue(coupled_trial(s, smooth_move=True, **args)["recovered"])
+        from transfer import measure
+
+        approach = measure(s, "trim")
+        self.assertEqual(
+            trial(s, approach=approach, smooth_move=True, fault="thumb", regrasp=True)[
+                "reason"
+            ],
+            "lost_support",
+        )
+        self.assertEqual(
+            trial(s, approach=approach, smooth_move=True, cancel=163)["reason"],
+            "cancel",
+        )
+
     def test_touchdown(self):
         from transfer import coupled_trial
 

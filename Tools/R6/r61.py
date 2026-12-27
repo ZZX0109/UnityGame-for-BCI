@@ -93,7 +93,11 @@ def demo(a, path):
         if a.coupled:
             from transfer import measure
 
-            method = ("trim" if a.trim else "bounded") if policy != "none" else "none"
+            method = (
+                ("settle" if a.settle else "trim" if a.trim else "bounded")
+                if policy != "none"
+                else "none"
+            )
             approach = measure(s, method)
         v = unlock.trial(
             s,
@@ -112,6 +116,8 @@ def demo(a, path):
             approach=approach,
             brake=a.coupled,
             track_axis=a.track_axis,
+            smooth_move=a.ease,
+            loss_tick=a.loss_tick,
             regrasp=command == "regrasp",
             guided=command == "retry",
             force_open=int(value or 165) if command == "open" else -1,
@@ -126,7 +132,12 @@ def demo(a, path):
                     source=stream,
                     coupled=a.coupled,
                     trim=a.trim,
+                    settle=a.settle,
+                    command=command,
+                    argument=value,
                     track_axis=a.track_axis,
+                    smooth_move=a.ease,
+                    loss_tick=a.loss_tick,
                     policy=policy,
                     seed=a.seed,
                     inputs=s,
@@ -163,12 +174,30 @@ def main():
     p.add_argument(
         "--net", action="store_true", help="ReLU parity with synthetic weights"
     )
+    p.add_argument(
+        "--ease", action="store_true", help="ease hand motion at ends of translation"
+    )
+    p.add_argument(
+        "--settle", action="store_true", help="delay bias until goal is stationary"
+    )
+    p.add_argument(
+        "--loss-tick",
+        default=162,
+        type=int,
+        help="missing thumb tick in recover/regrasp",
+    )
     a = p.parse_args()
     if a.net and a.command != "parity":
         p.error("--net requires parity")
+    if not 0 <= a.loss_tick < 441:
+        p.error("loss tick outside scene")
+    if a.settle and (a.trim or not a.coupled):
+        p.error("settle requires coupled and excludes trim")
     if a.trim and not a.coupled:
         p.error("--trim requires --coupled")
-    if (a.trim or a.track_axis) and a.command != "demo":
+    if (
+        a.trim or a.track_axis or a.settle or a.ease or a.loss_tick != 162
+    ) and a.command != "demo":
         p.error("assistance options require demo")
     if a.source == "grabmyo" and a.command != "demo":
         p.error("GRABMyo is only available in demo")
