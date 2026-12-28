@@ -118,3 +118,16 @@ class Conditions(unittest.TestCase):
         self.assertAlmostEqual(a[0][0],.15)
         np.testing.assert_allclose(w.step([.7,0,0],p[1],p,True)[0],a[0])
         np.testing.assert_allclose(w.step([.7,0,0],p[1],p)[0],p[0])
+
+    def test_capsules_and_mirrors(self):
+        from .geometry import segment_gap,pose,Calibration
+        from .envelope import gaps,inspect
+        rng=np.random.default_rng(71)
+        a,b,c,d=rng.random((4,9,3))
+        x=gaps(a,b,c,d)
+        for i in range(9):
+            for j in range(9):
+                self.assertAlmostEqual(x[i,j],segment_gap(a[i],b[i],c[j],d[j]),places=8)
+        for mech in ('link','tendon','capture'):
+            sides=[inspect(Calibration(side,'M'),pose(.55),mech,False,True) for side in ('left','right')]
+            self.assertAlmostEqual(sides[0]['clearance_mm'],sides[1]['clearance_mm'])

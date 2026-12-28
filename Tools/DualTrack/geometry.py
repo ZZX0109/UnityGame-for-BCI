@@ -168,14 +168,14 @@ def fit(m,q,mechanism,returning=False):
                 sensor_mm=1000*abs(m.sensor))
 
 
-def drawings(out,m,mechanism):
+def drawings(out,m,mechanism,solver=assembly,suffix=''):
     # OpenSCAD uses mm. Differentiate axes, synthetic hand, drive and quick-release envelope.
     lines=['// Synthetic review only. mm. Wrist origin, +Y distal, +Z dorsal.',
            '$fn=24;', 'module bar(a,b,r){hull(){translate(a)sphere(r);translate(b)sphere(r);}}']
     def bar(a,b,r,color):
         pt=lambda v:str(np.round(v*1000,3).tolist())
         lines.append(f'color("{color}") bar({pt(a)},{pt(b)},{r});')
-    h,c,d=assembly(m,pose(.38),mechanism)
+    h,c,d=solver(m,pose(.38),mechanism,False)
     for i in (2,7,12,17,22):
         bar(h[1],h[i],6,'wheat')
         bar(d[1],d[i],2,'grey')
@@ -185,7 +185,7 @@ def drawings(out,m,mechanism):
             bar(c[j],d[j],1.5,'orange')
     bar(d[0],d[1],3,'grey')
     bar(d[0],d[0]+[0,0,.025],5,'red')
-    (out/f'{m.side}-{m.size}-{mechanism}.scad').write_text('\n'.join(lines),encoding='utf8')
+    (out/f'{m.side}-{m.size}-{mechanism}{suffix}.scad').write_text('\n'.join(lines),encoding='utf8')
 
 
 def scan(out):

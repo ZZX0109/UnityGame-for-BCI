@@ -102,6 +102,8 @@ def main():
             folder=out/name
             folder.mkdir()
             index[name]=func(folder)
+        from .envelope import scan_all
+        index['envelope']=scan_all(out/'envelope')
         from .challenges import suite
         index['challenges']=suite(out/'challenges',revision)
         matrix=[]
