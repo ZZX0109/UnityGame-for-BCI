@@ -72,6 +72,9 @@ namespace Neuralife.Integration
                 // camera content independently of the desktop and IMGUI.
                 if(Camera.allCamerasCount>0)
                     CaptureCamera(Path.Combine(output,i.ToString("00")+".png"));
+                // Camera renders cannot reveal a broken IMGUI row on the launcher.
+                if(requested==0)
+                    ScreenCapture.CaptureScreenshot(Path.Combine(output,i==0?"Menu.png":"Return.png"));
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
                 if(requested==1 && current==1 && !loading)yield return CheckTasks(output);
 #endif
@@ -182,7 +185,7 @@ namespace Neuralife.Integration
             for(int i=0;i<names.Length;i++){
                 if(i%3==0)GUILayout.BeginHorizontal();
                 if(GUILayout.Button(names[i],GUILayout.Height(36),GUILayout.Width((Mathf.Min(900,Screen.width-24)-40)/3)))Open(start+i);
-                if(i%3==2)GUILayout.EndHorizontal();
+                if(i%3==2 || i==names.Length-1)GUILayout.EndHorizontal();
             }
             GUILayout.Space(12);
         }
