@@ -1242,6 +1242,88 @@ class LogicTests
         Check(terminals==0 && exports==0,"reclose before or after takeover keeps one stable stopped report");
     }
 
+    static void RegripEvidence(string file)
+    {
+        string root=Path.GetDirectoryName(file);
+        int cases=0, timing=0, scores=0, pairs=0, exports=0;
+        foreach(string interrupt in new[]{"OPEN","REJECT"})
+        foreach(int affected in Enumerable.Range(0,3))
+        foreach(string fault in new[]{"clean","invalid","drop","both","unknown_geometry","unknown_drop"})
+        {
+            string csv="R2_INTENT,0,SIM\n0,0,REST\n1,100,CLOSE\n2,200,HOLD\n3,300,"+interrupt+
+                       "\n4,400,CLOSE\n5,500,HOLD\n6,600,OPEN\n7,700,STOP\n";
+            MotorReport Run(bool assist,int end)
+            {
+                using var m=new MotorSession(MotorTask.Assistance,assist,"history",sdk:new SdkHistory(csv,"regrip",true));
+                var log=new MotorReport(m);
+                for(int t=0;t<=end;t+=25)
+                {
+                    m.Step(t);
+                    var lanes=Enumerable.Range(0,3).Select(i=>{
+                        if(i==affected && end==525 && t>=500) return null;
+                        string issue=i==affected && t==450?fault:"clean";
+                        return new MotorLane{state="synthetic",
+                            closure=t<125 || t>=675?0:t>=325 && t<425?.5:1,
+                            grip=t>=175 && t<350 || t>=450 && t<650,released=t==350 || t==650,
+                            geometry=issue=="unknown_geometry"?null:issue!="invalid" && issue!="both",
+                            dropped=issue=="unknown_drop"?null:issue=="drop" || issue=="both"};
+                    }).ToArray();
+                    log.Add(m,new MotorTick{ms=t,lanes=lanes});
+                    if(t==end && end<700) m.Gate.Stop("manual_stop");
+                    log.Add(m,new MotorTick{ms=t});
+                }
+                return log;
+            }
+            var full=Run(true,700);
+            var off=Run(false,700);
+            foreach(int end in new[]{450,525,700})
+            {
+                cases++;
+                var log=end==700?full:Run(false,end);
+                var s=log.Summary;
+                for(int i=0;i<3;i++)
+                {
+                    bool bad=i==affected && fault!="clean";
+                    int? expected=bad?(end==450?null:75):50;
+                    var times=log.Ticks.Where(t=>t.ms>=400 && t.ms<600 && t.lanes?[i]?.completeMs!=null)
+                        .Select(t=>t.lanes[i].completeMs).ToArray();
+                    if(log.Ticks[425/25].lanes[i].responseMs!=25 ||
+                       times.Length!=(expected.HasValue?1:0) || times.FirstOrDefault()!=expected) timing++;
+                    if(s.attempts[i]!=2 || s.successes[i]!=(end==700 && !bad?1:0) ||
+                       s.drops[i]!=(bad && (fault=="drop" || fault=="both")?1:0) ||
+                       s.longestMissingRun[i]!=(end==525 && i==affected?2:0)) scores++;
+                }
+                if(end==700) continue;
+                // Replace a valid comparison with an interrupted partner, including
+                // a stop at the same instant as the tentative second grip.
+                if(!full.PairWith(off) || full.PairWith(log) || log.PairWith(full) ||
+                   full.Summary.pairedSession!=null || full.Summary.pairedDrops!=null ||
+                   full.Summary.pairedGraspRate!=null || full.Summary.pairedMissingFrames!=null ||
+                   full.Summary.pairedMissingGripFrames!=null) pairs++;
+                string clean=full.Export(root);
+                if(File.ReadAllText(Path.Combine(clean,"report.html")).Contains("配对试次") ||
+                   File.ReadAllText(Path.Combine(clean,"results.json")).Contains(off.Summary.session)) pairs++;
+                string first=log.Export(root), repeat=log.Export(root);
+                if(first==repeat || new[]{"results.json","frames.csv","report.html"}.Any(name=>
+                    !File.ReadAllBytes(Path.Combine(first,name)).SequenceEqual(File.ReadAllBytes(Path.Combine(repeat,name)))))
+                    exports++;
+                var lines=File.ReadAllLines(Path.Combine(repeat,"frames.csv"));
+                using var doc=System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(repeat,"results.json")));
+                var frames=doc.RootElement.GetProperty("frames");
+                foreach(int t in new[]{450,475}.Where(t=>t<=end))
+                {
+                    var value=frames[t/25].GetProperty("lanes")[affected].GetProperty("completeMs");
+                    string cell=lines[1+3*(t/25)+affected].Split(',')[25].Trim('"');
+                    string expected=t==(fault=="clean"?450:475)?(t-400).ToString():"";
+                    if(value.ToString()!=expected || cell!=expected) exports++;
+                }
+            }
+        }
+        Console.WriteLine($"regrip evidence={cases} timing={timing} scores={scores} pairs={pairs} exports={exports}");
+        Check(timing==0 && scores==0,"only intact support completes regrip, separately from round success");
+        Check(pairs==0 && exports==0,"early stop clears paired evidence and preserves repeated regrip exports");
+    }
+
     static void InterruptedExports(string file)
     {
         const string csv="R2_INTENT,0,SIM\n0,0,REST\n1,100,CLOSE\n2,200,HOLD\n3,300,REJECT\n"+
@@ -1781,6 +1863,7 @@ class LogicTests
         OffGridResponse(args[0]);
         DispatchGaps(args[0]);
         ReleaseOverlap(args[0]);
+        RegripEvidence(args[0]);
         ReportWrites(args[0]);
         RepeatedPresetSteps();
         var takeover = new MotorGate("new","external");
