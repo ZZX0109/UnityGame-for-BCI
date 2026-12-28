@@ -8,6 +8,10 @@ using Neuralife.VirtualHand.Interaction.Grasp.Physics;
 using Neuralife.VirtualHand.UpperLimb;
 using UnityEngine;
 
+#if UNITY_EDITOR
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Neuralife.VirtualHand.Tests")]
+#endif
+
 namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 {
     public enum ManualGraspState
@@ -531,13 +535,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 if (_hasHeld[i] && !_feedback[i].Owner.HasValue &&
                     Targets[i].shape == GraspGeometryTarget.SurfaceShape.Cylinder &&
                     !_executor.TryGetBinding(Targets[i].objectId, out _))
-                    GuardFallingRim(Targets[i], Bodies[i].body);
+                    GuardFallingRim(Targets[i], Bodies[i].body, Bodies[i].dynamicFriction);
         }
 
         // A moving rim can cross a one-sided triangle before the next
         // manifold is built. Predict its pose and apply a unilateral normal
         // impulse at the closest point, using the full rotational inertia.
-        void GuardFallingRim(GraspGeometryTarget prop, Rigidbody body)
+        void GuardFallingRim(GraspGeometryTarget prop, Rigidbody body, float friction)
         {
             if (body.isKinematic || body.IsSleeping()) return;
             float dt = Time.fixedDeltaTime;
@@ -580,10 +584,41 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 body.AddForceAtPosition(impulse * axis, com + arm, ForceMode.Impulse);
                 v += impulse * axis / body.mass;
                 w += impulse * response;
+                // Account for sliding at this contact only. The passive mesh is
+                // stationary during the solve. Limit the impulse by both the
+                // load carried here and the effective mass at the rim.
+                Vector3 drag = SlidingImpulse(v + Vector3.Cross(w,arm), axis, arm,
+                    principal, inertia, body.mass, friction, impulse, out var spinChange);
+                if (drag.sqrMagnitude > 0f)
+                {
+                    body.AddForceAtPosition(drag,com+arm,ForceMode.Impulse);
+                    v += drag/body.mass;
+                    w += spinChange;
+                }
                 // The predictive palm contact also carries a normal load.
                 // Apply the same bounded rolling loss as for a tabletop hit.
                 w += DeskCylinderRollingResistance.Apply(body,w,axis,impulse,prop.cylinderRadiusM);
             }
+        }
+
+        internal static Vector3 SlidingImpulse(Vector3 velocity, Vector3 normal, Vector3 arm,
+            Quaternion principal, Vector3 inertia, float mass, float friction, float load, out Vector3 spinChange)
+        {
+            spinChange = Vector3.zero;
+            if (!(mass > 0f && friction > 0f && load > 0f &&
+                inertia.x > 0f && inertia.y > 0f && inertia.z > 0f)) return Vector3.zero;
+            Vector3 slip = Vector3.ProjectOnPlane(velocity, normal);
+            float speed = slip.magnitude;
+            if (!(speed > 1e-6f) || !float.IsFinite(speed)) return Vector3.zero;
+            Vector3 tangent = -slip / speed;
+            Vector3 spin = Vector3.Cross(arm, tangent);
+            Vector3 u = Quaternion.Inverse(principal) * spin;
+            Vector3 angular = principal * new Vector3(u.x/inertia.x, u.y/inertia.y, u.z/inertia.z);
+            float inverseMass = 1f/mass + Vector3.Dot(spin, angular);
+            float impulse = Mathf.Min(friction * load, speed / inverseMass);
+            if (!(impulse > 0f) || !float.IsFinite(impulse)) return Vector3.zero;
+            spinChange = impulse * angular;
+            return impulse * tangent;
         }
 
         public bool TryGetFeedback(int objectId, out ManualGraspFeedback feedback)

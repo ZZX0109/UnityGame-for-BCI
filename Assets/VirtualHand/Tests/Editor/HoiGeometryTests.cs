@@ -7,6 +7,33 @@ namespace Neuralife.VirtualHand.Tests
     public class HoiGeometryTests
     {
         [Test]
+        public void RimFrictionIsDissipativeAndCannotActInFlight()
+        {
+            var inertia = new Vector3(.00008f,.00003f,.00008f);
+            var principal = Quaternion.Euler(18,56,24);
+            const float mass = .035f;
+            var arm = new Vector3(.025f,-.04f,.056f);
+            Vector3 Solve(Vector3 v, float mu, float load, out Vector3 dw) =>
+                Experiments.PhysicalGrasp.ManualGraspDesk.SlidingImpulse(v,Vector3.up,arm,
+                    principal,inertia,mass,mu,load,out dw);
+            Assert.AreEqual(Vector3.zero,Solve(Vector3.right,.4f,0,out var spin));
+            Assert.AreEqual(Vector3.zero,spin);
+            Assert.AreEqual(Vector3.zero,Solve(Vector3.right,0,.01f,out _));
+            Assert.AreEqual(Vector3.zero,Solve(Vector3.down,.4f,.01f,out _));
+            for (int i=0; i<36; ++i)
+            foreach (float speed in new[] { .001f, .1f, 3f })
+            {
+                var v = Quaternion.AngleAxis(i*10f,Vector3.up)*Vector3.right*speed;
+                Vector3 impulse = Solve(v,.4f,.01f,out var dw);
+                Assert.AreEqual(0f,impulse.y);
+                Assert.That(impulse.magnitude,Is.InRange(1e-10f,.00400001f));
+                var dv = impulse/mass + Vector3.Cross(dw,arm);
+                Assert.GreaterOrEqual(Vector3.Dot(v+dv,v),-1e-7f);
+                Assert.Less(Vector3.Dot(impulse,v+.5f*dv),0f);
+            }
+        }
+
+        [Test]
         public void WristBroadPhaseMatchesExhaustiveSignedPenetration()
         {
             var go = new GameObject("arm sweep bounds");
