@@ -1,6 +1,7 @@
 """Optional headless offline UI acceptance. Chromium + Playwright, no external resources."""
 
 import sys
+import os
 import shutil
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -15,7 +16,8 @@ def main(index, signal, direct=""):
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch(
-            executable_path=shutil.which("chromium"), headless=True
+            executable_path=os.environ.get("CHROMIUM_PATH") or shutil.which("chromium"),
+            headless=True,
         )
         p = browser.new_page(viewport={"width": 1280, "height": 920})
         errors = []

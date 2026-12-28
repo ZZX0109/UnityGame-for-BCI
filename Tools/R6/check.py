@@ -1,4 +1,5 @@
 import argparse
+import os
 import sys
 import subprocess
 import unittest
@@ -114,6 +115,10 @@ def environment():
             versions[pkg] = None
     for cmd in ("dotnet", "Unity", "blender", "chromium"):
         versions[cmd] = shutil.which(cmd)
+    if os.environ.get("CHROMIUM_PATH"):
+        path = Path(os.environ["CHROMIUM_PATH"])
+        require(path.is_absolute() and path.is_file(), "Invalid CHROMIUM_PATH")
+        versions["chromium"] = str(path)
     return versions
 
 
