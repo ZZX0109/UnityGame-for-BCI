@@ -27,7 +27,7 @@ time{font:bold 23px Consolas,monospace}footer{margin:18px 0;line-height:1.8}#id{
 <section class="panel">
 <div class="line"><time id="time"></time><span id="delta"></span></div>
 <input id="seek" aria-label="毫秒" type="range" min="0" max="549" value="0">
-<div class="controls"><button id="play">播放</button><button id="prev">上一步</button><button id="next">下一步</button><button id="first">首个异常</button><button id="restart">从头看</button></div>
+<div class="controls"><button id="play">播放</button><button id="prev">上一步</button><button id="next">下一步</button><button id="diverge">首差</button><button id="first">首个异常</button><button id="restart">从头看</button></div>
 </section>
 <footer id="id"></footer>
 <footer>虚线表示输入参考，实线表示模拟响应。目标区在横向 96 mm 处。触点记录来自代理夹垫，支撑确认和释放判定分别计时。机械臂七轴与原生物理结果另列。没有实体测量，运动学辅助量不能换算成人体省力。</footer>
@@ -46,12 +46,13 @@ function select(){
  pause();c=data.cases[+$('case').value];$('seek').max=Math.max(...modes.map(m=>c[m].frames.length))-1;
  $('id').textContent='试次对　'+c.R.summary.pair_id+'　输入 SHA-256　'+c.T.summary.input_hash;
  $('delta').textContent=c.first==null?'模拟轨迹一致':'首次响应差异　'+c.first+' ms';
+ $('diverge').disabled=c.first==null;
  $('first').disabled=modes.every(m=>c[m].summary.first_ms==null);
  for(let m of modes){
  let s=c[m].summary,a=$(m);
  a.innerHTML='<div class="line"><h2></h2><span class="tag"></span></div><p></p><canvas width="850" height="390"></canvas><dl></dl><small></small>';
  a.querySelector('h2').textContent=m=='R'?'R　康复助力':'T　自由腕跟随';
- a.querySelector('p').textContent=(m=='R'?names[c.name]+'　'+s.policy:'右手 · 五指独立输入')+'　/　'+s.origin;
+ a.querySelector('p').textContent=(m=='R'?names[c.name]+'　'+s.policy:'右手 · 五指通道')+'　/　'+s.origin;
  let badge=a.querySelector('.tag');badge.textContent=s.completed?'终态 · 完成':reasons[s.reason]||'未完成';badge.classList.toggle('fail',!s.completed);
  a.querySelector('small').textContent=s.run_id+'　'+(s.reason||'complete')
  }
@@ -75,9 +76,10 @@ function draw(){
  ctx.fillStyle=col;ctx.beginPath();ctx.arc(x(f.model[0]),y(f.model[1]),10,0,Math.PI*2);ctx.fill();
  for(let j=0;j<5;j++){ctx.fillStyle=f.pads&(1<<j)?col:'#c4d5db';ctx.fillRect(26+j*29,65-44*f.model[j+3],18,44*f.model[j+3]+3)}
  let phase=s.events.filter(e=>e[1]<=f.ms).pop();
- let metrics=[['阶段',f.stop||f.fault||labels[phase?.[0]]||'未开始'],['输入时标',f.source_ms==null?'缺失':f.source_ms+' ms'],['腕部横向位置',mm(f.model[0])],['物体离桌',mm(f.position[1])],['支撑 / 物权',(f.table?'桌面':'离桌')+' / '+(f.owner||'无')],['有效指垫',f.pads.toString(2).padStart(5,'0')],['滑移代理',mm(f.slip_m)],m=='R'?['累计介入',s.assist_ms+' ms']:['重新接管',s.takeovers+' 次'],['实体观测','缺失']];
+ let metrics=[['阶段',f.stop||f.fault||labels[phase?.[0]]||'未开始'],['输入时标',f.source_ms==null?'缺失':f.source_ms+' ms'],['腕部横向位置',mm(f.model[0])],['物体离桌',mm(f.position[1])],['支撑 / 物权',(f.table?'桌面':'离桌')+' / '+(f.owner||'无')],['有效指垫',f.pads.toString(2).padStart(5,'0')],['滑移代理',mm(f.slip_m)],m=='R'?['累计介入',rows.slice(0,i+1).filter(z=>z.assist?.some(x=>Math.abs(x)>1e-7)).length*10+' ms']:['全程接管',s.takeovers+' 次'],['实体观测','缺失']];
  a.querySelector('dl').replaceChildren(...metrics.flatMap(([k,v])=>[Object.assign(document.createElement('dt'),{textContent:k}),Object.assign(document.createElement('dd'),{textContent:v})]))
  }}
+$('diverge').onclick=()=>{pause();jump(c.first/10)};
 $('case').onchange=select;$('seek').oninput=draw;
 $('play').onclick=()=>{if(timer)return pause();if($('seek').value==$('seek').max)jump(0);$('play').textContent='暂停';timer=setInterval(()=>{jump(+$('seek').value+2);if($('seek').value==$('seek').max)pause()},20)};
 $('next').onclick=()=>{pause();jump(+$('seek').value+1)};$('prev').onclick=()=>{pause();jump(+$('seek').value-1)};

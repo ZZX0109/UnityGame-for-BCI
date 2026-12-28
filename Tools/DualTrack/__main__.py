@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import subprocess
 import uuid
-from .common import ROOT, VERSION, CHANNELS, OBJECTS, CAPABILITIES, read_input, save, table, freeze, digest, require
+from .common import ROOT, VERSION, CHANNELS, OBJECTS, CAPABILITIES, read_manual, read_input, save, table, freeze, digest, require
 from .experiment import pair,run,script
 
 
@@ -57,21 +57,29 @@ def main():
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--out',type=Path,required=True)
     cli.add_argument('--mode',choices=('R','T','P'),default='P')
-    cli.add_argument('--input',type=Path)
+    source=cli.add_mutually_exclusive_group()
+    source.add_argument('--input',type=Path)
+    source.add_argument('--unity',type=Path,help='sealed local EX01 export, right hand for comparison or T')
     cli.add_argument('--motor',type=Path,help='local motor/1 decoder JSONL, requires matching right-side --input')
     cli.add_argument('--all',action='store_true')
     cli.add_argument('--pack',action='store_true',help='prepare synthetic Unity sample in the output folder')
     args=cli.parse_args()
     out=args.out.resolve()
     require(not out.is_relative_to(ROOT) and not out.exists(),'new_external_output_required')
-    require(not (args.input and args.pack),'never_package_external_data')
+    require(not ((args.input or args.unity) and args.pack),'never_package_external_data')
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
-    frames=read_input(args.input) if args.input else tuple(script())
+    frames=read_manual(args.unity) if args.unity else read_input(args.input) if args.input else tuple(script())
     if args.motor:
         from .challenges import motor_gate
         require(args.input and not args.pack,'reference_required')
         frames=tuple(motor_gate(args.motor,frames))
+    require(args.mode=='R' or frames[0].side=='right','right_only')
     out.mkdir(parents=True)
+    if args.unity:
+        import hashlib
+        source_file=json.loads(args.unity.read_text(encoding='utf-8-sig'))
+        save(out/'source.json',dict(sha256=hashlib.sha256(args.unity.read_bytes()).hexdigest(),
+            revision=source_file['revision'],session=source_file['session'],origin='manual-replay'))
     if args.mode!='P':
         exp=run(frames,args.mode,'need_slew' if args.mode=='R' else 'none')
         exp['summary'].update(revision=revision,run_id=uuid.uuid4().hex)
@@ -80,7 +88,7 @@ def main():
         table(out/'frames.csv',exp['frames'])
         print(exp['summary'])
         return
-    if args.input:
+    if args.input or args.unity:
         a,b=pair(out/'replay',frames,revision)
         cases=[dict(name='replay',R=a,T=b,first=difference(a['frames'],b['frames']))]
     else:

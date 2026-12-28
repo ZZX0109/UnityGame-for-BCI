@@ -97,6 +97,26 @@ class Sample:
         ordered(CHANNELS,self.controls)
 
 
+def read_manual(path):
+    """Read a sealed, locally exported EX01 trial. No inferred physiology or interpolation."""
+    doc=json.loads(Path(path).read_text(encoding='utf-8-sig'))
+    require(doc.get('schema')=='dual-hand/1' and doc.get('page')==0 and
+            doc.get('recorded') and doc.get('sealedPath') is True and
+            not doc.get('stopped',False) and not doc.get('missing',False),'capture_incomplete')
+    require(doc['side'] in (0,1) and doc['session'] and doc['revision'],'capture_identity')
+    side=('right','left')[doc['side']]
+    samples=[]
+    for row in doc['recorded']:
+        require(row['seq']==len(samples) and row['side']==doc['side'],'record_order')
+        f=Sample(row['seq'],row['ms'],row['ms'],tuple(row['wrist']),
+                 ordered(doc['channels'],row['controls']),row['command'],True,
+                 origin='manual-replay',side=side)
+        f.validate()
+        require(0<=f.ms<=60000 and (0<f.ms-samples[-1].ms<=TIMEOUT if samples else f.ms==0),'capture_gap')
+        samples.append(f)
+    return tuple(samples)
+
+
 def read_input(path):
     obj=json.loads(Path(path).read_text(encoding='utf-8-sig'))
     require(obj['version']==VERSION and obj['units']==['m','rad','s'] and obj['frames'],'schema')

@@ -190,7 +190,10 @@ def run(frames,mode,policy='none',strength=1.,kind='cup',fault='',goal=.096,seed
     timeline=sorted(frames,key=lambda s:s.received)
     rows=[]
     idx=0
-    for i in range(550):
+    ticks=550
+    if frames[0].origin=='manual-replay':
+        ticks=(frames[-1].received+9)//10+1
+    for i in range(ticks):
         t=i*10
         first=idx
         while idx<len(timeline) and timeline[idx].received<=t:
