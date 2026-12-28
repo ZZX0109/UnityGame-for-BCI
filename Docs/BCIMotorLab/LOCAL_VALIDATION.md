@@ -90,6 +90,8 @@ python Tools/BCIMotorLab/run_csharp.py
 - `empty polls` 两项覆盖来源时间间隔恰好 250 ms 和 251 ms。重复轮询不能刷新断流时限。
 - `same-file replay` 将同一个临时合成文件打开两次。上一次的决策和停止回调不能改变当前试次的目标、时间轴和终止状态。这组目标由独立评价文件提供。
 
+运行 `python Tools/BCIMotorLab/run_csharp.py`，核对 `regrip evidence=108 timing=0 scores=0 pairs=0 exports=0`。400 ms 再次闭合，425 ms 顺向响应。450 ms 的正常抓持记完成耗时 50 ms。如果该路同时报告脱落、几何失效或两项之一未知，等到 475 ms 反馈有效才记 75 ms。450 ms 提前停止时故障路的完成时间应为空。525 ms 停止组在 500 和 525 ms 连续缺两步。两种停止均应撤销旧辅助对照，重复导出的 CSV、JSON、HTML 内容分别一致。
+
 运行 `python Tools/BCIMotorLab/run_csharp.py`，核对 `release overlap=128 stale=0 controls=0 terminals=0 exports=0`。从张手实际派发步起算，25 ms 时三路均确认释放，50 ms 时第二、三路恢复抓持，75 ms 时仅第三路再次明确确认释放。完整且无缺测的对照中，第一、三路可在 100 ms 时计成功。第二路即使回到张开区间，也不能沿用旧确认。第二次闭合的仿真步为 2525 ms，比较该步写入前接管与写入后停止的结果。
 
 运行 `python Tools/BCIMotorLab/run_csharp.py`，核对 `dispatch gaps=168 lost=0 inflated=0 clocks=0 exports=0`。以源指令 2000 ms、派发延迟 75 ms 为例。即使遗漏 2025 和 2050 ms 的报告回调，只要从 2075 ms 起完整观测到抓握和释放，仍可计成功。2100 ms 的首次响应记为 100 ms，2225 ms 的首次抓持记为 225 ms。如果漏掉 2075 ms 起的五次回调，2200 ms 的心跳不能代替首帧，后续释放也不计成功。提前停止组在收到该心跳的当步停止。该专项只向内存队列写入合成包。
