@@ -1,0 +1,5 @@
+trial_id,source,clock,t_us,period_us,valid,gear,stick_x,stick_y,cmd_v_m_s,cmd_yaw_deg_s,v_m_s,yaw_rate_deg_s,x_m,z_m,yaw_deg,reference,conditions
+demo_a,simulated,physics_us,0,20000,True,5,0,0,0,0,0,0,0,0,0,axle_xz,virtual_flat
+demo_a,simulated,physics_us,20000,20000,True,5,0,1,0.01,0,0.01,0,0,0.0002,0,axle_xz,virtual_flat
+demo_a,simulated,physics_us,40000,20000,True,5,0,1,0.02,0,0.02,0,0,0.0006,0,axle_xz,virtual_flat
+demo_a,simulated,physics_us,60000,20000,True,5,0,1,0.03,0,0.03,0,0,0.0012,0,axle_xz,virtual_flat

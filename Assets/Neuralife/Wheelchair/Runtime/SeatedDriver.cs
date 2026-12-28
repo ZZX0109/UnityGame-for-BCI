@@ -14,7 +14,7 @@ namespace Neuralife.Wheelchair
         {
             foreach(var surface in handSurfaces)surface.sharedMaterial=material;
         }
-        const float Travel = .007f;
+        readonly float Travel;
         Vector2 origin;
         internal SkinnedMeshRenderer Fingers => fingers;
         // The baked mesh pivot is at the chair base. Use the calibrated grip frame.
@@ -64,10 +64,19 @@ namespace Neuralife.Wheelchair
         public SeatedDriver(Transform axle, WheelchairProfile profile=null)
         {
             this.axle = axle;
-            var chair = Object.Instantiate(Resources.Load<GameObject>("Orbit"), axle, false);
+            profile ??= new WheelchairProfile();
+            Travel=profile.IsE50 ? profile.stickTravel : .007f;
+            if(!(Travel>0) || float.IsInfinity(Travel))
+                throw new System.ArgumentOutOfRangeException(nameof(profile.stickTravel));
+            if(profile.IsE50)
+                Rig=E50Model.Build(axle,profile);
+            else
+            {
+                var chair = Object.Instantiate(Resources.Load<GameObject>("Orbit"), axle, false);
+                Rig=chair.GetComponent<OrbitRig>();
+                Rig.Bind(axle,profile);
+            }
             var hands = Object.Instantiate(Resources.Load<GameObject>("ElenaDriveHands"), axle, false);
-            Rig=chair.GetComponent<OrbitRig>();
-            Rig.Bind(axle,profile ?? new WheelchairProfile());
             hands.transform.localRotation = Quaternion.Euler(0,180,0) * hands.transform.localRotation;
             Transform Part(GameObject model,string name)
             {
@@ -80,6 +89,14 @@ namespace Neuralife.Wheelchair
             handle = Rig.handle;
             hand = Part(hands,"Elena_R");
             fingers = hand.GetComponent<SkinnedMeshRenderer>();
+            if(profile.IsE50)
+            {
+                // The Elena meshes have their rest pose baked in the original axle
+                // frame. Align each wrist before recording rest offsets for reach/return.
+                Vector3 delta=profile.controllerOrigin-new Vector3(.270f,.716f,.261f);
+                hand.position+=axle.TransformVector(delta);
+                Part(hands,"Elena_L").position+=axle.TransformVector(new Vector3(-delta.x,delta.y,delta.z));
+            }
             handRest = axle.InverseTransformPoint(hand.position);
             handleRest = axle.InverseTransformPoint(handle.position);
             gripRest = axle.InverseTransformPoint(Rig.grip.position);

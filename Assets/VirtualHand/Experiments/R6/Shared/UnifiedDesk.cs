@@ -49,6 +49,12 @@ namespace Neuralife.Integration
         }
         System.Collections.IEnumerator Start(){
             string[] args=Environment.GetCommandLineArgs();
+            if(Array.IndexOf(args,"--e50")>=0 || Array.IndexOf(args,"--wheelchair-replay")>=0){
+                yield return null;
+                int chair=Array.IndexOf(Paths,"Assets/Neuralife/Wheelchair/WheelchairIndoor.unity");
+                if(chair>=0) Open(chair+1);
+                yield break;
+            }
             int option=Array.IndexOf(args,"-neuralifeSmoke");
             if(option<0||option+1>=args.Length)yield break;
             string output=args[option+1];

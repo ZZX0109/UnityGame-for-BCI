@@ -2,13 +2,15 @@ using UnityEngine;
 
 namespace Neuralife.Wheelchair
 {
-    // Visual followers only: read the accepted wheel travel after collision clipping.
+    // Shared seating contract. Both assemblies follow the accepted wheel travel
+    // after collision clipping, never raw controller demands.
     public sealed class OrbitRig : MonoBehaviour
     {
         public Transform seat, pelvis, eye, controller, handle, grip;
         public Transform[] wrists, soles, drives, hinges, swivels, rollers;
-        readonly Quaternion[] swivelRest=new Quaternion[4], hingeRest=new Quaternion[2];
-        readonly Vector3[] offsets=new Vector3[4];
+        Quaternion[] swivelRest, hingeRest;
+        Vector3[] offsets;
+        public bool Omni => profile != null && profile.IsE50;
         Transform axle;
         Transform stem;
         Quaternion stemRest;
@@ -19,15 +21,21 @@ namespace Neuralife.Wheelchair
             axle=origin; profile=p;
             stem=handle.Find("Stem");
             stemRest=stem.localRotation;
-            for(int i=0;i<4;i++)
+            swivelRest=new Quaternion[swivels.Length];
+            hingeRest=new Quaternion[hinges.Length];
+            offsets=new Vector3[rollers.Length];
+            for(int i=0;i<swivels.Length;i++)
             {
                 swivelRest[i]=swivels[i].localRotation;
                 offsets[i]=origin.InverseTransformPoint(swivels[i].position);
             }
-            for(int i=0;i<2;i++) hingeRest[i]=hinges[i].localRotation;
+            if(Omni)
+                for(int i=0;i<rollers.Length;i++)
+                    offsets[i]=origin.InverseTransformPoint(rollers[i].position);
+            for(int i=0;i<hinges.Length;i++) hingeRest[i]=hinges[i].localRotation;
         }
 
-        // The drive reads the original 7 mm parallel translation. Only the visual rod
+        // The drive reads the calibrated parallel translation. Only the visual rod
         // articulates at the fixed boot; its upper end meets the moving grip.
         internal void ArticulateStick()
         {
@@ -49,9 +57,16 @@ namespace Neuralife.Wheelchair
         {
             float distance=.5f*(radians.x+radians.y)*profile.radius;
             float yaw=(radians.x-radians.y)*profile.radius/profile.track;
-            for(int i=0;i<4;i++)
+            for(int i=0;i<rollers.Length;i++)
             {
                 float x=yaw*offsets[i].z, z=distance-yaw*offsets[i].x;
+                if(Omni)
+                {
+                    // The wheel body follows only its signed longitudinal travel.
+                    // Lateral motion is taken up by the passive barrel rollers.
+                    rollers[i].Rotate(axle.right,z/profile.frontRadius*Mathf.Rad2Deg,Space.World);
+                    continue;
+                }
                 float travel=Mathf.Sqrt(x*x+z*z);
                 if (travel<1e-7f) continue;
                 // Centre-pivot forks can reverse rolling direction without a 180 degree snap.

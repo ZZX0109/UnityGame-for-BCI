@@ -57,7 +57,9 @@ public static class UnifiedBuild
         var xr=XRGeneralSettingsPerBuildTarget.XRGeneralSettingsForBuildTarget(BuildTargetGroup.Standalone);
         var manager=xr?xr.Manager:null;
         var providers=manager?manager.activeLoaders.ToList():null;
+        string originalVersion=PlayerSettings.bundleVersion;
         try{
+            if(sha.Length==40)PlayerSettings.bundleVersion="1.0+"+sha;
             if(manager && !manager.TrySetLoaders(new List<XRLoader>()))
                 throw new InvalidOperationException("Cannot isolate the desktop XR loader list");
             Generate("Neuralife",root=>{CameraForGui();root.AddComponent<UnifiedDesk>().revision=sha;});
@@ -71,6 +73,7 @@ public static class UnifiedBuild
             File.Copy(source,Path.Combine(folder,fixture),false);
             Debug.Log("[UnifiedBuild] "+sha+" "+list.Count+" scenes "+report.summary.totalSize+" bytes");
         }finally{
+            PlayerSettings.bundleVersion=originalVersion;
             if(manager && !manager.TrySetLoaders(providers))Debug.LogError("Cannot restore desktop XR loaders");
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
             AssetDatabase.DeleteAsset(tmp);

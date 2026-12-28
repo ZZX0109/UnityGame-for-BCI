@@ -20,5 +20,18 @@ static partial class Check
         Is(Run(new Navigation(),"north east east wrong").WrongItems==1,"selection");
         Is(Run(new Navigation(),"recall hint").Event=="hidden","no cue");
         Is(Run(new Navigation(),"recall north foo").Node==1,"unknown input");
+        var e50=Run(new Navigation(),"e50");
+        Is(e50.E50 && Near(e50.Width,.64),"E50 preview width");
+        Is(e50.CheckOpening(.60f)==Navigation.Passage.Contact,"too narrow");
+        Is(e50.CheckOpening(.64f)==Navigation.Passage.Contact,"touching");
+        Is(e50.CheckOpening(.65f)==Navigation.Passage.Margin,"geometry fits, margin fails");
+        Is(e50.CheckOpening(.74f)==Navigation.Passage.Open,"exact margin");
+        Is(Run(e50,"north east south").Reason=="geometry_contact","cross-edge contact");
+        Is(Run(e50,"orbit").Reason=="reset_first" && e50.E50,"freeze profile after start");
+        Is(Run(e50,"east pick west west south").Done,"E50 return");
+        var policy=new Navigation{Width=.755f};
+        policy.Configure("guide");
+        Is(Run(policy,"south").Reason=="clearance_policy" && policy.Collisions==0,"separate policy refusal");
+        Is(Run(new Navigation(),"e50 orbit").CheckOpening(.74f)==Navigation.Passage.Margin,"restore Orbit");
     }
 }
