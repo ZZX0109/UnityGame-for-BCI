@@ -36,14 +36,25 @@ namespace Neuralife.VirtualHand
         internal double UpdatedAt => _updatedAt;
         internal bool IsTracked => _valid[XRHandJointID.Wrist.ToIndex()];
 
+        // XR callbacks can replace a partial frame before the consumer
+        // polls. Preserve the interruption without retaining a stale pose.
+        internal long Interruptions { get; private set; }
+
         internal void BeginFrame(double timestamp)
         {
-            Clear();
+            if (ReceivedFrame >= 0 && ValidJointCount != JointCount) Interruptions++;
+            ResetSamples();
             _updatedAt = timestamp;
             ReceivedFrame = Time.frameCount;
         }
 
         internal void Clear()
+        {
+            if (ReceivedFrame >= 0) Interruptions++;
+            ResetSamples();
+        }
+
+        void ResetSamples()
         {
             Array.Clear(_valid, 0, _valid.Length);
             Array.Clear(Radius, 0, Radius.Length);

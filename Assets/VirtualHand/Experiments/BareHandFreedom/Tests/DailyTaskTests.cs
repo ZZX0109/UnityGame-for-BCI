@@ -24,6 +24,53 @@ namespace Neuralife.VirtualHand
                 frame.SetJoint(XRHandJointIDUtility.FromIndex(i),new Pose(Vector3.right*i,Quaternion.identity));
         }
 
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public void ReacquisitionBetweenPollsSeparatesOnlyInterruptedHand(bool right, bool partial)
+        {
+            var leftFrame = new BareHandJointFrame();
+            var rightFrame = new BareHandJointFrame();
+            var input = new DailyInput(leftFrame, rightFrame, true) { IsRunning = true };
+            Fill(leftFrame, 1); Fill(rightFrame, 1);
+            Assert.True(input.TryGetJoints(L, out _));
+            Assert.True(input.TryGetJoints(R, out _));
+            var lost = right ? rightFrame : leftFrame;
+            // Two XR updates before the next consumer poll. No call to
+            // TryGetJoints while the wrist or partial frame is unavailable.
+            if (partial) Fill(lost, 1.01, 25);
+            else lost.Clear();
+            Fill(leftFrame, 1.02); Fill(rightFrame, 1.02);
+            Assert.True(input.TryGetJoints(L, out _));
+            Assert.True(input.TryGetJoints(R, out _));
+            Assert.AreEqual(2, input.GetSourceEpoch(right ? R : L));
+            Assert.AreEqual(1, input.GetSourceEpoch(right ? L : R));
+            Fill(lost, 1.03);
+            Assert.True(input.TryGetJoints(right ? R : L, out _));
+            Assert.AreEqual(2, input.GetSourceEpoch(right ? R : L));
+        }
+
+        [Test]
+        public void RepeatedLossPollsAndExpiryDoNotDuplicateEpochs()
+        {
+            var frame = new BareHandJointFrame();
+            var input = new DailyInput(frame, new BareHandJointFrame(), true) { IsRunning = true };
+            Fill(frame, 1);
+            Assert.True(input.TryGetJoints(L, out _));
+            frame.Expire(1.2, .15);
+            Fill(frame, 1.21);
+            Assert.True(input.TryGetJoints(L, out _));
+            Assert.AreEqual(2, input.GetSourceEpoch(L));
+            Fill(frame, 1.22, 25);
+            Assert.False(input.TryGetJoints(L, out _));
+            frame.Clear();
+            Assert.False(input.TryGetJoints(L, out _));
+            Fill(frame, 1.23);
+            Assert.True(input.TryGetJoints(L, out _));
+            Assert.AreEqual(3, input.GetSourceEpoch(L));
+        }
+
         [Test]
         public void JointIdsAndEpochsAreIndependentOnLossAndReacquisition()
         {

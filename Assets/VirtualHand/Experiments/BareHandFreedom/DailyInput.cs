@@ -19,6 +19,7 @@ namespace Neuralife.VirtualHand
         readonly long[] epochs = { 1, 1 };
         readonly double[] last = { -1, -1 };
         readonly bool[] present = new bool[2];
+        readonly long[] observedInterruptions = new long[2];
 
         public DailyInput(BareHandJointFrame left, BareHandJointFrame right, bool replay)
         {
@@ -33,11 +34,14 @@ namespace Neuralife.VirtualHand
             samples = null;
             int i = side == SeatedHandSide.Left ? 0 : 1;
             var f = frames[i];
-            if (!IsRunning || !f.IsTracked || f.ValidJointCount != BareHandJointFrame.JointCount)
+            bool ready = IsRunning && f.IsTracked && f.ValidJointCount == BareHandJointFrame.JointCount;
+            if (present[i] && (!ready || observedInterruptions[i] != f.Interruptions))
             {
-                if (present[i]) { epochs[i]++; present[i] = false; }
-                return false;
+                epochs[i]++;
+                present[i] = false;
             }
+            observedInterruptions[i] = f.Interruptions;
+            if (!ready) return false;
             if (!(f.UpdatedAt > last[i]) || double.IsInfinity(f.UpdatedAt)) return false;
             Timestamp = last[i] = f.UpdatedAt;
             present[i] = true;
