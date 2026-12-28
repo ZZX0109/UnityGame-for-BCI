@@ -1,10 +1,12 @@
 # 研发试用指南
 
-本机项目目录为 D:/NeuralifeQA/Unified-1228。用 Unity Hub 选择此目录，版本 2022.3.62f3c1，Windows x64，Built-in。等待导入和编译完成后点 **Neuralife → 00. Project Dashboard**。选模块前先保存当前场景。窗口展示当前 Git 提交和目标平台。未经真人验收。
+[本地整合与逐项回归](PRESERVATION.md) · 2026-12-28。原 dd37fb1d 和 Win5 可独立回退。
+
+本机项目目录为 D:/NeuralifeQA/Unified-Next。用 Unity Hub 选择此目录，版本 2022.3.62f3c1，Windows x64，Built-in。等待导入和编译完成后点 **Neuralife → 00. Project Dashboard**。选模块前先保存当前场景。窗口展示当前 Git 提交和目标平台。未经真人验收。
 
 ## 不开 Unity
 
-本机运行 D:/NeuralifeQA/UnifiedEvidence-1228/Win5/Neuralife.exe，保留同目录数据与运行库。窗口最上方是 Windows 模拟和源码版本。选择项目名，F1 返回，F5 重开。切换或重开会清除当前未保存试次，先从模块保存。窗口中点「桌面抓握」，再点「虚拟手 / 切换任务」。在「生活任务」选择 11–15，初始为手动，演示请点底部「预设轨迹」。倒奶依赖同目录 Trajectories/PourMilk.ndjson.gz。F1 / F5 在部分试次或录制中会提示先结束。旧 Win3 不适合用本菜单验收。
+本机运行 D:/NeuralifeQA/NextEvidence/Release/Launch-Neuralife.cmd，保留同目录数据与运行库。窗口最上方是 Windows 模拟和源码版本。选择项目名，F1 返回，F5 重开。切换或重开会清除当前未保存试次，先从模块保存。窗口中点「桌面抓握」，再点「虚拟手 / 切换任务」。在「生活任务」选择 11–15，初始为手动，演示请点底部「预设轨迹」。倒奶依赖同目录 Trajectories/PourMilk.ndjson.gz。F1 / F5 在部分试次或录制中会提示先结束。旧 Win3 不适合用本菜单验收。
 
 ## 功能从哪里进入
 
@@ -18,6 +20,8 @@
 |键盘与钢琴|键盘与钢琴 → Keyboard 或 Piano|Hand controls 调腕高与屈指。看实际字符或发音事件。双手并发仍有失败。|
 |轮椅|虚拟轮椅|先看坐姿和摇杆，再试室内路线。仅虚拟运动。|
 |手套和机械手|手套评估、手部评估、康复训练、RH5 灵巧手、三手联动|使用模拟或手动。详细机械网格按 DEVICE_SUPPORT.md 本地恢复。|
+|离线脑电|EEG Studio · 离线|使用本机启动脚本配置 Python。先选虚拟模型，再开始合成输入。历史源需单独授权。|
+|七轴臂|RH5 灵巧手 → 机械臂联动|只运行仿真。详细外形未随包发布。|
 |眼动|眼动实验|核对来源。头向、离线眼动和 PICO 真眼动分别标记。|
 |触觉模拟与工具|编辑器 → 研究与康复 → R4|打开实验再按 Play。无真实执行端。|
 |R5 与 R6|编辑器 → 研究与康复，或 Windows 第二、三组|选 M01 至 M12 或 A 至 F。D Key 看双指搬运。联合任务可从 Neuralife → Research Hub 转入 R6。|

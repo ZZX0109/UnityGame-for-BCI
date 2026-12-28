@@ -29,4 +29,4 @@ $env:STUDIO_EXAMPLE = Join-Path $env:TEMP ("Studio-" + [guid]::NewGuid())
 
 无界面样例：使用上述合成样例，环境 STUDIO_EXAMPLE 指向其目录，STUDIO_SIGNAL 指向 Signal 目录。Unity 批处理 -executeMethod StudioExample.Run。逐行输入 raw.ndjson（session、epoch、seq、first、fs、channels、units、valid、source、samples[时间][通道]），解码器仅接收无标签样本，读取 command、mu、score、reason 和半开区间 first/end。StudioMotion.Accept 在 Unity 主线程按会话、序号、到期时间匹配同步 Received，Tick 限速，Read 输出 model.ndjson。样例每块固定4次25ms，另做故障注入。播放器按样本时钟做迟到门控，SDK 只用 virtualHand/simulated/preset，RH5、DEX 为本机适配。recomputed.ndjson 可与 expected.ndjson 核对，耗时字段除外。
 
-RH5 与天工 DEX 来源 luckylhf/Tienkung_Dex_Model_All 01adf773，根许可 OpenAtom Open Hardware License 1.0，独立 RH5 包标为 BSD 未注明版本。仅供本机内部原型核验，公开分发前需确认厂商及署名条款。Elena FF 手部 CC BY-SA 4.0 见随包署名。解释器和模块条款见 Signal/LICENSE.txt 和 modules 各 dist-info。未包含 Ofner 原始文件、个人记录或训练集。
+RH5 与天工 DEX 来源 luckylhf/Tienkung_Dex_Model_All 01adf773，根许可 OpenAtom Open Hardware License 1.0，独立 RH5 包标为 BSD 未注明版本。仅供本机内部原型核验，公开分发前需确认厂商及署名条款。Elena FF 手部 CC BY-SA 4.0 见随包署名。统一程序只复制 Python 源文件。解释器及模块许可见所选本机环境，独立封装时另核 Signal/LICENSE.txt 和 modules 各 dist-info。未包含 Ofner 原始文件、个人记录或训练集。

@@ -6,7 +6,7 @@
 |---|---|---|
 |统一入口|R6.Editor、R6、Rehab、VirtualHand.PhysicalGrasp、InspireG2、XR.Management 与 Editor|Windows 由 UnifiedBuild.Windows 在临时目录生成首场景和 18 个研究入口。旧 Build Settings 的前六个索引不变，追加 WheelchairIndoor。|
 |桌面手与上肢|VirtualHand.Runtime、Elena、ContactGrasp、PhysicalGrasp、UpperLimb|保留原路由。权限和抓握在运行时管理，诊断 GraspLab 三个失效脚本已改绑。|
-|LL01 与 Orbit 轮椅|LowerBody、Assets/Neuralife/Wheelchair、Assets/Resources/Motion|隔离移入。21 个相同 GUID 与相同内容的公共资源共享一份，独立保留乘员和下肢 FBX。根据原工程 ArtSource/UnifiedHuman/README.md，HM08 和 Blender Studio Human Base Meshes 1.4.1 头颈来自 CC0 基础模型。可编辑 Blender 原始工作文件留在原工程。|
+|LL01 与 Orbit 轮椅|LowerBody、Assets/Neuralife/Wheelchair、Assets/Resources/Motion|隔离移入。21 个相同 GUID 与相同内容的公共资源共享一份，独立保留乘员和下肢 FBX。根据原工程 ArtSource/UnifiedHuman/README.md，HM08 和 Blender Studio Human Base Meshes 1.4.1 头颈来自 CC0 基础模型。Atlas、Iris 的 Blender 基础及运动文件已保存在 ArtSource/UnifiedHuman。外部基础素材包需按 README 单独准备。|
 |轮椅|Input System 1.7.0、嵌入的 com.neuralife.pico-xr、原手部运行时|保留目标工程包版本。仅迁移轮椅相关源、资源和四组原有软件回归夹具。wheelchair.blobs 固定源对象哈希。|
 |VR、双臂与手套|XR Management 4.4.1、XR Hands 1.4.0、OpenXR 1.11.0、PICO OpenXR SDK 3aa3e62bff41df618529eeb60ff02c29a515dafe|Android 构建另需 Editor 的 SDK、NDK、OpenJDK。新机器需可访问该 Git 包或有完全相同的已核验离线缓存。禁止使用不明版本替代。|
 |BCI 与手设备|Packages/com.neuralife.sdk-1.0.0.tgz、InspireG2、RehabGlove、RehabGloveVR|复用上游源码包。RH5 模型几何为本机选装，详见设备表。|

@@ -1,5 +1,7 @@
 # Neuralife 统一工程候选 · 2026-12-28
 
+> 下文为 dd37fb1d 基线的归档。当前本地入口及同输入对照参见 [整合验证](PRESERVATION.md)。
+
 **建议用于软件展示和研发复核。手动抓握、交接、掌内与真实设备尚未通过整体验收。** 本次只发布独立分支。原工程、原分支和历史失败证据予以保留。
 
 - 工程为 D:/NeuralifeQA/Unified-1228。分支为 [integration/neuralife-unified-20261228](https://github.com/ZZX0109/UnityGame-for-BCI/tree/integration/neuralife-unified-20261228)。Windows Win5 运行源码为 4966b34b08e0f53091ca1705845ee80652017981。PICO 候选保留原构建。后续只更新离线检查、索引与文档。查看分支当前位置用 git rev-parse HEAD。
