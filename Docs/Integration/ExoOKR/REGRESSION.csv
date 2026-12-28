@@ -1,0 +1,51 @@
+﻿用例,play1.xml,跨次汇总,原始首差
+Neuralife.G2.Play.CarrySceneTests.IndependentLoadPosePauseLandingAndReturn,Failed,Failed,Expected: less than 0.000150000007f   But was:  0.0139862588f
+Neuralife.G2.Play.HandSyncPlay.PackageFailureIsAtomicAndRetryable,Skipped,Skipped,Requires staged SDK history
+Neuralife.G2.Play.HandSyncPlay.SdkElena,Skipped,Skipped,Supply separate Ofner PRED tables for both runs.
+Neuralife.R4Interaction.Tests.DeskTests.LeftCup,Failed,Failed,Expected: 1   But was:  0
+Neuralife.R4Interaction.Tests.DeskTests.RightCup,Failed,Failed,Expected: 2   But was:  0
+Neuralife.Rehab.Tests.ArmPhysics.CancelDuringLift,Failed,Failed,Expected: not null   But was:  null
+Neuralife.Rehab.Tests.ArmPhysics.LeftCup,Failed,Failed,missing grip or lift   Expected: True   But was:  False
+Neuralife.Rehab.Tests.ArmPhysics.RightCup,Failed,Failed,missing grip or lift   Expected: True   But was:  False
+Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.TwoHandsPlayConcurrentPianoChordFromSpatialContacts,Failed,Failed,both actual fingertip contacts must create one piano onset each; onsets=1 terminals=0 refusals=0
+Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.TwoHandsTypeDifferentLettersWithConcurrentSpatialContacts,Failed,Failed,both concurrent contacts must release without leaving a held key   Expected: <empty>   But was: 
+Neuralife.VirtualHand.PlayTests.FunctionalAssessmentTests.CylinderFixedFingerInput,Skipped,Skipped,Set NL06_MATRIX=compare and NL06_EVIDENCE to a new local results directory.
+Neuralife.VirtualHand.PlayTests.FunctionalAssessmentTests.CylinderMatrix,Skipped,Skipped,Set NL06_MATRIX=30 and NL06_EVIDENCE to a new local results directory.
+Neuralife.VirtualHand.PlayTests.FunctionalAssessmentTests.CylinderOriginalNineInputs,Skipped,Skipped,Set NL06_MATRIX=nine and NL06_EVIDENCE to a new local results directory.
+Neuralife.VirtualHand.PlayTests.HoiAdlInputTests.ExcessiveTiltCannotScore,Failed,Failed,No left cup binding   Expected: True   But was:  False
+Neuralife.VirtualHand.PlayTests.HoiAdlInputTests.FormalPourTraceOnly,Failed,Failed,No left cup binding   Expected: True   But was:  False
+Neuralife.VirtualHand.PlayTests.HoiAdlInputTests.HigherStreamStillHitsHand,Failed,Failed,No left cup binding   Expected: True   But was:  False
+Neuralife.VirtualHand.PlayTests.HoiAdlInputTests.HoldingHandOverMouthBlocksPour,Failed,Failed,No left cup binding   Expected: True   But was:  False
+Neuralife.VirtualHand.PlayTests.HoiAdlInputTests.JugBottomAgainstKnucklesStopsBeforeFlow,Failed,Failed,No left cup binding   Expected: True   But was:  False
+Neuralife.VirtualHand.PlayTests.HoiAdlInputTests.PourCrossingOtherHand,Failed,Failed,No left cup binding   Expected: True   But was:  False
+Neuralife.VirtualHand.PlayTests.HoiAdlInputTests.SimultaneousCupAndJug,Failed,Failed,No left cup binding   Expected: True   But was:  False
+Neuralife.VirtualHand.PlayTests.HoiAdlInputTests.SurveyReachablePads,Skipped,Skipped,Local calibration only
+Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.BilateralCycles,Failed,Failed,Expected: True   But was:  False
+Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.CarryByTwoHandles,Failed,Failed,Expected: True   But was:  False
+Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.ContinuousDieRoll,Failed,Failed,Expected: Achieved   But was:  Holding
+Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.ContinuousPenWalk,Failed,Failed,Expected: Achieved   But was:  Holding
+Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.ControlledVolumeCycles,Failed,Failed,Expected: True   But was:  False
+Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.InsertCapByBothWrists,Failed,Failed,Expected: True   But was:  False
+Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.PenLiveSupportAtFirstBand,Failed,Failed,Finger motion must reach the constraint   Expected: greater than 0   But was:  0
+Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.ReleaseAfterInsertion,Failed,Failed,Expected: True   But was:  False
+Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.SeatBeforeRelease,Failed,Failed,Expected: True   But was:  False
+Neuralife.VirtualHand.PlayTests.HoiBilateralControlTests.TwistInHandAndLift,Failed,Failed,System.InvalidOperationException : Sequence contains no matching element
+Neuralife.VirtualHand.PlayTests.HoiControlMovieTests.CapturePourControlReplay,Failed,Failed,Expected: True   But was:  False
+Neuralife.VirtualHand.PlayTests.HoiDeskPlayTests.CupInputOnlyAdl,Failed,Failed,Expected: True   But was:  False
+Neuralife.VirtualHand.PlayTests.HoiDeskPlayTests.EmptyCloseSwitchResetAndOpen,Failed,Failed,Expected: 0 +/- 9.99999975E-06f   But was:  0.043999996f
+Neuralife.VirtualHand.PlayTests.R19.EegPlaybackTests.HeldOutRunsUsePredictionFilesAlone,Skipped,Skipped,Supply -eegRuns with the prediction results directory
+Neuralife.VirtualHand.PlayTests.R19.EegPlaybackTests.R2ClipInterop,Skipped,Skipped,Run with the 20 independently generated Python clips
+Neuralife.VirtualHand.PlayTests.R19.InHandManipulationLabScenePlayModeTests.CylinderRotation_TwoAxesAreFingerDrivenInsideWristBound,Failed,Failed,CylinderRotationX   Expected: not <empty>   But was:  <empty>
+Neuralife.VirtualHand.PlayTests.R19.InHandManipulationLabScenePlayModeTests.FingerGaiting_TwoCyclesKeepOneBindingAndExactMasks,Failed,Failed,Expected: not <empty>   But was:  <empty>
+Neuralife.VirtualHand.PlayTests.R19.InHandManipulationLabScenePlayModeTests.FingerTransfer_RebasesOnceAndKeepsOneBinding,Failed,Failed,Expected: not <empty>   But was:  <empty>
+Neuralife.VirtualHand.PlayTests.R19.InHandManipulationLabScenePlayModeTests.GraspModeSwitch_UsesCanonicalCoordinatorAndOneBinding,Failed,Failed,Expected: not <empty>   But was:  <empty>
+Neuralife.VirtualHand.PlayTests.R19.InHandManipulationLabScenePlayModeTests.SphereAndBoxRotation_DeclareCorrectObservability,Failed,Failed,Tripod support lost while settling   Expected: True   But was:  False
+Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests.DeskExchangeBallFromLeft,Failed,Failed,Expected: 1   But was:  0
+Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests.DeskExchangeBallFromRight,Failed,Failed,Expected: 1   But was:  0
+Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests.DeskExchangeBoxFromLeft,Failed,Failed,Expected: 1   But was:  0
+Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests.DeskExchangeBoxFromRight,Failed,Failed,Expected: 1   But was:  0
+Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests.DeskExchangeCylinderFromRight,Failed,Failed,Cylinder crossed the palm at tick 10   Expected: greater than or equal to -0.000500000024f   But
+Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests.DeskExchangeEarlierBoxOpening,Failed,Failed,Expected: 1   But was:  0
+Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests.DeskExchangeLowIndexApproach,Failed,Failed,Expected: 1   But was:  0
+Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests.DeskExchangeNearIndexLimit,Failed,Failed,Expected: 1   But was:  0
+Neuralife.VirtualHand.PlayTests.R19.PhysicalGraspLabScenePlayModeTests.ProductionScene_AllRequiredScenariosTerminateAndExport,Failed,Failed,MassFrictionComparison: low/high profiles are not independently closed across contact and execut
