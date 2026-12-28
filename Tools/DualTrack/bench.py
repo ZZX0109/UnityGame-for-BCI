@@ -99,12 +99,19 @@ def stress(out):
             matches.append(dict(scenario=scenario,share=share,candidate=selected,correct=target==selected,
                 operator=.06,command=command,override=scenario=='takeover',wrong_aid=command not in (None,.06) and selected!=target))
     table(out/'choice.csv',matches)
+    memory=soak(out,24)
+    return dict(queues=len(rows),locked=sum(r['lock'] is not None for r in rows),
+                runs=len(memory),choices=len(matches),elapsed_s=memory[-1]['wall_s'])
+
+
+def soak(out,repeats=240):
+    import gc
     start=time.perf_counter()
     memory=[]
     frames=tuple(script())
     signatures={}
     tracemalloc.start()
-    for k in range(24):
+    for k in range(repeats):
         mode='RTTR'[k%4]
         data=run(frames,mode)
         h=digest(data)
@@ -113,10 +120,10 @@ def stress(out):
         drift=timeline[-1]['ms']-10*(len(timeline)-1)
         n=len(timeline)
         del timeline,data
+        if (k+1)%24==0:gc.collect()
         current,peak=tracemalloc.get_traced_memory()
         memory.append(dict(run=k,mode=mode,wall_s=time.perf_counter()-start,steps=n,missing=550-n,
                            drift_ms=drift,simulated_s=n/100,used_bytes=current,peak_bytes=peak,hash=h))
     tracemalloc.stop()
     table(out/'soak.csv',memory)
-    return dict(queues=len(rows),locked=sum(r['lock'] is not None for r in rows),
-                runs=len(memory),choices=len(matches),elapsed_s=memory[-1]['wall_s'])
+    return memory
