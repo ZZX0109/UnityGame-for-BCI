@@ -131,3 +131,19 @@ class Conditions(unittest.TestCase):
         for mech in ('link','tendon','capture'):
             sides=[inspect(Calibration(side,'M'),pose(.55),mech,False,True) for side in ('left','right')]
             self.assertAlmostEqual(sides[0]['clearance_mm'],sides[1]['clearance_mm'])
+
+    def test_frame_calibration(self):
+        from .teleop import HUMAN_TO_G2,operator_feature,named,feature
+        from .common import pose,CHANNELS
+        from .geometry import gestures,Calibration
+        m=Calibration('right','M')
+        self.assertAlmostEqual(np.linalg.det(HUMAN_TO_G2),1.)
+        np.testing.assert_allclose(operator_feature(m,pose(0.)),feature(named(CHANNELS,pose(0.))),atol=1e-12)
+        for _,q in gestures():
+            targets=operator_feature(m,q)[15:].reshape(5,3)
+            np.testing.assert_allclose(np.linalg.norm(targets,axis=1),.015)
+        w=Wrist(basis=Rotation.from_matrix(HUMAN_TO_G2).as_quat())
+        p=(np.zeros(3),np.array([0.,0.,0.,1.]))
+        w.step(p[0],p[1],p)
+        np.testing.assert_allclose(w.step([0,.1,0],p[1],p)[0],[0.,0.,.1],atol=1e-12)
+        with self.assertRaises(ValueError):w.step(p[0],p[1],([np.nan]*3,p[1]))
