@@ -475,10 +475,12 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             const int Block = 32;
             Bounds[] _blocks = Array.Empty<Bounds>();
             IReadOnlyList<Vector3> _points;
+            Vector3[] _array;
 
             internal void Prepare(IReadOnlyList<Vector3> points)
             {
                 _points = points;
+                _array = points as Vector3[];
                 int count = (points.Count + Block - 1) / Block;
                 if (_blocks.Length != count) _blocks = new Bounds[count];
                 for (int b = 0; b < count; b++)
@@ -488,9 +490,15 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                     Vector3 lo = points[first], hi = lo;
                     for (int i = first + 1; i < end; i++)
                     {
-                        var point = points[i];
-                        lo = Vector3.Min(lo, point);
-                        hi = Vector3.Max(hi, point);
+                        // The baked buffer is an array. Keep support for list
+                        // inputs without paying interface dispatch per vertex.
+                        var point = _array != null ? _array[i] : points[i];
+                        if (point.x < lo.x) lo.x = point.x;
+                        if (point.y < lo.y) lo.y = point.y;
+                        if (point.z < lo.z) lo.z = point.z;
+                        if (point.x > hi.x) hi.x = point.x;
+                        if (point.y > hi.y) hi.y = point.y;
+                        if (point.z > hi.z) hi.z = point.z;
                     }
                     _blocks[b].SetMinMax(lo, hi);
                 }
@@ -564,7 +572,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                     int end = Math.Min(first + Block, _points.Count);
                     for (int i = first; i < end; i++)
                     {
-                        Vector3 v = m.MultiplyPoint3x4(_points[i]);
+                        Vector3 v = m.MultiplyPoint3x4(_array != null ? _array[i] : _points[i]);
                         if (table) minimum = Mathf.Min(minimum, TableClearance(v - center, half));
                         else if (sphere) nearestSquared = Mathf.Min(nearestSquared, v.sqrMagnitude);
                         else if (v.sqrMagnitude <= reachSquared && prop.TryProjectLocal(v, out _, out _, out float d))

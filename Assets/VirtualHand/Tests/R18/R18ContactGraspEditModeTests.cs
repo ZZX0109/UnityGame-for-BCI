@@ -12,6 +12,61 @@ namespace Neuralife.VirtualHand.Tests.R18
             "Assets/VirtualHand/Experiments/GraspGeometry/GraspGeometryLab.unity";
 
         [Test]
+        public void RotatedSkinSweepMatchesFullMeshOnBothHands()
+        {
+            EditorSceneManager.OpenScene(GeometryScene, OpenSceneMode.Single);
+            var targets = UnityEngine.Object.FindObjectsOfType<GraspGeometryTarget>(true)
+                .OrderBy(target => target.objectId).ToArray();
+            var samplers = UnityEngine.Object.FindObjectsOfType<ElenaSkinContactSampler>(true);
+            Assert.AreEqual(2, samplers.Length);
+            foreach (var sampler in samplers)
+            {
+                Assert.IsTrue(sampler.TryReadBakedSkin(out var skin, out _));
+                var sweep = new ElenaSkinContactSampler.SkinSweep();
+                var table = new UnityEngine.Bounds(UnityEngine.Vector3.down * .05f, new UnityEngine.Vector3(.8f, .1f, .8f));
+                var transforms = new UnityEngine.Matrix4x4[32];
+                for (int n = 0; n < transforms.Length; n++)
+                {
+                    var point = skin[n * skin.Count / transforms.Length];
+                    var rotation = UnityEngine.Quaternion.Euler(n * 13, n * 5, -n * 3);
+                    var offset = UnityEngine.Vector3.up * ((n % 8 - 2) * .06f);
+                    transforms[n] = UnityEngine.Matrix4x4.TRS(offset - rotation * point, rotation, UnityEngine.Vector3.one);
+                }
+                sweep.Prepare(skin);
+                foreach (var delta in transforms)
+                {
+                    Assert.AreEqual(System.Math.Min(0, ElenaSkinContactSampler.MeasureTableClearance(table, skin, delta)),
+                        sweep.Table(table, delta));
+                    foreach (var target in targets)
+                    {
+                        if (!target.SurfaceValidity) continue;
+                        var motion = target.transform.localToWorldMatrix * delta;
+                        Assert.AreEqual(System.Math.Min(0, ElenaSkinContactSampler.MeasurePropClearance(target, skin, motion)),
+                            sweep.Prop(target, motion), target.targetId);
+                    }
+                }
+                var timer = new System.Diagnostics.Stopwatch();
+                for (int batch = 0; batch < 4; batch++)
+                {
+                    timer.Restart();
+                    for (int n = 0; n < 100; n++) sweep.Prepare(skin);
+                    timer.Stop();
+                    double prepare = timer.Elapsed.TotalMilliseconds;
+                    float sum = 0;
+                    timer.Restart();
+                    for (int n = 0; n < 10; n++)
+                        foreach (var delta in transforms)
+                        {
+                            sum += sweep.Table(table, delta);
+                            sum += sweep.Prop(targets[0], targets[0].transform.localToWorldMatrix * delta);
+                        }
+                    timer.Stop();
+                    UnityEngine.Debug.Log($"SweepCost {sampler.hand} {batch} prepare100={prepare:F3} pairs320={timer.Elapsed.TotalMilliseconds:F3} checksum={sum:R}");
+                }
+            }
+        }
+
+        [Test]
         public void ClearanceSweepThenKeyedProjectionRetainsVertexAndNormal()
         {
             EditorSceneManager.OpenScene(GeometryScene, OpenSceneMode.Single);
