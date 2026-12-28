@@ -589,14 +589,22 @@ namespace Neuralife.VirtualHand
                 float gap = sample.Surface.SignedDistanceM - standOff;
                 if (gap <= .00001f || gap > .006f || !sample.Surface.GeometryValid) continue;
                 float travel = Mathf.Min(.0008f, Mathf.Min(.85f * gap, -Vector3.Dot(n, blocked)));
-                if (!(travel > 0f) || !GraspDeskSampler.TryGetTipTransform(
-                    (Neuralife.VirtualHand.Interaction.FingerContactFinger)i, out var tip, out _)) continue;
-                if (!TryPlanPadMotion(i, tip, sample.HandSurfaceWorldM, -n * travel, padStep)) continue;
-                for (int k = 4*i; k < 4*i+4; k++)
-                    padOffsets[k] = Mathf.Clamp(padOffsets[k] + padStep[k] - _current[k], -.055f, .055f);
-                hasPadOffsets = true;
+                if (travel > 0f) AdjustPad(i, sample.HandSurfaceWorldM, -n * travel);
             }
         }
+
+        internal void AdjustPad(int i, Vector3 point, Vector3 displacement)
+        {
+            if (!SlidingSurface || !GraspDeskSampler || !GraspDeskSampler.TryGetTipTransform(
+                (Neuralife.VirtualHand.Interaction.FingerContactFinger)i, out var tip, out _)) return;
+            if (!TryPlanPadMotion(i, tip, point, displacement, padStep)) return;
+            for (int k = 4*i; k < 4*i+4; k++)
+                padOffsets[k] = Mathf.Clamp(padOffsets[k] + padStep[k] - _current[k], -.055f, .055f);
+            hasPadOffsets = true;
+        }
+
+        bool UsesCapArc => hasPadOffsets && SlidingSurface &&
+            SlidingSurface.shape == GraspGeometryTarget.SurfaceShape.Cylinder;
         float priorArc, inputArc;
         float rollBudget;
 
@@ -673,7 +681,7 @@ namespace Neuralife.VirtualHand
 
         void ApplyGraspConstrainedControls(float[] requested)
         {
-            if (RollingPads != 0 && hasPadOffsets)
+            if (RollingPads != 0 && UsesCapArc)
                 rollBudget = SharedRollBudget(RollingPads, lastRollRequest, requested);
             if (RollingPads == 0 && SlidingSurface && hasPadOffsets)
                 Array.Copy(requested, lastRollRequest, 20);
@@ -835,7 +843,7 @@ namespace Neuralife.VirtualHand
             Vector4 rollJacobian = default;
             Transform tip = null;
             Vector3 arc = default, origin = default;
-            if (rolling && hasPadOffsets && GraspDeskSampler.PalmReference)
+            if (rolling && UsesCapArc && GraspDeskSampler.PalmReference)
             {
                 var centre = Vector3.zero;
                 int count = 0;

@@ -547,7 +547,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     supportSurfaceCollider ? supportSurfaceCollider.bounds : default, null);
                 hand.handDriver.GraspDeskSampler = hand;
                 hand.handDriver.SlidingSurface = _sweptProp;
-                hand.handDriver.GuardFreeRing = SurfaceCylinder;
+                hand.handDriver.GuardFreeRing = SurfaceCylinder ||
+                    SelectedScenario == InHandManipulationScenario.BoxRotation;
                 hand.handDriver.GuardEdgeSpread = EdgeTransfer;
                 // Interpolate between the loaded and extended little-finger
                 // approach planes. Keep the chosen plane through handover.
@@ -1323,7 +1324,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             var pivot = sampler.PalmReference.position;
             var turnDelta = (_trackedWrist[0].rotation * Quaternion.Inverse(before.rotation)).normalized;
-            if (boxTransfer)
+            bool flatBox = SelectedScenario == InHandManipulationScenario.BoxRotation;
+            if (boxTransfer || flatBox)
             {
                 // Fit the upper face to the measured index, middle and ring
                 // pads. The thumb must clear the front edge during descent.
@@ -1339,7 +1341,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     depths.Fill(float.PositiveInfinity);
                     for (int i = 0; i < skin.Count; i++)
                     {
-                        int f = labels[i] - 1;
+                        int digit = labels[i];
+                        int f = flatBox ? (digit == 3 ? 2 : digit == 2 ? -1 : digit) : digit - 1;
                         if ((uint)f >= supportCount) continue;
                         float d = Vector3.Dot(skin[i], normal);
                         if (d < depths[f]) { pads[f] = skin[i]; depths[f] = d; }
@@ -1360,7 +1363,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     top = Mathf.Min(top, (pivot + turnDelta * (pads[j] - pivot)).y);
                 float dy = corner.y + SlideGapM - top;
                 float dz = float.NegativeInfinity;
-                for (int i = 0; i < skin.Count; i++)
+                for (int i = 0; !flatBox && i < skin.Count; i++)
                 {
                     if (labels[i] != 0) continue;
                     Vector3 v = pivot + turnDelta * (skin[i] - pivot);
@@ -1369,6 +1372,23 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     dz = Mathf.Max(dz, corner.z - v.z + Mathf.Sqrt(SlideGapM * SlideGapM - above * above));
                 }
                 if (!Finite(dz)) dz = correction.z;
+                if (flatBox)
+                {
+                    // The middle pad lies below the plane through the other
+                    // three supports. Unload it while still above the surface.
+                    float residual = float.NegativeInfinity;
+                    Vector3 point = default;
+                    for (int i = 0; i < skin.Count; ++i)
+                    {
+                        if (labels[i] != 2) continue;
+                        float depth = top - (pivot + turnDelta * (skin[i] - pivot)).y;
+                        if (depth > residual) { residual = depth; point = skin[i]; }
+                    }
+                    if (residual > .00001f && dy < 0f)
+                        sampler.handDriver.AdjustPad(2, point,
+                            normal * Mathf.Min(.00075f, residual * .65f));
+                    dy *= .6f;
+                }
                 // Clear the thumb laterally before descent. Clamping a diagonal
                 // step can otherwise drive the thumb straight into the rim.
                 if (supportCount == 1 || sampler.handDriver.EdgeExtension > 0f)
@@ -1678,7 +1698,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 }
                 _referenceConstellation = current;
                 _referenceTipRadius = TipRadius();
-                if (SurfaceCylinder)
+                if (SurfaceCylinder || SelectedScenario == InHandManipulationScenario.BoxRotation)
                 {
                     _referencePadBones = TipBoneCentroid();
                     _referenceRotationTips = _lastActiveTipBonePalm;
@@ -1831,6 +1851,18 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // The measured tripod still supplies the complete angular delta.
             if (!SurfaceSlide && includeRotation && stage.Shape == GraspGeometryTarget.SurfaceShape.Sphere)
                 requested.position = _referenceObjectPalm.position;
+            if (includeRotation && SelectedScenario == InHandManipulationScenario.BoxRotation)
+            {
+                // All four pads bear on the same supported top face. Fit the
+                // in-plane rigid motion from material landmarks so a change
+                // of closest vertex cannot lever the box through the fingers.
+                Vector3 up = Quaternion.Inverse(palmPose.rotation) * target.transform.up;
+                Quaternion turn = Quaternion.AngleAxis(SignedTipTurn(up), up);
+                requested.rotation = PalmRelativePoseSample.Canonicalize(turn * _referenceObjectPalm.rotation);
+                Vector3 centre = TipBoneCentroid() + turn * (_referenceObjectPalm.position - _referencePadBones);
+                requested.position = _referenceObjectPalm.position +
+                    Vector3.ProjectOnPlane(centre - _referenceObjectPalm.position, up);
+            }
             if (includeRotation && TryGetPalmRotationAxisConstraint(
                     SelectedScenario, out Vector3 constrainedAxis))
             {
