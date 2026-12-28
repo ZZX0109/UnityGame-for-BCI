@@ -502,8 +502,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // Rotation can move the closest point between the cap and
             // the barrel. Reserve a fraction of that rim travel for the
             // contact solver. There is no additional gap at rest.
-            float rimSpeed = v.magnitude + w.magnitude * prop.DimensionsM.magnitude * .5f;
-            float guard = Mathf.Min(.002f, .2f * rimSpeed * dt);
+            float rotationalTravel = w.magnitude * prop.DimensionsM.magnitude * .5f * dt;
+            float guard = Mathf.Min(.002f, .2f * (v.magnitude * dt + rotationalTravel));
+            // A second rim contact can redirect the spin during this solve.
+            // Reserve up to half the angular sweep, bounded by the collider
+            // contact skin. Pure translation keeps its original margin.
+            guard = Mathf.Max(guard, Mathf.Min(.75f * CylinderContactOffset, .35f * rotationalTravel));
             Vector3 com = body.worldCenterOfMass;
             Vector3 localCom = body.centerOfMass;
             Vector3 inertia = body.inertiaTensor;
@@ -714,13 +718,18 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (collision.collider != _table || _body.isKinematic || _body.IsSleeping()) return;
             Vector3 axis = transform.up;
             if (Mathf.Abs(axis.y) > 0.1f) return;
+            // Speculative contacts may carry real load at positive separation.
+            // Scale by the measured support impulse, capped at body weight,
+            // so a nearby surface in free flight contributes no rolling loss.
+            float support = Mathf.Abs(collision.impulse.y) / (_body.mass * Time.fixedDeltaTime);
+            if (!(support > 0f)) return;
             for (int i = 0; i < collision.contactCount; ++i)
             {
                 ContactPoint contact = collision.GetContact(i);
-                if (contact.normal.y < .95f || contact.separation > .0001f) continue;
+                if (contact.normal.y < .95f) continue;
                 // Torque = Crr * m * g * r, axial inertia = m * r² / 2.
                 const float rollingCoefficient = .05f;
-                float limit = 2f * rollingCoefficient * Mathf.Abs(Physics.gravity.y) / _radius;
+                float limit = 2f * rollingCoefficient * Mathf.Min(support, Mathf.Abs(Physics.gravity.y)) / _radius;
                 float rate = Vector3.Dot(_body.angularVelocity, axis);
                 float deceleration = Mathf.Clamp(rate / Time.fixedDeltaTime, -limit, limit);
                 _body.AddTorque(-axis * deceleration, ForceMode.Acceleration);
