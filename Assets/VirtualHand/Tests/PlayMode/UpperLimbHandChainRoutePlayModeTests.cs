@@ -450,6 +450,217 @@ namespace Neuralife.VirtualHand.PlayTests
             }
         }
 
+        // Reconstruct the slider endpoints from the U-ARM 02/03 captures. The
+        // original mouse timing is unknown. Compare distal skin to palm skin.
+        [UnityTest]
+        public IEnumerator ManualFistEndpointsOnBothHands()
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode(LabScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+            StopSceneTraceRecorders();
+            var arms = Object.FindObjectOfType<BilateralUpperLimbController>();
+            for(int i=0; i<180 && !arms.IsReady; i++) yield return null;
+            Assert.IsTrue(arms.IsReady);
+            int fps=Time.captureFramerate;
+            Time.captureFramerate=60;
+            try
+            {
+                var left = arms.handHost.GetHand(SeatedHandSide.Left);
+                var right = arms.handHost.GetHand(SeatedHandSide.Right);
+                float[] l={0,0,0,.5f, .8f,1,1,.3f, 1,1,1,.4f, 1,1,1,.5f, 1,1,1,.5f};
+                float[] r={0,0,0,.5f, 1,1,1,.5f, 1,1,1,.5f, 1,1,1,.5f, 1,1,1,.5f};
+                Assert.IsTrue(arms.TrySetHandControls(SeatedHandSide.Left,l));
+                Assert.IsTrue(arms.TrySetHandControls(SeatedHandSide.Right,r));
+                yield return WaitFrames(100);
+                float maxGap=Mathf.Max(MeasureFist(left,"left"),MeasureFist(right,"right"));
+                l[0]=l[1]=l[2]=1; l[3]=.3f;
+                Assert.IsTrue(arms.TrySetHandControls(SeatedHandSide.Left,l));
+                yield return WaitFrames(100);
+                float thumbGap=ThumbGap(left);
+                Debug.Log($"U-ARM thumb gap {1000*thumbGap:F3} mm");
+                CaptureFist();
+                ExportSkin(left,"left");
+                ExportSkin(right,"right");
+                Assert.IsTrue(arms.TrySetHandControls(SeatedHandSide.Left,PoseLibrary.OpenPose(left)));
+                Assert.IsTrue(arms.TrySetHandControls(SeatedHandSide.Right,PoseLibrary.OpenPose(right)));
+                yield return WaitFrames(100);
+                foreach(var hand in new[]{left,right})
+                    for(int k=0;k<20;k++)
+                        Assert.That(hand.LastControls[k],Is.EqualTo(hand.ProfileOpen[k]).Within(.001f),"failed to reopen at "+k);
+                Assert.GreaterOrEqual(thumbGap,-.00001f,"thumb collided with the fingers");
+                Assert.Less(maxGap,.006f,"large distal skin gap at recorded maximum flexion");
+            }
+            finally { Time.captureFramerate=fps; }
+        }
+
+        [UnityTest]
+        public IEnumerator ManualDigitsKeepOtherJointsStillAndClearThumb()
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode(LabScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+            StopSceneTraceRecorders();
+            var arms = Object.FindObjectOfType<BilateralUpperLimbController>();
+            for (int i = 0; i < 180 && !arms.IsReady; i++) yield return null;
+            Assert.IsTrue(arms.IsReady);
+            int fps = Time.captureFramerate;
+            Time.captureFramerate = 60;
+            try
+            {
+                string[] names = { "thumb", "index", "middle", "ring", "pinky" };
+                foreach (var side in new[] { SeatedHandSide.Left, SeatedHandSide.Right })
+                {
+                    var hand = arms.handHost.GetHand(side);
+                    var joints = new Transform[15];
+                    var rest = new Quaternion[15];
+                    for (int j = 0; j < joints.Length; j++)
+                        joints[j] = FindBone(hand.transform, names[j/3] + "_0" + (j%3+1));
+                    float drift = 0f, minGap = float.PositiveInfinity;
+                    for (int digit = 0; digit < 5; digit++)
+                    {
+                        var pose = (float[])PoseLibrary.OpenPose(hand).Clone();
+                        Assert.IsTrue(arms.TrySetHandControls(side, pose));
+                        yield return WaitFrames(60);
+                        for (int j = 0; j < joints.Length; j++) rest[j] = joints[j].localRotation;
+                        pose[4*digit] = pose[4*digit+1] = pose[4*digit+2] = 1f;
+                        Assert.IsTrue(arms.TrySetHandControls(side, pose));
+                        yield return WaitFrames(60);
+                        for (int j = 0; j < joints.Length; j++)
+                        {
+                            float angle = Quaternion.Angle(rest[j], joints[j].localRotation);
+                            if (j/3 != digit) drift = Mathf.Max(drift, angle);
+                            else Assert.Greater(angle, .05f, joints[j].name);
+                        }
+                    }
+                    var fist = PoseLibrary.FistPose(hand);
+                    Assert.IsTrue(arms.TrySetHandControls(side, fist));
+                    for (int frame = 0; frame < 60; frame++)
+                    {
+                        yield return null;
+                        minGap = Mathf.Min(minGap, ThumbGap(hand));
+                    }
+                    Debug.Log($"U-ARM {side} non-target {drift:F5} deg, moving thumb {minGap*1000:F4} mm");
+                    Assert.IsTrue(arms.TrySetHandControls(side, PoseLibrary.OpenPose(hand)));
+                    yield return WaitFrames(60);
+                    Assert.Less(drift, .05f, "non-target joint moved");
+                    Assert.GreaterOrEqual(minGap, -.00001f, "thumb crossed finger while closing");
+                }
+            }
+            finally { Time.captureFramerate = fps; }
+        }
+
+        static void ExportSkin(HandRigDriver hand,string side)
+        {
+            string dir=Environment.GetEnvironmentVariable("NL_HAND_OUTPUT");
+            if(string.IsNullOrEmpty(dir))return;
+            var skin=hand.GetComponentInChildren<SkinnedMeshRenderer>(true);
+            var mesh=new Mesh();
+            skin.BakeMesh(mesh,true);
+            var vertices=mesh.vertices;
+            var weights=skin.sharedMesh.boneWeights;
+            var bones=skin.bones;
+            using var file=new StreamWriter(Path.Combine(dir,side+".obj"));
+            for(int i=0;i<vertices.Length;i++){
+                var v=skin.transform.TransformPoint(vertices[i])*1000;
+                file.WriteLine(FormattableString.Invariant($"v {v.x:R} {v.y:R} {v.z:R} # {bones[weights[i].boneIndex0].name}"));
+            }
+            foreach (var b in hand.nativeProfile.bones)
+            {
+                var bone=FindBone(hand.transform,b.name);
+                var q=Quaternion.Inverse(b.openLocal)*b.closedLocal;
+                if(q.w<0)q=new Quaternion(-q.x,-q.y,-q.z,-q.w);
+                q.ToAngleAxis(out _,out var axis);
+                var pos=bone.position*1000;
+                var x=bone.TransformVector(Vector3.right).normalized;
+                var y=bone.TransformVector(Vector3.up).normalized;
+                var z=bone.TransformVector(Vector3.forward).normalized;
+                file.WriteLine($"# {b.name} {pos.ToString("F6")} {x.ToString("F6")} {y.ToString("F6")} {z.ToString("F6")} {axis.ToString("F6")}");
+            }
+            var t=mesh.triangles;
+            for(int i=0;i<t.Length;i+=3)file.WriteLine($"f {1+t[i]} {1+t[i+1]} {1+t[i+2]}");
+            Object.Destroy(mesh);
+        }
+
+        static void CaptureFist()
+        {
+            var dir=Environment.GetEnvironmentVariable("NL_HAND_OUTPUT");
+            if(string.IsNullOrEmpty(dir))return;
+            Directory.CreateDirectory(dir);
+            var camera=Camera.main ?? Object.FindObjectOfType<Camera>();
+            var previous=camera.targetTexture;
+            var active=RenderTexture.active;
+            var target=RenderTexture.GetTemporary(1280,720,24);
+            var image=new Texture2D(1280,720,TextureFormat.RGB24,false);
+            try
+            {
+                camera.targetTexture=target;
+                camera.Render();
+                RenderTexture.active=target;
+                image.ReadPixels(new Rect(0,0,1280,720),0,0);
+                image.Apply();
+                File.WriteAllBytes(Path.Combine(dir,"fist.png"),image.EncodeToPNG());
+            }
+            finally
+            {
+                camera.targetTexture=previous;
+                RenderTexture.active=active;
+                RenderTexture.ReleaseTemporary(target);
+                Object.Destroy(image);
+            }
+        }
+
+        static float ThumbGap(HandRigDriver hand)
+        {
+            var p=hand.nativeProfile;
+            var s=p.fingerSpheres;
+            var centers=new Vector3[s.Length];
+            var radii=new float[s.Length];
+            float gap=float.PositiveInfinity;
+            for(int i=0;i<s.Length;i++)
+            {
+                var bone=FindBone(hand.transform,p.bones[s[i].boneIndex].name);
+                Assert.IsNotNull(bone);
+                centers[i]=bone.TransformPoint(s[i].center);
+                radii[i]=s[i].radius*Mathf.Abs(bone.lossyScale.x);
+                if(!s[i].thumb)
+                    for(int j=0;j<i && s[j].thumb;j++)
+                        gap=Mathf.Min(gap,Vector3.Distance(centers[i],centers[j])-radii[i]-radii[j]);
+            }
+            Assert.IsFalse(float.IsInfinity(gap));
+            return gap;
+        }
+
+        static float MeasureFist(HandRigDriver hand,string side)
+        {
+            var skin=hand.GetComponentInChildren<SkinnedMeshRenderer>(true);
+            var mesh=new Mesh();
+            skin.BakeMesh(mesh,true);
+            var vertices=mesh.vertices;
+            var weights=skin.sharedMesh.boneWeights;
+            var bones=skin.bones;
+            Object.Destroy(mesh);
+            var groups=new int[bones.Length];
+            var fingers=new[]{"index","middle","ring","pinky"};
+            for(int i=0;i<bones.Length;i++)
+            {
+                if(!bones[i])continue;
+                string n=bones[i].name;
+                groups[i]=n.StartsWith("hand.") || n.Contains("_base.") && !n.Contains("thumb") ? -1 : 0;
+                for(int j=0;j<4;j++)
+                    if(n.StartsWith(fingers[j]+"_03."))groups[i]=j+1;
+            }
+            for(int i=0;i<vertices.Length;i++) vertices[i]=skin.transform.TransformPoint(vertices[i]);
+            var mm=new float[]{float.PositiveInfinity,float.PositiveInfinity,float.PositiveInfinity,float.PositiveInfinity};
+            for(int i=0;i<vertices.Length;i++)
+            {
+                int f=groups[weights[i].boneIndex0]-1;
+                if(f<0)continue;
+                for(int j=0;j<vertices.Length;j++)
+                    if(groups[weights[j].boneIndex0]==-1)
+                        mm[f]=Mathf.Min(mm[f],(vertices[i]-vertices[j]).sqrMagnitude);
+            }
+            for(int k=0;k<4;k++)mm[k]=Mathf.Sqrt(mm[k])*1000;
+            Debug.Log($"U-ARM {side} tip-palm mm {string.Join(",",mm)} / input {string.Join(",",hand.LastControls)}");
+            return Mathf.Max(mm)*.001f;
+        }
+
         static IEnumerator WaitFrames(int count)
         {
             for (int i = 0; i < count; i++) yield return null;
