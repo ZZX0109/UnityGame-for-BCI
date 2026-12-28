@@ -1,9 +1,10 @@
-#if UNITY_EDITOR
 using System.Collections;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TestTools;
 
 namespace Neuralife.Wheelchair.Tests
@@ -25,8 +26,11 @@ namespace Neuralife.Wheelchair.Tests
             var rt=RenderTexture.GetTemporary(1440,960,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Default,4);
             var tex=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
             Material mat=null;
+            bool wasTop=room.TopView;
             try
             {
+                // The doorway camera is external even during a first-person grip.
+                if(boxes) { room.TopView=true; room.SendMessage("LateUpdate"); }
                 cam.targetTexture=rt;
                 cam.Render();
                 RenderTexture.active=rt;
@@ -58,6 +62,7 @@ namespace Neuralife.Wheelchair.Tests
                 RenderTexture.ReleaseTemporary(rt);
                 if(mat) Object.Destroy(mat);
                 Object.Destroy(tex);Object.Destroy(cam.gameObject);
+                if(boxes) { room.TopView=wasTop; room.SendMessage("LateUpdate"); }
             }
         }
 
@@ -65,9 +70,51 @@ namespace Neuralife.Wheelchair.Tests
         {
             room.SetPerspective(WheelchairIndoor.ViewMode.Rider);
             room.SendMessage("LateUpdate");
-            CapturePose(name,new Vector3(.90f,1.23f,1.64f),new Vector3(0,.675f,.13f),false,50);
+            CapturePose(name,new Vector3(.90f,1.23f,1.64f),new Vector3(0,.675f,.13f),false,53);
             room.SetPerspective(WheelchairIndoor.ViewMode.Driver);
             room.SendMessage("LateUpdate");
+        }
+
+        [UnityTest]
+        public IEnumerator E50RiderChangesKeepGripAndEye()
+        {
+            yield return LoadE50();
+            room.enabled=false;
+            room.SendMessage("LateUpdate");
+            var grip=room.Seating.grip.position;
+            var eye=Camera.main.transform.position;
+            var fixture=new InputTestFixture();
+            fixture.Setup();
+            try
+            {
+                InputSystem.AddDevice<Mouse>();
+                var keys=InputSystem.AddDevice<Keyboard>();
+                void Tap(Key key)
+                {
+                    InputSystem.Update();
+                    InputState.Change(keys,new KeyboardState(key));
+                    room.SendMessage("Update");
+                    room.SendMessage("LateUpdate");
+                    InputSystem.Update();
+                    InputState.Change(keys,default(KeyboardState));
+                    room.SendMessage("Update");
+                    room.SendMessage("LateUpdate");
+                }
+                Tap(Key.H);
+                Tap(Key.J);
+                Assert.IsTrue(axle.GetComponentsInChildren<Transform>().Any(t=>t.name.StartsWith("IrisRider")));
+                Side("Iris");
+                foreach(var view in new[]{WheelchairIndoor.ViewMode.Follow,WheelchairIndoor.ViewMode.Mechanism,
+                    WheelchairIndoor.ViewMode.Rider,WheelchairIndoor.ViewMode.Driver})
+                {
+                    Tap(Key.V);
+                    Assert.AreEqual(view,room.Perspective);
+                    Assert.Less(Vector3.Distance(grip,room.Seating.grip.position),.0001f);
+                }
+                Assert.Less(Vector3.Distance(eye,Camera.main.transform.position),.0001f);
+                Assert.IsFalse(room.Authorized);
+            }
+            finally { fixture.TearDown(); }
         }
 
         [UnityTest]
@@ -117,4 +164,3 @@ namespace Neuralife.Wheelchair.Tests
         }
     }
 }
-#endif

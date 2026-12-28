@@ -100,7 +100,9 @@ namespace Neuralife.Wheelchair.Tests
                 CapturePose("grip",new Vector3(.55f,1.01f,.45f),room.Seating.grip.position,false,43);
                 step(Vector2.up,count:265);
                 CapturePose("door",new Vector3(.02f,2.24f,4.26f),new Vector3(0,.53f,2.94f),true);
-                step(Vector2.up,count:121);
+                // Release at z = 4.29 m. The remaining 0.219 m of preview braking
+                // centres the eye ray on the table approach before the 90.3° turn.
+                step(Vector2.up,count:122);
                 step(Vector2.zero,count:40);
                 step(Vector2.right,count:129);
                 step(Vector2.zero,count:12);

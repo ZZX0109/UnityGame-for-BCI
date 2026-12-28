@@ -1,0 +1,68 @@
+﻿类别,参数,预览值,单位,证据类型,代码来源,定义或待核对项
+版本,modelId,E50,标识,软件配置,E50Profile.cs,仅指虚拟车型
+版本,revision,e50-preview-1,标识,软件配置,E50Profile.cs,基线 dd37fb1d 至仿真实现 5303e49f
+版本,source,placeholder,标识,软件配置,E50Profile.cs,实车一致性待验证
+版本,variant,unknown,标识,未知,E50Profile.cs,核对铭牌型号和版本
+版本,controllerVersion,unknown,标识,未知,E50Profile.cs,核对控制器型号和固件版本
+坐标,reference,axle_xz,标识,软件约定,TrialRecorder.cs,后驱轴中点的地面投影为车体原点
+坐标,axes,X右 Y上 Z前,方向,软件约定,E50Profile.cs,三元组按 X Y Z 排列且分量以空格分隔
+几何,width,0.640,m,占位,Geometry/ChairFootprint.cs,整车宽度
+几何,length,0.966,m,占位,Geometry/ChairFootprint.cs,展开长度
+几何,rearExtent,0.300,m,占位,Geometry/ChairFootprint.cs,轴心至预览后缘的距离
+几何,frontExtent,0.666,m,占位推导,E50Model.cs,长度扣除后伸
+几何,track,0.550,m,占位,E50Profile.cs,左右后驱动轮中心距
+几何,radius,0.160,m,占位,E50Profile.cs,后驱动轮半径
+几何,frontTrack,0.500,m,占位,E50Profile.cs,左右前轮中心距
+几何,frontRadius,0.150,m,占位,E50Profile.cs,前全向轮半径
+几何,wheelbase,0.400,m,占位,E50Profile.cs,前后轴距
+挂点,Drive_L/R,±0.275 0.160 0.000,m,占位推导,E50Model.cs,轮心左负右正
+挂点,Omni_L/R,±0.250 0.150 0.400,m,占位推导,E50Model.cs,被动轮心左负右正
+挂点,seatHeight,0.490,m,占位,E50Profile.cs,SeatAnchor 的 Y 坐标
+挂点,eyeHeight,1.168,m,占位,E50Profile.cs,EyeAnchor 高度和驾驶相机基准
+挂点,PelvisAnchor,0.000 0.586 0.036,m,占位推导,E50Model.cs,座高加 0.096 m 的骨盆参考点
+挂点,Wrist_L/R,±0.270 0.760 0.170,m,占位推导,E50Model.cs,左右腕参考点供坐姿求解
+挂点,Sole_L/R,±0.110 0.122 0.545,m,占位推导,E50Profile.cs / E50Model.cs,按 soleRight 生成左右脚底参考点
+挂点,Hinge_L/R,±0.110 0.108 0.433,m,占位推导,E50Model.cs,左右脚踏铰接点
+挂点,controllerOrigin,0.270 0.716 0.261,m,占位,E50Profile.cs,右扶手控制器与摇杆中立基座
+挂点,Grip,0.270 0.799 0.261,m,占位推导,E50Model.cs,中立握点比基座高 0.083 m
+挂点,Top,0.270 0.819 0.261,m,占位推导,E50Model.cs / SeatedDriver.cs,瞄准点比基座高 0.103 m
+挂点,stickTravel,0.010,m,占位,E50Profile.cs,摇杆中立到满偏移的模拟行程
+输入,controllerMount,right,侧,软件配置,E50Profile.cs / E50Model.cs,模型右侧安装
+输入,xrStick,left,侧,软件配置,E50Selection.cs,可由 e50UseRightThumbstick 改用右摇杆
+输入,deadzone,0.12,归一化,占位,E50Dynamics.cs / DifferentialDrive.cs,授权看向量模长且行驶按各轴剔除死区
+输入,gear,5,档,占位,E50Dynamics.cs,预览支持 1 至 5 档且默认 5 档
+输入,speedRatios,0.25 0.45 0.65 0.82 1.00,比例,占位,E50Dynamics.cs,按 1 至 5 档乘前进或倒车速度上限
+输入,turnRatios,0.40 0.55 0.70 0.85 1.00,比例,占位,E50Dynamics.cs,按 1 至 5 档乘转速上限
+响应,linearExponent,1.35,指数,占位,E50Dynamics.cs,纵轴去死区并重标后按绝对值取幂再恢复符号
+响应,turnExponent,1.20,指数,占位,E50Dynamics.cs,横轴去死区并重标后按绝对值取幂再恢复符号
+响应,forward,0.60,m/s,占位,E50Dynamics.cs,满档前进上限
+响应,reverse,0.30,m/s,占位,E50Dynamics.cs,满档倒车速度绝对值上限
+响应,creep,0.15,m/s,占位,E50Dynamics.cs / DifferentialDrive.cs,慢行取本档上限与此值的较小者
+响应,yawDeg,35,deg/s,占位,E50Dynamics.cs,满档角速度上限且慢行减半
+响应,yawRampDeg,175,deg/s²,占位,E50Dynamics.cs,角速度变化率上限
+响应,acceleration,0.50,m/s²,占位,E50Dynamics.cs,加速率
+响应,braking,0.80,m/s²,占位,E50Dynamics.cs,普通回中减速率且反向先减至零
+响应,wheelLimit,0.80,m/s,占位,E50Dynamics.cs / DifferentialDrive.cs,驱动轮切向速度上限且超限时等比例缩小线速度与角速度
+仿真,timeout,0.20,s,软件阈值,DifferentialDrive.cs,允许的最大输入年龄
+仿真,fixedDeltaTime,0.020,s,软件配置,ProjectSettings/TimeManager.asset,物理步长以试次快照为准
+仿真,sweepResolution,0.005,m,软件阈值,DifferentialDrive.cs / ChairCollisionGuard.cs,决定车体扫掠子步数量
+仿真,collisionBoxes,19,个,软件配置,E50Collision.cs,5 个独立盒加上左右各 7 个部件盒
+仿真,wheelBoxOffsetY,0.002,m,软件配置,E50Collision.cs,轮组碰撞盒上移量用于排除地面
+任务,doorWidth,0.90,m,场景预设,WheelchairIndoor.cs,默认门宽且可选 1.10 或 0.90 或 0.80 或 0.60
+任务,doorExitZ,3.06,m,场景预设,ChairCollisionGuard.cs,所有碰撞盒最小世界 Z 须大于该值才算过门
+任务,dock_xz_m,1.47 4.50,m,场景预设,DockingTask.cs,目标轴心的世界 X Z
+任务,dockYaw,90,deg,场景预设,DockingTask.cs,从正 Z 向右转为正
+任务,dockDistanceLimit,0.10,m,任务阈值,DockingTask.cs,位置误差允许等于此值
+任务,dockHeadingLimit,10,deg,任务阈值,DockingTask.cs,航向误差绝对值允许等于此值
+任务,dockSpeedLimit,0.02,m/s,任务阈值,DockingTask.cs,线速度绝对值须严格小于此值
+任务,dockYawRateLimit,2,deg/s,任务阈值,DockingTask.cs,角速度绝对值须严格小于此值
+任务,dockHold,0.50,s,任务阈值,DockingTask.cs,全部停靠条件连续成立的最短时间
+任务,tableHeight,0.760,m,场景预设,DifferentialDrive.cs / WheelchairIndoor.cs,桌面离地高度
+任务,shoulder,0.180 1.040 0.000,m,场景预设,TableCup.cs,单独假设的可达性判定肩点
+任务,tableReachMetres,0.700,m,场景预设,WheelchairIndoor.cs / TableCup.cs,杯中心与侧握点都须可达
+任务,M06.SideMargin,0.050,m,任务阈值,R5Rehab12/Core/Navigation.cs,图上每侧预留距离只适用于 M06
+待补证,productionGeometry,,mm,未知,待提供,实车展开图及同一坐标基准的轮组和座舱尺寸
+待补证,measuredStickAndGear,,按原始记录,未知,待提供,实际行程与各档同步摇杆输入
+待补证,measuredResponse,,按原始记录,未知,待提供,带时钟与有效性的车体速度和转向观测
+待补证,releaseLatency,,s,未知,待提供,需同步回中时刻和运动观测
+待补证,releaseStopDistance,,m,未知,待提供,需明确回中时刻与实车停稳点

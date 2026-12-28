@@ -14,12 +14,14 @@
 |B RH5|初次将带参数脚本混作 pytest，12 失败、91 错误。分开使用原始向量，关节自适应 14、搬运 20、序列 33、灵巧操作 32、严格检查 12 通过。这是脚本分组结果。|sensors.log、rh-*.txt、strict.err|
 |C EditMode|1138 项中 1137 通过、0 失败、1 跳过。缺独立 R2_INPUTS。增加非空可见帧断言，使用合成关节和对应 596 行模型重放。只验证软件自洽和接触，不证明跟踪精度。|edit9.xml、edit9-contact.csv、edit9-daily-*.png|
 |D 首次完整 PlayMode|共 408，284 通过、101 失败、23 跳过。保留初次失败。|play1.xml|
-|D 定向复测|轮椅 49 项与生活任务 4 项共 54 通过，瓶盖 1 项通过，托盘连续两轮通过。控制权 4 项单独通过，详细网格三手 1 项通过，回位仍失败。|chairs2.xml、lid3.xml、traypair2.xml、extras.xml、home.log|
+|D 定向复测|轮椅 50 项与生活任务 4 项共 54 通过，瓶盖 1 项通过，托盘连续两轮通过。控制权 4 项单独通过，详细网格三手 1 项通过，回位仍失败。|chairs2.xml、lid3.xml、traypair2.xml、extras.xml、home.log|
 |D 分支对照|回到 b7ca171d 的独立副本抽测 10 项，4 通过、6 失败。只对这些失败可确定原基线也存在。|compare.xml|
 |D/E 新增提前释放和竞争|5 项全部通过。各自先空抓，真实建立首个物权，向同物体提交另一只手的竞争命令，确认 AlreadyBound、原手和代次不变。检查实际碰撞形状与桌面的假定重叠和分离，再中断预设并给出放手输入，最后重启。|aborts2.xml、aborts2.log|
 |E 五项 VR 负例|合成记录进入各任务，左失追、右有效、重开、双侧恢复、无旧物权及虚假得分。另有单垫、双垫、分指释放和碰撞测试。|target4.xml、edit8.xml|
 |F Windows|首版自动跳转缺陷见 Win1-smoke.log。Win3 从菜单出发，30 个入口逐个加载并返回菜单，31 场景、0 个运行错误。相机图不含 IMGUI，纯界面页底色图不作为视觉通过证据。|Win3.log、Win3-smoke.log、Win3-images/01.png、07.png|
 |G Android|五项 ADL，ARM64 OpenXR。已核验包标识、启动 Activity、依赖库及压缩包完整性。真人和真机未测。|NeuralifeADL.log、NeuralifeADL.apk|
+
+轮椅数量以原始 PlayMode 的 chairs2.xml 逐项核对为准。IndoorTests 35、TableCupTests 12、OrbitTests 2、DriverFitTests 1，另有 AdlPresetChecks 4。原表中 49 是分项笔误。此处保留历史结果，E50 的独立运行见 [E50 验证记录](../Wheelchair/E50/Validation.md)。
 
 ## 五项日常任务
 
