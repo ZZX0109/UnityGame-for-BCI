@@ -539,9 +539,9 @@ namespace Neuralife.VirtualHand
         // The native palm arch is normally the mean MCP flexion. With
         // several pads already loaded against a plane, letting an unloaded
         // digit bend that shared parent pushes the supporting skin through it.
-        internal void SetEdgeGrip(bool enabled, bool loaded)
+        internal void SetEdgeGrip(bool enabled, bool loaded, bool penSupport = false)
         {
-            float? arch = (enabled || WidePinch) && loaded ? loadedArch ?? MeanArch(_current) : (float?)null;
+            float? arch = (enabled || WidePinch || penSupport) && loaded ? loadedArch ?? MeanArch(_current) : (float?)null;
             if (edgeGrip == enabled && loadedArch == arch) return;
             edgeGrip = enabled;
             loadedArch = arch;

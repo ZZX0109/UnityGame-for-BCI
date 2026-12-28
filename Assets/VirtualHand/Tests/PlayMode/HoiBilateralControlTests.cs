@@ -302,6 +302,20 @@ namespace Neuralife.VirtualHand.PlayTests
                     .032f,-6,20,5);
             rec.Capture("contact");
             Assert.True(Bound(id),"No physical support");
+            Assert.True(lab.executor.TryGetBinding(id, out var acquired));
+            var joint = acquired.Joint;
+            Assert.True(joint != null);
+            int observed = 0, broken = 0;
+            var body = Item(id).GetComponent<Rigidbody>();
+            void ObserveSupport(PhysicalGraspLabDriver frame)
+            {
+                observed++;
+                if (!body.useGravity || body.isKinematic || frame.executor.ActiveBindingCount != 1 ||
+                    !frame.executor.TryGetBinding(id, out var live) || !live.Valid ||
+                    live.Joint == null || live.Joint != joint || live.OwnerHand != acquired.OwnerHand)
+                    broken++;
+            }
+            if (rolling) lab.ManualStepCompleted += ObserveSupport;
             Assert.AreEqual(InHandOperatorRuntime.OperatorPhase.Holding,op.Phase);
             if(pen) Assert.True(op.FirstBandSeen,"No first band");
             yield return Travel(right,id,V(0,rolling && pen?85:20,0),rolling && pen?28:9,6);
@@ -343,10 +357,14 @@ namespace Neuralife.VirtualHand.PlayTests
                     }
                 }
                 for(int j=0;j<14;j++) yield return Tick;
+                lab.ManualStepCompleted -= ObserveSupport;
+                Debug.Log($"BIND21 {id} samples={observed} discontinuities={broken}");
                 rec.Capture("result");
                 Debug.Log($"FINAL21 {id} phase={op.Phase} flip={op.AccumulatedFlipDeg:F2} face={op.PipShownOnTop} palm={op.PalmTurn:F2} stable={op.StableSteps} shiftMm={op.RelativeSlide*1000:F2}");
                 rec.End();
                 Assert.AreEqual(InHandOperatorRuntime.OperatorPhase.Achieved,op.Phase,op.LastRefusal);
+                Assert.Greater(observed, 0);
+                Assert.Zero(broken, "Gravity, owner and the physical joint must remain continuous");
                 yield break;
             }
             var initialAngle=op.AccumulatedFlipDeg;

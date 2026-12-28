@@ -258,8 +258,18 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             return true;
         }
 
+        HandRigDriver penHand;
+        void ReleasePenSurface()
+        {
+            if (!penHand) return;
+            if (penHand.SlidingSurface == activeGeometry) penHand.SlidingSurface = null;
+            penHand.SetEdgeGrip(false, false);
+            penHand = null;
+        }
+
         void Clear()
         {
+            ReleasePenSurface();
             if(physicalLab.ActiveTraining==this) physicalLab.ActiveTraining=null;
             physicalLab.ManualStopping-=Clear;
             if(activeGeometry)activeGeometry.FingerStopOffsetM=originalFingerStop;
@@ -395,7 +405,18 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     // Re-seat one pad at a time. The remaining contacts support
                     // the object, and the unloaded digit contributes no traction.
                     var back=Vector3.ProjectOnPlane(Vector3.Cross(Vector3.right,surface-body.position),n);
-                    delta=correction+(j==reset?back.normalized*.00050f:Vector3.zero);
+                    // Unload perpendicular to the current face before
+                    // moving back. A loaded pad at a sharp edge cannot
+                    // slide back across that edge in its tangent plane.
+                    if (j == reset)
+                    {
+                        float distance = pad.Surface.SignedDistanceM;
+                        float lift = Mathf.Clamp(2.5f * PadGap - distance, -.0005f, .0005f);
+                        delta = n * lift;
+                        if (distance > 2f * PadGap)
+                            delta += back.normalized * .0005f;
+                    }
+                    else delta = correction;
                 }
                 else if(recruit)
                 {
@@ -408,7 +429,21 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 else if(Action==TrainingAction.DiceFlip)
                     delta=correction+Vector3.Cross(Vector3.left,surface-body.position)*(.009f*direction)
                         +Vector3.up*(.000085f*direction);
-                else delta=correction-((obs.SupportMask&4)==0 || j==2?body.transform.up*(.0005f*direction):Vector3.zero);
+                else
+                {
+                    // The pinch pads yield slightly along the barrel while the
+                    // middle pad is driving. This reduces tangential shear
+                    // without letting either passive pad drive the target.
+                    float stroke = .0005f;
+                    if ((obs.SupportMask & 4) != 0 && j < 2)
+                    {
+                        // Yield more on the trailing side of a skewed pinch.
+                        float skew = Vector3.Dot(surface - obs.Sample(1-j).HandSurfaceWorldM,
+                            body.transform.up) * direction;
+                        stroke = .000055f + .00012f * Mathf.Clamp01(skew / activeGeometry.cylinderRadiusM);
+                    }
+                    delta = correction - Vector3.ProjectOnPlane(body.transform.up, n) * (stroke * direction);
+                }
                 planned|=sampler.handDriver.TryPlanPadMotion(j,tip,surface,delta,padPlan);
             }
             if(!planned || !physicalLab.ManualArms.TrySetHandControls(side,padPlan)) return false;
@@ -449,6 +484,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         }
         void Finish(OperatorPhase phase,string reason)
         {
+            ReleasePenSurface();
             contactDriver.ManualIntent[0]=contactDriver.ManualIntent[1]=false;
             Phase=phase;
             LastRefusal=reason;
@@ -629,6 +665,18 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             bool rotate=Action==TrainingAction.DiceFlip;
             bool supported=!b.Separated && StableSupport(ActiveMask,rotate) && string.IsNullOrEmpty(contact.RejectionReason);
             bool clear=HandsClear(lab,new Pose(body.position,body.rotation),false);
+            // Let the working finger move without flexing the common palm
+            // parent underneath the loaded pinch. Direct curl against the
+            // barrel may slide along it, subject to the same skin sweep.
+            if (!rotate && supported && clear)
+            {
+                var driver = lab.ManualSampler(side).handDriver;
+                if (driver != penHand) ReleasePenSurface();
+                penHand = driver;
+                penHand.SetEdgeGrip(false, true, penSupport: true);
+                penHand.SlidingSurface = activeGeometry;
+            }
+            else ReleasePenSurface();
             if(!clear || b.Separated || ((needsBaseline || generation!=b.BindingGeneration) && !supported)){
                 // Keep the physical binding and its timeout, discard only score and motion history.
                 generation=b.BindingGeneration;
