@@ -341,16 +341,27 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             for(int i=0;i<=rows.Length;i++){
                 var b=i==rows.Length?new Vector2(a.x,0):rows[i];
                 var delta=b-a;
-                var q=a+delta*Mathf.Clamp01(Vector2.Dot(point-a,delta)/delta.sqrMagnitude);
-                float d=(q-point).sqrMagnitude;
-                if(d<best){best=d;hit=q;face=new Vector2(-delta.y,delta.x).normalized;}
+                // Preserve the original projection arithmetic and ties. Only
+                // segments within the current best axial range can win.
+                float dy=Mathf.Max(0f,Mathf.Max(a.x-p.y,p.y-b.x)-.000001f);
+                if(dy*dy<=best)
+                {
+                    var q=a+delta*Mathf.Clamp01(Vector2.Dot(point-a,delta)/delta.sqrMagnitude);
+                    float d=(q-point).sqrMagnitude;
+                    if(d<best){best=d;hit=q;face=new Vector2(-delta.y,delta.x);}
+                }
                 if(delta.x>0 && p.y>=a.x && p.y<=b.x)
                     inside=radius<=a.y+delta.y*((p.y-a.x)/delta.x);
                 a=b;
             }
             closest=Vector3.up*hit.x+radial*hit.y;
             distance=Mathf.Sqrt(best)*(inside?-1:1);
-            normal=Mathf.Abs(distance)>1e-7f?(p-closest)/distance:Vector3.up*face.x+radial*face.y;
+            if(Mathf.Abs(distance)>1e-7f) normal=(p-closest)/distance;
+            else
+            {
+                face.Normalize();
+                normal=Vector3.up*face.x+radial*face.y;
+            }
         }
 
         // The symmetry axis is not a wall. Skin samples have zero proxy radius.

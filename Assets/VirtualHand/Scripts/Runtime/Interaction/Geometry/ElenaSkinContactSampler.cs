@@ -632,6 +632,10 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 bool table = ReferenceEquals(prop, null);
                 bool sphere = !table && prop.shape == GraspGeometryTarget.SurfaceShape.Sphere;
                 float reachSquared = table ? 0f : prop.DimensionsM.sqrMagnitude;
+                bool profile = !table && prop.shape==GraspGeometryTarget.SurfaceShape.Cylinder &&
+                    prop.SolidProfile!=null;
+                // Prop expands the profile hull by any positive reserve first.
+                float radialLimit = half.x + .00001f;
                 float nearestSquared = float.PositiveInfinity;
                 // abs(M) * halfExtent conservatively encloses any rotated block.
                 // Pad only the broad phase for rounding. Test original vertices.
@@ -651,6 +655,8 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                     for (int i = first; i < end; i++)
                     {
                         Vector3 v = m.MultiplyPoint3x4(_array != null ? _array[i] : _points[i]);
+                        if (profile && (Mathf.Abs(v.y)>half.y+.00001f ||
+                            v.x*v.x+v.z*v.z>radialLimit*radialLimit)) continue;
                         if (fullGrip && TableClearance(v, half) > minimum + .00001f) continue;
                         if (table) minimum = Mathf.Min(minimum, TableClearance(v - center, half));
                         else if (sphere) nearestSquared = Mathf.Min(nearestSquared, v.sqrMagnitude);
