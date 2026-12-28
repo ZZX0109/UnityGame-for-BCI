@@ -105,8 +105,11 @@ class Follower:
 
 
 class Prop:
-    def __init__(self,kind,mode):
+    def __init__(self,kind,mode,grip):
         self.width,self.height,self.mass,self.mu=OBJECTS[kind]
+        require(grip in ('cup','opposed'),'grip')
+        self.span=.036 if grip=='cup' else .058
+        self.preload=.63 if grip=='cup' else (.061-self.width/2+.001)/self.span
         self.state=Contact(kind)
         self.position=[0.,0.,0.]
         self.v=[0.]*3
@@ -118,7 +121,7 @@ class Prop:
         d=math.dist(hand,self.position)
         pads=0
         for finger,closure in enumerate(model[3:]):
-            radius=.061-.036*closure
+            radius=.061-self.span*closure
             if d<.014 and radius<=self.width/2+.001:
                 pads|=1<<finger
         if problem=='graze':
@@ -147,7 +150,7 @@ class Prop:
                 self.v[2]*=.45
         on_table=self.position[1]<=.0001 and abs(self.v[1])<.005
         self.state.observe(i,self.actor,pads,problem!='unknown',on_table,
-                           max(model[3:])<.63,False,slip,math.hypot(*self.v),mu)
+                           max(model[3:])<self.preload,False,slip,math.hypot(*self.v),mu)
         if not before and self.state.owner:
             self.offset=[v-u for u,v in zip(hand,self.position)]
         return pads,on_table,slip
@@ -177,12 +180,12 @@ def score(rows,goal=.096):
     return done,events,None if done else 'incomplete_after_'+events[-1][0],None if done else rows[-1]['ms']
 
 
-def run(frames,mode,policy='none',strength=1.,kind='cup',fault='',goal=.096,seed=17):
+def run(frames,mode,policy='none',strength=1.,kind='cup',fault='',goal=.096,seed=17,grip='cup'):
     require(len(frames)>0 and mode in ('R','T'),'empty_or_readonly')
     domain=Domain(mode,frames[0].side)
     domain.align(frames[0].side,frames[0].calibration)
     key=domain.arm()
-    world=Prop(kind,mode)
+    world=Prop(kind,mode,grip)
     model=Patient(KNOTS[0][1:4],policy,strength) if mode=='R' else Follower(KNOTS[0][1:4])
     timeline=sorted(frames,key=lambda s:s.received)
     rows=[]
@@ -216,10 +219,11 @@ def run(frames,mode,policy='none',strength=1.,kind='cup',fault='',goal=.096,seed
         domain.stop(rows[-1]['ms'],reason or 'complete',bool(c.owner),support)
     return dict(frames=rows,summary=dict(mode=mode,policy=policy if mode=='R' else 'free_proxy',
         side=frames[0].side,origin=frames[0].origin,seed=seed,kind=kind,model='desk-proxy/1',
-        input_hash=freeze(frames)['hash'],commands=domain.count,events=events,completed=done,
+        grip=grip,input_hash=freeze(frames)['hash'],commands=domain.count,events=events,completed=done,
         terminal=domain.terminal,first_ms=at,reason=reason,valid=not c.fault and reason in (None,'incomplete_after_calibrated'),
         assist_ms=10*sum(bool(r['assist'] and max(map(abs,r['assist']))>1e-7) for r in rows),
         takeovers=getattr(model,'takeovers',0),peak_slip_mm=1000*max(r['slip_m'] for r in rows),
+        end_mm=1000*math.dist(rows[-1]['position'],[goal,0,0]),
         physical_measurement=None,work_j=None,protocol='dual/1',scorer='desk/1'))
 
 

@@ -58,6 +58,7 @@ def main():
     cli.add_argument('--out',type=Path,required=True)
     cli.add_argument('--mode',choices=('R','T','P'),default='P')
     cli.add_argument('--input',type=Path)
+    cli.add_argument('--motor',type=Path,help='local motor/1 decoder JSONL, requires matching right-side --input')
     cli.add_argument('--all',action='store_true')
     cli.add_argument('--pack',action='store_true',help='prepare synthetic Unity sample in the output folder')
     args=cli.parse_args()
@@ -66,6 +67,10 @@ def main():
     require(not (args.input and args.pack),'never_package_external_data')
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     frames=read_input(args.input) if args.input else tuple(script())
+    if args.motor:
+        from .challenges import motor_gate
+        require(args.input and not args.pack,'reference_required')
+        frames=tuple(motor_gate(args.motor,frames))
     out.mkdir(parents=True)
     if args.mode!='P':
         exp=run(frames,args.mode,'need_slew' if args.mode=='R' else 'none')
@@ -97,6 +102,8 @@ def main():
             folder=out/name
             folder.mkdir()
             index[name]=func(folder)
+        from .challenges import suite
+        index['challenges']=suite(out/'challenges',revision)
         matrix=[]
         for kind in OBJECTS:
             for fault in ('','empty','stream','early','unknown','friction','graze'):
