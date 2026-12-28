@@ -6,4 +6,4 @@
 - 命令 python -B Tools/R6/check.py --unified --preflight
 - 原始证据在同级 DualEvidence-1228-1426，旧 XML 在 D:/NeuralifeQA/UnifiedEvidence-1228。禁止复制患者数据或设备网格到 Git。
 - [历史异常](REGRESSION.csv) · [参考](REFERENCES.md) · [原入口](../FEATURE_INVENTORY.md)
-- 下一步验证静默快照与左右杯。人工操作和穿戴未验收。
+- 15:03 已验证杯与入口，运行整体验证，下一步区分握距与支持失效。人工操作和穿戴未验收。
