@@ -365,6 +365,7 @@ namespace Neuralife.VirtualHand
                 delta.Add(d.normalized);
             }
             _nativeTransforms = transforms.ToArray();
+            probeChain = new int[_nativeTransforms.Length];
             _nativeOpen = open.ToArray();
             _nativeDelta = delta.ToArray();
             _nativeFlexControl = new int[_nativeTransforms.Length];
@@ -1132,10 +1133,16 @@ namespace Neuralife.VirtualHand
             }
         }
 
-        void ApplyNative(float[] v)
+        int[] probeChain;
+
+        void ApplyNative(float[] v) => ApplyNativeBones(v, -1);
+
+        void ApplyNativeBones(float[] v, int chainLength)
         {
-            for (int i = 0; i < _nativeTransforms.Length; i++)
+            int count = chainLength < 0 ? _nativeTransforms.Length : chainLength;
+            for (int slot = 0; slot < count; slot++)
             {
+                int i = chainLength < 0 ? slot : probeChain[slot];
                 var t = _nativeTransforms[i];
                 if (t == null) continue;
 
@@ -1187,6 +1194,7 @@ namespace Neuralife.VirtualHand
                 }
                 t.localRotation = rotation;
             }
+            if (chainLength >= 0) return;
             ApplyNativeThumbOpposition(v);
             if (PenOpposition && _nativeThumbBaseIndex >= 0 && _thumbProximalEnd && v[3] > .7f)
             {
@@ -1220,6 +1228,18 @@ namespace Neuralife.VirtualHand
                 return false;
             int first=digit*4;
             var anchor=tip.InverseTransformPoint(point);
+            // A non-thumb point only depends on its ancestors, including
+            // shared arch bones. Thumb opposition and clearance read other
+            // fingers, so always evaluate the complete rig for that chain.
+            int chainLength = -1;
+            if (digit != 0 && _nativeThumbBaseIndex >= 0 &&
+                !tip.IsChildOf(_nativeTransforms[_nativeThumbBaseIndex]))
+            {
+                chainLength = 0;
+                for (int i = 0; i < _nativeTransforms.Length; i++)
+                    if (_nativeTransforms[i] && tip.IsChildOf(_nativeTransforms[i]))
+                        probeChain[chainLength++] = i;
+            }
             Array.Copy(_current,probeControls,20);
             try
             {
@@ -1228,7 +1248,7 @@ namespace Neuralife.VirtualHand
                     int k=first+i;
                     float epsilon=_current[k]>.998f?-.002f:.002f;
                     probeControls[k]+=epsilon;
-                    ApplyNative(probeControls);
+                    ApplyNativeBones(probeControls, chainLength);
                     columns[i]=(tip.TransformPoint(anchor)-point)/epsilon;
                     probeControls[k]=_current[k];
                     result[k]=_current[k];

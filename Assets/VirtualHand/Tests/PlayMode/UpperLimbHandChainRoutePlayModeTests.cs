@@ -523,6 +523,65 @@ namespace Neuralife.VirtualHand.PlayTests
         // Reconstruct the slider endpoints from the U-ARM 02/03 captures. The
         // original mouse timing is unknown. Compare distal skin to palm skin.
         [UnityTest]
+        public IEnumerator PadProbesMatchFullRigOnBothHands()
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode(LabScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+            StopSceneTraceRecorders();
+            var arms = Object.FindObjectOfType<BilateralUpperLimbController>();
+            for (int i = 0; i < 180 && !arms.IsReady; i++) yield return null;
+            Assert.IsTrue(arms.IsReady);
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic;
+            var type = typeof(HandRigDriver);
+            var find = type.GetMethod("FindNativeSegmentTransform", flags);
+            var apply = type.GetMethod("ApplyNative", flags);
+            string[] digits = { "thumb", "index", "middle", "ring", "pinky" };
+            foreach (var side in new[] { SeatedHandSide.Left, SeatedHandSide.Right })
+            {
+                var hand = arms.handHost.GetHand(side);
+                var controls = (float[])type.GetField("_current", flags).GetValue(hand);
+                var saved = (float[])controls.Clone();
+                var columns = (Vector3[])type.GetField("columns", flags).GetValue(hand);
+                var result = new float[20];
+                object[] args = { controls };
+                try
+                {
+                    foreach (float curl in new[] { 0f, .46f, .78f, 1f })
+                    {
+                        for (int k = 0; k < 20; k++)
+                            controls[k] = (k & 3) == 3 ? (k == 3 ? .82f : .32f) : curl;
+                        apply.Invoke(hand, args);
+                        for (int j = 0; j < digits.Length; j++)
+                        {
+                            var tip = (Transform)find.Invoke(hand, new object[] { digits[j] + "_03.R_end" });
+                            Assert.IsNotNull(tip);
+                            var point = tip.position + Vector3.right * .002f;
+                            var anchor = tip.InverseTransformPoint(point);
+                            hand.TryPlanPadMotion(j, tip, point, Vector3.up * .0004f, result);
+                            Assert.Less(Vector3.Distance(tip.position, point - Vector3.right * .002f), .000001f);
+                            for (int i = 0; i < 4; i++)
+                            {
+                                int k = 4 * j + i;
+                                float initial = controls[k], step = initial > .998f ? -.002f : .002f;
+                                controls[k] += step;
+                                apply.Invoke(hand, args);
+                                var full = (tip.TransformPoint(anchor) - point) / step;
+                                controls[k] = initial;
+                                Assert.AreEqual(full, columns[i], $"{side} {curl} {digits[j]} {i}");
+                            }
+                            apply.Invoke(hand, args);
+                        }
+                    }
+                }
+                finally
+                {
+                    Array.Copy(saved, controls, 20);
+                    apply.Invoke(hand, args);
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ManualFistEndpointsOnBothHands()
         {
             yield return EditorSceneManager.LoadSceneInPlayMode(LabScenePath, new LoadSceneParameters(LoadSceneMode.Single));
