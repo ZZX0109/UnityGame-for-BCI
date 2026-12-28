@@ -364,6 +364,12 @@ namespace Neuralife.R4Interaction
                 touched=pushed=false;
                 if(Owner!=0) s.PriorLost=true;
             }
+            // An unbounded coordinate would otherwise count as arbitrary travel.
+            if(!float.IsFinite(s.X) || !float.IsFinite(s.Z))
+            {
+                s.Fresh=false;
+                s.Inside=s.Raised=false;
+            }
             bool measured=s.Depth>=0 && s.Depth<float.PositiveInfinity;
             if (measured && (!Peak.HasValue || s.Depth>Peak)) Peak=s.Depth;
             PenetratingSteps=measured && s.Depth>0 ? PenetratingSteps+1 : 0;
@@ -377,7 +383,7 @@ namespace Neuralife.R4Interaction
             }
             UnownedLift=Owner==0 && !s.Bound && s.Raised && !raised;
             raised=s.Raised;
-            if(Settled && (s.Bound || !s.Inside || !s.Supported || !s.Still))
+            if(Settled && (!s.Fresh || s.Bound || !s.Inside || !s.Supported || !s.Still))
             {
                 Settled=false;
                 StableFrom=null;

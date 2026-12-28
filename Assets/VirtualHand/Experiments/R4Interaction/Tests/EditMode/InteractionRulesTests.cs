@@ -7,6 +7,43 @@ namespace Neuralife.R4Interaction.Tests
 {
     public class InteractionRulesTests
     {
+        [TestCase(float.PositiveInfinity)]
+        [TestCase(float.NaN)]
+        public void MissingPositionInvalidatesMotionAndSettlement(float invalid)
+        {
+            var state=new Transfer();
+            var s=new Observation{Fresh=true,Owner=1,Bound=true,Raised=true};
+            state.Step(s,2,_=>{});
+            s.X=invalid;
+            state.Step(s,2,_=>{});
+            Assert.False(state.Carried);
+            Assert.Zero(state.Owner);
+            Assert.AreEqual("tracking",state.LossReason);
+            s=new Observation{Fresh=true,Supported=true,Still=true,Inside=true,IntendedRelease=true};
+            state.Step(s,2,_=>{});
+            state.Step(s,2,_=>{});
+            Assert.False(state.Scored);
+        }
+
+        [Test]
+        public void LossAfterSettlementPreservesOnlyHistoricalCredit()
+        {
+            var state=new Transfer();
+            var s=new Observation{Fresh=true,Owner=1,Bound=true,Raised=true};
+            state.Step(s,2,_=>{});
+            s.X=.1f;
+            state.Step(s,2,_=>{});
+            s=new Observation{X=.1f,Fresh=true,Supported=true,Still=true,Inside=true,IntendedRelease=true};
+            state.Step(s,2,_=>{});
+            state.Step(s,2,_=>{});
+            Assert.True(state.Settled && state.Scored);
+            s.Fresh=false;
+            state.Step(s,2,_=>{});
+            Assert.False(state.Settled);
+            Assert.True(state.Scored);
+            Assert.Zero(state.Stable);
+        }
+
         [TestCase(1)]
         [TestCase(2)]
         public void RetainedJointCannotEarnMotionAfterOpen(int side)
