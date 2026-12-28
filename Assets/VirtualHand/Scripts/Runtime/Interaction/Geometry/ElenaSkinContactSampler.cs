@@ -84,6 +84,10 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         Vector3[] _snapshotWorldVertices;
         Matrix4x4 _snapshotNormalMatrix;
         bool _snapshotHasNormals;
+        bool _normalsPending;
+        // Projection is synchronous. Separate per-sampler scratch from the
+        // caller-owned samples that can survive later target queries.
+        readonly GraspGeometryTarget.Projection[] _closest = new GraspGeometryTarget.Projection[5];
         bool _hasAcceptedSnapshot;
         long _snapshotEpoch;
         long _snapshotRevision;
@@ -1158,16 +1162,14 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             skinRenderer.BakeMesh(_bakedMesh, true);
             _bakedSnapshotCount++;
             _bakedVertices.Clear();
-            _bakedNormals.Clear();
             _bakedMesh.GetVertices(_bakedVertices);
-            _bakedMesh.GetNormals(_bakedNormals);
+            _normalsPending = true;
             if (_bakedVertices.Count != _fingerByVertex.Length)
             {
                 reason = "baked_vertex_count_mismatch";
                 return false;
             }
 
-            _snapshotHasNormals = _bakedNormals.Count == _bakedVertices.Count;
             if (_snapshotWorldVertices == null || _snapshotWorldVertices.Length != _bakedVertices.Count)
                 _snapshotWorldVertices = new Vector3[_bakedVertices.Count];
             var skin = skinRenderer.transform;
@@ -1182,9 +1184,10 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         bool ProjectSnapshot(GraspGeometryTarget target, SkinSample[] samples,
             float preferredSignedDistanceM)
         {
-            var bestAbsoluteDistance = new float[5];
-            var bestProjection = new GraspGeometryTarget.Projection[5];
-            var bestIndex = new int[5];
+            var batch = new GraspGeometryTarget.ProjectionBatch(target);
+            System.Span<float> bestAbsoluteDistance = stackalloc float[5];
+            var bestProjection = _closest;
+            System.Span<int> bestIndex = stackalloc int[5];
             for (int finger = 0; finger < 5; finger++)
             {
                 bestAbsoluteDistance[finger] = float.PositiveInfinity;
@@ -1197,7 +1200,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 if ((uint)finger >= 5)
                     continue;
                 Vector3 worldPoint = _snapshotWorldVertices[i];
-                if (!target.TryProject(worldPoint, out GraspGeometryTarget.Projection projection))
+                if (!batch.TryProject(worldPoint, out GraspGeometryTarget.Projection projection))
                 {
                     for (int sampleIndex = 0; sampleIndex < samples.Length; sampleIndex++)
                         samples[sampleIndex].Surface = projection;
@@ -1232,6 +1235,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         bool ProjectFingerSnapshot(GraspGeometryTarget target, int finger,
                                    ref SkinSample sample)
         {
+            var batch = new GraspGeometryTarget.ProjectionBatch(target);
             float bestAbsoluteDistance = float.PositiveInfinity;
             GraspGeometryTarget.Projection bestProjection = default;
             int bestIndex = -1;
@@ -1239,7 +1243,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             {
                 if (_fingerByVertex[i] != finger)
                     continue;
-                if (!target.TryProject(_snapshotWorldVertices[i], out var projection))
+                if (!batch.TryProject(_snapshotWorldVertices[i], out var projection))
                 {
                     sample.Surface = projection;
                     return InvalidSample(projection.InvalidReason, ref sample);
@@ -1260,6 +1264,15 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
 
         void ReadVertex(ref SkinSample sample, int vertex, GraspGeometryTarget.Projection projection)
         {
+            // Sweeps only require positions. Fetch normals on the first
+            // published vertex and reuse until the next actual BakeMesh.
+            if (_normalsPending)
+            {
+                _bakedNormals.Clear();
+                _bakedMesh.GetNormals(_bakedNormals);
+                _snapshotHasNormals = _bakedNormals.Count == _bakedVertices.Count;
+                _normalsPending = false;
+            }
             sample.Valid = true;
             sample.TipBonePath = _tipPaths[(int)sample.Finger];
             sample.HandSurfaceWorldM = _snapshotWorldVertices[vertex];

@@ -132,26 +132,66 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             if (!TryValidate(out string targetReason))
                 return Invalid(targetReason, ref result);
 
-            Vector3 local = transform.worldToLocalMatrix.MultiplyPoint3x4(sampleWorldM);
-            if (!TryProjectLocal(local, out Vector3 closest, out Vector3 normal,
-                out float signedDistance))
-                return Invalid("unsupported_shape", ref result);
+            return new ProjectionFrame(transform).Project(this, sampleWorldM, ref result);
+        }
 
-            if (!IsFinite(closest) || !IsFinite(normal) || !IsFinite(signedDistance) ||
-                normal.sqrMagnitude < Epsilon)
-                return Invalid("non_finite_projection", ref result);
+        // A single synchronous skin query can visit thousands of vertices.
+        // Validate once and retain the same transforms for this query only.
+        internal readonly struct ProjectionFrame
+        {
+            readonly Matrix4x4 worldToLocal, localToWorld, normalMatrix;
 
-            result.ObjectLocalPositionM = closest;
-            result.ObjectLocalNormal = normal.normalized;
-            result.SurfaceWorldM = transform.localToWorldMatrix.MultiplyPoint3x4(closest);
-            result.SurfaceNormalWorld = transform.localToWorldMatrix.inverse.transpose
-                .MultiplyVector(result.ObjectLocalNormal).normalized;
-            result.SignedDistanceM = signedDistance;
-            result.GeometryValid = IsFinite(result.SurfaceWorldM) && IsFinite(result.SurfaceNormalWorld) &&
-                                   result.SurfaceNormalWorld.sqrMagnitude > Epsilon;
-            if (!result.GeometryValid)
-                result.InvalidReason = "non_finite_world_projection";
-            return result.GeometryValid;
+            internal ProjectionFrame(Transform source)
+            {
+                worldToLocal = source.worldToLocalMatrix;
+                localToWorld = source.localToWorldMatrix;
+                normalMatrix = localToWorld.inverse.transpose;
+            }
+
+            internal bool Project(GraspGeometryTarget target, Vector3 sampleWorldM, ref Projection result)
+            {
+                Vector3 local = worldToLocal.MultiplyPoint3x4(sampleWorldM);
+                if (!target.TryProjectLocal(local, out Vector3 closest, out Vector3 normal,
+                    out float signedDistance))
+                    return Invalid("unsupported_shape", ref result);
+
+                if (!IsFinite(closest) || !IsFinite(normal) || !IsFinite(signedDistance) ||
+                    normal.sqrMagnitude < Epsilon)
+                    return Invalid("non_finite_projection", ref result);
+
+                result.ObjectLocalPositionM = closest;
+                result.ObjectLocalNormal = normal.normalized;
+                result.SurfaceWorldM = localToWorld.MultiplyPoint3x4(closest);
+                result.SurfaceNormalWorld = normalMatrix
+                    .MultiplyVector(result.ObjectLocalNormal).normalized;
+                result.SignedDistanceM = signedDistance;
+                result.GeometryValid = IsFinite(result.SurfaceWorldM) && IsFinite(result.SurfaceNormalWorld) &&
+                                       result.SurfaceNormalWorld.sqrMagnitude > Epsilon;
+                if (!result.GeometryValid)
+                    result.InvalidReason = "non_finite_world_projection";
+                return result.GeometryValid;
+            }
+        }
+
+        internal readonly struct ProjectionBatch
+        {
+            readonly GraspGeometryTarget target;
+            readonly ProjectionFrame frame;
+            readonly string failure;
+
+            internal ProjectionBatch(GraspGeometryTarget target)
+            {
+                this.target = target;
+                frame = target.TryValidate(out failure) ? new ProjectionFrame(target.transform) : default;
+            }
+
+            internal bool TryProject(Vector3 point, out Projection result)
+            {
+                result = new Projection { SampleWorldM = point, InvalidReason = string.Empty };
+                if (!IsFinite(point)) return Invalid("non_finite_sample", ref result);
+                if (!string.IsNullOrEmpty(failure)) return Invalid(failure, ref result);
+                return frame.Project(target, point, ref result);
+            }
         }
 
         internal bool TryProjectLocal(Vector3 local, out Vector3 closest,
