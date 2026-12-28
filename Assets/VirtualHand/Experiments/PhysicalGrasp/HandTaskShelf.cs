@@ -1,10 +1,12 @@
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN
 using System;
 using System.Collections;
 using System.IO;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+#if UNITY_EDITOR
 using UnityEditor.SceneManagement;
+#endif
 using Neuralife.VirtualHand.UpperLimb;
 using Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab;
 
@@ -22,7 +24,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         }
     }
 
-    // Desktop editor only. A single scene owns all physics, cameras and input.
+    // Desktop editor and the unified Windows launcher. A single scene owns all physics, cameras and input.
     [DefaultExecutionOrder(-8500)]
     public sealed class HandTaskShelf : MonoBehaviour
     {
@@ -98,10 +100,26 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             new Entry(4,"20","左右上肢与转腕","Arms",Arms),
             new Entry(5,"LL01","双腿与足部控制","Legs",Legs)
         };
+#if UNITY_EDITOR
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void StartShelf(){
             if(Application.isBatchMode || FindObjectOfType<HandTaskShelf>() || !Supported())return;
             new GameObject("Neuralife · 虚拟手任务").AddComponent<HandTaskShelf>();
+        }
+#endif
+        public Font MenuFont { get; set; }
+        public void ResetNavigation(){
+            if(Loading)return;
+            Current=""; Error=""; until=0; expanded=false; scroll=Vector2.zero;
+            string path=SceneManager.GetActiveScene().path;
+            page=path==Legs?5:path==Keys||path==Arms?4:path==Palm?3:0;
+        }
+        static bool Available(string path){
+#if UNITY_EDITOR
+            return File.Exists(path);
+#else
+            return SceneUtility.GetBuildIndexByScenePath(path)>=0;
+#endif
         }
         static bool Supported(){
             string p=SceneManager.GetActiveScene().path;
@@ -119,7 +137,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         string pending,notice;
         float until;
         Vector2 scroll;
-        void Awake(){DontDestroyOnLoad(gameObject);page=SceneManager.GetActiveScene().path==Palm?3:0;}
+        void Awake(){DontDestroyOnLoad(gameObject);ResetNavigation();}
         static T Get<T>() where T:Component => FindObjectOfType<T>();
         static T Need<T>() where T:Component {
             var component=Get<T>();
@@ -144,12 +162,17 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Error=reason;Loading=false;expanded=true;
             Debug.LogWarning("[HandShelf] "+reason);
         }
+        public bool CanLeave(){
+            if(Loading)return false;
+            string reason=Guard();
+            if(reason.Length==0)return true;
+            Fail(reason);
+            return false;
+        }
         public void Choose(string id){
-            if(Loading)return;
+            if(!CanLeave())return;
             var item=Array.Find(Items,x=>x.action==id);
-            if(item==null||!Supported()||!File.Exists(item.path)){Fail("没有匹配的场景，已停止");return;}
-            string guard=Guard();
-            if(guard.Length>0){Fail(guard);return;}
+            if(item==null||!Supported()||!Available(item.path)){Fail("没有匹配的场景，已停止");return;}
             if(id=="Journal"){
                 var a=Get<FunctionalAssessment>();
                 if(a&&(a.Open||a.Folder!=null)){
@@ -171,7 +194,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 var recorder=Get<UpperLimbTraceRecorder>();
                 if(recorder&&recorder.IsRecording)recorder.StopRecording();
                 Current="";
+#if UNITY_EDITOR
                 op=EditorSceneManager.LoadSceneAsyncInPlayMode(item.path,new LoadSceneParameters(LoadSceneMode.Single));
+#else
+                op=SceneManager.LoadSceneAsync(SceneUtility.GetBuildIndexByScenePath(item.path),LoadSceneMode.Single);
+#endif
                 if(op==null)throw new InvalidOperationException("场景加载失败");
             }catch(Exception ex){Fail(ex.Message);yield break;}
             yield return op;
@@ -210,12 +237,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             if(item.path==Legs){
                 var lower=Need<global::Neuralife.LowerLimb.LowerLimbLab>();
+#if UNITY_EDITOR
                 var sv=UnityEditor.SceneView.lastActiveSceneView;
                 if(sv)sv.LookAtDirect(new Vector3(0,.85f,0),Quaternion.Euler(12,151,0),1.12f);
+#endif
                 return lower.isActiveAndEnabled;
             }
+#if UNITY_EDITOR
             if(item.path==Desk && Current=="" && UnityEditor.SceneView.lastActiveSceneView)
                 UnityEditor.SceneView.lastActiveSceneView.LookAtDirect(new Vector3(0,.085f,.045f),Quaternion.Euler(38,-26,0),.54f);
+#endif
             if(item.path==Arms)return Need<UpperLimbLabPanel>().controller!=null;
             var lab=Need<PhysicalGraspLabDriver>();
             if(item.group==2){
@@ -264,7 +295,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         }
         void DrawMenu(){
             if(label==null){
-                label=new GUIStyle(GUI.skin.label){fontSize=14,alignment=TextAnchor.MiddleLeft};
+                label=new GUIStyle(GUI.skin.label){font=MenuFont?MenuFont:GUI.skin.label.font,fontSize=14,alignment=TextAnchor.MiddleLeft};
                 label.normal.textColor=Color.white;
                 button=new GUIStyle(label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};
                 heading=new GUIStyle(label){fontSize=20,fontStyle=FontStyle.Bold};

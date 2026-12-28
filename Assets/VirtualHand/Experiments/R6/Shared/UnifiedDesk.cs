@@ -2,6 +2,9 @@ using System;
 using System.IO;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+using Neuralife.VirtualHand.Experiments.PhysicalGrasp;
+#endif
 
 namespace Neuralife.Integration
 {
@@ -23,6 +26,9 @@ namespace Neuralife.Integration
         Vector2 scroll;
         Font font;
         bool loading;
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        HandTaskShelf shelf;
+#endif
         int current;
         string notice="";
         void Awake(){
@@ -30,6 +36,10 @@ namespace Neuralife.Integration
             active=this;
             DontDestroyOnLoad(gameObject);
             font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei UI","Microsoft YaHei","SimHei"},18);
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            shelf=gameObject.AddComponent<HandTaskShelf>();
+            shelf.MenuFont=font;
+#endif
             SceneManager.sceneLoaded+=Ready;
             Debug.Log("[Unified] Windows simulation "+revision);
         }
@@ -61,12 +71,36 @@ namespace Neuralife.Integration
                 // camera content independently of the desktop and IMGUI.
                 if(Camera.allCamerasCount>0)
                     CaptureCamera(Path.Combine(output,i.ToString("00")+".png"));
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+                if(requested==1 && current==1 && !loading)yield return CheckTasks(output);
+#endif
                 yield return new WaitForSecondsRealtime(.25f);
             }
             Application.logMessageReceived-=CountError;
             Debug.Log("[Unified] smoke scenes="+total+" errors="+errors);
             Application.Quit(errors==0?0:1);
         }
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        System.Collections.IEnumerator CheckTasks(string output){
+            foreach(string id in new[]{"PourMilk","CutPotato","UnscrewLid","CapPen","CarryTray","Practice","Manual","Piano","Arms","Legs","SphereTranslation"}){
+                shelf.Choose(id);
+                float limit=Time.realtimeSinceStartup+30;
+                while(shelf.Loading && Time.realtimeSinceStartup<limit)yield return null;
+                yield return new WaitForSecondsRealtime(.5f);
+                if(shelf.Loading||shelf.Error.Length!=0||shelf.Current!=id||Camera.allCamerasCount==0){
+                    Debug.LogError("[Unified] task failed "+id+" "+shelf.Error);
+                    yield break;
+                }
+                var player=FindObjectOfType<AdlPresetPlayer>();
+                var lab=FindObjectOfType<PhysicalGraspLabDriver>();
+                if(id=="PourMilk"||id=="CutPotato"||id=="UnscrewLid"||id=="CapPen"||id=="CarryTray"){
+                    if(!player||player.Running||!lab||!lab.ManualContactReady||!lab.ManualMode)
+                        Debug.LogError("[Unified] expected manual contact and idle preset "+id);
+                }
+                CaptureCamera(Path.Combine(output,id+".png"));
+            }
+        }
+#endif
         static void CaptureCamera(string path){
             var cam=Camera.main;
             if(!cam)cam=Camera.allCameras[0];
@@ -93,10 +127,16 @@ namespace Neuralife.Integration
             if(mode!=LoadSceneMode.Single)return;
             loading=false;
             current=scene.buildIndex;
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            shelf.ResetNavigation();
+#endif
             Debug.Log("[Unified] Loaded "+current+" "+scene.path);
         }
         void Open(int index){
             if(loading)return;
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            if(!shelf.CanLeave())return;
+#endif
             if(!Application.CanStreamedLevelBeLoaded(index)){notice="构建中缺少场景 "+index;return;}
             loading=true;Time.timeScale=1;
             SceneManager.LoadSceneAsync(index);
