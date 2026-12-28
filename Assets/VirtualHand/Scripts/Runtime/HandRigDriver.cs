@@ -528,6 +528,7 @@ namespace Neuralife.VirtualHand
         }
 
         HandInputRouter _controlWriter;
+        internal bool RetryBlockedPad { get; set; }
         internal bool FreeWrapJoints { get; set; }
         internal const float DesktopGraspPenetrationToleranceM = 0.00035f;
         internal ElenaSkinContactSampler GraspDeskSampler { get; set; }
@@ -770,9 +771,12 @@ namespace Neuralife.VirtualHand
                 for (int channel = first; channel < first + 4; channel++)
                     _target[channel] = Mathf.Lerp(_current[channel], requested[channel], safe);
                 bool rolling = (RollingPads & (1 << (first/4))) != 0;
-                if (FreeWrapJoints && safe < 1f && first>=4 && first<16 && requested[first]>_current[first])
-                    MoveAlongFreeJoints(first, requested, clearance);
-                else if (hasPadOffsets && SlidingSurface && safe < 1f && !rolling)
+                // At a die edge one hinge can stop before the other joints.
+                // Sweep the remaining command without changing the contact floor.
+                bool tripod = RetryBlockedPad && first < 12;
+                bool closingWrap = FreeWrapJoints && first >= 4 && first < 16 &&
+                    requested[first] > _current[first];
+                if (safe < 1f && (tripod || closingWrap || (hasPadOffsets && SlidingSurface && !rolling)))
                     MoveAlongFreeJoints(first, requested, clearance);
                 else if (SlidingSurface && (safe < 1f || rolling))
                     SlideAtContact(first, requested, clearance, rolling);
@@ -1206,6 +1210,10 @@ namespace Neuralife.VirtualHand
         readonly float[] probeControls=new float[20];
         readonly Vector3[] columns=new Vector3[4];
         public bool TryPlanPadMotion(int digit,Transform tip,Vector3 point,Vector3 delta,float[] result)
+            => TryPlanPadMotion(digit,tip,point,delta,result,0f,1f);
+
+        public bool TryPlanPadMotion(int digit,Transform tip,Vector3 point,Vector3 delta,float[] result,
+            float minSpread,float maxSpread)
         {
             if(_nativeTransforms==null || !tip || !tip.IsChildOf(transform) || digit<0 || digit>=5 ||
                 result==null || result.Length!=20 || !(delta.sqrMagnitude>0 && delta.sqrMagnitude<=.000025f))
@@ -1230,7 +1238,7 @@ namespace Neuralife.VirtualHand
             var error=delta;
             // Bounded coordinate descent on the damped local Jacobian. Saturating
             // one channel leaves the residual available to the remaining joints.
-            const float lambda=.000025f;
+            const float lambda=.000025f, maxStep=.024f;
             for(int n=0;n<14;n++)
             for(int i=0;i<4;i++)
             {
@@ -1238,7 +1246,11 @@ namespace Neuralife.VirtualHand
                 var col=columns[i];
                 float x=result[k]-_current[k];
                 float change=(Vector3.Dot(error,col)-lambda*x)/(col.sqrMagnitude+lambda);
-                float next=Mathf.Clamp01(_current[k]+Mathf.Clamp(x+change,-.024f,.024f));
+                float next=Mathf.Clamp01(_current[k]+Mathf.Clamp(x+change,-maxStep,maxStep));
+                // The leading pad may stop. The following pad can yield
+                // by at most one step, even if the controls start crossed.
+                if (i==3) next=Mathf.Clamp(next,Mathf.Min(_current[k],minSpread),
+                    Mathf.Max(_current[k]-maxStep,maxSpread));
                 error-=col*(next-result[k]);
                 result[k]=next;
             }

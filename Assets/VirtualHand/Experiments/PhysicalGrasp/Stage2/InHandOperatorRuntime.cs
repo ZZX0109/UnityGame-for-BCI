@@ -260,9 +260,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             return true;
         }
 
+        HandRigDriver dieHand;
         HandRigDriver penHand;
-        void ReleasePenSurface()
+        void ReleasePadControls()
         {
+            if (dieHand) dieHand.RetryBlockedPad=false;
+            dieHand=null;
             if (!penHand) return;
             if (penHand.SlidingSurface == activeGeometry) penHand.SlidingSurface = null;
             penHand.SetEdgeGrip(false, false);
@@ -281,7 +284,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         void Clear()
         {
             if (Action == TrainingAction.PenRegrip) SetPenOpposition(false);
-            ReleasePenSurface();
+            ReleasePadControls();
             if(physicalLab.ActiveTraining==this) physicalLab.ActiveTraining=null;
             physicalLab.ManualStopping-=Clear;
             if(activeGeometry)activeGeometry.FingerStopOffsetM=originalFingerStop;
@@ -463,7 +466,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         float lift = Mathf.Clamp(2.5f * PadGap - distance, -.0005f, .0005f);
                         delta = n * lift;
                         if (distance > 2f * PadGap)
-                            delta += back.normalized * .0005f;
+                            delta += back.normalized * (.0005f * Mathf.InverseLerp(5f*PadGap,4f*PadGap,distance));
                     }
                     else delta = correction;
                 }
@@ -476,8 +479,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         (pad.Surface.SignedDistanceM>.004f?body.transform.up*.00065f:Vector3.zero);
                 }
                 else if(Action==TrainingAction.DiceFlip)
-                    delta=correction+Vector3.Cross(Vector3.left,surface-body.position)*(.009f*direction)
-                        +Vector3.up*(.000085f*direction);
+                {
+                    // Reduce lift as the die travels up the fingers. Keep
+                    // the tangential stroke independent of the measured angle.
+                    float liftScale = Mathf.InverseLerp(.02f, .01f, -RelativeSlide);
+                    delta = correction + Vector3.Cross(Vector3.left, surface-body.position)*(.009f*direction)
+                        + Vector3.up*(.000085f*direction*liftScale);
+                }
                 else
                 {
                     // The pinch pads yield slightly along the barrel while the
@@ -502,9 +510,25 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         delta += tangent * (.00036f * pressure * Mathf.Clamp01(1f - separation / .018f));
                     }
                 }
-                planned|=sampler.handDriver.TryPlanPadMotion(j,tip,surface,delta,padPlan);
+                // Constrain lateral convergence inside the solve so flexion
+                // can still contribute when the curled pads are adjacent.
+                const float maxConvergence = .45f;
+                bool adjacent = roll && (obs.SupportMask & 6) == 6;
+                bool returningIndex = recruit && reset == 1;
+                // On index return let the middle pad yield, using the newly
+                // planned index spread. Both still undergo the skin sweep.
+                planned |= sampler.handDriver.TryPlanPadMotion(j, tip, surface, delta, padPlan,
+                    adjacent && j==1 && !returningIndex ? padPlan[11]-maxConvergence : 0f,
+                    adjacent && j==2 ? padPlan[7]+maxConvergence : 1f);
             }
             if(!planned || !physicalLab.ManualArms.TrySetHandControls(side,padPlan)) return false;
+            if(Action==TrainingAction.DiceFlip)
+            {
+                // Arm the fallback only for this authorized pad command.
+                // The post-solve observer clears it before the next input.
+                dieHand=sampler.handDriver;
+                dieHand.RetryBlockedPad=true;
+            }
             unloading=recruit;
             // Also consume the recruitment step: the free fit must not
             // mistake a support adjustment for an object motion command.
@@ -544,7 +568,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         }
         void Finish(OperatorPhase phase,string reason)
         {
-            ReleasePenSurface();
+            ReleasePadControls();
             contactDriver.ManualIntent[0]=contactDriver.ManualIntent[1]=false;
             Phase=phase;
             LastRefusal=reason;
@@ -680,8 +704,20 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             var worldGoal=new Pose(palm.position+palm.rotation*desired.position,palm.rotation*desired.rotation);
             if(!HandsClear(lab,worldGoal,true))
             {
-                LastRefusal="blocked_by_skin_or_missing_snapshot";
-                return;
+                // Near an edge only part of the measured increment may fit.
+                // Shorten both components about the current joint target.
+                bool clear=false;
+                if(rotate && measured && Mathf.Abs(travel)>1e-5f)
+                {
+                    for(int pass=0;pass<3;pass++)
+                    {
+                        desired.position=Vector3.Lerp(binding.PalmRelativePositionM,desired.position,.5f);
+                        desired.rotation=Quaternion.Slerp(binding.PalmRelativeRotationXyzw,desired.rotation,.5f);
+                        worldGoal=new Pose(palm.position+palm.rotation*desired.position,palm.rotation*desired.rotation);
+                        if(HandsClear(lab,worldGoal,true)) { clear=true; break; }
+                    }
+                }
+                if(!clear) { LastRefusal="blocked_by_skin_or_missing_snapshot"; return; }
             }
             if(!executor.TryUpdateAuthorizedPalmRelativeTarget(id,identity,palm,desired,time,
                 out var rejected,out bool clamped))
@@ -739,12 +775,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (!rotate && supported && clear)
             {
                 var driver = lab.ManualSampler(side).handDriver;
-                if (driver != penHand) ReleasePenSurface();
+                if (driver != penHand) ReleasePadControls();
                 penHand = driver;
                 penHand.SetEdgeGrip(false, true, penSupport: true);
                 penHand.SlidingSurface = activeGeometry;
             }
-            else ReleasePenSurface();
+            else ReleasePadControls();
             if(!clear || b.Separated || ((needsBaseline || generation!=b.BindingGeneration) && !supported)){
                 // Keep the physical binding and its timeout, discard only score and motion history.
                 generation=b.BindingGeneration;
