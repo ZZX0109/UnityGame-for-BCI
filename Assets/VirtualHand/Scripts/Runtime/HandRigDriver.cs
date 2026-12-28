@@ -891,9 +891,18 @@ namespace Neuralife.VirtualHand
         // uses the additional MCP/PIP/DIP excursion, in Elena local degrees.
         internal bool ManualClosure { get; private set; }
         Quaternion[] _closureDelta;
+        // Local MCP axes fitted on both mirrored Elena skins. A pure PIP
+        // hinge at the MCP folds the webbing into the palm. The distal
+        // adjustments below are relative to the closed clip, not absolute.
+        static readonly Vector3[] ClosureAxis = {
+            new Vector3(-.220996f, .615681f, -.756372f),
+            new Vector3(.055621f, .099344f, -.993497f),
+            new Vector3(.199709f, .111693f, -.973468f),
+            new Vector3(-.079309f, -.218839f, -.972533f)
+        };
         static readonly Vector3[] ExtraFlexion = {
-            new Vector3(29, 21, 0), new Vector3(21, 4, 0),
-            new Vector3(18, 31, 8), new Vector3(35, 52, 0)
+            new Vector3(19.847f, 22.3f, -2.4f), new Vector3(21, 4, 0),
+            new Vector3(18.4065f, 30.1f, 4.5f), new Vector3(36.4096f, 51.8f, -8.5f)
         };
 
         void CacheManualClosure()
@@ -910,12 +919,7 @@ namespace Neuralife.VirtualHand
                 _nativeDelta[p].ToAngleAxis(out _, out var hinge);
                 _nativeDelta[d].ToAngleAxis(out _, out var distal);
                 var extra = ExtraFlexion[f];
-                _closureDelta[m] = Quaternion.AngleAxis(extra.x, _nativeOpen[p] * hinge);
-                if (f == 3)
-                {
-                    _nativeDelta[m].ToAngleAxis(out _, out var mcp);
-                    _closureDelta[m] = Quaternion.AngleAxis(extra.x, mcp) * Quaternion.Euler(6f, -10f, 0f);
-                }
+                _closureDelta[m] = Quaternion.AngleAxis(extra.x, ClosureAxis[f]);
                 _closureDelta[p] = Quaternion.AngleAxis(extra.y, hinge);
                 _closureDelta[d] = Quaternion.AngleAxis(extra.z, distal);
             }
@@ -948,6 +952,14 @@ namespace Neuralife.VirtualHand
                     float curl = Mathf.Min(v[first], Mathf.Min(v[first+1], v[first+2]));
                     float blend = Mathf.SmoothStep(0f, 1f, (curl - .35f) / .5f);
                     rotation *= Quaternion.SlerpUnclamped(Quaternion.identity, _closureDelta[i], blend);
+                    // The ring and little MCP share weighted web vertices.
+                    // Separate their local planes by up to 1.5 degrees each
+                    // at mid-closure, with no offset at either endpoint.
+                    if (control == 12 || control == 16)
+                    {
+                        float tilt = (control == 12 ? 6f : -6f) * blend * (1f - blend);
+                        rotation *= Quaternion.AngleAxis(tilt, Vector3.right);
+                    }
                 }
                 t.localRotation = rotation;
             }
