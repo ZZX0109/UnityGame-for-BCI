@@ -135,6 +135,77 @@ namespace Neuralife.R6.Tests
             Assert.IsFalse(f.ConfirmedFist);
             Assert.IsTrue(f.Stopped);
         }
+        [Test]
+        public void ReusedInputKeepsIndependentSamplesWithoutSteadyStateClones()
+        {
+            var scale = new double[24];
+            for(int j=0;j<24;j++)scale[j]=1;
+            var weights = new double[7][];
+            for(int j=0;j<7;j++)weights[j]=new double[25];
+            weights[1][24]=4;
+            var f = new Causal(new double[24],scale,weights,new[]{.32,.27,1,.54});
+            var row = new double[9];
+            void Feed(int n)
+            {
+                row[0]=n;
+                for(int j=1;j<=8;j++)row[j]=(n%2==0?1:-1)*j;
+                f.Feed(row);
+            }
+            for(int i=0;i<=500;i++)Feed(i);
+            using var records=Unity.Profiling.ProfilerRecorder.StartNew(
+                Unity.Profiling.ProfilerCategory.Memory,"GC.Alloc",4096,
+                Unity.Profiling.ProfilerRecorderOptions.CollectOnlyOnCurrentThread |
+                Unity.Profiling.ProfilerRecorderOptions.StartImmediately);
+            int initial=records.Count;
+            var check=new byte[65536];
+            int before=records.Count;
+            for(int i=501;i<=2500;i++)Feed(i);
+            int after=records.Count;
+            System.GC.KeepAlive(check);
+            Debug.Log($"EMG input n=2000 allocEvents={after-before} calibration={before-initial}");
+            Assert.True(f.ConfirmedFist);
+            for(int j=0;j<8;j++){
+                Assert.AreEqual(j+1,f.Features[j],1e-9);
+                Assert.AreEqual(j+1,f.Features[j+8],1e-9);
+                Assert.AreEqual(398*(j+1),f.Features[j+16],1e-9);
+            }
+            Assert.Greater(before,initial);
+            Assert.AreEqual(before,after);
+        }
+
+        [Test]
+        public void SyntheticRmsMatchesTheOriginalWindowAndRejectsAFault()
+        {
+            var window = new EmgWindow();
+            var sample = new double[8];
+            var ring = new double[200,8];
+            var timer = new System.Diagnostics.Stopwatch();
+            int frames = 0;
+            for (int ms=0;ms<100000;ms++)
+            {
+                for(int c=0;c<8;c++)
+                    ring[ms%200,c]=sample[c]=System.Math.Sin((.22+.015*c)*ms)*(ms%2000<1000?.00011:.000014);
+                timer.Start();
+                bool valid=window.Feed(ms,sample);
+                timer.Stop();
+                Assert.True(valid);
+                if(ms<199 || ms%50!=49) continue;
+                frames++;
+                for(int c=0;c<8;c++)
+                {
+                    double mean=0,sum=0;
+                    for(int i=0;i<200;i++) mean+=ring[i,c]/200;
+                    for(int i=0;i<200;i++){double d=ring[i,c]-mean;sum+=d*d;}
+                    Assert.AreEqual(System.Math.Sqrt(sum/200),window.Rms[c]);
+                }
+            }
+            Debug.Log($"EMG windows={frames} ms={timer.Elapsed.TotalMilliseconds:F4}");
+            sample[7]=double.NaN;
+            Assert.False(window.Feed(100000,sample));
+            CollectionAssert.AreEqual(new double[8],window.Rms);
+            Assert.True(window.Output.Stopped);
+        }
+
         [Test] public void MissingTimeIsTerminal()
         {
             var grip=new EmgWindow();

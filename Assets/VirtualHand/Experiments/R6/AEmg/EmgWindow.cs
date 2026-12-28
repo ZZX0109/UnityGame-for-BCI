@@ -4,7 +4,7 @@ namespace Neuralife.R6
     // Standalone synthetic RMS comparator, not the trained UCI classifier.
     public sealed class EmgWindow
     {
-        readonly double[,] samples=new double[200,8];
+        readonly double[] samples=new double[8*200];
         public readonly double[] Rms=new double[8];
         public readonly VirtualGrip Output=new VirtualGrip();
         public double Closure { get; private set; }
@@ -16,7 +16,7 @@ namespace Neuralife.R6
             for(int i=0;i<8;i++)
             {
                 if (!(Math.Abs(value[i])<=1)) return Stop();
-                samples[count%200,i]=value[i];
+                samples[i*200+count%200]=value[i];
             }
             last=ms;
             if (++count<200 || count%50!=0) return true;
@@ -24,8 +24,8 @@ namespace Neuralife.R6
             for (int i=0;i<8;i++)
             {
                 double mean=0,sum=0;
-                for(int k=0;k<200;k++) mean+=samples[k,i]/200;
-                for(int k=0;k<200;k++) { double d=samples[k,i]-mean; sum+=d*d; }
+                for(int k=0;k<200;k++) mean+=samples[i*200+k]/200;
+                for(int k=0;k<200;k++) { double d=samples[i*200+k]-mean; sum+=d*d; }
                 Rms[i]=Math.Sqrt(sum/200);
                 if (Rms[i]<1e-10) return Stop();
                 level+=Rms[i]/8;

@@ -66,8 +66,13 @@ namespace Neuralife.R6
             for(int i=1;i<9;i++)if(!(Math.Abs(row[i])<=1e6)){Stop();return;}
             Last=row[0];
             if(window.Count==0)Due=Last+200;
-            window.Enqueue((double[])row.Clone());
-            while(window.Peek()[0]<=Last-200)window.Dequeue();
+            // Rows outside the half-open window can be reused. The caller may
+            // mutate its input immediately, so always keep a private snapshot.
+            double[] slot=null;
+            while(window.Count>0 && window.Peek()[0]<=Last-200)slot=window.Dequeue();
+            slot??=new double[9];
+            Array.Copy(row,slot,9);
+            window.Enqueue(slot);
             if(Last<Due)return;
             Due+=50;
             if(window.Count<10){Stop();return;}
