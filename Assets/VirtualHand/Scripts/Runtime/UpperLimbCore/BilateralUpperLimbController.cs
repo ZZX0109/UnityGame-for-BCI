@@ -1402,9 +1402,11 @@ namespace Neuralife.VirtualHand.UpperLimb
                 RejectInput(side, "Hand input requires 20 finite values in the normalized 0..1 range.");
                 return false;
             }
-            var copy = new float[20];
-            for (int i = 0; i < copy.Length; i++)
-                copy[i] = controls20[i];
+            // This buffer stays private. Snapshots and input admission make
+            // their own copies, so successive writes cannot alter history.
+            var copy = side == SeatedHandSide.Left ? leftControls20 : rightControls20;
+            if (copy == null || copy.Length != 20) copy = new float[20];
+            if (!ReferenceEquals(controls20, copy)) Array.Copy(controls20, copy, 20);
             if (RelativeGripSide == side)
                 for (int i = 0; i < copy.Length; i++)
                     if (copy[i] == 0f || _gripStart[i] == 0f) _gripStart[i] = copy[i];
@@ -1438,7 +1440,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 return false;
             }
             EnsureHandControlArrays();
-            float[] controls = (float[])(side == SeatedHandSide.Left ? leftControls20 : rightControls20).Clone();
+            float[] controls = side == SeatedHandSide.Left ? leftControls20 : rightControls20;
             controls[channel] = value;
             return TrySetHandControls(side, controls);
         }

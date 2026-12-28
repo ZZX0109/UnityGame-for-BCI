@@ -450,6 +450,76 @@ namespace Neuralife.VirtualHand.PlayTests
             }
         }
 
+        [UnityTest]
+        public IEnumerator HandControlWritesPreserveSnapshotsWithoutPerCommandGarbage()
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode(LabScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+            StopSceneTraceRecorders();
+            var arms = Object.FindObjectOfType<BilateralUpperLimbController>();
+            for (int i = 0; i < 180 && !arms.IsReady; i++) yield return null;
+            Assert.True(arms.IsReady);
+            var initial = arms.CapturePoseSnapshot();
+            var left = SeatedHandSide.Left;
+            var right = SeatedHandSide.Right;
+            try
+            {
+                var input = new float[20];
+                input[2] = .75f;
+                Assert.True(arms.TrySetHandControls(left, input));
+                input[2] = .125f;
+                Assert.True(arms.TrySetHandControls(right, input));
+                Assert.AreEqual(.75f, arms.GetHandControlValue(left, 2));
+                var captured = arms.CapturePoseSnapshot();
+                Assert.True(arms.TrySetHandControl(left, 2, .25f));
+                Assert.AreEqual(.125f, arms.GetHandControlValue(right, 2));
+                Assert.AreEqual(.75f, captured.leftHandControls20[2]);
+                input[19] = float.NaN;
+                Assert.False(arms.TrySetHandControls(left, input));
+                Assert.AreEqual(.25f, arms.GetHandControlValue(left, 2));
+                input[19] = .5f;
+                Assert.True(arms.TrySetHandControls(left, input));
+                bool accepted = true;
+                using var allocations = Unity.Profiling.ProfilerRecorder.StartNew(
+                    Unity.Profiling.ProfilerCategory.Memory, "GC.Alloc", 4096,
+                    Unity.Profiling.ProfilerRecorderOptions.CollectOnlyOnCurrentThread |
+                    Unity.Profiling.ProfilerRecorderOptions.StartImmediately);
+                long start = System.GC.GetAllocatedBytesForCurrentThread();
+                int first = allocations.Count;
+                var sample = new byte[65536];
+                int calibrated = allocations.Count;
+                long calibratedBytes = System.GC.GetAllocatedBytesForCurrentThread();
+                System.GC.KeepAlive(sample);
+                int before = allocations.Count;
+                long heap = UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong();
+                for (int i = 0; i < 512; i++)
+                {
+                    input[2] = (i & 1) * .5f;
+                    accepted &= arms.TrySetHandControls(left, input);
+                }
+                int middle = allocations.Count;
+                long heapMiddle = UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong();
+                long split = System.GC.GetAllocatedBytesForCurrentThread();
+                for (int i = 0; i < 512; i++)
+                    accepted &= arms.TrySetHandControl(right, 2, (i & 1) * .25f);
+                long end = System.GC.GetAllocatedBytesForCurrentThread();
+                int after = allocations.Count;
+                long heapEnd = UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong();
+                Debug.Log($"HandWrites n=512 calibration={calibrated-first}/{calibratedBytes-start} fullEvents={middle-before} individualEvents={after-middle} fullHeapDelta={heapMiddle-heap} individualHeapDelta={heapEnd-heapMiddle} threadBytes={end-calibratedBytes}");
+                Assert.Greater(calibrated, first, "GC.Alloc must detect an explicit allocation");
+                Assert.AreEqual(before, after);
+                Assert.True(accepted);
+                Assert.AreEqual(.5f, arms.GetHandControlValue(left, 2));
+                Assert.AreEqual(.25f, arms.GetHandControlValue(right, 2));
+                Assert.AreEqual(.125f, captured.rightHandControls20[2]);
+                Assert.AreEqual(0L, end - calibratedBytes);
+            }
+            finally
+            {
+                arms.TrySetHandControls(left, initial.leftHandControls20);
+                arms.TrySetHandControls(right, initial.rightHandControls20);
+            }
+        }
+
         // Reconstruct the slider endpoints from the U-ARM 02/03 captures. The
         // original mouse timing is unknown. Compare distal skin to palm skin.
         [UnityTest]
