@@ -191,7 +191,7 @@ def run(frames,mode,policy='none',strength=1.,kind='cup',fault='',goal=.096,seed
     rows=[]
     idx=0
     ticks=550
-    if frames[0].origin=='manual-replay':
+    if frames[0].origin in ('manual-replay','eeg','motor/1'):
         ticks=(frames[-1].received+9)//10+1
     for i in range(ticks):
         t=i*10
