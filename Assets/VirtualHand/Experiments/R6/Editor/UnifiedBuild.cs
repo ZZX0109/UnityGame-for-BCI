@@ -21,7 +21,13 @@ public static class UnifiedBuild
             WorkingDirectory=Directory.GetParent(Application.dataPath).FullName};
         try{using(var p=System.Diagnostics.Process.Start(info)){
             string rev=p.StandardOutput.ReadToEnd().Trim();
-            if(p.WaitForExit(4000)&&p.ExitCode==0&&rev.Length==40)return rev;
+            if(p.WaitForExit(4000)&&p.ExitCode==0&&rev.Length==40){
+                info.Arguments="rev-parse --abbrev-ref HEAD";
+                using(var branch=System.Diagnostics.Process.Start(info)){
+                    string name=branch.StandardOutput.ReadToEnd().Trim();
+                    if(branch.WaitForExit(4000)&&branch.ExitCode==0)return name+"  "+rev;
+                }
+            }
         }}catch(Exception e){Debug.LogWarning(e.Message);}
         return "Git SHA unavailable";
     }

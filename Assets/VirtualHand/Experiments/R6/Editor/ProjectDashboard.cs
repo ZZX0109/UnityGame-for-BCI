@@ -55,6 +55,18 @@ namespace Neuralife.R6.Editor
             if(action.Length==0)return;
             EditorApplication.delayCall+=()=>{
                 if(!EditorApplication.isPlaying)return;
+                if(action.StartsWith("Dual/")){
+                    int id=int.Parse(action.Substring(5));
+                    if(id==4){
+                        var arm=FindObjectOfType<InspireLab>();
+                        if(arm)arm.StartAdaptive(0,.044f,0,false,true,true);
+                        else Debug.LogError("缺少七轴臂场景");
+                    }else{
+                        var desk=new GameObject("Offline").AddComponent<UnifiedDesk>();
+                        desk.revision=UnifiedBuild.Revision();desk.OpenDual(id);
+                    }
+                    return;
+                }
                 if(action.StartsWith("RH5/")){
                     var lab=FindObjectOfType<InspireLab>();
                     if(lab)lab.Switch(action=="RH5/0"?Feed.Manual:Feed.Points);
@@ -85,9 +97,22 @@ namespace Neuralife.R6.Editor
             EditorGUILayout.HelpBox((playing?"运行或切换中   ":"编辑中   ")+UnityEngine.SceneManagement.SceneManager.GetActiveScene().name+
                 "    •    "+EditorUserBuildSettings.activeBuildTarget+"    •    未经人工验收",MessageType.Info);
             using(new EditorGUI.DisabledScope(playing)){
-                tab=GUILayout.Toolbar(tab,new[]{"桌面模拟","VR 场景","研究与康复"});
+                tab=GUILayout.Toolbar(tab,new[]{"桌面模拟","VR 场景","研究与康复","外骨骼与遥操作"});
                 GUILayout.Space(8);
-                if(tab==2){
+                if(tab==3){
+                    EditorGUILayout.HelpBox("仅限软件模拟 · F5 重开面板 · 退出前请导出。七轴臂使用原场景。",MessageType.Info);
+                    for(int i=0;i<DualPanel.Titles.Length;i++){
+                        if(!GUILayout.Button(DualPanel.Titles[i],GUILayout.Height(30)))continue;
+                        if(!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())break;
+                        if(i==4)EditorSceneManager.OpenScene(UnifiedDesk.Paths[8]);
+                        else {
+                            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
+                            new GameObject("Camera").AddComponent<Camera>();
+                        }
+                        SessionState.SetString(Pending,"Dual/"+i);
+                        EditorApplication.isPlaying=true;break;
+                    }
+                }else if(tab==2){
                     page=EditorGUILayout.Popup("R6 模块",page,Pages);
                     if(GUILayout.Button("打开 R6 模块与联合任务"))Menu("R6/"+Pages[page]);
                     module=EditorGUILayout.IntSlider("R5 任务",module+1,1,12)-1;

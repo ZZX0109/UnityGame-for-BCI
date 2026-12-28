@@ -30,6 +30,50 @@ namespace Neuralife.Integration
         HandTaskShelf shelf;
 #endif
         int current;
+        public DualPanel Panel {get;private set;}
+        public bool armRequested;
+        public void OpenDual(int page){
+            if(loading)return;
+            Panel=null;
+            if(page==4){
+                armRequested=true;
+                Open(9);
+                return;
+            }
+            Panel=new DualPanel(page,revision);
+        }
+        public void ReturnHome(){
+            Panel=null;armRequested=false;
+            if(current!=0)Open(0);
+        }
+        void OnApplicationFocus(bool focused){if(!focused)Panel?.Stop();}
+        System.Collections.IEnumerator Arm(){
+            yield return null;
+            var lab=FindObjectOfType<Neuralife.G2.InspireLab>();
+            if(!lab){Debug.LogError("缺少七轴臂场景");yield break;}
+            lab.StartAdaptive(0,.044f,0,false,true,true);
+        }
+        System.Collections.IEnumerator CheckDual(string output){
+            for(int n=0;n<DualPanel.Titles.Length;n++){
+                OpenDual(n);
+                float limit=Time.realtimeSinceStartup+45;
+                while(loading&&Time.realtimeSinceStartup<limit)yield return null;
+                yield return null;yield return null;
+                if(n==4){
+                    if(current!=9||!FindObjectOfType<Neuralife.G2.InspireLab>())Debug.LogError("arm page");
+                }else{
+                    var id=Panel.State.session;
+                    Panel.Seek(250);Panel.Stop();Panel.Seek(450);
+                    if(Panel.State.ms!=250||!Panel.State.stopped)Debug.LogError("stop");
+                    Panel.Export(output);OpenDual(n);
+                    if(Panel.State.session==id||Panel.State.stopped)Debug.LogError("restart");
+                }
+                ReturnHome();
+                while(loading&&Time.realtimeSinceStartup<limit)yield return null;
+                if(Panel!=null||current!=0)Debug.LogError("return");
+                Debug.Log("[Dual] checked "+n);
+            }
+        }
         string notice="";
         void Awake(){
             if(active && active!=this){Destroy(gameObject);return;}
@@ -76,6 +120,7 @@ namespace Neuralife.Integration
 #endif
                 yield return new WaitForSecondsRealtime(.25f);
             }
+            yield return CheckDual(output);
             Application.logMessageReceived-=CountError;
             Debug.Log("[Unified] smoke scenes="+total+" errors="+errors);
             Application.Quit(errors==0?0:1);
@@ -139,6 +184,7 @@ namespace Neuralife.Integration
             if(mode!=LoadSceneMode.Single)return;
             loading=false;
             current=scene.buildIndex;
+            if(current==9&&armRequested)StartCoroutine(Arm());
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
             shelf.ResetNavigation();
 #endif
@@ -154,13 +200,17 @@ namespace Neuralife.Integration
             SceneManager.LoadSceneAsync(index);
         }
         void Update(){
-            if(Input.GetKeyDown(KeyCode.F1))Open(0);
-            else if(Input.GetKeyDown(KeyCode.F5))Open(current);
+            if(Input.GetKeyDown(KeyCode.F1))ReturnHome();
+            else if(Input.GetKeyDown(KeyCode.F5)){
+                if(Panel!=null)OpenDual(Panel.Page);else Open(current);
+            }else Panel?.Advance(Time.unscaledDeltaTime);
         }
         void OnGUI(){
+            if(current==9&&armRequested)GUI.Label(new Rect(12,Screen.height-30,Screen.width-24,26),revision+"  T / DEX / RH5 R / SIM / proxy / offline / F1 menu");
             if(current!=0||loading)return;
             var old=GUI.skin.font;
             GUI.skin.font=font;
+            if(Panel!=null){Panel.Draw();GUI.skin.font=old;return;}
             float width=Mathf.Min(900,Screen.width-24);
             GUILayout.BeginArea(new Rect((Screen.width-width)/2,16,width,Screen.height-32),GUI.skin.box);
             scroll=GUILayout.BeginScrollView(scroll);
@@ -168,6 +218,13 @@ namespace Neuralife.Integration
             GUILayout.Label("   NEURALIFE     /     研究与康复训练     •     Windows 模拟",new GUIStyle(GUI.skin.label){fontSize=24});
             GUILayout.Label("     "+revision+"      F1 返回目录     F5 重开当前场景     切换前请先保存试次");
             GUILayout.Space(16);
+            GUILayout.Label("外骨骼与遥操作    •    仅限本地模拟");
+            for(int i=0;i<DualPanel.Titles.Length;i++){
+                if(i%3==0)GUILayout.BeginHorizontal();
+                if(GUILayout.Button(DualPanel.Titles[i],GUILayout.Height(32),GUILayout.Width((width-40)/3)))OpenDual(i);
+                if(i%3==2||i==DualPanel.Titles.Length-1)GUILayout.EndHorizontal();
+            }
+            GUILayout.Space(14);
             Grid("01    人体与虚拟设备",1,Names);
             Grid("02    R6 研究实验",1+Paths.Length,new[]{"A 肌电","B 工具","C 柔性物体","D 抓握与搬运","E 人体重建","F 外骨骼"});
             Grid("03    R5 康复任务",7+Paths.Length,new[]{"M01 坐姿踩踏与步态","M02 镜像与双侧协同","M03 躯干与伸手轨迹","M04 左右空间搜索","M05 隐藏手与位置再现","M06 虚拟轮椅路线记忆","M07 辅助交流板","M08 双杯选择与共享控制","M09 模拟卧室控制","M10 面部动作反馈","M11 虚拟末端迁移","M12 观察与运动想象"});
