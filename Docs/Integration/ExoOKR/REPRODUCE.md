@@ -8,7 +8,7 @@
 python -B -m Tools.DualTrack --out ../DualDemo-New --all --pack
 ```
 
-打开新目录 index.html。results.json 记录版本、输入、全部试次和分层结果。results.csv 对应 11 对主试次，matrix.csv 为 315 组基准，challenges/opposed.csv 为另设握距的 270 组，二者分别计数。每对的 input.json 是冻结输入，R.json、T.json 和同名 CSV 是独立积分记录。页面播放只显示已有结果。重新运行时指定 --input 会重新积分。Unity 资源 DualExamples.json 只含合成样本的稀疏时间点及首差和异常帧，来源为 9f763f20，禁止将外部数据打包。
+打开新目录 index.html。results.json 记录版本、输入、全部试次和分层结果。results.csv 对应 11 对主试次，matrix.csv 为 315 组基准，challenges/opposed.csv 为另设握距的 315 组，二者分别计数。每对的 input.json 是冻结输入，R.json、T.json 和同名 CSV 是独立积分记录。页面播放只显示已有结果。重新运行时指定 --input 会重新积分。Unity 资源 DualExamples.json 只含合成样本的稀疏时间点及首差和异常帧，来源为 9f763f20，禁止将外部数据打包。
 
 ```powershell
 python -B -m unittest discover -s Tools/DualTrack -t . -v
@@ -16,6 +16,10 @@ python -B -m Tools.DualTrack --mode R --input ../DualDemo-New/bounded/input.json
 python -B -m Tools.DualTrack --mode T --input ../DualDemo-New/bounded/input.json --out ../Tele-New
 python -B -m Tools.DualTrack --input ../DualDemo-New/reference/input.json --out ../Compare-New
 python -B Tools/DualTrack/ui_check.py ../DualDemo-New/index.html
+python -B -m Tools.DualTrack.review ../DualDemo-New
+python -B Tools/DualTrack/review_check.py ../DualDemo-New/assembly.html
+python -B -m Tools.DualTrack.audit ../DualDemo-New ../Audit-New
+python -B -m Tools.DualTrack.selection ../Selection-New
 ```
 
 单路 R 的缺省为限速按需、强度 1。配对复算默认强度 0.55。重算时保持模型、策略、强度、采样和种子才可与某一已有结果比对。手动文件用 freeze 保存，单位与通道版本由 common.py 校验。带 --motor 时同时提供匹配的 --input，解码器文件为右手 neuralife.motor/1 外部 JSONL。末包必须 STOP，明确授权且时钟相同才能配对。无独立力矩时不推断真实主动功。输入不完整、缺外部许可或跨时钟不做生理判断。合成数据和自有假设不能作为实测标定。
@@ -83,4 +87,4 @@ PyBullet 单独在 Python 3.11、NumPy 1.26.4、PyBullet 3.2.7 环境执行 pyth
 
 ## 恢复
 
-在干净目录用 git clone --local --no-hardlinks Dual Dual-Rebuild，从本地保留的提交恢复。回到原基线时在新副本执行 git switch --detach dd37fb1dfa4c0840642c12521e3835feb44036b8。保持现有开发树和原 Win5 不动。离线本地提交未推送，远端仓库无法单独恢复本轮源码。回退核验见 [当前交接](CURRENT.md)。
+在干净目录用 git clone --local --no-hardlinks Dual Dual-Rebuild，从本地保留的提交恢复。回到原基线时在新副本执行 git switch --detach dd37fb1dfa4c0840642c12521e3835feb44036b8。保持现有开发树和原 Win5 不动。原始测试数据、可执行文件及可选详细网格不在源码内。回退核验见 [当前交接](CURRENT.md)。

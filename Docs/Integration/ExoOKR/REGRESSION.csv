@@ -8,7 +8,7 @@ Neuralife.Rehab.Tests.ArmPhysics.CancelDuringLift,Failed,Failed,Expected: not nu
 Neuralife.Rehab.Tests.ArmPhysics.LeftCup,Failed,Failed,missing grip or lift   Expected: True   But was:  False
 Neuralife.Rehab.Tests.ArmPhysics.RightCup,Failed,Failed,missing grip or lift   Expected: True   But was:  False
 Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.TwoHandsPlayConcurrentPianoChordFromSpatialContacts,Failed,Failed,both actual fingertip contacts must create one piano onset each; onsets=1 terminals=0 refusals=0
-Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.TwoHandsTypeDifferentLettersWithConcurrentSpatialContacts,Failed,Failed,both concurrent contacts must release without leaving a held key   Expected: <empty>   But was: 
+Neuralife.VirtualHand.PlayTests.CODEXH12005ScenePlayModeTests.TwoHandsTypeDifferentLettersWithConcurrentSpatialContacts,Failed,Failed,both concurrent contacts must release without leaving a held key   Expected: <empty>   But was:
 Neuralife.VirtualHand.PlayTests.FunctionalAssessmentTests.CylinderFixedFingerInput,Skipped,Skipped,Set NL06_MATRIX=compare and NL06_EVIDENCE to a new local results directory.
 Neuralife.VirtualHand.PlayTests.FunctionalAssessmentTests.CylinderMatrix,Skipped,Skipped,Set NL06_MATRIX=30 and NL06_EVIDENCE to a new local results directory.
 Neuralife.VirtualHand.PlayTests.FunctionalAssessmentTests.CylinderOriginalNineInputs,Skipped,Skipped,Set NL06_MATRIX=nine and NL06_EVIDENCE to a new local results directory.

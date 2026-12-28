@@ -1,4 +1,6 @@
-# 复用边界与接通清单
+# 开工时的复用边界与接通清单
+
+本表记录改动前状态，当前结果见 [交接页](CURRENT.md)。
 
 缩写 E 指 Assets/VirtualHand/Experiments。原分支及场景逐项沿用 [入口表](../FEATURE_INVENTORY.md) 和 [设备表](../DEVICE_SUPPORT.md)。同级证据目录的各 SHA.txt 列出逐路径 blob 结果。
 
