@@ -1078,6 +1078,85 @@ class LogicTests
         Check(scores==0 && exports==0,"incomplete grasp evidence cannot certify a success on re-export");
     }
 
+    // Inject synthetic packets and clocks in memory. A missed callback just
+    // before actual dispatch is different from missing the first grasp frame.
+    static void DispatchGaps(string file)
+    {
+        int cases=0, lost=0, inflated=0, clocks=0, exports=0;
+        foreach(string model in new[]{"M1","tangent"})
+        foreach(int delay in new[]{0,25,50,75,100,125})
+        foreach(string gap in new[]{"none","before","cross","start","during","missingBefore","missingStart"})
+        foreach(bool early in new[]{false,true})
+        {
+            cases++;
+            long now=0;
+            var input=new System.Collections.Generic.Queue<byte[]>();
+            using var m=new MotorSession(MotorTask.Assistance,false,"live",null,null,
+                ()=>input.Count==0?null:input.Dequeue(),()=>now);
+            var log=new MotorReport(m);
+            int dispatch=2000+delay, end=dispatch+(early?125:400);
+            for(int t=0;t<=end;t+=25)
+            {
+                int u=t-dispatch;
+                now=10000+t;
+                if(t<2000 && t%125==0 || u>=0 && u%125==0 || u==400)
+                {
+                    int n=t<2000?t/125:16+u/125;
+                    bool stop=u==400;
+                    string prediction=n<16 || stop?null:n<18?"CLOSE":"OPEN";
+                    int source=stop?2376:125*n;
+                    var p=new MotorPacket{session=m.Id,origin="live",model=model,unit="uV",hz=512,
+                        channels=61,seq=stop?20:n,tMs=source,sentMs=10000+source,
+                        command=stop?"STOP":prediction??"REST",decision=n==16 || n==18,
+                        prediction=prediction,score=prediction==null?null:.85,reason=stop?"end":n<16?"warmup":""};
+                    input.Enqueue(System.Text.Encoding.UTF8.GetBytes(Neuralife.Sdk.Wire.Encode(p)));
+                }
+                m.Step(t);
+                bool before=u==-50 || u==-25, start=u>=0 && u<125;
+                if(gap=="before" && before || gap=="cross" && (before || start) ||
+                   gap=="start" && start || gap=="during" && (u==50 || u==75)) continue;
+                bool absent=gap=="missingBefore" && before || gap=="missingStart" && start;
+                var lanes=absent?null:Enumerable.Range(0,3).Select(i=>new MotorLane{
+                    state="synthetic",geometry=true,dropped=false,grip=u>=150 && u<250,released=u==250,
+                    closure=u<25 || u>=250?0:u<150?.5:1
+                }).ToArray();
+                log.Add(m,new MotorTick{ms=t,lanes=lanes});
+                log.Add(m,new MotorTick{ms=t});
+            }
+            if(early) m.Gate.Stop("manual_stop");
+            log.Add(m,new MotorTick{ms=end});
+            bool incomplete=gap is "start" or "cross" or "missingStart";
+            bool success=!early && !incomplete && gap!="during";
+            var s=log.Summary;
+            if(s.termination!=(early?"manual_stop":"end") || log.Ticks.Count(t=>t.command=="STOP")!=1 ||
+               s.attempts.Any(n=>n!=1) || s.missingFrames.Any(n=>n!=(gap=="missingBefore"?2:gap=="missingStart"?5:0)))
+                throw new Exception("unexpected delayed trial boundary");
+            if(success && s.successes.Any(n=>n!=1)) lost++;
+            if(!success && s.successes.Any(n=>n!=0)) inflated++;
+            var heartbeat=log.Ticks.Single(r=>r.ms==dispatch+125 && r.command=="CLOSE");
+            var active=log.Ticks.Where(r=>r.command=="CLOSE").ToList();
+            // Explicit absent lanes preserve the previous frame as the
+            // reference. With no callback the recovery frame is the reference.
+            int response=gap=="missingStart"?125:incomplete?150:25;
+            if(heartbeat.dispatchMs!=null || heartbeat.sourceMs!=2125 || heartbeat.decision ||
+               active.Any(r=>r.dispatchMs!=(r.ms==dispatch?delay:(int?)null) ||
+                 r.lanes?.Any(l=>l.responseMs!=(r.ms==dispatch+response?delay+response:(int?)null) ||
+                                 l.completeMs!=(r.ms==dispatch+150?delay+150:(int?)null))==true)) clocks++;
+            string first=log.Export(Path.GetDirectoryName(file));
+            m.Step(end+25);
+            log.Add(m,new MotorTick{ms=end+25});
+            string repeat=log.Export(Path.GetDirectoryName(file));
+            using var json=System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(repeat,"results.json")));
+            if(json.RootElement.GetProperty("summary").GetProperty("successes")[0].GetInt32()!=s.successes[0] ||
+               first==repeat || new[]{"results.json","frames.csv","report.html"}.Any(name=>
+                 !File.ReadAllBytes(Path.Combine(first,name)).SequenceEqual(File.ReadAllBytes(Path.Combine(repeat,name)))))
+                exports++;
+        }
+        Console.WriteLine($"dispatch gaps={cases} lost={lost} inflated={inflated} clocks={clocks} exports={exports}");
+        Check(lost==0 && inflated==0,"only gaps during an applied grasp invalidate its evidence");
+        Check(clocks==0 && exports==0,"delayed dispatch preserves source time, heartbeat and repeated exports");
+    }
+
     static void InterruptedExports(string file)
     {
         const string csv="R2_INTENT,0,SIM\n0,0,REST\n1,100,CLOSE\n2,200,HOLD\n3,300,REJECT\n"+
@@ -1615,6 +1694,7 @@ class LogicTests
         CoverageRounds(args[0]);
         GapResponse(args[0]);
         OffGridResponse(args[0]);
+        DispatchGaps(args[0]);
         ReportWrites(args[0]);
         RepeatedPresetSteps();
         var takeover = new MotorGate("new","external");

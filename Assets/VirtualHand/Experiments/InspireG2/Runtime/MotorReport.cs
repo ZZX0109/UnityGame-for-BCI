@@ -113,7 +113,7 @@ namespace Neuralife.G2
             bool closing, responded, complete, awaitingGrip, attempt, releasing, held, invalid, wasDropped, released;
 
             public void Add(int i, MotorSummary s, MotorTick row, MotorLane lane, bool newMotion,
-                            int? motionSince, bool wrap)
+                            (int? sourceMs, int? appliedMs) motion, bool wrap)
             {
                 bool adjacent=row.ms-lastFrameMs==25;
                 if (!adjacent)
@@ -136,7 +136,7 @@ namespace Neuralife.G2
                 // rejection and the next CLOSE were both missed by the report.
                 if (newMotion)
                 {
-                    onset=row.command=="REJECT" ? null : motionSince;
+                    onset=row.command=="REJECT" ? null : motion.sourceMs;
                     // A movement across a blind interval before this command
                     // cannot be attributed to it. Preserve a measured zero.
                     baseline=adjacent?prior:null;
@@ -157,7 +157,7 @@ namespace Neuralife.G2
                         releasing=held=released=false;
                         // A gap entirely before this request does not taint
                         // it. A dispatch delay alone is not a missing callback.
-                        invalid=!adjacent && onset<=row.ms-25;
+                        invalid=motion.appliedMs<row.ms;
                     }
                 }
                 prior=lane?.closure;
@@ -296,7 +296,10 @@ namespace Neuralife.G2
             if (row.lanes!=null && row.lanes.All(l=>l!=null))
                 row.deviation=row.lanes.Max(l=>l.closure)-row.lanes.Min(l=>l.closure);
             if (!stopped)
-                for (int i=0;i<3;i++) trackers[i].Add(i,s,row,row.lanes?[i],newMotion,m.Gate.MotionSince,m.Wrap);
+            {
+                var motion=(m.Gate.MotionSince,m.MotionAppliedMs);
+                for (int i=0;i<3;i++) trackers[i].Add(i,s,row,row.lanes?[i],newMotion,motion,m.Wrap);
+            }
             // Never retain caller-owned buffers. In particular, using one
             // again for manual STOP must not overwrite the preceding action.
             var snapshot=row.Snapshot();

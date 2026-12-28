@@ -42,6 +42,10 @@ namespace Neuralife.G2
         public int LastStepMs { get; private set; }
         public int? RejectedStepMs { get; private set; }
         public int AppliedMs { get; private set; }
+        // AppliedMs follows each packet, including heartbeats. The first
+        // applied step of the current motion is the coverage boundary.
+        int motionAppliedMs;
+        internal int? MotionAppliedMs => Gate.MotionSince.HasValue ? motionAppliedMs : null;
         public int? DelayMs => !Decision || Gate.Stopped || Gate.Last == null || Gate.Last.tMs>AppliedMs
             ? null : AppliedMs-Gate.Last.tMs;
         readonly List<MotorPacket> rows;
@@ -189,6 +193,7 @@ namespace Neuralife.G2
         {
             Decision = false;
             var previous = Gate.Last;
+            var previousMotion = Gate.MotionSince;
             // The simulation clock may move backwards even when the new
             // value still exceeds Last.tMs. Reject before reading the queue.
             if (Live && !Gate.Stopped && ms<LastStepMs)
@@ -214,6 +219,7 @@ namespace Neuralife.G2
             if (Gate.Last != previous)
             {
                 AppliedMs = ms;
+                if (Gate.MotionSince!=previousMotion && !Gate.Stopped) motionAppliedMs=ms;
                 Decision = Gate.Last.decision && !Gate.Stopped;
             }
             Fusion = Task == MotorTask.Gaze && Gaze.Update(ms, Looking,
