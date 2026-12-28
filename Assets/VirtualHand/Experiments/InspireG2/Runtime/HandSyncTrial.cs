@@ -59,24 +59,46 @@ namespace Neuralife.G2
         // Named control space. Legacy thumb roll and two finger spreads are centred at .5.
         public static readonly string[] Channels=GloveFingers.Names.SelectMany(f=>
             (f=="Thumb"?new[]{"CMC","MCP","IP","Opposition"}:new[]{"MCP","PIP","DIP","Spread"}).Select(j=>f+"."+j)).ToArray();
+        // Build the finite vocabulary once. The model order is still read on
+        // every call so that imports and reordered models cannot use stale indices.
+        static readonly string[] JointSuffixes = { "_yaw_joint", "_mcp_joint", "_pip_joint", "_dip_joint" };
+        static readonly System.Collections.Generic.Dictionary<string, int> JointCodes = BuildJointCodes();
+
+        static System.Collections.Generic.Dictionary<string, int> BuildJointCodes()
+        {
+            var codes = new System.Collections.Generic.Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            for (int digit = 0; digit < GloveFingers.Names.Length; digit++)
+            for (int k = 0; k < JointSuffixes.Length; k++)
+            {
+                var name = GloveFingers.Names[digit];
+                codes["right_" + name + JointSuffixes[k]] = digit * 4 + k;
+                if (string.Equals(name, "little", StringComparison.OrdinalIgnoreCase))
+                    codes["right_pinky" + JointSuffixes[k]] = digit * 4 + k;
+            }
+            return codes;
+        }
+
         static float[] Drive(Mechanism model,float[] c,float[] wrap)
         {
             // Re-index the existing 20-channel retarget coordinates, then resolve by the
             // G2 joint names so the recorded vector is in the loaded model's order.
+            if (model?.names?.Length != 13) throw new ArgumentException("Expected 13 joints");
+            int seen = 0;
             var target=new float[13];
             for(int i=0;i<target.Length;i++)
             {
                 string joint=model.names[i];
-                if(!joint.StartsWith("right_",StringComparison.Ordinal) || !joint.EndsWith("_joint",StringComparison.Ordinal))
+                if (joint == null || !JointCodes.TryGetValue(joint, out int code) ||
+                    !joint.StartsWith("right_", StringComparison.Ordinal) ||
+                    !joint.EndsWith(JointSuffixes[code & 3], StringComparison.Ordinal) ||
+                    (seen & (1 << code)) != 0)
                     throw new ArgumentException(joint);
-                var parts=joint.Split('_');
-                int digit=Array.FindIndex(GloveFingers.Names,n=>string.Equals(n,parts[1]=="pinky"?"little":parts[1],StringComparison.OrdinalIgnoreCase));
-                if(digit<0) throw new ArgumentException(joint);
-                int offset=4*digit;
-                float t=parts[2] switch {
-                    "yaw"=>digit==0 ? Mathf.Clamp01(.82f*c[0]+2*(c[3]-.5f)) : 1-2*c[offset+3],
-                    "mcp"=>digit==0 ? .5f*(c[0]+c[1]) : c[offset],
-                    "pip"=>c[offset+1], "dip"=>c[offset+2],
+                seen |= 1 << code;
+                int offset = code & ~3;
+                float t=(code & 3) switch {
+                    0=>offset==0 ? Mathf.Clamp01(.82f*c[0]+2*(c[3]-.5f)) : 1-2*c[offset+3],
+                    1=>offset==0 ? .5f*(c[0]+c[1]) : c[offset],
+                    2=>c[offset+1], 3=>c[offset+2],
                     _=>throw new ArgumentException(joint)
                 };
                 target[i]=wrap==null ? model.zero[i]+model.sign[i]*t*model.hi[i] : wrap[i]*c[offset];

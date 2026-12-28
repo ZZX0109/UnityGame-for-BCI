@@ -21,7 +21,8 @@ namespace Neuralife.G2.Play
             yield return null;lab=Object.FindObjectOfType<InspireLab>();
         }
         [SetUp] public void EnsureOutput()=>Directory.CreateDirectory(D);
-        const string D="Results/InspireG2/";
+        static string D => (System.Environment.GetEnvironmentVariable("NL_ARM_TRIALS") ?? "Results/InspireG2")
+            + Path.DirectorySeparatorChar;
         [UnityTest] public IEnumerator Transfer()
         {
             yield return Load();

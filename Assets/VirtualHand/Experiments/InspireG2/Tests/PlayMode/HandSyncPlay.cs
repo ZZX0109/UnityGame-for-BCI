@@ -20,7 +20,7 @@ namespace Neuralife.G2.Play
             yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(Scene,new LoadSceneParameters(LoadSceneMode.Single));
             var lab=UnityEngine.Object.FindObjectOfType<HandSyncLab>();
             lab.Playing=false;
-            string dir="BuildOutput/HandSync/Trials";
+            string dir=Environment.GetEnvironmentVariable("NL_SYNC_TRIALS") ?? "BuildOutput/HandSync/Trials";
             Directory.CreateDirectory(dir);
             Assert.NotNull(lab.Garment);
             Assert.IsTrue(lab.Worn.HasNativeProfileBindings);
