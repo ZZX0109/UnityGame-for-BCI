@@ -445,6 +445,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (hand && hand.handDriver && hand.handDriver.GraspDeskSampler == hand)
             {
                 hand.handDriver.GraspDeskSampler = null;
+                hand.handDriver.GuardFreeRing = false;
                 hand.handDriver.GuardEdgeSpread = false;
                 hand.handDriver.SetEdgeGrip(false, false);
                 hand.handDriver.SlidingSurface = null;
@@ -545,6 +546,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     supportSurfaceCollider ? supportSurfaceCollider.bounds : default, null);
                 hand.handDriver.GraspDeskSampler = hand;
                 hand.handDriver.SlidingSurface = _sweptProp;
+                hand.handDriver.GuardFreeRing = SurfaceCylinder;
                 hand.handDriver.GuardEdgeSpread = SelectedScenario ==
                     InHandManipulationScenario.FingerTransferRegrasp;
                 hand.handDriver.SetEdgeGrip(hand.handDriver.GuardEdgeSpread, false);

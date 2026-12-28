@@ -529,6 +529,7 @@ namespace Neuralife.VirtualHand
         internal ElenaSkinContactSampler GraspDeskSampler { get; set; }
         internal GraspGeometryTarget SlidingSurface { get; set; }
 
+        internal bool GuardFreeRing { get; set; }
         internal bool GuardEdgeSpread { get; set; }
         bool edgeGrip;
         float? loadedArch;
@@ -685,6 +686,15 @@ namespace Neuralife.VirtualHand
             {
                 for (int i = 0; i < 20; i++)
                     padTargets[i] = Mathf.Clamp01(requested[i] + padOffsets[i]);
+                requested = padTargets;
+            }
+            // Approaching the cap, the idle ring MCP may converge on a
+            // loaded middle finger. Restrict only excess inward spread and
+            // sweep the result through the same full-skin collision limits.
+            if (GuardFreeRing && SlidingSurface && requested[11] + requested[15] < .4f)
+            {
+                if (requested != padTargets) Array.Copy(requested, padTargets, 20);
+                padTargets[15] = .4f - requested[11];
                 requested = padTargets;
             }
             var geometry = GraspDeskSampler.ReadDeskState();
