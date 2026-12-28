@@ -75,6 +75,7 @@ namespace Neuralife.LowerLimb
         {
             foreach(var leg in legs)leg.Reset();
             squat=phase=blend=travel=demoTime=0;
+            halfPhase=lead=landing=beltStep=0; supportSide=0;
             demo=paused=running=false;
             motion=0;progress=lean=tilt=0;transition=false;
         }
@@ -106,7 +107,11 @@ namespace Neuralife.LowerLimb
         }
         void Update()
         {
-            if(StudyTick())return;
+            if (StudyTick())
+            {
+                if (mode == 2 && blend > 0f) SetSteadyPhase();
+                return;
+            }
             if(transition){progress=Mathf.MoveTowards(progress,0,Time.deltaTime*.53f);if(progress<=0)transition=false;}
             if(Input.GetKeyDown(KeyCode.Escape))Application.Quit();
             if(Input.GetKeyDown(KeyCode.Alpha1))Switch(0);
@@ -137,23 +142,72 @@ namespace Neuralife.LowerLimb
                     SetAngle(axis,wave*wave*(u<.5f?LegChain.Max[axis]:LegChain.Min[axis]));
                 }
             }
-            if(mode==2 && !paused)
+            if(mode==2 && !paused) AdvanceGait(dt);
+        }
+
+        float halfPhase, lead, landing, beltStep, peakLift;
+        int supportSide;
+
+        // Plan from one double-support pose to the next. A stop finishes
+        // the current swing, then brings the trailing foot level. Neither
+        // planted ankle is rescaled when stride or playback changes.
+        void AdvanceGait(float dt)
+        {
+            if (!(stride > 0f && speed > 0f) || !float.IsFinite(stride) || !float.IsFinite(speed)) return;
+            while (dt > 0f)
             {
-                blend=Mathf.MoveTowards(blend,running?1:0,dt*3.2f);
-                float delta=dt*speed*blend;
-                phase=Mathf.Repeat(phase+delta/stride,1);travel=Mathf.Repeat(travel+delta,.2f);
+                if (halfPhase == 0f)
+                {
+                    if (lead == 0f && !running) return;
+                    landing = running ? stride * .25f : 0f;
+                    peakLift = lift;
+                }
+                float duration = (lead > 0f && landing > 0f ? lead + landing :
+                                  2f * (lead + landing)) / speed;
+                float remaining = duration * (1f - halfPhase);
+                halfPhase = dt >= remaining ? 1f : halfPhase + dt / duration;
+                float u = halfPhase;
+                // Integral of smoothstep: start and brake at zero belt speed.
+                float ramp = u * u * u * (2f - u);
+                float moved = (lead + landing) * (lead == 0f ? ramp : landing == 0f ? 2f*u - ramp : u);
+                travel = Mathf.Repeat(travel + (moved - beltStep), .2f);
+                beltStep = moved;
+                phase = (supportSide + u) * .5f;
+                blend = 1f;
+                if (u < 1f) return;
+                dt -= remaining;
+                lead = landing;
+                halfPhase = beltStep = 0f;
+                supportSide = 1 - supportSide;
+                if (lead == 0f)
+                {
+                    phase = blend = 0f;
+                    supportSide = 0;
+                    return;
+                }
+                phase = supportSide * .5f;
             }
         }
 
-        Vector3 Step(float t)
+        Vector3 WalkingOffset(int side)
         {
-            // Treadmill frame. Stance velocity exactly matches the moving grid.
-            // Swing joins stance at the same velocity, with zero vertical takeoff speed.
-            t=Mathf.Repeat(t,1);
-            float u=Mathf.Clamp01((t-.5f)*2);
-            float advance=.25f-t+u-Mathf.Sin(2*Mathf.PI*u)/(2*Mathf.PI);
-            float h=Mathf.Sin(Mathf.PI*u);
-            return new Vector3(0,lift*h*h,stride*advance)*blend;
+            if (supportSide == side) return Vector3.back * (beltStep - lead);
+            float u = halfPhase;
+            float swing = u - Mathf.Sin(2f * Mathf.PI * u) / (2f * Mathf.PI);
+            float height = Mathf.Sin(Mathf.PI * u);
+            return new Vector3(0f, peakLift * height * height,
+                -lead - beltStep + 2f * (lead + landing) * swing);
+        }
+
+        // A recorded phase indexes the same trajectory at steady speed.
+        void SetSteadyPhase()
+        {
+            float cycles = Mathf.Repeat(phase, 1f) * 2f;
+            supportSide = cycles < 1f ? 0 : 1;
+            halfPhase = cycles - supportSide;
+            lead = landing = stride * .25f;
+            beltStep = halfPhase * stride * .5f;
+            peakLift = lift;
         }
 
         void LateUpdate()
@@ -176,7 +230,8 @@ namespace Neuralife.LowerLimb
                 for(int i=0;i<2;i++)
                 {
                     var leg=legs[i];
-                    targets[i]=leg.restAnkle+(mode==1?leg.offset:Step(phase+i*.5f));
+                    targets[i]=leg.restAnkle+(mode==1 ? leg.offset :
+                        WalkingOffset(i));
                     drop=Mathf.Max(drop,leg.RequiredDrop(targets[i]));
                 }
                 body.position=origin+Vector3.down*Mathf.Min(.28f,drop);
