@@ -223,7 +223,9 @@ def run(frames,mode,policy='none',strength=1.,kind='cup',fault='',goal=.096,seed
     return dict(frames=rows,summary=dict(mode=mode,policy=policy if mode=='R' else 'free_proxy',
         side=frames[0].side,origin=frames[0].origin,seed=seed,kind=kind,model='desk-proxy/1',
         grip=grip,input_hash=freeze(frames)['hash'],commands=domain.count,events=events,completed=done,
-        terminal=domain.terminal,first_ms=at,reason=reason,valid=not c.fault and reason in (None,'incomplete_after_calibrated'),
+        terminal=domain.terminal,first_ms=at,reason=reason,valid=reason not in ('unknown_contact','gap','no_input','tracking','clock','calibration','out_of_order'),
+        classification=('complete' if done else 'unknown' if reason in ('unknown_contact','gap') else
+            'stop' if reason in ('STOP','timeout','no_input','side','tracking') else 'failed'),
         assist_ms=10*sum(bool(r['assist'] and max(map(abs,r['assist']))>1e-7) for r in rows),
         takeovers=getattr(model,'takeovers',0),peak_slip_mm=1000*max(r['slip_m'] for r in rows),
         end_mm=1000*math.dist(rows[-1]['position'],[goal,0,0]),
@@ -235,11 +237,12 @@ def pair(out,frames,revision,policy='need_slew',strength=.55,kind='cup',fault=''
     out.mkdir()
     save(out/'input.json',freeze(frames))
     pair_id=uuid.uuid4().hex
+    task_pair_id=uuid.uuid4().hex
     trials=[]
     for mode in ('R','T'):
         data=run(frames,mode,policy,strength,kind,fault)
         summary=data['summary']
-        summary.update(pair_id=pair_id,run_id=uuid.uuid4().hex,revision=revision,calibration=1)
+        summary.update(pair_id=pair_id,task_pair_id=task_pair_id,run_id=uuid.uuid4().hex,revision=revision,calibration=1)
         table(out/(mode+'.csv'),data['frames'])
         save(out/(mode+'.json'),data)
         trials.append(data)

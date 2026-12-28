@@ -111,7 +111,7 @@ def manual_path(samples):
 def suite(out,revision):
     out.mkdir()
     records=[]
-    for kind,seed,fault in itertools.product(OBJECTS,(1701,1702,1703),('','graze','empty','unknown','early','friction')):
+    for kind,seed,fault in itertools.product(OBJECTS,(1701,1702,1703),('','graze','empty','unknown','early','friction','stream')):
         for mode,side in [('R','left'),('R','right'),('T','right')]:
             frames=tuple(opposed(kind,side,seed,fault))
             trial=run(frames,mode,kind=kind,fault=fault,seed=seed,grip='opposed')

@@ -16,6 +16,9 @@ def check(path):
             assert page.locator('#case option').count()==11
             for i in range(11):
                 page.select_option('#case',str(i))
+                if page.is_enabled('#diverge'):
+                    page.click('#diverge')
+                    page.click('#restart')
                 page.click('#next')
                 assert page.input_value('#seek')=='1'
                 page.click('#prev')

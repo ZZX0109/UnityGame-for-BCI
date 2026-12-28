@@ -147,3 +147,25 @@ class Conditions(unittest.TestCase):
         w.step(p[0],p[1],p)
         np.testing.assert_allclose(w.step([0,.1,0],p[1],p)[0],[0.,0.,.1],atol=1e-12)
         with self.assertRaises(ValueError):w.step(p[0],p[1],([np.nan]*3,p[1]))
+
+    def test_sealed_input_requires_complete_side(self):
+        from .common import read_manual,CHANNELS
+        f=next(script())
+        doc=dict(schema='dual-hand/1',page=0,session='sample',revision='test',
+                 channels=CHANNELS,side=0,sealedPath=True,recorded=[
+                   dict(seq=n,ms=n*25,wrist=f.wrist,controls=f.controls,command='OPEN',side=0)
+                   for n in range(4)])
+        with tempfile.TemporaryDirectory() as folder:
+            p=Path(folder)/'sample.json'
+            def parse():
+                p.write_text(json.dumps(doc))
+                return read_manual(p)
+            self.assertEqual(len(parse()),4)
+            doc['recorded'][-1]['side']=1
+            with self.assertRaises(ValueError):parse()
+            doc['recorded'][-1]['side']=0
+            doc['stopped']=True
+            with self.assertRaises(ValueError):parse()
+            doc['stopped']=False
+            doc['recorded'][-1]['ms']=301
+            with self.assertRaises(ValueError):parse()
