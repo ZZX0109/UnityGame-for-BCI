@@ -1255,6 +1255,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     Vector3 radial = Vector3.Cross(Vector3.up, sampler.PalmReference.up);
                     patch += radial.normalized * (target.cylinderRadiusM * .64f);
                 }
+                else if (SelectedScenario == InHandManipulationScenario.CylinderRotationX)
+                {
+                    // The palm and the free digits overhang the near rim when
+                    // rolling about X. Keep the three pads on the finite cap.
+                    var along = Vector3.ProjectOnPlane(sampler.PalmReference.up, Vector3.up).normalized;
+                    patch -= target.cylinderRadiusM * (.346f * along + .665f * Vector3.Cross(Vector3.up, along));
+                }
                 Vector3 lateral = Vector3.ProjectOnPlane(patch - centroid, Vector3.up);
                 if (boxTransfer)
                 {
