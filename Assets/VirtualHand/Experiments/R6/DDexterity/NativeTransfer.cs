@@ -33,7 +33,7 @@ namespace Neuralife.R6
         double pending;
 
         public NativeTransfer(float mass=.14f,float mu=.55f,float width=.054f,
-            float dx=0,float dz=0,bool compensated=true){
+            float dx=0,float dz=0,bool compensated=true,bool cylinder=false){
             if(!(mass>=.05f && mass<=.26f && mu>=.04f && mu<=.9f && width>=.039f &&
                 width<=.078f && Mathf.Abs(dx)<=.004f && Mathf.Abs(dz)<=.004f))
                 throw new ArgumentOutOfRangeException("box parameters");
@@ -47,7 +47,7 @@ namespace Neuralife.R6
                 if(!Isolated)throw new InvalidOperationException("local physics unavailable");
                 materials[0]=Surface(.5f); materials[1]=Surface(mu); materials[2]=Surface(.8f);
                 var table=Box("Table",new Vector3(0,-.01f,0),new Vector3(1,.02f,1),materials[0]);
-                var block=Box("Payload",new Vector3(dx,.0402f,dz),new Vector3(width,.08f,.082f),materials[1]);
+                Collider block=cylinder?Cylinder(new Vector3(dx,.0402f,dz),width,materials[1]):Box("Payload",new Vector3(dx,.0402f,dz),new Vector3(width,.08f,.082f),materials[1]);
                 payload=Dynamic(block,mass,false);
                 left=Finger(-1);right=Finger(1);
                 contacts=block.gameObject.AddComponent<RailContacts>();
@@ -71,6 +71,27 @@ namespace Neuralife.R6
             var box=go.AddComponent<BoxCollider>();
             box.size=size;box.contactOffset=.0002f;box.sharedMaterial=mat;
             return box;
+        }
+        Mesh hull;
+        MeshCollider Cylinder(Vector3 at,float diameter,PhysicMaterial material){
+            // A 32-gon convex cylinder, same table, mass, height and opposing pads.
+            var go=new GameObject("Cylinder");
+            SceneManager.MoveGameObjectToScene(go,scene);
+            go.transform.position=at;
+            var v=new Vector3[66];var faces=new int[32*12];
+            for(int i=0;i<32;i++){
+                float a=2*Mathf.PI*i/32;
+                var radial=.5f*diameter*new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));
+                v[i]=radial-.04f*Vector3.up;v[i+32]=radial+.04f*Vector3.up;
+                int j=(i+1)%32;
+                Array.Copy(new[]{i,i+32,j,j,i+32,j+32,64,i,j,65,j+32,i+32},0,faces,i*12,12);
+            }
+            v[64]=Vector3.down*.04f;v[65]=Vector3.up*.04f;
+            hull=new Mesh{vertices=v,triangles=faces};
+            hull.RecalculateBounds();
+            var body=go.AddComponent<MeshCollider>();
+            body.convex=true;body.sharedMesh=hull;body.contactOffset=.0002f;body.sharedMaterial=material;
+            return body;
         }
         static Rigidbody Dynamic(Collider c,float mass,bool pad){
             var b=c.gameObject.AddComponent<Rigidbody>();
@@ -129,6 +150,7 @@ namespace Neuralife.R6
             if(Disposed)return;
             Stop();Disposed=true;
             if(scene.IsValid() && scene.isLoaded)SceneManager.UnloadSceneAsync(scene);
+            if(hull)UnityEngine.Object.Destroy(hull);
             foreach(var m in materials)if(m)UnityEngine.Object.Destroy(m);
         }
     }

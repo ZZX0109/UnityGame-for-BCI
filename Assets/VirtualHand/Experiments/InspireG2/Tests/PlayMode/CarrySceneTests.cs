@@ -8,6 +8,32 @@ namespace Neuralife.G2.Play
 {
     public class CarrySceneTests
     {
+        [UnityTest] public IEnumerator WrapLandingMap(){
+#if UNITY_EDITOR
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                "Assets/VirtualHand/Experiments/InspireG2/InspireG2Lab.unity",new LoadSceneParameters(LoadSceneMode.Single));
+#endif
+            yield return null;
+            var lab=Object.FindObjectOfType<InspireLab>();
+            void Steps(int n){for(int i=0;i<n;i++)lab.Step();}
+            foreach(float end in new[]{.073f,.09f,.1f,.12f,.15f}){
+                lab.StartCarry(true);Steps(32);lab.CloseLoad();Steps(75);
+                var p=new Vector3(-.023f,end,0);
+                lab.HandTarget(p+Vector3.forward*.059f);Steps(106);
+                bool lifted=lab.shown.motion.grip&&!lab.shown.motion.supported;
+                lab.HandTarget(p);Steps(84);
+                bool landed=lab.shown.motion.supported&&lab.shown.motion.grip;
+                lab.OpenLoad();Steps(46);
+                bool released=!lab.shown.motion.grip&&lab.shown.motion.supported;
+                lab.HandTarget(Vector3.zero);Steps(116);
+                var m=lab.shown.motion;
+                bool ok=lifted&&landed&&released&&m.supported&&!m.grip&&m.hand.magnitude<.00015f&&(m.position-p).magnitude<.0002f;
+                TestContext.WriteLine(System.FormattableString.Invariant($"wrap-map y={end} lift={lifted} land={landed} release={released} wrist={m.hand.magnitude} error={(m.position-p).magnitude} success={ok}"));
+                Assert.IsTrue(Retarget.Finite(m.position));
+                yield return null;
+            }
+        }
+
         [UnityTest]public IEnumerator IndependentLoadPosePauseLandingAndReturn()
         {
 #if UNITY_EDITOR

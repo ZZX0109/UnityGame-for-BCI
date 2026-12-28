@@ -87,6 +87,29 @@ namespace Neuralife.R6.Tests
             }finally{Object.DestroyImmediate(go);}
         }
 
+        [Test] public void CylinderAndBoxStress(){
+            var dir=System.Environment.GetEnvironmentVariable("NEURALIFE_RAIL_DIR");
+            if(!string.IsNullOrEmpty(dir))System.IO.Directory.CreateDirectory(dir);
+            foreach(bool cylinder in new[]{false,true})
+            foreach(float mass in new[]{.14f,.24f})
+            foreach(float mu in new[]{.18f,.04f})
+            foreach(bool feedback in new[]{false,true})
+            using(var rig=new NativeTransfer(mass,mu,.054f,0,0,feedback,cylinder)){
+                bool leftTable=false,dropped=false;
+                for(int i=0;i<264&&!rig.Trial.Done;i++){
+                    rig.Step();
+                    if(rig.Position.y>.05f&&rig.Support<=0)leftTable=true;
+                    if(leftTable&&rig.Support>0&&rig.Trial.Pilot.Release<0)dropped=true;
+                }
+                var t=rig.Trial;
+                string id=System.FormattableString.Invariant($"rail-{(cylinder?"round":"box")}-{mass}-{mu}-{feedback}");
+                if(!string.IsNullOrEmpty(dir))System.IO.File.WriteAllText(System.IO.Path.Combine(dir,id+".csv"),rig.Csv());
+                TestContext.WriteLine(System.FormattableString.Invariant($"{id} passed={t.Passed} stable={t.Stable} lifted={leftTable} supportBeforeRelease={dropped} slip={t.Slip} depth={rig.PeakDepth} end={t.Landing} support={rig.Support} reason={t.Pilot.Reason}"));
+                Assert.IsTrue(t.Done);
+                if(t.Passed){Assert.IsTrue(leftTable);Assert.GreaterOrEqual(t.Open,8);Assert.LessOrEqual(t.Landing,.008);}
+            }
+        }
+
         [Test] public void SlickHeavyBlockMustNotBeReportedAsHeld(){
             using(var rig=new NativeTransfer(.24f,.04f)){
                 for(int i=0;i<264;i++)Assert.IsTrue(rig.Step());
