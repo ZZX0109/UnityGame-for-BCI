@@ -307,9 +307,29 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.True(joint != null);
             int observed = 0, broken = 0;
             var body = Item(id).GetComponent<Rigidbody>();
+            using var meshStream = rolling && System.Environment.GetEnvironmentVariable("NL_EXPORT_SKIN") == "1"
+                ? new System.IO.BinaryWriter(System.IO.File.Open(
+                    System.IO.Path.Combine(rec.Folder, "right.skin-metres.bin"), System.IO.FileMode.CreateNew))
+                : null;
             void ObserveSupport(PhysicalGraspLabDriver frame)
             {
                 observed++;
+                if (meshStream != null)
+                {
+                    meshStream.Write(frame.ManualStep);
+                    if (frame.contactDriver.TryGetLatestAuthorizedPalm(FingerContactHand.Right,
+                            out var key, out _, out _) && frame.ManualSampler(right)
+                            .TryReadAcceptedSkin(key.Epoch, key.Revision, out var vertices))
+                    {
+                        meshStream.Write(vertices.Count);
+                        for (int i = 0; i < vertices.Count; i++)
+                        {
+                            var v = vertices[i];
+                            meshStream.Write(v.x); meshStream.Write(v.y); meshStream.Write(v.z);
+                        }
+                    }
+                    else meshStream.Write(0);
+                }
                 if (!body.useGravity || body.isKinematic || frame.executor.ActiveBindingCount != 1 ||
                     !frame.executor.TryGetBinding(id, out var live) || !live.Valid ||
                     live.Joint == null || live.Joint != joint || live.OwnerHand != acquired.OwnerHand)

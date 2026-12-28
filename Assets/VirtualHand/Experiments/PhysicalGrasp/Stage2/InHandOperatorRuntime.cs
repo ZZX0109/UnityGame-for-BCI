@@ -233,6 +233,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _held.body.rotation=Quaternion.identity;
             if(!physicalLab.StartManualMode(new[]{_held})) { _held.gameObject.SetActive(false); return false; }
             activeGeometry=geo;
+            if (action == TrainingAction.PenRegrip)
+                SetPenOpposition(true);
             originalFingerStop=geo.FingerStopOffsetM;
             geo.FingerStopOffsetM=Mathf.Max(originalFingerStop,HandRigDriver.DesktopGraspPenetrationToleranceM+PadGap);
             ResetMotionReference();
@@ -267,8 +269,18 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             penHand = null;
         }
 
+        void SetPenOpposition(bool enabled)
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                var sampler = physicalLab.ManualSampler(i == 0 ? SeatedHandSide.Left : SeatedHandSide.Right);
+                if (sampler && sampler.handDriver) sampler.handDriver.PenOpposition = enabled;
+            }
+        }
+
         void Clear()
         {
+            if (Action == TrainingAction.PenRegrip) SetPenOpposition(false);
             ReleasePenSurface();
             if(physicalLab.ActiveTraining==this) physicalLab.ActiveTraining=null;
             physicalLab.ManualStopping-=Clear;

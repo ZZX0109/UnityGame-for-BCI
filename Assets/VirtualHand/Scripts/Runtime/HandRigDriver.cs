@@ -184,6 +184,8 @@ namespace Neuralife.VirtualHand
         Quaternion _nativeThumbOppositionReference = Quaternion.identity;
         bool _hasNativeThumbOppositionReference;
         Transform _nativeThumbEndpoint;
+        Transform _thumbProximalEnd;
+        internal bool PenOpposition { get; set; }
         Transform _nativeIndexEndpoint;
 
         Transform[] _thumb = new Transform[3];
@@ -416,6 +418,7 @@ namespace Neuralife.VirtualHand
             }
 
             _nativeThumbEndpoint = FindNativeSegmentTransform("thumb_03.R_end");
+            _thumbProximalEnd = FindNativeSegmentTransform("thumb_02");
             _nativeIndexEndpoint = FindNativeSegmentTransform("index_03.R_end");
             // Spread axes must be measured from the authored open pose, including on rebind.
             for (int b = 0; b < _nativeTransforms.Length; b++)
@@ -1178,6 +1181,19 @@ namespace Neuralife.VirtualHand
                 t.localRotation = rotation;
             }
             ApplyNativeThumbOpposition(v);
+            if (PenOpposition && _nativeThumbBaseIndex >= 0 && _thumbProximalEnd && v[3] > .7f)
+            {
+                // Swivel the opposed thumb around its proximal chain to
+                // clear the index web, keeping the distal pad pose intact.
+                var root = _nativeTransforms[_nativeThumbBaseIndex];
+                var axis = _thumbProximalEnd.position - root.position;
+                var distal = _thumbProximalEnd.rotation;
+                float angle = Mathf.SmoothStep(0f, 26f, (v[3] - .7f) / .24f);
+                if (GraspDeskSampler && GraspDeskSampler.hand == Neuralife.VirtualHand.Interaction.FingerContactHand.Left)
+                    angle = -angle;
+                root.rotation = Quaternion.AngleAxis(angle, axis) * root.rotation;
+                _thumbProximalEnd.rotation = distal;
+            }
             if (ManualClosure) ResolveThumbContact(-1f, true);
         }
 
