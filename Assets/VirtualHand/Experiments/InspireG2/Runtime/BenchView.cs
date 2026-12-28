@@ -128,7 +128,12 @@ namespace Neuralife.G2
             if(cam.stereoEnabled||Application.platform==RuntimePlatform.Android)return;
             cam.orthographic=true;cam.orthographicSize=distance;
             cam.transform.rotation=Quaternion.Euler(pitch,yaw,0);
-            cam.transform.position=Focus+stageFocus-cam.transform.forward*.52f;
+            if(robot&&robot.gameObject.activeSelf)
+            {
+                cam.transform.rotation=block.parent.rotation*cam.transform.rotation;
+                cam.transform.position=block.parent.TransformPoint(Focus+stageFocus)-cam.transform.forward*1.3f;
+            }
+            else cam.transform.position=Focus+stageFocus-cam.transform.forward*.52f;
         }
         public void Draw(float[] q,float[] target,Feedback f,Setup setup,Vector3 center,Vector3 axis,bool overlay,MotionFrame motion=null,SolidFrame solid=null)
         {
@@ -160,9 +165,11 @@ namespace Neuralife.G2
             {
                 if(actual[i].gameObject.activeSelf!=showHand)actual[i].gameObject.SetActive(showHand);
                 actual[i].SetLocalPositionAndRotation(World(hand+attitude*fk.p[i]),World(attitude*fk.r[i]));
+                var arm=setup.arm?solid?.arm:null;
                 bool changed=target!=null && ((fk.p[i]-desired.p[i]).sqrMagnitude>1e-7f || Quaternion.Angle(fk.r[i],desired.r[i])>.6f);
+                if(arm!=null&&(arm.angleError>.2f||arm.positionError>.0003f))changed=true;
                 goal[i].gameObject.SetActive(showHand&&overlay&&changed);
-                if(target!=null)goal[i].SetLocalPositionAndRotation(World(hand+attitude*desired.p[i]),World(attitude*desired.r[i]));
+                if(target!=null)goal[i].SetLocalPositionAndRotation(World((arm?.goal??hand)+(arm?.rotation??attitude)*desired.p[i]),World((arm?.rotation??attitude)*desired.r[i]));
             }
             for(int i=0;i<8;i++)
             {
@@ -184,6 +191,7 @@ namespace Neuralife.G2
             block.localPosition=World(center);block.localRotation=Quaternion.FromToRotation(Vector3.up,World(axis));
             block.localScale=new Vector3(ContactGeometry.Radius(setup)*2,setup.thickness*.5f,ContactGeometry.Radius(setup)*2);
             SolidView(arena?setup.arena:Arena.None,solid,setup);
+            DrawArm(setup,solid,overlay);
             CameraPose();
         }
         public void Dispose(){foreach(var x in owned)UnityEngine.Object.Destroy(x);}

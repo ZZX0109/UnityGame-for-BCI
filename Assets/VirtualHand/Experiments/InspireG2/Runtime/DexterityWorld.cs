@@ -9,6 +9,7 @@ namespace Neuralife.G2
     [Serializable] public sealed class SolidFrame
     {
         public SolidPose item,other;
+        public ArmState arm;
         public Vector3 v,omega,otherV,otherOmega,impulse,twist,wrist;
         public Quaternion wristQ;
         public float[] loads=new float[8];
@@ -32,7 +33,7 @@ namespace Neuralife.G2
                 if(!Retarget.Finite(gateImpulse)||!Retarget.Finite(firstPoint)||!Retarget.Finite(firstNormal)||
                     !(impactFraction>=0&&impactFraction<=1)||meshImpacts<0||meshPairs<0||conservativeStops<0||
                     wall!=(meshImpacts>0)||!cfg.barrier&&(wall||meshPairs!=0||conservativeStops!=0))return false;
-                if(!DexterityWorld.Workspace(target)||triangleChecks<meshContacts||meshContacts<0||mask!=0&&meshContacts==0||
+                if(!cfg.arm&&!DexterityWorld.Workspace(target)||triangleChecks<meshContacts||meshContacts<0||mask!=0&&meshContacts==0||
                     padMask<0||padMask>31||(padMask&~mask)!=0||sweepQueries<sweepHits||sweepHits<0||
                     (item.half-MeshWorkpiece.Extent(cfg.profile,cfg.diameter)).sqrMagnitude>1e-14f)return false;
             }
@@ -72,6 +73,7 @@ namespace Neuralife.G2
         readonly FK fk;
         readonly Vector3[] old=new Vector3[38],end=new Vector3[38];
         readonly Setup start;
+        readonly ArmDrive drive;
         readonly bool palm,transfer,adaptive;
         readonly Vector3 graspOffset;
         public static bool Transfer(Arena a)=>a==Arena.Adaptive||FingerWalk.Active(a);
@@ -89,11 +91,11 @@ namespace Neuralife.G2
             launch=mode==Arena.Impact?.54f:mode==Arena.Box?.115f:HandScene(mode)?0:.30f,
             spin=mode==Arena.Box?3:0};
         public static bool Workspace(Vector3 v)=>Abs(v.x)<=.121f&&Abs(v.y)<=.205f&&v.z>=.010f&&v.z<=.19f;
-        public static bool Legal(Setup s)=>s.arena>Arena.None&&s.arena<=Arena.Adaptive&&
+        public static bool Legal(Setup s)=>(!s.arm||s.arena==Arena.Adaptive&&s.armQ?.Length==7&&Array.TrueForAll(s.armQ,float.IsFinite)&&s.armEpoch>=0&&s.armLocks>=0&&s.armLocks<=127)&&s.arena>Arena.None&&s.arena<=Arena.Adaptive&&
             (s.arena!=Arena.Adaptive||s.profile>=0&&s.profile<=4&&s.diameter>=.032f&&s.diameter<=.05f&&
-             Abs(s.heading)<=180&&Retarget.Finite(s.wristGoal)&&s.wristGoal.sqrMagnitude<.36f&&Abs(Quaternion.Dot(s.attitude,s.attitude)-1)<.00001f)&&
+             Abs(s.heading)<=180&&Retarget.Finite(s.wristGoal)&&s.wristGoal.sqrMagnitude<(s.arm?9f:.36f)&&Abs(Quaternion.Dot(s.attitude,s.attitude)-1)<.00001f)&&
             !s.movable&&!s.selfTest&&!s.wrap&&s.fixture==Fixture.Air&&
-            (Transfer(s.arena)?Workspace(s.handGoal)&&Abs(s.spawn.x)<=.07f&&Abs(s.spawn.y)<=.12f&&s.spawn.z==0:
+            (Transfer(s.arena)?(s.arm?Retarget.Finite(s.handGoal)&&s.handGoal.sqrMagnitude<9:Workspace(s.handGoal))&&Abs(s.spawn.x)<=.07f&&Abs(s.spawn.y)<=.12f&&s.spawn.z==0:
             s.handGoal.Equals(Vector3.zero))&&
             s.friction>=0&&s.friction<=1.5f&&s.mass>=.01f&&s.mass<=.15f&&
             s.launch>=0&&s.launch<=.8f&&Abs(s.spin)<=25&&(!HandScene(s.arena)||s.launch==0&&s.spin==0);
@@ -133,6 +135,12 @@ namespace Neuralife.G2
                 p.p=AdaptiveGrip.Position(start);p.shape=SolidShape.Mesh;
                 p.q=AdaptiveGrip.Yaw(start.heading);
                 wristQ=p.q*AdaptiveGrip.Basis;
+                if(start.arm)
+                {
+                    drive=new ArmDrive(start);
+                    wristQ=drive.chain.palm.rotation;
+                    hand=drive.chain.palm.position+wristQ*graspOffset;
+                }
                 p.half=MeshWorkpiece.Extent(start.profile,start.diameter);
                 workpiece=new MeshWorkpiece(start.profile,start.diameter);
                 surface=new TriangleSurface(workpiece.vertices,workpiece.indices);
@@ -199,7 +207,7 @@ namespace Neuralife.G2
         }
         public SolidFrame Advance(float[] before,float[] after,Setup s,float dt,bool online)
         {
-            if(adaptive&&(s.profile!=start.profile||s.diameter!=start.diameter||s.heading!=start.heading||s.barrier!=start.barrier)
+            if(s.arm!=start.arm||adaptive&&(s.profile!=start.profile||s.diameter!=start.diameter||s.heading!=start.heading||s.barrier!=start.barrier)
                ||!Legal(s)||s.arena!=start.arena||s.mass!=start.mass||s.launch!=start.launch||s.spin!=start.spin||!s.spawn.Equals(start.spawn)||
                !(dt>0&&dt<=.05f)||!fk.m.Legal(before)||!fk.m.Legal(after))
                 throw new ArgumentException("Start a new trial for a different solid or launch");
@@ -212,30 +220,41 @@ namespace Neuralife.G2
             {
                 var origin=hand-wristQ*graspOffset;
                 var oldQ=wristQ;
-                bool about=adaptive&&s.aboutWrist;
-                if(adaptive&&online)
+                if(drive!=null)
                 {
+                    frame.arm=drive.Tick(s,dt,online,end);
+                    frame.wrist=drive.chain.palm.position;
+                    frame.wristQ=wristQ=drive.chain.palm.rotation;
+                    hand=frame.wrist+wristQ*graspOffset;
+                    angular=DexArm.Log(wristQ*Quaternion.Inverse(oldQ))/dt;
+                }
+                else
+                {
+                    bool about=adaptive&&s.aboutWrist;
+                    if(adaptive&&online)
+                    {
                         var desired=Quaternion.RotateTowards(wristQ,s.attitude*AdaptiveGrip.Basis,48*dt).normalized;
                         if(!about||Workspace(origin+desired*graspOffset))wristQ=desired;
                         var dq=wristQ*Quaternion.Inverse(oldQ);
                         var vector=new Vector3(dq.x,dq.y,dq.z);
                         if(vector.magnitude>1e-7f)angular=vector*(Sign(dq.w)*2*Atan2(vector.magnitude,Abs(dq.w))/(dt*vector.magnitude));
                     }
-                var diff=about?s.wristGoal-origin:s.handGoal-hand;
-                // Brake over the final centimetres. Never use a payload target.
-                var want=Vector3.ClampMagnitude(diff*15f,.16f);
-                handSpeed=online?Vector3.MoveTowards(handSpeed,want,dt*2):Vector3.zero;
-                var delta=handSpeed*dt;
-                if(!online)delta=Vector3.zero;
-                else if((diff-delta).sqrMagnitude<1e-12f||Vector3.Dot(diff,diff-delta)<=0)
-                {delta=diff;handSpeed=Vector3.zero;}
-                if(about)
-                {
-                    hand=origin+wristQ*graspOffset;
-                    if(!Workspace(hand+delta)){delta=Vector3.zero;handSpeed=Vector3.zero;}
+                    var diff=about?s.wristGoal-origin:s.handGoal-hand;
+                    // Brake over the final centimetres. Never use a payload target.
+                    var want=Vector3.ClampMagnitude(diff*15f,.16f);
+                    handSpeed=online?Vector3.MoveTowards(handSpeed,want,dt*2):Vector3.zero;
+                    var delta=handSpeed*dt;
+                    if(!online)delta=Vector3.zero;
+                    else if((diff-delta).sqrMagnitude<1e-12f||Vector3.Dot(diff,diff-delta)<=0)
+                    {delta=diff;handSpeed=Vector3.zero;}
+                    if(about)
+                    {
+                        hand=origin+wristQ*graspOffset;
+                        if(!Workspace(hand+delta)){delta=Vector3.zero;handSpeed=Vector3.zero;}
+                    }
+                    hand+=delta;
+                    frame.wrist=hand-wristQ*graspOffset;frame.wristQ=wristQ;
                 }
-                hand+=delta;
-                frame.wrist=hand-wristQ*graspOffset;frame.wristQ=wristQ;
                 for(int j=0;j<old.Length;j++)
                 {
                     old[j]=origin+oldQ*old[j];

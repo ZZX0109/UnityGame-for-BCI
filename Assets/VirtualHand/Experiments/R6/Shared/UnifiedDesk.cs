@@ -18,9 +18,10 @@ namespace Neuralife.Integration
             Root+"PhysicalGrasp/LowerBody/NeuralifeLowerLimbLab.unity","Assets/NeuralifeEyeTracking/NeuralifeEyeTrackingLab.unity",
             "Assets/Neuralife/Wheelchair/WheelchairIndoor.unity",Root+"RehabGlove/NeuralifeGloveLab.unity",
             Root+"InspireG2/InspireG2Lab.unity",Root+"InspireG2/HandSyncLab.unity",
-            Root+"RehabGlove/NeuralifeHandAssessmentLab.unity",Root+"RehabGlove/NeuralifeRehabTrainingLab.unity"
+            Root+"RehabGlove/NeuralifeHandAssessmentLab.unity",Root+"RehabGlove/NeuralifeRehabTrainingLab.unity",
+            Root+"InspireG2/EEGStudio.unity"
         };
-        public static readonly string[] Names={"桌面抓握","双臂与手指","掌内操作","键盘与钢琴","双腿与足部","眼动实验 • 桌面","虚拟轮椅","手套评估","RH5 灵巧手","三手联动","手部评估","康复训练"};
+        public static readonly string[] Names={"桌面抓握","双臂与手指","掌内操作","键盘与钢琴","双腿与足部","眼动实验 • 桌面","虚拟轮椅","手套评估","RH5 灵巧手","三手联动","手部评估","康复训练","EEG Studio · 离线"};
         public string revision;
         static UnifiedDesk active;
         Vector2 scroll;

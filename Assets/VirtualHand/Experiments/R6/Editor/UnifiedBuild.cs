@@ -23,6 +23,10 @@ public static class UnifiedBuild
             string rev=p.StandardOutput.ReadToEnd().Trim();
             if(p.WaitForExit(4000)&&p.ExitCode==0&&rev.Length==40)return rev;
         }}catch(Exception e){Debug.LogWarning(e.Message);}
+        // A clean validation copy has no .git. The build runner may supply
+        // the previously verified source revision, never a fabricated label.
+        var source=Environment.GetEnvironmentVariable("NEURALIFE_SOURCE_REVISION");
+        if(source!=null && source.Length==40 && source.All(Uri.IsHexDigit)) return source;
         return "Git SHA unavailable";
     }
     public static void Windows(){
@@ -35,6 +39,10 @@ public static class UnifiedBuild
         string folder=Path.Combine(Path.GetDirectoryName(output),"Trajectories");
         if(!File.Exists(source)||File.Exists(Path.Combine(folder,fixture)))
             throw new IOException("Missing input or occupied output for "+fixture);
+        var signal=Path.Combine(Path.GetDirectoryName(output),"Signal");
+        var workers=Directory.GetFiles("Tools/EEGStudio/runtime","*.py");
+        if(!workers.Any(p=>Path.GetFileName(p)=="worker.py") || Directory.Exists(signal))
+            throw new IOException("Studio source missing or Signal output already exists");
         var sha=Revision();
         var tmp=AssetDatabase.GenerateUniqueAssetPath("Assets/UnifiedBuildScenes");
         AssetDatabase.CreateFolder("Assets",Path.GetFileName(tmp));
@@ -69,6 +77,8 @@ public static class UnifiedBuild
             if(report.summary.result!=BuildResult.Succeeded)throw new Exception(report.summary.result.ToString());
             Directory.CreateDirectory(folder);
             File.Copy(source,Path.Combine(folder,fixture),false);
+            Directory.CreateDirectory(signal);
+            foreach(var script in workers) File.Copy(script,Path.Combine(signal,Path.GetFileName(script)),false);
             Debug.Log("[UnifiedBuild] "+sha+" "+list.Count+" scenes "+report.summary.totalSize+" bytes");
         }finally{
             if(manager && !manager.TrySetLoaders(providers))Debug.LogError("Cannot restore desktop XR loaders");
