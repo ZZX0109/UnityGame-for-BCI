@@ -513,9 +513,10 @@ namespace Neuralife.VirtualHand.UpperLimb
                     return float.PositiveInfinity;
                 return LoadBottom(load.shape,size,p.y-_graspTable.max.y,inverse*Vector3.up);
             }
-            // Allow PhysX to start solving at the collider's existing contact
-            // offset. A load already resting closer to the table can withdraw.
-            float rimLimit = load ? Mathf.Min(load.sceneCollider.contactOffset, Bottom(center,loadRotation)) : 0f;
+            // Unity can report its default contact offset even during setup.
+            // Use the authored placement gap independently of contact generation.
+            float rimLimit = load ? Mathf.Min(load.PlacementGapM ?? load.sceneCollider.contactOffset,
+                Bottom(center,loadRotation)) : 0f;
             float otherLimit = Mathf.Min(0f, sampler.OppositeClearance(Matrix4x4.identity));
             UpperLimbJointAngles originalStep = next;
             UpperLimbJointAngles requested = next;

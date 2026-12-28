@@ -42,6 +42,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         [Tooltip("Metres. Zero is solid. A positive thickness leaves a cavity open at local +Y.")]
         public float wallM;
         internal float FingerStopOffsetM;
+        internal float? PlacementGapM;
         // Ordered (height, radius) cross-section shared with the solid physics hull.
         internal Vector2[] SolidProfile { get; set; }
         public Vector2 planeSizeM = new Vector2(0.10f, 0.10f);

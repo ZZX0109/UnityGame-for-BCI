@@ -646,7 +646,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             // Generate contacts before the rotating rim crosses a palm
             // triangle. This does not change the rest offset or grip radius.
-            collider.contactOffset = model.shape == GraspGeometryTarget.SurfaceShape.Cylinder ? CylinderContactOffset : .001f;
+            float placementGap = model.shape == GraspGeometryTarget.SurfaceShape.Cylinder ? CylinderContactOffset : .001f;
+            collider.contactOffset = placementGap;
 
             target = workpiece.AddComponent<GraspGeometryTarget>();
             target.objectId = id;
@@ -657,6 +658,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             target.cylinderRadiusM = sizeM.x * 0.5f;
             target.cylinderHeightM = sizeM.y;
             target.sceneCollider = collider;
+            // The rotating cylinder uses its live, velocity-dependent rim margin.
+            if (model.shape != GraspGeometryTarget.SurfaceShape.Cylinder)
+                target.PlacementGapM = placementGap;
             var profile = workpiece.AddComponent<PhysicalGraspBody>();
             profile.objectId = id;
             profile.body = workpiece.AddComponent<Rigidbody>();
@@ -713,26 +717,34 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _radius = radius;
         }
 
-        void OnCollisionStay(Collision collision)
+        void OnCollisionEnter(Collision collision) => ResistRoll(collision);
+        void OnCollisionStay(Collision collision) => ResistRoll(collision);
+
+        void ResistRoll(Collision collision)
         {
             if (collision.collider != _table || _body.isKinematic || _body.IsSleeping()) return;
-            Vector3 axis = transform.up;
-            if (Mathf.Abs(axis.y) > 0.1f) return;
-            // Speculative contacts may carry real load at positive separation.
-            // Scale by the measured support impulse, capped at body weight,
-            // so a nearby surface in free flight contributes no rolling loss.
-            float support = Mathf.Abs(collision.impulse.y) / (_body.mass * Time.fixedDeltaTime);
+            float support = Mathf.Abs(collision.impulse.y);
             if (!(support > 0f)) return;
             for (int i = 0; i < collision.contactCount; ++i)
             {
-                ContactPoint contact = collision.GetContact(i);
-                if (contact.normal.y < .95f) continue;
-                // Torque = Crr * m * g * r, axial inertia = m * r² / 2.
+                Vector3 normal = collision.GetContact(i).normal;
+                if (normal.y < .95f) continue;
+                // A tilted cylinder also rolls around its rim. Oppose rotation
+                // tangent to the contact plane, leaving normal spin alone.
+                Vector3 roll = Vector3.ProjectOnPlane(_body.angularVelocity, normal);
+                float speed = roll.magnitude;
+                if (!(speed > 1e-6f)) return;
+                Vector3 axis = roll / speed;
+                Quaternion principal = _body.rotation * _body.inertiaTensorRotation;
+                Vector3 u = Quaternion.Inverse(principal) * axis;
+                Vector3 inertia = _body.inertiaTensor;
+                float inverse = u.x*u.x/inertia.x + u.y*u.y/inertia.y + u.z*u.z/inertia.z;
+                if (!(inverse > 0f)) return;
+                // Resolve the actual normal impulse, including intermittent rim
+                // contacts. A static weight cap would discard load across bounces.
                 const float rollingCoefficient = .05f;
-                float limit = 2f * rollingCoefficient * Mathf.Min(support, Mathf.Abs(Physics.gravity.y)) / _radius;
-                float rate = Vector3.Dot(_body.angularVelocity, axis);
-                float deceleration = Mathf.Clamp(rate / Time.fixedDeltaTime, -limit, limit);
-                _body.AddTorque(-axis * deceleration, ForceMode.Acceleration);
+                float impulse = Mathf.Min(speed / inverse, rollingCoefficient * support * _radius);
+                _body.AddTorque(-axis * impulse, ForceMode.Impulse);
                 break;
             }
         }
