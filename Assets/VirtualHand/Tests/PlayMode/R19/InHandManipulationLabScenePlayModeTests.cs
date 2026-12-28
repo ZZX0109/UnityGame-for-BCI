@@ -1055,9 +1055,10 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                         if(metric<min) { min=metric; nearest=i; }
                     }
                     Assert.True(float.IsFinite(min));
-                    if(row.fixed_step_index==120 && row.phase.EndsWith("acquire"))
+                    if ((row.fixed_step_index==120 && row.phase.EndsWith("acquire")) ||
+                        (row.phase=="little_overlap" && row.stage_repeat==7))
                     {
-                        using var approach=new System.IO.StreamWriter(System.IO.Path.Combine(output,scenario+".approach.csv"));
+                        using var approach=new System.IO.StreamWriter(System.IO.Path.Combine(output,scenario+(row.phase=="little_overlap"?".overlap.csv":".approach.csv")));
                         approach.WriteLine("x,y,z,digit");
                         for(int j=0;j<points.Count;j++)
                             approach.WriteLine(FormattableString.Invariant($"{points[j].x:R},{points[j].y:R},{points[j].z:R},{labels[j]}"));

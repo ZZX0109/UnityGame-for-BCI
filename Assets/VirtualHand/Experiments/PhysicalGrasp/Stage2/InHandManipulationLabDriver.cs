@@ -983,12 +983,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                                   InHandManipulationScenario.FingerGaiting
                                 ? -0.0065f
                             : DesiredAcquisitionSignedDistanceM;
-                    if (SelectedScenario ==
-                            InHandManipulationScenario.FingerTransferRegrasp &&
-                        stage.Phase == "power_acquire")
-                        alignmentMask = Mask(0, 1, 2, 3, 4);
-                    else if (SelectedScenario ==
-                             InHandManipulationScenario.FingerGaiting)
+                    if (SelectedScenario == InHandManipulationScenario.FingerGaiting)
                         alignmentMask = Mask(0, 1, 2, 3, 4);
                     else if (SelectedScenario ==
                              InHandManipulationScenario.GraspModeSwitch)
@@ -1177,13 +1172,21 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // driving the hand to the object centre (which is penetration, not
             // admissible contact evidence).
             Vector3 error;
+            bool boxTransfer = SelectedScenario == InHandManipulationScenario.FingerTransferRegrasp;
             if (stageProgress < AcquisitionClearanceFraction)
             {
                 if (GuardedApproach)
                 {
-                    var turn = Quaternion.FromToRotation(sampler.PalmReference.rotation * PadDirection, Vector3.down);
+                    // On the power-to-pinch path the thumb wraps the front edge.
+                    // Seed the wrist from the measured Elena three-pad plane,
+                    // then use live skin projections to refine the four contacts.
+                    var turn = boxTransfer
+                        ? Quaternion.Inverse(sampler.PalmReference.rotation *
+                            Quaternion.LookRotation(new Vector3(.193f, -.195f, .962f),
+                                new Vector3(.965f, .215f, -.150f)))
+                        : Quaternion.FromToRotation(sampler.PalmReference.rotation * PadDirection, Vector3.down);
                     _trackedWrist[0].rotation = Quaternion.RotateTowards(before.rotation,
-                        turn * before.rotation, MaxAcquisitionRotationDeg);
+                        (turn * before.rotation).normalized, MaxAcquisitionRotationDeg).normalized;
                 }
                 float extent = Mathf.Max(0.01f, target.DimensionsM.magnitude);
                 Vector3 probe = target.transform.position +
@@ -1193,6 +1196,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 Vector3 desiredCentroid = top.SurfaceWorldM +
                     top.SurfaceNormalWorld * AcquisitionClearanceM;
                 error = desiredCentroid - centroid;
+                if (boxTransfer && hasSkin && samples[0].Valid)
+                    error.z = target.transform.position.z + target.DimensionsM.z * .5f +
+                        SlideGapM - samples[0].HandSurfaceWorldM.z;
+            }
+            else if (boxTransfer)
+            {
+                if (!hasSkin || !samples[0].Valid) return;
+                // Solve the three top pads and the thumb edge together below.
+                error = Vector3.zero;
             }
             else
             {
@@ -1244,6 +1256,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     patch += radial.normalized * (target.cylinderRadiusM * .64f);
                 }
                 Vector3 lateral = Vector3.ProjectOnPlane(patch - centroid, Vector3.up);
+                if (boxTransfer)
+                {
+                    lateral.z = patch.z + target.DimensionsM.z * .5f + SlideGapM - samples[0].HandSurfaceWorldM.z;
+                }
                 correction = Vector3.ClampMagnitude(Vector3.up * correction.y +
                     lateral * AcquisitionCorrectionGain, MaxAcquisitionCorrectionM);
             }
@@ -1256,7 +1272,53 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 return;
             }
             var pivot = sampler.PalmReference.position;
-            var turnDelta = _trackedWrist[0].rotation * Quaternion.Inverse(before.rotation);
+            var turnDelta = (_trackedWrist[0].rotation * Quaternion.Inverse(before.rotation)).normalized;
+            if (boxTransfer)
+            {
+                // Fit the upper face to the measured index, middle and ring
+                // pads. The thumb must clear the front edge during descent.
+                var labels = sampler.DistalFingerByVertex;
+                var normal = Vector3.up;
+                Span<Vector3> pads = stackalloc Vector3[3];
+                Span<float> depths = stackalloc float[3];
+                for (int pass = 0; pass < 6; pass++)
+                {
+                    depths.Fill(float.PositiveInfinity);
+                    for (int i = 0; i < skin.Count; i++)
+                    {
+                        int f = labels[i] - 1;
+                        if ((uint)f >= 3) continue;
+                        float d = Vector3.Dot(skin[i], normal);
+                        if (d < depths[f]) { pads[f] = skin[i]; depths[f] = d; }
+                    }
+                    if (!Finite(depths[0] + depths[1] + depths[2])) { _trackedWrist[0] = before; return; }
+                    Vector3 axis = Vector3.Cross(pads[1] - pads[0], pads[2] - pads[0]).normalized;
+                    if (axis.sqrMagnitude < .5f) break;
+                    var next = axis.y > 0 ? axis : -axis;
+                    if ((next - normal).sqrMagnitude < 1e-12f) break;
+                    normal = next;
+                }
+                turnDelta = Quaternion.RotateTowards(Quaternion.identity,
+                    Quaternion.FromToRotation(normal, Vector3.up), MaxAcquisitionRotationDeg).normalized;
+                var corner = target.transform.position + target.DimensionsM * .5f;
+                float top = float.PositiveInfinity;
+                for (int j = 0; j < 3; j++)
+                    top = Mathf.Min(top, (pivot + turnDelta * (pads[j] - pivot)).y);
+                float dy = corner.y + SlideGapM - top;
+                float dz = float.NegativeInfinity;
+                for (int i = 0; i < skin.Count; i++)
+                {
+                    if (labels[i] != 0) continue;
+                    Vector3 v = pivot + turnDelta * (skin[i] - pivot);
+                    float above = Mathf.Max(0f, v.y + dy - corner.y);
+                    if (above > SlideGapM) continue;
+                    dz = Mathf.Max(dz, corner.z - v.z + Mathf.Sqrt(SlideGapM * SlideGapM - above * above));
+                }
+                if (!Finite(dz)) dz = correction.z;
+                correction = Vector3.ClampMagnitude(new Vector3(correction.x, dy, dz), MaxAcquisitionCorrectionM);
+                _trackedWrist[0].rotation = (turnDelta * before.rotation).normalized;
+                _trackedWrist[0].position = before.position + correction;
+            }
             // Evaluate the proposed rigid motion on the entire skin, including
             // the palm and inactive digits. Keep the unconsumed input separate.
             var motion = Matrix4x4.TRS(pivot + correction - turnDelta * pivot, turnDelta, Vector3.one);
@@ -2520,8 +2582,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             int otherFingersOnly = Mask(1, 2, 3, 4);
             int thumbIndex = Mask(0, 1);
             float[] baseCurls = C(0.45f, 0.45f, 0.45f, 0.45f, 0.10f);
-            // Acquisition fits all five actual Elena tips to the surface while
-            // only the power mask is contact-eligible. Keep the overlap curl in
+            // Acquisition fits the four power pads before the little finger
+            // requests overlap. Keep the original overlap curl in
             // the strict surface band; driving the short little finger to 1.0
             // buried its entire distal mesh about 50 mm inside the box and was
             // not admissible contact evidence.
