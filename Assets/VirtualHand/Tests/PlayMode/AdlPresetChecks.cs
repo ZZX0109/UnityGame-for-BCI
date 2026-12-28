@@ -129,6 +129,8 @@ namespace Neuralife.VirtualHand.PlayTests
    int measured=0, heldTicks=0, lostWithIntent=0, peakBindings=0;
    float depth=0, slip=0;
    var owners=new System.Collections.Generic.Dictionary<int,int>();
+   var stepCosts = new System.Collections.Generic.List<(int frame, int owners, double arm, double manual)>(2048);
+   int unsynced=0, peakFrame=0;
    var trialStart=Time.realtimeSinceStartupAsDouble;
    void SampleStep(PhysicalGraspLabDriver driver){
      int bindings=0;
@@ -151,6 +153,10 @@ namespace Neuralife.VirtualHand.PlayTests
        }
      }
      peakBindings=Mathf.Max(peakBindings,bindings);
+     var arms=driver.ManualArms;
+     if(arms && arms.DeskControlTime==Time.fixedTimeAsDouble)
+       stepCosts.Add((app.Frame,bindings,arms.DeskControlMs,driver.LastManualMs));
+     else unsynced++;
    }
    menu.lab.ManualStepCompleted+=SampleStep;
    double prev=Time.realtimeSinceStartupAsDouble;
@@ -170,7 +176,10 @@ namespace Neuralife.VirtualHand.PlayTests
      }
      double now=Time.realtimeSinceStartupAsDouble;
      if(lastTick>0)times.Add(1000*(now-prev));
-     if(app.Frame!=lastTick)maxInterval=System.Math.Max(maxInterval,1000*(now-prev));
+     if(app.Frame!=lastTick && 1000*(now-prev)>maxInterval){
+       maxInterval=1000*(now-prev);
+       peakFrame=app.Frame;
+     }
      burst=Mathf.Max(burst,app.Frame-lastTick);prev=now;lastTick=app.Frame;
      if(app.Frame/250!=last){last=app.Frame/250;Debug.Log("[ADL Progress] "+task+" "+app.Frame+" "+menu.Status);}
      yield return null;
@@ -179,6 +188,17 @@ namespace Neuralife.VirtualHand.PlayTests
    double seconds=Time.realtimeSinceStartupAsDouble-trialStart;
    Debug.Log($"[ADL Contact] {task} samples={measured} peakOwners={peakBindings} heldObjectTicks={heldTicks} lossWithIntent={lostWithIntent} depthMm={depth*1000:F3} slipMm={slip*1000:F3} duration={seconds:F2} renderFps={times.Count/seconds:F1}");
    times.Sort();
+   // Keep rendering intervals separate from same-tick arm and grasp costs.
+   // Sort and format only after playback has stopped.
+   stepCosts.Sort((a,b)=>(a.arm+a.manual).CompareTo(b.arm+b.manual));
+   if(stepCosts.Count>0){
+     var p95=stepCosts[stepCosts.Count*95/100];
+     Debug.Log($"[ADL Steps] {task} synced={stepCosts.Count} unsynced={unsynced} p95={p95.arm+p95.manual:F3} intervalPeakFrame={peakFrame}");
+     for(int i=1;i<=Mathf.Min(5,stepCosts.Count);i++){
+       var s=stepCosts[stepCosts.Count-i];
+       Debug.Log($"[ADL Peak] {task} frame={s.frame} owners={s.owners} arm={s.arm:F3} manual={s.manual:F3}");
+     }
+   }
    if(times.Count>1)Debug.Log($"[ADL Timing] {task} frames={times.Count} p50={times[times.Count/2]:F1} p95={times[times.Count*95/100]:F1} maxTicks={burst} worst={maxInterval:F1} end={app.Message}");
    Debug.Log("[ADL Result] "+task+" "+app.Frame+" score="+app.Scored+" "+menu.Status);
    if(task==BilateralTaskId.PourMilk){
