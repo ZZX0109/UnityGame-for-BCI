@@ -602,6 +602,11 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             Assert.True(Slow(Vector3.zero, .3f * Vector3.forward));
             Assert.False(Slow(v, .3f * Vector3.forward), "translation plus rotation");
             Assert.False(Slow(v, Vector3.up * float.NaN));
+            Vector3 axis = new Vector3(-.312f, 0, .134f).normalized;
+            Assert.True(ManualGraspFeedback.WithinCylinderSpeed(
+                new Vector3(-.0054f, .0004f, -.0126f), axis * .34f, axis, .04f, .06875f));
+            Assert.False(ManualGraspFeedback.WithinCylinderSpeed(
+                Vector3.zero, Vector3.up, axis, .04f, .06875f));
             Assert.False(ManualGraspFeedback.WithinPlacementSpeed(
                 bounds, .04f * Vector3.up, Vector3.zero, .4f * Vector3.forward));
         }
@@ -987,8 +992,8 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     Assert.Less(Vector3.Distance(previous,item.transform.position),.01f,"withdrawal dragged object");
                 }
                 Assert.True(desk.TrySetManualGripPose(take,id,null));
-                float worst=0;
-                int worstTick=-1;
+                float worst=0, solvedWorst=0;
+                int worstTick=-1, solvedTick=-1, solvedSamples=0;
                 var releasedBody=item.GetComponent<Rigidbody>();
                 if(id==407) desk.ManualStepCompleted+=CaptureBeforeSolve;
                 Assert.True(releasedBody.useGravity && !releasedBody.isKinematic);
@@ -1005,6 +1010,19 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                             worstTick=k;
                         }
                     }
+                    // The contact reading precedes the rigidbody solve. Pair
+                    // the baked hand with the actual post-solve prop as well.
+                    if (id == 407 && !desk.executor.TryGetBinding(id, out _))
+                        foreach (var who in new[] { giver, take })
+                        {
+                            var skin = desk.ManualSampler(who);
+                            Assert.True(skin.TryReadBakedSkin(out var vertices, out _));
+                            float gap = ElenaSkinContactSampler.MeasurePropClearance(
+                                item, vertices, Matrix4x4.identity);
+                            Assert.False(float.IsNaN(gap));
+                            solvedSamples++;
+                            if (gap < solvedWorst) { solvedWorst = gap; solvedTick = k; }
+                        }
                     if(id==407 && k<=18)
                     {
                         Debug.Log($"Free cylinder {giver} tick={k} y={releasedBody.position.y*1000:F3} vy={releasedBody.velocity.y:F4} spin={releasedBody.angularVelocity.magnitude:F3} worst={worst*1000:F3} ccd={releasedBody.collisionDetectionMode} contactOffsetMm={item.sceneCollider.contactOffset*1000:F3}");
@@ -1020,9 +1038,17 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 }
                 rec.Capture("settled");
                 Debug.Log($"Release {id} {giver} minimum {worst*1000:F2} mm");
+                if (id == 407)
+                {
+                    Debug.Log($"PostSolve {giver} minimum {solvedWorst*1000:F5} mm at {solvedTick} samples={solvedSamples}");
+                    Assert.Greater(solvedSamples, 0);
+                }
                 Assert.GreaterOrEqual(worst,-.002f,"Penetration after release");
                 if(id==407)
+                {
                     Assert.GreaterOrEqual(worst,-.0005f,"Cylinder crossed the palm at tick "+worstTick);
+                    Assert.GreaterOrEqual(solvedWorst,-.0005f,"Solved cylinder crossed the palm at tick "+solvedTick);
+                }
                 Assert.False(host.TryGetGraspOwner(id,out _));
                 Assert.AreEqual(0,desk.executor.ActiveBindingCount);
                 Assert.True(desk.TryGetManualGraspFeedback(id,out current) && current.State==ManualGraspState.Placed,

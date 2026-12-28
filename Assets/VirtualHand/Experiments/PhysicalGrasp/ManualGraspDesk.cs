@@ -54,6 +54,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             return true;
         }
 
+        // A world AABB adds fictitious corners when a cylinder rolls
+        // diagonally. The axial and radial levers bound its actual rim.
+        public static bool WithinCylinderSpeed(Vector3 velocity, Vector3 spin,
+            Vector3 axis, float radius, float halfHeight)
+        {
+            float rimSpeed = Vector3.Cross(spin, axis).magnitude * halfHeight +
+                spin.magnitude * radius;
+            return velocity.magnitude + rimSpeed <= .04f;
+        }
+
         internal ManualGraspFeedback(ManualGraspState state, FingerContactHand? owner,
             GraspMode mode, float tableClearanceM)
         {
@@ -451,8 +461,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     {
                         float reach = .5f * Mathf.Sqrt(4f * prop.cylinderRadiusM * prop.cylinderRadiusM +
                             prop.cylinderHeightM * prop.cylinderHeightM);
-                        float travel = (body.velocity.magnitude + reach * body.angularVelocity.magnitude)
-                            * Time.fixedDeltaTime;
+                        // Contact generation precedes the next solve. Include
+                        // the velocity gravity will add during that step.
+                        float dt = Time.fixedDeltaTime;
+                        Vector3 predicted = body.velocity;
+                        if (body.useGravity) predicted += Physics.gravity * dt;
+                        float travel = (Mathf.Max(body.velocity.magnitude, predicted.magnitude) +
+                            reach * body.angularVelocity.magnitude) * dt;
                         if (float.IsFinite(travel))
                             margin = Mathf.Max(margin, Mathf.Min(travel, .25f * prop.cylinderRadiusM));
                     }
@@ -465,8 +480,59 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             // Before first release the contact guard already bounds approach.
             // Once a prop is free to fall keep both passive surfaces live.
-            if(_passiveSupport)
-                foreach(var sampler in Samplers) sampler.SyncDeskSupport(Root.transform);
+            if (!_passiveSupport) return;
+            foreach (var sampler in Samplers) sampler.SyncDeskSupport(Root.transform);
+            if (!_looseProps) return;
+            for (int i = 0; i < Targets.Length; i++)
+                if (_hasHeld[i] && !_feedback[i].Owner.HasValue &&
+                    Targets[i].shape == GraspGeometryTarget.SurfaceShape.Cylinder &&
+                    !_executor.TryGetBinding(Targets[i].objectId, out _))
+                    GuardFallingRim(Targets[i], Bodies[i].body);
+        }
+
+        // A moving rim can cross a one-sided triangle before the next
+        // manifold is built. Predict its pose and apply a unilateral normal
+        // impulse at the closest point, using the full rotational inertia.
+        void GuardFallingRim(GraspGeometryTarget prop, Rigidbody body)
+        {
+            if (body.isKinematic || body.IsSleeping()) return;
+            float dt = Time.fixedDeltaTime;
+            Vector3 v = body.velocity, w = body.angularVelocity;
+            if (body.useGravity) v += Physics.gravity * dt;
+            // Rotation can move the closest point between the cap and
+            // the barrel. Reserve a fraction of that rim travel for the
+            // contact solver. There is no additional gap at rest.
+            float rimSpeed = v.magnitude + w.magnitude * prop.DimensionsM.magnitude * .5f;
+            float guard = Mathf.Min(.002f, .2f * rimSpeed * dt);
+            Vector3 com = body.worldCenterOfMass;
+            Vector3 localCom = body.centerOfMass;
+            Vector3 inertia = body.inertiaTensor;
+            if (inertia.x <= 0f || inertia.y <= 0f || inertia.z <= 0f) return;
+            Quaternion principal = body.rotation * body.inertiaTensorRotation;
+            for (int iteration = 0; iteration < 8; iteration++)
+            {
+                Quaternion rotation = Quaternion.AngleAxis(w.magnitude * dt * Mathf.Rad2Deg, w)
+                    * body.rotation;
+                Vector3 center = com + v * dt - rotation * localCom;
+                Matrix4x4 inverse = Matrix4x4.TRS(center, rotation, Vector3.one).inverse;
+                float gap = guard;
+                Vector3 normal = default, point = default;
+                foreach (var hand in Samplers)
+                    hand.ClosestPassiveCylinderPoint(prop, inverse, ref gap, ref normal, ref point);
+                if (!(gap < guard - .00001f)) return;
+                Vector3 axis = -(rotation * normal);
+                Vector3 arm = body.rotation * (point - localCom);
+                Vector3 torque = Vector3.Cross(arm, axis);
+                Vector3 t = Quaternion.Inverse(principal) * torque;
+                Vector3 response = principal * new Vector3(t.x / inertia.x, t.y / inertia.y, t.z / inertia.z);
+                float inverseMass = 1f / body.mass + Vector3.Dot(torque, response);
+                float closing = -Vector3.Dot(axis, v + Vector3.Cross(w, arm));
+                float impulse = Mathf.Min((guard - gap) / dt, closing) / inverseMass;
+                if (!(impulse > 0f) || !float.IsFinite(impulse)) return;
+                body.AddForceAtPosition(impulse * axis, com + arm, ForceMode.Impulse);
+                v += impulse * axis / body.mass;
+                w += impulse * response;
+            }
         }
 
         public bool TryGetFeedback(int objectId, out ManualGraspFeedback feedback)
@@ -501,9 +567,22 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Vector3 center = prop.center;
             bool overTable = center.x >= _table.min.x && center.x <= _table.max.x &&
                 center.z >= _table.min.z && center.z <= _table.max.z;
-            bool settled = overTable && Mathf.Abs(gap) <= 0.002f &&
-                ManualGraspFeedback.WithinPlacementSpeed(prop, body.worldCenterOfMass,
-                    body.velocity, body.angularVelocity);
+            bool round = _looseProps && Targets[index].shape == GraspGeometryTarget.SurfaceShape.Cylinder;
+            if (round)
+            {
+                // A rotated mesh AABB includes empty space below a resting
+                // barrel. Project the actual axial and circular supports.
+                Vector3 axis = body.rotation * Vector3.up;
+                gap = body.position.y - _table.max.y -
+                    Mathf.Abs(axis.y) * Targets[index].cylinderHeightM * .5f -
+                    Vector3.ProjectOnPlane(axis, Vector3.up).magnitude * Targets[index].cylinderRadiusM;
+            }
+            bool settled = overTable && Mathf.Abs(gap) <= 0.002f && body.velocity.sqrMagnitude <= .0016f &&
+                (round
+                    ? ManualGraspFeedback.WithinCylinderSpeed(body.GetPointVelocity(body.position), body.angularVelocity,
+                        body.rotation * Vector3.up, Targets[index].cylinderRadiusM, Targets[index].cylinderHeightM * .5f)
+                    : ManualGraspFeedback.WithinPlacementSpeed(prop, body.worldCenterOfMass,
+                        body.velocity, body.angularVelocity));
             // Ground contact alone can be a false positive when the object
             // settles through a stationary open hand.
             if(settled && _hasHeld[index] && _looseProps)

@@ -127,6 +127,25 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         Vector3[] _supportPoints;
         int _supportRevision=-1;
 
+        // Use the vertices that actually feed the passive collider, without
+        // invalidating the contact revision or rebaking a hand mid-step.
+        internal void ClosestPassiveCylinderPoint(GraspGeometryTarget prop,
+            Matrix4x4 worldToPredicted, ref float gap, ref Vector3 normal, ref Vector3 localPoint)
+        {
+            if (!_support || _supportPoints == null) return;
+            Matrix4x4 toLocal = worldToPredicted * _support.transform.localToWorldMatrix;
+            for (int i = 0; i < _supportPoints.Length; i++)
+            {
+                Vector3 p = toLocal.MultiplyPoint3x4(_supportPoints[i]);
+                if (prop.OutsideCylinderRange(p, gap) ||
+                    !prop.TryProjectLocal(p, out var q, out var n, out float g) || !(g < gap))
+                    continue;
+                gap = g;
+                normal = n;
+                localPoint = q;
+            }
+        }
+
         public void SyncDeskSupport(Transform desk)
         {
             if(_bakedMesh==null || _snapshotWorldVertices==null || _supportRevision==_bakedSnapshotCount) return;
