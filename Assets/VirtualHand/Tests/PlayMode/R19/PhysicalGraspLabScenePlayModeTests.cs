@@ -588,6 +588,24 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             }
         }
 
+        [Test]
+        public void DeskPlacementRejectsSpinAndMovingEdges()
+        {
+            Vector3 v = new Vector3(.025f, 0f, 0f);
+            Bounds bounds = new Bounds(Vector3.zero, new Vector3(.08f, .14f, .08f));
+            bool Slow(Vector3 linear, Vector3 spin) =>
+                ManualGraspFeedback.WithinPlacementSpeed(bounds, Vector3.zero, linear, spin);
+            Assert.True(Slow(v, Vector3.zero));
+            Assert.True(Slow(.04f * Vector3.forward, Vector3.zero));
+            Assert.False(Slow(.041f * Vector3.forward, Vector3.zero));
+            Assert.False(Slow(Vector3.zero, 2f * Vector3.up), "spinning in place");
+            Assert.True(Slow(Vector3.zero, .3f * Vector3.forward));
+            Assert.False(Slow(v, .3f * Vector3.forward), "translation plus rotation");
+            Assert.False(Slow(v, Vector3.up * float.NaN));
+            Assert.False(ManualGraspFeedback.WithinPlacementSpeed(
+                bounds, .04f * Vector3.up, Vector3.zero, .4f * Vector3.forward));
+        }
+
         [UnityTest] public IEnumerator DeskExchangeBallFromLeft() => Exchange(404,SeatedHandSide.Left);
         [UnityTest] public IEnumerator DeskExchangeBallFromRight() => Exchange(404,SeatedHandSide.Right);
         [UnityTest] public IEnumerator DeskExchangeBoxFromLeft() => Exchange(406,SeatedHandSide.Left);

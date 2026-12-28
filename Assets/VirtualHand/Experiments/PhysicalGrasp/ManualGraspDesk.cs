@@ -34,6 +34,26 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public readonly GraspMode Mode;
         public readonly float TableClearanceM;
 
+        // Linear velocity alone accepts a prop spinning about its centre.
+        // Bound the rigid velocity field over the collider bounds. Its norm
+        // is convex, so a corner attains the maximum, even for offset mass.
+        public static bool WithinPlacementSpeed(Bounds bounds, Vector3 centerOfMass,
+            Vector3 velocity, Vector3 angularVelocity)
+        {
+            const float maxSpeedSquared = .0016f;
+            if (!(velocity.sqrMagnitude <= maxSpeedSquared)) return false;
+            if (angularVelocity.sqrMagnitude == 0f) return true;
+            Vector3 offset = bounds.center - centerOfMass, e = bounds.extents;
+            for (int i = 0; i < 8; i++)
+            {
+                var lever = offset + new Vector3((i & 1) == 0 ? -e.x : e.x,
+                    (i & 2) == 0 ? -e.y : e.y, (i & 4) == 0 ? -e.z : e.z);
+                var speed = velocity + Vector3.Cross(angularVelocity, lever);
+                if (!(speed.sqrMagnitude <= maxSpeedSquared)) return false;
+            }
+            return true;
+        }
+
         internal ManualGraspFeedback(ManualGraspState state, FingerContactHand? owner,
             GraspMode mode, float tableClearanceM)
         {
@@ -481,7 +501,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Vector3 center = prop.center;
             bool overTable = center.x >= _table.min.x && center.x <= _table.max.x &&
                 center.z >= _table.min.z && center.z <= _table.max.z;
-            bool settled = overTable && Mathf.Abs(gap) <= 0.002f && body.velocity.sqrMagnitude <= 0.0016f;
+            bool settled = overTable && Mathf.Abs(gap) <= 0.002f &&
+                ManualGraspFeedback.WithinPlacementSpeed(prop, body.worldCenterOfMass,
+                    body.velocity, body.angularVelocity);
             // Ground contact alone can be a false positive when the object
             // settles through a stationary open hand.
             if(settled && _hasHeld[index] && _looseProps)
