@@ -325,21 +325,50 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         struct PadTrack
         {
             public Transform Tip;
-            public Vector3 Material,Previous,Patch;
+            public Vector3 Material,Previous,Patch,BeforeReturn;
         }
         readonly PadTrack[] pads=new PadTrack[5];
         int padMask;
-        bool padPending,unloading;
+        bool padPending,unloading,returning,hasReturn;
+        // Least-squares fit of displacement = common translation + lever * angle.
+        // A uniform pad offset cannot supply twist, even for an asymmetric grip.
+        public struct PadAxisFit
+        {
+            Vector3 sumLever, sumOffset;
+            float moment, inertia;
+            int samples;
+
+            public void Add(Vector3 lever, Vector3 offset)
+            {
+                samples++;
+                sumLever += lever;
+                sumOffset += offset;
+                moment += Vector3.Dot(lever, offset);
+                inertia += lever.sqrMagnitude;
+            }
+
+            public bool TrySolve(out float radians, out Vector3 translation)
+            {
+                radians = 0f;
+                translation = default;
+                if (samples < 3) return false;
+                float spread = inertia - sumLever.sqrMagnitude / samples;
+                if (!(spread >= 1e-6f)) return false;
+                radians = (moment - Vector3.Dot(sumLever, sumOffset) / samples) / spread;
+                translation = (sumOffset - radians * sumLever) / samples;
+                return true;
+            }
+        }
+
         // Project measured skin motion onto the operator axis. Contact migration
         // without motion of the same pad material cannot turn or slide an object.
         bool PadMotion(Pose palm,int mask,bool rotate,out float travel,out bool rolling,out Vector3 residual)
         {
             residual=Vector3.zero;
-            var meanLever=Vector3.zero;
-            int count=0;
+            var fit = new PadAxisFit();
             travel=0;
             rolling=false;
-            int migrated=0;
+            int migrated=0, reseated=0;
             float norm=0;
             var body=_held.body;
             var axis=rotate?Vector3.left:-body.transform.up;
@@ -352,23 +381,27 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 var offset=point-(palm.position+palm.rotation*p.Previous);
                 if(offset.sqrMagnitude>.003f*.003f) return false;
                 var tangent=rotate?Vector3.Cross(axis,point-body.position):axis;
-                if(rotate)
-                {
-                    count++;
-                    residual+=offset;
-                    meanLever+=tangent;
-                }
-                if(rotate || (mask&4)==0 || j==2)
+                if (rotate) fit.Add(tangent, offset);
+                else if ((mask & 4) == 0 || j == 2)
                 {
                     travel+=Vector3.Dot(tangent,offset);
                     norm+=tangent.sqrMagnitude;
                 }
-                if((body.transform.InverseTransformPoint(point)-p.Patch).sqrMagnitude>.0001f) migrated++;
+                var patch = body.transform.InverseTransformPoint(point);
+                if ((patch - p.Patch).sqrMagnitude > .0001f) migrated++;
+                if (rotate && hasReturn && (patch - p.BeforeReturn).sqrMagnitude > .0001f) reseated++;
             }
-            rolling=migrated>=2;
-            if(norm<1e-6f) return false;
-            travel/=norm;
-            if(count>0) residual=Vector3.ClampMagnitude((residual-travel*meanLever)/count,.00035f);
+            rolling = migrated >= 2 || reseated >= 2;
+            if (rotate)
+            {
+                if (!fit.TrySolve(out travel, out residual)) return false;
+                residual = Vector3.ClampMagnitude(residual, .00035f);
+            }
+            else
+            {
+                if (norm < 1e-6f) return false;
+                travel /= norm;
+            }
             return true;
         }
 
@@ -531,7 +564,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         void ResetMotionReference()
         {
             reference=default;
-            padPending=unloading=false;
+            padPending=unloading=returning=hasReturn=false;
             padMask=0;
         }
 
@@ -574,19 +607,27 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 PadMotion(palm,obs.SupportMask,rotate,out travel,out rolling,out residual);
             if(advancing)
             {
+                // Preserve the loaded patches immediately before a return.
+                // The new seating can be near the original pickup even after
+                // two pads have travelled over a centimetre across the die.
+                bool startReturn = rotate && unloading && !returning && padMask == obs.SupportMask;
+                returning = rotate && unloading;
+                if (rolling || padMask != obs.SupportMask) hasReturn = false;
+                else if (startReturn) hasReturn = true;
                 for(int j=0;j<5;j++)
                 {
                     if((obs.SupportMask&(1<<j))==0) continue;
                     ref var pad=ref pads[j];
                     if(!sampler.TryGetTipTransform((FingerContactFinger)j,out pad.Tip,out _)) return;
                     var point=obs.Sample(j).HandSurfaceWorldM;
+                    if (startReturn) pad.BeforeReturn = _held.body.transform.InverseTransformPoint(point);
                     pad.Material=pad.Tip.InverseTransformPoint(point);
                     pad.Previous=Quaternion.Inverse(palm.rotation)*(point-palm.position);
                     if(rolling || padMask!=obs.SupportMask) pad.Patch=_held.body.transform.InverseTransformPoint(point);
                 }
                 padMask=obs.SupportMask;
             }
-            else padMask=0;
+            else { padMask=0; returning=hasReturn=false; }
             bool changed=rolling || lastSet!=0 && lastSet!=obs.SupportMask;
             if((!reference.Valid && !advancing) || changed || (rotate && !advancing &&
                 (reference.FirstBasisFinger!=now.FirstBasisFinger ||
