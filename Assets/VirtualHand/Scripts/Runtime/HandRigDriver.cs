@@ -1089,7 +1089,17 @@ namespace Neuralife.VirtualHand
         };
         static readonly Vector3[] ExtraFlexion = {
             new Vector3(19.847f, 22.3f, -2.4f), new Vector3(21, 4, 0),
-            new Vector3(18.4065f, 30.1f, 4.5f), new Vector3(36.4096f, 51.8f, -8.5f)
+            new Vector3(18.4065f, 32.1f, 4.5f), new Vector3(36.4096f, 53.8f, -8.5f)
+        };
+
+        // MCP-local rotation vectors in degrees, fitted to the shared
+        // web and distal surfaces of the closed Elena mesh. Apply only
+        // in late flexion, once the adjacent proximal pads have cleared.
+        static Quaternion LocalTurn(Vector3 degrees) =>
+            Quaternion.AngleAxis(degrees.magnitude, degrees.normalized);
+        static readonly Quaternion[] LateClosure = {
+            Quaternion.identity, LocalTurn(new Vector3(0f, 4f, -2f)),
+            LocalTurn(Vector3.right), LocalTurn(new Vector3(6f, -11f, 3f))
         };
 
         void CacheManualClosure()
@@ -1157,6 +1167,12 @@ namespace Neuralife.VirtualHand
                     {
                         float tilt = (control == 12 ? 6f : -6f) * blend * (1f - blend);
                         rotation *= Quaternion.AngleAxis(tilt, Vector3.right);
+                    }
+                    if (control >= 8 && (control & 3) == 0 && curl > .65f)
+                    {
+                        float late = Mathf.SmoothStep(0f, 1f, (curl - .65f) / .35f);
+                        rotation *= Quaternion.SlerpUnclamped(Quaternion.identity,
+                            LateClosure[(control >> 2) - 1], late);
                     }
                 }
                 t.localRotation = rotation;
