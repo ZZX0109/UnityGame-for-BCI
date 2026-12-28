@@ -222,6 +222,7 @@ def run(frames,mode,policy='none',strength=1.,kind='cup',fault='',goal=.096,seed
         domain.stop(rows[-1]['ms'],reason or 'complete',bool(c.owner),support)
     return dict(frames=rows,summary=dict(mode=mode,policy=policy if mode=='R' else 'free_proxy',
         side=frames[0].side,origin=frames[0].origin,seed=seed,kind=kind,model='desk-proxy/1',
+        strength=strength if mode=='R' else None,condition=fault,
         grip=grip,input_hash=freeze(frames)['hash'],commands=domain.count,events=events,completed=done,
         terminal=domain.terminal,first_ms=at,reason=reason,valid=reason not in ('unknown_contact','gap','no_input','tracking','clock','calibration','out_of_order'),
         classification=('complete' if done else 'unknown' if reason in ('unknown_contact','gap') else
@@ -235,14 +236,19 @@ def run(frames,mode,policy='none',strength=1.,kind='cup',fault='',goal=.096,seed
 def pair(out,frames,revision,policy='need_slew',strength=.55,kind='cup',fault=''):
     import uuid
     out.mkdir()
-    save(out/'input.json',freeze(frames))
+    frozen=freeze(frames)
+    save(out/'input.json',frozen)
+    settings=dict(schema='desk-pair/1',model='desk-proxy/1',policy=policy,strength=strength,
+                  kind=kind,fault=fault,seed=17,input_hash=frozen['hash'])
+    save(out/'settings.json',dict(**settings,hash=digest(settings)))
     pair_id=uuid.uuid4().hex
     task_pair_id=uuid.uuid4().hex
     trials=[]
     for mode in ('R','T'):
         data=run(frames,mode,policy,strength,kind,fault)
         summary=data['summary']
-        summary.update(pair_id=pair_id,task_pair_id=task_pair_id,run_id=uuid.uuid4().hex,revision=revision,calibration=1)
+        summary.update(pair_id=pair_id,task_pair_id=task_pair_id,run_id=uuid.uuid4().hex,revision=revision,
+                       calibration=frames[0].calibration,settings_hash=digest(settings))
         table(out/(mode+'.csv'),data['frames'])
         save(out/(mode+'.json'),data)
         trials.append(data)
