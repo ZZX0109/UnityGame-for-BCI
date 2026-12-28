@@ -3,6 +3,8 @@ using System.IO;
 using System.Linq;
 using System.Collections.Generic;
 using UnityEditor;
+using UnityEditor.XR.Management;
+using UnityEngine.XR.Management;
 using UnityEditor.SceneManagement;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
@@ -44,7 +46,14 @@ public static class UnifiedBuild
             camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=new Color(.035f,.085f,.135f);
             camera.cullingMask=0;camera.gameObject.AddComponent<AudioListener>();
         }
+        // This build is for a flat desktop. Keep the original VR providers in
+        // the project but omit their native startup probes from this player.
+        var xr=XRGeneralSettingsPerBuildTarget.XRGeneralSettingsForBuildTarget(BuildTargetGroup.Standalone);
+        var manager=xr?xr.Manager:null;
+        var providers=manager?manager.activeLoaders.ToList():null;
         try{
+            if(manager && !manager.TrySetLoaders(new List<XRLoader>()))
+                throw new InvalidOperationException("Cannot isolate the desktop XR loader list");
             Generate("Neuralife",root=>{CameraForGui();root.AddComponent<UnifiedDesk>().revision=sha;});
             list.AddRange(UnifiedDesk.Paths);
             for(int i=0;i<6;i++)Generate("R6_"+i,root=>root.AddComponent<R6Lab>().Page=i);
@@ -54,6 +63,7 @@ public static class UnifiedBuild
             if(report.summary.result!=BuildResult.Succeeded)throw new Exception(report.summary.result.ToString());
             Debug.Log("[UnifiedBuild] "+sha+" "+list.Count+" scenes "+report.summary.totalSize+" bytes");
         }finally{
+            if(manager && !manager.TrySetLoaders(providers))Debug.LogError("Cannot restore desktop XR loaders");
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
             AssetDatabase.DeleteAsset(tmp);
         }

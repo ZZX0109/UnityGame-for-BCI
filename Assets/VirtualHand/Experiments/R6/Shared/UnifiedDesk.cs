@@ -57,12 +57,36 @@ namespace Neuralife.Integration
                 yield return new WaitForSecondsRealtime(1.2f);
                 if(current!=requested||loading||Camera.allCamerasCount==0)
                     Debug.LogError("[Unified] scene not ready "+requested);
-                ScreenCapture.CaptureScreenshot(Path.Combine(output,i.ToString("00")+".png"));
+                // A hidden Windows player can return an empty swap chain. Capture
+                // camera content independently of the desktop and IMGUI.
+                if(Camera.allCamerasCount>0)
+                    CaptureCamera(Path.Combine(output,i.ToString("00")+".png"));
                 yield return new WaitForSecondsRealtime(.25f);
             }
             Application.logMessageReceived-=CountError;
             Debug.Log("[Unified] smoke scenes="+total+" errors="+errors);
             Application.Quit(errors==0?0:1);
+        }
+        static void CaptureCamera(string path){
+            var cam=Camera.main;
+            if(!cam)cam=Camera.allCameras[0];
+            var previous=RenderTexture.active;
+            var target=cam.targetTexture;
+            var rt=RenderTexture.GetTemporary(960,540,24);
+            var pixels=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
+            try{
+                cam.targetTexture=rt;
+                cam.Render();
+                RenderTexture.active=rt;
+                pixels.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
+                pixels.Apply();
+                File.WriteAllBytes(path,pixels.EncodeToPNG());
+            }finally{
+                cam.targetTexture=target;
+                RenderTexture.active=previous;
+                RenderTexture.ReleaseTemporary(rt);
+                Destroy(pixels);
+            }
         }
         void OnDestroy(){if(active==this)SceneManager.sceneLoaded-=Ready;}
         void Ready(Scene scene,LoadSceneMode mode){
@@ -94,7 +118,7 @@ namespace Neuralife.Integration
             GUILayout.Space(16);
             Grid("01    人体与虚拟设备",1,Names);
             Grid("02    R6 研究实验",1+Paths.Length,new[]{"A 肌电","B 工具","C 柔性物体","D 抓握与搬运","E 人体重建","F 外骨骼"});
-            Grid("03    R5 康复任务",7+Paths.Length,new[]{"M01","M02","M03","M04","M05","M06","M07","M08","M09","M10","M11","M12"});
+            Grid("03    R5 康复任务",7+Paths.Length,new[]{"M01 坐姿踩踏与步态","M02 镜像与双侧协同","M03 躯干与伸手轨迹","M04 左右空间搜索","M05 隐藏手与位置再现","M06 虚拟轮椅路线记忆","M07 辅助交流板","M08 双杯选择与共享控制","M09 模拟卧室控制","M10 面部动作反馈","M11 虚拟末端迁移","M12 观察与运动想象"});
             GUILayout.Label(notice);
             GUILayout.Label("   桌面视角与模拟输入仅用于软件验证。PICO 光学追踪需另开头显应用。");
             GUILayout.EndScrollView();GUILayout.EndArea();

@@ -18,6 +18,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             int index = Array.IndexOf(args, "-nlScene");
             var selected = index >= 0 && index + 1 < args.Length ? args[index + 1] : "PhysicalGraspLab";
             bool smoke = Array.IndexOf(args, "-nlSmoke") >= 0;
+            // The all-in-one player owns its startup menu. Explicit legacy commands still work.
+            if (index < 0 && !smoke && SceneUtility.GetScenePathByBuildIndex(0)
+                    .StartsWith("Assets/UnifiedBuildScenes", StringComparison.Ordinal)) return;
             for (int i = 0; i < SceneManager.sceneCountInBuildSettings; ++i)
             {
                 if (!String.Equals(Path.GetFileNameWithoutExtension(SceneUtility.GetScenePathByBuildIndex(i)),
