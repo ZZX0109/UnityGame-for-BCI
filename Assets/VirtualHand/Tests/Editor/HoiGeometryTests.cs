@@ -60,6 +60,42 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void ReservedGapMatchesExhaustiveAcrossThePositiveContactBand()
+        {
+            var go = new GameObject("reserved contact");
+            try
+            {
+                var prop = go.AddComponent<GraspGeometryTarget>();
+                prop.boxSizeM = Vector3.one * .04f;
+                prop.cylinderRadiusM = .004f;
+                prop.cylinderHeightM = .115f;
+                var sweep = new ElenaSkinContactSampler.SkinSweep();
+                var points = new Vector3[65];
+                for (int i=0; i<64; ++i) points[i] = Vector3.one;
+                var delta = Matrix4x4.TRS(new Vector3(.01f,.04f,.03f),
+                    Quaternion.Euler(31,47,23), Vector3.one);
+                go.transform.SetPositionAndRotation(new Vector3(.02f,.01f,.03f),Quaternion.Euler(54,21,83));
+                foreach (var shape in new[] { GraspGeometryTarget.SurfaceShape.Box, GraspGeometryTarget.SurfaceShape.Cylinder })
+                foreach (var reserve in new[] { .0006f, .0009f })
+                {
+                    prop.shape = shape;
+                    prop.FingerStopOffsetM = reserve;
+                    float edge = prop.DimensionsM.x * .5f;
+                    for (int i=-10; i<=24; ++i)
+                    {
+                        points[64] = delta.inverse.MultiplyPoint3x4(go.transform.TransformPoint(
+                            Vector3.right * (edge + i*.00005f)));
+                        sweep.Prepare(points);
+                        float full = ElenaSkinContactSampler.MeasurePropClearance(prop,points,delta);
+                        Assert.AreEqual(Mathf.Min(0f,full-reserve),sweep.FingerGap(prop,delta),
+                            $"{shape} offset {reserve} sample {i}");
+                    }
+                }
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        [Test]
         public void CarriedVesselCannotPassThroughStationarySkinButCanWithdraw()
         {
             var go = new GameObject("held shell");
