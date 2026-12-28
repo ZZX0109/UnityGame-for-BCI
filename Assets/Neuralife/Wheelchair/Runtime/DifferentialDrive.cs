@@ -34,7 +34,7 @@ namespace Neuralife.Wheelchair
         public void Tick(Vector2 raw, bool valid, double age, bool confirm, bool slow, float dt)
         {
             var p = profile;
-            if (!valid || !(age >= 0 && age <= p.timeout) || !(raw.sqrMagnitude <= 2.01f))
+            if (!valid || !(dt > 0 && dt <= float.MaxValue) || !(age >= 0 && age <= p.timeout) || !(raw.sqrMagnitude <= 2.01f))
             {
                 Stop();
                 return;

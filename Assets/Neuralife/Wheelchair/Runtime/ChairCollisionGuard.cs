@@ -53,17 +53,44 @@ namespace Neuralife.Wheelchair
         {
             Hit = null;
             if (distance == 0 && yaw == 0) return Clear(axle.position,axle.rotation,Vector3.zero) ? 1 : 0;
-            int n = Mathf.Max(1, Mathf.CeilToInt((Mathf.Abs(distance) + radius * Mathf.Abs(yaw)) / resolution));
-            var half = Quaternion.AngleAxis(yaw * Mathf.Rad2Deg / (2*n), Vector3.up);
-            var pos = axle.position;
-            var rot = axle.rotation;
+            float steps = (Mathf.Abs(distance) + radius * Mathf.Abs(yaw)) / resolution;
+            if (!(resolution > 0 && resolution <= float.MaxValue && steps >= 0 && steps < int.MaxValue))
+            {
+                Hit = "Invalid sweep";
+                return 0;
+            }
+            int n = Mathf.Max(1, Mathf.CeilToInt(steps));
+            var origin = axle.position;
+            var start = axle.rotation;
+            var pos = origin;
+            var rot = start;
+            // Preserve recorded straight and pivot trajectories bit-for-bit.
+            bool arc = distance != 0 && yaw != 0;
+            var pivot = arc ? Quaternion.identity : Quaternion.AngleAxis(yaw * Mathf.Rad2Deg / (2f*n), Vector3.up);
             int i = 0;
             for (; i < n; i++)
             {
-                var travel = rot * half * Vector3.forward * (distance/n);
-                var next = rot * half * half;
-                if (!Clear(pos, rot, travel) || !Clear(pos + travel, next, Vector3.zero)) break;
-                pos += travel;
+                Vector3 end, travel;
+                Quaternion next;
+                if (!arc)
+                {
+                    travel = rot * pivot * Vector3.forward * (distance/n);
+                    end = pos + travel;
+                    next = rot * pivot * pivot;
+                }
+                else
+                {
+                    // Sample from the origin to avoid accumulating substep errors.
+                    float t = (i + 1f) / n;
+                    float half = yaw * (.5f * t);
+                    float s = Mathf.Sin(half), c = Mathf.Cos(half);
+                    float chord = distance * t * (Mathf.Abs(half) < 1e-4f ? 1 : s / half);
+                    end = origin + start * new Vector3(chord * s, 0, chord * c);
+                    travel = end - pos;
+                    next = start * new Quaternion(0, s, 0, c);
+                }
+                if (!Clear(pos, rot, travel) || !Clear(end, next, Vector3.zero)) break;
+                pos = end;
                 rot = next;
             }
             axle.SetPositionAndRotation(pos, rot);
