@@ -6,6 +6,37 @@ namespace Neuralife.VirtualHand.Tests
 {
     public class HoiPianoTests
     {
+        [Test]
+        public void RotatedPianoRejectsEdgesAndKeepsTopProjection()
+        {
+            var root = new GameObject();
+            try
+            {
+                root.transform.SetPositionAndRotation(new Vector3(.3f, .5f, -.4f), Quaternion.Euler(4, 29, 7));
+                var key = root.AddComponent<GraspGeometryTarget>();
+                key.shape = GraspGeometryTarget.SurfaceShape.Box;
+                key.boxSizeM = new Vector3(.02f, .01f, .1f);
+                var samples = new Vector3[24];
+                for (int i = 0; i < samples.Length; i++)
+                    samples[i] = root.transform.TransformPoint(new Vector3((i - 12) * .022f, .002f, 0f));
+                Assert.True(PianoKeySurface.Project(key, samples[12], out var top));
+                Assert.AreEqual(-.003f, top.SignedDistanceM, 1e-6f);
+                Assert.Greater(Vector3.Dot(root.transform.up, top.SurfaceNormalWorld), .99999f);
+                foreach (var p in new[] { new Vector3(.0101f, 0, 0), new Vector3(0, 0, -.0501f),
+                                         new Vector3(0, -.0051f, 0), new Vector3(float.NaN, 0, 0) })
+                    Assert.False(PianoKeySurface.Project(key, root.transform.TransformPoint(p), out _));
+                int hits = 0;
+                var timer = System.Diagnostics.Stopwatch.StartNew();
+                for (int round = 0; round < 4096; round++)
+                    foreach (var point in samples)
+                        if (PianoKeySurface.Project(key, point, out _)) hits++;
+                timer.Stop();
+                Debug.Log($"PianoProjection candidates={samples.Length * 4096} hits={hits} ms={timer.Elapsed.TotalMilliseconds:F3}");
+                Assert.AreEqual(4096, hits);
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
         [Test] public void AllTwentyFourKeySurfacesAndFastStrokes()
         {
             var root=new GameObject();
