@@ -12,6 +12,50 @@ namespace Neuralife.VirtualHand.Tests.R18
             "Assets/VirtualHand/Experiments/GraspGeometry/GraspGeometryLab.unity";
 
         [Test]
+        public void ClearanceSweepThenKeyedProjectionRetainsVertexAndNormal()
+        {
+            EditorSceneManager.OpenScene(GeometryScene, OpenSceneMode.Single);
+            var targets = UnityEngine.Object.FindObjectsOfType<GraspGeometryTarget>(true)
+                .OrderBy(target => target.objectId).ToArray();
+            var samplers = UnityEngine.Object.FindObjectsOfType<ElenaSkinContactSampler>(true);
+            Assert.AreEqual(2, samplers.Length);
+            Assert.GreaterOrEqual(targets.Length, 2);
+            foreach (var sampler in samplers)
+            {
+                Assert.IsTrue(sampler.TrySampleAllClosestSurfaces(targets[0], out var original));
+                var watch = new System.Diagnostics.Stopwatch();
+                for (int batch = 0; batch < 4; batch++)
+                {
+                    bool ok = true;
+                    int beforeSweep = sampler.BakedSnapshotCount;
+                    watch.Restart();
+                    for (int i = 0; i < 100; i++) ok &= sampler.TryReadBakedSkin(out _, out _);
+                    watch.Stop();
+                    var sweepMs = watch.Elapsed.TotalMilliseconds;
+                    Assert.IsTrue(ok);
+                    Assert.AreEqual(100, sampler.BakedSnapshotCount - beforeSweep);
+                    int start = sampler.BakedSnapshotCount;
+                    watch.Restart();
+                    for (int i = 0; i < 200; i++)
+                        ok &= sampler.TrySampleAllClosestSurfaces(targets[i%2], 28, 1+batch, out _);
+                    watch.Stop();
+                    Assert.IsTrue(ok);
+                    Assert.AreEqual(1, sampler.BakedSnapshotCount - start);
+                    Assert.IsTrue(sampler.TrySampleAllClosestSurfaces(targets[0], 28, 1+batch, out var after));
+                    for (int i = 0; i < 5; i++)
+                    {
+                        Assert.AreEqual(original[i].SourceVertexIndex, after[i].SourceVertexIndex);
+                        Assert.AreEqual(original[i].HandSurfaceWorldM, after[i].HandSurfaceWorldM);
+                        Assert.AreEqual(original[i].HandSurfaceNormalWorld, after[i].HandSurfaceNormalWorld);
+                        Assert.Greater(after[i].HandSurfaceNormalWorld.sqrMagnitude, .99f);
+                    }
+                    var ids = string.Join(",", after.Select(sample => sample.SourceVertexIndex));
+                    UnityEngine.Debug.Log($"SkinCost {sampler.hand} {batch} sweep100={sweepMs:F3} projection200={watch.Elapsed.TotalMilliseconds:F3} ids={ids}");
+                }
+            }
+        }
+
+        [Test]
         public void KeyedBatchBakesOncePerHandEpochRevisionAcrossTargets()
         {
             EditorSceneManager.OpenScene(GeometryScene, OpenSceneMode.Single);

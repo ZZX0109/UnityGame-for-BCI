@@ -546,6 +546,64 @@ namespace Neuralife.VirtualHand.PlayTests
             finally { Time.captureFramerate = fps; }
         }
 
+        // Diagnostic capture only. A successful recording says nothing about
+        // triangle intersections. Run sweepmesh.py on the resulting streams.
+        [UnityTest]
+        public IEnumerator RecordBilateralClosureSurface()
+        {
+            var dir = Environment.GetEnvironmentVariable("NL_HAND_OUTPUT");
+            if (string.IsNullOrEmpty(dir)) Assert.Ignore("Set NL_HAND_OUTPUT for mesh diagnostics");
+            Directory.CreateDirectory(dir);
+            yield return EditorSceneManager.LoadSceneInPlayMode(LabScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+            StopSceneTraceRecorders();
+            var arms = Object.FindObjectOfType<BilateralUpperLimbController>();
+            for (int i = 0; i < 180 && !arms.IsReady; i++) yield return null;
+            Assert.IsTrue(arms.IsReady);
+            int fps = Time.captureFramerate;
+            Time.captureFramerate = 60;
+            var mesh = new Mesh();
+            try
+            {
+                foreach (var side in new[] { SeatedHandSide.Left, SeatedHandSide.Right })
+                {
+                    var hand = arms.handHost.GetHand(side);
+                    var skin = hand.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                    var name = side + "-sweep";
+                    Assert.IsTrue(arms.TrySetHandControls(side, PoseLibrary.OpenPose(hand)));
+                    yield return WaitFrames(60);
+                    ExportSkin(hand, name);
+                    using var file = new BinaryWriter(File.Open(Path.Combine(dir, name + ".bin"), FileMode.CreateNew));
+                    var open = PoseLibrary.OpenPose(hand);
+                    var fist = PoseLibrary.FistPose(hand);
+                    var pose = new float[20];
+                    for (int step = 0; step <= 40; step++)
+                    {
+                        float amount = 1f - Mathf.Abs(step - 20) / 20f;
+                        for (int k = 0; k < pose.Length; k++) pose[k] = Mathf.Lerp(open[k], fist[k], amount);
+                        Assert.IsTrue(arms.TrySetHandControls(side, pose));
+                        yield return WaitFrames(6);
+                        skin.BakeMesh(mesh, true);
+                        file.Write(step);
+                        file.Write(amount);
+                        for (int k = 0; k < pose.Length; k++) file.Write(hand.LastControls[k]);
+                        file.Write(ThumbGap(hand) * 1000);
+                        foreach (var point in mesh.vertices)
+                        {
+                            var v = skin.transform.TransformPoint(point) * 1000;
+                            file.Write(v.x);
+                            file.Write(v.y);
+                            file.Write(v.z);
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                Object.Destroy(mesh);
+                Time.captureFramerate = fps;
+            }
+        }
+
         static void ExportSkin(HandRigDriver hand,string side)
         {
             string dir=Environment.GetEnvironmentVariable("NL_HAND_OUTPUT");
