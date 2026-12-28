@@ -266,6 +266,50 @@ namespace Neuralife.R6.Tests
             Assert.AreEqual(.30,e.magnitude,1e-5);
             Assert.AreEqual(.26,(e-w).magnitude,1e-5);
         }
+        [Test] public void AxisLimitRejectsTheProposedStepBeforeCredit()
+        {
+            var arm=new CoupledReach(CoupledReach.Policy.Trim,offset:.010,tilt:8);
+            for(int i=0;i<300 && !arm.Stopped;i++)
+            {
+                int before=arm.Samples;
+                double q=arm.Elbow, work=arm.Positive, negative=arm.Negative;
+                arm.Step();
+                if(!arm.Stopped)continue;
+                Assert.AreEqual("axis at cuff",arm.Reason);
+                Assert.Greater(before,0);
+                Assert.AreEqual(before,arm.Samples);
+                Assert.AreEqual(q,arm.Elbow);
+                Assert.AreEqual(work,arm.Positive);
+                Assert.AreEqual(negative,arm.Negative);
+                Assert.LessOrEqual(arm.AxisMm,15);
+                Assert.Zero(arm.ElbowAid);
+            }
+            Assert.True(arm.Stopped);
+        }
+
+        [TestCase(VirtualElbow.Mode.None,1)]
+        [TestCase(VirtualElbow.Mode.Need,0)]
+        [TestCase(VirtualElbow.Mode.Fixed,-1)]
+        public void ElbowDoesNotCarryOpposingAid(VirtualElbow.Mode mode,double user)
+        {
+            var arm=new VirtualElbow();
+            for(int i=0;i<6;i++)arm.Step(1.2,1,VirtualElbow.Mode.Need,true);
+            Assert.Greater(arm.Aid,0);
+            arm.Step(1.2,user,mode,true);
+            Assert.LessOrEqual(arm.Aid,0);
+            Assert.False(arm.Stopped);
+        }
+
+        [Test] public void InvalidElbowPolicyStopsWithoutWork()
+        {
+            var arm=new VirtualElbow();
+            arm.Step(1.2,1,(VirtualElbow.Mode)99,true);
+            Assert.True(arm.Stopped);
+            Assert.Zero(arm.Positive);
+            Assert.Zero(arm.Negative);
+            Assert.Zero(arm.Aid);
+        }
+
         [Test] public void MisalignmentIsTerminal()
         {
             var p=new VirtualElbow();

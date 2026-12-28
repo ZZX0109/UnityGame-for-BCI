@@ -22,7 +22,8 @@ namespace Neuralife.R6
         public double ElbowAid => elbow.Aid;
         public double Upper => .295 * scale;
         public double Fore => .265 * scale;
-        public double AxisMm => 1000*(Math.Abs(offset)+.12*Math.Abs(Math.Sin(tilt*Rad*.5)*Math.Sin(Elbow)));
+        public double AxisMm => AxisAt(Elbow);
+        double AxisAt(double q) => 1000*(Math.Abs(offset)+.12*Math.Abs(Math.Sin(tilt*Rad*.5)*Math.Sin(q)));
         public double ErrorMm {
             get {
                 double y = Upper*(Math.Cos(Shoulder)-Math.Cos(aGoal)) + Fore*(Math.Cos(Shoulder+Elbow)-Math.Cos(aGoal+bGoal));
@@ -117,12 +118,13 @@ namespace Neuralife.R6
             if(!(Positive+cost<=10)) { Stop("work");return; }
             if(!(Shoulder+da>=-.08 && Shoulder+da<=100*Rad && Elbow+db>=-.08 && Elbow+db<=145*Rad))
                 { Stop("limit");return; }
+            // Validate the proposed pose before counting the step or its work.
+            if(AxisAt(Elbow+db)>15) { Stop("axis at cuff");return; }
             Positive+=cost; Negative+=Math.Min(0,wa)+Math.Min(0,wb);
             shoulder.Angle+=da; elbow.Angle+=db; Samples++;
             double peak=Math.Max(Math.Abs(ShoulderAid),Math.Abs(ElbowAid));
             Peak=Math.Max(peak,Peak);
             if(peak>1e-6)ActiveMs+=10;
-            if(AxisMm>15)Stop("axis at cuff");
         }
     }
 }
