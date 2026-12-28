@@ -41,13 +41,13 @@ def pack(experiments,revision):
             frames=exp[mode]['frames']
             series=[]
             for i,f in enumerate(frames):
-                if i%5 and i!=len(frames)-1: continue
+                if i%5 and i!=len(frames)-1 and f['ms'] not in (case['first'],summary['first_ms']): continue
                 vals=f['model']
-                series.append(dict(ms=f['ms'],p=[round(v,6) for v in vals],
+                series.append(dict(active=round(max(map(abs,f['active'] or [0.])),6),ms=f['ms'],p=[round(v,6) for v in vals],
                     target=[round(v,6) for v in (f['target'] or [])],
                     item=[round(v,6) for v in f['position']],mask=f['pads'],held=bool(f['owner']),
                     table=f['table'],aid=round(max(map(abs,f['assist'] or [0.])),6)))
-            case[mode]=dict(rows=series,reason=summary['reason'] or 'complete',
+            case[mode]=dict(rows=series,trial=summary['run_id'],fault=summary['first_ms'] if summary['first_ms'] is not None else -1,reason=summary['reason'] or 'complete',
                 policy=summary['policy'],done=summary['completed'],hash=summary['input_hash'])
         data.append(case)
     return dict(version=VERSION,revision=revision,cases=data)
