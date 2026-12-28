@@ -10,12 +10,55 @@ namespace Neuralife.G2.Tests
     public class ArmTrials
     {
         [SetUp] public void EnsureOutput()=>Directory.CreateDirectory(D);
-        const string D="Results/InspireG2/";
+        static string D => (Environment.GetEnvironmentVariable("NL_ARM_TRIALS") ?? "Results/InspireG2")
+            + Path.DirectorySeparatorChar;
         static Setup Config()
         {
             var s=AdaptiveGrip.Config(0,.044f,new Vector3(-.016f,-.042f,0));
             s.arm=true;s.armQ=DexArm.Seed();return s;
         }
+        [Test] public void ImpossibleFlangeDoesNotDisturbSeed()
+        {
+            var a = new DexArm();
+            var q = DexArm.Seed();
+            var initial = (float[])q.Clone();
+            var target = a.FK(q);
+            target.position += Vector3.right * 2;
+            int iterations = 0;
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < 256; i++)
+            {
+                Array.Copy(initial, q, 7);
+                if (a.Solve(target, q)) Assert.Fail("Outside link envelope");
+                iterations += a.iterations;
+            }
+            timer.Stop();
+            Debug.Log($"ArmOutside checks=256 iterations={iterations} ms={timer.Elapsed.TotalMilliseconds:F3}");
+            Assert.AreEqual(0, iterations);
+            CollectionAssert.AreEqual(initial, q);
+            Assert.Greater(a.residual, 0f);
+        }
+
+        [Test] public void ReachBoundPreservesLegalPosesAtMovingBase()
+        {
+            var a = new DexArm();
+            var random = new System.Random(1228);
+            var q = new float[7];
+            for (int n = 0; n < 1024; n++)
+            {
+                a.root = new UFrame(new Vector3(.23f, -.16f, .51f), Quaternion.Euler(n, n * .25f, -15f));
+                for (int k = 0; k < q.Length; k++)
+                {
+                    var link = a.model.joints[k];
+                    q[k] = n < 128 ? ((n & (1 << k)) == 0 ? link.lo : link.hi)
+                                   : Mathf.Lerp(link.lo, link.hi, (float)random.NextDouble());
+                }
+                var pose = a.FK(q);
+                Assert.True(a.Solve(pose, q), "Rejected legal sample " + n);
+                Assert.Less(a.ReachExcessM, .000002f);
+            }
+        }
+
         [Test] public void FixedChain()
         {
             var a=new DexArm{root=UFrame.identity};

@@ -12,7 +12,7 @@ namespace Neuralife.G2
         public Quaternion rotation;
         public Matrix4x4 installation;
         public string digest,nearest="",stop="";
-        public float distance=10,positionError,angleError,ikMetres,ikDegrees;
+        public float distance=10,positionError,angleError,ikMetres,ikDegrees,reachExcessM;
         public int iterations;
     }
 
@@ -93,6 +93,7 @@ namespace Neuralife.G2
         float spin;
         int interrupted=-1;
         string init="";
+        float initialExcess;
         public ArmDrive(Setup s)
         {
             offset=AdaptiveGrip.Center(s);
@@ -121,7 +122,17 @@ namespace Neuralife.G2
                         q[2]+=1.2f*Sin(n*.7f);q[4]+=1.35f*Cos(n*2.3f);
                         q[5]=Sin(n*1.9f);
                     }
-                    if(!chain.Solve(new UFrame(start-target*offset,target),q))continue;
+                    if(!chain.Solve(new UFrame(start-target*offset,target),q))
+                    {
+                        // A geometric rejection is independent of the seed.
+                        if (chain.iterations == 0 && chain.ReachExcessM > 0f)
+                        {
+                            initialExcess = chain.ReachExcessM;
+                            init = "start IK";
+                            break;
+                        }
+                        continue;
+                    }
                     var probe=new ArmState();ArmClearance.Check(chain,s,probe,null);
                     if(probe.distance<=0)continue;
                     float score=1;
@@ -154,7 +165,7 @@ namespace Neuralife.G2
             var f=new ArmState{goal=goal,rotation=r,digest=chain.model.digest,basePosition=chain.root.position,
                 installation=Matrix4x4.TRS(chain.mount.position,chain.mount.rotation,Vector3.one),desired=(float[])actual.Clone()};
             if(!online)interrupted=s.armEpoch;
-            if(init!="")f.stop=init;
+            if(init!="") { f.stop=init; f.reachExcessM=initialExcess; }
             else if(interrupted==s.armEpoch)f.stop="input gap";
             else if(s.armLocks==127)f.stop="all locked";
             else if(s.armJoint)
@@ -175,6 +186,7 @@ namespace Neuralife.G2
                 if(!chain.Solve(new UFrame(goal,r),full,s.armLocks))
                 {
                     f.stop=s.armLocks!=0?"locked IK":"IK unreachable / limit";
+                    f.reachExcessM=chain.ReachExcessM;
                     f.ikMetres=chain.residual;f.ikDegrees=chain.angular;
                 }
                 else

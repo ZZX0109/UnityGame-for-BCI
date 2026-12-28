@@ -51,6 +51,9 @@ namespace Neuralife.G2
         public readonly Vector3[] axes=new Vector3[7];
         readonly UFrame[] origins=new UFrame[7];
         public readonly UFrame mount;
+        readonly Vector3 shoulderCenter, rollAxis, toolOffset;
+        readonly float maxReach;
+        public float ReachExcessM { get; private set; }
         public UFrame root;
         public UFrame palm;
         public DexArm()
@@ -58,6 +61,36 @@ namespace Neuralife.G2
             root=new UFrame(ArmModel.Vec(model.bench),Quaternion.identity);
             mount=model.Mount;
             for(int i=0;i<7;i++)origins[i]=model.joints[i].Frame;
+            var pitch = ArmModel.Vec(model.joints[0].axis).normalized;
+            var hub = Vector3.Project(origins[1].position, pitch);
+            shoulderCenter = origins[0].position + origins[0].rotation * hub;
+            maxReach = (origins[1].position - hub).magnitude + PairReach(2) + PairReach(4);
+            rollAxis = ArmModel.Vec(model.joints[6].axis).normalized;
+            toolOffset = Quaternion.Inverse(origins[6].rotation) * origins[6].position;
+        }
+
+        // Conservative upper bound for two adjacent links joined by a hinge:
+        // their axial components add, their radial components can at best align.
+        float PairReach(int i)
+        {
+            Vector3 axis = ArmModel.Vec(model.joints[i].axis).normalized;
+            Vector3 a = Quaternion.Inverse(origins[i].rotation) * origins[i].position;
+            Vector3 b = origins[i+1].position;
+            float axial = Vector3.Dot(axis, a + b);
+            float radial = Vector3.ProjectOnPlane(a, axis).magnitude + Vector3.ProjectOnPlane(b, axis).magnitude;
+            return Mathf.Sqrt(axial * axial + radial * radial);
+        }
+
+        // Even granting unrestricted wrist roll, the wrist centre must
+        // intersect the shoulder reach ball. Passing is only a necessary test.
+        float OutsideReach(UFrame flange)
+        {
+            Vector3 pivot = root.position + root.rotation * shoulderCenter;
+            Vector3 local = Quaternion.Inverse(flange.rotation) * (flange.position - pivot);
+            float axial = Vector3.Dot(rollAxis, local - toolOffset);
+            float radial = Vector3.ProjectOnPlane(local, rollAxis).magnitude -
+                           Vector3.ProjectOnPlane(toolOffset, rollAxis).magnitude;
+            return Mathf.Sqrt(axial * axial + radial * radial) - maxReach;
         }
         public UFrame FK(float[] q)
         {
@@ -87,6 +120,16 @@ namespace Neuralife.G2
         public bool Solve(UFrame target,float[] q,int locks=0)
         {
             var goal=ArmModel.Compose(target,ArmModel.Inverse(mount));
+            ReachExcessM = Mathf.Max(0f, OutsideReach(goal));
+            // Include the original position and orientation solver tolerances.
+            if (ReachExcessM > .000015f + toolOffset.magnitude * (.003f * Deg2Rad) + .000002f)
+            {
+                iterations = 0;
+                FK(q);
+                residual = Vector3.Distance(goal.position, links[6].position);
+                angular = Angle(goal.rotation, links[6].rotation);
+                return false;
+            }
             for(iterations=0;iterations<=48;iterations++)
             {
                 FK(q);
