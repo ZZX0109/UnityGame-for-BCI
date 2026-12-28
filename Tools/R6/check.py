@@ -35,8 +35,16 @@ def preflight(unified=False):
     )
     for p in paths:
         if unified and not p.startswith(("Tools/R6/", "Docs/R6/", "Assets/VirtualHand/Experiments/R6")):
-            require(p.startswith(("Assets/", "Docs/Integration/", "Docs/BCIMotorLab/", "Docs/R4Interaction/", "Tools/", "Tests/", "Packages/"))
-                    and not re.search(r"Game0[123]", p, re.I), p)
+            route = re.fullmatch(
+                r"evidence/Wheelchair/(?:Docking|Indoor3)/[0-9a-f]{32}/(?:drive\.csv|events\.csv|session\.json)", p)
+            if route:
+                # Only byte-identical upstream regression vectors. No local driving logs.
+                expected = dict(row.split() for row in (HERE / "wheelchair.blobs").read_text().splitlines())
+                require(git("hash-object", "--", p) == expected.get(p), p)
+            else:
+                require((p == "ProjectSettings/EditorBuildSettings.asset" or p.startswith(
+                    ("Assets/", "Docs/Integration/", "Docs/BCIMotorLab/", "Docs/R4Interaction/",
+                     "Tools/", "Tests/", "Packages/"))) and not re.search(r"Game0[123]", p, re.I), p)
             asset = ROOT / p
             if asset.is_file():
                 require(asset.suffix.lower() not in {".edf", ".gdf", ".apk", ".exe", ".key", ".keystore", ".pem", ".dll", ".dat", ".pkl"}, p)

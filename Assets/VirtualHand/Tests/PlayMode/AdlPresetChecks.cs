@@ -2,6 +2,9 @@
 using System.Collections;
 using System.Linq;
 using UnityEngine;
+using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Interaction.Grasp.Physics;
+using Neuralife.VirtualHand.Interaction.Grasp.Preview;
 using UnityEngine.TestTools;
 using UnityEditor.SceneManagement;
 using UnityEngine.SceneManagement;
@@ -18,6 +21,85 @@ namespace Neuralife.VirtualHand.PlayTests
   [UnityTest,Timeout(900000)] public IEnumerator A0_Cap()=>Run(BilateralTaskId.CapPen);
   [UnityTest,Timeout(900000)] public IEnumerator A0_RepeatCap()=>Run(BilateralTaskId.CapPen);
   [UnityTest,Timeout(900000)] public IEnumerator A1_Lid()=>Run(BilateralTaskId.UnscrewLid);
+  [UnityTest] public IEnumerator AbortPour()=>Interrupt(BilateralTaskId.PourMilk);
+  [UnityTest] public IEnumerator AbortTray()=>Interrupt(BilateralTaskId.CarryTray);
+  [UnityTest] public IEnumerator AbortCut()=>Interrupt(BilateralTaskId.CutPotato);
+  [UnityTest] public IEnumerator AbortCap()=>Interrupt(BilateralTaskId.CapPen);
+  [UnityTest] public IEnumerator AbortLid()=>Interrupt(BilateralTaskId.UnscrewLid);
+
+  // Closing in empty space must not grant ownership. After a real first
+  // binding, interrupt the input player only. Leave Host and physics live.
+  IEnumerator Interrupt(BilateralTaskId task){
+   yield return EditorSceneManager.LoadSceneInPlayMode("Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity",new LoadSceneParameters(LoadSceneMode.Single));
+   yield return null;
+   var menu=Object.FindObjectOfType<BilateralTaskMenu>();
+   Assert.True(menu.BeginTask(task));
+   yield return new WaitForSeconds(1.2f);
+   var lab=menu.lab;
+   Assert.True(lab.ManualContactReady);
+   Assert.True(lab.DeskTable.enabled && !lab.DeskTable.isTrigger);
+   var intent=lab.contactDriver.ManualIntent;
+   intent[0]=intent[1]=true;
+   for(int i=0;i<12;i++){
+     yield return new WaitForFixedUpdate();
+     Assert.False(menu.HasAnyBinding || menu.HasScored,task+" empty grasp");
+   }
+   intent[0]=intent[1]=false;
+   var app=menu.GetComponent<AdlPresetPlayer>();
+   Assert.True(app.Play(),app.Message);
+   float limit=Time.realtimeSinceStartup+100;
+   while(!menu.HasAnyBinding && !app.Completed && Time.realtimeSinceStartup<limit)yield return null;
+   Assert.True(menu.HasAnyBinding,task+" "+app.Message);
+   Assert.False(menu.HasScored);
+   CheckConflict(lab);
+   int frame=app.Frame;
+   app.enabled=false;
+   Assert.False(app.Running);
+   lab.contactDriver.ManualIntent[0]=lab.contactDriver.ManualIntent[1]=false;
+   for(int i=0;i<16;i++)yield return new WaitForFixedUpdate();
+   Assert.False(menu.HasAnyBinding || menu.HasScored,task+" premature release");
+   app.enabled=true;
+   Assert.True(menu.BeginTask(task));
+   yield return new WaitForSeconds(.5f);
+   Assert.True(lab.ManualContactReady);
+   Assert.False(menu.HasAnyBinding || menu.HasScored);
+   Debug.Log($"[ADL interrupt] {task} empty=0 firstBinding={frame} released=1 restart=1 score=0");
+  }
+
+  static void CheckConflict(PhysicalGraspLabDriver lab){
+   var executor=lab.executor;
+   foreach(var obj in lab.ManualTargets){
+     if(!executor.TryGetBinding(obj.objectId,out var prior)||!prior.Valid)continue;
+     var other=prior.OwnerHand==FingerContactHand.Left?FingerContactHand.Right:FingerContactHand.Left;
+     // Inject one invalid competing *command* at the executor boundary, never
+     // a successful grasp or ownership transfer. No device input is involved.
+     ulong seq=executor.LastAcceptedCommandSequence+1;
+     var command=new GraspPreviewCommand(GraspPreviewCommandType.Attach,obj.objectId,other,null,
+       prior.Mode,default,new GraspObservationIdentity(other,prior.SourceEpoch+1,prior.SourceRevision+1),
+       new Pose(prior.ActualWorldPositionM,prior.ActualWorldRotationXyzw),
+       new Pose(prior.AnchorBody.position,prior.AnchorBody.rotation),true,seq,prior.LastTransitionSequence+1,1);
+     Assert.False(executor.TryExecute(command,out var result));
+     Assert.AreEqual(PhysicalGraspRefusal.AlreadyBound,result.Refusal);
+     Assert.True(executor.TryGetBinding(obj.objectId,out var after));
+     Assert.AreEqual(prior.BindingGeneration,after.BindingGeneration);
+     Assert.AreEqual(prior.OwnerHand,after.OwnerHand);
+     Assert.AreEqual(seq-1,executor.LastAcceptedCommandSequence);
+     var shape=prior.Joint.GetComponentsInChildren<Collider>().First(c=>c.enabled&&!c.isTrigger);
+     Assert.False(Physics.GetIgnoreCollision(shape,lab.DeskTable));
+     Assert.False(Physics.GetIgnoreLayerCollision(shape.gameObject.layer,lab.DeskTable.gameObject.layer));
+     // Test overlap and separation using hypothetical poses, without moving
+     // either live body or altering the collision matrix.
+     var table=lab.DeskTable;
+     Vector3 center=shape.transform.position+table.bounds.center-shape.bounds.center;
+     bool Hit(Vector3 at)=>Physics.ComputePenetration(shape,at,shape.transform.rotation,table,
+       table.transform.position,table.transform.rotation,out _,out _);
+     Assert.True(Hit(center));
+     Assert.False(Hit(center+Vector3.up*(shape.bounds.size.y+table.bounds.size.y+.05f)));
+     return;
+   }
+   Assert.Fail("Missing physical binding");
+  }
+
   IEnumerator Run(BilateralTaskId task){
    yield return EditorSceneManager.LoadSceneInPlayMode("Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity",new LoadSceneParameters(LoadSceneMode.Single));
    yield return null;
