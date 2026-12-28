@@ -1,0 +1,23 @@
+{
+  "name": "Neuralife.R4Interaction.EditTests",
+  "references": [
+    "Neuralife.R4Interaction",
+    "Neuralife.VirtualHand.Runtime",
+    "Neuralife.VirtualHand.PhysicalGrasp",
+    "Neuralife.VirtualHand.ContactGrasp",
+    "Neuralife.UpperLimb.Core",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ]
+}

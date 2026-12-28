@@ -1,5 +1,24 @@
 {
   "dependencies": {
+    "com.neuralife.pico-xr": {
+      "version": "file:com.neuralife.pico-xr",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {
+        "com.unity.inputsystem": "1.7.0",
+        "com.unity.xr.management": "4.4.0",
+        "com.unity.xr.openxr": "1.11.0",
+        "com.unity.ugui": "1.0.0"
+      }
+    },
+    "com.neuralife.sdk": {
+      "version": "file:com.neuralife.sdk-1.0.0.tgz",
+      "depth": 0,
+      "source": "local-tarball",
+      "dependencies": {
+        "com.unity.modules.imgui": "1.0.0"
+      }
+    },
     "com.neuralife.upper-limb-core": {
       "version": "file:com.neuralife.upper-limb-core",
       "depth": 0,
@@ -146,6 +165,16 @@
       },
       "url": "https://packages.unity.cn"
     },
+    "com.unity.xr.openxr.picoxr": {
+      "version": "https://github.com/Pico-Developer/PICO-Unity-OpenXR-SDK.git#3aa3e62bff41df618529eeb60ff02c29a515dafe",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {
+        "com.unity.xr.core-utils": "2.2.0",
+        "com.unity.xr.openxr": "1.8.2"
+      },
+      "hash": "3aa3e62bff41df618529eeb60ff02c29a515dafe"
+    },
     "com.unity.modules.androidjni": {
       "version": "1.0.0",
       "depth": 0,
@@ -260,16 +289,6 @@
         "com.unity.modules.jsonserialize": "1.0.0",
         "com.unity.modules.subsystems": "1.0.0"
       }
-    },
-    "com.unity.xr.openxr.picoxr": {
-      "version": "https://github.com/Pico-Developer/PICO-Unity-OpenXR-SDK.git#3aa3e62bff41df618529eeb60ff02c29a515dafe",
-      "depth": 0,
-      "source": "git",
-      "dependencies": {
-        "com.unity.xr.core-utils": "2.2.0",
-        "com.unity.xr.openxr": "1.8.2"
-      },
-      "hash": "3aa3e62bff41df618529eeb60ff02c29a515dafe"
     }
   }
 }

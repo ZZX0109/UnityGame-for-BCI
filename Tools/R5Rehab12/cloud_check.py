@@ -1,6 +1,7 @@
 """Run offline functional regressions against fixed traces, then check source integrity."""
 from pathlib import Path
 import argparse
+import os
 import csv
 import json
 import re
@@ -80,7 +81,7 @@ def main():
     run(sys.executable,"-B",T/"IntentGuard/study.py",stdout=subprocess.DEVNULL)
     print("R5.2 synthetic decisions, counterfactuals and matched outcomes OK",flush=True)
     run('dotnet','build',T,'-p:UseSharedCompilation=false',*(['--no-restore'] if a.no_restore else []))
-    exe=['dotnet',T/'bin/Debug/net8.0/R5.dll']
+    exe=[os.environ.get('NEURALIFE_DOTNET8','dotnet'),T/'bin/Debug/net8.0/R5.dll']
     test_readers.main(exe)
     with tempfile.TemporaryDirectory() as folder:
         tmp=Path(folder)

@@ -1,0 +1,12 @@
+{
+  "name": "Neuralife.InspireG2",
+  "references": [
+    "Neuralife.VirtualHand.Runtime",
+    "Neuralife.VirtualHand.BareHandFreedom",
+    "Neuralife.VirtualHand.RehabGlove",
+    "Neuralife.UpperLimb.Core",
+    "Neuralife.Sdk"
+  ],
+  "includePlatforms": [],
+  "optionalUnityReferences": []
+}

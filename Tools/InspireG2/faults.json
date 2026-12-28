@@ -1,0 +1,45 @@
+{
+  "source": "SYNTHETIC",
+  "zones": [
+    "thumb",
+    "index",
+    "middle",
+    "ring",
+    "little",
+    "palmA",
+    "palmB",
+    "palmC"
+  ],
+  "examples": [
+    {
+      "time": 0,
+      "levels": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "time": 0.025,
+      "levels": [
+        0.6,
+        null,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "time": 0.05,
+      "levels": null
+    }
+  ]
+}

@@ -94,6 +94,15 @@ namespace Neuralife.VirtualHand
         readonly List<GraspTransition> _graspTransitions = new List<GraspTransition>();
 
         readonly FingerContactStateMachine _contacts = new FingerContactStateMachine();
+
+        // Convex Collider.ClosestPoint returns the input itself inside a solid.
+        // This opt-in must be selected before routing the first observation.
+        internal void UseColliderSurfaceContacts()
+        {
+            if (AttachedTrackedSource != null) throw new InvalidOperationException("Already routing");
+            _contacts.EnterThreshold = 0f;
+            _contacts.ExitThreshold = .004f;
+        }
         readonly ContactSide _leftContact = new ContactSide(), _rightContact = new ContactSide();
         double _contactTime;
         bool _deterministicReplayContactsAuthorized;

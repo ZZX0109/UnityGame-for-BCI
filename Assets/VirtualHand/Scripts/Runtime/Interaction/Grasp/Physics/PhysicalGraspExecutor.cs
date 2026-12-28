@@ -197,6 +197,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
 
         [Header("Lifecycle")]
         public bool initializeOnAwake = true;
+
         public bool physicsStepInFixedUpdate = true;
         public bool throwOnSubmitRefusal = true;
 

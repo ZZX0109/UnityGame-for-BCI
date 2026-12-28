@@ -1,0 +1,13 @@
+{
+  "name": "Neuralife.Wearable.Edit",
+  "references": [
+    "Neuralife.VirtualHand.Runtime",
+    "Neuralife.VirtualHand.RehabGlove"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ]
+}

@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -13,10 +12,8 @@ namespace Neuralife.LowerLimb
         Transform body;
         LegChain[] legs;
         LegChain Current=>legs[selected];
-        SkinnedMeshRenderer shoes;
-        Mesh shoePose,sweater;
-        readonly List<Vector3> vertices=new List<Vector3>(900);
-        int[] shoeSide;
+        Mesh sweater;
+        SkinSoles soles;
         int selected,axis,mode,focus=0;
         bool overlay=false,linked,running,demo,paused;
         float yaw=23,pitch=8,zoom=1,phase,speed=.72f,stride=.72f,lift=.085f,blend,squat,demoTime;
@@ -30,22 +27,13 @@ namespace Neuralife.LowerLimb
             
             
             view=Camera.main;
-            body=GameObject.Find("Neuralife • Full Body").transform;
-            var rig=body.GetComponentsInChildren<Transform>();
-            legs=new[]{new LegChain(rig,-1),new LegChain(rig,1)};
-            foreach(var arm in rig.Where(t=>t.name.StartsWith("upperarm_")))
-                arm.rotation=Quaternion.AngleAxis(arm.name.EndsWith("_l")?25:-25,Vector3.forward)*arm.rotation;
-            var clothes=body.GetComponentsInChildren<SkinnedMeshRenderer>();
-            shoes=clothes.Single(s=>s.name.Contains("cloth_shoes"));
-            FitHem(clothes.Single(s=>s.name.Contains("fisherman_sweater")));
-            shoePose=new Mesh();shoePose.MarkDynamic();
-            var bones=shoes.bones;
-            shoeSide=shoes.sharedMesh.boneWeights.Select(w=>bones[w.boneIndex0].name.EndsWith("_l")?0:1).ToArray();
-            CreateStage();ReadSoles();
-            Debug.Log($"[LowerLab] {gameObject.scene.name} | {rig.Length} transforms | {shoes.name} {shoeSide.Length} vertices | hip/knee/ankle/ball L+R | sole mm {legs[0].floor*1000:F2}, {legs[1].floor*1000:F2} | FK idle");
+            legacy=GameObject.Find("Neuralife • Full Body").transform;
+            CreateStage();
+            SelectHuman(atlas?0:2);
+            BeginStudy();
         }
 
-        void OnDestroy(){if(shoePose)Destroy(shoePose);if(sweater)Destroy(sweater);if(disc)Destroy(disc);if(text!=null && text.font)Destroy(text.font);}
+        void OnDestroy(){if(sweater)Destroy(sweater);if(disc)Destroy(disc);if(text!=null && text.font)Destroy(text.font);}
 
         // The authored sweater hem and waistband overlap. Expand only the torso hem
         // in bind pose, preserving its skin weights and the original source mesh.
@@ -69,24 +57,18 @@ namespace Neuralife.LowerLimb
             sweater.vertices=points;sweater.RecalculateBounds();top.sharedMesh=sweater;
         }
 
-        // Read the actual cloth shoes, including the toe weights, rather than ankle origins.
         void ReadSoles()
         {
-            shoes.BakeMesh(shoePose,true);shoePose.GetVertices(vertices);
-            legs[0].floor=legs[1].floor=float.PositiveInfinity;
-            Matrix4x4 world=shoes.localToWorldMatrix;
-            for(int i=0;i<vertices.Count;i++)
-            {
-                LegChain leg=legs[shoeSide[i]];
-                leg.floor=Mathf.Min(leg.floor,world.MultiplyPoint3x4(vertices[i]).y);
-            }
+            soles.Bake();
             for(int i=0;i<2;i++)
             {
-                var leg=legs[i];var p=leg.ankle.position;
-                contacts[i].position=new Vector3(p.x,.002f,p.z+.047f);
+                var leg=legs[i];
+                leg.floor=soles.Measure(i,out var p);
+                contacts[i].position=new Vector3(p.x,.002f,p.z);
                 float size=Mathf.Clamp01(1-Mathf.Max(0,leg.floor)*4);
-                contacts[i].localScale=new Vector3(.155f*size,.001f,.315f*size);
+                contacts[i].localScale=new Vector3(.096f*size,.001f,.096f*size);
             }
+            CheckOverlap();
         }
 
         void ResetPose()
@@ -94,6 +76,7 @@ namespace Neuralife.LowerLimb
             foreach(var leg in legs)leg.Reset();
             squat=phase=blend=travel=demoTime=0;
             demo=paused=running=false;
+            motion=0;progress=lean=tilt=0;transition=false;
         }
         void Switch(int next)
         {
@@ -123,6 +106,9 @@ namespace Neuralife.LowerLimb
         }
         void Update()
         {
+            if(StudyTick())return;
+            if(transition){progress=Mathf.MoveTowards(progress,0,Time.deltaTime*.53f);if(progress<=0)transition=false;}
+            if(Input.GetKeyDown(KeyCode.Escape))Application.Quit();
             if(Input.GetKeyDown(KeyCode.Alpha1))Switch(0);
             if(Input.GetKeyDown(KeyCode.Alpha2))Switch(1);
             if(Input.GetKeyDown(KeyCode.Alpha3))Switch(2);
@@ -172,7 +158,17 @@ namespace Neuralife.LowerLimb
 
         void LateUpdate()
         {
-            body.position=Vector3.zero;
+            ApplyPose();
+            belt.localPosition=Vector3.back*travel;
+            ReadSoles();
+            if(!onHeadset)PositionCamera();
+            SampleStudy();
+        }
+
+        void ApplyPose()
+        {
+            body.position=origin;
+            if(HandlePosture())return;
             if(mode==0)foreach(var leg in legs)leg.Forward();
             else
             {
@@ -183,17 +179,14 @@ namespace Neuralife.LowerLimb
                     targets[i]=leg.restAnkle+(mode==1?leg.offset:Step(phase+i*.5f));
                     drop=Mathf.Max(drop,leg.RequiredDrop(targets[i]));
                 }
-                body.position=Vector3.down*Mathf.Min(.28f,drop);
+                body.position=origin+Vector3.down*Mathf.Min(.28f,drop);
                 for(int i=0;i<2;i++)legs[i].Inverse(targets[i]);
             }
-            belt.localPosition=Vector3.back*travel;
-            ReadSoles();
-            PositionCamera();
         }
 
         void PositionCamera()
         {
-            float left=Panel*Scale/Screen.width;
+            float left=recording?0:Panel*Scale/Screen.width;
             view.rect=new Rect(0,0,1,1);
             Vector3 center=focus==0?new Vector3(0,.85f,0):focus==1?new Vector3(0,.515f,0):Current.ankle.position+new Vector3(0,.03f,.045f);
             float radius=focus==0?1.09f:focus==1?.687f:.294f;

@@ -1,0 +1,9 @@
+<linker>
+  <!-- CreatePrimitive(Cylinder) requires a CapsuleCollider before DailyWorld
+       replaces it with a flat-ended convex mesh at runtime. -->
+  <assembly fullname="UnityEngine.PhysicsModule">
+    <type fullname="UnityEngine.CapsuleCollider" preserve="all"/>
+    <type fullname="UnityEngine.MeshCollider" preserve="all"/>
+    <type fullname="UnityEngine.BoxCollider" preserve="all"/>
+  </assembly>
+</linker>

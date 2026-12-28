@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Neuralife.VirtualHand.Body;
 using UnityEngine;
 
 namespace Neuralife.VirtualHand.UpperLimb
@@ -17,6 +18,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         public SkinnedMeshRenderer proximalSkin;
         public SkinnedMeshRenderer leftForearmSkin;
         public SkinnedMeshRenderer rightForearmSkin;
+        [SerializeField] FullBodyPoseController displayBody;
 
         Mesh originalMesh;
         Mesh displayMesh;
@@ -27,11 +29,17 @@ namespace Neuralife.VirtualHand.UpperLimb
 
         public bool IsBound => displayMesh && proximalSkin && proximalSkin.sharedMesh == displayMesh;
 
+        public void UseDisplayRig(FullBodyPoseController body)
+        {
+            controller = null;
+            displayBody = body;
+        }
+
         void OnEnable()
         {
-            if (!controller || !controller.bodyController || !proximalSkin || !proximalSkin.sharedMesh)
+            var body = controller ? controller.bodyController : displayBody;
+            if (!body || !proximalSkin || !proximalSkin.sharedMesh)
                 return;
-            var body = controller.bodyController;
             originalMesh = proximalSkin.sharedMesh;
             originalBones = proximalSkin.bones;
             originalQuality = proximalSkin.quality;
@@ -70,7 +78,7 @@ namespace Neuralife.VirtualHand.UpperLimb
 
         void UpdatePresentation()
         {
-            if (!IsBound) return;
+            if (!IsBound || !controller) return;
             UpdateRoll(left, SeatedHandSide.Left);
             UpdateRoll(right, SeatedHandSide.Right);
         }
@@ -82,11 +90,22 @@ namespace Neuralife.VirtualHand.UpperLimb
                 return;
             float applied = frame.finalOutputAngles.forearmPronationDeg;
             float signed = side == SeatedHandSide.Left ? -applied : applied;
+            ApplyRoll(skin, signed, geometry.forearmLongAxisLocal);
+        }
+
+        public void ApplyDisplayRoll(SeatedHandSide side, float signedDegrees, Vector3 axisLocal)
+        {
+            if (!IsBound || !displayBody) return;
+            ApplyRoll(side == SeatedHandSide.Left ? left : right, signedDegrees, axisLocal);
+        }
+
+        static void ApplyRoll(Side skin, float signedDegrees, Vector3 axisLocal)
+        {
             for (int i = 0; i < RollIntervals; i++)
             {
                 float fraction = i / (float)RollIntervals;
                 skin.helpers[i].localRotation = Quaternion.AngleAxis(
-                    signed * (fraction - 1f), geometry.forearmLongAxisLocal);
+                    signedDegrees * (fraction - 1f), axisLocal);
             }
         }
 

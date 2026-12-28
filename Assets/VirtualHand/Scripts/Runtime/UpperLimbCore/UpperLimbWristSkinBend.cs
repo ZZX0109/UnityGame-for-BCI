@@ -87,11 +87,32 @@ namespace Neuralife.VirtualHand.UpperLimb
                 Vector3 point = toGraft.MultiplyPoint3x4(points[i]);
                 float distance = Vector3.Dot(point - bindWrist, bindAxis);
                 float blend = Mathf.InverseLerp(-BendHalfLength, BendHalfLength, distance);
-                int sample = Mathf.RoundToInt(BendIntervals * blend);
+                float section = BendIntervals * blend;
+                int sample = Mathf.FloorToInt(section);
                 if (!isGraft && sample == BendIntervals) continue;
-                int index = sample == 0 ? forearmIndex :
-                    sample == BendIntervals ? surface.PalmIndex : firstHelper + sample - 1;
-                weights[i] = MoveWristInfluence(weights[i], isGraft, surface.PalmIndex, index, influences);
+                int Index(int n) => n == 0 ? forearmIndex :
+                    n >= BendIntervals ? surface.PalmIndex : firstHelper + n - 1;
+                // Continuous weights on both copies of the rim, instead of snapping
+                // nearby vertices to opposite sides of a 2.1 mm step during flexion.
+                int index = Index(sample);
+                var w = MoveWristInfluence(weights[i], isGraft, surface.PalmIndex, index, influences);
+                float fraction = section - sample;
+                if (fraction > 0 && w.weight3 == 0)
+                {
+                    float part = 0;
+                    if (w.boneIndex0 == index) { part = w.weight0 * fraction; w.weight0 -= part; }
+                    else if (w.boneIndex1 == index) { part = w.weight1 * fraction; w.weight1 -= part; }
+                    else if (w.boneIndex2 == index) { part = w.weight2 * fraction; w.weight2 -= part; }
+                    if (part > 0)
+                    {
+                        w.boneIndex3 = Index(sample + 1);
+                        w.weight3 = part;
+                        w = Sorted(w, influences);
+                    }
+                }
+                else if (fraction >= .5f)
+                    w = MoveWristInfluence(weights[i], isGraft, surface.PalmIndex, Index(sample+1), influences);
+                weights[i] = w;
             }
             surface.Attach(bones, binds, weights);
         }
@@ -108,7 +129,10 @@ namespace Neuralife.VirtualHand.UpperLimb
             Matrix4x4 hand = toSkin * palm.Bones[palm.PalmIndex].localToWorldMatrix * palmBind;
             Vector3 first = forearm.MultiplyPoint3x4(bindWrist - bindAxis * BendHalfLength);
             Vector3 last = hand.MultiplyPoint3x4(bindWrist + bindAxis * BendHalfLength);
-            float handle = 2f * BendHalfLength / 3f;
+            // Keep the centreline monotonic on tight bends; long handles cause a
+            // reversal at the inner wrist when the hand folds onto the forearm.
+            float handle = Mathf.Min(2f * BendHalfLength / 3f,
+                (last-first).magnitude * .36f / Mathf.Max(.00001f,forearm.MultiplyVector(bindAxis).magnitude));
             Vector3 firstHandle = first + forearm.MultiplyVector(bindAxis) * handle;
             Vector3 lastHandle = last - hand.MultiplyVector(bindAxis) * handle;
             Quaternion forearmRotation = forearm.rotation;
@@ -133,6 +157,15 @@ namespace Neuralife.VirtualHand.UpperLimb
                 bone.localScale = scale;
                 bone.SetLocalPositionAndRotation(center - rotation * Vector3.Scale(bindCenter, scale), rotation);
             }
+        }
+
+        static BoneWeight Sorted(BoneWeight w, Influence[] influences)
+        {
+            influences[0] = new Influence(w.boneIndex0, w.weight0);
+            influences[1] = new Influence(w.boneIndex1, w.weight1);
+            influences[2] = new Influence(w.boneIndex2, w.weight2);
+            influences[3] = new Influence(w.boneIndex3, w.weight3);
+            return Pack(influences);
         }
 
         static BoneWeight MoveWristInfluence(BoneWeight original, bool graft, int palmIndex, int bendIndex,
@@ -160,6 +193,11 @@ namespace Neuralife.VirtualHand.UpperLimb
                 }
             }
             if (first < 0) return original;
+            return Pack(influences);
+        }
+
+        static BoneWeight Pack(Influence[] influences)
+        {
             Array.Sort(influences, (a, b) => b.Weight.CompareTo(a.Weight));
             return new BoneWeight
             {

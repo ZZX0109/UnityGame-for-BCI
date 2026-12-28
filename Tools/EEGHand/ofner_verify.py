@@ -1,4 +1,4 @@
-"""Verify and stage one S02 session against Zenodo record 834976. No network access."""
+"""Verify and stage one Ofner session (default S02) against Zenodo record 834976. No network access."""
 import argparse
 from contextlib import ExitStack
 import hashlib
@@ -11,12 +11,12 @@ from tempfile import TemporaryDirectory
 import zipfile
 
 
-def expected_runs(metadata, session):
+def expected_runs(metadata, session, subject=2):
     record = json.loads(metadata.read_text(encoding="utf-8-sig"))
     if record.get("doi") != "10.5281/zenodo.834976":
         raise ValueError("Expected Ofner 2017 Zenodo record 834976")
     kind = {"ME": "execution", "MI": "imagination"}[session]
-    names = [f"motor{kind}_subject2_run{n}.gdf" for n in range(1, 11)]
+    names = [f"motor{kind}_subject{subject}_run{n}.gdf" for n in range(1, 11)]
     rows = {}
     for row in record["files"]:
         key = row["key"]
@@ -64,13 +64,13 @@ def copy_checked(stream, target, row):
     return {**row, "sha256": sha.hexdigest()}
 
 
-def verify(metadata, source, out, session):
-    expected = expected_runs(metadata, session)
+def verify(metadata, source, out, session, subject=2):
+    expected = expected_runs(metadata, session, subject)
     out.mkdir(parents=True, exist_ok=True)
-    destination = out / f"S02_{session}"
+    destination = out / f"S{subject:02d}_{session}"
     if destination.exists() or destination.is_symlink():
         raise FileExistsError(f"Session already exists. Choose a new output directory: {destination}")
-    report = dict(session=session, subject="S02", dataset="Ofner2017", source=source.name,
+    report = dict(session=session, subject=f"S{subject:02d}", dataset="Ofner2017", source=source.name,
                   doi="10.5281/zenodo.834976", license="CC BY 4.0",
                   authors="P. Ofner, A. Schwarz, J. Pereira, G. R. Müller-Putz (2017)",
                   manifest_sha256=hashlib.sha256(metadata.read_bytes()).hexdigest(), files=[])
@@ -103,11 +103,12 @@ def verify(metadata, source, out, session):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--metadata", type=Path, required=True, help="Zenodo record 834976 API JSON")
-    parser.add_argument("--input", type=Path, required=True, help="S02 ZIP or directory of original GDFs")
+    parser.add_argument("--input", type=Path, required=True, help="Ofner ZIP or directory of original GDFs")
     parser.add_argument("--out", type=Path, required=True, help="Data directory outside Unity")
+    parser.add_argument("--subject", type=int, choices=range(1, 16), default=2, help="Ofner subject, default 2")
     parser.add_argument("--session", choices=["ME", "MI"], required=True)
     args = parser.parse_args()
-    print(verify(args.metadata, args.input, args.out, args.session))
+    print(verify(args.metadata, args.input, args.out, args.session, args.subject))
 
 
 if __name__ == "__main__":

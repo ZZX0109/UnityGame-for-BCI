@@ -6,7 +6,9 @@
     "Neuralife.VirtualHand.ContactGrasp",
     "Neuralife.VirtualHand.ContactGrasp.Editor",
     "Neuralife.VirtualHand.PhysicalGrasp",
-    "Neuralife.VirtualHand.Editor"
+    "Neuralife.VirtualHand.Editor",
+    "Unity.XR.OpenXR",
+    "Unity.XR.OpenXR.Features.PICOSupport"
   ],
   "includePlatforms": [
     "Editor"

@@ -1,0 +1,7 @@
+{
+  "name": "Neuralife.R4Interaction",
+  "references": [
+    "Neuralife.VirtualHand.Runtime", "Neuralife.VirtualHand.ContactGrasp",
+    "Neuralife.VirtualHand.PhysicalGrasp", "Neuralife.UpperLimb.Core"
+  ]
+}

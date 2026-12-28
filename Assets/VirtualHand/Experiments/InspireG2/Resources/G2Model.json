@@ -1,0 +1,918 @@
+{
+  "nodes": [
+    {
+      "link": "right_hand_base",
+      "mesh": "right_hand_base.STL",
+      "parent": -1,
+      "drive": -1,
+      "ratio": 0,
+      "offset": 0,
+      "xyz": [
+        0,
+        0,
+        0
+      ],
+      "rpy": [
+        0,
+        0,
+        0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "link": "right_hand_palm",
+      "mesh": "right_hand_palm.STL",
+      "parent": 0,
+      "drive": -1,
+      "ratio": 0,
+      "offset": 0,
+      "xyz": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "joint": "right_hand_palm_joint"
+    },
+    {
+      "link": "right_thumb_yaw",
+      "mesh": "right_thumb_yaw.STL",
+      "parent": 1,
+      "drive": 10,
+      "ratio": 1,
+      "offset": 0,
+      "xyz": [
+        0.021,
+        0.021699,
+        0.07225
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "joint": "right_thumb_yaw_joint",
+      "lower": 0.0,
+      "upper": 1.9198622,
+      "follower": false
+    },
+    {
+      "link": "right_thumb_mcp",
+      "mesh": "right_thumb_mcp.STL",
+      "parent": 2,
+      "drive": 11,
+      "ratio": 1,
+      "offset": 0,
+      "xyz": [
+        0.0084186,
+        0.010193,
+        -0.01022
+      ],
+      "rpy": [
+        1.7453,
+        0.0,
+        1.3963
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "joint": "right_thumb_mcp_joint",
+      "lower": 0.0,
+      "upper": 0.6108652,
+      "follower": false
+    },
+    {
+      "link": "right_thumb_pip",
+      "mesh": "right_thumb_pip.STL",
+      "parent": 3,
+      "drive": 11,
+      "ratio": 1.0853,
+      "offset": 0.0,
+      "xyz": [
+        0.043727,
+        0.01749,
+        0.0036
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "joint": "right_thumb_pip_joint",
+      "lower": 0.0,
+      "upper": 1.041888,
+      "follower": true
+    },
+    {
+      "link": "right_thumb_dip",
+      "mesh": "right_thumb_dip.STL",
+      "parent": 4,
+      "drive": 12,
+      "ratio": 1,
+      "offset": 0,
+      "xyz": [
+        0.036427,
+        0.019902,
+        -0.0028
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "joint": "right_thumb_dip_joint",
+      "lower": 0.0,
+      "upper": 0.9424778,
+      "follower": false
+    },
+    {
+      "link": "right_thumb_force_sensor",
+      "mesh": "right_thumb_force_sensor.STL",
+      "parent": 5,
+      "drive": -1,
+      "ratio": 0,
+      "offset": 0,
+      "xyz": [
+        0.0253431804223682,
+        0.00728216923716289,
+        -0.00799988083776613
+      ],
+      "rpy": [
+        -1.25460186708025,
+        -1.5705209595376,
+        -0.490796335200502
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "joint": "right_thumb_force_sensor_joint"
+    },
+    {
+      "link": "right_thumb_tip",
+      "mesh": "right_thumb_tip.STL",
+      "parent": 6,
+      "drive": -1,
+      "ratio": 0,
+      "offset": 0,
+      "xyz": [
+        0.0,
+        0.007884,
+        -0.0036694
+      ],
+      "rpy": [
+        1.339,
+        -0.0030926,
+        3.1279
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "joint": "right_thumb_tip_joint"
+    },
+    {
+      "link": "right_index_yaw",
+      "mesh": "right_index_yaw.STL",
+      "parent": 1,
+      "drive": 5,
+      "ratio": 1,
+      "offset": 0,
+      "xyz": [
+        0.0111,
+        0.033249,
+        0.15225
+      ],
+      "rpy": [
+        1.5842,
+        0.0,
+        1.5708
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "joint": "right_index_yaw_joint",
+      "lower": -0.26118,
+      "upper": 0.26118,
+      "follower": false
+    },
+    {
+      "link": "right_index_mcp",
+      "mesh": "right_index_mcp.STL",
+      "parent": 8,
+      "drive": 4,
+      "ratio": 1,
+      "offset": 0,
+      "xyz": [
+        0.0114,
+        0.0,
+        0.0
+      ],
+      "rpy": [
+        -1.5708,
+        -1.5574,
+        1.5708
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "joint": "right_index_mcp_joint",
+      "lower": 0.0,
+      "upper": 1.3089969,
+      "follower": false
+    },
+    {
+      "link": "right_index_pip",
+      "mesh": "right_index_pip.STL",
+      "parent": 9,
+      "drive": 9,
+      "ratio": 1,
+      "offset": 0,
+      "xyz": [
+        0.011359,
+        0.042391,
+        0.0029501
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "joint": "right_index_pip_joint",
+      "lower": 0.0,
+      "upper": 1.4835299,
+      "follower": false
+    },
+    {
+      "link": "right_index_dip",
+      "mesh": "right_index_dip.STL",
+      "parent": 10,
+      "drive": 9,
+      "ratio": 1.1232,
+      "offset": 0.0,
+      "xyz": [
+        0.0,
+        0.018776,
+        0.00035
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "joint": "right_index_dip_joint",
+      "lower": 0.0,
+      "upper": 1.568,
+      "follower": true
+    },
+    {
+      "link": "right_index_force_sensor",
+      "mesh": "right_index_force_sensor.STL",
+      "parent": 11,
+      "drive": -1,
+      "ratio": 0,
+      "offset": 0,
+      "xyz": [
+        0.0141343361995631,
+        0.0290944849058042,
+        0.00809978577346928
+      ],
+      "rpy": [
+        1.88699078647129,
+        1.5705209595376,
+        1.97686869271099
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "joint": "right_index_force_sensor_joint"
+    },
+    {
+      "link": "right_index_tip",
+      "mesh": "right_index_tip.STL",
+      "parent": 12,
+      "drive": -1,
+      "ratio": 0,
+      "offset": 0,
+      "xyz": [
+        0.0,
+        0.00792351475241687,
+        -0.00365714249860759
+      ],
+      "rpy": [
+        1.2702926252139,
+        0.00822124080534079,
+        -3.11560704751698
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "joint": "right_index_tip_joint"
+    },
+    {
+      "link": "right_middle_yaw",
+      "mesh": "right_middle_yaw.STL",
+      "parent": 1,
+      "drive": 3,
+      "ratio": 1,
+      "offset": 0,
+      "xyz": [
+        0.0155,
+        0.0075087,
+        0.14468
+      ],
+      "rpy": [
+        1.5842,
+        0.0,
+        1.5708
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "joint": "right_middle_yaw_joint",
+      "lower": -0.26118,
+      "upper": 0.26118,
+      "follower": false
+    },
+    {
+      "link": "right_middle_mcp",
+      "mesh": "right_middle_mcp.STL",
+      "parent": 14,
+      "drive": 2,
+      "ratio": 1,
+      "offset": 0,
+      "xyz": [
+        0.01139,
+        0.007514,
+        -0.0045004
+      ],
+      "rpy": [
+        -1.5708,
+        -1.5574,
+        1.5708
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "joint": "right_middle_mcp_joint",
+      "lower": 0.0,
+      "upper": 1.3089969,
+      "follower": false
+    },
+    {
+      "link": "right_middle_pip",
+      "mesh": "right_middle_pip.STL",
+      "parent": 15,
+      "drive": 8,
+      "ratio": 1,
+      "offset": 0,
+      "xyz": [
+        0.011359,
+        0.042391,
+        0.0029501
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "joint": "right_middle_pip_joint",
+      "lower": 0.0,
+      "upper": 1.4835299,
+      "follower": false
+    },
+    {
+      "link": "right_middle_dip",
+      "mesh": "right_middle_dip.STL",
+      "parent": 16,
+      "drive": 8,
+      "ratio": 1.1232,
+      "offset": 0.0,
+      "xyz": [
+        0.0,
+        0.018776,
+        0.00035
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "joint": "right_middle_dip_joint",
+      "lower": 0.0,
+      "upper": 1.568,
+      "follower": true
+    },
+    {
+      "link": "right_middle_force_sensor",
+      "mesh": "right_middle_force_sensor.STL",
+      "parent": 17,
+      "drive": -1,
+      "ratio": 0,
+      "offset": 0,
+      "xyz": [
+        0.0145526946572317,
+        0.0310502395429959,
+        0.00809978577347106
+      ],
+      "rpy": [
+        1.88699078647117,
+        1.5705209595376,
+        1.97686869271087
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "joint": "right_middle_force_sensor_joint"
+    },
+    {
+      "link": "right_middle_tip",
+      "mesh": "right_middle_tip.STL",
+      "parent": 18,
+      "drive": -1,
+      "ratio": 0,
+      "offset": 0,
+      "xyz": [
+        0.0,
+        0.00792351475286571,
+        -0.00365714249875626
+      ],
+      "rpy": [
+        1.27029339484641,
+        0.00822241124630992,
+        -3.11560736095398
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "joint": "right_middle_tip_joint"
+    },
+    {
+      "link": "right_ring_mcp",
+      "mesh": "right_ring_mcp.STL",
+      "parent": 1,
+      "drive": 1,
+      "ratio": 1,
+      "offset": 0,
+      "xyz": [
+        0.0111,
+        -0.0056513,
+        0.15225
+      ],
+      "rpy": [
+        1.5708,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "joint": "right_ring_mcp_joint",
+      "lower": 0.0,
+      "upper": 1.3089969,
+      "follower": false
+    },
+    {
+      "link": "right_ring_pip",
+      "mesh": "right_ring_pip.STL",
+      "parent": 20,
+      "drive": 7,
+      "ratio": 1,
+      "offset": 0,
+      "xyz": [
+        0.011359,
+        0.042391,
+        0.0009001
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        3.1416
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "joint": "right_ring_pip_joint",
+      "lower": 0.0,
+      "upper": 1.4835299,
+      "follower": false
+    },
+    {
+      "link": "right_ring_dip",
+      "mesh": "right_ring_dip.STL",
+      "parent": 21,
+      "drive": 7,
+      "ratio": 1.1232,
+      "offset": 0.0,
+      "xyz": [
+        0.0,
+        -0.018776,
+        0.00035
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        3.1416
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "joint": "right_ring_dip_joint",
+      "lower": 0.0,
+      "upper": 1.568,
+      "follower": true
+    },
+    {
+      "link": "right_ring_force_sensor",
+      "mesh": "right_ring_force_sensor.STL",
+      "parent": 22,
+      "drive": -1,
+      "ratio": 0,
+      "offset": 0,
+      "xyz": [
+        0.014134336199563,
+        0.0290944849058043,
+        0.00809978577346985
+      ],
+      "rpy": [
+        1.88699078647135,
+        1.5705209595372,
+        1.97686869271105
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "joint": "right_ring_force_sensor_joint"
+    },
+    {
+      "link": "right_ring_tip",
+      "mesh": "right_ring_tip.STL",
+      "parent": 23,
+      "drive": -1,
+      "ratio": 0,
+      "offset": 0,
+      "xyz": [
+        0.0,
+        0.00792351475286585,
+        -0.00365714249875679
+      ],
+      "rpy": [
+        1.27029262558354,
+        0.00822125473822143,
+        -3.11560700255448
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "joint": "right_ring_tip_joint"
+    },
+    {
+      "link": "right_pinky_mcp",
+      "mesh": "right_pinky_mcp.STL",
+      "parent": 1,
+      "drive": 0,
+      "ratio": 1,
+      "offset": 0,
+      "xyz": [
+        0.0111,
+        -0.027151,
+        0.15225
+      ],
+      "rpy": [
+        1.5708,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "joint": "right_pinky_mcp_joint",
+      "lower": 0.0,
+      "upper": 1.3089969,
+      "follower": false
+    },
+    {
+      "link": "right_pinky_pip",
+      "mesh": "right_pinky_pip.STL",
+      "parent": 25,
+      "drive": 6,
+      "ratio": 1,
+      "offset": 0,
+      "xyz": [
+        0.011359,
+        0.042391,
+        0.0009001
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "joint": "right_pinky_pip_joint",
+      "lower": 0.0,
+      "upper": 1.4835299,
+      "follower": false
+    },
+    {
+      "link": "right_pinky_dip",
+      "mesh": "right_pinky_dip.STL",
+      "parent": 26,
+      "drive": 6,
+      "ratio": 1.1232,
+      "offset": 0.0,
+      "xyz": [
+        0.0,
+        0.018776,
+        0.00035
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "joint": "right_pinky_dip_joint",
+      "lower": 0.0,
+      "upper": 1.568,
+      "follower": true
+    },
+    {
+      "link": "right_pinky_force_sensor",
+      "mesh": "right_pinky_force_sensor.STL",
+      "parent": 27,
+      "drive": -1,
+      "ratio": 0,
+      "offset": 0,
+      "xyz": [
+        0.013925,
+        0.028117,
+        0.0080998
+      ],
+      "rpy": [
+        1.887,
+        1.5705,
+        1.9769
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "joint": "right_pinky_force_sensor_joint"
+    },
+    {
+      "link": "right_pinky_tip",
+      "mesh": "right_pinky_tip.STL",
+      "parent": 28,
+      "drive": -1,
+      "ratio": 0,
+      "offset": 0,
+      "xyz": [
+        0.0,
+        0.0079235,
+        -0.0036571
+      ],
+      "rpy": [
+        1.2701,
+        0.002365,
+        -3.1138
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "joint": "right_pinky_tip_joint"
+    },
+    {
+      "link": "right_palm_force_sensor",
+      "mesh": "right_palm_force_sensor.STL",
+      "parent": 1,
+      "drive": -1,
+      "ratio": 0,
+      "offset": 0,
+      "xyz": [
+        0.0212343518424586,
+        0.000148200599369062,
+        0.112104680934852
+      ],
+      "rpy": [
+        1.53156563052615,
+        -0.00391420494901116,
+        1.57094996107155
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "joint": "right_palm_force_sensor_joint"
+    },
+    {
+      "link": "right_hand_casing",
+      "mesh": "right_hand_casing.STL",
+      "parent": 1,
+      "drive": -1,
+      "ratio": 0,
+      "offset": 0,
+      "xyz": [
+        0.0,
+        0.0,
+        0.03
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0,
+        0,
+        0
+      ],
+      "joint": "right_hand_casing_joint"
+    }
+  ],
+  "names": [
+    "right_pinky_mcp_joint",
+    "right_ring_mcp_joint",
+    "right_middle_mcp_joint",
+    "right_middle_yaw_joint",
+    "right_index_mcp_joint",
+    "right_index_yaw_joint",
+    "right_pinky_pip_joint",
+    "right_ring_pip_joint",
+    "right_middle_pip_joint",
+    "right_index_pip_joint",
+    "right_thumb_yaw_joint",
+    "right_thumb_mcp_joint",
+    "right_thumb_dip_joint"
+  ],
+  "lo": [
+    0.0,
+    0.0,
+    0.0,
+    -0.26118,
+    0.0,
+    -0.26118,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "hi": [
+    1.3089969,
+    1.3089969,
+    1.3089969,
+    0.26118,
+    1.3089969,
+    0.26118,
+    1.396011396011396,
+    1.396011396011396,
+    1.396011396011396,
+    1.396011396011396,
+    1.9198622,
+    0.6108652,
+    0.9424778
+  ],
+  "configIndex": [
+    12,
+    10,
+    8,
+    7,
+    5,
+    4,
+    13,
+    11,
+    9,
+    6,
+    1,
+    2,
+    3
+  ],
+  "side": "Right",
+  "deviceCalibration": "unknown; not protocol angles",
+  "version": "TianGong-01adf773-SI-1",
+  "sign": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+  ],
+  "zero": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ]
+}

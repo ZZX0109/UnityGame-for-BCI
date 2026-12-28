@@ -125,10 +125,13 @@ namespace Neuralife.EyeTracking
             filter.Reset(); detector.Reset(); lockGate.Reset();
             LockedTarget=PreviousLock=RawTarget=null; RawPoint=null; LockChanged=false;
         }
-        public void Process(GazeFrame frame)
+        public void Process(GazeFrame frame) => Process(frame,null);
+
+        internal void Process(GazeFrame frame, VrEyeCheck check)
         {
             detector.Push(frame);
             Interaction=filter.Apply(frame);
+            if(check!=null) Interaction=check.Apply(frame,Interaction);
             RawTarget=null; RawPoint=null;
         }
         public void Resolve(GazeFrame frame,string target)

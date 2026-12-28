@@ -1,0 +1,12 @@
+{
+  "name": "Neuralife.Wearable.Play",
+  "references": [
+    "Neuralife.VirtualHand.Runtime",
+    "Neuralife.VirtualHand.RehabGlove",
+    "Neuralife.VirtualHand.RehabGloveVR"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "includePlatforms": []
+}

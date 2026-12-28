@@ -20,6 +20,7 @@ namespace Neuralife.EyeTracking
         {
             try
             {
+                studyPrecision=lab.StartsWith("Eye01",StringComparison.Ordinal);
                 folder ??= Path.Combine(Application.persistentDataPath, "EyeLab");
                 Directory.CreateDirectory(folder);
                 FilePath = Path.Combine(folder, lab + "_" + DateTime.UtcNow.ToString("yyyyMMdd_HHmmss_fff") +
@@ -31,6 +32,7 @@ namespace Neuralife.EyeTracking
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Fail(e); }
         }
 
+        internal static string EyeStamp(double t) => double.IsFinite(t)?t.ToString("R",CultureInfo.InvariantCulture):"";
         public static string Number(double n) => double.IsNaN(n) || double.IsInfinity(n) ? "" : n.ToString("0.######", CultureInfo.InvariantCulture);
         void Field(string value)
         {
@@ -38,7 +40,8 @@ namespace Neuralife.EyeTracking
             if (string.IsNullOrEmpty(value)) return;
             line.Append('"').Append(value.Replace("\"", "\"\"")).Append('"');
         }
-        void Scalar(double value) => line.Append(',').Append(Number(value));
+        readonly bool studyPrecision;
+        void Scalar(double value) => line.Append(',').Append(studyPrecision?EyeStamp(value):Number(value));
         void Point(Vector3? point)
         {
             if (!point.HasValue) { line.Append(",,,"); return; }
@@ -52,7 +55,7 @@ namespace Neuralife.EyeTracking
         {
             if (writer == null) return;
             line.Clear();
-            line.Append(Number(frame.Time)); Field(task); Field(kind); Field(frame.Source.ToString());
+            line.Append(studyPrecision?EyeStamp(frame.Time):Number(frame.Time)); Field(task); Field(kind); Field(frame.Source.ToString());
             Scalar(frame.Valid ? 1 : 0); Field(frame.Status);
             Point(frame.Valid ? frame.Ray.origin : (Vector3?)null);
             Point(frame.Valid ? frame.Ray.direction : (Vector3?)null);

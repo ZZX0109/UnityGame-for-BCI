@@ -1,0 +1,5 @@
+{
+  "name":"Neuralife.R4Interaction.Editor",
+  "references":["Neuralife.R4Interaction","Neuralife.VirtualHand.PhysicalGrasp"],
+  "includePlatforms":["Editor"]
+}

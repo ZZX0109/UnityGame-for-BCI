@@ -222,6 +222,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 "ring_03.R_end", "pinky_03.R_end"
             };
             int[] counts = new int[5];
+            _palmPatch = null;
             _fingerByVertex = new int[weights.Length];
             for (int i = 0; i < _fingerByVertex.Length; i++)
             {
@@ -394,7 +395,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             return _deskPoseStamp;
         }
 
-        internal bool TryReadBakedSkin(out IReadOnlyList<Vector3> worldVertices,
+        public bool TryReadBakedSkin(out IReadOnlyList<Vector3> worldVertices,
             out IReadOnlyList<int> distalFingerByVertex)
         {
             worldVertices = null;
@@ -995,6 +996,40 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             return true;
         }
 
+        List<int> _palmPatch;
+
+        // Read only after the caller verified a current successful desk sample.
+        // No new bake, input submission or mutation of the contact solver.
+        public bool TryReadPalmPatch(GraspGeometryTarget target, out Vector3 point, out float gap)
+        {
+            point = default;
+            gap = float.PositiveInfinity;
+            if (!_hasAcceptedSnapshot || _snapshotWorldVertices == null || !target ||
+                !skinRenderer || !palmReference || !_resolved) return false;
+            if (_palmPatch == null)
+            {
+                var weights = skinRenderer.sharedMesh.boneWeights;
+                var bones = skinRenderer.bones;
+                _palmPatch = new List<int>();
+                for (int i = 0; i < weights.Length; ++i)
+                {
+                    int b = DominantBoneIndex(weights[i]);
+                    if ((uint)b < bones.Length && bones[b] == palmReference) _palmPatch.Add(i);
+                }
+            }
+            var local = target.transform.worldToLocalMatrix;
+            foreach (int i in _palmPatch)
+            {
+                if (i >= _snapshotWorldVertices.Length) return false;
+                Vector3 v = _snapshotWorldVertices[i];
+                if (!target.TryProjectLocal(local.MultiplyPoint3x4(v), out _, out _, out float distance)
+                    || !IsFinite(distance) || distance >= gap) continue;
+                gap = distance;
+                point = v;
+            }
+            return IsFinite(gap);
+        }
+
         internal Mesh BakedSkinMesh => _bakedMesh;
 
         internal bool TryReadAcceptedSkin(long epoch,long revision,out IReadOnlyList<Vector3> vertices)
@@ -1033,6 +1068,23 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             _snapshotRevision = 0;
         }
 
+        /// <summary>Projects the same distal-skin vertex in a newer accepted pose.</summary>
+        public bool TryProjectAcceptedDistalVertex(GraspGeometryTarget target, long epoch, long revision,
+            FingerContactFinger finger, int vertexIndex, out SkinSample sample)
+        {
+            sample = NewSample(finger);
+            if (!target || !_hasAcceptedSnapshot || _snapshotEpoch != epoch || _snapshotRevision != revision)
+                return InvalidSample("missing_accepted_skin_snapshot", ref sample);
+            if ((uint)finger >= (uint)_tipPaths.Length || vertexIndex < 0 ||
+                vertexIndex >= _fingerByVertex.Length || _fingerByVertex[vertexIndex] != (int)finger)
+                return InvalidSample("invalid_distal_skin_vertex", ref sample);
+            if (!target.TryProject(_snapshotWorldVertices[vertexIndex], out var projection))
+                return InvalidSample(projection.InvalidReason, ref sample);
+
+            ReadVertex(ref sample, vertexIndex, projection);
+            return true;
+        }
+
         bool ValidateTargetAndRig(GraspGeometryTarget target, out string reason)
         {
             reason = string.Empty;
@@ -1058,6 +1110,23 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 return false;
             _bakedPoseStamp = stamp;
             return true;
+        }
+
+        // Read only distal vertices for compound task colliders. Use the
+        // exact same bake and world-space projection as R19 geometry queries.
+        internal bool ReadDistalSkin(List<Vector3> points, List<int> fingers)
+        {
+            points.Clear();
+            fingers.Clear();
+            if (!skinRenderer || !skinRenderer.enabled || (!_resolved && !TryResolve(out _)) ||
+                !BakeWorldSnapshot(out _)) return false;
+            for (int i = 0; i < _fingerByVertex.Length; ++i)
+            {
+                if (_fingerByVertex[i] < 0) continue;
+                points.Add(_snapshotWorldVertices[i]);
+                fingers.Add(_fingerByVertex[i]);
+            }
+            return points.Count > 0;
         }
 
         bool BakeWorldSnapshot(out string reason)

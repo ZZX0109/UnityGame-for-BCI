@@ -1,0 +1,14 @@
+{
+  "name": "Neuralife.VirtualHand.RehabGloveVR",
+  "references": [
+    "Neuralife.VirtualHand.Runtime",
+    "Neuralife.VirtualHand.RehabGlove",
+    "Neuralife.VirtualHand.BareHandFreedom",
+    "Neuralife.UpperLimb.Core",
+    "Unity.XR.Hands",
+    "UnityEngine.UI",
+    "Unity.XR.CoreUtils",
+    "Unity.InputSystem",
+    "Unity.XR.Management"
+  ]
+}

@@ -1,0 +1,4 @@
+{"trial":"T-1","clock":"test_clock","eventId":"evt-2","source":"synthetic,offline","expected":"open","begin":0.270,"end":0.310}
+{"trial":"T-1","clock":"test_clock","eventId":"evt-3","source":"synthetic,offline","expected":"rest","begin":0.310,"end":0.340}
+{"trial":"T-1","clock":"test_clock","eventId":"evt-4","source":"synthetic,offline","expected":"rest","begin":0.340,"end":0.390}
+{"trial":"T-1","clock":"test_clock","eventId":"absent","source":"synthetic,offline","expected":"close","begin":0.390,"end":0.430}

@@ -22,11 +22,11 @@ namespace Neuralife.LowerLimb
         readonly Quaternion hipRest,kneeRest,ankleRest,toeRest;
         readonly Vector3 a,b,normal;
 
-        internal LegChain(Transform[] rig,int side)
+        internal LegChain(Transform[] rig,int side):this(new LegBinding(rig,side),side){}
+        internal LegChain(LegBinding binding,int side)
         {
             sign=side;
-            Transform Bone(string name)=>rig.Single(t=>t.name==name+(sign<0?"_l":"_r"));
-            hip=Bone("thigh");knee=Bone("calf");ankle=Bone("foot");toe=Bone("ball");
+            hip=binding.hip;knee=binding.knee;ankle=binding.ankle;toe=binding.toe;
             if(knee.parent!=hip || ankle.parent!=knee || toe.parent!=ankle)
                 throw new InvalidOperationException("Unexpected anatomy: "+hip.name);
             hipRest=hip.rotation;kneeRest=knee.rotation;ankleRest=ankle.rotation;toeRest=toe.rotation;
@@ -87,5 +87,9 @@ namespace Neuralife.LowerLimb
         }
 
         internal float KneeFlexion=>Vector3.Angle(knee.position-hip.position,ankle.position-knee.position);
+        internal Quaternion ThighFrame=>hip.rotation*Quaternion.Inverse(hipRest);
+        internal Quaternion CalfFrame=>knee.rotation*Quaternion.Inverse(kneeRest);
+        internal Quaternion FootFrame=>ankle.rotation*Quaternion.Inverse(ankleRest);
+        internal Vector3 RestAxis=>-a.normalized;
     }
 }

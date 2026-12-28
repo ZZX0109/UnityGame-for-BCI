@@ -85,7 +85,7 @@ namespace Neuralife.EyeTracking.Editor
             var pico = PICOProjectSetting.GetProjectConfig();
             pico.isEyeTracking = true;
             pico.isHandTracking = true;
-            pico.isEyeTrackingCalibration = false; // Operator opens PICO system calibration explicitly.
+            pico.isEyeTrackingCalibration = false; // Eye Lab performs its own calibration without a PUI activity.
             EditorUtility.SetDirty(pico);
             EditorUtility.SetDirty(settings);
             AssetDatabase.SaveAssets();
@@ -102,8 +102,8 @@ namespace Neuralife.EyeTracking.Editor
                 if(!xr.GetFeatures<OpenXRFeature>().Any(f=>f && f.enabled && f.GetType().Name==expected))
                     throw new BuildFailedException(expected+" missing or disabled after configuration");
             var pico=PICOProjectSetting.GetProjectConfig();
-            if(!pico.isEyeTracking || !pico.isHandTracking)
-                throw new BuildFailedException("PICO permission declarations missing");
+            if(!pico.isEyeTracking || !pico.isHandTracking || pico.isEyeTrackingCalibration)
+                throw new BuildFailedException("Require eye and hand tracking with in-app calibration");
             Debug.Log("[EyeLab] PICO configuration OK. Runtime permission and tracked samples still required.");
         }
 
@@ -138,7 +138,17 @@ namespace Neuralife.EyeTracking.Editor
         }
 
         [MenuItem("Neuralife/Eye Tracking/Build PICO APK")]
-        public static void BuildAndroid()
+        public static void BuildAndroid() => BuildEyeApk(false);
+
+        [MenuItem("Neuralife/Eye Tracking/Build side-by-side PICO calibration test")]
+        public static void BuildCalibrationTest() => BuildEyeApk(true);
+
+        [MenuItem("Neuralife/Eye Tracking/Build Eye 01")]
+        public static void BuildStudy() => BuildEyeApk(false,true);
+        [MenuItem("Neuralife/Eye Tracking/Build Eye 01 HandsOnly")]
+        public static void BuildStudyHands() => BuildEyeApk(false,true,true);
+
+        static void BuildEyeApk(bool trial,bool study=false,bool hands=false)
         {
             if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
                 throw new BuildFailedException("Switch to Android before building the PICO lab");
@@ -156,10 +166,18 @@ namespace Neuralife.EyeTracking.Editor
             var useDefault = PlayerSettings.GetUseDefaultGraphicsAPIs(BuildTarget.Android);
             var bundle = EditorUserBuildSettings.buildAppBundle;
             var product = PlayerSettings.productName;
+            var originalCode = PlayerSettings.Android.bundleVersionCode;
+            var pico=PICOProjectSetting.GetProjectConfig();
+            var support=pico.handTrackingSupportType;
             try
             {
-                PlayerSettings.productName = "Neuralife Eye Lab";
-                PlayerSettings.SetApplicationIdentifier(group, AppId);
+                if(study){
+                    pico.handTrackingSupportType=hands?Unity.XR.PXR.HandTrackingSupport.HandsOnly:Unity.XR.PXR.HandTrackingSupport.ControllersAndHands;
+                    EditorUtility.SetDirty(pico);AssetDatabase.SaveAssets();
+                }
+                if (trial) PlayerSettings.Android.bundleVersionCode=Math.Max(originalCode,8);
+                PlayerSettings.productName = hands ? "Neuralife Eye 01 Hands" : study ? "Neuralife Eye 01" : trial ? "Neuralife Eye Check" : "Neuralife Eye Lab";
+                PlayerSettings.SetApplicationIdentifier(group, hands ? AppId+".study01.hands" : study ? AppId+".study01" : trial ? AppId+".check" : AppId);
                 PlayerSettings.SetScriptingBackend(group, ScriptingImplementation.IL2CPP);
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel29;
@@ -167,10 +185,16 @@ namespace Neuralife.EyeTracking.Editor
                 PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3 });
                 PlayerSettings.colorSpace = ColorSpace.Linear;
                 EditorUserBuildSettings.buildAppBundle = false;
-                Directory.CreateDirectory("BuildOutput/EyeLab");
+                var dir=study?Environment.GetEnvironmentVariable("NL_EYE01_OUTPUT"):null;
+                var candidate=!string.IsNullOrWhiteSpace(dir);
+                dir=candidate?Path.GetFullPath(dir):"BuildOutput/EyeLab";
+                Directory.CreateDirectory(dir);
+                var apk=Path.Combine(dir,hands?"NeuralifeEye01Hands.apk":study?"NeuralifeEye01.apk":
+                    trial?"NeuralifeEyeCheck.apk":"NeuralifeEyeTrackingLab.apk");
+                if(candidate && File.Exists(apk))throw new BuildFailedException("Choose a new candidate folder: "+apk);
                 var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
                     scenes = new[] { Scene }, target = BuildTarget.Android,
-                    locationPathName = "BuildOutput/EyeLab/NeuralifeEyeTrackingLab.apk"
+                    locationPathName = apk
                 });
                 if (report.summary.result != BuildResult.Succeeded) throw new BuildFailedException(report.summary.result.ToString());
             }
@@ -185,6 +209,13 @@ namespace Neuralife.EyeTracking.Editor
                     settings.ApplyModifiedPropertiesWithoutUndo();
                 }
                 PlayerSettings.SetScriptingBackend(group, backend);
+                if(study){
+                    // The Android build can unload the original ScriptableObject.
+                    var restored = PICOProjectSetting.GetProjectConfig();
+                    restored.handTrackingSupportType = support;
+                    EditorUtility.SetDirty(restored);
+                }
+                PlayerSettings.Android.bundleVersionCode = originalCode;
                 PlayerSettings.Android.targetArchitectures = architectures;
                 PlayerSettings.Android.minSdkVersion = min;
                 PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, apis);

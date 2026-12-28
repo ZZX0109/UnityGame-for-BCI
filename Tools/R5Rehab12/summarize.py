@@ -1,4 +1,5 @@
 """Create per-scenario, per-target and paired summaries without extrapolating to real devices."""
+import os
 import argparse
 import collections
 import csv
@@ -45,7 +46,7 @@ def search_records(case):
 
 def generate(out):
     out.mkdir(parents=True,exist_ok=True)
-    data=json.loads(subprocess.check_output(['dotnet',T/'bin/Debug/net8.0/R5.dll','scenarios']))
+    data=json.loads(subprocess.check_output([os.environ.get('NEURALIFE_DOTNET8','dotnet'),T/'bin/Debug/net8.0/R5.dll','scenarios']))
     trials=[]
     search=[]
     errors=[]
