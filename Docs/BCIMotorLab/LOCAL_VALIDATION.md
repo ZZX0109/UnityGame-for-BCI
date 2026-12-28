@@ -90,6 +90,8 @@ python Tools/BCIMotorLab/run_csharp.py
 - `empty polls` 两项覆盖来源时间间隔恰好 250 ms 和 251 ms。重复轮询不能刷新断流时限。
 - `same-file replay` 将同一个临时合成文件打开两次。上一次的决策和停止回调不能改变当前试次的目标、时间轴和终止状态。这组目标由独立评价文件提供。
 
+运行 `python Tools/BCIMotorLab/run_csharp.py`，核对 `dispatch gaps=168 lost=0 inflated=0 clocks=0 exports=0`。以源指令 2000 ms、派发延迟 75 ms 为例。即使遗漏 2025 和 2050 ms 的报告回调，只要从 2075 ms 起完整观测到抓握和释放，仍可计成功。2100 ms 的首次响应记为 100 ms，2225 ms 的首次抓持记为 225 ms。如果漏掉 2075 ms 起的五次回调，2200 ms 的心跳不能代替首帧，后续释放也不计成功。提前停止组在收到该心跳的当步停止。该专项只向内存队列写入合成包。
+
 运行 `python Tools/BCIMotorLab/run_csharp.py`，核对 `gap response=504 stale=0 timing=0 controls=0 terminal=0 exports=0`。动作在 300 ms 开始。250、275 ms 缺测后，恢复样本建立参照，350 ms 时变化 0.01 不足以确认响应，375 ms 首次达到门槛，记录 75 ms。仅 300 ms 缺测且前一步有闭合度时，325 ms 的有效变化可记为 25 ms。连续观测时允许实测 0 ms。脚本在临时目录检查提前停止与完整试次的三种报告。
 
 在同一次运行中核对 `off-grid response=1440 timing=0 scores=0 evidence=0 exports=0`。以 301 ms 再次闭合为例，若 300、325、350 ms 没有写入报告，375 ms 首个恢复帧记录 351 ms 的 HOLD。此时只有参照，响应列应为空。继续到 400 ms 才能确认响应，耗时 99 ms，425 ms 完成时耗时 124 ms。若在 375 ms 手动停止，两次导出均不得出现未来的响应或完成。另有 275、300 ms 漏记但 325 ms 起完整观测的对照，用于核实新一轮抓握可以独立成功。
