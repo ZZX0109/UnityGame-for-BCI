@@ -88,3 +88,37 @@ PyBullet 单独在 Python 3.11、NumPy 1.26.4、PyBullet 3.2.7 环境执行 pyth
 ## 恢复
 
 在干净目录用 git clone --local --no-hardlinks Dual Dual-Rebuild，从本地保留的提交恢复。回到原基线时在新副本执行 git switch --detach dd37fb1dfa4c0840642c12521e3835feb44036b8。保持现有开发树和原 Win5 不动。原始测试数据、可执行文件及可选详细网格不在源码内。回退核验见 [当前交接](CURRENT.md)。
+
+## 复算、版本与输入留存
+
+在源码 352801c1 及后续版本，双路试次目录内新增 settings.json。它和 input.json 各自带哈希，输入内容和模型版本同时核对。重算不读取 R.json、T.json 或结局。两路各再按相反顺序重算一次，并要求每帧完全相同。单路追加参数 --policy none、fixed、need、need_slew 或 passive 和 --strength 0 到 1 可固定主动输入。被动示教只允许 0。未指定时 R 单路强度为 1，双路为 0.55。初版 Report 的 11 个脚本组配置可从 __main__.PRESETS 核对，禁止直接给无配置的目录补默认值。
+
+```powershell
+$ev = (Resolve-Path ../DualEvidence-1228-1426).Path
+python -B -m Tools.DualTrack --repeat "$ev/Review/need" --out ../Repeat-New
+python -B -m Tools.DualTrack --input "$ev/Review/need/input.json" --policy need_slew --strength 0.55 --out ../Alternative-New
+python -B -m Tools.DualTrack.elbow ../Elbow-New
+python -B -m Tools.DualTrack.history "$ev/sdk-check/Replays" ../Historical-New
+python -B -m Tools.DualTrack.native_results "$ev" ../NativeAudit-New
+python -B -m Tools.DualTrack.ledger D:/NeuralifeQA/UnifiedEvidence-1228/play1.xml "$ev" ../Ledger-New
+```
+
+EX01 采样完成后选“结束采样”，再导出并回读。$file 为本次本机导出的密封 JSON 绝对路径。右手用 python -B -m Tools.DualTrack --unity "$file" --out ../Manual-New，左手加 --mode R。执行“停止”的不完整记录不会被接受。--pack 只适用于内置合成输入，严禁携带外部输入。历史 EEG 由原 SDK04 工具的独立 R09、R10 目录导入，真正的时间戳和决策来源保存在原目录，腕位固定。原生汇总脚本依赖各独立批次产生的 XML、CSV、原始施力和运行目录。保留原始结果，禁止用诊断复验覆盖主表。
+
+## 经许可的本机离线复核
+
+外部数据可选，缺失即登记未运行。这里的 $ev 指上述本机受控目录，文件来源见 [参考登记](REFERENCES.md)。脚本均只读离线文件。新目录不可与上次同名。R6 使用 requirements.txt 的三个固定包，动作复算保持每个底层数学库单线程。
+
+```powershell
+$env:OPENBLAS_NUM_THREADS = '1'
+$env:MKL_NUM_THREADS = '1'
+$env:OMP_NUM_THREADS = '1'
+python -B Tools/R6/check.py --real "$ev/external-cc" --report ../Recorded-New
+python -B Tools/R6/motion_height.py "$ev/cmu-source" "$ev/external-cc" ../Base-New confirm base
+python -B Tools/R6/motion_height.py "$ev/cmu-source" "$ev/external-cc" ../Extended-New confirm extended
+python -B -m Tools.DualTrack.motion_audit ../Base-New ../Extended-New ../MotionAudit-New
+python -B -m Tools.DualTrack.andy "$ev/andy" ../Andy-New
+python -B -m Tools.DualTrack.gaze "$ev/gaze" ../Gaze-New
+```
+
+第一条 --real 在本机与统一版均报 UCI regression，原判断未改。单独列出其余各对照。动作训练拟合的 40 次迭代警告保留在日志。AndyData 需要 1 至 12 号 WE、NE1 的 Block_1.info.csv 和 Block_1.jointangles.csv 共 48 个原名文件，可保留原目录或添加数字及连字符前缀。3D-ARM-Gaze 的输入是 s1 和 s2 子目录各自的 test_RNP_after_pauses.json 以及同名 exclude_indexs_、exclude_targets_、exclude_times_ 前缀文件，也支持用 s1- 或 s2- 标识来源的扁平目录。原文件逐个核大小、ZIP 路径及 CRC，落地散列见对应 sources.json。未获取或校验整包，不运行数据包所附程序。

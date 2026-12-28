@@ -1,6 +1,6 @@
 # 外部设计参考
 
-2026-12-28 阅读项目说明，版本为当次独立查询的远端 HEAD。网页与该 SHA 未逐字比对。仅借鉴设计，自行实现，无上游改动或代码、权重、CAD、模型、样例和数据再分发。表中许可仅指页面列示的软件许可，硬件和数据未授权复用。
+2026-12-28 阅读项目说明，版本为当次独立查询的远端 HEAD。网页与该 SHA 未逐字比对。仅借鉴设计，自行实现，无上游改动或代码、权重、CAD、模型、样例和数据再分发。表中许可仅指页面列示的软件许可，不得将其扩大到硬件和数据。下方另列本机数据复算的独立许可。
 
 |编号|说明文件与版本|软件许可线索|借鉴与本地替代|
 |---|---|---|---|
@@ -24,3 +24,11 @@
 |O18|[MyoHub/myosuite/README.md](https://github.com/MyoHub/myosuite/blob/16bee1a93a33f373337ac42a144f9ec944d9c4cc/README.md) 16bee1a93a33f373337ac42a144f9ec944d9c4cc|Apache-2.0|能力扰动敏感性 · R04、R06|
 |O19|[moveit/moveit2/README.md](https://github.com/moveit/moveit2/blob/93e077cff05639ada919116809d93aaf7d2e6e5d/README.md) 93e077cff05639ada919116809d93aaf7d2e6e5d|BSD-3-Clause|逆解连续与避障 · T03、T04、T06|
 |O20|[microsoft/playwright/README.md](https://github.com/microsoft/playwright/blob/854ed017757ddb4c8f064fbc8360e1f6e2c8921e/README.md) 854ed017757ddb4c8f064fbc8360e1f6e2c8921e|Apache-2.0|页面验收和导出 · P01、P02、P04|
+
+## 补充数据来源与处理
+
+以下只登记出处和派生指标，原始数据、逐人报告、第三方程序均不进入 Git。旧版 R6 的历史访问状态按原文保留。
+
+- R06 使用 Pauline Maurice 等的 [AndyData 实验记录](https://doi.org/10.5281/zenodo.1472214)，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。依照原说明表 1 和 CSV 单位行，从第一块状态事件截取 60 Hz 映射后的右肩三个坐标，弧度换算为度。按起点、大小和顺序分组。没有将过头指向记为抬臂、康复或真实电机响应。说明文件和所选分段均取自同一版本。派生处理见 Tools/DualTrack/andy.py。
+- S04、T06 使用 Bianca Lento 等的 [3D-ARM-Gaze v1.0.0](https://doi.org/10.5281/zenodo.10567366)，记录页元数据为 [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0)。按 MainDataExplained、SummaryOfFiles 及排除表过滤，在各自 Unity 世界系内对比虚拟臂和显示臂，另算双眼视线偏差。只提取 s1、s2 同一阶段。读取器见 Tools/DualTrack/gaze.py。
+- R07、S04 复用 [UCI EMG Data for Gestures](https://archive.ics.uci.edu/dataset/481/emg+data+for+gestures)、[GRABMyo 1.0.2](https://physionet.org/content/grabmyo/1.0.2/) 和原 R6 [来源及范围表](../../R6/DATASETS.md)。按原清单核对压缩包与记录，保留原被试和会话划分。E13、E16 按 [R6.1 记录](../../R6/R61/DATASETS.md) 和工具内指纹复核 CMU 动作数据。仅报告复算汇总。不可将可访问的回放推定为许可采集新的用户信号。
