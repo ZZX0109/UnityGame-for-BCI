@@ -100,7 +100,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 bool corridor=rel.z-bounds.extents.z>=.01f && rel.z+bounds.extents.z<=.41f;
                 bool over=box ? x-bounds.extents.x>=.006f&&x+bounds.extents.x<=.294f&&corridor :
                     Mathf.Abs(offset.x)+bounds.extents.x<=Zone && Mathf.Abs(offset.z)+bounds.extents.z<=Zone;
+                const float quietSpeed = .035f;
+                bool moving = owner<0 && over && !(box
+                    ? ManualGraspFeedback.WithinPlacementSpeed(bounds,p.Body.worldCenterOfMass,
+                        p.Body.velocity,p.Body.angularVelocity,quietSpeed*quietSpeed)
+                    : ManualGraspFeedback.WithinCylinderSpeed(p.Body.GetPointVelocity(p.Position),
+                        p.Body.angularVelocity,p.Root.transform.up,p.Size.x*.5f,p.Size.y*.5f,quietSpeed));
                 var s=new TransferObservation{
+                    surfaceMoving=moving,
                     id=p.Id,owner=owner,mask=c.SupportMask&31,commanded=intent[hand],
                     aligned=box||p==props[0],contact=c.SupportMask!=0&&string.IsNullOrEmpty(c.RejectionReason),
                     fromSource=box?x+bounds.extents.x<-.004f:delta.magnitude<.038f,

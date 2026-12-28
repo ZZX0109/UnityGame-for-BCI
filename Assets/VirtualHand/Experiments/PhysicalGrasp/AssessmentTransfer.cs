@@ -11,6 +11,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         // Optional, signed, post-solve skin distance. Missing samples are not zero.
         public float? skinGapM;
         public float bottom, displacement, nearEdge, farEdge, speed, tilt;
+        public bool surfaceMoving;
         public bool commanded, aligned, contact, overGoal, fromSource, inCorridor;
     }
 
@@ -59,6 +60,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public void Transfer(double time,TransferObservation s)
         {
             if(!Cued||Done||Lost||s.id<=0||counted.Contains(s.id)) return;
+            // Missing geometry cannot prove movement, divider clearance or a quiet return.
+            if(!float.IsFinite(s.bottom) || !float.IsFinite(s.speed) || s.speed<0 ||
+               !float.IsFinite(s.tilt) || !float.IsFinite(s.displacement) ||
+               !float.IsFinite(s.nearEdge) || !float.IsFinite(s.farEdge))
+            {
+                Reject(time,"InvalidMotion",s.id);
+                return;
+            }
             if(Task==FunctionTask.Cylinder){
                 cylinderAcquired|=s.owner==Hand;
                 if(s.commanded && s.owner<0 && s.skinGapM is float gap && float.IsFinite(gap)
@@ -78,7 +87,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             {
                 if(s.owner>=0||!s.overGoal||s.bottom<-.003f||s.tilt>20&&!box||time-releaseTime>2)
                 { Reject(time,"Drop",s.id); return; }
-                if(s.speed>.035f||s.bottom>.004f){quietSince=-1;return;}
+                if(s.surfaceMoving||s.speed>.035f||s.bottom>.004f){quietSince=-1;return;}
                 if(quietSince<0) quietSince=time;
                 if(time-quietSince>=.18)
                 {

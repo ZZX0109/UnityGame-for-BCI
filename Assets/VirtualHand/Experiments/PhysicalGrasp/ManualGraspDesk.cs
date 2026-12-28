@@ -38,9 +38,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         // Bound the rigid velocity field over the collider bounds. Its norm
         // is convex, so a corner attains the maximum, even for offset mass.
         public static bool WithinPlacementSpeed(Bounds bounds, Vector3 centerOfMass,
-            Vector3 velocity, Vector3 angularVelocity)
+            Vector3 velocity, Vector3 angularVelocity, float maxSpeedSquared = .0016f)
         {
-            const float maxSpeedSquared = .0016f;
             if (!(velocity.sqrMagnitude <= maxSpeedSquared)) return false;
             if (angularVelocity.sqrMagnitude == 0f) return true;
             Vector3 offset = bounds.center - centerOfMass, e = bounds.extents;
@@ -57,11 +56,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         // A world AABB adds fictitious corners when a cylinder rolls
         // diagonally. The axial and radial levers bound its actual rim.
         public static bool WithinCylinderSpeed(Vector3 velocity, Vector3 spin,
-            Vector3 axis, float radius, float halfHeight)
+            Vector3 axis, float radius, float halfHeight, float maxSpeed = .04f)
         {
             float rimSpeed = Vector3.Cross(spin, axis).magnitude * halfHeight +
                 spin.magnitude * radius;
-            return velocity.magnitude + rimSpeed <= .04f;
+            return velocity.magnitude + rimSpeed <= maxSpeed;
         }
 
         internal ManualGraspFeedback(ManualGraspState state, FingerContactHand? owner,

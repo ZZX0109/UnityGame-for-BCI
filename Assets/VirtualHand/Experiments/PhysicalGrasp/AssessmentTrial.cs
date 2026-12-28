@@ -151,11 +151,19 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         bool priorSupport;
         public void Pour(double time,float received,float spilled,bool supported,bool interrupted,bool success)
         {
-            if(priorPour>=0&&supported&&priorSupport&&time-priorPour<.5) seconds+=time-priorPour;
+            if(!Cued || Done || Lost || Task!=FunctionTask.Pour) return;
+            if(!(received>=0 && spilled>=0 && float.IsFinite(received) && float.IsFinite(spilled)))
+            {
+                Interrupted=true;
+                End(time,"InvalidVolume",false);
+                return;
+            }
+            if(interrupted) Interrupted=true;
+            if(priorPour>=0&&supported&&priorSupport&&!Interrupted&&time-priorPour<.5) seconds+=time-priorPour;
             priorSupport=supported;priorPour=time;
             row.receivedMl=Number(received);row.spilledMl=Number(spilled);row.bothSeconds=Number((float)seconds);
             if(interrupted) Once(time,"PourInterrupted","",0,"Invalid");
-            if(success && !interrupted && supported) End(time,"PourComplete",true);
+            if(success && !Interrupted && supported) End(time,"PourComplete",true);
         }
         public void End(double time,string result,bool passed)
         {

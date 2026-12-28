@@ -67,6 +67,72 @@ namespace Neuralife.VirtualHand.PlayTests
             a=Begin(FunctionTask.Blocks); s=initial; Carry(true);
             Assert.AreEqual(0,a.ValidCount); Assert.True(rows.Any(r=>r.phase=="Divider"));
         }
+        [TestCase("speed")]
+        [TestCase("bottom")]
+        [TestCase("tilt")]
+        [TestCase("displacement")]
+        public void InvalidMotionCannotEarnPlacement(string field)
+        {
+            var a=Begin(FunctionTask.Cylinder);
+            var s=new TransferObservation{id=601,owner=0,mask=7,fromSource=true,contact=true,
+                commanded=true,aligned=true};
+            a.Transfer(2,s);a.Transfer(2.2,s);
+            s.bottom=.05f;a.Transfer(2.3,s);
+            s.displacement=field=="displacement"?float.PositiveInfinity:.15f;
+            s.overGoal=true;a.Transfer(2.5,s);
+            s.bottom=.002f;a.Transfer(2.6,s);
+            s.owner=-1;s.commanded=false;a.Transfer(2.7,s);
+            a.Transfer(2.8,s);
+            if(field=="speed")s.speed=float.NaN;
+            if(field=="bottom")s.bottom=float.NaN;
+            if(field=="tilt")s.tilt=float.NaN;
+            a.Transfer(3,s);
+            Assert.False(a.Success);
+            Assert.Zero(a.ValidCount);
+            Assert.True(rows.Any(r=>r.phase=="InvalidMotion" && r.quality=="Invalid"));
+        }
+
+        [Test]
+        public void MissingLiquidReadingsCannotCertifyAPour()
+        {
+            var a=Begin(FunctionTask.Pour);
+            a.Pour(2,float.NaN,0,true,false,true);
+            Assert.False(a.Success);
+            Assert.Zero(a.ValidCount);
+        }
+
+        [Test]
+        public void InterruptedPourCannotResumeForCredit()
+        {
+            var a=Begin(FunctionTask.Pour);
+            a.Pour(2,10,0,true,true,false);
+            a.Pour(2.1,250,0,true,false,true);
+            Assert.True(a.Interrupted);
+            Assert.False(a.Success);
+            Assert.Zero(a.ValidCount);
+        }
+
+        [Test]
+        public void RimMotionResetsQuietPeriodEvenAtZeroCentreSpeed()
+        {
+            var a=Begin(FunctionTask.Cylinder);
+            var s=new TransferObservation{id=601,owner=0,mask=7,fromSource=true,contact=true,
+                commanded=true,aligned=true};
+            a.Transfer(2,s);a.Transfer(2.2,s);
+            s.bottom=.05f;s.displacement=.1f;s.overGoal=true;a.Transfer(2.3,s);
+            s.bottom=.002f;s.owner=-1;s.commanded=false;a.Transfer(2.4,s);a.Transfer(2.5,s);
+            s.surfaceMoving=!ManualGraspFeedback.WithinCylinderSpeed(Vector3.zero,
+                Vector3.up*1.2f,Vector3.up,.03f,.05f,.035f);
+            Assert.True(s.surfaceMoving);
+            a.Transfer(2.7,s);
+            Assert.False(a.Success);
+            s.surfaceMoving=false;
+            a.Transfer(2.8,s);
+            Assert.False(a.Success);
+            a.Transfer(3,s);
+            Assert.True(a.Success);
+        }
+
         [Test] public void CylinderValidAndSlipped()
         {
             foreach(var slip in new[]{false,true})
