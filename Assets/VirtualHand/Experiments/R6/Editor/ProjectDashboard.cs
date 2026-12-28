@@ -30,8 +30,18 @@ namespace Neuralife.R6.Editor
             "使用模拟输入，进入训练前核对标定。",
             "选择手动或模拟点输入，不连接设备。",
             "使用内置仿真，历史 EEG 需独立验证授权数据包。",
-            "先标定手指，再开始试次。", "选择任务，区分辅助状态与自主结果。"
+            "先标定手指，再开始试次。", "选择任务，区分辅助状态与自主结果。",
+            "先设置 STUDIO_PYTHON，再选择虚拟模型并开始。合成输入和历史回放分开记录。"
         };
+        internal static void ValidateEntries()
+        {
+            var paths=UnifiedDesk.Paths;
+            if(Tips.Length!=paths.Length || UnifiedDesk.Names.Length!=paths.Length ||
+               paths.Distinct().Count()!=paths.Length || paths.Any(p=>!File.Exists(p)) ||
+               Tips.Any(string.IsNullOrWhiteSpace) || UnifiedDesk.Names.Any(string.IsNullOrWhiteSpace))
+                throw new InvalidDataException("桌面入口名称、场景与操作提示必须逐项对应");
+            Debug.Log("[Unified] verified dashboard entries="+paths.Length);
+        }
         static readonly string[] Pages = {"A EMG","B Door","C Sponge","D Key","E Reach","F Exo"};
         [SerializeField] int tab, scene, task, vr, feed, page, module;
         Vector2 scroll;

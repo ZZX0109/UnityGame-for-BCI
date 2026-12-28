@@ -45,6 +45,8 @@ namespace Neuralife.Integration
             Debug.Log("[Unified] Windows simulation "+revision);
         }
         int errors;
+        // Only sampled during an explicit smoke run. IMGUI isn't part of Camera.Render.
+        Rect[] menuRects;
         void CountError(string message,string trace,LogType type){
             if(type==LogType.Error||type==LogType.Assert||type==LogType.Exception)errors++;
         }
@@ -62,6 +64,7 @@ namespace Neuralife.Integration
             int total=SceneManager.sceneCountInBuildSettings;
             for(int i=0;i<=total;i++){
                 int requested=i%total;
+                if(requested==0)menuRects=new Rect[total-1];
                 if(i>0)Open(requested);
                 float limit=Time.realtimeSinceStartup+45;
                 while(loading&&Time.realtimeSinceStartup<limit)yield return null;
@@ -72,9 +75,17 @@ namespace Neuralife.Integration
                 // camera content independently of the desktop and IMGUI.
                 if(Camera.allCamerasCount>0)
                     CaptureCamera(Path.Combine(output,i.ToString("00")+".png"));
-                // Camera renders cannot reveal a broken IMGUI row on the launcher.
-                if(requested==0)
-                    ScreenCapture.CaptureScreenshot(Path.Combine(output,i==0?"Menu.png":"Return.png"));
+                if(requested==0){
+                    for(int n=0;n<menuRects.Length;n++){
+                        var r=menuRects[n];
+                        if(r.width<=0 || r.height<=0)
+                            Debug.LogError("[Unified] missing menu button "+(n+1));
+                        for(int j=0;j<n;j++)
+                            if(r.Overlaps(menuRects[j]))Debug.LogError("[Unified] overlapping menu buttons "+(j+1)+" and "+(n+1));
+                        Debug.Log("[Unified] menu "+(n+1)+" "+r);
+                    }
+                    menuRects=null;
+                }
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
                 if(requested==1 && current==1 && !loading)yield return CheckTasks(output);
 #endif
@@ -185,6 +196,8 @@ namespace Neuralife.Integration
             for(int i=0;i<names.Length;i++){
                 if(i%3==0)GUILayout.BeginHorizontal();
                 if(GUILayout.Button(names[i],GUILayout.Height(36),GUILayout.Width((Mathf.Min(900,Screen.width-24)-40)/3)))Open(start+i);
+                if(menuRects!=null && Event.current.type==EventType.Repaint)
+                    menuRects[start+i-1]=GUILayoutUtility.GetLastRect();
                 if(i%3==2 || i==names.Length-1)GUILayout.EndHorizontal();
             }
             GUILayout.Space(12);

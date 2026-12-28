@@ -30,6 +30,7 @@ public static class UnifiedBuild
         return "Git SHA unavailable";
     }
     public static void Windows(){
+        Neuralife.R6.Editor.ProjectDashboard.ValidateEntries();
         string output=Environment.GetEnvironmentVariable("NEURALIFE_UNIFIED_EXE");
         if(!Application.isBatchMode || string.IsNullOrEmpty(output)||!Path.IsPathRooted(output)||File.Exists(output))
             throw new InvalidOperationException("Provide a new absolute NEURALIFE_UNIFIED_EXE in batch mode");
@@ -89,6 +90,7 @@ public static class UnifiedBuild
 
     public static void CheckScenes(){
         if(!Application.isBatchMode)throw new InvalidOperationException("Batch only");
+        Neuralife.R6.Editor.ProjectDashboard.ValidateEntries();
         int failures=0;
         foreach(var path in AssetDatabase.FindAssets("t:Scene t:Prefab",new[]{"Assets"}).Select(AssetDatabase.GUIDToAssetPath)
             .Where(p=>p.EndsWith(".unity")||p.EndsWith(".prefab"))){
