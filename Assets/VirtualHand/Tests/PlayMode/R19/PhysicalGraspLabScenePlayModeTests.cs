@@ -989,7 +989,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     }
                     if(id==407 && k<=18)
                     {
-                        Debug.Log($"Free cylinder {giver} tick={k} y={releasedBody.position.y*1000:F3} vy={releasedBody.velocity.y:F4} spin={releasedBody.angularVelocity.magnitude:F3} worst={worst*1000:F3} ccd={releasedBody.collisionDetectionMode}");
+                        Debug.Log($"Free cylinder {giver} tick={k} y={releasedBody.position.y*1000:F3} vy={releasedBody.velocity.y:F4} spin={releasedBody.angularVelocity.magnitude:F3} worst={worst*1000:F3} ccd={releasedBody.collisionDetectionMode} contactOffsetMm={item.sceneCollider.contactOffset*1000:F3}");
                         if(k==8 || (worstTick==k && worst<-.0005f)) rec.Capture("fall-"+k);
                     }
                     if(k==withdrawTick && id==407)

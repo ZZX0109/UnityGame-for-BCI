@@ -390,6 +390,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             return controls;
         }
 
+        const float CylinderContactOffset = .0045f;
+
         public void CheckLoosePropSupport(ContactGraspLabDriver contacts)
         {
             if(!_looseProps || _executor.ActiveBindingCount==0) return;
@@ -417,6 +419,25 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             for (int index = 0; index < Targets.Length; index++)
             {
                 _feedback[index] = ReadGrasp(index,contacts);
+                if (_looseProps && _hasHeld[index] &&
+                    Targets[index].shape == GraspGeometryTarget.SurfaceShape.Cylinder)
+                {
+                    // Predict rim travel only for the unowned falling body.
+                    // The analytic radius, rest separation and grip gates stay fixed.
+                    var prop = Targets[index];
+                    var body = Bodies[index].body;
+                    float margin = CylinderContactOffset;
+                    if (!_feedback[index].Owner.HasValue && !body.IsSleeping())
+                    {
+                        float reach = .5f * Mathf.Sqrt(4f * prop.cylinderRadiusM * prop.cylinderRadiusM +
+                            prop.cylinderHeightM * prop.cylinderHeightM);
+                        float travel = (body.velocity.magnitude + reach * body.angularVelocity.magnitude)
+                            * Time.fixedDeltaTime;
+                        if (float.IsFinite(travel))
+                            margin = Mathf.Max(margin, Mathf.Min(travel, .25f * prop.cylinderRadiusM));
+                    }
+                    if (prop.sceneCollider.contactOffset != margin) prop.sceneCollider.contactOffset = margin;
+                }
                 if((_looseProps || Samplers[0].GuardCylinderRelease) && _hasHeld[index] &&
                    (!_feedback[index].Owner.HasValue ||
                    _feedback[index].State==ManualGraspState.Separating))
@@ -520,7 +541,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             // Generate contacts before the rotating rim crosses a palm
             // triangle. This does not change the rest offset or grip radius.
-            collider.contactOffset = model.shape == GraspGeometryTarget.SurfaceShape.Cylinder ? .0045f : .001f;
+            collider.contactOffset = model.shape == GraspGeometryTarget.SurfaceShape.Cylinder ? CylinderContactOffset : .001f;
 
             target = workpiece.AddComponent<GraspGeometryTarget>();
             target.objectId = id;
