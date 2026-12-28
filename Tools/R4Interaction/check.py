@@ -2107,6 +2107,49 @@ def check_quiet_depth(root):
     require(trials==6 and cases==36 and not accepted, "unchecked penetration between snapshots")
 
 
+def check_depth_gaps(root):
+    """A longest streak can survive a gap, but cannot continue through it."""
+    trials = cases = accepted = 0
+    for trial in root.iterdir():
+        final = trial/trial.name
+        paths = {audit(p)["last_step"]:p for p in (trial/"snapshots").iterdir()}
+        result = audit_timeline(final, paths.values())
+        mode, index, skipped = result["layout"].split("-")
+        index, resume = int(index), 7+int(skipped)
+        if mode=="repeat":
+            resume += int(skipped)+2
+        for point in result["snapshot_history"]:
+            step, frame = point["step"], point["penetration"]
+            require(frame[index]["penetration_steps"]==max(6,step-resume+1) and
+                    frame[1-index]["penetration_steps"]==step, "depth break affected the wrong object")
+        trials += 1
+        # A zero or absent depth resets Transfer, but its cause cannot be
+        # reconstructed from running maxima alone. Only use explicit gaps.
+        if mode not in ("retained","lost","repeat"):
+            continue
+        step = resume+2
+        path = paths[step]/"events.jsonl"
+        original = path.read_bytes()
+        lines = original.splitlines(keepends=True)
+        footer = json.loads(lines[-1])
+        footer["last_frame"][index]["penetration_steps"] = 7
+        try:
+            path.write_bytes(b"".join(lines[:-1])+json.dumps(footer).encode()+b"\n")
+            audit(paths[step],final)
+            for prior in ([6],[6,resume]):
+                cases += 1
+                try:
+                    audit_timeline(final,[paths[t] for t in [step,*prior]])
+                except ValueError as exc:
+                    require("snapshot penetration run grew too fast" in str(exc), "unrelated gap rejection")
+                else:
+                    accepted += 1
+        finally:
+            path.write_bytes(original)
+    print(f"depth gaps trials={trials} impossible={cases} accepted={accepted}")
+    require(trials==40 and cases==48 and not accepted, "depth streak bridged an explicit gap")
+
+
 def check_retries(root):
     """Compare both streams with an immediate export made at the original solver step."""
     def index(*folders):
@@ -2949,6 +2992,7 @@ def main():
         check_settling(Path(temp)/"settling")
         check_frames(Path(temp)/"frames")
         check_quiet_depth(Path(temp)/"quiet-depth")
+        check_depth_gaps(Path(temp)/"depth-gaps")
         check_frame_feedback(Path(temp))
         check_retries(Path(temp))
         check_pairs(Path(temp))
