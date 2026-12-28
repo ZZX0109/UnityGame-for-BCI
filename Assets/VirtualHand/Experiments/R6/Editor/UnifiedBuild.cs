@@ -91,6 +91,7 @@ public static class UnifiedBuild
     public static void CheckScenes(){
         if(!Application.isBatchMode)throw new InvalidOperationException("Batch only");
         Neuralife.R6.Editor.ProjectDashboard.ValidateEntries();
+        Neuralife.R6.Editor.MenuLayoutCheck.Run();
         int failures=0;
         foreach(var path in AssetDatabase.FindAssets("t:Scene t:Prefab",new[]{"Assets"}).Select(AssetDatabase.GUIDToAssetPath)
             .Where(p=>p.EndsWith(".unity")||p.EndsWith(".prefab"))){
