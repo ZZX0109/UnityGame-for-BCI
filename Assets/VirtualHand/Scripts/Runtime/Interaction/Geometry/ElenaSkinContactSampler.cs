@@ -537,6 +537,37 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 return limit;
             }
 
+            // Skip only if the entire block stays beyond the SAME plane
+            // at both ends. Opposite sides can cross a thin vessel wall.
+            static int Outside(Bounds block, Matrix4x4 m, float radius, float half)
+            {
+                Vector3 p = m.MultiplyPoint3x4(block.center), e = block.extents;
+                float x = radius + Mathf.Abs(m.m00)*e.x + Mathf.Abs(m.m01)*e.y + Mathf.Abs(m.m02)*e.z;
+                float y = half + Mathf.Abs(m.m10)*e.x + Mathf.Abs(m.m11)*e.y + Mathf.Abs(m.m12)*e.z;
+                float z = radius + Mathf.Abs(m.m20)*e.x + Mathf.Abs(m.m21)*e.y + Mathf.Abs(m.m22)*e.z;
+                return (p.x>x ? 1 : p.x< -x ? 2 : 0) |
+                       (p.y>y ? 4 : p.y< -y ? 8 : 0) |
+                       (p.z>z ? 16 : p.z< -z ? 32 : 0);
+            }
+
+            internal bool VesselClear(GraspGeometryTarget vessel, Matrix4x4 next)
+            {
+                if (_array == null || _array.Length == 0 || vessel.wallM <= 0f) return false;
+                const float pad = VesselMargin + .00001f;
+                float radius = vessel.cylinderRadiusM + pad;
+                float half = vessel.cylinderHeightM * .5f + pad;
+                var current = vessel.transform.worldToLocalMatrix;
+                for (int b=0; b<_blocks.Length; ++b)
+                {
+                    int start = Outside(_blocks[b], current, radius, half);
+                    if (start != 0 && (start & Outside(_blocks[b], next, radius, half)) != 0) continue;
+                    int first = b*Block;
+                    if (!VesselRangeClear(vessel, _array, current, next, first,
+                        Math.Min(first+Block, _array.Length))) return false;
+                }
+                return true;
+            }
+
             internal float Table(Bounds table, Matrix4x4 delta) =>
                 Minimum(null, delta, table.center, table.extents);
             internal float Box(Matrix4x4 inverse,Vector3 half)=>Minimum(null,inverse,Vector3.zero,half);
@@ -561,7 +592,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 if (reserve <= 0f) return Prop(prop, delta);
                 bool box = prop.shape == GraspGeometryTarget.SurfaceShape.Box && prop.gripSpacingM <= 0f;
                 bool cylinder = prop.shape == GraspGeometryTarget.SurfaceShape.Cylinder &&
-                    prop.wallM <= 0f && prop.SolidProfile == null;
+                    prop.SolidProfile == null;
                 if (!box && !cylinder)
                     return MeasurePropClearance(prop, _points, delta) - reserve;
                 Vector3 half = prop.DimensionsM * .5f + Vector3.one * reserve;
@@ -713,16 +744,23 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             return true;
         }
 
+        // Allow for sub-step tracking error and the corners of the 32 wall panels.
+        const float VesselMargin = .0012f;
         internal static bool VesselSweepClear(GraspGeometryTarget vessel, Vector3[] skin, Matrix4x4 nextToLocal)
         {
-            // Allow for sub-step tracking error and the corners of the 32 wall panels.
-            const float margin = .0012f;
-            var current = vessel.transform.worldToLocalMatrix;
+            if (skin == null || skin.Length == 0 || vessel.wallM <= 0) return false;
+            return VesselRangeClear(vessel, skin, vessel.transform.worldToLocalMatrix, nextToLocal, 0, skin.Length);
+        }
+
+        static bool VesselRangeClear(GraspGeometryTarget vessel, Vector3[] skin, Matrix4x4 current,
+            Matrix4x4 nextToLocal, int first, int limit)
+        {
+            const float margin = VesselMargin;
             float radius = vessel.cylinderRadiusM + margin;
             float half = vessel.cylinderHeightM * .5f + margin;
-            if (skin == null || skin.Length == 0 || vessel.wallM <= 0) return false;
-            foreach (var point in skin)
+            for (int i=first; i<limit; ++i)
             {
+                var point = skin[i];
                 Vector3 end = nextToLocal.MultiplyPoint3x4(point);
                 Vector3 start = current.MultiplyPoint3x4(point);
                 if ((end.y > half && start.y > half) || (end.y < -half && start.y < -half) ||

@@ -25,6 +25,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         PhysicalGraspExecutor _graspExecutor;
         float[] _graspClearanceLimits;
         readonly ElenaSkinContactSampler.SkinSweep _wristSweep = new ElenaSkinContactSampler.SkinSweep();
+        readonly ElenaSkinContactSampler.SkinSweep _vesselSweep = new ElenaSkinContactSampler.SkinSweep();
         Bounds _graspTable;
         internal bool ProtectCarriedVessels { get; set; }
         internal System.Func<int,Matrix4x4,bool,bool> CarriedToolClear;
@@ -479,9 +480,13 @@ namespace Neuralife.VirtualHand.UpperLimb
             _wristSweep.Prepare(vertices);
             float extraLimit=sampler.ExtraClearance?.Invoke(_wristSweep,Matrix4x4.identity)??0f;
             // The opposite hand is stationary during this single bounded search.
-            Vector3[] otherSkin=null;
-            if(vessel && !_graspSkin[1-index].TryReadSweepSkin(out otherSkin)){
-                next=start;_carryLimited[index]=true;return;
+            if (vessel)
+            {
+                if (!_graspSkin[1-index].TryReadSweepSkin(out var otherSkin))
+                {
+                    next=start; _carryLimited[index]=true; return;
+                }
+                _vesselSweep.Prepare(otherSkin);
             }
             for (int i = 0; i < _graspProps.Length; i++)
             {
@@ -537,7 +542,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 var delta = Matrix4x4.TRS(position, rotation, Vector3.one) * fromWorld;
                 bool blocked=ownedProps!=0 && CarriedToolClear!=null && !CarriedToolClear(index,delta,firstToolProbe);
                 firstToolProbe=false;
-                if (blocked || (vessel && !ElenaSkinContactSampler.VesselSweepClear(vessel,otherSkin,anchorInverse*delta.inverse)) ||
+                if (blocked || (vessel && !_vesselSweep.VesselClear(vessel,anchorInverse*delta.inverse)) ||
                     (sampler.ExtraClearance!=null && sampler.ExtraClearance(_wristSweep,delta)<extraLimit))
                 {
                     _carryLimited[index] = true;

@@ -77,8 +77,10 @@ namespace Neuralife.VirtualHand.Tests
                 go.transform.SetPositionAndRotation(new Vector3(.02f,.01f,.03f),Quaternion.Euler(54,21,83));
                 foreach (var shape in new[] { GraspGeometryTarget.SurfaceShape.Box, GraspGeometryTarget.SurfaceShape.Cylinder })
                 foreach (var reserve in new[] { .0006f, .0009f })
+                foreach (float wall in new[] { 0f, .001f })
                 {
                     prop.shape = shape;
+                    prop.wallM = wall;
                     prop.FingerStopOffsetM = reserve;
                     float edge = prop.DimensionsM.x * .5f;
                     for (int i=-10; i<=24; ++i)
@@ -89,6 +91,15 @@ namespace Neuralife.VirtualHand.Tests
                         float full = ElenaSkinContactSampler.MeasurePropClearance(prop,points,delta);
                         Assert.AreEqual(Mathf.Min(0f,full-reserve),sweep.FingerGap(prop,delta),
                             $"{shape} offset {reserve} sample {i}");
+                        if (shape != GraspGeometryTarget.SurfaceShape.Cylinder || wall <= 0f) continue;
+                        foreach (float height in new[] { 0f, prop.cylinderHeightM*.5f + i*.00005f })
+                        {
+                            var inner = new Vector3(edge-wall-.00025f, height, 0f);
+                            points[64] = delta.inverse.MultiplyPoint3x4(go.transform.TransformPoint(inner));
+                            sweep.Prepare(points);
+                            full = ElenaSkinContactSampler.MeasurePropClearance(prop,points,delta);
+                            Assert.AreEqual(Mathf.Min(0f,full-reserve),sweep.FingerGap(prop,delta));
+                        }
                     }
                 }
             }
@@ -114,6 +125,29 @@ namespace Neuralife.VirtualHand.Tests
                 Assert.True(Clear(-.005f));
                 finger[0]=Vector3.up*.050f;
                 Assert.True(Clear(.012f));
+                var sweep = new ElenaSkinContactSampler.SkinSweep();
+                var points = new Vector3[65];
+                for (int i=0; i<64; ++i) points[i] = Vector3.forward;
+                points[64] = Vector3.right * .06f;
+                sweep.Prepare(points);
+                Assert.False(sweep.VesselClear(vessel, Matrix4x4.Translate(Vector3.left*.12f)),
+                    "Clear endpoints on opposite sides must not hide a crossing");
+                var rng = new System.Random(418);
+                float Next() => (float)rng.NextDouble()*2f-1f;
+                int blocked=0;
+                for (int i=0; i<256; ++i)
+                {
+                    go.transform.SetPositionAndRotation(new Vector3(.1f*Next(),.1f*Next(),.1f*Next()),
+                        Quaternion.Euler(90*Next(),90*Next(),90*Next()));
+                    var next = Matrix4x4.TRS(new Vector3(.06f*Next(),.06f*Next(),.06f*Next()),
+                        Quaternion.Euler(45*Next(),45*Next(),45*Next()),Vector3.one)*go.transform.worldToLocalMatrix;
+                    points[64] = go.transform.TransformPoint(new Vector3(.06f*Next(),.09f*Next(),.05f*Next()));
+                    sweep.Prepare(points);
+                    bool full = ElenaSkinContactSampler.VesselSweepClear(vessel,points,next);
+                    if (!full) blocked++;
+                    Assert.AreEqual(full, sweep.VesselClear(vessel,next), $"pose {i}");
+                }
+                Assert.That(blocked, Is.InRange(1,255));
             }
             finally { Object.DestroyImmediate(go); }
         }
