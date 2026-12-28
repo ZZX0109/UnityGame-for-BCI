@@ -18,3 +18,7 @@
 - 本轮 Assets 中 44 个 asmdef，内部引用可拓扑排序。外部依赖由锁文件、嵌入包及实际编译验证。Unity Test Framework 1.1.33。场景与预制件序列化引用检查另见测试矩阵。
 - 未采用整树合并。旧入口与历史分支继续保留。各来源的独立 SDK 和原始实验文件不随意复制。个人采集、客户目录、机器缓存和可执行产物均不属于提交材料。
 - 远端查阅使用 git fetch origin 和 git ls-remote。对照 git merge-base、git diff、路径和 blob 内容。相同文件未重复导入。跨分支新文件仍需重新检查 GUID 和冲突，不能只按模块标题覆盖目录。
+
+## Win5 构建依赖
+
+Neuralife.R6 的统一桌面组件在 Windows 使用已有 Neuralife.VirtualHand.PhysicalGrasp.HandTaskShelf。Editor 保留原有自动安装和场景文件加载。独立程序按构建索引加载，未向头显安装菜单。UnifiedBuild.Windows 额外要求仓库内 Trajectories/PourMilk.ndjson.gz，逐文件复制到程序旁的同名子目录，已有同名文件时停止。其余四项使用现有 AdlGuidedMotion。R6 全项测试从 manifest 和 packages-lock 读取 com.unity.xr.management 4.4.1，核查本机包的 Runtime、Editor 程序集及平台。

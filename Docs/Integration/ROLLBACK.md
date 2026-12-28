@@ -12,8 +12,12 @@
 |轮椅场景注册与 VR 重置|be1557a5|
 |桌面启动修复|e1b0de6b|
 |第一轮生活动作修复|a07c85d6|
-|本轮 Windows 和 APK 运行源码|54918f9cb59fb08f71528596ab8644a887cd2bf3|
+|Win3 和 APK 运行源码|54918f9cb59fb08f71528596ab8644a887cd2bf3|
 |含五项中断与冲突验证|677a7707|
+|上次索引|9402d5ca|
+|Windows 菜单修复|c238ddb7|
+|Win5 运行源码和倒奶打包|4966b34b|
+|XR 检查及浏览器入口|5c43115c、d1310209|
 
 1. 先保存未提交工作，检查 git status --short --branch 及 git worktree list。选一个全新目录。
 2. 复现可运行版使用 git worktree add --detach ../Neuralife-recheck 54918f9cb59fb08f71528596ab8644a887cd2bf3。对照实验使用不同目录及对应提交。锁定 Unity 和依赖版本，保持每个工程自己的 Library。

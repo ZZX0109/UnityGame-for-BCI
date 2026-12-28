@@ -10,3 +10,9 @@
 6. P1　硬件路径。当前仅做软件、离线回放及构建。PICO 真实双眼和双手数据、人体标定、训练体验和帧时未验收。手套、机械手与 EEG/EMG 采集需授权设备和接口。禁止将代理网格、模拟接触或抓握事件视为真实力反馈。
 
 7. P0　掌内调查。SphereTranslation 784 步全部忽略物体与桌面的碰撞，只有 360 步持有。SlipDropRecovery 第 450 步解绑后检测到 0.794 mm 穿透。CylinderRotationX、BoxRotation、FingerGaiting、FingerTransferRegrasp 与 GraspModeSwitch 均无物权。保留旧预设和测试结论，不得当作任意物体的自由掌内能力。
+
+## Win5 已修复及保留项
+
+- Win3 在独立程序中缺少完整切换菜单和倒奶输入。Win5 在构建目录验证 11 个任务切换和倒奶结算。历史包保留，试用选 Win5。
+- R6 的旧统计误报 1 项。编辑器 XR 依赖在 Unity 已解析，离线测试未读取包内的定义。补上包名、版本、平台和程序集验证，保留原断言。Final6/tests.json 无失败。
+- 相机捕获不含 IMGUI。实际鼠标可达性、不同分辨率的菜单位置和五任务真人成绩仍需人工验证。

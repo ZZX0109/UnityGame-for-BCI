@@ -8,11 +8,11 @@
 |---|---|---|
 |A 静态与 Unity 编译|项目内部 44 个程序集定义可排序。重复资产 GUID、孤立 meta、缺 meta、未解析序列化 GUID 均为 0。隐藏 .gitignore 不参与导入。40 个场景和预制件逐组件检查无失效引用。仅覆盖检查时已导入资源和序列化对象。|lint.json、scene3.log、Win3.log|
 |B Hub|62 项 Python 通过、Node 导航通过、浏览器 1280 与 390 通过。|hub2.log、ui2.log、Tools/R6/ResearchHub/test_view.js|
-|B R6|整合预检、117 项 Python、167 项纯 C# 检查通过。单独验证 Unity。|r6final.log、r6final.err、R6final/tests.json|
+|B R6|整合预检、117 项 Python、167 项纯 C# 检查通过。单独验证 Unity。|r6verified6.log、r6verified6.err、Final6/tests.json|
 |B R5 / R4|R5 十二模块参考检查、R5.1 123966 断言，R4 Interaction 离线检查通过。|r5d.log、r4.log|
 |B 信号和评估|BCIMotorLab、R3A、R3C 合计 806 项通过，另有 4 个子测。C# 137 项。EEGHand 与 EyeTracking 282 项，另有 189 个子测。|bci.log、motor2.log、signals.log|
 |B RH5|初次将带参数脚本混作 pytest，12 失败、91 错误。分开使用原始向量，关节自适应 14、搬运 20、序列 33、灵巧操作 32、严格检查 12 通过。这是脚本分组结果。|sensors.log、rh-*.txt、strict.err|
-|C EditMode|1138 项中 1137 通过、0 失败、1 跳过。缺独立 R2_INPUTS。增加非空可见帧断言，使用合成关节和对应 596 行模型重放。只验证软件自洽和接触，不证明跟踪精度。|edit8.xml、edit8-contact.csv、edit8-daily-*.png|
+|C EditMode|1138 项中 1137 通过、0 失败、1 跳过。缺独立 R2_INPUTS。增加非空可见帧断言，使用合成关节和对应 596 行模型重放。只验证软件自洽和接触，不证明跟踪精度。|edit9.xml、edit9-contact.csv、edit9-daily-*.png|
 |D 首次完整 PlayMode|共 408，284 通过、101 失败、23 跳过。保留初次失败。|play1.xml|
 |D 定向复测|轮椅 49 项与生活任务 4 项共 54 通过，瓶盖 1 项通过，托盘连续两轮通过。控制权 4 项单独通过，详细网格三手 1 项通过，回位仍失败。|chairs2.xml、lid3.xml、traypair2.xml、extras.xml、home.log|
 |D 分支对照|回到 b7ca171d 的独立副本抽测 10 项，4 通过、6 失败。只对这些失败可确定原基线也存在。|compare.xml|
@@ -115,3 +115,10 @@ cylinderPractice.xml、cylinderPractice/matrix.csv。6 次练习，分别统计�
 - 工程根运行 python -B Tools/R6/check.py --unified --all --report ../R6-local。旧独立分支仍使用其原检查命令。Tools/R6/ResearchHub 下依次运行 python -B hub.py、python -B hub.py --check、node test_view.js、python -B ui_check.py。UI 检查使用 Playwright 和 CHROMIUM_PATH。
 - 分开执行 python -m pytest Tools/BCIMotorLab Tests/R3A Tests/R3C 及 python -m pytest Tools/EEGHand Tools/EyeTracking。Tools/InspireG2 的脚本需要各自的位置参数与对应证据文件，不能把它们一起当作无参 pytest。
 - R6 的独立真实数据、F07 在线资源、额外 PyBullet 重算和 Blender 再导出未包含在本轮 --all 成绩内。
+
+## 追加验证 · Windows 任务入口与 R6 结果复核
+
+- 原 Win3 的场景启动检查无法发现菜单仅在 Editor 编译和 Trajectories 缺失。Win5 独立进程记录位于 Win5.log、Win5-smoke.log、Win5-images。31 个场景索引均出现并回到 0，0 个运行错误，44 张相机帧。启动参数为 -screen-fullscreen 0 -screen-width 1280 -screen-height 800 -neuralifeSmoke 加一个尚不存在的绝对目录。
+- 走 HandTaskShelf.Choose 和 Apply 依次进入倒奶、切土豆、拧盖、盖笔帽、托盘、圆柱练习、手动桌面、钢琴、双臂、下肢和掌内移球。五项生活任务进入时核验模式、预设空闲及手动接触系统。倒奶调用原 Play 至 Completed 且 Scored，1022/1022 步，253 mL 入杯，0 mL 洒出。其余动作本次仅检查进入。无真人输入，未验 IMGUI 按钮遮挡。
+- edit9.xml 来自 c238ddb7 的脚本，后续仅补构建复制、独立运行检查及 Python 检查。PlayMode 汇总仍来自前述原始及定向 XML，不表示 Win5 重新跑了全量 PlayMode。
+- 纠错。R6final/tests.json 与 Final4/tests.json 的 evidence.test_source 各失败 1 项，实际各 116/117。旧汇总未检查 failed 字段。将已安装的 XR Management 实际定义并入依赖检查，Final5 与 Final6 均为 117/117。Final6 还执行了 Chromium 对 92 个回放变体、导航、手机宽度和 A 模块故障的检查。新工作树先通过 Unity 解析包，再设置 CHROMIUM_PATH 为本机 Chrome 可执行文件绝对路径，执行 python -B Tools/R6/check.py --unified --all --report 加新的仓库外目录。
