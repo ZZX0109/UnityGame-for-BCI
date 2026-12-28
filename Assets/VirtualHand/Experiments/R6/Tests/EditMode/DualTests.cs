@@ -2,6 +2,41 @@ using Neuralife.Integration;
 using NUnit.Framework;
 public class DualTests
 {
+    [Test] public void HandCaptureRejectsGapsAndSideChanges(){
+        foreach(bool side in new[]{false,true}){
+            var p=new DualPanel(0,"fixture");
+            p.BeginCapture();p.Advance(.025f);
+            if(side)p.State.side=1;
+            p.Advance(side?.025f:.251f);p.Seal();
+            Assert.IsTrue(p.State.stopped);Assert.IsFalse(p.State.sealedPath);
+        }
+    }
+
+    [Test] public void RecordBothSidesOnTheManualPath(){
+        foreach(int side in new[]{0,1}){
+            var p=new DualPanel(0,"synthetic-ui-path");
+            p.State.side=side;
+            int[] t={0,600,925,1400,1900,2150,2800,3100,3650,4100,4400,4750,5400,5500};
+            float[] x={-.07f,0,0,0,0,0,.096f,.096f,.096f,.096f,.096f,.096f,.16f,.16f};
+            float[] y={.05f,0,0,0,.065f,.065f,.065f,.065f,0,0,0,0,.06f,.06f};
+            for(int ms=0;ms<5500;ms+=25){
+                int j=System.Array.FindIndex(t,v=>v>ms);
+                float u=UnityEngine.Mathf.SmoothStep(0,1,(ms-t[j-1])/(float)(t[j]-t[j-1]));
+                float L(float a,float b)=>UnityEngine.Mathf.Lerp(a,b,u);
+                float Depth(int k)=>k==0?.03f:k>=12?.02f:0;
+                float Curl(int k)=>k>=2&&k<=9?.79f:0;
+                p.Wrist[0]=L(x[j-1],x[j]);p.Wrist[1]=L(y[j-1],y[j]);p.Wrist[2]=L(Depth(j-1),Depth(j));
+                p.Template(L(Curl(j-1),Curl(j)));
+                if(ms==0)p.BeginCapture();else p.Advance(.025f);
+            }
+            p.Seal();Assert.IsTrue(p.State.sealedPath);
+            Assert.AreEqual(220,p.State.recorded.Count);
+            Assert.AreEqual(-.07f,p.State.recorded[0].wrist[0]);
+            var dir=System.Environment.GetEnvironmentVariable("NL_DUAL_EXAMPLE");
+            if(!string.IsNullOrEmpty(dir))p.Export(System.IO.Path.Combine(dir,side.ToString()));
+        }
+    }
+
     [Test] public void NoFutureFrameOrAutomaticResume(){
         var p=new DualPanel(5,"test");
         foreach(var c in p.Data.cases){

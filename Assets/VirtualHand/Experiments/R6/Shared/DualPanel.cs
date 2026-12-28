@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using Neuralife.G2;
 using Neuralife.VirtualHand;
 using UnityEngine;
@@ -29,7 +30,16 @@ namespace Neuralife.Integration
         }
         [Serializable] public class Pair {public string name; public int first; public Track R,T;}
         [Serializable] public class Pack {public string version,revision;public Pair[] cases;}
+        [Serializable] public class InputRow {
+            public int seq,ms,side;
+            public float[] wrist,controls;
+            public string command;
+        }
         [Serializable] public class Snapshot {
+            public string schema="dual-hand/1";
+            public string[] channels=HandSyncTrial.Channels;
+            public List<InputRow> recorded=new List<InputRow>();
+            public bool sealedPath;
             public string revision,source,session;
             public int page,index,ms,side,size;
             public bool stopped,missing,clutch;
@@ -52,6 +62,37 @@ namespace Neuralife.Integration
         readonly float[] offset=new float[13];
         int tick,digit=1;
         float clock,accum;
+        public bool Recording {get;private set;}
+        public readonly float[] Wrist={-.07f,.05f,.03f};
+        double elapsed;
+        public void BeginCapture(){
+            if(Page!=0||Recording||State.stopped||State.sealedPath||State.missing)return;
+            elapsed=0;Recording=true;
+            Capture(0);
+        }
+        void Capture(int ms){
+            if(State.missing||State.recorded.Count>0&&State.recorded[0].side!=State.side){
+                Stop();message="标定或手侧已失效，请 F5 重开";return;
+            }
+            float curl=0;
+            for(int i=0;i<20;i+=4)curl=Mathf.Max(curl,State.controls[i]);
+            State.recorded.Add(new InputRow{seq=State.recorded.Count,ms=ms,side=State.side,
+                controls=(float[])State.controls.Clone(),wrist=(float[])Wrist.Clone(),
+                command=curl>.05f?"CLOSE":"OPEN"});
+        }
+        public void Seal(){
+            if(!Recording||State.recorded.Count<2)return;
+            Recording=false;State.sealedPath=true;message="已结束采样，导出后可在本地离线重算";
+        }
+        void AdvanceCapture(float seconds){
+            if(!Recording)return;
+            elapsed+=seconds;
+            int ms=(int)Math.Round(1000*elapsed);
+            int gap=ms-State.recorded[State.recorded.Count-1].ms;
+            if(gap>250||seconds<0||State.missing){Stop();message="采样中断，请 F5 重开";return;}
+            if(ms>=60000){Seal();return;}
+            if(gap>=25)Capture(ms);
+        }
         Vector2 scroll;
         string message="";
         public DualPanel(int page,string revision) {
@@ -79,7 +120,7 @@ namespace Neuralife.Integration
         }
         public int End=>Mathf.Max(Current.R.rows[Current.R.rows.Length-1].ms,Current.T.rows[Current.T.rows.Length-1].ms);
         public void Seek(int ms){if(State.stopped)return;State.ms=Mathf.Clamp(ms,0,End); clock=State.ms;}
-        public void Stop(){Playing=false;State.stopped=true;message="停止锁定 · F5 新建试次";}
+        public void Stop(){Recording=false;Playing=false;State.stopped=true;message="停止锁定 · F5 新建试次";}
         public void Toggle(){if(!State.stopped)Playing=!Playing;}
         float[] Commands()=>HandSyncTrial.Map(model,SeatedHandSide.Right,HandSyncTrial.Channels,State.controls);
         public void Clutch(){
@@ -94,6 +135,7 @@ namespace Neuralife.Integration
         }
         public void Advance(float seconds){
             if(State.stopped)return;
+            AdvanceCapture(seconds);
             if(Playing){
                 clock+=seconds*1000;
                 State.ms=Mathf.Min(End,(int)clock); if(State.ms==End)Playing=false;
@@ -143,7 +185,11 @@ namespace Neuralife.Integration
             float result=GUILayout.HorizontalSlider(v,a,b);GUILayout.EndHorizontal();return result;
         }
         void Hand(){
-            if(Page!=3)State.side=GUILayout.Toolbar(State.side,new[]{"右手","左手"});
+            if(Page!=3){
+                GUI.enabled=!State.stopped&&!State.sealedPath&&!Recording;
+                State.side=GUILayout.Toolbar(State.side,new[]{"右手","左手"});
+                GUI.enabled=!State.stopped&&!State.sealedPath;
+            }
             digit=GUILayout.Toolbar(digit,new[]{"拇指","食指","中指","环指","小指"});
             if(Page==0)State.missing=GUILayout.Toggle(State.missing,"模拟该指缺测");
             for(int j=0;j<4;j++){
@@ -158,6 +204,19 @@ namespace Neuralife.Integration
                     GUILayout.Label($"通道 {digit*4+j+1}     {a:F3}      {(j==3?a-.5f:a)*max:F3} rad     上限 {(j==3?.5f:1)*max:F2}");
                 }
                 if(State.side==1)GUILayout.Label("仅右手 RH5 · 左侧输入不能接管");
+                GUILayout.Label("手动腕位 · m     起点 (0, 0, 0)    目标 (0.096, 0, 0)    不操作实体");
+                Wrist[0]=Slider("横移",Wrist[0],-.08f,.18f);
+                Wrist[1]=Slider("离桌",Wrist[1],0,.10f);
+                Wrist[2]=Slider("深度",Wrist[2],-.05f,.05f);
+                GUILayout.BeginHorizontal();
+                if(GUILayout.Button("对准起点")){Wrist[0]=0;Wrist[1]=0;Wrist[2]=0;}
+                if(GUILayout.Button("合拢模板"))Template(.79f);
+                if(GUILayout.Button("张开模板"))Template(0);
+                GUILayout.EndHorizontal();
+                GUILayout.Label($"采样 {State.recorded.Count} 帧    {elapsed:F2} s    限时 60 s · 不补帧");
+                if(Recording){
+                    if(GUILayout.Button("结束采样"))Seal();
+                }else if(!State.sealedPath&&GUILayout.Button("开始记录手动路径"))BeginCapture();
             }else if(Page==1)Fit();
             else {
                 if(GUILayout.Button(State.clutch?"重新定中心并接管":"离合 · 保持模拟位置"))Clutch();
@@ -169,6 +228,13 @@ namespace Neuralife.Integration
                     GUILayout.Label($"{model.names[i]}    {q:F3} / {p:F3} / {Mathf.Abs(q-p):F3}",GUILayout.Width(470));
                     Bar(q,2,Color.cyan); Bar(p,2,Color.green);GUILayout.EndHorizontal();
                 }
+            }
+        }
+        public void Template(float value){
+            if(State.stopped||State.sealedPath)return;
+            for(int i=0;i<20;i+=4){
+                State.controls[i]=value;State.controls[i+1]=.8f*value;
+                State.controls[i+2]=.76f*value;State.controls[i+3]=i==0?.5f-.15f*value:.5f;
             }
         }
         void Fit(){
