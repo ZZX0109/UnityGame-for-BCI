@@ -1340,8 +1340,12 @@ def audit_frame(start, archive, objects):
 
 def compare_snapshot(folder, snapshot, archive):
     """Check a pair without loading either JSONL history into memory."""
-    require(snapshot["status"]=="snapshot", "expected a snapshot as input")
     final = audit(archive, rejection_limit=0)
+    return _compare_prefix(folder, snapshot, archive, final)
+
+
+def _compare_prefix(folder, snapshot, archive, final):
+    require(snapshot["status"]=="snapshot", "expected a snapshot as input")
     require(final["status"] in ("ended","interrupted"), "expected a final archive")
     require(snapshot["trial_id"]==final["trial_id"], "snapshot and archive belong to different trials")
     step = snapshot["last_step"]
@@ -1384,6 +1388,32 @@ def audit(folder, archive=None, *, rejection_limit=None):
     if archive is not None:
         result["archive_match"] = compare_snapshot(folder, result, archive)
     return result
+
+
+def audit_timeline(archive, folders, *, rejection_limit=None):
+    """Order verified capture points, independent of publication order or filenames."""
+    final = audit(archive, rejection_limit=rejection_limit)
+    require(final["status"] in ("ended","interrupted"), "expected a final archive")
+    points, frames = {}, {}
+    # Resolve repeated arguments without conflating separate clicks whose
+    # files happen to be identical. Never reorder events inside a recording.
+    for folder in dict.fromkeys(Path(path).resolve() for path in folders):
+        snap = audit(folder, rejection_limit=0)
+        match = _compare_prefix(folder, snap, archive, final)
+        step = snap["last_step"]
+        # The snapshot footer is private. Only the two shared stream prefixes
+        # advance the sequence, including a feedback stop within the same step.
+        seq = match["event_rows"] + match["feedback_rows"]
+        require(frames.setdefault(step, snap["last_frame"]) == snap["last_frame"],
+                "conflicting snapshot frames at the same step")
+        key = (step, seq)
+        if key not in points:
+            points[key] = dict(step=step, through_seq=seq, copies=0, active_clamp=snap["active_clamp"],
+                               holds=snap["last_observed_holds"], feedback_stop=snap["feedback_stop"])
+        points[key]["copies"] += 1
+    require(points, "expected at least one snapshot")
+    final["snapshot_history"] = [points[key] for key in sorted(points)]
+    return final
 
 
 def audit_streams(main, feedback, *, rejection_limit=None):
@@ -1480,7 +1510,10 @@ def audit_streams(main, feedback, *, rejection_limit=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
-    parser.add_argument("--archive", type=Path, help="Compare this snapshot with its final trial directory")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--archive", type=Path, help="Compare this snapshot with its final trial directory")
+    group.add_argument("--snapshots", type=Path, nargs="+", metavar="DIR",
+                       help="Verify and order these snapshots against the final trial in folder")
     parser.add_argument("--rejection-limit", type=int, metavar="N",
                         help="Keep only the latest N invalid O/T rows in rejected. All rows are audited.")
     parser.add_argument("--profile", action="store_true", help="Print peak Python audit allocation to stderr")
@@ -1489,7 +1522,10 @@ if __name__ == "__main__":
         import tracemalloc
         tracemalloc.start()
     try:
-        result = audit(args.folder, args.archive, rejection_limit=args.rejection_limit)
+        if args.snapshots:
+            result = audit_timeline(args.folder, args.snapshots, rejection_limit=args.rejection_limit)
+        else:
+            result = audit(args.folder, args.archive, rejection_limit=args.rejection_limit)
     except (OSError, KeyError, ValueError, TypeError, OverflowError) as exc:
         parser.error(f"cannot audit trial: {exc}")
     if args.profile:

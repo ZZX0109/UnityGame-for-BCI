@@ -68,6 +68,24 @@ partial class Check
             if(Directory.Exists(blocker+".saved")) Directory.Move(blocker+".saved",blocker);
         }
 
+        void Block()
+        {
+            Directory.Move(blocker,blocker+".saved");
+            File.Move(blocker+".bak",blocker);
+        }
+
+        // A new click can succeed before the user retries the older captures.
+        public void SaveAhead(Trace trial,int step)
+        {
+            Unblock();
+            int pending=queue.SnapshotCount, sequence=trial.Sequence;
+            string path=queue.SaveSnapshot(trial,step,root);
+            Expect(pending>=4 && pending==queue.SnapshotCount && sequence==trial.Sequence &&
+                File.Exists(Path.Combine(path,"events.jsonl")) && File.Exists(Path.Combine(path,"feedback.jsonl")),
+                "immediate save changed the live trial or drained older snapshots");
+            Block();
+        }
+
         // Retry from a save notification while the first archive is still
         // blocked. The active trial will save again after feedback stops.
         public void Partial()
@@ -82,8 +100,7 @@ partial class Check
             }));
             Expect(retried && queue.Count==1 && queue.TrialCount==1 && savedTrials==trials-1 &&
                 savedCopies==copies && File.ReadAllText(conflict)=="keep trial","partial retry lost work");
-            Directory.Move(blocker,blocker+".saved");
-            File.Move(blocker+".bak",blocker);
+            Block();
             partials++;
         }
 

@@ -240,6 +240,7 @@ partial class Check
             {
                 int seq=trace.Sequence;
                 hints?.Stop();
+                if(sequence && dwell==1) delayed.SaveAhead(trace,last);
                 if(sequence) delayed.Save(trace,last);
                 trace.Snapshot(output,last);
                 Expect(trace.Sequence==seq && !trace.Finished,"repeat stop or snapshot changed the trial");

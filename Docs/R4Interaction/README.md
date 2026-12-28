@@ -254,6 +254,16 @@ python Tools/R4Interaction/report.py "/path/to/NL-OTH/snapshots/<快照目录名
 
 使用最后一条命令配对原始快照与同一试次的正式记录。成功时 `archive_match` 显示正式记录的状态、最后步号及两条流中已比对的行数。快照独有的末行单独核验。错试次、遗漏或内容不符会报错。保留原始 JSONL 文件，不要重排字段或重新格式化。
 
+若重试使较早的快照晚于新快照写入，使用同一试次的正式归档和多份快照重建采集顺序。下面的命令允许先传入较新的快照。
+
+```bash
+python Tools/R4Interaction/report.py "/path/to/NL-OTH/<trial_id>" --snapshots "/path/to/NL-OTH/snapshots/<较新快照>" "/path/to/NL-OTH/snapshots/<较早快照>"
+```
+
+查看返回的 `snapshot_history`。每份快照先与正式记录逐行比对，按物理步 `step` 和已包含的最后一个共享事件序号 `through_seq` 排列。快照自己的结束行不占共享序号。夹具与持有关系见 `active_clamp` 和 `holds`。同一步停止反馈前后有不同的事件序号，可通过 `feedback_stop` 区分。同一步求解帧互相矛盾时拒绝生成时间线。
+
+重复传入同一路径只读取一次。不同目录记录同一采集时点时，`copies` 保留目录份数。无法从相同证据推断点击先后。该功能只核对列出的目录，无法判断是否漏选了其他快照。所有采集时点仍属于同一个试次。
+
 自检需要 Git、Python 3.9+、.NET 8 SDK 和完整的基线提交对象。工具不依赖 Unity 和第三方 Python 包。浅克隆如缺少基线，可先执行 `git fetch --depth=1 origin 6ffc1f05d26bfdbc266b8cc251ba869b9bc15cf5`。测试使用临时合成输入，运行结束自动删除。报告器只读取指定目录，输出 JSON，拒绝缺包、时间倒退、跨试次、重复计分、夹具或手侧不一致、未正常松夹却装盘、回执强度与请求不符等记录。正常记录的掉落不会被当作文件损坏。报告中 acquisitions 按步列出实际抓取的手侧和物体，last_totals 是最后一次记录的累计误抓、额外抬升和换物数，object_summaries 列出逐物掉落、得分、穿入峰值及最长连续步数。没有测量时返回 null。cue_decisions 记录各类提示的处理次数，申请次数和实际模拟接收次数分开统计。
 
 | 核对问题 | 报告字段 |

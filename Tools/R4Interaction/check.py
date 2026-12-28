@@ -8,7 +8,7 @@ import sys
 import tempfile
 
 from kitchen import run as kitchen
-from report import audit, audit_streams, require
+from report import audit, audit_streams, audit_timeline, require
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -1248,29 +1248,57 @@ def check_jaw_retries(root):
     approach = copies(root/"reference")
     trials = {p.parent.name:p.parent for p in (root/"retry").glob("*/events.jsonl")}
     require(len(trials)==128 and trials.keys()==queued.keys()==approach.keys(), "mixed jaw retry batches")
+    direct = positions = 0
+    cli_checked = False
     for trial, final in trials.items():
         control = root.parent/"jaw-cutoff"/trial
         require(streams(final)==streams(control/trial), "retry changed the interrupted jaw archive")
-        expected = approach[trial]+[p.parent for p in control.glob("snapshots/*/events.jsonl")]
+        archive = audit(final)
+        extra = int(archive["layout"].endswith("_1_held"))
+        direct += extra
+        fake = archive["condition"]=="Fake"
+        last_copies = [p.parent for p in control.glob("snapshots/*/events.jsonl")]
+        expected = approach[trial]+last_copies
+        if extra:
+            expected.append(next(path for path in last_copies if not fake or audit(path)["feedback_stop"]))
         # A set would miss dropped identical Off snapshots. Order of successful
         # disk publication is not a substitute for the recorded step and sequence.
-        require(len(expected)==5 and Counter(map(streams,expected))==Counter(map(streams,queued[trial])),
+        require(len(expected)==5+extra and Counter(map(streams,expected))==Counter(map(streams,queued[trial])),
                 "retry changed or lost a jaw snapshot")
-        archive = audit(final)
         last = archive["last_step"]
         cancel = last-(4 if "_spacing_" in archive["layout"] else 3)
-        snapshots = [audit(path,final) for path in queued[trial]]
-        require(Counter(s["last_step"] for s in snapshots)==Counter([cancel,last-2,last-1,last,last]),
-                "wrong queued jaw capture steps")
-        for snap in snapshots:
-            held = snap["last_step"]==last
+        # Feed the newest captures first and repeat a path. An identical copy
+        # in a different directory must count, a duplicate argument must not.
+        paths = sorted(queued[trial],key=lambda p:sum(audit(p)["events"].values()),reverse=True)
+        timeline = audit_timeline(final,paths+[paths[0]])["snapshot_history"]
+        positions += len(timeline)
+        require([s["step"] for s in timeline]==[cancel,last-2,last-1,last]+([last] if fake else []) and
+                [s["copies"] for s in timeline]==[1,1,1]+([1,1+extra] if fake else [2+extra]),
+                "wrong capture order or duplicate count")
+        for snap in timeline:
+            held = snap["step"]==last
             require(snap["active_clamp"]==(310 if held else 0) and
-                    snap["last_observed_holds"]==archive["last_observed_holds"][:2 if held else 1],
+                    snap["holds"]==archive["last_observed_holds"][:2 if held else 1],
                     "later ownership leaked into a pending jaw snapshot")
-        stops = [s for s in snapshots if s["feedback_stop"] is not None]
-        require(len(stops)==int(archive["condition"]=="Fake") and
-                all(s["last_step"]==last and s["feedback_stop"]==archive["feedback_stop"] for s in stops),
+        stops = [s for s in timeline if s["feedback_stop"] is not None]
+        require(len(stops)==int(fake) and
+                (not fake or stops==timeline[-1:] and stops[0]["feedback_stop"]==archive["feedback_stop"] and
+                 stops[0]["through_seq"]==archive["feedback_stop"]["seq"]==timeline[-2]["through_seq"]+1),
                 "retry moved the feedback boundary")
+        if extra and fake and not cli_checked:
+            raw = subprocess.check_output([sys.executable, HERE/"report.py", final,
+                                           "--snapshots", *reversed(paths), "--rejection-limit", "0"])
+            require(json.loads(raw)["snapshot_history"]==timeline, "CLI depends on snapshot order")
+            cli_checked = True
+    require(cli_checked and direct==64 and positions==576, "wrong interleaved batch totals")
+    one, other = list(trials)[:2]
+    try:
+        audit_timeline(trials[one],[queued[one][0],queued[other][0]])
+    except ValueError as exc:
+        require("different trials" in str(exc), "unrelated timeline rejection")
+    else:
+        raise AssertionError("accepted a foreign snapshot")
+    print("PASS 64 immediate saves ahead of queued copies, 704 snapshots at 576 verified capture points")
     print("PASS 640 queued jaw snapshots and 128 interrupted archives matched immediate exports byte for byte")
 
 
@@ -2056,6 +2084,35 @@ def check_retries(root):
             require((folder/name).read_bytes()==(recovered[key]/name).read_bytes(),
                     f"retry changed the captured {name} for {key}")
     print("PASS 240 retried snapshots and 96 final archives matched both original streams byte for byte")
+
+    # Both intermediate frames can pass a single prefix comparison because
+    # the exact dwell count is known only from the private snapshot footer.
+    # Conflicting observations of the same solver step must not be coalesced.
+    conflicts = 0
+    for (trial,status,step), final in reference.items():
+        if status!="ended" or step!=30:
+            continue
+        key = trial,"snapshot",10
+        first, second = reference[key], recovered[key]
+        path = second/"events.jsonl"
+        original = path.read_bytes()
+        lines = original.splitlines(keepends=True)
+        footer = json.loads(lines[-1])
+        footer["last_frame"][1].update(stable_steps=1, stable_from_step=10)
+        try:
+            path.write_bytes(b"".join(lines[:-1])+json.dumps(footer).encode()+b"\n")
+            audit(second,final)
+            try:
+                audit_timeline(final,[second,first])
+            except ValueError as exc:
+                require("conflicting snapshot frames" in str(exc), "unexpected snapshot rejection")
+                conflicts += 1
+            else:
+                raise AssertionError("collapsed inconsistent same-step solver observations")
+        finally:
+            path.write_bytes(original)
+    require(conflicts==24, "missing same-step conflict controls")
+    print("PASS 24 contradictory same-step settling snapshots rejected")
 
 
 def object_tool_history(data):
