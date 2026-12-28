@@ -446,6 +446,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 hand.handDriver.GraspDeskSampler = null;
                 hand.handDriver.SlidingSurface = null;
                 hand.handDriver.RollingPads = 0;
+                hand.handDriver.ResetPadOffsets();
             }
             _sweptProp = null;
         }
@@ -992,6 +993,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         alignmentMask, desiredAcquisitionDepthM, u);
                     break;
                 case StageAction.Release:
+                    if (_sweptProp) contactDriver.handSamplers[0].handDriver.ResetPadOffsets();
                     // Keep the wrist fixed for the first release sample. During opening,
                     // allow only the existing wrist clearance while still
                     // bound. Lift vertically so the pads clear the surface.
@@ -1229,8 +1231,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         out Vector3 translationM, out Vector3 rotationRad))
                     return;
                 error = translationM;
-                Vector3 dampedRotation = rotationRad *
-                    AcquisitionCorrectionGain;
+                // Small coplanar residuals need a final angular correction.
+                // Keep the original rate cap and full skin sweep.
+                bool nearCap = SelectedScenario == InHandManipulationScenario.CylinderRotationX;
+                for (int f = 0; nearCap && f < 3; f++)
+                    nearCap = samples[f].Valid && samples[f].Surface.SurfaceNormalWorld.y > .999f &&
+                              samples[f].Surface.SignedDistanceM < .002f;
+                Vector3 dampedRotation = rotationRad * (nearCap ? .65f : AcquisitionCorrectionGain);
                 float rotationDeg = Mathf.Min(MaxAcquisitionRotationDeg,
                     dampedRotation.magnitude * Mathf.Rad2Deg);
                 if (rotationDeg > 0.0001f)
@@ -1273,7 +1280,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     // The palm and the free digits overhang the near rim when
                     // rolling about X. Keep the three pads on the finite cap.
                     var along = Vector3.ProjectOnPlane(sampler.PalmReference.up, Vector3.up).normalized;
-                    patch -= target.cylinderRadiusM * (.346f * along + .665f * Vector3.Cross(Vector3.up, along));
+                    patch -= target.cylinderRadiusM * (.355f * along + .658f * Vector3.Cross(Vector3.up, along));
                 }
                 Vector3 lateral = Vector3.ProjectOnPlane(patch - centroid, Vector3.up);
                 if (boxTransfer)
@@ -1350,12 +1357,21 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 _acquisitionSurfaceReadyFrames = 0;
                 return;
             }
-            if (gap < SlideGapM)
+            // Leave clearance for coupled palm motion while all pads
+            // are still approaching. Fade out as the first pad makes contact.
+            float guardGap = SlideGapM;
+            if (SelectedScenario == InHandManipulationScenario.CylinderRotationX)
+            {
+                float nearest = Mathf.Min(samples[0].Surface.SignedDistanceM,
+                    Mathf.Min(samples[1].Surface.SignedDistanceM, samples[2].Surface.SignedDistanceM));
+                guardGap += Mathf.Clamp((nearest - SlideGapM) * .25f, 0f, .0005f);
+            }
+            if (gap < guardGap)
             {
                 float height = 0f;
-                for (int pass = 0; pass < 6 && gap < SlideGapM; pass++)
+                for (int pass = 0; pass < 6 && gap < guardGap; pass++)
                 {
-                    float step = SlideGapM - gap + 0.000002f;
+                    float step = guardGap - gap + 0.000002f;
                     height += step;
                     motion.m13 += step;
                     gap = ElenaSkinContactSampler.MeasurePropClearance(target, skin, motion);
@@ -1371,6 +1387,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if(!skinGuard.Clear(sampler,skin,target.transform.worldToLocalMatrix*motion,target.shape,target.DimensionsM*.5f)){
                 _trackedWrist[0]=before;_acquisitionSurfaceReadyFrames=0;return;
             }
+            if (SelectedScenario == InHandManipulationScenario.CylinderRotationX &&
+                gap <= guardGap + .00005f && _blockedWristTravel.sqrMagnitude > 0f)
+                sampler.handDriver.DistributeBlockedMotion(samples, contactMask, _blockedWristTravel, SlideGapM);
             // Integrate the original negative-depth command in free space only.
             if (TrySolveAcquisitionTwist(target, samples, alignmentMask, desiredSignedDistanceM,
                     pivot, out var free, out _))

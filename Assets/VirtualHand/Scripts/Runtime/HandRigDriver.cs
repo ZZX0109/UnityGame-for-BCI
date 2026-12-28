@@ -528,6 +528,41 @@ namespace Neuralife.VirtualHand
         internal const float DesktopGraspPenetrationToleranceM = 0.00035f;
         internal ElenaSkinContactSampler GraspDeskSampler { get; set; }
         internal GraspGeometryTarget SlidingSurface { get; set; }
+        // A small residual from a blocked wrist command can be taken up by
+        // individual pads. These are joint requests, never contact samples.
+        readonly float[] padOffsets = new float[20];
+        readonly float[] padTargets = new float[20];
+        readonly float[] padStep = new float[20];
+        bool hasPadOffsets;
+
+        internal void ResetPadOffsets()
+        {
+            if (!hasPadOffsets) return;
+            Array.Clear(padOffsets, 0, padOffsets.Length);
+            hasPadOffsets = false;
+            _blockedFingerGeometry = null;
+        }
+
+        internal void DistributeBlockedMotion(ElenaSkinContactSampler.SkinSample[] samples,
+            int mask, Vector3 blocked, float standOff)
+        {
+            if (!SlidingSurface || !GraspDeskSampler || !samples[0].Valid) return;
+            for (int i = 0; i < 5; i++)
+            {
+                if ((mask & (1 << i)) == 0 || !samples[i].Valid) continue;
+                var sample = samples[i];
+                var n = sample.Surface.SurfaceNormalWorld;
+                float gap = sample.Surface.SignedDistanceM - standOff;
+                if (gap <= .00001f || gap > .006f || !sample.Surface.GeometryValid) continue;
+                float travel = Mathf.Min(.0008f, Mathf.Min(.85f * gap, -Vector3.Dot(n, blocked)));
+                if (!(travel > 0f) || !GraspDeskSampler.TryGetTipTransform(
+                    (Neuralife.VirtualHand.Interaction.FingerContactFinger)i, out var tip, out _)) continue;
+                if (!TryPlanPadMotion(i, tip, sample.HandSurfaceWorldM, -n * travel, padStep)) continue;
+                for (int k = 4*i; k < 4*i+4; k++)
+                    padOffsets[k] = Mathf.Clamp(padOffsets[k] + padStep[k] - _current[k], -.055f, .055f);
+                hasPadOffsets = true;
+            }
+        }
         int _rollingPads;
         internal int RollingPads
         {
@@ -578,6 +613,12 @@ namespace Neuralife.VirtualHand
 
         void ApplyGraspConstrainedControls(float[] requested)
         {
+            if (hasPadOffsets && SlidingSurface && RollingPads == 0)
+            {
+                for (int i = 0; i < 20; i++)
+                    padTargets[i] = Mathf.Clamp01(requested[i] + padOffsets[i]);
+                requested = padTargets;
+            }
             var geometry = GraspDeskSampler.ReadDeskState();
             if (_blockedFingerGeometry == geometry && requested.SequenceEqual(_blockedFingerControls))
                 return;
@@ -629,7 +670,9 @@ namespace Neuralife.VirtualHand
                 for (int channel = first; channel < first + 4; channel++)
                     _target[channel] = Mathf.Lerp(_current[channel], requested[channel], safe);
                 bool rolling = (RollingPads & (1 << (first/4))) != 0;
-                if (SlidingSurface && (safe < 1f || rolling))
+                if (hasPadOffsets && SlidingSurface && safe < 1f && !rolling)
+                    MoveAlongFreeJoints(first, requested, clearance);
+                else if (SlidingSurface && (safe < 1f || rolling))
                     SlideAtContact(first, requested, clearance, rolling);
                 else if (safe < 1f && first < 8 && requested[first] > _current[first] &&
                          GraspDeskSampler.ReceivingBox())
