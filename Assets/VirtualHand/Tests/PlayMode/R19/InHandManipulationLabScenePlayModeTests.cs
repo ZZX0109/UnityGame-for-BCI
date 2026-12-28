@@ -949,7 +949,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             {
                 var file=System.IO.Path.Combine(output,scenario+".steps.csv");
                 using var writer=new System.IO.StreamWriter(new System.IO.FileStream(file,System.IO.FileMode.CreateNew));
-                writer.WriteLine("step,time,record,phase,object,vertexGapMm,faceGapMm,deltaMm,angleDeg,tableGapMm,owned,bound,generation,requested,active,supportLost,detachAboveTable,maskChange,continuous,terminal,nearestVertex,distalFinger,tableOverlapMm,tablePairIgnored");
+                writer.WriteLine("step,time,record,phase,object,vertexGapMm,faceGapMm,deltaMm,angleDeg,tableGapMm,owned,bound,generation,requested,active,supportLost,detachAboveTable,maskChange,continuous,terminal,nearestVertex,distalFinger,tableOverlapMm,tablePairIgnored,cylinderFaceInside");
                 driver.exportRelativePath=System.IO.Path.Combine(output,scenario+".ndjson");
                 driver.SelectScenario((int)scenario);
                 driver.StartAutoDemo();
@@ -959,6 +959,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 Quaternion turn=default;
                 int id=-1,mask=0,n=0;
                 int firstSupportViolation=0;
+                var cylinderAudit = new CylinderAudit();
                 ulong generation=0;
                 bool held=false,wasBound=false, captured=false;
                 int[] faces=null;
@@ -1001,10 +1002,12 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     var labels=driver.contactDriver.handSamplers[0].DistalFingerByVertex;
                     Assert.AreEqual(points.Count,labels.Count);
                     bool sphere=target.shape==GraspGeometryTarget.SurfaceShape.Sphere;
+                    bool cylinder=target.shape==GraspGeometryTarget.SurfaceShape.Cylinder;
+                    var inverse=Quaternion.Inverse(rotation);
                     for(int i=0;i<points.Count;i++)
                     {
                         var point=world.MultiplyPoint3x4(points[i]);
-                        points[i]=point-centre;
+                        points[i]=cylinder ? inverse*(point-centre) : point-centre;
                         float metric;
                         if(sphere) metric=points[i].sqrMagnitude;
                         else if(target.TryProject(point,out var p)) metric=p.SignedDistanceM;
@@ -1013,6 +1016,14 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     }
                     Assert.True(float.IsFinite(min));
                     float vertex=sphere?Mathf.Sqrt(min)-target.sphereRadiusM:min;
+                    bool entered=false;
+                    if (cylinder)
+                    {
+                        entered=vertex<0;
+                        for (int i=0;!entered && i<faces.Length;i+=3)
+                            entered=cylinderAudit.Enters(points[faces[i]],points[faces[i+1]],points[faces[i+2]],
+                                target.cylinderRadiusM,target.cylinderHeightM*.5f);
+                    }
                     string face="";
                     if(sphere)
                     {
@@ -1063,7 +1074,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     }
                     bool bound=driver.executor.TryGetBinding(row.object_id,out var binding)&&binding.Valid;
                     if (scenario == InHandManipulationScenario.CylinderRotationY && firstSupportViolation == 0 &&
-                        (vertex < 0f || !float.IsFinite(dy) || dy < 0f || !tableClear ||
+                        (entered || vertex < 0f || !float.IsFinite(dy) || dy < 0f || !tableClear ||
                          row.support_collision_ignored))
                         firstSupportViolation = n+1;
                     bool supported=bound && row.has_owner && row.constraint_active && row.active_finger_mask!=0;
@@ -1072,7 +1083,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     bool continuous=same && held && supported && generation==row.binding_generation && (mask&row.active_finger_mask)!=0;
                     float delta=same?Vector3.Distance(prior,centre)*1000:0;
                     float angle=same?Quaternion.Angle(turn,rotation):0;
-                    writer.WriteLine(FormattableString.Invariant($"{++n},{Time.fixedTimeAsDouble:R},{row.fixed_step_index},{row.phase},{row.object_id},{vertex*1000:F6},{face},{delta:F6},{angle:F6},{dy:F6},{row.has_owner},{bound},{row.binding_generation},{row.requested_finger_mask},{row.active_finger_mask},{lost},{same && wasBound && !bound && dy>0},{change},{continuous},{row.terminal},{nearest},{labels[nearest]},{overlap},{ignored}"));
+                    writer.WriteLine(FormattableString.Invariant($"{++n},{Time.fixedTimeAsDouble:R},{row.fixed_step_index},{row.phase},{row.object_id},{vertex*1000:F6},{face},{delta:F6},{angle:F6},{dy:F6},{row.has_owner},{bound},{row.binding_generation},{row.requested_finger_mask},{row.active_finger_mask},{lost},{same && wasBound && !bound && dy>0},{change},{continuous},{row.terminal},{nearest},{labels[nearest]},{overlap},{ignored},{(cylinder ? entered.ToString() : string.Empty)}"));
                     wasBound=bound;held=supported;mask=row.active_finger_mask;generation=row.binding_generation;
                     id=row.object_id;prior=centre;turn=rotation;
                 }
@@ -1081,6 +1092,73 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     "Y cylinder: first step with skin or table intrusion or missing table collisions");
             }
             finally{UnityEngine.Object.Destroy(mesh);}
+        }
+
+        // Intersect each triangle with the open cap slab, then test the
+        // resulting convex polygon against the radial disk in XZ. Reuse
+        // buffers across all faces and physics ticks.
+        sealed class CylinderAudit
+        {
+            readonly Vector3[] a = new Vector3[6], b = new Vector3[6];
+
+            static int Clip(Vector3[] src, int count, Vector3[] dst, float sign, float height)
+            {
+                int n=0;
+                var prev=src[count-1];
+                float before=sign*prev.y-height;
+                for (int i=0;i<count;i++)
+                {
+                    var curr=src[i];
+                    float after=sign*curr.y-height;
+                    if ((after<0) != (before<0))
+                        dst[n++]=prev+(curr-prev)*(before/(before-after));
+                    if (after<0) dst[n++]=curr;
+                    prev=curr;
+                    before=after;
+                }
+                return n;
+            }
+
+            public bool Enters(Vector3 p, Vector3 q, Vector3 r, float radius, float half)
+            {
+                if ((p.y>=half && q.y>=half && r.y>=half) ||
+                    (p.y<=-half && q.y<=-half && r.y<=-half)) return false;
+                a[0]=p; a[1]=q; a[2]=r;
+                int n=Clip(a,3,b,1,half);
+                if (n==0) return false;
+                n=Clip(b,n,a,-1,half);
+                if (n==0) return false;
+                bool positive=false, negative=false;
+                var start=new Vector2(a[n-1].x,a[n-1].z);
+                for (int i=0;i<n;i++)
+                {
+                    var end=new Vector2(a[i].x,a[i].z);
+                    var edge=end-start;
+                    float length=edge.sqrMagnitude;
+                    float t=length>0 ? Mathf.Clamp01(-Vector2.Dot(start,edge)/length) : 0;
+                    if ((start+t*edge).sqrMagnitude < radius*radius) return true;
+                    float cross=start.x*end.y-start.y*end.x;
+                    positive |= cross>0;
+                    negative |= cross<0;
+                    start=end;
+                }
+                return positive != negative;
+            }
+        }
+
+        [Test]
+        public void CylinderAuditDetectsFaceOnlyIntrusionsWithinFiniteCaps()
+        {
+            var audit=new CylinderAudit();
+            var a=new Vector3(-3,0,-2);
+            var b=new Vector3(3,0,-2);
+            var c=new Vector3(0,0,4);
+            Assert.True(audit.Enters(a,b,c,1,1));
+            Assert.True(audit.Enters(c,b,a,1,1));
+            Assert.False(audit.Enters(a+Vector3.up,b+Vector3.up,c+Vector3.up,1,1));
+            Assert.False(audit.Enters(new Vector3(0,2,0),new Vector3(4,0,0),new Vector3(4,0,1),1,1));
+            Assert.True(audit.Enters(new Vector3(0,2,0),new Vector3(1.5f,0,0),new Vector3(1.5f,0,1),1,1));
+            Assert.False(audit.Enters(new Vector3(1,0,-2),new Vector3(1,0,2),new Vector3(1,0,3),1,1));
         }
 
         [Test]

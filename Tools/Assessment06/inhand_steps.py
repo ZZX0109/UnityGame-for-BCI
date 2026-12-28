@@ -116,7 +116,7 @@ def credit_conflicts(rows, records):
         if not records[index-1]["manipulation_counted"]:
             continue
         gap = row["faceGapMm"] or row["vertexGapMm"]
-        if float(gap) < 0:
+        if float(gap) < 0 or row.get("cylinderFaceInside") == "True":
             skin.add(index)
         if row["bound"] != "True" or row["active"] != row["requested"] or not int(row["active"]):
             binding.add(index)
@@ -132,6 +132,17 @@ def credit_conflicts(rows, records):
                 creditedWithTableOverlap=len(table), creditedWithoutFullSupport=len(binding),
                 creditedMissingTableEvidence=len(incomplete), creditedIgnoringTable=len(ignored),
                 firstConflictStep=first, conflictingCredits=len(skin | table | binding))
+
+
+def cylinder_faces(rows):
+    flags = [r.get("cylinderFaceInside", "") for r in rows]
+    if any(flag not in ("", "True", "False") for flag in flags):
+        raise ValueError("Invalid cylinder face sample")
+    measured = sum(bool(f) for f in flags)
+    return dict(cylinderFaceSamples=measured,
+                cylinderFaceInsideSteps=flags.count("True") if measured else "",
+                cylinderFaceOnlySteps=sum(flag == "True" and float(row["vertexGapMm"]) >= 0
+                                          for row, flag in zip(rows, flags)) if measured else "")
 
 
 def summarize(path):
@@ -191,7 +202,7 @@ def summarize(path):
     distance, at = peak("deltaMm")
     angle, turn = peak("angleDeg")
     return dict(scenario=scenario, samples=len(rows), method=shape, **measured, **vertex_regions(rows), **table_contact(rows),
-                **credit_conflicts(rows, records),
+                **credit_conflicts(rows, records), **cylinder_faces(rows),
                 inside=sum(v<0 for v in values), peakMm=round(max(0.,-min(values)),6),
                 deepestStep=rows[values.index(min(values))]["step"] if min(values)<0 else "",
                 jumpMm=distance, jumpStep=at, angleDeg=angle, turnStep=turn,

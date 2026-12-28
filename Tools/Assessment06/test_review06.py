@@ -27,6 +27,16 @@ class PalmMotion(unittest.TestCase):
                          creditedWithoutFullSupport=1, creditedMissingTableEvidence=1,
                          creditedIgnoringTable=1, firstConflictStep="2", conflictingCredits=2))
 
+    def test_cylinder_face_inside_despite_positive_vertex_gap(self):
+        from inhand_steps import cylinder_faces, credit_conflicts
+        row = dict(step="1", record="1", faceGapMm="", vertexGapMm=".1", bound="True",
+                   active="7", requested="7", cylinderFaceInside="True")
+        self.assertEqual(cylinder_faces([{}])["cylinderFaceInsideSteps"], "")
+        self.assertEqual(cylinder_faces([row])["cylinderFaceOnlySteps"], 1)
+        self.assertEqual(credit_conflicts([row], [self.record(1,0)])["creditedWithSkinOverlap"], 1)
+        with self.assertRaises(ValueError):
+            cylinder_faces([dict(row, cylinderFaceInside="invalid")])
+
     def test_support_plane_is_not_finite_table_contact(self):
         from inhand_steps import table_contact
         old = dict(tableGapMm="-2")
