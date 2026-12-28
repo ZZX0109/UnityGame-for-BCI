@@ -250,6 +250,19 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         }
 
         PhysicalGraspExecutor DeskLoadExecutor;
+        // Read only the existing binding. A receiving hand must still establish
+        // its own measured contact and cannot inherit the donor's authority.
+        internal bool ReceivingBox()
+        {
+            if (!DeskLoadExecutor || !OppositeDeskHand) return false;
+            foreach (var target in _deskTargets)
+                if (target.shape == GraspGeometryTarget.SurfaceShape.Box &&
+                    DeskLoadExecutor.TryGetBinding(target.objectId, out var binding) &&
+                    binding.Valid && !binding.Separated && binding.OwnerHand != hand)
+                    return true;
+            return false;
+        }
+
         internal bool GuardCylinderRelease { get; private set; }
 
         internal void GuardAssessmentCylinder(PhysicalGraspExecutor executor)

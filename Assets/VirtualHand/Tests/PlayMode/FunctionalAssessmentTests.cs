@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.IO;
 using Neuralife.VirtualHand.Experiments.PhysicalGrasp;
 using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Interaction.Geometry;
 using Neuralife.VirtualHand.UpperLimb;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
@@ -164,6 +165,19 @@ namespace Neuralife.VirtualHand.PlayTests
         [UnityTest] public IEnumerator GraspOnAssessmentDesk()=>Carry(FunctionTask.Cylinder,TestLane.Unassisted);
         [UnityTest] public IEnumerator AssessmentCupManual()=>Carry(FunctionTask.Cup,TestLane.Unassisted);
         [UnityTest] public IEnumerator AssessmentCupCued()=>Carry(FunctionTask.Cup,TestLane.Highlight);
+
+        [Test]
+        public void LoadBottomIncludesRotatedBoxExtentAndSphereRadius()
+        {
+            var box = new Vector3(.225f,.042f,.039f);
+            float Bottom(Vector3 n) => BilateralUpperLimbController.LoadBottom(
+                GraspGeometryTarget.SurfaceShape.Box,box,.025f,n);
+            Assert.AreEqual(.004f,Bottom(Vector3.up),1e-6f);
+            Assert.AreEqual(-.0875f,Bottom(Vector3.left),1e-6f);
+            Assert.Less(Bottom((Vector3.up + Vector3.right).normalized),-.06f);
+            Assert.AreEqual(-.005f,BilateralUpperLimbController.LoadBottom(
+                GraspGeometryTarget.SurfaceShape.Sphere,Vector3.one*.03f,.01f,Vector3.forward),1e-6f);
+        }
 
         [Test]
         public void RimClearanceAccountsForTiltAndRadius()

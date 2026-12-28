@@ -29,6 +29,23 @@ namespace Neuralife.VirtualHand.UpperLimb
         internal bool ProtectCarriedVessels { get; set; }
         internal System.Func<int,Matrix4x4,bool,bool> CarriedToolClear;
         internal GraspGeometryTarget DeskCylinder { get; set; }
+        bool _guardLooseLoads;
+
+        // Support function of the oriented solid in the table-normal direction.
+        public static float LoadBottom(GraspGeometryTarget.SurfaceShape shape,
+            Vector3 size, float centerY, Vector3 localUp)
+        {
+            switch (shape)
+            {
+                case GraspGeometryTarget.SurfaceShape.Sphere: return centerY - .5f * size.x;
+                case GraspGeometryTarget.SurfaceShape.Box:
+                    return centerY - .5f * (Mathf.Abs(localUp.x) * size.x +
+                        Mathf.Abs(localUp.y) * size.y + Mathf.Abs(localUp.z) * size.z);
+                case GraspGeometryTarget.SurfaceShape.Cylinder:
+                    return RimClearance(centerY, size.x * .5f, size.y, localUp.y);
+                default: return float.PositiveInfinity;
+            }
+        }
 
         internal static float RimClearance(float centerY,float radius,float height,float upY)
         {
@@ -48,7 +65,8 @@ namespace Neuralife.VirtualHand.UpperLimb
             public UpperLimbJointAngles Requested;
             public UpperLimbJointAngles Accepted;
             public int OwnedProps;
-            public Vector3 LoadCenter, LoadAxis;
+            public Vector3 LoadCenter;
+            public Quaternion LoadRotation;
             public bool TableLimited, CarryLimited;
             public bool Stopped;
         }
@@ -380,8 +398,9 @@ namespace Neuralife.VirtualHand.UpperLimb
         }
 
         internal void ConfigureGraspSurfaces(ElenaSkinContactSampler[] skin,
-            GraspGeometryTarget[] props, PhysicalGraspExecutor executor, Bounds table)
+            GraspGeometryTarget[] props, PhysicalGraspExecutor executor, Bounds table, bool guardLooseLoads=false)
         {
+            _guardLooseLoads = guardLooseLoads;
             _graspSkin = skin;
             skin[0].OppositeDeskHand = skin[1];
             skin[1].OppositeDeskHand = skin[0];
@@ -411,19 +430,20 @@ namespace Neuralife.VirtualHand.UpperLimb
             var desk = sampler.ReadDeskState();
             int ownedProps = 0;
             GraspGeometryTarget vessel = null;
-            GraspGeometryTarget cylinder = null;
-            Vector3 center=default, axis=default;
+            GraspGeometryTarget load = null;
+            Vector3 center=default;
+            Quaternion loadRotation=Quaternion.identity;
             Matrix4x4 anchorInverse = Matrix4x4.identity;
             for (int i = 0; i < _graspProps.Length; i++)
                 if (_graspExecutor.TryGetBinding(_graspProps[i].objectId, out var binding) &&
                     binding.Valid && binding.OwnerHand == sampler.hand)
                 {
                     ownedProps |= 1 << i;
-                    if (DeskCylinder && _graspProps[i] == DeskCylinder)
+                    if (_guardLooseLoads || (DeskCylinder && _graspProps[i] == DeskCylinder))
                     {
-                        cylinder = DeskCylinder;
+                        load = _graspProps[i];
                         center = binding.DesiredWorldPositionM;
-                        axis = binding.DesiredWorldRotationXyzw * Vector3.up;
+                        loadRotation = binding.DesiredWorldRotationXyzw;
                     }
                     if (ProtectCarriedVessels && _graspProps[i].wallM > 0)
                     {
@@ -435,7 +455,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             // A soft joint's requested pose may differ even with an unchanged
             // baked surface. Never reuse a stopped pose across that change.
             if (!vessel && CarriedToolClear==null && sampler.ExtraClearance==null && _graspArmChecks[index] is GraspArmCheck previous && previous.Geometry == desk &&
-                previous.LoadCenter.Equals(center) && previous.LoadAxis.Equals(axis) &&
+                previous.LoadCenter.Equals(center) && previous.LoadRotation.Equals(loadRotation) &&
                 previous.OwnedProps == ownedProps && previous.Start.ApproximatelyEquals(start, 0f) &&
                 previous.Requested.ApproximatelyEquals(next, 0f))
             {
@@ -483,23 +503,29 @@ namespace Neuralife.VirtualHand.UpperLimb
             // Sweep the lower rim of the held load as well as the hand.
             // Reject further descent through the desk, allowing withdrawal.
             // The joint and the free body remain under the original executor.
-            float Bottom(Vector3 p,Vector3 up)
+            float Bottom(Vector3 p,Quaternion rotation)
             {
-                if(p.x<_graspTable.min.x || p.x>_graspTable.max.x ||
-                   p.z<_graspTable.min.z || p.z>_graspTable.max.z)return float.PositiveInfinity;
-                return RimClearance(p.y-_graspTable.max.y,cylinder.cylinderRadiusM,cylinder.cylinderHeightM,up.y);
+                var inverse=Quaternion.Inverse(rotation);
+                var size=load.DimensionsM;
+                var offset=p-_graspTable.center;
+                if (LoadBottom(load.shape,size,Mathf.Abs(offset.x)-_graspTable.extents.x,inverse*Vector3.right)>0 ||
+                    LoadBottom(load.shape,size,Mathf.Abs(offset.z)-_graspTable.extents.z,inverse*Vector3.forward)>0)
+                    return float.PositiveInfinity;
+                return LoadBottom(load.shape,size,p.y-_graspTable.max.y,inverse*Vector3.up);
             }
             // Allow PhysX to start solving at the collider's existing contact
             // offset. A load already resting closer to the table can withdraw.
-            float rimLimit = cylinder ? Mathf.Min(cylinder.sceneCollider.contactOffset, Bottom(center,axis)) : 0f;
+            float rimLimit = load ? Mathf.Min(load.sceneCollider.contactOffset, Bottom(center,loadRotation)) : 0f;
             float otherLimit = Mathf.Min(0f, sampler.OppositeClearance(Matrix4x4.identity));
+            UpperLimbJointAngles originalStep = next;
             UpperLimbJointAngles requested = next;
             float maxAngle = 0f;
             for (int i = 0; i < 10; i++)
                 maxAngle = Mathf.Max(maxAngle, Mathf.Abs(requested.Get(i) - start.Get(i)));
             int samples = Mathf.Max(1, Mathf.CeilToInt(maxAngle / 0.75f));
             bool firstToolProbe=true;
-            float fraction = UpperLimbCollisionMotionGuard.FindMaximumSafeFraction(amount =>
+            bool loadBlocked = false;
+            bool SafeStep(float amount)
             {
                 if (amount <= 0f) return true;
                 UpperLimbJointAngles probe = InterpolateGraspArmStep(start, requested, amount);
@@ -517,8 +543,9 @@ namespace Neuralife.VirtualHand.UpperLimb
                     return false;
                 }
                 if (sampler.OppositeClearance(delta) < otherLimit) return false;
-                if ((cylinder && Bottom(delta.MultiplyPoint3x4(center),delta.MultiplyVector(axis))<rimLimit) ||
-                    ArmTableClearance(pose) < tableArmLimit ||
+                bool belowRim = load && Bottom(delta.MultiplyPoint3x4(center), delta.rotation*loadRotation)<rimLimit;
+                loadBlocked |= belowRim;
+                if (belowRim || ArmTableClearance(pose) < tableArmLimit ||
                     _wristSweep.Table(_graspTable, delta) < tableSkinLimit)
                 {
                     _graspTableLimited[index] = true;
@@ -531,7 +558,56 @@ namespace Neuralife.VirtualHand.UpperLimb
                         return false;
                 }
                 return true;
-            }, samples, 6);
+            }
+            float fraction = UpperLimbCollisionMotionGuard.FindMaximumSafeFraction(SafeStep, samples, 6);
+            // A rotating load can lower a corner during the first step of a lift.
+            // If blocked, retain only joint increments that increase clearance,
+            // then run the same complete sweep on that candidate.
+            if (loadBlocked && _guardLooseLoads && fraction <= .0001f &&
+                (index == 0 ? _leftHasIkTarget : _rightHasIkTarget) &&
+                UpperLimbCoordinateFrames.BodyToWorldPosition(bodySpace,
+                    index == 0 ? _leftReachableIkTarget : _rightReachableIkTarget).y > wrist.position.y)
+            {
+                var retreat = start;
+                float initialBottom = Bottom(center, loadRotation);
+                for (int joint = 0; joint < 10; joint++)
+                {
+                    if (requested.Get(joint) == start.Get(joint)) continue;
+                    var isolated = start.With(joint, requested.Get(joint));
+                    if (!UpperLimbKinematics.TryForward(geometry, isolated, romProfile, out var single, out _))
+                        continue;
+                    var point = UpperLimbCoordinateFrames.BodyToWorldPosition(bodySpace, single.wristPositionBodyM);
+                    var turn = UpperLimbCoordinateFrames.BodyToWorldRotation(bodySpace, single.wristRotationBody);
+                    var step = Matrix4x4.TRS(point, turn, Vector3.one) * fromWorld;
+                    if (Bottom(step.MultiplyPoint3x4(center), step.rotation * loadRotation) > initialBottom)
+                        retreat = retreat.With(joint, requested.Get(joint));
+                }
+                if (!retreat.ApproximatelyEquals(start, 0f))
+                {
+                    // Retain as much of the original rotation as the support
+                    // plane allows. Validate all other surfaces after fitting.
+                    float lo = 0f, hi = 1f;
+                    for (int pass = 0; pass < 6; pass++)
+                    {
+                        float t = (lo + hi) * .5f;
+                        var fit = InterpolateGraspArmStep(retreat, originalStep, t);
+                        if (!UpperLimbKinematics.TryForward(geometry, fit, romProfile, out var candidate, out _))
+                        {
+                            hi = t;
+                            continue;
+                        }
+                        var point = UpperLimbCoordinateFrames.BodyToWorldPosition(bodySpace, candidate.wristPositionBodyM);
+                        var turn = UpperLimbCoordinateFrames.BodyToWorldRotation(bodySpace, candidate.wristRotationBody);
+                        var step = Matrix4x4.TRS(point, turn, Vector3.one) * fromWorld;
+                        if (Bottom(step.MultiplyPoint3x4(center), step.rotation * loadRotation) >= rimLimit)
+                            lo = t;
+                        else hi = t;
+                    }
+                    requested = InterpolateGraspArmStep(retreat, originalStep, lo);
+                    fraction = UpperLimbCollisionMotionGuard.FindMaximumSafeFraction(SafeStep, samples, 6);
+                    next = requested;
+                }
+            }
             if (fraction < 1f)
             {
                 next = InterpolateGraspArmStep(start, requested, fraction);
@@ -542,10 +618,10 @@ namespace Neuralife.VirtualHand.UpperLimb
                 {
                     Geometry = desk,
                     Start = start,
-                    Requested = requested,
+                    Requested = originalStep,
                     Accepted = next,
                     OwnedProps = ownedProps,
-                    LoadCenter = center, LoadAxis = axis,
+                    LoadCenter = center, LoadRotation = loadRotation,
                     CarryLimited = _carryLimited[index],
                     TableLimited = _graspTableLimited[index],
                     Stopped = stopped,

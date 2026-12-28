@@ -631,9 +631,12 @@ namespace Neuralife.VirtualHand
                 bool rolling = (RollingPads & (1 << (first/4))) != 0;
                 if (SlidingSurface && (safe < 1f || rolling))
                     SlideAtContact(first, requested, clearance, rolling);
+                else if (safe < 1f && first < 8 && requested[first] > _current[first] &&
+                         GraspDeskSampler.ReceivingBox())
+                    MoveAlongFreeJoints(first, requested, clearance);
                 else if (safe < 1f && GraspDeskSampler.GuardCylinderRelease &&
                          requested[first] < _current[first] && requested[first+1] < _current[first+1])
-                    OpenAlongFreeJoints(first, requested, clearance);
+                    MoveAlongFreeJoints(first, requested, clearance);
             }
             bool moved = !_current.SequenceEqual(_target);
             Array.Copy(_target, _current, _current.Length);
@@ -649,9 +652,9 @@ namespace Neuralife.VirtualHand
             }
         }
 
-        // Straightening all joints together can initially push the pad into the
-        // rim. Permit only requested joint motion with a clear swept path.
-        void OpenAlongFreeJoints(int first, float[] requested, float clearance)
+        // A single blocked joint need not arrest the rest of the digit.
+        // Sweep only the residual motion towards the requested joint values.
+        void MoveAlongFreeJoints(int first, float[] requested, float clearance)
         {
             for (int k = first; k < first+4; k++)
             {

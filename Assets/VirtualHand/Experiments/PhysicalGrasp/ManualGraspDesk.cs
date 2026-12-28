@@ -200,7 +200,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     Bodies[i].gameObject.AddComponent<DeskCylinderRollingResistance>()
                         .Configure(table, Bodies[i].body, Targets[i].cylinderRadiusM);
             }
-            Arms.ConfigureGraspSurfaces(Samplers, Targets, executor, _table);
+            Arms.ConfigureGraspSurfaces(Samplers, Targets, executor, _table, _looseProps);
             foreach (ElenaSkinContactSampler sampler in Samplers)
             {
                 sampler.ConfigureGraspDesk(Targets, _table, _looseProps ? executor : null);
@@ -396,8 +396,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             foreach(var target in Targets)
             {
                 int id=target.objectId;
-                if(!_executor.TryGetBinding(id,out var b) || !b.Valid ||
-                   !contacts.TryGetManualGraspProximity(b.OwnerHand,id,out var current)) continue;
+                if(!_executor.TryGetBinding(id,out var b) || !b.Valid) continue;
+                // A missing or rejected observation must never keep the spring
+                // pulling during the Host's separate ownership debounce interval.
+                if(!contacts.TryGetManualGraspProximity(b.OwnerHand,id,out var current) ||
+                   !string.IsNullOrEmpty(current.RejectionReason) || !current.ValidSkinClearance)
+                {
+                    _executor.SetSeparated(id,b.OwnerHand,true);
+                    continue;
+                }
                 if(current.SupportMask!=0)
                     _executor.SetSeparated(id,b.OwnerHand,false);
                 else if(current.MinimumSkinDistanceM>VirtualHandHost.ManualContactEnterM)
