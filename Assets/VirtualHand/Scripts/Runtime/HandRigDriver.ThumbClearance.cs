@@ -31,7 +31,12 @@ namespace Neuralife.VirtualHand
         // Apply only to the displayed data-glove pose, after restoring its unmodified bone rotations.
         public void ResolveGloveThumbContact(float deltaTime)
         {
-            if (_controlWriter || thumbSphereCount == 0 || !clearanceIndex || !clearanceLittle || _nativeThumbBaseIndex < 0) return;
+            if (!_controlWriter) ResolveThumbContact(deltaTime, false);
+        }
+
+        void ResolveThumbContact(float deltaTime, bool manual)
+        {
+            if (thumbSphereCount == 0 || !clearanceIndex || !clearanceLittle || _nativeThumbBaseIndex < 0) return;
             var spheres = nativeProfile.fingerSpheres;
             for (int i = 0; i < spheres.Length; i++)
             {
@@ -43,7 +48,7 @@ namespace Neuralife.VirtualHand
             var thumb = _nativeTransforms[_nativeThumbBaseIndex];
             var pivot = thumb.position;
             bool clear = ClearAt(pivot, Quaternion.identity);
-            if (clear && displayedThumbAngle == 0f) return;
+            if (clear && (manual || displayedThumbAngle == 0f)) return;
             var ray = _nativeThumbEndpoint.position - pivot;
             var radial = clearanceIndex.position - clearanceLittle.position;
             var axis = Vector3.Cross(ray, radial).normalized;
@@ -61,10 +66,11 @@ namespace Neuralife.VirtualHand
                     if (ClearAt(pivot, Quaternion.AngleAxis(mid, axis))) high = mid; else low = mid;
                 }
             }
-            displayedThumbAngle = deltaTime < 0f ? high : Mathf.MoveTowards(displayedThumbAngle, high, 160f * deltaTime);
+            if (!manual) displayedThumbAngle = deltaTime < 0f ? high : Mathf.MoveTowards(displayedThumbAngle, high, 160f * deltaTime);
+            float correction = manual ? high : displayedThumbAngle;
             var parent = thumb.parent;
             var from = parent.InverseTransformPoint(pivot + ray) - thumb.localPosition;
-            var to = parent.InverseTransformPoint(pivot + Quaternion.AngleAxis(displayedThumbAngle, axis) * ray) - thumb.localPosition;
+            var to = parent.InverseTransformPoint(pivot + Quaternion.AngleAxis(correction, axis) * ray) - thumb.localPosition;
             thumb.localRotation = Quaternion.FromToRotation(from, to) * thumb.localRotation;
         }
 

@@ -520,6 +520,12 @@ namespace Neuralife.VirtualHand
             lane.ReceivedAtS = Time.realtimeSinceStartupAsDouble;
             lane.WristApplied = false;
             lane.Controls = (float[])frame.Controls20.Clone();
+            // Legacy wristless manual commands encode a single curled finger in
+            // a zero-filled array. In that format unused lateral axes are neutral.
+            // Wrist poses and explicit spread frames retain all twenty values.
+            if (frame.Source == AuthorizedHandInputSource.Manual && !frame.HasWrist &&
+                IsSingleFingerFlexion(lane.Controls))
+                for (int i = 3; i < 20; i += 4) lane.Controls[i] = .5f;
             lane.HasWrist = frame.HasWrist;
             lane.WristPositionM = frame.WristPositionM;
             lane.WristRotation = frame.HasWrist
@@ -1065,10 +1071,12 @@ namespace Neuralife.VirtualHand
                 state.OutputSource != selectedControl.Source ||
                 selectedControl.RoutedEpoch != selectedControl.Epoch ||
                 selectedControl.RoutedRevision != selectedControl.Revision;
-            bool controlsWritten = !SameControls(composition.Controls,
+            bool manualClosure = selectedControl.Source == AuthorizedHandInputSource.Manual &&
+                                 !route.Driver.GraspDeskSampler;
+            bool controlsWritten = manualClosure != route.Driver.ManualClosure || !SameControls(composition.Controls,
                                                  route.Driver.LastControls);
             if (controlsWritten &&
-                !route.Driver.ApplyRoutedControls(this, composition.Controls))
+                !route.Driver.ApplyRoutedControls(this, composition.Controls, manualClosure))
             {
                 state.LastRefusal = AuthorizedHandInputRefusal.DriverUnavailable;
                 route.LastProductionWriteTick = updateTick;
@@ -1483,6 +1491,18 @@ namespace Neuralife.VirtualHand
                 case AuthorizedHandInputSource.Inference: return InferenceLayerAuthority;
                 default: return 0;
             }
+        }
+
+        static bool IsSingleFingerFlexion(float[] controls)
+        {
+            int active = 0;
+            for (int i = 0; i < 20; i += 4)
+            {
+                if (controls[i + 3] != 0f) return false;
+                if (controls[i] > 0f || controls[i + 1] > 0f || controls[i + 2] > 0f)
+                    active++;
+            }
+            return active == 1;
         }
 
         static bool[] CreateFullControlMask()

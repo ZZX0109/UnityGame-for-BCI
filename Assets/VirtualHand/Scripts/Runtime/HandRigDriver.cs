@@ -422,6 +422,7 @@ namespace Neuralife.VirtualHand
                 if (_nativeTransforms[b] != null) _nativeTransforms[b].localRotation = _nativeOpen[b];
             CacheNativeSpreadAxes();
             CacheThumbClearance();
+            CacheManualClosure();
             CacheNativeThumbOppositionReference();
             if (_nativeThumbBaseIndex < 0 || _nativeThumbEndpoint == null || _nativeIndexEndpoint == null)
                 Debug.LogWarning("[HandRigDriver] native thumb opposition endpoints are unavailable; " +
@@ -554,14 +555,15 @@ namespace Neuralife.VirtualHand
 
         internal void ReleaseControlWriter(HandInputRouter writer)
         {
-            if (_controlWriter == writer) _controlWriter = null;
+            if (_controlWriter == writer) { _controlWriter = null; ManualClosure = false; }
         }
 
-        internal bool ApplyRoutedControls(HandInputRouter writer, float[] controls)
+        internal bool ApplyRoutedControls(HandInputRouter writer, float[] controls, bool manualClosure = false)
         {
             if (!isActiveAndEnabled || !writer || _controlWriter != writer ||
                 !IsValidControlArray(controls))
                 return false;
+            ManualClosure = manualClosure;
             if (UsesTrackedJointSkin)
             {
                 Array.Copy(controls, _target, 20);
@@ -882,8 +884,42 @@ namespace Neuralife.VirtualHand
             }
         }
 
-        /// <summary>Apply native clip deltas while keeping curl, spread, and opposition independent.</summary>
-        void ApplyNative(float[] v)        {
+        // The authored clip ends in a loose grasp. Only manual free-hand input
+        // uses the additional MCP/PIP/DIP excursion, in Elena local degrees.
+        internal bool ManualClosure { get; private set; }
+        Quaternion[] _closureDelta;
+        static readonly Vector3[] ExtraFlexion = {
+            new Vector3(29, 21, 0), new Vector3(21, 4, 0),
+            new Vector3(18, 31, 8), new Vector3(35, 52, 0)
+        };
+
+        void CacheManualClosure()
+        {
+            _closureDelta = new Quaternion[_nativeTransforms.Length];
+            for (int i = 0; i < _closureDelta.Length; i++) _closureDelta[i] = Quaternion.identity;
+            if (nativeProfile.modelName != "Elena FF Rigged hand") return;
+            for (int f = 0; f < 4; f++)
+            {
+                string stem = NativeFingerNames[f];
+                int m = FindNativeIndex(stem + "_01"), p = FindNativeIndex(stem + "_02"),
+                    d = FindNativeIndex(stem + "_03");
+                if (m < 0 || p < 0 || d < 0) continue;
+                _nativeDelta[p].ToAngleAxis(out _, out var hinge);
+                _nativeDelta[d].ToAngleAxis(out _, out var distal);
+                var extra = ExtraFlexion[f];
+                _closureDelta[m] = Quaternion.AngleAxis(extra.x, _nativeOpen[p] * hinge);
+                if (f == 3)
+                {
+                    _nativeDelta[m].ToAngleAxis(out _, out var mcp);
+                    _closureDelta[m] = Quaternion.AngleAxis(extra.x, mcp) * Quaternion.Euler(6f, -10f, 0f);
+                }
+                _closureDelta[p] = Quaternion.AngleAxis(extra.y, hinge);
+                _closureDelta[d] = Quaternion.AngleAxis(extra.z, distal);
+            }
+        }
+
+        void ApplyNative(float[] v)
+        {
             for (int i = 0; i < _nativeTransforms.Length; i++)
             {
                 var t = _nativeTransforms[i];
@@ -902,9 +938,19 @@ namespace Neuralife.VirtualHand
                 // Spread turns the plane of flexion around the open-palm normal.
                 if (Mathf.Abs(weight) >= 1e-5f)
                     rotation *= Quaternion.SlerpUnclamped(Quaternion.identity, _nativeDelta[i], weight);
+                int control = _nativeFlexControl[i];
+                if (ManualClosure && control >= 4 && _closureDelta[i].w < 1f)
+                {
+                    int first = control & ~3;
+                    float curl = Mathf.Min(v[first], Mathf.Min(v[first+1], v[first+2]));
+                    float blend = Mathf.SmoothStep(0f, 1f, (curl - .35f) / .5f);
+                    rotation *= Quaternion.SlerpUnclamped(Quaternion.identity, _closureDelta[i], blend);
+                }
                 t.localRotation = rotation;
             }
-            ApplyNativeThumbOpposition(v);        }
+            ApplyNativeThumbOpposition(v);
+            if (ManualClosure) ResolveThumbContact(-1f, true);
+        }
 
         // Project a small user-requested displacement of one material point onto
         // the four controls of its digit. Sample the actual native hierarchy and
