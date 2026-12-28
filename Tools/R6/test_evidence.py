@@ -76,6 +76,30 @@ class Evidence(unittest.TestCase):
             names.add(spec["name"])
         dependencies = json.loads(runtime.read_text(encoding="utf-8-sig"))["references"]
         self.assertIn(json.loads(core.read_text(encoding="utf-8-sig"))["name"], dependencies)
+        # The unified builder isolates desktop XR startup via Unity's package.
+        # Check installed definitions and the lock, never whitelist missing names.
+        packages = ROOT / "Packages"
+        package = "com.unity.xr.management"
+        version = json.loads((packages / "manifest.json").read_text())["dependencies"][package]
+        lock = json.loads((packages / "packages-lock.json").read_text())["dependencies"][package]
+        self.assertEqual((lock["version"], lock["depth"]), (version, 0))
+        cache = ROOT / "Library/PackageCache" / f"{package}@{version}"
+        self.assertTrue(cache.is_dir(), "Resolve locked packages in Unity before --all")
+        metadata = json.loads((cache / "package.json").read_text(encoding="utf-8-sig"))
+        self.assertEqual((metadata["name"], metadata["version"]), (package, version))
+        for folder, assembly, platforms in (
+            ("Runtime", "Unity.XR.Management", []),
+            ("Editor", "Unity.XR.Management.Editor", ["Editor"]),
+        ):
+            definition = cache / folder / (assembly + ".asmdef")
+            spec = json.loads(definition.read_text(encoding="utf-8-sig"))
+            self.assertEqual(spec["name"], assembly)
+            self.assertEqual(spec["includePlatforms"], platforms)
+            self.assertFalse(spec["excludePlatforms"])
+            self.assertNotIn(assembly, names)
+            names.add(assembly)
+            if platforms:
+                self.assertIn("Unity.XR.Management", spec["references"])
         for f in ASSET.rglob("*.asmdef"):
             for dep in json.loads(f.read_text())["references"]:
                 self.assertTrue(
