@@ -155,6 +155,16 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             }
         }
 
+        static void CheckRelease(InHandManipulationLabDriver driver, string phase)
+        {
+            var steps = driver.Records.Where(row => row.phase == phase).ToArray();
+            Assert.That(steps, Is.Not.Empty);
+            Assert.That(steps.Where(row => row.has_owner || row.active_binding_count > 0)
+                .All(row => row.wrist_within_bound), Is.True, "Release moved a still-bound wrist");
+            Assert.That(steps.All(row => !row.manipulation_counted && row.whole_skin_clear), Is.True);
+            Assert.That(steps.Last().has_owner || steps.Last().active_binding_count != 0, Is.False);
+        }
+
         [UnityTest]
         public IEnumerator SphereTranslation_FixedWristFingerReplayIsCounted()
         {
@@ -165,6 +175,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             yield return RunScenario(driver,
                 InHandManipulationScenario.SphereTranslation);
 
+            CheckRelease(driver, "sphere_release");
             InHandManipulationLabDriver.TraceRecord[] manipulation = driver.Records
                 .Where(value => value.actuation_kind == "FINGER_REPLAY" &&
                                 value.phase.Contains("finger_translation"))
@@ -442,6 +453,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             yield return RunScenario(driver,
                 InHandManipulationScenario.TrackingLossRecovery);
 
+            CheckRelease(driver, "recovered_release");
             InHandManipulationLabDriver.TraceRecord[] loss = driver.Records
                 .Where(value => value.phase == "tracking_loss").ToArray();
             Assert.That(loss, Is.Not.Empty);

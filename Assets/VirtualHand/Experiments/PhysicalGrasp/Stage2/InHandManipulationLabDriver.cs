@@ -992,6 +992,19 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         alignmentMask, desiredAcquisitionDepthM, u);
                     break;
                 case StageAction.Release:
+                    // Keep the wrist fixed for the first release sample. During opening,
+                    // allow only the existing wrist clearance while still
+                    // bound. Lift vertically so the pads clear the surface.
+                    var id = Target(stage.Shape).objectId;
+                    bool held = contactDriver.host.TryGetGraspOwner(id, out _) ||
+                        (executor.TryGetBinding(id, out var bound) && bound.Valid && !bound.Separated);
+                    var wrist = _trackedWrist[0];
+                    float ceiling = _awayTrackedWrist[0].position.y;
+                    if (held) ceiling = Mathf.Min(ceiling, _lockedTrackedWrist.position.y + wristPositionBoundM);
+                    if (u > 0f) wrist.position.y = Mathf.MoveTowards(wrist.position.y,
+                        Mathf.Max(ceiling, wrist.position.y), MaxAcquisitionCorrectionM);
+                    _trackedWrist[0] = wrist;
+                    break;
                 case StageAction.RecoverySeparation:
                     _trackedWrist[0] = _awayTrackedWrist[0];
                     break;
