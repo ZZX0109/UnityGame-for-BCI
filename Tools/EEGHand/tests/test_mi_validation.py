@@ -75,6 +75,20 @@ class MiValidationTests(unittest.TestCase):
                 self.assertEqual(single[0], original[1][0])
                 self.assertAlmostEqual(single[1], original[1][1], places=10)
 
+    def test_training_feature_reuse_keeps_folds_independent(self):
+        training = {r: cut_run(signals(r), EVENTS, r, {}) for r in mi.TRAIN}
+        with threadpool_limits(limits=1):
+            for name in ("power", "tangent"):
+                cache = {}
+                for runs, held in mi.folds():
+                    plain = mi.fit_model(name, training, runs)
+                    cached = mi.fit_model(name, training, runs, features_by_run=cache)
+                    x = training[held].windows
+                    self.assertEqual(mi.predict(plain, x), mi.predict(cached, x))
+                self.assertEqual(set(cache), {(name, r) for r in mi.TRAIN})
+                with self.assertRaises(ValueError):
+                    mi.fit_model(name, training, (1, 7), features_by_run=cache)
+
     def test_frozen_evaluation_separates_false_close_from_all_rest_errors(self):
         rows = [dict(run=9, cue=cue, power=action) for cue, action in (
             ("OPEN", "CLOSE"), ("OPEN", "OPEN"), ("CLOSE", "CLOSE"),

@@ -105,30 +105,41 @@ def binary_model():
                              solver="lsqr", shrinkage="auto", priors=[0.5, 0.5]))
 
 
-def fit_model(name, data, runs):
+def fit_model(name, data, runs, *, features_by_run=None):
     if not runs or not set(runs).issubset(TRAIN) or len(set(runs)) != len(runs):
         raise ValueError("Only unique R01–06 runs may be used for fitting")
     if name == M1:
         return name, ofner.fit(data, runs)[0], None
-    x = np.concatenate([data[n].windows for n in runs])
     y = np.array([t.action for n in runs for t in data[n].trials])
     if set(y) != set(LABELS):
         raise ValueError("Training requires all three classes")
     if name == "hierarchy":
+        x = np.concatenate([data[n].windows for n in runs])
         moving = y != "REST"
         with mne.use_log_level("ERROR"):
             gate = binary_model().fit(x, moving.astype(int))
             action = binary_model().fit(x[moving], (y[moving] == "CLOSE").astype(int))
         return name, gate, action
+    if name not in ("tangent", "power"):
+        raise ValueError(f"Unknown candidate {name}")
+    # Only cache stateless operations on individual trials. Fit whitening,
+    # normalization and classifiers separately inside every training fold.
+    transform = covariances if name == "tangent" else powers
+    if features_by_run is None:
+        features = transform(np.concatenate([data[n].windows for n in runs]))
+    else:
+        blocks = []
+        for n in runs:
+            key = (name, n)
+            if key not in features_by_run:
+                features_by_run[key] = transform(data[n].windows)
+            blocks.append(features_by_run[key])
+        features = np.concatenate(blocks)
     whitening = None
     if name == "tangent":
-        cov = covariances(x)
+        cov = features
         whitening = spectral(-0.5 * spectral(cov, np.log).mean(axis=0), np.exp)
         features = tangent_features(cov, whitening)
-    elif name == "power":
-        features = powers(x)
-    else:
-        raise ValueError(f"Unknown candidate {name}")
     classifier = make_pipeline(StandardScaler(), LogisticRegression(
         C=0.1, class_weight="balanced", max_iter=1000, random_state=42))
     classifier.fit(features, y)
@@ -188,8 +199,10 @@ def cross_validate(data):
         raise ValueError("Cross-validation requires exactly R01–06")
     names = (M1, *CANDIDATES)
     rows = []
+    features_by_run = {}
     for fit_runs, held in folds():
-        models = {name: fit_model(name, data, fit_runs) for name in names}
+        models = {name: fit_model(name, data, fit_runs, features_by_run=features_by_run)
+                  for name in names}
         rows.extend(measure(held, data[held], models))
         print(f"Held out training run R{held:02}", flush=True)
     metrics = summarize(rows, names, TRAIN)
