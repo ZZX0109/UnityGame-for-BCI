@@ -1223,6 +1223,25 @@ namespace Neuralife.VirtualHand.PlayTests.R19
         }
 
         [Test]
+        public void SharedRollBudgetExcludesIdleAndUnloadedDigits()
+        {
+            var previous = Enumerable.Repeat(.25f, 20).ToArray();
+            var request = (float[])previous.Clone();
+            Assert.Zero(HandRigDriver.SharedRollBudget(7, previous, request));
+            request[12] = .98f;
+            Assert.Zero(HandRigDriver.SharedRollBudget(7, previous, request));
+            request[0] += .003f;
+            request[2] -= .004f;
+            Assert.That(HandRigDriver.SharedRollBudget(7, previous, request),
+                Is.EqualTo(.005f).Within(1e-7f));
+            request[7] -= .012f;
+            float budget = HandRigDriver.SharedRollBudget(7, previous, request);
+            Assert.That(2 * budget * budget, Is.EqualTo(.013f * .013f).Within(1e-9f));
+            Assert.Zero(HandRigDriver.SharedRollBudget(0, previous, request));
+            Assert.Zero(HandRigDriver.SharedRollBudget(7, request, request));
+        }
+
+        [Test]
         public void CylinderAuditDetectsFaceOnlyIntrusionsWithinFiniteCaps()
         {
             var audit=new CylinderAudit();

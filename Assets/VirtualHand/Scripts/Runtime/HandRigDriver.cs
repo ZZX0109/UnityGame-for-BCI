@@ -595,6 +595,31 @@ namespace Neuralife.VirtualHand
                 hasPadOffsets = true;
             }
         }
+        float priorArc, inputArc;
+        float rollBudget;
+
+        // Share a rolling command across loaded pads. Sum of squared
+        // joint increments cannot increase. A stationary digit is excluded.
+        internal static float SharedRollBudget(int mask, float[] previous, float[] requested)
+        {
+            float sum = 0;
+            int count = 0;
+            for (int i = 0; i < 5; i++)
+            {
+                if ((mask & (1 << i)) == 0) continue;
+                float effort = 0;
+                for (int j = 4*i; j < 4*i + 4; j++)
+                {
+                    float delta = requested[j] - previous[j];
+                    effort += delta * delta;
+                }
+                if (effort < 1e-10f) continue;
+                sum += effort;
+                count++;
+            }
+            return count > 0 ? Mathf.Sqrt(sum / count) : 0f;
+        }
+        readonly float[] lastRollRequest = new float[20];
         int _rollingPads;
         internal int RollingPads
         {
@@ -602,6 +627,7 @@ namespace Neuralife.VirtualHand
             set
             {
                 if (_rollingPads == value) return;
+                priorArc = inputArc = 0f;
                 _rollingPads = value;
                 _blockedFingerGeometry = null;
             }
@@ -645,6 +671,10 @@ namespace Neuralife.VirtualHand
 
         void ApplyGraspConstrainedControls(float[] requested)
         {
+            if (RollingPads != 0 && hasPadOffsets)
+                rollBudget = SharedRollBudget(RollingPads, lastRollRequest, requested);
+            if (RollingPads == 0 && SlidingSurface && hasPadOffsets)
+                Array.Copy(requested, lastRollRequest, 20);
             if (edgeGrip && SlidingSurface)
             {
                 Array.Copy(requested, padTargets, padTargets.Length);
@@ -719,6 +749,12 @@ namespace Neuralife.VirtualHand
                          requested[first] < _current[first] && requested[first+1] < _current[first+1])
                     MoveAlongFreeJoints(first, requested, clearance);
             }
+            if (RollingPads != 0)
+            {
+                Array.Copy(requested, lastRollRequest, 20);
+                if (Mathf.Abs(inputArc) > 1e-9f) priorArc = inputArc;
+                inputArc = 0;
+            }
             bool moved = !_current.SequenceEqual(_target);
             Array.Copy(_target, _current, _current.Length);
             ApplyPose(_current);
@@ -785,17 +821,42 @@ namespace Neuralife.VirtualHand
                 return;
             }
             Vector4 basePose = default, remaining = default, gradient = default;
+            Vector4 rollJacobian = default;
+            Transform tip = null;
+            Vector3 arc = default, origin = default;
+            if (rolling && hasPadOffsets && GraspDeskSampler.PalmReference)
+            {
+                var centre = Vector3.zero;
+                int count = 0;
+                for (int f = 0; f < 5; f++)
+                {
+                    if ((RollingPads & (1 << f)) == 0 || !GraspDeskSampler.TryGetTipTransform(
+                        (Neuralife.VirtualHand.Interaction.FingerContactFinger)f, out var end, out _)) continue;
+                    if (f == first / 4) tip = end;
+                    centre += end.position;
+                    count++;
+                }
+                if (tip && count >= 3)
+                {
+                    origin = tip.position;
+                    arc = Vector3.Cross(GraspDeskSampler.PalmReference.right, origin - centre / count).normalized;
+                }
+                else tip = null;
+            }
             for (int i = 0; i < 4; i++)
             {
                 int k = first + i;
                 float x = basePose[i] = _target[k];
-                remaining[i] = requested[k] - x;
-                if (i == 3 && (!rolling || first != 0)) continue;
+                remaining[i] = requested[k] - (tip ? lastRollRequest[k] : x);
+                if (i == 3 && (!rolling || (first != 0 && !tip) || (tip && x <= 0f && requested[k] <= 0f))) continue;
                 float h = x < .999f ? .001f : -.001f;
                 _target[k] = x + h;
                 gradient[i] = (Gap() - gap) / h;
+                if (tip) rollJacobian[i] = Vector3.Dot(tip.position - origin, arc) / h;
                 _target[k] = x;
             }
+            if (tip && remaining.sqrMagnitude >= 1e-10f)
+                remaining = remaining.normalized * rollBudget;
             // Penalize corrections at the distal hinge. The proximal hinge
             // has the longer lever for accommodating pad pressure.
             var correction = new Vector4(gradient.x, .5f * gradient.y, .25f * gradient.z, gradient.w);
@@ -823,6 +884,23 @@ namespace Neuralife.VirtualHand
                             (basePose[k] >= 1 && axis[k]*release > 0)) axis[k]=0;
                     var normal = axis * (release/Mathf.Max(axis.sqrMagnitude,1e-9f));
                     var tangent = remaining - axis * (Vector4.Dot(axis, remaining)/Mathf.Max(axis.sqrMagnitude,1e-9f));
+                    if (tip && rollJacobian.sqrMagnitude > 1e-9f)
+                    {
+                        // Bias the null-space step toward the commanded arc.
+                        // Preserve the tangent budget and reject negative work below.
+                        var roll = rollJacobian - axis * (Vector4.Dot(rollJacobian, axis) /
+                            Mathf.Max(axis.sqrMagnitude, 1e-9f));
+                        float work = Vector4.Dot(roll, tangent);
+                        if (pass == 0) inputArc += work;
+                        if (Mathf.Abs(work) > 1e-9f)
+                        {
+                            var direction = roll.normalized * Mathf.Sign(priorArc == 0f ? work : priorArc);
+                            float alignment = Vector4.Dot(direction, tangent.normalized);
+                            if (alignment < .15f)
+                                direction += tangent.normalized * (.15f - alignment);
+                            tangent = direction.normalized * remaining.magnitude;
+                        }
+                    }
                     float budget = Mathf.Min(.025f, remaining.magnitude);
                     normal *= Mathf.Min(1f,budget/Mathf.Max(normal.magnitude,1e-7f));
                     float free = Mathf.Sqrt(Mathf.Max(0f,budget*budget-normal.sqrMagnitude));
