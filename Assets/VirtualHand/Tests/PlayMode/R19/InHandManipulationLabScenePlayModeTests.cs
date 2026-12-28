@@ -1001,7 +1001,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             {
                 using var skinLog = (scenario == InHandManipulationScenario.FingerTransferRegrasp ||
                     Environment.GetEnvironmentVariable("NL_EXPORT_SKIN") == "1")
-                    ? new System.IO.BinaryWriter(new System.IO.FileStream(System.IO.Path.Combine(
+                    ? new SkinFrameWriter(new System.IO.FileStream(System.IO.Path.Combine(
                         output, scenario + ".skin-metres.bin"), System.IO.FileMode.CreateNew)) : null;
                 int lastSkinRecord = -1;
                 var file=System.IO.Path.Combine(output,scenario+".steps.csv");
@@ -1074,14 +1074,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                     if (skinLog != null && row.fixed_step_index != lastSkinRecord)
                     {
                         lastSkinRecord = row.fixed_step_index;
-                        skinLog.Write(lastSkinRecord);
-                        skinLog.Write(points.Count);
-                        foreach (var point in points)
-                        {
-                            skinLog.Write(point.x);
-                            skinLog.Write(point.y);
-                            skinLog.Write(point.z);
-                        }
+                        skinLog.Write(lastSkinRecord, points);
                     }
                     Assert.True(float.IsFinite(min));
                     if ((row.fixed_step_index==120 && row.phase.EndsWith("acquire")) ||
