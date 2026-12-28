@@ -46,6 +46,8 @@ namespace Neuralife.VirtualHand.EditorTests
                 camera.orthographic = true;
                 camera.orthographicSize = 2f;
                 camera.aspect = 1f;
+                // Exclude unrelated overlays left in the open editor scene.
+                camera.cullingMask = 1 << 30;
                 camera.nearClipPlane = 0.1f;
                 camera.farClipPlane = 20f;
                 camera.clearFlags = CameraClearFlags.SolidColor;
@@ -132,6 +134,7 @@ namespace Neuralife.VirtualHand.EditorTests
         private static GameObject CreateCube(string objectName, Vector3 position, Vector3 scale, Material material)
         {
             GameObject instance = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            instance.layer = 30;
             instance.name = objectName;
             instance.transform.position = position;
             instance.transform.localScale = scale;

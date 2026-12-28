@@ -1,1 +1,12 @@
-{"name":"Neuralife.R6.Editor","references":["Neuralife.R6"],"includePlatforms":["Editor"]}
+{
+  "name": "Neuralife.R6.Editor",
+  "references": [
+    "Neuralife.R6",
+    "Neuralife.Rehab",
+    "Neuralife.VirtualHand.PhysicalGrasp",
+    "Neuralife.InspireG2"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ]
+}

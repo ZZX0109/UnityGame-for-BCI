@@ -1,0 +1,113 @@
+using System;
+using System.IO;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace Neuralife.Integration
+{
+    // Only in the dedicated desktop build. None of the original entry scenes install this component.
+    public sealed class UnifiedDesk : MonoBehaviour
+    {
+        public const string Root="Assets/VirtualHand/Experiments/";
+        public static readonly string[] Paths={
+            Root+"PhysicalGrasp/PhysicalGraspLab.unity", Root+"UpperLimbCore/NeuralifeUpperLimbLab.unity",
+            Root+"InHandManipulation/InHandManipulationLab.unity",Root+"DexterousInputLab/Scenes/DexterousInputLab.unity",
+            Root+"PhysicalGrasp/LowerBody/NeuralifeLowerLimbLab.unity","Assets/NeuralifeEyeTracking/NeuralifeEyeTrackingLab.unity",
+            "Assets/Neuralife/Wheelchair/WheelchairIndoor.unity",Root+"RehabGlove/NeuralifeGloveLab.unity",
+            Root+"InspireG2/InspireG2Lab.unity",Root+"InspireG2/HandSyncLab.unity",
+            Root+"RehabGlove/NeuralifeHandAssessmentLab.unity",Root+"RehabGlove/NeuralifeRehabTrainingLab.unity"
+        };
+        public static readonly string[] Names={"桌面抓握","双臂与手指","掌内操作","键盘与钢琴","双腿与足部","眼动实验 • 桌面","虚拟轮椅","手套评估","RH5 灵巧手","三手联动","手部评估","康复训练"};
+        public string revision;
+        static UnifiedDesk active;
+        Vector2 scroll;
+        Font font;
+        bool loading;
+        int current;
+        string notice="";
+        void Awake(){
+            if(active && active!=this){Destroy(gameObject);return;}
+            active=this;
+            DontDestroyOnLoad(gameObject);
+            font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei UI","Microsoft YaHei","SimHei"},18);
+            SceneManager.sceneLoaded+=Ready;
+            Debug.Log("[Unified] Windows simulation "+revision);
+        }
+        int errors;
+        void CountError(string message,string trace,LogType type){
+            if(type==LogType.Error||type==LogType.Assert||type==LogType.Exception)errors++;
+        }
+        System.Collections.IEnumerator Start(){
+            string[] args=Environment.GetCommandLineArgs();
+            int option=Array.IndexOf(args,"-neuralifeSmoke");
+            if(option<0||option+1>=args.Length)yield break;
+            string output=args[option+1];
+            if(!Path.IsPathRooted(output)||Directory.Exists(output)){
+                Debug.LogError("Use a new absolute screenshot directory");Application.Quit(2);yield break;
+            }
+            Application.logMessageReceived+=CountError;
+            Application.runInBackground=true;
+            Directory.CreateDirectory(output);
+            int total=SceneManager.sceneCountInBuildSettings;
+            for(int i=0;i<=total;i++){
+                int requested=i%total;
+                if(i>0)Open(requested);
+                float limit=Time.realtimeSinceStartup+45;
+                while(loading&&Time.realtimeSinceStartup<limit)yield return null;
+                yield return new WaitForSecondsRealtime(1.2f);
+                if(current!=requested||loading||Camera.allCamerasCount==0)
+                    Debug.LogError("[Unified] scene not ready "+requested);
+                ScreenCapture.CaptureScreenshot(Path.Combine(output,i.ToString("00")+".png"));
+                yield return new WaitForSecondsRealtime(.25f);
+            }
+            Application.logMessageReceived-=CountError;
+            Debug.Log("[Unified] smoke scenes="+total+" errors="+errors);
+            Application.Quit(errors==0?0:1);
+        }
+        void OnDestroy(){if(active==this)SceneManager.sceneLoaded-=Ready;}
+        void Ready(Scene scene,LoadSceneMode mode){
+            if(mode!=LoadSceneMode.Single)return;
+            loading=false;
+            current=scene.buildIndex;
+            Debug.Log("[Unified] Loaded "+current+" "+scene.path);
+        }
+        void Open(int index){
+            if(loading)return;
+            if(!Application.CanStreamedLevelBeLoaded(index)){notice="构建中缺少场景 "+index;return;}
+            loading=true;Time.timeScale=1;
+            SceneManager.LoadSceneAsync(index);
+        }
+        void Update(){
+            if(Input.GetKeyDown(KeyCode.F1))Open(0);
+            else if(Input.GetKeyDown(KeyCode.F5))Open(current);
+        }
+        void OnGUI(){
+            if(current!=0||loading)return;
+            var old=GUI.skin.font;
+            GUI.skin.font=font;
+            float width=Mathf.Min(900,Screen.width-24);
+            GUILayout.BeginArea(new Rect((Screen.width-width)/2,16,width,Screen.height-32),GUI.skin.box);
+            scroll=GUILayout.BeginScrollView(scroll);
+            GUILayout.Space(18);
+            GUILayout.Label("   NEURALIFE     /     研究与康复训练     •     Windows 模拟",new GUIStyle(GUI.skin.label){fontSize=24});
+            GUILayout.Label("     "+revision+"      F1 返回目录     F5 重开当前场景     切换前请先保存试次");
+            GUILayout.Space(16);
+            Grid("01    人体与虚拟设备",1,Names);
+            Grid("02    R6 研究实验",1+Paths.Length,new[]{"A 肌电","B 工具","C 柔性物体","D 抓握与搬运","E 人体重建","F 外骨骼"});
+            Grid("03    R5 康复任务",7+Paths.Length,new[]{"M01","M02","M03","M04","M05","M06","M07","M08","M09","M10","M11","M12"});
+            GUILayout.Label(notice);
+            GUILayout.Label("   桌面视角与模拟输入仅用于软件验证。PICO 光学追踪需另开头显应用。");
+            GUILayout.EndScrollView();GUILayout.EndArea();
+            GUI.skin.font=old;
+        }
+        void Grid(string title,int start,string[] names){
+            GUILayout.Label(title);
+            for(int i=0;i<names.Length;i++){
+                if(i%3==0)GUILayout.BeginHorizontal();
+                if(GUILayout.Button(names[i],GUILayout.Height(36),GUILayout.Width((Mathf.Min(900,Screen.width-24)-40)/3)))Open(start+i);
+                if(i%3==2)GUILayout.EndHorizontal();
+            }
+            GUILayout.Space(12);
+        }
+    }
+}

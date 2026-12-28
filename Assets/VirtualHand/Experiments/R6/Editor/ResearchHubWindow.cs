@@ -25,6 +25,7 @@ namespace Neuralife.R6.Editor
 
         void OnGUI()
         {
+            if (GUILayout.Button("Project Dashboard")) Launch("Neuralife/00. Project Dashboard");
             scroll = EditorGUILayout.BeginScrollView(scroll);
             GUILayout.Label("Neuralife   /   Research Hub", EditorStyles.boldLabel);
             var file = Path.GetFullPath(Path.Combine(Application.dataPath, "..", HubPath));
@@ -34,7 +35,7 @@ namespace Neuralife.R6.Editor
                     Application.OpenURL(new Uri(file).AbsoluteUri);
             }
             else EditorGUILayout.HelpBox("Missing " + HubPath, MessageType.Warning);
-            EditorGUILayout.HelpBox("R4 is indexed only. Save current work before switching labs. Use simulation only.", MessageType.Info);
+            EditorGUILayout.HelpBox("R4 • Interaction Lab and Hand Sync are integrated. Use simulation only.", MessageType.Info);
             using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
             {
                 if (GUILayout.Button("R6 Lab   /   X01-X05   /   Unlock"))

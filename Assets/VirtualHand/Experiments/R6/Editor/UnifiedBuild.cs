@@ -1,0 +1,90 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEditor.Build.Reporting;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using Neuralife.R6;
+using Neuralife.Rehab;
+using Neuralife.Integration;
+
+public static class UnifiedBuild
+{
+    public static string Revision(){
+        var info=new System.Diagnostics.ProcessStartInfo("git","rev-parse HEAD"){
+            CreateNoWindow=true,UseShellExecute=false,RedirectStandardOutput=true,
+            WorkingDirectory=Directory.GetParent(Application.dataPath).FullName};
+        try{using(var p=System.Diagnostics.Process.Start(info)){
+            string rev=p.StandardOutput.ReadToEnd().Trim();
+            if(p.WaitForExit(4000)&&p.ExitCode==0&&rev.Length==40)return rev;
+        }}catch(Exception e){Debug.LogWarning(e.Message);}
+        return "Git SHA unavailable";
+    }
+    public static void Windows(){
+        string output=Environment.GetEnvironmentVariable("NEURALIFE_UNIFIED_EXE");
+        if(!Application.isBatchMode || string.IsNullOrEmpty(output)||!Path.IsPathRooted(output)||File.Exists(output))
+            throw new InvalidOperationException("Provide a new absolute NEURALIFE_UNIFIED_EXE in batch mode");
+        var sha=Revision();
+        var tmp=AssetDatabase.GenerateUniqueAssetPath("Assets/UnifiedBuildScenes");
+        AssetDatabase.CreateFolder("Assets",Path.GetFileName(tmp));
+        var list=new List<string>();
+        void Generate(string name,Action<GameObject> build){
+            var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
+            var root=new GameObject(name);
+            build(root);
+            string path=tmp+"/"+name+".unity";
+            if(!EditorSceneManager.SaveScene(scene,path))throw new IOException(path);
+            list.Add(path);
+        }
+        void CameraForGui(){
+            var camera=new GameObject("Interface").AddComponent<Camera>();
+            camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=new Color(.035f,.085f,.135f);
+            camera.cullingMask=0;camera.gameObject.AddComponent<AudioListener>();
+        }
+        try{
+            Generate("Neuralife",root=>{CameraForGui();root.AddComponent<UnifiedDesk>().revision=sha;});
+            list.AddRange(UnifiedDesk.Paths);
+            for(int i=0;i<6;i++)Generate("R6_"+i,root=>root.AddComponent<R6Lab>().Page=i);
+            for(int i=1;i<=12;i++)Generate("R5_"+i,root=>{CameraForGui();root.AddComponent<RehabView>().module="M"+i.ToString("00");});
+            if(list.Any(path=>!File.Exists(path)))throw new IOException("Missing launch scene");
+            var report=BuildPipeline.BuildPlayer(list.ToArray(),output,BuildTarget.StandaloneWindows64,BuildOptions.None);
+            if(report.summary.result!=BuildResult.Succeeded)throw new Exception(report.summary.result.ToString());
+            Debug.Log("[UnifiedBuild] "+sha+" "+list.Count+" scenes "+report.summary.totalSize+" bytes");
+        }finally{
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
+            AssetDatabase.DeleteAsset(tmp);
+        }
+    }
+
+    public static void CheckScenes(){
+        if(!Application.isBatchMode)throw new InvalidOperationException("Batch only");
+        int failures=0;
+        foreach(var path in AssetDatabase.FindAssets("t:Scene t:Prefab",new[]{"Assets"}).Select(AssetDatabase.GUIDToAssetPath)
+            .Where(p=>p.EndsWith(".unity")||p.EndsWith(".prefab"))){
+            var roots=path.EndsWith(".unity")?EditorSceneManager.OpenScene(path).GetRootGameObjects():
+                new[]{AssetDatabase.LoadAssetAtPath<GameObject>(path)};
+            int count=0;
+            foreach(var go in roots){
+                if(!go){failures++;continue;}
+                foreach(var c in go.GetComponentsInChildren<Component>(true)){
+                    if(!c){Debug.LogError("Missing script: "+path);failures++;continue;}
+                    count++;
+                    using(var so=new SerializedObject(c)){
+                        var it=so.GetIterator();
+                        while(it.Next(it.propertyType!=SerializedPropertyType.ManagedReference)){
+                            if(it.propertyType==SerializedPropertyType.ObjectReference &&
+                                it.objectReferenceInstanceIDValue!=0 && !it.objectReferenceValue){
+                                Debug.LogError("Broken reference: "+path+" "+c.name+" "+it.propertyPath);failures++;
+                            }
+                        }
+                    }
+                }
+            }
+            Debug.Log("[ReferenceAudit] "+path+" "+count);
+        }
+        if(failures>0)throw new InvalidDataException("Missing "+failures);
+    }
+}

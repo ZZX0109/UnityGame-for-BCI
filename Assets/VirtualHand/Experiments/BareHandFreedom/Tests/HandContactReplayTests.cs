@@ -33,17 +33,19 @@ namespace Neuralife.VirtualHand.Tests
         [UnityTest]
         public IEnumerator ReplayRecordedHandContact()
         {
-            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("NEURALIFE_CONTACT_REPLAY")))
+            string InputPath() => Environment.GetEnvironmentVariable("NEURALIFE_LONG_CONTACT_REPLAY") ??
+                Environment.GetEnvironmentVariable("NEURALIFE_CONTACT_REPLAY");
+            if (string.IsNullOrEmpty(InputPath()))
                 Assert.Ignore("No captured hand trace supplied.");
             yield return new EnterPlayMode();
-            string input = Environment.GetEnvironmentVariable("NEURALIFE_CONTACT_REPLAY");
+
             string output = Environment.GetEnvironmentVariable("NEURALIFE_CONTACT_REPORT");
             string images = Environment.GetEnvironmentVariable("NEURALIFE_CONTACT_CAPTURE");
             int begin = int.TryParse(Environment.GetEnvironmentVariable("NEURALIFE_CONTACT_BEGIN"), out int first)
                 ? first : 0;
             int end = int.TryParse(Environment.GetEnvironmentVariable("NEURALIFE_CONTACT_END"), out int last)
                 ? last : int.MaxValue;
-            var samples = File.ReadLines(input).Select(JsonUtility.FromJson<Sample>)
+            var samples = File.ReadLines(InputPath()).Select(JsonUtility.FromJson<Sample>)
                 .GroupBy(sample => sample.frame).ToArray();
             Assert.That(samples.Length, Is.GreaterThan(200));
             EditorSceneManager.LoadSceneInPlayMode(
@@ -101,6 +103,8 @@ namespace Neuralife.VirtualHand.Tests
                     }
                 }
             }
+            // Tracking-only inputs may have zero meshes. A header is not evidence of measured contacts.
+            Assert.That(File.ReadLines(output).Skip(1).Any(), Is.True, "No visible hand samples were measured.");
             leftSkin.Dispose();
             rightSkin.Dispose();
             if (Environment.GetEnvironmentVariable("NEURALIFE_CONTACT_ASSERT_CLEAR") == "1")

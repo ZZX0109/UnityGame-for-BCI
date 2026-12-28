@@ -27,7 +27,11 @@ namespace Neuralife.VirtualHand.Editor.Tests
             var root = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VirtualHand/Prefabs/FirstPersonFullBody.prefab");
             var visual = root.transform.Find("BodyRoot/Visuals").GetComponentsInChildren<SkinnedMeshRenderer>();
             var hidden = root.GetComponent<FirstPersonVisibility>().HiddenRenderers;
-            var torso = visual.Single(r => r.sharedMesh.name == "Human_Body");
+            // The joined forearms use the torso mesh generated from the same body vertex indices.
+            var bodyMesh = AssetDatabase.LoadAssetAtPath<Mesh>(
+                "Assets/VirtualHand/Models/ElenaFF/Generated/BareForearms/AvatarBody.asset");
+            Assert.NotNull(bodyMesh);
+            var torso = visual.Single(r => r.sharedMesh == bodyMesh);
             var head = visual.Single(r => r.sharedMesh.name == "Human_Head");
             var torsoFaces = new HashSet<(int, int, int)>(Triangles(torso.sharedMesh));
             Assert.IsFalse(Triangles(head.sharedMesh).Any(torsoFaces.Contains));
@@ -36,7 +40,12 @@ namespace Neuralife.VirtualHand.Editor.Tests
             {
                 Assert.NotNull(material);
                 if (material.name.Contains("eyebrows")) continue; // authored solid pigment
-                Assert.NotNull(material.mainTexture, material.name);
+                if (material.name == "ElenaForearmSkin")
+                {
+                    foreach (var map in new[] { "_ElenaColor", "_DonorColor", "_ElenaRoughnessMap" })
+                        Assert.NotNull(material.GetTexture(map), map);
+                }
+                else Assert.NotNull(material.mainTexture, material.name);
             }
         }
 

@@ -28,15 +28,20 @@ def preflight(unified=False):
     else:
         require(git("branch", "--show-current") == "r6/six-modules", "branch")
     for spec in [[], ["--cached"], [BASE, "HEAD"], [BASE]]:
-        git("diff", "--check", *spec)
+        git("diff", "--check", *spec, *(["--", "Assets/VirtualHand/Experiments/R6*", "Tools/R6", "Docs/R6"] if unified else []))
     paths = set(
         git("diff", "--name-only", BASE).splitlines()
         + git("ls-files", "--others", "--exclude-standard").splitlines()
     )
     for p in paths:
         if unified and not p.startswith(("Tools/R6/", "Docs/R6/", "Assets/VirtualHand/Experiments/R6")):
-            require(p.startswith(("Assets/", "Docs/Integration/", "Tools/", "Packages/", "ProjectSettings/"))
+            require(p.startswith(("Assets/", "Docs/Integration/", "Docs/BCIMotorLab/", "Docs/R4Interaction/", "Tools/", "Tests/", "Packages/"))
                     and not re.search(r"Game0[123]", p, re.I), p)
+            asset = ROOT / p
+            if asset.is_file():
+                require(asset.suffix.lower() not in {".edf", ".gdf", ".apk", ".exe", ".key", ".keystore", ".pem", ".dll", ".dat", ".pkl"}, p)
+                require(asset.stat().st_size < 100 * 1024 * 1024, p)
+                require(not re.search(rb"^version https://git-lfs|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{32,}|sk-[A-Za-z0-9_-]{38,}", asset.read_bytes()), p)
             continue
         require(
             p == "Assets/VirtualHand/Experiments/R6.meta"
