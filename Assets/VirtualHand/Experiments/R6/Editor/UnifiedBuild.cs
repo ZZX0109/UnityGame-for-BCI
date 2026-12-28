@@ -29,6 +29,12 @@ public static class UnifiedBuild
         string output=Environment.GetEnvironmentVariable("NEURALIFE_UNIFIED_EXE");
         if(!Application.isBatchMode || string.IsNullOrEmpty(output)||!Path.IsPathRooted(output)||File.Exists(output))
             throw new InvalidOperationException("Provide a new absolute NEURALIFE_UNIFIED_EXE in batch mode");
+        // Only PourMilk reads an external input. Never copy an entire trial directory.
+        const string fixture="PourMilk.ndjson.gz";
+        string source=Path.Combine(Directory.GetParent(Application.dataPath).FullName,"Trajectories",fixture);
+        string folder=Path.Combine(Path.GetDirectoryName(output),"Trajectories");
+        if(!File.Exists(source)||File.Exists(Path.Combine(folder,fixture)))
+            throw new IOException("Missing input or occupied output for "+fixture);
         var sha=Revision();
         var tmp=AssetDatabase.GenerateUniqueAssetPath("Assets/UnifiedBuildScenes");
         AssetDatabase.CreateFolder("Assets",Path.GetFileName(tmp));
@@ -61,6 +67,8 @@ public static class UnifiedBuild
             if(list.Any(path=>!File.Exists(path)))throw new IOException("Missing launch scene");
             var report=BuildPipeline.BuildPlayer(list.ToArray(),output,BuildTarget.StandaloneWindows64,BuildOptions.None);
             if(report.summary.result!=BuildResult.Succeeded)throw new Exception(report.summary.result.ToString());
+            Directory.CreateDirectory(folder);
+            File.Copy(source,Path.Combine(folder,fixture),false);
             Debug.Log("[UnifiedBuild] "+sha+" "+list.Count+" scenes "+report.summary.totalSize+" bytes");
         }finally{
             if(manager && !manager.TrySetLoaders(providers))Debug.LogError("Cannot restore desktop XR loaders");

@@ -98,6 +98,18 @@ namespace Neuralife.Integration
                         Debug.LogError("[Unified] expected manual contact and idle preset "+id);
                 }
                 CaptureCamera(Path.Combine(output,id+".png"));
+                if(id=="PourMilk" && player){
+                    if(!player.Play()){
+                        Debug.LogError("[Unified] pour did not start "+player.Message);
+                        yield break;
+                    }
+                    limit=Time.realtimeSinceStartup+180;
+                    while(!player.Completed && Time.realtimeSinceStartup<limit)yield return null;
+                    if(!player.Completed||!player.Scored)
+                        Debug.LogError("[Unified] pour failed "+player.Frame+" "+player.Message);
+                    CaptureCamera(Path.Combine(output,"PourResult.png"));
+                    player.ResetDesk(false);
+                }
             }
         }
 #endif
