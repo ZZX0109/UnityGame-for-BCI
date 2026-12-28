@@ -1383,8 +1383,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             translationM = Vector3.zero;
             rotationRad = Vector3.zero;
-            var normal = new double[6, 6];
-            var rhs = new double[6];
+            // Six normal equations, with the right-hand side in the last
+            // column. Never share scratch state between hands or physics steps.
+            Span<double> augmented = stackalloc double[6 * 7];
+            augmented.Clear();
+            Span<double> row = stackalloc double[6];
             int count = 0;
             for (int finger = 0; finger < 5; finger++)
             {
@@ -1395,19 +1398,19 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 Vector3 n = samples[finger].Surface.SurfaceNormalWorld.normalized;
                 Vector3 lever = samples[finger].HandSurfaceWorldM - pivotWorld;
                 Vector3 rotationJacobian = Vector3.Cross(lever, n);
-                double[] row =
-                {
-                    n.x, n.y, n.z,
-                    rotationJacobian.x, rotationJacobian.y,
-                    rotationJacobian.z,
-                };
+                row[0] = n.x;
+                row[1] = n.y;
+                row[2] = n.z;
+                row[3] = rotationJacobian.x;
+                row[4] = rotationJacobian.y;
+                row[5] = rotationJacobian.z;
                 double residual = desiredSignedDistanceM -
                                   samples[finger].Surface.SignedDistanceM;
                 for (int i = 0; i < 6; i++)
                 {
-                    rhs[i] += row[i] * residual;
+                    augmented[i * 7 + 6] += row[i] * residual;
                     for (int j = 0; j < 6; j++)
-                        normal[i, j] += row[i] * row[j];
+                        augmented[i * 7 + j] += row[i] * row[j];
                 }
                 count++;
             }
@@ -1425,9 +1428,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 Vector3 n = palm.SurfaceNormalWorld.normalized;
                 for (int i = 0; i < 3; i++)
                 {
-                    rhs[i] += n[i] * (palmClearanceM - palm.SignedDistanceM);
+                    augmented[i * 7 + 6] += n[i] * (palmClearanceM - palm.SignedDistanceM);
                     for (int j = 0; j < 3; j++)
-                        normal[i, j] += n[i] * n[j];
+                        augmented[i * 7 + j] += n[i] * n[j];
                 }
             }
 
@@ -1435,61 +1438,51 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // rotational block more strongly keeps the solution conservative,
             // while still allowing the Box four-finger plane to fit within the
             // 8 mm surface band when translation alone is underdetermined.
-            for (int i = 0; i < 3; i++) normal[i, i] += 1e-5;
-            for (int i = 3; i < 6; i++) normal[i, i] += 5e-4;
-            if (!TrySolveLinear6(normal, rhs, out double[] solution))
+            for (int i = 0; i < 3; i++) augmented[i * 7 + i] += 1e-5;
+            for (int i = 3; i < 6; i++) augmented[i * 7 + i] += 5e-4;
+            if (!TrySolveLinear6(augmented))
                 return false;
-            translationM = new Vector3((float)solution[0], (float)solution[1],
-                (float)solution[2]);
-            rotationRad = new Vector3((float)solution[3], (float)solution[4],
-                (float)solution[5]);
+            translationM = new Vector3((float)augmented[6], (float)augmented[13],
+                (float)augmented[20]);
+            rotationRad = new Vector3((float)augmented[27], (float)augmented[34],
+                (float)augmented[41]);
             return Finite(translationM) && Finite(rotationRad);
         }
 
-        static bool TrySolveLinear6(double[,] matrix, double[] rhs,
-            out double[] solution)
+        static bool TrySolveLinear6(Span<double> augmented)
         {
             const int size = 6;
-            solution = new double[size];
-            var augmented = new double[size, size + 1];
-            for (int row = 0; row < size; row++)
-            {
-                for (int column = 0; column < size; column++)
-                    augmented[row, column] = matrix[row, column];
-                augmented[row, size] = rhs[row];
-            }
             for (int pivot = 0; pivot < size; pivot++)
             {
                 int best = pivot;
                 for (int row = pivot + 1; row < size; row++)
-                    if (Math.Abs(augmented[row, pivot]) >
-                        Math.Abs(augmented[best, pivot]))
+                    if (Math.Abs(augmented[row * 7 + pivot]) >
+                        Math.Abs(augmented[best * 7 + pivot]))
                         best = row;
-                if (Math.Abs(augmented[best, pivot]) < 1e-12)
+                if (Math.Abs(augmented[best * 7 + pivot]) < 1e-12)
                     return false;
                 if (best != pivot)
                     for (int column = pivot; column <= size; column++)
                     {
-                        double swap = augmented[pivot, column];
-                        augmented[pivot, column] = augmented[best, column];
-                        augmented[best, column] = swap;
+                        double swap = augmented[pivot * 7 + column];
+                        augmented[pivot * 7 + column] = augmented[best * 7 + column];
+                        augmented[best * 7 + column] = swap;
                     }
-                double divisor = augmented[pivot, pivot];
+                double divisor = augmented[pivot * 7 + pivot];
                 for (int column = pivot; column <= size; column++)
-                    augmented[pivot, column] /= divisor;
+                    augmented[pivot * 7 + column] /= divisor;
                 for (int row = 0; row < size; row++)
                 {
                     if (row == pivot) continue;
-                    double factor = augmented[row, pivot];
+                    double factor = augmented[row * 7 + pivot];
                     for (int column = pivot; column <= size; column++)
-                        augmented[row, column] -=
-                            factor * augmented[pivot, column];
+                        augmented[row * 7 + column] -=
+                            factor * augmented[pivot * 7 + column];
                 }
             }
             for (int i = 0; i < size; i++)
-                solution[i] = augmented[i, size];
-            return solution.All(value => !double.IsNaN(value) &&
-                                         !double.IsInfinity(value));
+                if (!double.IsFinite(augmented[i * 7 + 6])) return false;
+            return true;
         }
 
         // Called only after TryBuildCurrentConstellation validates the active set.

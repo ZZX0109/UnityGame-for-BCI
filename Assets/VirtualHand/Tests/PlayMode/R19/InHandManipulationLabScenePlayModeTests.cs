@@ -22,6 +22,46 @@ namespace Neuralife.VirtualHand.PlayTests.R19
         const string ScenePath =
             "Assets/VirtualHand/Experiments/InHandManipulation/InHandManipulationLab.unity";
 
+        delegate bool Twist(GraspGeometryTarget target, ElenaSkinContactSampler.SkinSample[] samples,
+            int mask, float distance, Vector3 pivot, out Vector3 translation, out Vector3 turn);
+
+        [UnityTest]
+        public IEnumerator AcquisitionTwistCostAndRepeatability()
+        {
+            yield return LoadScene();
+            var target = All<GraspGeometryTarget>().First(t => t.shape == GraspGeometryTarget.SurfaceShape.Cylinder);
+            var method = typeof(InHandManipulationLabDriver).GetMethod("TrySolveAcquisitionTwist",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            var solve = (Twist)Delegate.CreateDelegate(typeof(Twist), method);
+            var samples = new ElenaSkinContactSampler.SkinSample[5];
+            var pivot = target.transform.position + Vector3.up * (.5f * target.cylinderHeightM + .08f);
+            for (int i = 0; i < samples.Length; i++)
+            {
+                var point = pivot + new Vector3((i - 2) * .015f, -.075f + i * .0005f, (i % 2) * .025f);
+                Assert.IsTrue(target.TryProject(point, out var surface));
+                samples[i] = new ElenaSkinContactSampler.SkinSample {
+                    Valid = true, HandSurfaceWorldM = point, Surface = surface
+                };
+            }
+            Assert.IsFalse(solve(target, samples, 0, .00027f, pivot, out _, out _));
+            Assert.IsTrue(solve(target, samples, 7, .00027f, pivot, out var reference, out var rotation));
+            Assert.Less(reference.y, 0f);
+            const int repeats = 10000;
+            var watch = new System.Diagnostics.Stopwatch();
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            watch.Start();
+            bool ok = true;
+            for (int i = 0; i < repeats; i++)
+                ok &= solve(target, samples, (i & 1) == 0 ? 7 : 31, .00027f, pivot, out _, out _);
+            watch.Stop();
+            long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+            Debug.Log($"TWIST n={repeats} bytes={bytes} ms={watch.Elapsed.TotalMilliseconds:F4} delta={reference.ToString("F9")} rotation={rotation.ToString("F9")}");
+            Assert.IsTrue(ok);
+            Assert.IsTrue(solve(target, samples, 7, .00027f, pivot, out var actual, out var turn));
+            Assert.AreEqual(reference, actual);
+            Assert.AreEqual(rotation, turn);
+        }
+
         [UnityTest]
         public IEnumerator ProductionScene_ReusesOneHostRouterAndExecutor()
         {
@@ -1015,6 +1055,13 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                         if(metric<min) { min=metric; nearest=i; }
                     }
                     Assert.True(float.IsFinite(min));
+                    if(row.fixed_step_index==120 && row.phase.EndsWith("acquire"))
+                    {
+                        using var approach=new System.IO.StreamWriter(System.IO.Path.Combine(output,scenario+".approach.csv"));
+                        approach.WriteLine("x,y,z,digit");
+                        for(int j=0;j<points.Count;j++)
+                            approach.WriteLine(FormattableString.Invariant($"{points[j].x:R},{points[j].y:R},{points[j].z:R},{labels[j]}"));
+                    }
                     float vertex=sphere?Mathf.Sqrt(min)-target.sphereRadiusM:min;
                     bool entered=false;
                     if (cylinder)
