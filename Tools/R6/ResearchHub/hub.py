@@ -1,6 +1,8 @@
 """Build the offline handoff page. Only Python's standard library is needed."""
 import json
 import argparse
+import random
+import statistics
 import unittest
 from pathlib import Path
 import grip
@@ -67,6 +69,44 @@ def preflight(root=ROOT):
     return checks
 
 
+def noise_probe(case):
+    """Matched synthetic position errors. Never modify the clean or dropout traces."""
+    keys = ("路径效率 (%)", "SPARC (无量纲)", "平滑度 (无量纲)")
+    seeds = (17, 42, 91)
+    rows = []
+    for sigma in (0.1, 0.5):
+        samples = []
+        for seed in seeds:
+            rng = random.Random(seed)
+            noisy = [dict(r, **{k: r[k] + rng.gauss(0, sigma)
+                                for k in ("x_mm", "y_mm", "z_mm")})
+                     for r in case["series"]]
+            scores = motion.metrics(noisy)
+            samples.append({k: scores.get(k) for k in keys})
+        for k in keys:
+            clean = case["metrics"].get(k)
+            values = [s[k] for s in samples if s[k] is not None]
+            errors = [] if clean is None else [abs(v - clean) for v in values]
+            rows.append(dict(sigma_mm=sigma, metric=k, clean=clean, n=len(errors),
+                             median_abs_delta=round(statistics.median(errors), 4) if errors else None,
+                             max_abs_delta=round(max(errors), 4) if errors else None))
+    return dict(seeds=list(seeds), rows=rows)
+
+
+def conflict_replay():
+    """Interleaved synthetic requests with per-source sequence and time."""
+    gate = signals.Gate("A1", controls=("EEG", "EMG"), confirm_ms=50, timeout_ms=150)
+    events = [(0, "EEG", 0, "CLOSE"), (20, "EMG", 0, "OPEN"),
+              (50, "EEG", 1, "CLOSE"), (70, "EMG", 1, "REST"),
+              (80, "EEG", 2, "CLOSE"), (130, "EEG", 3, "CLOSE")]
+    rows = []
+    for t, source, seq, action in events:
+        result = gate.step(t, [signals.Packet("A1", source, seq, t, action)])
+        rows.append(dict(result, request=action))
+    rows.append(dict(gate.tick(221), request="—"))
+    return rows
+
+
 def payload(path=None):
     frames = grip.read_jsonl(path) if path else grip.demo_frames()
     result = grip.analyze(frames)
@@ -78,9 +118,10 @@ def payload(path=None):
     for case in cases:
         kept = [r for r in case["series"] if not 700 < r["t_ms"] < 900]
         case["dropout"] = motion.segmented_metrics(kept)
+        case["noise_probe"] = noise_probe(case)
     return dict(catalog=catalog(), grip=result, custom=bool(path),
                 motion=cases, signals=signals.demo_cases(),
-                confirmed=signals.confirmation_cases())
+                confirmed=signals.confirmation_cases(), conflict=conflict_replay())
 
 
 def build(data):

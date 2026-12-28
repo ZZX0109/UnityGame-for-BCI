@@ -138,6 +138,66 @@ class ResamplingTests(unittest.TestCase):
         self.assertEqual(result["segments"], [])
         self.assertEqual(result["invalid_frames"], 10)
 
+    def test_stream_boundary_is_not_a_high_speed_move(self):
+        for key in ("run_id", "trial_id", "session_id", "session", "clock_id", "side"):
+            with self.subTest(key=key):
+                rows = self.frames(range(0, 200, 10))
+                for i, row in enumerate(rows):
+                    row[key] = i // 10
+                    row["x_mm"] = i + 500 * (i // 10)
+                with self.assertRaises(ValueError):
+                    motion.metrics(rows)
+                result = motion.segmented_metrics(rows)
+                self.assertEqual(result["coverage_pct"], 94.7368)
+                a, b = result["segments"]
+                for part in (a, b):
+                    self.assertEqual(part["metrics"]["峰速 (mm/s)"], 100)
+                    self.assertEqual(part["metrics"]["路径长度 (mm)"], 9)
+
+    def test_seq_gap_inside_time_tolerance(self):
+        rows = [dict(r, seq=i) for i, r in enumerate(self.frames(range(0, 210, 10)))]
+        del rows[10]
+        a, b = motion.segmented_metrics(rows)["segments"]
+        self.assertEqual((a["end_ms"], b["start_ms"]), (90, 110))
+        self.assertEqual(motion.segmented_metrics(rows)["coverage_pct"], 90)
+        # Retain time-based interpretation for data without sequence numbers.
+        for r in rows:
+            del r["seq"]
+        self.assertEqual(motion.segmented_metrics(rows)["coverage_pct"], 100)
+
+    def test_r6_sample_index_and_seq_are_checked_independently(self):
+        for fields, broken in [
+            (("sample_index",), "sample_index"),
+            (("seq", "sample_index"), "sample_index"),
+            (("seq", "sample_index"), "seq"),
+        ]:
+            with self.subTest(fields=fields, broken=broken):
+                rows = self.frames(range(0, 200, 10))
+                for i, row in enumerate(rows):
+                    for k in fields:
+                        row[k] = i + (100 if k == "sample_index" else 0)
+                self.assertEqual(motion.segmented_metrics(rows)["coverage_pct"], 100)
+                for row in rows[10:]:
+                    row[broken] += 1
+                with self.assertRaises(ValueError):
+                    motion.metrics(rows)
+                a, b = motion.segmented_metrics(rows)["segments"]
+                self.assertEqual((a["end_ms"], b["start_ms"]), (90, 100))
+
+    def test_nonfinite_optional_channel_does_not_erase_the_wrist(self):
+        for bad in (float("nan"), 10**325, True):
+            rows = [dict(r, trunk_mm=1) for r in self.frames(range(0, 100, 10))]
+            rows[4]["trunk_mm"] = bad
+            with self.assertRaises(ValueError):
+                motion.metrics(rows)
+            result = motion.segmented_metrics(rows)
+            part, = result["segments"]
+            self.assertEqual(part["omitted_channels"], ["trunk_mm"])
+            self.assertNotIn("躯干前移 (mm)", part["metrics"])
+            self.assertEqual(part["metrics"]["峰速 (mm/s)"], 1000)
+            rows[4]["x_mm"] = bad
+            self.assertEqual(motion.segmented_metrics(rows)["invalid_frames"], 1)
+
     def test_uniform_roundtrip(self):
         for case in motion.demo_cases():
             m = motion.segmented_metrics(case["series"], motion.TARGET)

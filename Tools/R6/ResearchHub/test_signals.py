@@ -120,6 +120,67 @@ class Confirmation(unittest.TestCase):
             self.assertIn("冲突", g.step(150, batch[::-1] if reverse else batch)["reason"])
             self.assertEqual(g.step(200, [self.p(2, 200)])["action"], "NONE")
 
+    def test_alternating_sources_never_steal_authority(self):
+        for a, b in [("EEG", "EMG"), ("EMG", "EEG")]:
+            g = Gate("S", controls=(a, b))
+            for i in range(32):
+                t = i*10
+                packet = self.p(i//2, t, "OPEN" if i%2 else "CLOSE",
+                                source=b if i%2 else a)
+                r = g.step(t, [packet])
+                self.assertEqual(r["action"], "NONE" if i else "CLOSE")
+                if i:
+                    self.assertIn("冲突", r["reason"])
+            # 撤销一方不能自动重发剩下那一方的旧动作。
+            self.assertEqual(g.step(320, [self.p(16, 320, "REST", source=b)])["action"], "NONE")
+            self.assertEqual(g.tick(330)["action"], "NONE")
+            self.assertEqual(g.step(340, [self.p(16, 340, source=a)])["action"], "CLOSE")
+
+    def test_conflict_forgets_confirmation_until_agreement(self):
+        g = Gate("S", controls=("EEG","EMG"), confirm_ms=40)
+        def send(seq, t, src, act):
+            return g.step(t, [self.p(seq, t, act, source=src)])["action"]
+        self.assertEqual(send(0, 0, "EEG", "OPEN"), "NONE")
+        self.assertEqual(send(1, 40, "EEG", "OPEN"), "OPEN")
+        self.assertEqual(send(0, 50, "EMG", "CLOSE"), "NONE")
+        self.assertEqual(send(2, 60, "EEG", "OPEN"), "NONE")
+        self.assertEqual(send(1, 70, "EMG", "OPEN"), "NONE")
+        self.assertEqual(send(3, 100, "EEG", "OPEN"), "NONE")
+        self.assertEqual(send(2, 110, "EMG", "OPEN"), "OPEN")
+
+    def test_direction_ttl_uses_sample_not_arrival(self):
+        for t, expected in [(100, "NONE"), (100.01, "OPEN")]:
+            g = Gate("S", controls=("EEG","EMG"), ttl_ms=100, timeout_ms=200)
+            g.step(30, [self.p(0, 0)])
+            self.assertEqual(g.step(t, [self.p(0,t,"OPEN",source="EEG")])["action"], expected)
+        g = Gate("S", ttl_ms=100, timeout_ms=200, hold_threshold=.4)
+        g.step(0, [self.p(0, 0)])
+        self.assertEqual(g.step(101, [self.p(1, 101, confidence=.5)])["action"], "NONE")
+
+    def test_old_packet_cannot_mask_timeout_or_stop_new_session(self):
+        g = Gate("S", timeout_ms=100)
+        stale = Packet("prior", "EMG", 17, 9000, "STOP", valid=False)
+        g.step(0, [self.p(0, 0)])
+        self.assertEqual(g.step(100, [stale])["action"], "NONE")
+        self.assertEqual(g.latest, {"EMG": (0, 0)})
+        self.assertEqual(g.step(101, [stale])["action"], "STOP")
+        self.assertIn("断流", g.stop_reason)
+        self.assertEqual(g.step(102, [self.p(1, 102)])["action"], "NONE")
+        g.reset("new")
+        new = Packet("new","EEG",0,0,"STOP")
+        self.assertEqual(g.step(0, [stale, new])["action"], "STOP")
+        self.assertIn("停止优先", g.stop_reason)
+
+    def test_disabled_sources_and_reset_do_not_veto(self):
+        g = Gate("S")
+        g.step(0, [self.p(0, 0, source="EEG")])
+        self.assertEqual(g.step(10, [self.p(0,10,"OPEN")])["action"], "OPEN")
+        g = Gate("S", controls=("EEG","EMG"))
+        g.step(0, [self.p(0, 0, source="EEG")])
+        g.reset("T")
+        batch = [self.p(1, 10, "STOP"), Packet("T","EMG",0,0,"OPEN")]
+        self.assertEqual(g.step(0, batch)["action"], "OPEN")
+
     def test_reset_starts_from_zero(self):
         g = Gate("S", confirm_ms=30)
         g.step(0, [self.p(0, 0)])

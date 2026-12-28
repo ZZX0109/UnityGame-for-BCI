@@ -48,6 +48,21 @@ class HubTests(unittest.TestCase):
         self.assertEqual(actions, [(100, "CLOSE"), (150, "CLOSE"), (371, "STOP"),
                                    (500, "CLOSE"), (550, "STOP")])
 
+    def test_noise_probe_is_paired_and_non_destructive(self):
+        case = hub.motion.simulate("baseline")
+        original = json.dumps(case)
+        probe = hub.noise_probe(case)
+        self.assertEqual(original, json.dumps(case))
+        self.assertEqual(probe, hub.noise_probe(case))
+        self.assertEqual(len(set(probe["seeds"])), 3)
+        self.assertEqual(len(probe["rows"]), 6)
+        for row in probe["rows"]:
+            self.assertEqual(row["n"], 3)
+            self.assertEqual(row["clean"], case["metrics"][row["metric"]])
+            self.assertGreaterEqual(row["max_abs_delta"], row["median_abs_delta"])
+            self.assertGreaterEqual(row["median_abs_delta"], 0)
+        self.assertNotEqual(probe["rows"][0]["median_abs_delta"], probe["rows"][3]["median_abs_delta"])
+
     def test_json_boundary(self):
         raw = {"a": "</script><script>alert(1)</script>"}
         page = hub.build(raw)
