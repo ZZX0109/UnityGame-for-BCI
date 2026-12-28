@@ -258,7 +258,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             yield return Pair(V(405,120,-360),Quaternion.AngleAxis(20,Vector3.up)*grip,65);
             yield return Pair(V(385,40.5f,-360),Quaternion.AngleAxis(20,Vector3.up)*grip,35);
             yield return Pair(V(340,40,-360),Quaternion.AngleAxis(10,Vector3.up)*grip,40);
-            yield return Pair(V(300,40.6f,-360),grip,40);
+            yield return Pair(V(300.25f,40.55f,-360),grip,40);
             Phase="双手捏紧盘沿";
             for(int i=1;i<=16;i++){Shape(Mathf.SmoothStep(0,1,i/16f));yield return Tick;}
             // Curl the distal finger under the lip only after approaching from outside.
@@ -283,8 +283,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             var qa=left.rotation;var qb=right.rotation;
             void Shift(Vector3 offset){Aim(Side.Left,a+offset,qa);Aim(Side.Right,b+offset,qb);}
             Phase="双手捏住两边，水平提起";
-            for(int k=1;k<=220;k++){
-                Shift(V(0,Mathf.SmoothStep(0,47,k/220f),0));
+            for(int k=1;k<=300;k++){
+                Shift(V(0,Mathf.SmoothStep(0,47,k/300f),0));
                 yield return Tick;
                 Require(menu.TwoSupports&&!s.TrayDropped&&!s.TrayTiltedSpill,"提起不稳 "+k);
             }
