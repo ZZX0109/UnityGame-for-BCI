@@ -21,8 +21,12 @@ def git(*args):
     return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
 
 
-def preflight():
-    require(git("branch", "--show-current") == "r6/six-modules", "branch")
+def preflight(unified=False):
+    if unified:
+        require(git("branch", "--show-current") == "integration/neuralife-unified-20261228", "integration branch")
+        git("merge-base", "--is-ancestor", "b7ca171d8aab6c891db053ed36ee9f601c17c6dd", "HEAD")
+    else:
+        require(git("branch", "--show-current") == "r6/six-modules", "branch")
     for spec in [[], ["--cached"], [BASE, "HEAD"], [BASE]]:
         git("diff", "--check", *spec)
     paths = set(
@@ -30,6 +34,10 @@ def preflight():
         + git("ls-files", "--others", "--exclude-standard").splitlines()
     )
     for p in paths:
+        if unified and not p.startswith(("Tools/R6/", "Docs/R6/", "Assets/VirtualHand/Experiments/R6")):
+            require(p.startswith(("Assets/", "Docs/Integration/", "Tools/", "Packages/", "ProjectSettings/"))
+                    and not re.search(r"Game0[123]", p, re.I), p)
+            continue
         require(
             p == "Assets/VirtualHand/Experiments/R6.meta"
             or p.startswith(
@@ -154,6 +162,7 @@ def main():
     )
     ap.add_argument("--fixtures", action="store_true")
     ap.add_argument("--report", type=Path)
+    ap.add_argument("--unified",action="store_true",help="Validate the integration branch with the original R6 checks")
     a = ap.parse_args()
     if a.real and a.fixtures:
         ap.error("choose real data or fixtures")
@@ -170,7 +179,7 @@ def main():
         print("13 files hashed; A and E metrics reproduced")
         return
     if a.preflight or a.all:
-        preflight()
+        preflight(a.unified)
     if a.preflight:
         return
     results = {}

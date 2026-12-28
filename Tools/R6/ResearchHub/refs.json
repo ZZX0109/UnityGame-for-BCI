@@ -1,26 +1,30 @@
 [
   {
     "branch": "r4/bci-motor-control-lab",
-    "sha": "77662e7aa2fdfa1358d6fb161c65d42af929c729",
+    "sha": "83b782c9f05efe8e2665987a83c9a1a5af840d08",
     "docs": "BCIMotorLab/LOCAL_VALIDATION.md",
-    "cmd": "python Tools/BCIMotorLab/run_csharp.py"
+    "cmd": "python Tools/BCIMotorLab/run_csharp.py",
+    "original_sha": "77662e7aa2fdfa1358d6fb161c65d42af929c729"
   },
   {
     "branch": "r4/interaction-tool-haptics",
-    "sha": "0dec23080df2ed0b3c1c8c9aad093e9c318efdac",
+    "sha": "c07e3c45806327134ed4778e506af2adf8036dbb",
     "docs": "R4Interaction/README.md",
-    "cmd": "python Tools/R4Interaction/check.py"
+    "cmd": "python Tools/R4Interaction/check.py",
+    "original_sha": "0dec23080df2ed0b3c1c8c9aad093e9c318efdac"
   },
   {
     "branch": "r5/rehab12",
     "sha": "3fae62b12af3772727d4177a7f3d315ff0f29958",
     "docs": "R5Rehab12/README.md",
-    "cmd": "python -B Tools/R5Rehab12/cloud_check.py --report ../R5-Replay.html"
+    "cmd": "python -B Tools/R5Rehab12/cloud_check.py --report ../R5-Replay.html",
+    "original_sha": "3fae62b12af3772727d4177a7f3d315ff0f29958"
   },
   {
     "branch": "r6/six-modules",
-    "sha": "58f11c25a928a658bc4bd908c5ad14cd6d5f3527",
+    "sha": "b7ca171d8aab6c891db053ed36ee9f601c17c6dd",
     "docs": "R6/R61/UNITY_ACCEPTANCE.md",
-    "cmd": "python -B Tools/R6/r61.py demo --task X05_key_unlock --source synthetic --coupled --report ../R61-live"
+    "cmd": "python -B Tools/R6/r61.py demo --task X05_key_unlock --source synthetic --coupled --report ../R61-live",
+    "original_sha": "58f11c25a928a658bc4bd908c5ad14cd6d5f3527"
   }
 ]
