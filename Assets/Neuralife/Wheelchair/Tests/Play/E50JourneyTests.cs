@@ -101,9 +101,10 @@ namespace Neuralife.Wheelchair.Tests
                     room.SendMessage("LateUpdate");
                 }
                 Tap(Key.H);
-                Tap(Key.J);
                 Assert.IsTrue(axle.GetComponentsInChildren<Transform>().Any(t=>t.name.StartsWith("IrisRider")));
                 Side("Iris");
+                Tap(Key.J);
+                Assert.IsTrue(axle.GetComponentsInChildren<SkinnedMeshRenderer>().Any(r=>r.name=="Form"));
                 foreach(var view in new[]{WheelchairIndoor.ViewMode.Follow,WheelchairIndoor.ViewMode.Mechanism,
                     WheelchairIndoor.ViewMode.Rider,WheelchairIndoor.ViewMode.Driver})
                 {

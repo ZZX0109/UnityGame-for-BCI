@@ -5,7 +5,7 @@ namespace Neuralife.Wheelchair
 {
     // One vertex-painted mesh per moving assembly. All dimensions are in metres.
     // A ring profile revolves around an axis or lofts through superelliptic sections.
-    internal sealed class E50ModelMesh
+    internal sealed partial class E50ModelMesh
     {
         readonly List<Vector3> points = new List<Vector3>();
         readonly List<int> triangles = new List<int>();
@@ -144,8 +144,8 @@ namespace Neuralife.Wheelchair
             owner.gameObject.AddComponent<MeshFilter>().sharedMesh=m;
             var mr=owner.gameObject.AddComponent<MeshRenderer>();
             mr.sharedMaterial=material;
-            mr.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-            mr.receiveShadows=false;
+            mr.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;
+            mr.receiveShadows=true;
             mr.lightProbeUsage=UnityEngine.Rendering.LightProbeUsage.Off;
             mr.reflectionProbeUsage=UnityEngine.Rendering.ReflectionProbeUsage.Off;
             return m;

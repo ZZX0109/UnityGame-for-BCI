@@ -189,14 +189,16 @@ namespace Neuralife.Wheelchair.Editor
                 var triangles=mesh.triangles;
                 var groups=new List<string>();
                 // In the Unity shader alpha stores surface gloss, not opacity.
-                for(int mat=0;mat<3;mat++)
+                for(int mat=0;mat<6;mat++)
                 {
                     start=(int)data.Length;
                     int count=0;
                     for(int i=0;i<triangles.Length;i+=3)
                     {
                         int gloss=paint[triangles[i]].a;
-                        if((gloss<50?0:gloss<128?1:2)!=mat) continue;
+                        int surface=gloss==20 || gloss==26 ? 0 : gloss==18 || gloss==24 ? 1 :
+                            gloss>=128 ? 2 : gloss==96 || gloss==45 || gloss==70 ? 3 : gloss==83 ? 4 : 5;
+                        if(surface!=mat) continue;
                         writer.Write(triangles[i]);writer.Write(triangles[i+2]);writer.Write(triangles[i+1]);
                         count+=3;
                     }
@@ -227,8 +229,9 @@ namespace Neuralife.Wheelchair.Editor
                 int index=Visit(root);
                 string text="{\"asset\":{\"version\":\"2.0\",\"generator\":\"Neuralife E50 uncalibrated preview\"},"+
                     "\"scene\":0,\"scenes\":[{\"nodes\":["+index+"]}],\"nodes\":"+Items(nodes)+
-                    ",\"meshes\":"+Items(meshes)+",\"materials\":["+Material("Textile and rubber",0,.84f)+","+
-                    Material("Paint",.14f,.48f)+","+Material("Satin alloy",.63f,.32f)+"],\"buffers\":[{\"byteLength\":"+
+                    ",\"meshes\":"+Items(meshes)+",\"materials\":["+Material("Textile",0,.86f)+","+Material("Rubber",0,.68f)+","+
+                    Material("Metal",.78f,.32f)+","+Material("Paint",.16f,.31f)+","+
+                    Material("Indicator",.08f,.25f)+","+Material("Polymer",.01f,.49f)+"],\"buffers\":[{\"byteLength\":"+
                     data.Length+"}],\"bufferViews\":"+Items(views)+",\"accessors\":"+Items(accessors)+"}";
                 byte[] json=Encoding.UTF8.GetBytes(text);
                 int padded=(json.Length+3)&~3;

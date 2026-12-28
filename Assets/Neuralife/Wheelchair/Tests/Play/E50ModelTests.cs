@@ -35,7 +35,7 @@ namespace Neuralife.Wheelchair.Tests
             Assert.That(rig.seat.position.y,Is.EqualTo(p.seatHeight).Within(.0001f));
             var parts=rig.GetComponentsInChildren<MeshRenderer>();
             Assert.AreEqual(1,parts.Select(r=>r.sharedMaterial).Distinct().Count());
-            Assert.AreEqual("Neuralife/Orbit",parts[0].sharedMaterial.shader.name);
+            Assert.AreEqual("Neuralife/E50Surface",parts[0].sharedMaterial.shader.name);
             var bounds=parts[0].bounds;
             int total=0;
             foreach(var part in parts)
@@ -43,6 +43,8 @@ namespace Neuralife.Wheelchair.Tests
                 bounds.Encapsulate(part.bounds);
                 var mesh=part.GetComponent<MeshFilter>().sharedMesh;
                 Assert.AreEqual(mesh.vertexCount,mesh.colors32.Length);
+                Assert.AreEqual(mesh.vertexCount,mesh.uv2.Length,mesh.name+" requires a new occlusion bake");
+                Assert.IsTrue(mesh.uv2.All(v=>v.x>=0 && v.x<=1));
                 total+=mesh.triangles.Length/3;
             }
             Debug.Log($"[E50 model] {parts.Length} renderers, {total} triangles, {bounds}");

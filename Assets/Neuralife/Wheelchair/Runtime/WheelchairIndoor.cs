@@ -207,7 +207,8 @@ namespace Neuralife.Wheelchair
             Axle = new GameObject("Drive axle").transform;
             Axle.SetParent(transform, false);
             driver = new SeatedDriver(Axle,p);
-            ShowRider(false);
+            ShowRider(false,p.IsE50);
+            if(p.IsE50) driver.Rig.GetComponent<E50Model>().FloorContact(p);
             Box("Floor", new Vector3(1,-.05f,2.5f),new Vector3(6,.1f,8),new Color(.55f,.57f,.57f));
             for (int i=0;i<2;i++)
             {
