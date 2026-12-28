@@ -78,7 +78,7 @@ namespace Neuralife.G2
             if(mode!=Feed.Manual&&setup.movable){setup=new Setup();carryPanel=false;speed=1;}
             if(source==Feed.Manual && mode!=Feed.Manual && setup.fixture==Fixture.Probe)setup.fixture=Fixture.Air;
             ResetSolids();ResetSequence();ResetAdaptive();probe=0;source=mode;clip=null;rows=null;cursor=history=losses=freeN=stopN=0;
-            lastBad=false;freeSum=stopSum=0;clock=0;shown=null;paused=false;hash="";notice="";
+            missingTime=0;armTab=0;lastBad=false;freeSum=stopSum=0;clock=0;shown=null;paused=false;hash="";notice="";
             Array.Clear(lastQ,0,13);
             var prior=engine;
             engine=new Session(model);
@@ -97,7 +97,7 @@ namespace Neuralife.G2
                 {
                     hash=Recording.Digest(inputPath);
                     if(mode==Feed.Contact)clip=Recording.Contact(inputPath);
-                    else {rows=Recording.Load(inputPath,model);if(rows.Length>0&&rows[0].version==5)HandlingCamera(false);else if(rows.Length>0&&rows[0].version==6)AdaptiveCamera(false);}
+                    else {rows=Recording.Load(inputPath,model);if(rows.Length>0&&rows[0].version==5)HandlingCamera(false);else if(rows.Length>0&&rows[0].version==7)ArmCamera(0);else if(rows.Length>0&&rows[0].version==6)AdaptiveCamera(false);}
                 }
             }
             catch(Exception e){paused=true;notice="Cannot open / "+e.Message;}
@@ -118,6 +118,7 @@ namespace Neuralife.G2
         public void BeginLog()
         {
             if(RecordingActive||source==Feed.Original)return;
+            if(setup.arm)StartAdaptive(setup.profile,setup.diameter,setup.heading,setup.barrier,true);
             if(setup.movable&&(shown?.motion?.grip==true||setup.handGoal.sqrMagnitude>0||shown?.motion?.position.sqrMagnitude>0))
             {notice="先点重置，开始录制后再抓握";return;}
             Switch(source);if(paused)return;
@@ -143,7 +144,7 @@ namespace Neuralife.G2
             if(p&&engine!=null){CancelDwell();StopLog();engine.map.Reset();paused=true;shown=null;tracking.enabled=false;}
             if(!p&&source==Feed.OpenXR&&engine!=null)Switch(source);
         }
-        double Due(int i)=>rows!=null?rows[i].input.time-rows[0].input.time:clip!=null?clip[i].time-clip[0].time:i*.025;
+        double Due(int i)=>rows!=null?rows[i].input.time-rows[0].input.time:clip!=null?clip[i].time-clip[0].time:i*.025+missingTime;
         int Count=>rows?.Length??clip?.Length??(source==Feed.Points?480:int.MaxValue);
         public void Advance()
         {
@@ -183,7 +184,7 @@ namespace Neuralife.G2
                 shown=source==Feed.Recompute?engine.Recompute(rows[cursor],optimize):engine.Run(s,s.time,optimize,setup);
                 shown.code=revision;shown.session=sessionId;shown.inputHash=hash;
             }
-            if(shown.version==6)ObserveAdaptive();else if(shown.version==5)ObserveSequence();else if(shown.version==4)ObserveSolid();
+            if(shown.version>=6)ObserveAdaptive();else if(shown.version==5)ObserveSequence();else if(shown.version==4)ObserveSolid();
             ms=(float)watch.Elapsed.TotalMilliseconds;
             if(log!=null)
             {
