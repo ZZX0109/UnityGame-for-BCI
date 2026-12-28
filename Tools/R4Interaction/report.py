@@ -1390,6 +1390,29 @@ def audit(folder, archive=None, *, rejection_limit=None):
     return result
 
 
+def _check_snapshot_depth(archive, frames):
+    """Check each object across solver frames and intervening object events."""
+    if not any(frames.values()):
+        return  # Older archives have no private frame measurements.
+    samples = (item for step in sorted(frames) for item in frames[step] or ())
+    previous = {}
+    with closing(rows(archive/"events.jsonl", False)) as source:
+        events = (r for r in source if r["module"]=="O" and r["object_id"] and "peak_m" in r)
+        for row in merge(events, samples, key=lambda r:r["step"]):
+            obj, step, peak = row["object_id"], row["step"], row["peak_m"]
+            # An old writer may use a zero counter with an unmeasured peak.
+            run = row["penetration_steps"] if peak is not None else None
+            at, old_peak, old_run = previous.get(obj, (0,None,None))
+            require(old_peak is None or peak is not None and peak>=old_peak and run>=old_run,
+                    f"snapshot penetration decreased for object {obj} at step {step}")
+            # The longest continuous run can extend by at most one per step.
+            require((run or 0)-(old_run or 0)<=step-at,
+                    f"snapshot penetration run grew too fast for object {obj} at step {step}")
+            require(obj not in previous or step!=at or (peak,run)==(old_peak,old_run),
+                    f"snapshot penetration differs for object {obj} within step {step}")
+            previous[obj] = step, peak, run
+
+
 def audit_timeline(archive, folders, *, rejection_limit=None):
     """Order verified capture points, independent of publication order or filenames."""
     final = audit(archive, rejection_limit=rejection_limit)
@@ -1408,10 +1431,14 @@ def audit_timeline(archive, folders, *, rejection_limit=None):
                 "conflicting snapshot frames at the same step")
         key = (step, seq)
         if key not in points:
+            depth = [{k:row[k] for k in ("object_id","peak_m","penetration_steps")}
+                     for row in frames[step]] if frames[step] else None
             points[key] = dict(step=step, through_seq=seq, copies=0, active_clamp=snap["active_clamp"],
-                               holds=snap["last_observed_holds"], feedback_stop=snap["feedback_stop"])
+                               holds=snap["last_observed_holds"], feedback_stop=snap["feedback_stop"],
+                               penetration=depth)
         points[key]["copies"] += 1
     require(points, "expected at least one snapshot")
+    _check_snapshot_depth(archive, frames)
     final["snapshot_history"] = [points[key] for key in sorted(points)]
     return final
 
