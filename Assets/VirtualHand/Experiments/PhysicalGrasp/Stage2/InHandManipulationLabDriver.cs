@@ -406,6 +406,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         bool SurfaceCylinder => SelectedScenario == InHandManipulationScenario.CylinderTranslation ||
             SelectedScenario == InHandManipulationScenario.CylinderRotationX ||
             SelectedScenario == InHandManipulationScenario.CylinderRotationY;
+        bool WidePinch => SelectedScenario == InHandManipulationScenario.GraspModeSwitch;
         bool EdgeTransfer => SelectedScenario == InHandManipulationScenario.FingerTransferRegrasp ||
             SelectedScenario == InHandManipulationScenario.FingerGaiting;
         bool GuardedApproach => SurfaceCylinder || SelectedScenario==InHandManipulationScenario.BoxRotation ||
@@ -446,6 +447,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (hand && hand.handDriver && hand.handDriver.GraspDeskSampler == hand)
             {
                 hand.handDriver.GraspDeskSampler = null;
+                hand.handDriver.WidePinch = false;
                 hand.handDriver.GuardFreeRing = false;
                 hand.handDriver.GuardEdgeSpread = false;
                 hand.handDriver.SetEdgeGrip(false, false);
@@ -549,7 +551,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 hand.handDriver.SlidingSurface = _sweptProp;
                 hand.handDriver.GuardFreeRing = SurfaceCylinder ||
                     SelectedScenario == InHandManipulationScenario.BoxRotation;
-                hand.handDriver.GuardEdgeSpread = EdgeTransfer;
+                hand.handDriver.WidePinch = WidePinch;
+                hand.handDriver.GuardEdgeSpread = EdgeTransfer || WidePinch;
                 // Interpolate between the loaded and extended little-finger
                 // approach planes. Keep the chosen plane through handover.
                 hand.handDriver.EdgeExtension = EdgeTransfer
@@ -659,9 +662,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 _contactSetReadyFrames=0;
             }
             var sampler=contactDriver.handSamplers[0];
-            if (EdgeTransfer &&
+            if ((EdgeTransfer || WidePinch) &&
                 stage.Epoch == _stages[0].Epoch && stage.Action != StageAction.RecoverySeparation)
-                sampler.handDriver.SetEdgeGrip(true, authorized);
+                sampler.handDriver.SetEdgeGrip(EdgeTransfer, authorized);
             skinClear=hasObservation && sampler.TryReadAcceptedSkin(identity.Epoch,identity.Revision,out var observed) &&
                 skinGuard.Clear(sampler,observed,target.transform.worldToLocalMatrix,target.shape,target.DimensionsM*.5f);
             if(hasObservation && !skinClear){
@@ -986,7 +989,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             switch (stage.Action)
             {
                 case StageAction.Acquire:
-                    if (SurfaceSlide)
+                    if (SurfaceSlide || WidePinch)
                     {
                         ApproachSlide(Target(stage.Shape), stage.FingerMask, u);
                         break;
@@ -1003,9 +1006,6 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                                   InHandManipulationScenario.FingerGaiting
                                 ? -0.0065f
                             : DesiredAcquisitionSignedDistanceM;
-                    if (SelectedScenario ==
-                             InHandManipulationScenario.GraspModeSwitch)
-                        alignmentMask = Mask(0, 1, 2, 3);
                     AlignWristToTarget(stage.Shape, stage.FingerMask,
                         alignmentMask, desiredAcquisitionDepthM, u);
                     break;
@@ -1068,7 +1068,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             center = default;
 
-            var n = hand.PalmReference.rotation * PadDirection;
+            // Bias the two-pad bisector toward the future support side.
+            // Fit only the two actually requested contacts at acquisition.
+            var n = hand.PalmReference.rotation * (WidePinch
+                ? new Vector3(-.74874f, .26070f, -.60945f).normalized : PadDirection);
             bool tripod = SelectedScenario == InHandManipulationScenario.SphereRotation;
             Vector3 a = default, b = default, c = default;
             int countA = 0, countB = 0;
@@ -1155,7 +1158,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 Vector3 limit = target.transform.position - stop;
                 Vector3 push = (stop - free).normalized;
                 float excess = Mathf.Max(0f, Vector3.Dot(command - limit, push));
-                Vector3 accepted = excess > 0f ? Vector3.ClampMagnitude(limit, MaxAcquisitionCorrectionM) : command;
+                // During a wide pinch the two free/stop solutions can
+                // select different thumb vertices. Follow the clear solution
+                // even if their chord points away from the approach normal.
+                Vector3 accepted = WidePinch || excess > 0f
+                    ? Vector3.ClampMagnitude(limit, MaxAcquisitionCorrectionM) : command;
                 _trackedWrist[0].position += accepted;
                 bool ok = hand.TrySampleAllClosestSurfaces(target, out var samples);
                 UpdateAcquisitionSurfaceReadiness(target, samples, ok, fingerMask);

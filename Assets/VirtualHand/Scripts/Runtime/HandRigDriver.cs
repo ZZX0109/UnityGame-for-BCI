@@ -532,6 +532,7 @@ namespace Neuralife.VirtualHand
         internal bool GuardFreeRing { get; set; }
         internal bool GuardEdgeSpread { get; set; }
         internal float EdgeExtension { get; set; }
+        internal bool WidePinch { get; set; }
         bool edgeGrip;
         float? loadedArch;
 
@@ -540,7 +541,7 @@ namespace Neuralife.VirtualHand
         // digit bend that shared parent pushes the supporting skin through it.
         internal void SetEdgeGrip(bool enabled, bool loaded)
         {
-            float? arch = enabled && loaded ? loadedArch ?? MeanArch(_current) : (float?)null;
+            float? arch = (enabled || WidePinch) && loaded ? loadedArch ?? MeanArch(_current) : (float?)null;
             if (edgeGrip == enabled && loadedArch == arch) return;
             edgeGrip = enabled;
             loadedArch = arch;
@@ -685,7 +686,15 @@ namespace Neuralife.VirtualHand
                 rollBudget = SharedRollBudget(RollingPads, lastRollRequest, requested);
             if (RollingPads == 0 && SlidingSurface && hasPadOffsets)
                 Array.Copy(requested, lastRollRequest, 20);
-            if (edgeGrip && SlidingSurface)
+            if (WidePinch && SlidingSurface)
+            {
+                // Keep the pinch open enough for the remaining pads to
+                // roll onto the sphere without disturbing the loaded thumb.
+                Array.Copy(requested, padTargets, padTargets.Length);
+                for (int k = 4; k < 7; k++) padTargets[k] *= .5f;
+                requested = padTargets;
+            }
+            else if (edgeGrip && SlidingSurface)
             {
                 Array.Copy(requested, padTargets, padTargets.Length);
                 LimitEdgeFlexion(padTargets);
