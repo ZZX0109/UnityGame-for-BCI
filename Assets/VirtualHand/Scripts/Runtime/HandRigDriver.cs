@@ -528,6 +528,38 @@ namespace Neuralife.VirtualHand
         internal const float DesktopGraspPenetrationToleranceM = 0.00035f;
         internal ElenaSkinContactSampler GraspDeskSampler { get; set; }
         internal GraspGeometryTarget SlidingSurface { get; set; }
+
+        internal bool GuardEdgeSpread { get; set; }
+        bool edgeGrip;
+        float? loadedArch;
+
+        // The native palm arch is normally the mean MCP flexion. With
+        // several pads already loaded against a plane, letting an unloaded
+        // digit bend that shared parent pushes the supporting skin through it.
+        internal void SetEdgeGrip(bool enabled, bool loaded)
+        {
+            float? arch = enabled && loaded ? loadedArch ?? MeanArch(_current) : (float?)null;
+            if (edgeGrip == enabled && loadedArch == arch) return;
+            edgeGrip = enabled;
+            loadedArch = arch;
+            _blockedFingerGeometry = null;
+        }
+
+        static float MeanArch(float[] v) =>
+            (Mathf.Clamp01(v[4]) + Mathf.Clamp01(v[8]) +
+             Mathf.Clamp01(v[12]) + Mathf.Clamp01(v[16])) * .25f;
+
+        // Calibrated from Elena's distal support plane. Attenuate only the
+        // two longer chains, leaving all abduction and neutral inputs intact.
+        static void LimitEdgeFlexion(float[] v)
+        {
+            for (int i = 0; i < 3; ++i)
+            {
+                v[8 + i] *= .8371f;
+                v[12 + i] *= .76216f;
+            }
+        }
+
         // A small residual from a blocked wrist command can be taken up by
         // individual pads. These are joint requests, never contact samples.
         readonly float[] padOffsets = new float[20];
@@ -613,7 +645,13 @@ namespace Neuralife.VirtualHand
 
         void ApplyGraspConstrainedControls(float[] requested)
         {
-            if (hasPadOffsets && SlidingSurface && RollingPads == 0)
+            if (edgeGrip && SlidingSurface)
+            {
+                Array.Copy(requested, padTargets, padTargets.Length);
+                LimitEdgeFlexion(padTargets);
+                requested = padTargets;
+            }
+            else if (hasPadOffsets && SlidingSurface && RollingPads == 0)
             {
                 for (int i = 0; i < 20; i++)
                     padTargets[i] = Mathf.Clamp01(requested[i] + padOffsets[i]);
@@ -988,6 +1026,17 @@ namespace Neuralife.VirtualHand
                 // Spread turns the plane of flexion around the open-palm normal.
                 if (Mathf.Abs(weight) >= 1e-5f)
                     rotation *= Quaternion.SlerpUnclamped(Quaternion.identity, _nativeDelta[i], weight);
+                // Keep the two inner pads apart when both spread inputs
+                // converge. These MCP-local axes are the normal of the
+                // calibrated support plane in the loaded Elena pose.
+                if (GuardEdgeSpread && (spreadControl == 11 || spreadControl == 15))
+                {
+                    float inward = Mathf.Clamp01(1f - v[11] - v[15]);
+                    Vector3 axis = spreadControl == 11
+                        ? new Vector3(.91790f, -.17703f, -.35514f)
+                        : new Vector3(-.93545f, .26171f, .23756f);
+                    rotation *= Quaternion.AngleAxis(3f * inward, axis);
+                }
                 int control = _nativeFlexControl[i];
                 if (ManualClosure && control >= 4 && _closureDelta[i].w < 1f)
                 {
@@ -1059,8 +1108,7 @@ namespace Neuralife.VirtualHand
         {
             if (control >= 0) return Mathf.Clamp01(v[control]);
             if (control == -2)
-                return (Mathf.Clamp01(v[4]) + Mathf.Clamp01(v[8]) +
-                        Mathf.Clamp01(v[12]) + Mathf.Clamp01(v[16])) * 0.25f;
+                return loadedArch ?? MeanArch(v);
             if (control == -3)
             {
                 float sum = Mathf.Clamp01(v[0]) + Mathf.Clamp01(v[1]) + Mathf.Clamp01(v[2]);

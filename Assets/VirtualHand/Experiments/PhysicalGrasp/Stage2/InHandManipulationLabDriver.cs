@@ -162,6 +162,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             public ulong target_commit_host_physics_step;
             public bool target_clamped;
             public string target_refusal;
+            public int contact_set_ready_frames;
             public bool has_owner;
             public string owner_hand;
             public string grasp_mode;
@@ -444,6 +445,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if (hand && hand.handDriver && hand.handDriver.GraspDeskSampler == hand)
             {
                 hand.handDriver.GraspDeskSampler = null;
+                hand.handDriver.GuardEdgeSpread = false;
+                hand.handDriver.SetEdgeGrip(false, false);
                 hand.handDriver.SlidingSurface = null;
                 hand.handDriver.RollingPads = 0;
                 hand.handDriver.ResetPadOffsets();
@@ -542,6 +545,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     supportSurfaceCollider ? supportSurfaceCollider.bounds : default, null);
                 hand.handDriver.GraspDeskSampler = hand;
                 hand.handDriver.SlidingSurface = _sweptProp;
+                hand.handDriver.GuardEdgeSpread = SelectedScenario ==
+                    InHandManipulationScenario.FingerTransferRegrasp;
+                hand.handDriver.SetEdgeGrip(hand.handDriver.GuardEdgeSpread, false);
             }
             palmRecorder.ClearAcceptedRuntimeObservations();
             _records.Clear();
@@ -590,6 +596,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 PrepareStage(stage);
             float u = stage.Repeats <= 1 ? 1f :
                 Mathf.Clamp01(_stageRepeat / (float)(stage.Repeats - 1));
+            if (SelectedScenario == InHandManipulationScenario.FingerTransferRegrasp &&
+                stage.Action == StageAction.RecoverySeparation)
+                contactDriver.handSamplers[0].handDriver.SetEdgeGrip(false, false);
             ApplyFingerCurls(FingerContactHand.Left, stage.StartCurls,
                 stage.EndCurls, u);
             ApplyFingerCurls(FingerContactHand.Right, OpenCurls, OpenCurls, 1f);
@@ -643,6 +652,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 _contactSetReadyFrames=0;
             }
             var sampler=contactDriver.handSamplers[0];
+            if (SelectedScenario == InHandManipulationScenario.FingerTransferRegrasp &&
+                stage.Epoch == _stages[0].Epoch && stage.Action != StageAction.RecoverySeparation)
+                sampler.handDriver.SetEdgeGrip(true, authorized);
             skinClear=hasObservation && sampler.TryReadAcceptedSkin(identity.Epoch,identity.Revision,out var observed) &&
                 skinGuard.Clear(sampler,observed,target.transform.worldToLocalMatrix,target.shape,target.DimensionsM*.5f);
             if(hasObservation && !skinClear){
@@ -1197,8 +1209,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     // then use live skin projections to refine the four contacts.
                     var turn = boxTransfer
                         ? Quaternion.Inverse(sampler.PalmReference.rotation *
-                            Quaternion.LookRotation(new Vector3(.193f, -.195f, .962f),
-                                new Vector3(.965f, .215f, -.150f)))
+                            (alignmentMask == Mask(0, 1)
+                                ? Quaternion.LookRotation(new Vector3(.41603f, -.89970f, -.13215f),
+                                    new Vector3(.90125f, .38860f, .19166f))
+                                : Quaternion.LookRotation(new Vector3(.64027f, -.76086f, -.10553f),
+                                    new Vector3(.74433f, .58059f, .32999f))))
                         : Quaternion.FromToRotation(sampler.PalmReference.rotation * PadDirection, Vector3.down);
                     _trackedWrist[0].rotation = Quaternion.RotateTowards(before.rotation,
                         (turn * before.rotation).normalized, MaxAcquisitionRotationDeg).normalized;
@@ -1305,6 +1320,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 // Fit the upper face to the measured index, middle and ring
                 // pads. The thumb must clear the front edge during descent.
                 var labels = sampler.DistalFingerByVertex;
+                // A precision pinch has one pad on top. Unloaded digits
+                // still participate in the skin sweep, never the plane fit.
+                int supportCount = alignmentMask == Mask(0, 1) ? 1 : 3;
                 var normal = Vector3.up;
                 Span<Vector3> pads = stackalloc Vector3[3];
                 Span<float> depths = stackalloc float[3];
@@ -1314,10 +1332,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     for (int i = 0; i < skin.Count; i++)
                     {
                         int f = labels[i] - 1;
-                        if ((uint)f >= 3) continue;
+                        if ((uint)f >= supportCount) continue;
                         float d = Vector3.Dot(skin[i], normal);
                         if (d < depths[f]) { pads[f] = skin[i]; depths[f] = d; }
                     }
+                    if (supportCount == 1 && Finite(depths[0])) break;
                     if (!Finite(depths[0] + depths[1] + depths[2])) { _trackedWrist[0] = before; return; }
                     Vector3 axis = Vector3.Cross(pads[1] - pads[0], pads[2] - pads[0]).normalized;
                     if (axis.sqrMagnitude < .5f) break;
@@ -1329,7 +1348,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     Quaternion.FromToRotation(normal, Vector3.up), MaxAcquisitionRotationDeg).normalized;
                 var corner = target.transform.position + target.DimensionsM * .5f;
                 float top = float.PositiveInfinity;
-                for (int j = 0; j < 3; j++)
+                for (int j = 0; j < supportCount; j++)
                     top = Mathf.Min(top, (pivot + turnDelta * (pads[j] - pivot)).y);
                 float dy = corner.y + SlideGapM - top;
                 float dz = float.NegativeInfinity;
@@ -1342,6 +1361,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     dz = Mathf.Max(dz, corner.z - v.z + Mathf.Sqrt(SlideGapM * SlideGapM - above * above));
                 }
                 if (!Finite(dz)) dz = correction.z;
+                // Clear the thumb laterally before descent. Clamping a diagonal
+                // step can otherwise drive the thumb straight into the rim.
+                if (supportCount == 1)
+                {
+                    const float roundingMargin = .00001f;
+                    dz += roundingMargin;
+                    dy = dz > roundingMargin * 2f ? 0f : dy * AcquisitionCorrectionGain;
+                }
                 correction = Vector3.ClampMagnitude(new Vector3(correction.x, dy, dz), MaxAcquisitionCorrectionM);
                 _trackedWrist[0].rotation = (turnDelta * before.rotation).normalized;
                 _trackedWrist[0].position = before.position + correction;
@@ -1624,7 +1651,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 _contactSetReadyFrames=Mathf.Min(2,_contactSetReadyFrames+1);
                 if(_contactSetReadyFrames<2){
                     _lastTargetAccepted=_lastTargetClamped=false;
-                    _lastTargetRefusal="contact_set_stabilizing";
+                    // Until two consecutive observations agree, the stable set
+                    // still mismatches. Preserve the raw mask and dwell in the trace.
+                    _lastTargetRefusal = "contact_set_mismatch";
                     return;
                 }
             }
@@ -2219,6 +2248,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     executorOutcome.CommitHostPhysicsStep,
                 target_clamped = _lastTargetClamped,
                 target_refusal = _lastTargetRefusal,
+                contact_set_ready_frames = _contactSetReadyFrames,
                 has_owner = hasOwner,
                 owner_hand = hasOwner ? owner.ToString().ToLowerInvariant() : string.Empty,
                 grasp_mode = hasBinding ? binding.Mode.ToString() :
