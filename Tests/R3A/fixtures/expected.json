@@ -1,0 +1,34 @@
+{
+  "purpose": "synthetic_contract_only",
+  "version": "r3/1",
+  "compare_efficiency_abs_tol": 1e-08,
+  "results": {
+    "01_motion_ok.ndjson": {
+      "valid": true,
+      "duration_s": 0.1,
+      "length_mm": 70.0,
+      "straight_mm": 50.0,
+      "efficiency": 0.7142857142857143,
+      "grasp_success": null
+    },
+    "02_motion_gap.ndjson": {
+      "valid": false,
+      "reason": "sequence_gap",
+      "efficiency": null
+    },
+    "03_eg_ok.ndjson": {
+      "confirmed_count": 1,
+      "target_id": "cupA",
+      "confirmed_us": 800000,
+      "reason": "same_target",
+      "preview_only": true
+    },
+    "04_eg_switch.ndjson": {
+      "confirmed_count": 0,
+      "target_id": null,
+      "confirmed_us": null,
+      "reason": "target_changed",
+      "preview_only": true
+    }
+  }
+}

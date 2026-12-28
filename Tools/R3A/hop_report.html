@@ -1,0 +1,31 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>张手和握拳 · 15 人复核</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f0f5f7;color:#17304a;font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1190px;margin:auto;padding:26px}header{border-top:5px solid #177768;padding:10px 0}small{color:#126752;letter-spacing:2px;font-weight:700}
+h1{font-size:clamp(22px,3vw,34px);margin:6px 0}h2{margin:0}p{margin:5px 0;color:#415c71}
+article,footer{background:white;border:1px solid #d6e2e6;border-radius:10px;padding:20px;margin:14px 0}
+h3{font-size:17px;margin-bottom:8px}div{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:right}
+td,th{border-bottom:1px solid #deebef;padding:8px 10px}th{background:#eff5f6;font-size:14px}td:first-child,th:first-child{text-align:left}
+tbody tr:nth-child(2),article div:last-child tbody tr:nth-child(even){background:#e1f2ef;color:#135d54;font-weight:600}
+select{background:white;border:1px solid #90acb6;padding:9px 16px;border-radius:6px;font:inherit;color:#17304a}
+a{color:#116857;margin-right:12px;display:inline-block}label{font-weight:600}
+@media(max-width:660px){main{padding:14px 8px}article,footer{padding:12px}table{font-size:14px}h3{font-size:15px}}
+</style></head><body><main>
+<header><small>NEURALIFE　/　R3 A　　OFNER 2017 · MI</small><h1>张手、握拳与静息误启动</h1>
+<p>公开历史脑电回放　·　每人 R01–06 训练，R07–08 校准对照，R09–10 测试。滚动规则在 S13–15 复核前已锁定。</p></header>
+<label for="who">查看分组或个人　</label><select id="who"><!--options--></select>
+<!--groups-->
+<footer><strong>如何读表</strong>
+<p>浅绿行是本轮候选。三类等量，准确率包含拒判，与平衡准确率相同。互判只计张手和握拳相互误认。方向二选一只在已知有动作时比较两者得分。</p>
+<p>连续命中指提示后 0.5 至 2.5 秒内出现过正确动作，允许同一段也出现反向输出。无反向命中进一步排除这类冲突。误启动只计静息时从非动作切入动作。静息动作秒数也含前段延续的动作。中位延迟只统计命中段。</p>
+<p>联合验收与上轮比较。提示和连续两种模式的张手、握拳命中均须保持，静息误判和误启动均须减少。另检查总体、方向、反向输出、正确启动、无反向命中、静息动作时长与受影响静息段。各组单独判定。</p>
+<a href="metrics.csv">分组指标</a><a href="trials.csv">逐试次</a><a href="segments.csv">连续输出</a><a href="../view/index.html">前 12 人的 14 种算法对照</a>
+<br><a href="lost-open.csv">新增张手漏识别</a><a href="changes.csv">动作命中变化</a><a href="sensitivity.csv">按人配对重采样</a>
+</footer></main><script>
+const box=document.getElementById('who');
+function render(){for(const a of document.querySelectorAll('article'))a.hidden=a.id!==box.value}
+box.onchange=render;render();
+</script></body></html>

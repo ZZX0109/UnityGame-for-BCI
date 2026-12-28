@@ -1,0 +1,17 @@
+{
+  "approved_read_only": false,
+  "source_id": "",
+  "kind": "EEG",
+  "seconds": 5,
+  "clock": "",
+  "hz": null,
+  "units": [],
+  "channels": [],
+  "mapping_verified": false,
+  "amplifier": null,
+  "electrode_map_revision": null,
+  "reference": null,
+  "calibration_generation": null,
+  "clock_map_error_us": null,
+  "operator_approval": null
+}

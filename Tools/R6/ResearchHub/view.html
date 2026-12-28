@@ -18,7 +18,7 @@
 <p class="sub">对当前完整动作的右腕三轴分别加入零均值高斯噪声。用相同的三个种子重跑每档，比较与无噪声结果的绝对差。路径效率的差值单位为百分点。此处不叠加断流，噪声水平为测试设定。</p>
 <div class="scroll" id="sensitivity"></div></details></section>
 <section class="pane" hidden><h2>输入与控制权限</h2><p>合成事件按执行时钟排列。眼动和手追踪只观察，已解码的脑电或肌电意图可请求单步模拟动作。</p><div class="chips tabs"><button class="on" id="instant">单步仲裁</button><button id="confirmed">持续确认与超时</button><button id="conflict">脑电与肌电异步冲突</button></div><p class="sub" id="policy"></p><div class="line"><button id="advance" class="accent">下一步</button><button id="showall">查看全部</button><button id="reset">从头复查</button></div><div class="panel scroll" id="signals"></div><small>STOP 撤销同一时刻的动作。重开需新会话，上一会话迟到的输入不可复用。示例不进行原始信号解码。</small></section>
-<section class="pane" hidden><div class="bar"><h2>跨分支验收清单</h2><button class="accent" id="download">导出本次验收 JSON</button></div><p>记录本机复测结果。当前会话内保留，关闭前请导出。R4 入口需单独检出，链接指向固定版本的文档。</p>
+<section class="pane" hidden><div class="bar"><h2>跨分支验收清单</h2><button class="accent" id="download">导出本次验收 JSON</button></div><p>记录本机复测结果。当前会话内保留，关闭前请导出。R4 已模块化接入。链接指向独立来源的固定版本，当前整合 SHA 见 Unity 导航。</p>
 <div class="line"><input type="search" id="search" placeholder="搜索钥匙、轮椅、M08…" aria-label="搜索任务"><select aria-label="分支" id="branch"><option value="">全部分支</option></select><b id="count"></b></div><div class="panel scroll" id="catalog"></div>
 <div class="panel"><h3>各分支离线命令</h3><div id="commands"></div></div></section>
 <div class="bar"><small>仅用于工程调试 · 不作临床评价</small><button id="save">导出当前分析 JSON</button></div>
@@ -121,7 +121,7 @@ for(let v of checklist)if(!seen.has(v.branch)){seen.add(v.branch);make('option',
 function catalog(){let q=$('search').value.trim().toLowerCase(),b=$('branch').value;
 let t=table($('catalog'),['编号','功能与版本','入口与复测重点','本机状态','备注']);for(let v of checklist){if(b&&b!==v.branch||![v.code,v.name,v.check,v.entry].join(' ').toLowerCase().includes(q))continue;
 let c=row(t,[v.code,v.name,v.entry,'','']);let a=make('a',make('small',c[1]),v.sha.slice(0,8)+' ↗');a.href=v.url;a.target='_blank';a.rel='noreferrer';
-if(v.separate)make('small',c[1],'需独立检出').className='warn';make('small',c[2],v.check);
+if(v.separate)make('small',c[1],'独立来源 · 已接入').className='warn';make('small',c[2],v.check);
 let s=make('select',c[3]);s.setAttribute('aria-label',v.code+' 状态');for(let l of ['待验','离线已验','桌面已验','现场已验','失败','阻塞'])make('option',s,l);s.value=v.status;s.onchange=()=>v.status=s.value;
 let i=make('input',c[4]);i.placeholder='现象或日志编号';i.value=v.note;i.oninput=()=>v.note=i.value}
 $('count').textContent=t.rows.length+' / '+checklist.length+' 项'}

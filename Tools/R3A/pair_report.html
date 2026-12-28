@@ -1,0 +1,49 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>张手与握拳 · 15 人配对复测</title>
+<style>
+*{box-sizing:border-box}body{background:#f1f5f7;color:#153346;font:15px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;margin:0;font-variant-numeric:tabular-nums}
+main{max-width:1160px;margin:24px auto;padding:0 18px}header{border-top:5px solid #137264;padding:15px 0}small,a{color:#126659;font-weight:600}a{margin-right:16px}
+h1{font-size:clamp(23px,3vw,34px);margin:4px 0}h2{font-size:18px;margin:0}p{color:#466177;margin:5px 0 12px}
+section{border:1px solid #d6e2e8;border-radius:10px;background:white;margin-bottom:14px;padding:18px}
+div{overflow:auto}table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap}
+th,td{border-bottom:1px solid #dde7ed;padding:8px 12px}th{background:#edf3f5;font-size:14px}td:first-child,th:first-child{text-align:left}
+.focus{background:#ddf3ec;color:#135b4f;font-weight:650}select{font:inherit;padding:7px;border-radius:6px;background:white;color:inherit}
+aside{margin:10px 0 0;border-left:4px solid #bd8b3e;background:#fffaea;padding:10px 12px}
+@media(max-width:700px){main{padding:0 8px;margin:8px auto}section{padding:10px}td,th{padding:7px 9px}}
+</style></head><body><main>
+<header><small>NEURALIFE　/　R3 A　　OFNER 2017 · MI</small>
+<h1>张手与握拳能区分开吗？</h1>
+<p>公开历史脑电 · 每人 6 轮训练，2 轮验证，2 轮复测。所有人的同一批测试轮在上轮均已使用。</p>
+<label>查看结果　<select id="group"></select></label><aside id="guard"></aside></header>
+<section><h2>提示后 2.5 秒 · 三分类</h2><p id="cueInfo"></p><div id="cue"></div>
+<p>方向二选一只在已知有动作时比较两种方向。互判统计实际发出的反向指令。上轮取消拒判行用上轮最高分强制分类。</p></section>
+<section><h2>连续控制 · 每 250 毫秒判断一次</h2><p id="info"></p><div id="stream"></div>
+<p>命中允许同一段也出现反向输出。纯命中要求有正确动作且全段无反向指令。静息误启动从非动作转为动作才计数，动作秒数还包括延续输出。仅修正方向、仅静息否决是两个拆分实验。</p>
+<p>同向去重是额外的单次指令实验，基于上轮滚动输出。两次减少均来自 S14 的静息片段。受影响的静息段仍为 74 段，首次误触发依然存在。持续控制不启用此规则。</p></section>
+<section><h2>分算法对照 · 提示模式</h2><p>以下单项方法分别以 0.5 判断是否动作及动作方向，不拒判。含早期信号的对照未纳入融合。</p><div id="methods"></div></section>
+<p>浅绿行为候选。通过标记按选中分组与上轮滚动比较，整体达标也不能保证每个人达标。没有现场 EEG 或硬件验证。</p>
+<a href="metrics.csv">完整指标</a><a href="changes.csv">逐条变化</a><a href="intervals.csv">按人重采样</a>
+</main><script>
+const {data,names,guards}=/*DATA*/;
+const el=k=>document.getElementById(k);
+const groups={all:'全部 15 人',history:'原 S01、02、04',last3:'S13–15 回归对照'};
+for(const k of Object.keys(data))el('group').add(new Option(groups[k]||k,k));
+function table(id,cols,keys,fn){
+el(id).innerHTML='<table><thead><tr>'+cols.split(' ').map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+keys.map(k=>'<tr class="'+(k==='fused'?'focus':'')+'"><td>'+names[k]+'</td>'+fn(k).map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+}
+function draw(){
+const key=el('group').value,d=data[key],g=guards[key],n=d.aligned.cue.n/3;
+el('guard').textContent='本组提示任务'+(g.cue?'通过':'未通过')+'，连续控制'+(g.trace?'通过':'未通过')+'。验收分别保护张手和握拳命中，同时检查误触发、反向输出等指标。';
+el('cueInfo').textContent='张手、握拳、静息各 '+n+' 次，拒判计错。准确率与平衡准确率相同。';
+el('info').textContent='张手、握拳各 '+n+' 段，有标记静息合计 '+2*n+' 秒。';
+const pct=x=>(100*x).toFixed(1)+'%';
+const cue=k=>{let c=d[k].cue;return [pct(c.accuracy),c.open_tp,c.close_tp,c.cross,c.rest_active,c.rejected,pct(c.direct/(2*n))]};
+const label='方案 准确率 张手 握拳 互判 静息判动作 拒判 方向二选一';
+table('cue',label,['previous','aligned','argmax','fused'],cue);
+table('stream','方案 张手 握拳 纯命中 正确启动 含反向 误启动 次/分钟 静息动作秒',['previous','aligned','fused','reroute','veto','repeat'],k=>{let t=d[k].trace;return [t.OPEN_hit,t.CLOSE_hit,t.clean??t.clean_hits,t.correct_start,t.opposite,t.entries,t.per_min.toFixed(2),t.rest_hops/4]});
+table('methods',label,Object.keys(d).filter(k=>!['previous','aligned','argmax','fused','reroute','veto','repeat'].includes(k)),cue);
+}
+el('group').onchange=draw;draw();
+</script></body></html>

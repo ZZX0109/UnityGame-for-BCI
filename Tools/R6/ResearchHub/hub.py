@@ -53,8 +53,8 @@ def catalog():
     ],1):
         code = f"M{n:02d}"
         add(2,code,name,"Neuralife/R5/"+code,check+"。先复核离线样例。")
-    add(0,"R4·BCI","脑电协议与模拟终端","独立检出 · BCIMotorLab","复核重复抓握与停止时序，不连接设备。")
-    add(1,"R4·OTH","通用抓放、工具与触觉","Neuralife/R4/Open Interaction Lab","独立检出。复查双杯脱落、重新接取与反馈。")
+    add(0,"R4·BCI","脑电协议与模拟终端","Project Dashboard · 三手联动 / BCIMotorLab","复核重复抓握与停止时序，不连接设备。")
+    add(1,"R4·OTH","通用抓放、工具与触觉","Neuralife/R4/Open Interaction Lab","按独立来源复查双杯脱落、重新接取与反馈。")
     return entries
 
 

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>张手与静息误启动 · 历史脑电逐试次对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f7;color:#192f41;font:15px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1140px;margin:auto;padding:32px 24px}header{border-top:5px solid #147563;padding-top:17px}h1{font-size:clamp(24px,4vw,34px);margin:5px 0}
+h2{font-size:19px;margin:0 0 10px}p{margin:7px 0;color:#405568}.eyebrow{color:#126a60;font-size:13px;font-weight:bold;letter-spacing:1.5px}
+nav,.line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}nav{margin-top:18px}button,select{cursor:pointer;border:1px solid #b3c5cb;background:white;color:#1b3949;font:inherit;padding:6px 14px;border-radius:6px}
+button[aria-pressed=true]{background:#143953;color:white;border-color:#143953}button:hover,select:hover{border-color:#137d72}
+article{background:white;border:1px solid #dbe4e8;border-radius:10px;margin:14px 0;padding:20px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.grid article{margin:14px 0 0}
+.row{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:6px;padding:6px 0;border-top:1px solid #edf0f1;align-items:center}
+.row b,.row span{text-align:right}.bar{height:5px;background:#e7eef1;margin:4px 0;border-radius:4px}.bar i{display:block;height:5px;border-radius:4px;background:#7891a4}.bar i.new{background:#0c8474}
+.muted{font-size:13px;color:#587080}.note{border-left:4px solid #aa650f;padding:5px 12px;background:#fff6e8;margin:14px 0;color:#674211}
+.table{overflow:auto}table{width:100%;border-collapse:collapse;margin:9px auto;white-space:nowrap}th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #e7ecee}th{background:#f4f6f8;font-size:13px;color:#4f6574}td{font-size:14px}
+.good{color:#04735c;font-weight:bold}.bad{color:#9b4222}.frame{display:inline-block;min-width:30px;text-align:center;margin:1px;font-size:12px;border-radius:4px;line-height:26px}
+.OPEN{color:#08489e;background:#deecfe}.CLOSE{color:#85411f;background:#ffe6cf}.REJECT{background:#edf0f1;color:#66778a}.REST{background:#d3f2e7;color:#125d4b}
+.line h2{margin:0 auto 0 0}footer{color:#516875;font-size:13px;margin-bottom:30px}strong{color:#1b3949}
+@media(max-width:760px){.grid{grid-template-columns:1fr;gap:0}main{padding:15px 10px}article{padding:12px}.row{font-size:14px}button,select{font-size:13px;padding:5px 9px}}
+</style></head><body>
+<main><header><div class="eyebrow">NEURALIFE　 /　R3 A　 •　 OFNER 2017　 MI</div>
+<h1>张手识别与静息误启动</h1>
+<p>同一批历史脑电逐试次对照　·　R01–06 训练　/　R07–08 选模型　/　R09–10 复测</p>
+<p class="muted">每人 36 次，三类各 12 次。只使用公开历史运动想象记录，不涉及现场测量或设备控制。</p></header>
+<nav id="subjects" aria-label="受试者"></nav>
+<div id="explain"></div><div class="grid" id="summary"></div>
+<article><div class="line"><h2>逐试次核对</h2><button id="cue">有提示分类</button><button id="monitor">连续监测</button>
+<select id="filter" aria-label="参考动作"><option value="OPEN">张手</option><option value="REST">静息</option><option value="CLOSE">握拳</option><option value="">全部</option></select></div>
+<p class="muted" id="description"></p><div id="detail" class="table"></div></article>
+<article><h2>怎样读这些数字</h2>
+<p>有提示分类在提示后 2.5 秒输出一次。最高分低于 0.60 就拒判。总准确率的分母包含拒判。三类等量，平衡准确率与总准确率相同。分数未经概率校准。</p>
+<p>连续监测以 250 毫秒为步长，先对整轮推理，再用标签统计提示后 0.5 至 2.5 秒的输出。静息误启动按非动作进入动作计数。若进入静息前已在输出动作，会计入动作时长，未计入新启动。</p>
+<p>动作命中指区间内至少输出一次正确方向，可能伴有错误方向或延续较早的动作。另列正确新启动试次。每人的静息只有 24 秒，每分钟的数值仅为折算。</p>
+<div class="muted" id="verification"></div></article>
+<footer>历史记录分析 · 试次编号沿用原始提示顺序。S01 和 S02 已有历史基线，S04 在方法确定后另作复核。原始 EEG 未写入本页。</footer></main>
+<script>
+const data=/*PAYLOAD*/;
+const el=s=>document.getElementById(s);
+const name={OPEN:'张手',CLOSE:'握拳',REST:'静息',REJECT:'拒判'};
+const methods={slow:'低频时序 + 收缩 LDA',tangent:'2 秒切空间',multi:'1 秒和 2 秒切空间均分',short:'1 秒切空间',joint:'低频和切空间均分'};
+const pct=x=>(100*x).toFixed(1)+'%';
+const fmt=x=>Number(x).toFixed(3);
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+let item=data.subjects[0],live=false;
+function grid(title,subtitle,pair,metrics){
+ return '<article><h2>'+title+'</h2><p class="muted">'+subtitle+'</p><div class="row muted">指标<span>原版</span><span>候选版</span></div>'+
+ metrics.map(([label,k,max,format])=>'<div class="row">'+label+pair.map((x,i)=>{
+ const val=typeof k==='function'?k(x):x[k];
+ return '<b>'+(format?format(val):val)+'<div class="bar"><i class="'+(i?'new':'')+'" style="width:'+Math.min(100,val/max*100)+'%"></i></div></b>'}).join('')+'</div>').join('')+'</article>'}
+function draw(){
+ document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===item.id));
+ const reaches=data.frames.filter(r=>r.subject===item.id);
+ const observed=item.continuous.map((s,i)=>({...s,
+   openHits:reaches.filter(r=>r.actual==='OPEN'&&r[(i?'new_':'old_')+'hit']==='True').length,
+   closeHits:reaches.filter(r=>r.actual==='CLOSE'&&r[(i?'new_':'old_')+'hit']==='True').length
+ }));
+ const diagnostic=item.auc.train?'原模型张手得分的区分能力（AUC）从训练内 '+fmt(item.auc.train)+' 降至留一轮验证 '+fmt(item.auc.leave_run_out)+'，测试轮为 '+fmt(item.auc.test)+'。':'本受试者为额外验证，未参与方法设计。';
+ el('explain').textContent=diagnostic;
+ el('explain').className='note';
+ el('summary').innerHTML=grid('有提示分类','原版为 2 秒切空间，候选为'+methods[item.cue],item.cued,[
+ ['总准确率','accuracy',1,pct],['张手命中','open_tp',12,x=>x+'/12'],['误报张手','open_fp',24,x=>x+'/24'],['握拳命中','close_tp',12,x=>x+'/12'],['拒判率','reject_rate',1,pct],['已接受准确率','accepted_accuracy',1,pct]])+
+ grid('连续监测','候选为'+methods[item.stream.split('_')[0]]+'，连续 '+item.stream.split('_')[1]+' 窗确认',observed,[
+ ['静息误启动','entries',12,x=>x+' 次'],['每分钟折算','per_min',30,x=>x+' 次'],['静息时输出动作',x=>x.rest_hops/4,24,x=>x+' 秒'],['有动作的静息试次','rest_trials_active',12,x=>x+'/12'],['动作命中','hits',24,x=>x+'/24'],['其中张手','openHits',12,x=>x+'/12'],['其中握拳','closeHits',12,x=>x+'/12'],['方向正确的新启动','correct_start',24,x=>x+'/24']]);
+ if(item.fbcsp){
+   const f=item.fbcsp;
+   const extra=document.createElement('p');
+   extra.className='muted';extra.textContent='同期备用算法 FBCSP 在相同 36 次中答对 '+f.correct+' 次，张手命中 '+f.opened+'/12，误报张手 '+f.wrong+'/24。';
+   el('summary').firstElementChild.appendChild(extra);
+ }
+ show();
+}
+function tiles(cmd){return cmd.split('|').map(c=>'<span class="frame '+c+'">'+name[c]+'</span>').join('')}
+function show(){
+ el('cue').setAttribute('aria-pressed',!live);el('monitor').setAttribute('aria-pressed',live);
+ const cls=el('filter').value;
+ const rows=(live?data.frames:data.cued).filter(r=>r.subject===item.id&&(!cls||cls===r.actual));
+ el('description').textContent=live?'每组从左至右为连续 8 个输出。右侧数字为这一段内新启动的次数。':'显示最高分类分数和最终命令。绿色文字表示与参考动作一致。';
+ const labels=live?['试次','参考','原版 · 8 窗','新启动','候选 · 8 窗','新启动']:['试次','参考','原版最高分','原版输出','候选最高分','候选输出'];
+ el('detail').innerHTML='<table><thead><tr>'+labels.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.trial)+'</td><td>'+name[r.actual]+'</td>'+['old_','new_'].map(k=>live?'<td>'+tiles(r[k+'commands'])+'</td><td>'+Number(r[k+'entries'])+'</td>':'<td>'+name[r[k+'prediction']]+' '+fmt(r[k+'score'])+'</td><td class="'+(r[k+'command']===r.actual?'good':'bad')+'">'+name[r[k+'command']]+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+}
+function switchMode(x){live=x;el('filter').value=x?'REST':'OPEN';show()}
+for(const s of data.subjects){
+ const b=document.createElement('button'); b.textContent=s.id+({S01:'　张手漏检',S02:'　静息误启动',S04:'　额外验证'}[s.id]||'');
+ b.dataset.id=s.id;b.onclick=()=>{item=s;switchMode(s.id==='S02');draw()};el('subjects').appendChild(b)
+}
+el('cue').onclick=()=>switchMode(false);el('monitor').onclick=()=>switchMode(true);el('filter').onchange=show;
+el('verification').textContent='分块复核通过。两种块长合计 '+data.replay.cued+' 次有提示决策和 '+data.replay.grid+' 次连续决策。重复计算不增加独立试次。';
+draw();
+</script></body></html>
