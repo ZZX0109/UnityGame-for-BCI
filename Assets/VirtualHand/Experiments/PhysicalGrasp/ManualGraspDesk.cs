@@ -47,7 +47,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
     /// <summary>Full arm rig and tabletop objects for the manual lane of PhysicalGraspLab.</summary>
     internal sealed class ManualGraspDesk
     {
-        const float LiftedClearanceM = 0.005f;
+        internal const float LiftedClearanceM = 0.005f;
         static readonly (GraspGeometryTarget.SurfaceShape Shape, Vector3 SizeM, Vector2 DeskOffsetM)[] Props =
         {
             (GraspGeometryTarget.SurfaceShape.Sphere, Vector3.one * 0.030f, new Vector2(-0.105f, 0.117f)),

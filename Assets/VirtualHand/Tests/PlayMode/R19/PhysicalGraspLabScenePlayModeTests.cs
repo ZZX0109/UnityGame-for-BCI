@@ -560,6 +560,34 @@ namespace Neuralife.VirtualHand.PlayTests.R19
         [UnityTest] public IEnumerator MirrorCylinderLeft() =>
             CheckManualDeskProp(407,"left-cylinder",new Vector3(.08f,.1375f,.08f),SeatedHandSide.Left,ManualGripPose.Wrap,GraspMode.Power,true);
 
+        [Test]
+        public void TransferEvidenceRequiresContinuousSupportAndOwnership()
+        {
+            var proof=new DeskTransferEvidence();
+            const ManualGraspState lift=ManualGraspState.Lifted;
+            const ManualGraspState split=ManualGraspState.Separating;
+            bool Giver(int step) => proof.Observe(step,404,lift,true,false,.02f,true,true);
+            bool Receiver(int step,int id=404,bool supported=true) =>
+                proof.Observe(step,id,lift,false,true,.02f,false,supported);
+            bool Open(int step,float gap=.02f) => proof.Observe(step,404,split,true,false,gap,false,true);
+            Assert.False(Giver(1));
+            Assert.False(Open(2));
+            Assert.False(Receiver(3));
+            Assert.False(Receiver(4));
+            Assert.True(Receiver(5));
+            Assert.False(Receiver(6));
+            foreach (string cause in new[]{"no_overlap","changed","gap","missing","twice","low","invalid","lost"})
+            {
+                proof=default;
+                if (cause!="no_overlap") Assert.False(Giver(1));
+                Assert.False(Open(2,cause=="low"?.004f:cause=="invalid"?float.NaN:.02f));
+                if (cause=="twice") Assert.False(Open(3));
+                else if (cause=="lost") Assert.False(proof.Observe(3,404,lift,false,false,.02f,false,true));
+                else if (cause!="gap") Assert.False(Receiver(3,cause=="changed"?406:404,cause!="missing"));
+                for(int i=4;i<9;i++) Assert.False(Receiver(i),cause);
+            }
+        }
+
         [UnityTest] public IEnumerator DeskExchangeBallFromLeft() => Exchange(404,SeatedHandSide.Left);
         [UnityTest] public IEnumerator DeskExchangeBallFromRight() => Exchange(404,SeatedHandSide.Right);
         [UnityTest] public IEnumerator DeskExchangeBoxFromLeft() => Exchange(406,SeatedHandSide.Left);

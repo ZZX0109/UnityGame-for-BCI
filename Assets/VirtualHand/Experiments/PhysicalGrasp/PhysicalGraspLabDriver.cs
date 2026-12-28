@@ -16,6 +16,49 @@ using Neuralife.VirtualHand.UpperLimb;
 
 namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 {
+    // Evidence only. Ownership and the constraint still come from the canonical
+    // coordinator and executor. Never count a separating frame as a received step.
+    public struct DeskTransferEvidence
+    {
+        int lastStep, lastObject, consecutive;
+        bool overlap, separating;
+
+        public bool Observe(int step, int id, ManualGraspState state, bool originalOwner,
+            bool receiverOwner, float clearanceM, bool giverSupport, bool receiverSupport)
+        {
+            if (lastStep+1!=step || lastObject!=id)
+                this=default;
+            lastStep=step;
+            lastObject=id;
+            bool airborne=clearanceM>=ManualGraspDesk.LiftedClearanceM && !float.IsInfinity(clearanceM);
+            if (airborne && originalOwner && !receiverOwner && receiverSupport &&
+                state==ManualGraspState.Lifted && giverSupport)
+            {
+                overlap=true;
+                separating=false;
+                consecutive=0;
+                return false;
+            }
+            // During the giver's release the binding exists for a single physics
+            // step with its spring disabled. The receiving pads must stay present.
+            if (overlap && !separating && consecutive==0 && airborne && originalOwner &&
+                !receiverOwner && state==ManualGraspState.Separating && receiverSupport)
+            {
+                separating=true;
+                return false;
+            }
+            if (overlap && airborne && receiverOwner && !originalOwner && receiverSupport &&
+                state==ManualGraspState.Lifted)
+            {
+                if (++consecutive<3) return false;
+                this=default;
+                return true;
+            }
+            this=default;
+            return false;
+        }
+    }
+
     public enum PhysicalGraspScenario
     {
         LeftCubePlacement = 0,
@@ -505,8 +548,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         int giver=-1;
         int transferTarget;
         internal int CaptureTargetIndex=>giver>=0?transferTarget:0;
-        bool transferOverlap;
-        int receivingSteps;
+        DeskTransferEvidence transferProof;
         bool SupportedBy(FingerContactHand hand,int id)
         {
             if(!contactDriver.TryGetManualGraspProximity(hand,id,out var sample) ||
@@ -550,8 +592,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             foreach (var profile in physicalBodies)
                 profile.gameObject.SetActive(false);
             contactDriver.ManualIntent[0]=contactDriver.ManualIntent[1]=taskBodies==null;
-            transferOverlap=false;
-            receivingSteps=0;
+            transferProof=default;
             TransferCount=0;
             giver=-1;
             _manualDesk = new ManualGraspDesk(manualArmsPrefab, practiceTable, targets, executor,
@@ -625,17 +666,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             {
                 int id=_manualDesk.Targets[transferTarget].objectId;
                 var receiver=(FingerContactHand)(1-giver);
-                bool lifted=TryGetManualGraspFeedback(id,out var state) && state.State==ManualGraspState.Lifted;
-                if(lifted && state.Owner==(FingerContactHand)giver)
-                {
-                    transferOverlap=SupportedBy((FingerContactHand)giver,id) && SupportedBy(receiver,id);
-                    receivingSteps=0;
-                }
-                else if(transferOverlap && lifted && state.Owner==receiver && SupportedBy(receiver,id))
-                {
-                    if(++receivingSteps>=3) { TransferCount++; transferOverlap=false; }
-                }
-                else transferOverlap=false;
+                var original=(FingerContactHand)giver;
+                if (!TryGetManualGraspFeedback(id,out var state)) transferProof=default;
+                else if (transferProof.Observe(ManualStep,id,state.State,state.Owner==original,
+                    state.Owner==receiver,state.TableClearanceM,SupportedBy(original,id),SupportedBy(receiver,id)))
+                    TransferCount++;
             }
             long beforeObservers=System.Diagnostics.Stopwatch.GetTimestamp();
             ManualStepCompleted?.Invoke(this);
