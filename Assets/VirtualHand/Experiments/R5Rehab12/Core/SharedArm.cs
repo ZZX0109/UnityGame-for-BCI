@@ -35,10 +35,13 @@ namespace Neuralife.Rehab
             var v=b-a;
             return Vector2.Distance(p,a+v*(float)Clamp(Vector2.Dot(p-a,v)/v.LengthSquared()));
         }
-        bool Blocked(Vector2 q)
+        readonly Vector2[] sweepStep = new Vector2[8];
+        bool Blocked(Vector2 q,out Vector2 tip)
         {
             Checks++;
-            var e=Elbow(q); var tip=FK(q);
+            var e=Elbow(q);
+            var dir=Dir(q.X+q.Y);
+            tip=e+.235f*dir+.045f*dir;
             if(e.Y<.015 || tip.Y<(Holding?.073f:.035f)) return true;
             var neighbour=Target=="A"?B:A;
             if(Holding && Math.Abs(neighbour.X-tip.X)<.062f && Math.Abs(neighbour.Y-tip.Y)<.152f) return true;
@@ -50,12 +53,14 @@ namespace Neuralife.Rehab
         public string Solve(Vector2 goal)
         {
             if(Locked || Done)return "stopped";
+            if(!Finite(Q.LengthSquared()) || !Finite(A.LengthSquared()) || !Finite(B.LengthSquared()) ||
+                (Obstacle.HasValue && !Finite(Obstacle.Value.LengthSquared()))) return "invalid_geometry";
             if(!Finite(goal.Length()) || Vector2.Distance(goal,Base)>.56f) return "unreachable";
             if(Math.Abs(Math.Sin(Q.Y))<.0001) return "singular";
             for(int k=0;k<96;k++)
             {
-                if(Blocked(Q)) return "collision";
-                var v=End; var error=goal-v;
+                if(Blocked(Q,out var v)) return "collision";
+                var error=goal-v;
                 if(error.Length()<.0006) return null;
                 Vector2 Perp(Vector2 a)=>new Vector2(-a.Y,a.X);
                 var u=Perp(v-Base); var w=Perp(v-Elbow(Q));
@@ -65,8 +70,10 @@ namespace Neuralife.Rehab
                 if(delta.Length()>.055f) delta=Vector2.Normalize(delta)*.055f;
                 var next=Vector2.Clamp(Q+delta,new Vector2(-.5f,-2.85f),new Vector2(2.7f,-.06f));
                 if(next==Q) return "joint_limit";
-                for(int i=1;i<=8;i++) if(Blocked(Vector2.Lerp(Q,next,i/8f))) return "collision";
-                for(int i=1;i<=8;i++) Sweep.Add(FK(Vector2.Lerp(Q,next,i/8f)));
+                // Publish only a fully checked step, reusing its eight forward poses.
+                for(int i=1;i<=8;i++)
+                    if(Blocked(Vector2.Lerp(Q,next,i/8f),out sweepStep[i-1])) return "collision";
+                for(int i=0;i<sweepStep.Length;i++) Sweep.Add(sweepStep[i]);
                 Q=next;
             }
             return "iteration_limit";
@@ -125,7 +132,7 @@ namespace Neuralife.Rehab
                 case "confirmed": Move(cup+up,"pregrasp");break;
                 case "pregrasp": Move(cup,"approach");break;
                 case "approach":
-                    if(Blocked(Q)) {Collisions++;Halt("collision");return;}
+                    if(Blocked(Q,out _)) {Collisions++;Halt("collision");return;}
                     if(Vector2.Distance(End,Selected)>.009 || Vector2.Distance(End,Target=="A"?B:A)<.058)
                     { Halt("contact_miss");return; }
                     Holding=true; Contacts++; State="closed";Event="contact";break;
@@ -136,7 +143,7 @@ namespace Neuralife.Rehab
                     if(Vector2.Distance(End,Bin)>.002) {Halt("unsupported");return;}
                     Holding=false;State="released";Event="release";break;
                 case "released":
-                    if(StabilitySpeed>.005 || Math.Abs(End.Y-.075)>.002) Halt("unstable");
+                    if(!(StabilitySpeed>=0 && StabilitySpeed<=.005 && Math.Abs(End.Y-.075)<=.002)) Halt("unstable");
                     else Finish("stable");break;
             }
         }
