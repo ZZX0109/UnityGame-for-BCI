@@ -29,6 +29,8 @@ namespace Neuralife.VirtualHand
         {
             Array.Clear(delta, 0, delta.Length);
             Array.Copy(p,original,p.Length);
+            faceNormal = dorsal.normalized;
+            handWidth = width;
             Before = After = MaxCorrection = 0;
             float scale = Mathf.Clamp(width / .062f, .65f, 1.4f);
             for (int f = 0; f < 5; f++)
@@ -117,6 +119,159 @@ namespace Neuralife.VirtualHand
                 delta[f] = target;
             }
             else delta[f] = Vector3.ClampMagnitude(delta[f] + offset, FingerLimit);
+        }
+
+        // A tapered arm, separate from the palm capsules. Move the hand coherently
+        // before allowing a small pad correction. Never move the measured joints.
+        internal bool ProtectForearm(Vector3 wrist, Vector3 elbow)
+        {
+            Vector3 axis = elbow - wrist;
+            if (axis.sqrMagnitude < .01f || (original[0].position-wrist).sqrMagnitude > .36f) return false;
+            Vector3 end = elbow - axis * .04f;
+            float reach = axis.magnitude*.96f;
+            Vector3 unit=axis.normalized;
+            // A tip that has already gone past the axis cannot choose the normal.
+            // Select the near side from the palm centre, then solve the whole
+            // hand against the same supporting plane (including the wrist cap).
+            Vector3 centre=(segments[15].a+segments[18].a+segments[16].b+segments[17].b)*.25f+WristOffset;
+            Vector3 radial=Vector3.ProjectOnPlane(centre-wrist,unit);
+            if(radial.sqrMagnitude<1e-7f) radial=Vector3.ProjectOnPlane(faceNormal,unit);
+            if(radial.sqrMagnitude<1e-7f) radial=Vector3.Cross(unit,Mathf.Abs(unit.y)<.9f?Vector3.up:Vector3.right);
+            // Prefer the local palm contact over the palm centre when sliding
+            // across the arm. Stay on the incoming side of the limb.
+            Vector3 normal=radial.normalized;
+            float nearest=float.MaxValue;
+            for(int i=15;i<segments.Length;i++)
+            {
+                var c=segments[i];
+                Vector3 g=Gap(c.a+WristOffset,c.b+WristOffset,wrist,end);
+                if(g.sqrMagnitude<nearest && g.sqrMagnitude>.000025f && Vector3.Dot(g,radial)>0)
+                { nearest=g.sqrMagnitude; normal=g.normalized; }
+            }
+
+            float push=0;
+            foreach(var s in segments)
+            {
+                Vector3 a=s.a+delta[s.finger], b=s.b+delta[s.finger];
+                float t=Mathf.Clamp01(Vector3.Dot((a+b)*.5f-wrist,unit)/reach);
+                float radius=Mathf.Lerp(.0305f,.044f,t)+s.r;
+                float gap=Gap(a,b,wrist,end).magnitude;
+                if(gap>=radius+.002f) continue;
+                Before=Mathf.Max(Before,radius-gap);
+                // Sample the cap and segment interior. A finger around the
+                // outside of the arm is allowed to wrap rather than flatten.
+                for(int j=0;j<=4;j++)
+                {
+                    Vector3 v=Vector3.Lerp(a,b,.25f*j)-wrist;
+                    float axial=Vector3.Dot(v,unit);
+                    v-=unit*Mathf.Clamp(axial,0,reach);
+                    float y=Vector3.Dot(normal,v);
+                    float square=radius*radius-(v-normal*y).sqrMagnitude;
+                    if(square<=0 || v.sqrMagnitude>(radius+.003f)*(radius+.003f)) continue;
+                    push=Mathf.Max(push,Mathf.Sqrt(square)-y+.001f);
+                }
+            }
+            if(push<=0) return false;
+            Translate(normal * push);
+            foreach(var s in segments)
+            {
+                Vector3 a=s.a+delta[s.finger], b=s.b+delta[s.finger];
+                float t=Mathf.Clamp01(Vector3.Dot((a+b)*.5f-wrist,unit)/reach);
+                float radius=Mathf.Lerp(.0305f,.044f,t)+s.r;
+                After=Mathf.Max(After,radius-Gap(a,b,wrist,end).magnitude);
+            }
+            return true;
+        }
+
+        void Translate(Vector3 amount)
+        {
+            var move=Vector3.ClampMagnitude(WristOffset+amount,.032f)-WristOffset;
+            for(int i=0;i<delta.Length;i++) delta[i]+=move;
+        }
+
+        // A continuous palm face fills gaps between metacarpal capsules. Keep
+        // the approach side while touching, so a tip crossing the midplane by a
+        // few mm is not ejected out of the opposite side on the next frame.
+        readonly float[] side = new float[5];
+        readonly Vector3[] padPush = new Vector3[5];
+        Vector3 faceNormal;
+        float handWidth;
+        internal void ResetFace() => Array.Clear(side,0,side.Length);
+        internal static bool ProtectPalms(HandDisplayContacts l, HandDisplayContacts r)
+        {
+            if (l == null || r == null) { l?.ResetFace(); r?.ResetFace(); return false; }
+            if ((l.original[0].position-r.original[0].position).sqrMagnitude > .16f)
+            { l.ResetFace(); r.ResetFace(); return false; }
+            // Compute both sides before applying either correction.
+            Vector3 a=l.MeasureFace(r), b=r.MeasureFace(l);
+            // Share a deep overlap between the wrists before rotating fingers.
+            // Avoid cancellation when both hands report the same normal.
+            Vector3 direction = a.sqrMagnitude>=b.sqrMagnitude?a:-b;
+            if (direction.sqrMagnitude < 1e-12f) return false;
+            Vector3 separate=Vector3.ClampMagnitude(direction*.49f,.026f);
+            l.ResolveFace(separate);
+            r.ResolveFace(-separate);
+            return true;
+        }
+
+        Vector3 MeasureFace(HandDisplayContacts other)
+        {
+            var p=other.original;
+            Vector3 n=other.faceNormal;
+            Vector3 origin=p[0].position+other.WristOffset-n*.003f;
+            Vector3 along=Vector3.ProjectOnPlane(p[12].position-p[0].position,n);
+            float length=along.magnitude;
+            Array.Clear(padPush, 0, padPush.Length);
+            if (length < 1e-5f || n.sqrMagnitude < .5f) { ResetFace(); return Vector3.zero; }
+            Vector3 across=Vector3.Cross(n,along.normalized);
+            along.Normalize();
+            Vector3 max=Vector3.zero;
+            for(int f=0;f<5;f++)
+            {
+                var root=segments[3*f].a+delta[f]-origin;
+                float sign=side[f];
+                float depth=0;
+                for(int k=0;k<3;k++)
+                {
+                    var s=segments[f*3+k];
+                    for(int j=0;j<=2;j++)
+                    {
+                        Vector3 point=Vector3.Lerp(s.a,s.b,j*.5f)+delta[f]-origin;
+                        float z=Vector3.Dot(point,along);
+                        float x=Mathf.Abs(Vector3.Dot(point,across));
+                        float y=Vector3.Dot(point,n);
+                        float w=Mathf.Lerp(.37f,.58f,Mathf.Clamp01(z/length))*other.handWidth;
+                        float edge=Mathf.Min(w-x,Mathf.Min(z+.009f,length+.005f-z));
+                        if(edge<=0 || Mathf.Abs(y)>.031f) continue;
+                        float thick=Mathf.Clamp(other.handWidth*.22f,.011f,.018f)+s.r;
+                        if(Mathf.Abs(y)>thick+.003f) continue;
+                        if(sign==0){
+                            float approach=Vector3.Dot(root,n);
+                            sign=Mathf.Sign(Mathf.Abs(approach)>.006f?approach:y);
+                        }
+                        depth=Mathf.Max(depth,(thick-sign*y)*Mathf.SmoothStep(0,1,edge/.008f));
+                    }
+                }
+                side[f]=depth>0?sign:0;
+                padPush[f]=n*(sign*depth);
+                Before=Mathf.Max(Before,depth);
+                if(padPush[f].sqrMagnitude>max.sqrMagnitude)max=padPush[f];
+            }
+            return max;
+        }
+
+        void ResolveFace(Vector3 shift)
+        {
+            delta[Palm]+=shift;
+            for(int f=0;f<5;f++)
+            {
+                Vector3 v=padPush[f];
+                float needed=Mathf.Max(0,v.magnitude-2*Vector3.Dot(shift,v.normalized));
+                Vector3 local=delta[f]+shift-delta[Palm];
+                if(v.sqrMagnitude>0) local=Vector3.ClampMagnitude(local+v.normalized*needed,.012f);
+                After=Mathf.Max(After,Mathf.Max(0,v.magnitude-Vector3.Dot(delta[Palm]+local-delta[f]+shift,v.normalized)));
+                delta[f]=delta[Palm]+local;
+            }
         }
 
         // Only called AFTER raw contact sampling, joint ownership and anchor updates.

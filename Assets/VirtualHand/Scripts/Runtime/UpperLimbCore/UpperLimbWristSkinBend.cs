@@ -117,9 +117,18 @@ namespace Neuralife.VirtualHand.UpperLimb
             surface.Attach(bones, binds, weights);
         }
 
+        // XR can solve again after LateUpdate when resolving display contacts.
+        int trackedFrame = -1;
+        public void RefreshTrackedBend()
+        {
+            if (!IsBound) return;
+            UpdateBendBones();
+            trackedFrame = Time.frameCount;
+        }
+
         void LateUpdate()
         {
-            if (IsBound) UpdateBendBones();
+            if (IsBound && trackedFrame != Time.frameCount) UpdateBendBones();
         }
 
         void UpdateBendBones()

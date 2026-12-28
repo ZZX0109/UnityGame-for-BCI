@@ -71,7 +71,7 @@ namespace Neuralife.VirtualHand
                 }
             }
 
-            rig.Apply(hands[0].frame, hands[1].frame, head);
+            rig.Apply(hands[0].frame, hands[1].frame, head, deferDisplay: true);
             world.Surfaces.Refresh();
             tips.Clear();
             for (int i=0; i<2; ++i)

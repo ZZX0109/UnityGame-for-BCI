@@ -53,6 +53,30 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(frame.GetFingerAngles(1).Spread, Is.EqualTo(-angle).Within(.01f));
         }
 
+        [Test]
+        public void DeepFingerOnPalmStaysOnEntrySideAndClearsOnWithdrawal()
+        {
+            var a=new HandDisplayContacts();
+            var b=new HandDisplayContacts();
+            var p=Hand(.12f);
+            var q=Hand(0);
+            q[0].position=Vector3.zero; q[12].position=Vector3.forward*.09f;
+            for(int i=7;i<=10;i++)
+                p[i].position=new Vector3(0,.009f-(i-7)*.004f,.04f+.01f*(i-7));
+            a.Prepare(p,Vector3.down,.062f);
+            b.Prepare(q,Vector3.up,.062f);
+            HandDisplayContacts.ProtectPalms(a,b);
+            var output=(Pose[])p.Clone();
+            a.Apply(output);
+            Assert.Greater(output[10].position.y+a.WristOffset.y-b.WristOffset.y,.014f);
+            Assert.AreEqual(-.003f,p[10].position.y,.00001f);
+            Assert.LessOrEqual((output[10].position-p[10].position).magnitude,.01201f);
+            a.Prepare(Hand(.6f),Vector3.down,.062f);
+            b.Prepare(q,Vector3.up,.062f);
+            HandDisplayContacts.ProtectPalms(a,b);
+            Assert.AreEqual(Vector3.zero,a.WristOffset);
+        }
+
         static Pose[] Hand(float y)
         {
             var p = new Pose[26];
@@ -88,6 +112,22 @@ namespace Neuralife.VirtualHand.Tests
             left.Apply(p);
             Assert.That(left.MaxCorrection, Is.Zero);
             Assert.That(left.WristOffset, Is.EqualTo(Vector3.zero));
+        }
+
+        [Test]
+        public void OppositeForearmDeflectsPalmWithoutChangingRawPoseOrLatching()
+        {
+            var p = Hand(.026f);
+            var h = new HandDisplayContacts();
+            h.Prepare(p,Vector3.up,.062f);
+            Assert.True(h.ProtectForearm(new Vector3(-.05f,0,.043f),new Vector3(.20f,0,.043f)));
+            Assert.Greater(h.WristOffset.y,.01f);
+            Assert.LessOrEqual(h.WristOffset.magnitude,.03201f);
+            Assert.Less(h.After,h.Before);
+            Assert.AreEqual(.026f,p[10].position.y);
+            h.Prepare(p,Vector3.up,.062f);
+            Assert.False(h.ProtectForearm(Vector3.down,Vector3.down+Vector3.right*.24f));
+            Assert.AreEqual(Vector3.zero,h.WristOffset);
         }
 
         [Test]

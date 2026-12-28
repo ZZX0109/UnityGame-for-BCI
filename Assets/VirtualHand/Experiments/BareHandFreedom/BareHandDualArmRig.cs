@@ -34,7 +34,8 @@ namespace Neuralife.VirtualHand
         internal float MappingMs { get; private set; }
         internal int Calibration(bool left) => (left ? _left : _right)?.Samples ?? 0;
 
-        internal void Apply(BareHandJointFrame left, BareHandJointFrame right, Pose? replayHead = null)
+        internal void Apply(BareHandJointFrame left, BareHandJointFrame right, Pose? replayHead = null,
+                            bool deferDisplay = false)
         {
             double start = Time.realtimeSinceStartupAsDouble;
             if (_left == null) Bind();
@@ -50,11 +51,31 @@ namespace Neuralife.VirtualHand
             HandDisplayContacts.Solve(a, b);
             if (a != null) _left.Apply();
             if (b != null) _right.Apply();
+            if (!deferDisplay) SeparateHands();
             MappingMs = (float)((Time.realtimeSinceStartupAsDouble - start) * 1000);
+        }
+
+        // DailyInteraction samples physical contacts and commits owner updates
+        // first. The visual pass must never supply extra grasp evidence.
+        void SeparateHands()
+        {
+            var a = _left.VisibleContacts;
+            var b = _right.VisibleContacts;
+            bool palms = HandDisplayContacts.ProtectPalms(a, b);
+            if (a == null || b == null) return;
+
+            // Snapshot both sides before re-solving either IK chain.
+            var le = _left.Elbow;
+            var re = _right.Elbow;
+            var lw = _left.Wrist + a.WristOffset;
+            var rw = _right.Wrist + b.WristOffset;
+            if (a.ProtectForearm(rw, re) || palms) _left.ReapplyDisplay();
+            if (b.ProtectForearm(lw, le) || palms) _right.ReapplyDisplay();
         }
 
         internal void DisplayContacts(DailyWorld world)
         {
+            SeparateHands();
             _left.Constrain(world.Surfaces);
             _right.Constrain(world.Surfaces);
         }
@@ -182,6 +203,7 @@ namespace Neuralife.VirtualHand
             readonly UpperLimbForearmSkinTwist _twist;
             readonly SeatedHandSide _side;
             readonly BareHandSkin _fingers;
+            readonly UpperLimbWristSkinBend wristBend;
             Transform[] _contactJoints;
             readonly SkinnedMeshRenderer _upperSkin, _forearmSkin, _palmSkin;
             readonly Quaternion _upperOffset, _forearmOffset, _wristInElbow, _wristInPalm;
@@ -192,6 +214,7 @@ namespace Neuralife.VirtualHand
             float _roll;
             bool _hasPreviousElbow;
             bool _visible;
+            Vector3 _initialOffset;
             bool _reported;
 
             internal Arm(Transform rig, Transform space, UpperLimbForearmSkinTwist twist, Transform shoulder,
@@ -206,7 +229,7 @@ namespace Neuralife.VirtualHand
                 _wrist = wrist;
                 _upperSkin = upperSkin;
                 _forearmSkin = left ? twist.leftForearmSkin : twist.rightForearmSkin;
-                var wristBend = _forearmSkin.GetComponent<UpperLimbWristSkinBend>();
+                wristBend = _forearmSkin.GetComponent<UpperLimbWristSkinBend>();
                 if (!wristBend || !wristBend.IsBound)
                     throw new InvalidOperationException("The published wrist skin did not bind on " + _side + ".");
 
@@ -228,6 +251,7 @@ namespace Neuralife.VirtualHand
                 var middle = BareHandSkin.FindBone(bones, XRHandJointID.MiddleProximal);
                 var index = BareHandSkin.FindBone(bones, XRHandJointID.IndexProximal);
                 var little = BareHandSkin.FindBone(bones, XRHandJointID.LittleProximal);
+                WristCalibration.ApplyLocal(_forearmSkin.sharedMesh, elbow, wrist, little.position - index.position, left);
                 if (!BareHandSkin.TryPalmRotation(middle.position - palm.position, little.position - index.position,
                                                   left, out Quaternion palmRotation))
                     throw new InvalidOperationException("The released hand has a degenerate palm.");
@@ -255,6 +279,7 @@ namespace Neuralife.VirtualHand
             {
                 if (!_fingers.TryPrepare(frame, out palm))
                 {
+                    _fingers.Contacts.ResetFace();
                     SetVisible(false);
                     _hasPreviousElbow = false;
                     _roll = 0;
@@ -267,6 +292,15 @@ namespace Neuralife.VirtualHand
             {
                 if (!_visible) return;
                 if (!_fingers.Contacts.Constrain(surfaces,_space,_space.InverseTransformPoint(_elbow.position))) return;
+                ReapplyDisplay();
+            }
+
+            internal HandDisplayContacts VisibleContacts => _visible ? _fingers.Contacts : null;
+            internal Vector3 Elbow => _space.InverseTransformPoint(_elbow.position);
+            internal Vector3 Wrist => _space.InverseTransformPoint(_wrist.position) - _initialOffset;
+
+            internal void ReapplyDisplay()
+            {
                 // Keep the next raw IK solve independent of display-only avoidance.
                 var elbow = _previousElbow;
                 var normal = _bendNormal;
@@ -279,6 +313,7 @@ namespace Neuralife.VirtualHand
 
             internal void Apply()
             {
+                _initialOffset = _fingers.Contacts.WristOffset;
                 Quaternion palmWorld = _space.rotation * palm.rotation;
                 Quaternion wristRotation = palmWorld * _wristInPalm;
                 Vector3 wristTarget = _space.TransformPoint(palm.position + _fingers.Contacts.WristOffset)
@@ -315,6 +350,7 @@ namespace Neuralife.VirtualHand
                 _wrist.rotation = wristRotation;
                 _twist.ApplyDisplayRoll(_side, _roll, _elbow.InverseTransformDirection(lower));
                 _fingers.ApplyPreparedFingers(palmWorld * Vector3.up);
+                wristBend.RefreshTrackedBend();
                 SetVisible(true);
                 if (!_reported)
                 {
