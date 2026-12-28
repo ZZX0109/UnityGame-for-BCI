@@ -531,6 +531,7 @@ namespace Neuralife.VirtualHand
 
         internal bool GuardFreeRing { get; set; }
         internal bool GuardEdgeSpread { get; set; }
+        internal float EdgeExtension { get; set; }
         bool edgeGrip;
         float? loadedArch;
 
@@ -552,12 +553,12 @@ namespace Neuralife.VirtualHand
 
         // Calibrated from Elena's distal support plane. Attenuate only the
         // two longer chains, leaving all abduction and neutral inputs intact.
-        static void LimitEdgeFlexion(float[] v)
+        void LimitEdgeFlexion(float[] v)
         {
             for (int i = 0; i < 3; ++i)
             {
-                v[8 + i] *= .8371f;
-                v[12 + i] *= .76216f;
+                v[8 + i] *= Mathf.Lerp(.8371f, .860865f, EdgeExtension);
+                v[12 + i] *= Mathf.Lerp(.76216f, .777706f, EdgeExtension);
             }
         }
 

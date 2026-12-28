@@ -406,9 +406,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         bool SurfaceCylinder => SelectedScenario == InHandManipulationScenario.CylinderTranslation ||
             SelectedScenario == InHandManipulationScenario.CylinderRotationX ||
             SelectedScenario == InHandManipulationScenario.CylinderRotationY;
+        bool EdgeTransfer => SelectedScenario == InHandManipulationScenario.FingerTransferRegrasp ||
+            SelectedScenario == InHandManipulationScenario.FingerGaiting;
         bool GuardedApproach => SurfaceCylinder || SelectedScenario==InHandManipulationScenario.BoxRotation ||
-            SelectedScenario==InHandManipulationScenario.FingerTransferRegrasp ||
-            SelectedScenario==InHandManipulationScenario.FingerGaiting || SelectedScenario==InHandManipulationScenario.GraspModeSwitch;
+            EdgeTransfer || SelectedScenario==InHandManipulationScenario.GraspModeSwitch;
 
         GraspGeometryTarget _sweptProp;
         float _originalFingerStop;
@@ -547,8 +548,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 hand.handDriver.GraspDeskSampler = hand;
                 hand.handDriver.SlidingSurface = _sweptProp;
                 hand.handDriver.GuardFreeRing = SurfaceCylinder;
-                hand.handDriver.GuardEdgeSpread = SelectedScenario ==
-                    InHandManipulationScenario.FingerTransferRegrasp;
+                hand.handDriver.GuardEdgeSpread = EdgeTransfer;
+                // Interpolate between the loaded and extended little-finger
+                // approach planes. Keep the chosen plane through handover.
+                hand.handDriver.EdgeExtension = EdgeTransfer
+                    ? Mathf.InverseLerp(.10f, .05f, _stages[0].StartCurls[4]) : 0f;
                 hand.handDriver.SetEdgeGrip(hand.handDriver.GuardEdgeSpread, false);
             }
             palmRecorder.ClearAcceptedRuntimeObservations();
@@ -598,7 +602,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 PrepareStage(stage);
             float u = stage.Repeats <= 1 ? 1f :
                 Mathf.Clamp01(_stageRepeat / (float)(stage.Repeats - 1));
-            if (SelectedScenario == InHandManipulationScenario.FingerTransferRegrasp &&
+            if (EdgeTransfer &&
                 stage.Action == StageAction.RecoverySeparation)
                 contactDriver.handSamplers[0].handDriver.SetEdgeGrip(false, false);
             ApplyFingerCurls(FingerContactHand.Left, stage.StartCurls,
@@ -654,7 +658,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 _contactSetReadyFrames=0;
             }
             var sampler=contactDriver.handSamplers[0];
-            if (SelectedScenario == InHandManipulationScenario.FingerTransferRegrasp &&
+            if (EdgeTransfer &&
                 stage.Epoch == _stages[0].Epoch && stage.Action != StageAction.RecoverySeparation)
                 sampler.handDriver.SetEdgeGrip(true, authorized);
             skinClear=hasObservation && sampler.TryReadAcceptedSkin(identity.Epoch,identity.Revision,out var observed) &&
@@ -998,9 +1002,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                                   InHandManipulationScenario.FingerGaiting
                                 ? -0.0065f
                             : DesiredAcquisitionSignedDistanceM;
-                    if (SelectedScenario == InHandManipulationScenario.FingerGaiting)
-                        alignmentMask = Mask(0, 1, 2, 3, 4);
-                    else if (SelectedScenario ==
+                    if (SelectedScenario ==
                              InHandManipulationScenario.GraspModeSwitch)
                         alignmentMask = Mask(0, 1, 2, 3);
                     AlignWristToTarget(stage.Shape, stage.FingerMask,
@@ -1201,7 +1203,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // driving the hand to the object centre (which is penetration, not
             // admissible contact evidence).
             Vector3 error;
-            bool boxTransfer = SelectedScenario == InHandManipulationScenario.FingerTransferRegrasp;
+            bool boxTransfer = EdgeTransfer;
             if (stageProgress < AcquisitionClearanceFraction)
             {
                 if (GuardedApproach)
@@ -1214,8 +1216,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                             (alignmentMask == Mask(0, 1)
                                 ? Quaternion.LookRotation(new Vector3(.41603f, -.89970f, -.13215f),
                                     new Vector3(.90125f, .38860f, .19166f))
-                                : Quaternion.LookRotation(new Vector3(.64027f, -.76086f, -.10553f),
-                                    new Vector3(.74433f, .58059f, .32999f))))
+                                : Quaternion.Slerp(
+                                    Quaternion.LookRotation(new Vector3(.64027f, -.76086f, -.10553f),
+                                        new Vector3(.74433f, .58059f, .32999f)),
+                                    Quaternion.LookRotation(new Vector3(.74801f, -.66224f, -.04377f),
+                                        new Vector3(.64289f, .70663f, .29557f)),
+                                    sampler.handDriver.EdgeExtension)))
                         : Quaternion.FromToRotation(sampler.PalmReference.rotation * PadDirection, Vector3.down);
                     _trackedWrist[0].rotation = Quaternion.RotateTowards(before.rotation,
                         (turn * before.rotation).normalized, MaxAcquisitionRotationDeg).normalized;
@@ -1365,7 +1371,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 if (!Finite(dz)) dz = correction.z;
                 // Clear the thumb laterally before descent. Clamping a diagonal
                 // step can otherwise drive the thumb straight into the rim.
-                if (supportCount == 1)
+                if (supportCount == 1 || sampler.handDriver.EdgeExtension > 0f)
                 {
                     const float roundingMargin = .00001f;
                     dz += roundingMargin;
