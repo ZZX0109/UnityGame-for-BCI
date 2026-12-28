@@ -97,6 +97,18 @@ namespace Neuralife.R4Interaction
                 }
                 if(!host.StartManualMode(props.Select(p=>p.Profile).ToArray()))
                     throw new InvalidOperationException("桌面授权失败");
+                // At the old rest pose both extended hands intersect the two cups
+                // before the first tick. Set the seated origin once, before authorization.
+                if(layout==0)
+                {
+                    host.ManualArms.transform.position+=Vector3.up*.065f;
+                    var ik=host.ManualArms.ikOptions;
+                    // Weight translation first, still enforce the original position AND angle tolerances.
+                    ik.orientationWeightM*=.32f;
+                    ik.wristRefinementIterations=16;
+                    ik.maxIterations+=ik.wristRefinementIterations;
+                    host.ManualArms.ikOptions=ik;
+                }
                 foreach(var p in props) host.SetGripHint(p.Spec.Id,p.Spec.Hint);
                 host.contactDriver.ManualCandidateSelector=Choose;
                 lastRecord=LatestRecord();

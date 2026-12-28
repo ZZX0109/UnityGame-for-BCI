@@ -35,20 +35,30 @@ namespace Neuralife.Rehab.Tests
                 var target=trial=="B"?b:a;var other=trial=="B"?a:b;
                 var otherStart=other.position;
                 var track=ArmTrack.Generate(trial);
-                var tool=Body("Tool",Vector3.up*.5f,Vector3.one*.01f,false);
+                // Spawn the kinematic pads at the first sample. Moving them from
+                // an unrelated parking pose makes speculative CCD sweep through both cups.
+                var home=new Vector3(track[0].Tool.X,track[0].Tool.Y,0);
+                var tool=Body("Tool",home,Vector3.one*.01f,false);
                 tool.GetComponent<Collider>().enabled=false;
-                var pads=new[]{Body("Pad 1",Vector3.up*.5f,new Vector3(.03f,.06f,.01f),false),
-                               Body("Pad 2",Vector3.up*.5f,new Vector3(.03f,.06f,.01f),false)};
+                var pads=new[]{Body("Pad 1",home-Vector3.forward*.055f,new Vector3(.03f,.06f,.01f),false),
+                               Body("Pad 2",home+Vector3.forward*.055f,new Vector3(.03f,.06f,.01f),false)};
+                // The default 10 mm contact offset is thicker than an entire pad.
+                // Match the 1 mm bilateral contact test, retaining physical collision.
+                foreach(var body in new[]{a,b,pads[0],pads[1]})
+                    body.GetComponent<Collider>().contactOffset=.0005f;
                 FixedJoint joint=null;
                 bool lifted=false,gripped=false;
                 var wait=new WaitForFixedUpdate();
                 foreach(var p in track)
                 {
                     var point=origin+new Vector3(p.Tool.X,p.Tool.Y,0);
-                    tool.MovePosition(point);
+                    if(tool.position!=point) tool.MovePosition(point);
                     if(!p.Grip && joint) { Object.Destroy(joint);joint=null; }
                     for(int i=0;i<2;i++)
-                        pads[i].MovePosition(point+Vector3.forward*((i*2-1)*(p.Grip?.0348f:.055f)));
+                    {
+                        var pad=point+Vector3.forward*((i*2-1)*(p.Grip?(cup.z+.01f)*.5f:.055f));
+                        if(pads[i].position!=pad) pads[i].MovePosition(pad);
+                    }
                     yield return wait;
                     if(p.Grip && !joint)
                     {
