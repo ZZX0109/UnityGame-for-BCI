@@ -1765,8 +1765,30 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     float desiredGap = SlideGapM + 0.00008f;
                     if (tripod)
                     {
-                        float spread = _lastActiveSignedDistances.Max() - closest;
+                        int near = 0, far = 0;
+                        for (int i = 1; i < 3; ++i)
+                        {
+                            if (_lastActiveSignedDistances[i] < _lastActiveSignedDistances[near]) near = i;
+                            if (_lastActiveSignedDistances[i] > _lastActiveSignedDistances[far]) far = i;
+                        }
+                        float spread = _lastActiveSignedDistances[far] - closest;
                         desiredGap = Mathf.Clamp((.001f - spread) * .5f, .00017f, SlideGapM);
+                        if (spread > .0002f)
+                        {
+                            // The derivative of a pad gap with respect to sphere
+                            // translation is minus its outward normal. Use the
+                            // worst pair to recover contact within the slide budget.
+                            normal = -_lastActiveSurfaceNormalsWorld[near];
+                            Vector3 towardFar = Vector3.ProjectOnPlane(
+                                _lastActiveSurfaceNormalsWorld[far], normal).normalized;
+                            Vector3 travel = Vector3.ProjectOnPlane(step, normal);
+                            if (Vector3.Dot(towardFar, travel) > 0f)
+                            {
+                                float weight = .5f * Mathf.InverseLerp(.0002f, .0004f, spread);
+                                step = Vector3.Lerp(travel.normalized, towardFar, weight).normalized *
+                                    travel.magnitude;
+                            }
+                        }
                     }
                     float radial = Mathf.Clamp(desiredGap - closest, -maxSlide, maxSlide);
                     float tangent = Mathf.Sqrt(Mathf.Max(0f, maxSlide * maxSlide - radial * radial));

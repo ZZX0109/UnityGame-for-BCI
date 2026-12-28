@@ -999,7 +999,8 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             var points=new List<Vector3>();
             try
             {
-                using var skinLog = scenario == InHandManipulationScenario.FingerTransferRegrasp
+                using var skinLog = (scenario == InHandManipulationScenario.FingerTransferRegrasp ||
+                    Environment.GetEnvironmentVariable("NL_EXPORT_SKIN") == "1")
                     ? new System.IO.BinaryWriter(new System.IO.FileStream(System.IO.Path.Combine(
                         output, scenario + ".skin-metres.bin"), System.IO.FileMode.CreateNew)) : null;
                 int lastSkinRecord = -1;
