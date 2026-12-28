@@ -596,6 +596,21 @@ namespace Neuralife.VirtualHand.PlayTests
                         }
                     }
                 }
+
+                var left = arms.handHost.GetHand(SeatedHandSide.Left);
+                var right = arms.handHost.GetHand(SeatedHandSide.Right);
+                Assert.IsTrue(arms.TrySetHandControls(SeatedHandSide.Left, PoseLibrary.FistPose(left)));
+                Assert.IsTrue(arms.TrySetHandControls(SeatedHandSide.Right, PoseLibrary.FistPose(right)));
+                yield return WaitFrames(60);
+                CaptureFist("both-closed.png");
+                Assert.GreaterOrEqual(ThumbGap(left), -.00001f);
+                Assert.GreaterOrEqual(ThumbGap(right), -.00001f);
+                Assert.Less(MeasureFist(left, "both-left"), .006f);
+                Assert.Less(MeasureFist(right, "both-right"), .006f);
+                Assert.IsTrue(arms.TrySetHandControls(SeatedHandSide.Left, PoseLibrary.OpenPose(left)));
+                Assert.IsTrue(arms.TrySetHandControls(SeatedHandSide.Right, PoseLibrary.OpenPose(right)));
+                yield return WaitFrames(60);
+                CaptureFist("both-reopened.png");
             }
             finally
             {
@@ -636,7 +651,7 @@ namespace Neuralife.VirtualHand.PlayTests
             Object.Destroy(mesh);
         }
 
-        static void CaptureFist()
+        static void CaptureFist(string filename = "fist.png")
         {
             var dir=Environment.GetEnvironmentVariable("NL_HAND_OUTPUT");
             if(string.IsNullOrEmpty(dir))return;
@@ -653,7 +668,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 RenderTexture.active=target;
                 image.ReadPixels(new Rect(0,0,1280,720),0,0);
                 image.Apply();
-                File.WriteAllBytes(Path.Combine(dir,"fist.png"),image.EncodeToPNG());
+                File.WriteAllBytes(Path.Combine(dir, filename),image.EncodeToPNG());
             }
             finally
             {
