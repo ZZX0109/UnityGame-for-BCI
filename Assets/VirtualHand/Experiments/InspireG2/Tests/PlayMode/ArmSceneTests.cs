@@ -48,7 +48,9 @@ namespace Neuralife.G2.Play
                 Assert.True(rows.Skip(rows.Count-20).All(x=>x.solid.ground&&x.solid.mask==0));
             }
         }
-        [UnityTest] public IEnumerator Matched()
+        [UnityTest] public IEnumerator Matched()=>Compare(false);
+        [UnityTest] public IEnumerator SweepCandidate()=>Compare(true);
+        IEnumerator Compare(bool candidate)
         {
             yield return Load();
             var lines=new List<string>{"index,mode,size,angle,solved,completed,frames,five,peakPenMm,peakLiftMm,drop,errorMm,stage,stop"};
@@ -56,7 +58,7 @@ namespace Neuralife.G2.Play
             {
                 float size=new[]{.034f,.048f,.039f,.042f,.049f}[i];
                 float angle=new[]{-36f,61f,-57f,37f,71f}[i];
-                lab.StartAdaptive(i,size,angle,false,arm);lab.paused=true;
+                lab.StartAdaptive(i,size,angle,false,arm,candidate);lab.paused=true;
                 var rows=new List<Row>();
                 void Step(){lab.Advance();rows.Add(lab.shown);}
                 for(int k=0;k<18;k++)Step();
@@ -71,12 +73,12 @@ namespace Neuralife.G2.Play
                 var max=rows.Max(x=>x.solid.item.p.z-p.z);
                 var landed=rows.Any(x=>x.solid.ground&&new[]{"carry","rotate","restore"}.Contains(x.setup.request));
                 lines.Add(System.FormattableString.Invariant($"{i},{(arm?"arm":"free")},{size},{angle},{started&&reason==null},{lab.CompletedTransfer},{rows.Count},{rows.Count(x=>x.solid.padMask==31&&!x.solid.ground)},{rows.Max(x=>x.solid.pen)*1000},{max*1000},{landed},{Vector3.Distance(goal,f.item.p)*1000},{rows.Last().setup.request},{reason??lab.notice}"));
-                if(arm)ArmRecord.Csv(D+"arm-pair"+i+".csv",rows.ToArray());
-                if(arm)File.WriteAllLines(D+"arm-pair"+i+".jsonl",rows.Select(x=>JsonUtility.ToJson(x)));
+                if(arm)ArmRecord.Csv(D+(candidate?"sweep-pair":"arm-pair")+i+".csv",rows.ToArray());
+                if(arm)File.WriteAllLines(D+(candidate?"sweep-pair":"arm-pair")+i+".jsonl",rows.Select(x=>JsonUtility.ToJson(x)));
                 if(!arm||i==0)Assert.True(lab.CompletedTransfer);
                 if(arm&&!lab.CompletedTransfer)Assert.IsNotEmpty(reason??lab.notice);
             }
-            File.WriteAllLines(D+"arm-matched.csv",lines);
+            File.WriteAllLines(D+(candidate?"sweep-matched.csv":"arm-matched.csv"),lines);
         }
     }
 }

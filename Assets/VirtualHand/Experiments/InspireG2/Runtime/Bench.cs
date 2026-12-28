@@ -19,7 +19,7 @@ namespace Neuralife.G2
         public int profile;
         public float heading, wrapOffset, wrapYaw;
         public bool barrier,aboutWrist;
-        public bool arm,armJoint,armPlate;
+        public bool arm,armJoint,armPlate,planSweep;
         public int armLocks,armEpoch;
         public float[] armQ;
         public Vector3 wristGoal;
