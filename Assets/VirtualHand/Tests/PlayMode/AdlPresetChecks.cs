@@ -43,6 +43,34 @@ namespace Neuralife.VirtualHand.PlayTests
      app.ResetDesk(true);Assert.True(app.Running,app.Message);
    }
    if(task==BilateralTaskId.PourMilk){app.CycleSpeed();Assert.AreEqual(2f,Time.timeScale);}
+   // Read only the accepted skin sample and the executor binding from the same physics tick.
+   int measured=0, heldTicks=0, lostWithIntent=0, peakBindings=0;
+   float depth=0, slip=0;
+   var owners=new System.Collections.Generic.Dictionary<int,int>();
+   var trialStart=Time.realtimeSinceStartupAsDouble;
+   void SampleStep(PhysicalGraspLabDriver driver){
+     int bindings=0;
+     foreach(var item in driver.ManualTargets){
+       int id=item.objectId;
+       for(int h=0;h<2;h++){
+         if(!driver.contactDriver.TryGetManualGraspProximity(
+             (Neuralife.VirtualHand.Interaction.FingerContactHand)h,id,out var p)||
+             float.IsNaN(p.MinimumSkinDistanceM)||float.IsInfinity(p.MinimumSkinDistanceM))continue;
+         measured++;
+         depth=Mathf.Max(depth,-p.MinimumSkinDistanceM);
+       }
+       if(driver.executor.TryGetBinding(id,out var binding)&&binding.Valid){
+         owners[id]=(int)binding.OwnerHand;
+         bindings++;heldTicks++;
+         slip=Mathf.Max(slip,binding.SlipM);
+       }else if(owners.TryGetValue(id,out var previous)){
+         if(driver.contactDriver.ManualIntent[previous])lostWithIntent++;
+         owners.Remove(id);
+       }
+     }
+     peakBindings=Mathf.Max(peakBindings,bindings);
+   }
+   menu.lab.ManualStepCompleted+=SampleStep;
    double prev=Time.realtimeSinceStartupAsDouble;
    var times=new System.Collections.Generic.List<double>();
    int lastTick=0, burst=0; double maxInterval=0;
@@ -65,6 +93,9 @@ namespace Neuralife.VirtualHand.PlayTests
      if(app.Frame/250!=last){last=app.Frame/250;Debug.Log("[ADL Progress] "+task+" "+app.Frame+" "+menu.Status);}
      yield return null;
    }
+   menu.lab.ManualStepCompleted-=SampleStep;
+   double seconds=Time.realtimeSinceStartupAsDouble-trialStart;
+   Debug.Log($"[ADL Contact] {task} samples={measured} peakOwners={peakBindings} heldObjectTicks={heldTicks} lossWithIntent={lostWithIntent} depthMm={depth*1000:F3} slipMm={slip*1000:F3} duration={seconds:F2} renderFps={times.Count/seconds:F1}");
    times.Sort();
    if(times.Count>1)Debug.Log($"[ADL Timing] {task} frames={times.Count} p50={times[times.Count/2]:F1} p95={times[times.Count*95/100]:F1} maxTicks={burst} worst={maxInterval:F1} end={app.Message}");
    Debug.Log("[ADL Result] "+task+" "+app.Frame+" score="+app.Scored+" "+menu.Status);

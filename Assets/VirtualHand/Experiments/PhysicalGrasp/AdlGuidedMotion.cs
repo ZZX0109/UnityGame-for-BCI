@@ -217,7 +217,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         IEnumerator Carry()
         {
-            
+
             var s=menu.ActiveSuite;
             var u=new Quaternion(.647047f,-.441828f,-.05317f,.619105f);
             var arms=lab.ManualArms;
@@ -243,7 +243,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             lab.contactDriver.ManualIntent[0]=lab.contactDriver.ManualIntent[1]=false;
             Pose(Side.Left,Digits());Pose(Side.Right,Digits());
             var grip=new Quaternion(.05724702f,-.569807f,-.739078f,-.354692f);
-            var curled=Digits(1,.37f,0,.86f,.07f,.015f,.015f,.5f,.145f,.095f,.06f,.5f,.175f,.145f,.08f,.5f,.23f,.23f,.12f,.5f);
+            var curled=Digits(1,.42f,.04f,.86f,.035f,.015f,.015f,.5f,.14f,.075f,.06f,.5f,.125f,.11f,.08f,.5f,.17f,.2f,.10f,.5f);
             var fingers=new float[20];
             void Shape(float pinch){
                 curled.CopyTo(fingers,0);
@@ -258,27 +258,41 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             yield return Pair(V(405,120,-360),Quaternion.AngleAxis(20,Vector3.up)*grip,65);
             yield return Pair(V(385,40.5f,-360),Quaternion.AngleAxis(20,Vector3.up)*grip,35);
             yield return Pair(V(340,40,-360),Quaternion.AngleAxis(10,Vector3.up)*grip,40);
-            yield return Pair(V(304,40,-360),grip,40);
+            yield return Pair(V(300,40.6f,-360),grip,40);
             Phase="双手捏紧盘沿";
             for(int i=1;i<=16;i++){Shape(Mathf.SmoothStep(0,1,i/16f));yield return Tick;}
+            // Curl the distal finger under the lip only after approaching from outside.
+            for(int k=1;k<=24;k++){
+                curled[5]=Mathf.Lerp(.015f,0.182f,k/24f);
+                curled[6]=Mathf.Lerp(.015f,0.082f,k/24f);
+                Shape(1);yield return Tick;
+            }
             lab.contactDriver.ManualIntent[0]=lab.contactDriver.ManualIntent[1]=true;
             yield return HoldTicks(28);
-            Require(Bound(s.Tray.Id)&&menu.TwoSupports,"两侧盘沿未形成有效支撑");
+            if(!Bound(s.Tray.Id)||!menu.TwoSupports){
+                foreach(var h in new[]{FingerContactHand.Left,FingerContactHand.Right}){
+                    if(lab.contactDriver.TryGetManualGraspProximity(h,s.Tray.Id,out var hit)){
+                        var mm=Enumerable.Range(0,5).Select(n=>(hit.DistanceM((FingerContactFinger)n)*1000).ToString("F2"));
+                        Debug.Log("[ADL Rim] "+h+" support="+hit.SupportMask+" mm="+string.Join(",",mm)+" "+hit.RejectionReason);
+                    }
+                }
+                Require(false,"两侧盘沿未形成有效支撑");
+            }
             var left=Wrist(Side.Left);var right=Wrist(Side.Right);
             var a=left.position;var b=right.position;
             var qa=left.rotation;var qb=right.rotation;
             void Shift(Vector3 offset){Aim(Side.Left,a+offset,qa);Aim(Side.Right,b+offset,qb);}
             Phase="双手捏住两边，水平提起";
-            for(int k=1;k<=80;k++){
-                Shift(V(0,Mathf.SmoothStep(0,47,k/80f),0));
+            for(int k=1;k<=220;k++){
+                Shift(V(0,Mathf.SmoothStep(0,47,k/220f),0));
                 yield return Tick;
                 Require(menu.TwoSupports&&!s.TrayDropped&&!s.TrayTiltedSpill,"提起不稳 "+k);
             }
             yield return HoldTicks(14);
             Require(s.Tray.Position.y>s.Tray.Initial.y+.035f,"未提离桌面");
             Phase="双手保持盘沿支撑，平稳前送";
-            for(int k=1;k<=320;k++){
-                Shift(V(0,47,Mathf.SmoothStep(0,112,k/320f)));
+            for(int k=1;k<=900;k++){
+                Shift(V(0,47,Mathf.SmoothStep(0,112,k/900f)));
                 yield return Tick;
                 Require(Bound(s.Tray.Id)&&menu.TwoSupports&&!s.TrayDropped&&!s.TrayTiltedSpill,"盘沿支撑不稳 "+k);
             }
@@ -299,13 +313,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         }
         IEnumerator Cut()
         {
-            var left=Digits(.77f,.49f,.53f,.34f,.36f,.70f,.73f,.5f,.36f,.68f,.63f,.5f,.47f,.73f,.58f,.5f,.65f,.72f,.60f,.5f);
+            var left=Digits(.82f,.51f,.55f,.35f,.49f,.76f,.77f,.5f,.49f,.76f,.71f,.5f,.56f,.79f,.66f,.5f,.69f,.78f,.66f,.5f);
             var right=Digits(.71f,.41f,.46f,.34f,.528f,.868f,.588f,.5f,.564f,.904f,.614f,.5f,.612f,.942f,.662f,.5f,.629f,.889f,.569f,.5f);
             var home=Item(605).position;
             var food=Item(603).position;
-            var l=food+V(-53.15029f,55.69928f,-111.48828f);
+            // Approach from the uncut end, keeping the index finger clear of the cutting hull.
+            var pivot=Quaternion.AngleAxis(20,Vector3.up);
+            var l=food+pivot*V(-58.15f,55.7f,-115f);
             var r=home+V(-62.95979f,56.81898f,-92.26412f);
-            var ql=new Quaternion(.647047f,.441828f,.05317f,.619105f);
+            var ql=pivot*new Quaternion(.647047f,.441828f,.05317f,.619105f);
             var qr0=new Quaternion(.647047f,-.441828f,-.05317f,.619105f);
             var qr=new Quaternion(.53216062f,-.13374599f,-.43571398f,.7134917f);
             Phase="左手对准土豆 · 右手对准刀柄";
@@ -341,7 +357,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             yield return ReachPair(lp,rp,qr0,46);
             yield return ReachPair(l+up,r+up,qr,78);
             Phase="左手扣稳土豆 · 右手包握刀柄";
-            Pose(Side.Left,HalfClose(left,.87f));Pose(Side.Right,HalfClose(right,.70f));
+            Pose(Side.Left,HalfClose(Digits(.77f,.49f,.53f,.34f,.36f,.70f,.73f,.5f,.36f,.68f,.63f,.5f,.47f,.73f,.58f,.5f,.65f,.72f,.60f,.5f),.87f));Pose(Side.Right,HalfClose(right,.70f));
             yield return HoldTicks(24);
             for(int j=1;j<=56;j++)
             {
@@ -362,6 +378,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // into the handle as the spring joint changes load.
             var closure=(float[])lab.ManualSampler(Side.Right).handDriver.LastControls.Clone();
             Pose(Side.Right,closure);
+            food=Item(603).position;
             var current=home;
             IEnumerator Move(Vector3 goal,int steps)
             {
@@ -444,7 +461,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             yield return HoldTicks(15);
             Pose(Side.Left,Digits(.7f,.45f,.45f,.16f,.18f,.68f,.38f,.5f,.24f,.65f,.37f,.5f,.25f,.75f,.33f,.5f,.32f,.68f,.3f,.5f));
             yield return HoldTicks(35);
-            Pose(Side.Left,Digits(.7f,.45f,.45f,.37f,.18f,.68f,.38f,.5f,.252f,.65f,.37f,.5f,.25f,.75f,.33f,.5f,.332f,.68f,.3f,.5f));
+            Pose(Side.Left,Digits(.7f,.45f,.45f,.48f,.18f,.68f,.38f,.5f,.252f,.65f,.37f,.5f,.25f,.75f,.33f,.5f,.332f,.68f,.3f,.5f));
             lab.contactDriver.ManualIntent[0]=true;
             yield return HoldTicks(18);
             Require(Bound(606),"左手未握稳瓶身");
@@ -481,6 +498,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             var fingers=new float[20];
             void Pinch(float amount){
                 for(int i=0;i<fingers.Length;i++)fingers[i]=Mathf.SmoothStep(loose[i],twist[i],amount);
+                fingers[0]+=.075f*amount;
+                fingers[4]+=.015f*amount;
                 Pose(Side.Right,fingers);
             }
             yield return Travel(Side.Right,607,V(0,.1f,0),2,8);
@@ -536,6 +555,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 yield return HoldTicks(16);
                 initial=w.rotation;
                 Require(Bound(606)&&Bound(607),"未重新握稳盖缘，第 "+(cycle+1)+" 次");
+                Pose(Side.Right,(float[])lab.ManualSampler(Side.Right).handDriver.LastControls.Clone());
                 // Leave axial headroom for the wobble of the loaded cap.
                 yield return Travel(Side.Right,607,V(0,.1f,0),2,7);
             }
@@ -588,7 +608,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             yield return Travel(Side.Right,608,cap.position+V(110,0,0)-pen.position,18,4);
             Phase="沿轴线套入";
             yield return Travel(Side.Right,608,cap.position+V(56,0,0)-pen.position,54,3);
-            Require(menu.CapRetained,"未套合");
+            Require(menu.CapRetained && menu.ActiveSuite.CapLatched,"笔帽尚未沿轴锁合");
             Phase="双手平放，松开后退手";
             var down=V(0,8.5f,0)-Vector3.up*cap.position.y;
             yield return Together(Travel(Side.Left,609,down,32,3),Travel(Side.Right,608,down,32,3));

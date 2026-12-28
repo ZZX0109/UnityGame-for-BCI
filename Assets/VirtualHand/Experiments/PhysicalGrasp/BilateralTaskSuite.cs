@@ -932,7 +932,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // pose, only after independent contact, depth and alignment checks.
             if(HomeProps==BilateralTaskId.CapPen && !capDetent && CapRetained &&
                 aligned && depth>=.037f){
+                // The 1 mm radial gap is smaller than the default solver drift when
+                // the pen settles. Constrain at the actual mouth, with no pose change.
+                Pen.Body.solverIterations=Cap.Body.solverIterations=24;
+                Pen.Body.solverVelocityIterations=Cap.Body.solverVelocityIterations=8;
                 capDetent=Cap.Root.AddComponent<FixedJoint>();
+                capDetent.anchor=Vector3.up*(Cap.Size.y*.5f);
                 capDetent.connectedBody=Pen.Body;
                 capDetent.breakForce=8f;
                 capDetent.breakTorque=.15f;

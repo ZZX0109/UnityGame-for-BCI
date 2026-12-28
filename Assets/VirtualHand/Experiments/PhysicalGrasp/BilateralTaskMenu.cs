@@ -34,7 +34,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         [Min(0)] public float spillLimitMl=30;
         bool _paired;
         ulong _generation;
-        Vector3 _center,_baseline;
+        Vector3 _center,_baseline,_localLeft,_localRight;
         Pose _owner;
         Rect _window=new Rect(0,12,550,235);
         string _error="";
@@ -336,15 +336,24 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 return;
             }
             if(binding.OwnerHand!=hand) return;
+            var left=lab.ManualWrist(SeatedHandSide.Left);
+            var right=lab.ManualWrist(SeatedHandSide.Right);
             var mid=(a+b)*.5f;
             if(!_paired || _generation!=binding.BindingGeneration)
             {
+                // Recheck both live supports on every sample. Keep a stable driver
+                // within the binding: changing the nearest skin vertex is not wrist motion.
+                _localLeft=left.InverseTransformPoint(a);
+                _localRight=right.InverseTransformPoint(b);
                 _center=mid;
                 _baseline=b-a;
                 _owner=pose;
                 _generation=binding.BindingGeneration;
                 _paired=true;
             }
+            a=left.TransformPoint(_localLeft);
+            b=right.TransformPoint(_localRight);
+            mid=(a+b)*.5f;
             var rotation=Quaternion.FromToRotation(_baseline,b-a);
             pose=new Pose(mid+rotation*(_owner.position-_center),rotation*_owner.rotation);
         }
