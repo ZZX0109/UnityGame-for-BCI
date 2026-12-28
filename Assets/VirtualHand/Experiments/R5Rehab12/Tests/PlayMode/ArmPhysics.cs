@@ -35,21 +35,29 @@ namespace Neuralife.Rehab.Tests
                 var target=trial=="B"?b:a;var other=trial=="B"?a:b;
                 var otherStart=other.position;
                 var track=ArmTrack.Generate(trial);
-                var tool=Body("Tool",Vector3.up*.5f,Vector3.one*.01f,false);
+                // Start on the recorded open pose. A swept move from an arbitrary
+                // staging position can eject the cups before the first input.
+                var initial=new Vector3(track[0].Tool.X,track[0].Tool.Y,0);
+                var tool=Body("Tool",initial,Vector3.one*.01f,false);
                 tool.GetComponent<Collider>().enabled=false;
-                var pads=new[]{Body("Pad 1",Vector3.up*.5f,new Vector3(.03f,.06f,.01f),false),
-                               Body("Pad 2",Vector3.up*.5f,new Vector3(.03f,.06f,.01f),false)};
+                var pads=new[]{Body("Pad 1",initial-Vector3.forward*.055f,new Vector3(.03f,.06f,.01f),false),
+                               Body("Pad 2",initial+Vector3.forward*.055f,new Vector3(.03f,.06f,.01f),false)};
                 FixedJoint joint=null;
                 bool lifted=false,gripped=false;
                 var wait=new WaitForFixedUpdate();
+                float aperture=.055f;
+                var start=target.position;
                 foreach(var p in track)
                 {
                     var point=origin+new Vector3(p.Tool.X,p.Tool.Y,0);
                     tool.MovePosition(point);
                     if(!p.Grip && joint) { Object.Destroy(joint);joint=null; }
+                    // A binary command starts a stroke. Limit pad travel to 2 mm per 20 ms sample.
+                    aperture=Mathf.MoveTowards(aperture,p.Grip?.0348f:.055f,.002f);
                     for(int i=0;i<2;i++)
-                        pads[i].MovePosition(point+Vector3.forward*((i*2-1)*(p.Grip?.0348f:.055f)));
+                        pads[i].MovePosition(point+Vector3.forward*((i*2-1)*aperture));
                     yield return wait;
+                    if(p.Ms==0) Assert.Less(Vector3.Distance(start,target.position),.004f);
                     if(p.Grip && !joint)
                     {
                         bool BothTouch(Rigidbody item)
