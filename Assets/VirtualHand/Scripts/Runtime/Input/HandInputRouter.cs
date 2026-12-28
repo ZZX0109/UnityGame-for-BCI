@@ -1037,6 +1037,13 @@ namespace Neuralife.VirtualHand
                 return true;
             }
 
+            // The articulated desk routes at the end of its arm physics tick.
+            // A render-only repeat would integrate the same command twice,
+            // making closure and contact depend on the rendering workload.
+            if (_articulatedPinchWrist && HasManualFinePinchRoute &&
+                route.Driver.GraspDeskSampler && Application.isPlaying && !Time.inFixedTimeStep)
+                return true;
+
             var layers = new List<JointCommandLayer>();
             AddDrivableLane(state.Lane(AuthorizedHandInputSource.Manual),
                             layers);

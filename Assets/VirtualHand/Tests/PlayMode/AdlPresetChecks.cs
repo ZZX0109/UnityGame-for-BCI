@@ -100,7 +100,10 @@ namespace Neuralife.VirtualHand.PlayTests
    Assert.Fail("Missing physical binding");
   }
 
-  IEnumerator Run(BilateralTaskId task){
+  [UnityTest,Timeout(900000)]
+  public IEnumerator TrayControlsStayFixedBetweenPhysicsTicks()=>Run(BilateralTaskId.CarryTray,true);
+
+  IEnumerator Run(BilateralTaskId task,bool verifyPhysicsWrites=false){
    yield return EditorSceneManager.LoadSceneInPlayMode("Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity",new LoadSceneParameters(LoadSceneMode.Single));
    yield return null;
    var menu=Object.FindObjectOfType<BilateralTaskMenu>();
@@ -131,6 +134,8 @@ namespace Neuralife.VirtualHand.PlayTests
    var owners=new System.Collections.Generic.Dictionary<int,int>();
    var stepCosts = new System.Collections.Generic.List<(int frame, int owners, double arm, double manual)>(2048);
    int unsynced=0, peakFrame=0;
+   var sampled=verifyPhysicsWrites ? new float[40] : null;
+   int checks=0, firstMismatch=-1;
    var trialStart=Time.realtimeSinceStartupAsDouble;
    void SampleStep(PhysicalGraspLabDriver driver){
      int bindings=0;
@@ -154,6 +159,10 @@ namespace Neuralife.VirtualHand.PlayTests
      }
      peakBindings=Mathf.Max(peakBindings,bindings);
      var arms=driver.ManualArms;
+     if(verifyPhysicsWrites){
+       for(int h=0;h<2;h++)
+         System.Array.Copy(arms.handHost.GetHand((Neuralife.VirtualHand.SeatedHandSide)h).LastControls,0,sampled,h*20,20);
+     }
      if(arms && arms.DeskControlTime==Time.fixedTimeAsDouble)
        stepCosts.Add((app.Frame,bindings,arms.DeskControlMs,driver.LastManualMs));
      else unsynced++;
@@ -174,6 +183,14 @@ namespace Neuralife.VirtualHand.PlayTests
        Debug.Log("[ADL Wall] "+left.position+" "+right.position);
        held=true;
      }
+     if(verifyPhysicsWrites && app.Frame>0){
+       for(int h=0;h<2;h++){
+         var visible=menu.lab.ManualArms.handHost.GetHand((Neuralife.VirtualHand.SeatedHandSide)h).LastControls;
+         for(int k=0;k<20;k++)
+           if(visible[k]!=sampled[h*20+k] && firstMismatch<0)firstMismatch=app.Frame;
+       }
+       checks++;
+     }
      double now=Time.realtimeSinceStartupAsDouble;
      if(lastTick>0)times.Add(1000*(now-prev));
      if(app.Frame!=lastTick && 1000*(now-prev)>maxInterval){
@@ -185,6 +202,11 @@ namespace Neuralife.VirtualHand.PlayTests
      yield return null;
    }
    menu.lab.ManualStepCompleted-=SampleStep;
+   if(verifyPhysicsWrites){
+     Debug.Log($"[ADL Render] checks={checks} firstMismatch={firstMismatch}");
+     Assert.Greater(checks,0);
+     Assert.AreEqual(-1,firstMismatch,"Render updates changed the applied desk pose between physics steps");
+   }
    double seconds=Time.realtimeSinceStartupAsDouble-trialStart;
    Debug.Log($"[ADL Contact] {task} samples={measured} peakOwners={peakBindings} heldObjectTicks={heldTicks} lossWithIntent={lostWithIntent} depthMm={depth*1000:F3} slipMm={slip*1000:F3} duration={seconds:F2} renderFps={times.Count/seconds:F1}");
    times.Sort();
