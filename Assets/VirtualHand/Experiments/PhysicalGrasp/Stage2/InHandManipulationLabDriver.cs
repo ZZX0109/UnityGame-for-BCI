@@ -894,7 +894,20 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _slipLimitOverridden = false;
         }
 
-        bool IgnoreReplayTable => appliedCompensation && SelectedScenario != InHandManipulationScenario.CylinderRotationY;
+        // Gravity support and contact filtering are independent. Verify actual
+        // collider pairs so an external filter cannot silently count as a clear table.
+        bool IgnoreReplayTable
+        {
+            get
+            {
+                if(!supportSurfaceCollider)return false;
+                foreach(var profile in physicalLab.physicalBodies)
+                    if(profile!=null&&profile.colliders!=null)
+                        foreach(var part in profile.colliders)
+                            if(part&&Physics.GetIgnoreCollision(part,supportSurfaceCollider))return true;
+                return false;
+            }
+        }
 
         void ApplyStage2Environment()
         {
@@ -909,7 +922,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 foreach (Collider bodyCollider in profile.colliders)
                     if (bodyCollider != null)
                         Physics.IgnoreCollision(bodyCollider,
-                            supportSurfaceCollider, IgnoreReplayTable);
+                            supportSurfaceCollider, false);
             }
         }
 
