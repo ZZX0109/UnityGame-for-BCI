@@ -528,6 +528,7 @@ namespace Neuralife.VirtualHand
         }
 
         HandInputRouter _controlWriter;
+        internal bool FreeWrapJoints { get; set; }
         internal const float DesktopGraspPenetrationToleranceM = 0.00035f;
         internal ElenaSkinContactSampler GraspDeskSampler { get; set; }
         internal GraspGeometryTarget SlidingSurface { get; set; }
@@ -769,7 +770,9 @@ namespace Neuralife.VirtualHand
                 for (int channel = first; channel < first + 4; channel++)
                     _target[channel] = Mathf.Lerp(_current[channel], requested[channel], safe);
                 bool rolling = (RollingPads & (1 << (first/4))) != 0;
-                if (hasPadOffsets && SlidingSurface && safe < 1f && !rolling)
+                if (FreeWrapJoints && safe < 1f && first>=4 && first<16 && requested[first]>_current[first])
+                    MoveAlongFreeJoints(first, requested, clearance);
+                else if (hasPadOffsets && SlidingSurface && safe < 1f && !rolling)
                     MoveAlongFreeJoints(first, requested, clearance);
                 else if (SlidingSurface && (safe < 1f || rolling))
                     SlideAtContact(first, requested, clearance, rolling);

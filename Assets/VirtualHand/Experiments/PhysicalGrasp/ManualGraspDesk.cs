@@ -104,6 +104,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             (406, ManualGripPose.Tripod, new Vector3(0.041499f, 0.145395f, 0.066412f),
                 GripControls(1f, 0.684f, 0f, 0.568f, 0.458f, 0.51f, 0.061f, 0.52f,
                     0.55f, 0.55f, 0.386f, 0.721f)),
+            // Near-edge thin cups use the raised forearm approach. Request
+            // deeper ring flexion but leave each digit to the skin sweep.
+            (PhysicalGraspLabDriver.NearCupHint, ManualGripPose.Wrap, new Vector3(.076106f,.104639f,.093561f),
+                GripControls(.767f,.445f,.896f,.25f,.575f,.493f,.684f,0,
+                    .72f,.66f,.38f,.228f,.967f,.888f,.977f,0)),
             (407, ManualGripPose.Wrap, new Vector3(0.076106f, 0.104639f, 0.093561f),
                 GripControls(0.742f, 0.42f, 0.871f, 0.25f, 0.55f, 0.468f, 0.659f, 0f,
                     0.6888f, 0.4936f, 0.346f, 0.187f, 0.779f, 0.699f, 0.515f, 0f)),
@@ -279,6 +284,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public bool SetFingerShape(SeatedHandSide side, int objectId, ManualGripPose? pose, bool prepare=false)
         {
             HandRigDriver hand = Host.GetHand(side);
+            hand.FreeWrapJoints=pose==ManualGripPose.Wrap && GripHints.TryGetValue(objectId,out var hint) && hint==PhysicalGraspLabDriver.NearCupHint;
             if (!pose.HasValue)
                 return Arms.TrySetHandControls(side, PoseLibrary.OpenPose(hand));
 
@@ -339,8 +345,47 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Pose command = WristCommandPose(side);
             command.position += offset;
             if(degrees!=0) command.rotation=Quaternion.AngleAxis(degrees,axis==default?Vector3.up:axis)*command.rotation;
-            if (!Arms.TrySetWristTargetWorld(side, command.position, command.rotation,
-                UpperLimbInputProvenance.KinematicInference, "physical_grasp_lab_desktop", out var result))
+            // Translate a loaded cup from the measured wrist orientation.
+            // A yaw command always stays under the operator's control.
+            Transform carriedCup=null;
+            if(degrees==0f)
+                foreach(var hint in GripHints)
+                    if(hint.Value==PhysicalGraspLabDriver.NearCupHint && Host.TryGetGraspOwner(hint.Key,out var owner) && (int)owner==index)
+                    {
+                        int slot=FindTarget(hint.Key);
+                        if(slot>=0) carriedCup=Bodies[slot].transform;
+                        break;
+                    }
+            var options=Arms.ikOptions;
+            if(carriedCup)
+            {
+                // Keep at most one unfinished nudge in the same direction.
+                // Never accumulate a target behind a sustained obstruction.
+                var wrist=Wrists[index];
+                if(_lastNudge[index] is WristNudge pending &&
+                   pending.JointTarget.ApproximatelyEquals(JointTarget(side),.0001f) && !Arms.IsCarryLimited(side))
+                {
+                    var lag=pending.DesiredPose.position-wrist.position;
+                    if(Vector3.Dot(lag,offset)>0 && lag.magnitude<offset.magnitude)
+                        command.position=pending.DesiredPose.position+offset;
+                }
+                command.rotation=wrist.rotation;
+                // On descent request a small tilt correction via IK only.
+                if(offset.y<0f)
+                {
+                    var upright=Quaternion.FromToRotation(carriedCup.up,Vector3.up);
+                    command.rotation=Quaternion.RotateTowards(Quaternion.identity,upright,1.5f)*command.rotation;
+                }
+                Arms.ikOptions.orientationWeightM=.025f;
+            }
+            bool accepted;
+            UpperLimbIkResult result;
+            try {
+                accepted=Arms.TrySetWristTargetWorld(side, command.position, command.rotation,
+                    UpperLimbInputProvenance.KinematicInference, "physical_grasp_lab_desktop", out result);
+            }
+            finally { Arms.ikOptions=options; }
+            if (!accepted)
             {
                 Debug.Log($"Wrist refusal {side} mm={result.positionResidualM*1000:F5} deg={result.orientationResidualDeg:F4} n={result.iterations}");
                 return false;

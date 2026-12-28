@@ -539,7 +539,17 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public event Action ManualStopping;
         public Collider DeskTable => practiceTable;
         [NonSerialized] public bool customDeskPanel;
-        public void SetGripHint(int id,int reference) => _manualDesk.GripHints[id]=reference;
+        public const int NearCupHint = -407;
+        public void SetGripHint(int id,int reference)
+        {
+            _manualDesk.GripHints[id]=reference;
+            if(reference==NearCupHint)
+            {
+                foreach(var sampler in _manualDesk.Samplers) sampler.GuardAssessmentCylinder(executor);
+                foreach(var target in _manualDesk.Targets)
+                    if(target.objectId==id && target.wallM>0)target.FingerStopOffsetM=.0004f;
+            }
+        }
         public int ManualStep => _scenarioFixedStep;
         public Transform ManualWrist(SeatedHandSide side) => _manualDesk?.Wrists[side==SeatedHandSide.Left?0:1];
         public ElenaSkinContactSampler ManualSampler(SeatedHandSide side) => _manualDesk?.Samplers[side==SeatedHandSide.Left?0:1];

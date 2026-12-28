@@ -287,6 +287,11 @@ namespace Neuralife.R4Interaction.Tests
             Assert.True(host.TrySetManualGripPose(side,id,ManualGripPose.Wrap));
             host.contactDriver.ManualIntent[(int)side-1]=true;
             yield return new WaitForSeconds(1);
+            if(cup.Hand!=(int)side && host.contactDriver.TryGetManualGraspProximity(
+                (Neuralife.VirtualHand.Interaction.FingerContactHand)((int)side-1),id,out var patch))
+                Debug.Log($"CupWrap {side} mask={patch.SupportMask} gap mm="+string.Join("/",
+                    Enumerable.Range(0,5).Select(j=>(patch.DistanceM(
+                        (Neuralife.VirtualHand.Interaction.FingerContactFinger)j)*1000).ToString("F3"))));
             Assert.AreEqual((int)side,cup.Hand);
             Assert.IsFalse(other.Bound);
             yield return Shift(side,Vector3.up*.03f);

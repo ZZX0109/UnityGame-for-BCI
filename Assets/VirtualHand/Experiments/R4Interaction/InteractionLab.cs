@@ -97,7 +97,20 @@ namespace Neuralife.R4Interaction
                 }
                 if(!host.StartManualMode(props.Select(p=>p.Profile).ToArray()))
                     throw new InvalidOperationException("桌面授权失败");
-                foreach(var p in props) host.SetGripHint(p.Spec.Id,p.Spec.Hint);
+                // Tall cups occupy the sweep from the default seated fingers to
+                // the desk pose. Raise the shoulder before the first skin sample.
+                if(layout<3)
+                {
+                    var arms=host.ManualArms;
+                    var options=arms.ikOptions;
+                    options.wristRefinementIterations=8;
+                    options.maxIterations+=options.wristRefinementIterations;
+                    arms.ikOptions=options;
+                    arms.leftTarget=arms.leftTarget.With(0,6f).With(4,85f).With(5,15f);
+                    arms.rightTarget=arms.rightTarget.With(0,6f).With(4,85f).With(5,15f);
+                }
+                foreach(var p in props) host.SetGripHint(p.Spec.Id,
+                    p.Spec.Wrap ? PhysicalGraspLabDriver.NearCupHint : p.Spec.Hint);
                 host.contactDriver.ManualCandidateSelector=Choose;
                 lastRecord=LatestRecord();
                 string initial=layouts[layout]+" "+string.Join("|",props.Select(p=>
