@@ -1,0 +1,13 @@
+trial_id,t_us,event_id,event_type,object_id,chair_part,reason,assist_mode
+95dccf72f41945d4b32753e5faf39f1c,0,1,drive_enabled,,,,manual
+95dccf72f41945d4b32753e5faf39f1c,0,2,input_valid,,,,manual
+95dccf72f41945d4b32753e5faf39f1c,6280000,3,door_cleared,,,,manual
+95dccf72f41945d4b32753e5faf39f1c,8120000,4,drive_disabled,,,,manual
+95dccf72f41945d4b32753e5faf39f1c,8120000,5,park,,,position,manual
+95dccf72f41945d4b32753e5faf39f1c,8140000,6,drive_enabled,,,,manual
+95dccf72f41945d4b32753e5faf39f1c,13780000,7,drive_disabled,,,,manual
+95dccf72f41945d4b32753e5faf39f1c,13780000,8,park,,,in_zone,manual
+95dccf72f41945d4b32753e5faf39f1c,14260000,9,docked,,,,manual
+95dccf72f41945d4b32753e5faf39f1c,14280000,10,input_lost,,,,manual
+95dccf72f41945d4b32753e5faf39f1c,14280000,11,dock_cancelled,,,,manual
+95dccf72f41945d4b32753e5faf39f1c,14300000,12,input_valid,,,,manual

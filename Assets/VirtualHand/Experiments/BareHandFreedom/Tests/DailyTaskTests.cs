@@ -131,6 +131,68 @@ namespace Neuralife.VirtualHand
             yield return new ExitPlayMode();
         }
 
+        [UnityTest]
+        public IEnumerator EveryTaskDropsStaleTrackingWithoutScoringOrCarryingOwnership()
+        {
+            Recording();
+            yield return new EnterPlayMode();
+            string file = Path.GetTempFileName();
+            try
+            {
+                // Repeat one replay input pair with a monotonic synthetic clock.
+                // Interrupt only the left hand, then restore it, once per task.
+                using (var source = File.OpenText(Recording()))
+                using (var dest = File.CreateText(file))
+                {
+                    var left = JsonUtility.FromJson<BareHandDualArmRig.ContactFrame>(source.ReadLine());
+                    var right = JsonUtility.FromJson<BareHandDualArmRig.ContactFrame>(source.ReadLine());
+                    var validity = (bool[])left.valid.Clone();
+                    for (int frame=1; frame<=320; ++frame)
+                    {
+                        left.frame=right.frame=frame;
+                        left.time=right.time=frame/72.0;
+                        left.valid=frame%60>=31 && frame%60<52 ? new bool[validity.Length] : validity;
+                        dest.WriteLine(JsonUtility.ToJson(left));
+                        dest.WriteLine(JsonUtility.ToJson(right));
+                    }
+                }
+                yield return Open(file);
+                var lab=Object.FindObjectOfType<DailyTaskLab>();
+                foreach(DailyTaskLab.Activity mode in Enum.GetValues(typeof(DailyTaskLab.Activity)))
+                {
+                    lab.Select(mode);
+                    var old=lab.World;
+                    Assert.IsTrue(old.Table.enabled);
+                    Assert.IsFalse(old.Table.isTrigger);
+                    Assert.IsFalse(lab.Result.success);
+                    for(int k=0;k<29;k++)yield return null;
+                    Assert.IsNull(lab.Error);
+                    Assert.IsFalse(old.Tracked(true),mode.ToString());
+                    Assert.IsTrue(old.Tracked(false));
+                    Assert.IsFalse(lab.Result.success || old.BothHeld);
+                    foreach(int id in old.Bodies.Keys){
+                        Assert.IsFalse(old.Released(id));
+                        Assert.IsTrue(old.Bodies[id].GetComponentsInChildren<Collider>().Length>0);
+                    }
+                    lab.Select(mode);
+                    Assert.IsFalse(old.Root.gameObject.activeSelf);
+                    foreach(int id in lab.World.Bodies.Keys)Assert.IsFalse(lab.World.Held(id));
+                    for(int k=0;k<31;k++)yield return null;
+                    Assert.IsNull(lab.Error);
+                    Assert.IsTrue(lab.World.Tracked(true) && lab.World.Tracked(false));
+                    Assert.IsFalse(lab.Result.success);
+                    Debug.Log("[Daily recovery] "+mode+" left lost, right live, reset, both restored");
+                }
+            }
+            finally
+            {
+                var lab = Object.FindObjectOfType<DailyTaskLab>();
+                if (lab) Object.DestroyImmediate(lab);
+                File.Delete(file);
+            }
+            yield return new ExitPlayMode();
+        }
+
         // A separate contact fixture. Keep a recorded pose still, advance only its
         // timestamp, add two pads to a test body, then invalidate just one side.
         // This is a synthetic integration test, not a recorded successful task.

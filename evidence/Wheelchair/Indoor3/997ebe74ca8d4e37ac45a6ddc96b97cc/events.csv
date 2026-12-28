@@ -1,0 +1,7 @@
+trial_id,t_us,event_id,event_type,object_id,chair_part,reason,assist_mode
+997ebe74ca8d4e37ac45a6ddc96b97cc,0,1,drive_enabled,,,,manual
+997ebe74ca8d4e37ac45a6ddc96b97cc,0,2,input_valid,,,,manual
+997ebe74ca8d4e37ac45a6ddc96b97cc,4840000,3,blocked_start,Jamb 1,Joystick,,manual
+997ebe74ca8d4e37ac45a6ddc96b97cc,7620000,4,blocked_end,Jamb 1,Joystick,,manual
+997ebe74ca8d4e37ac45a6ddc96b97cc,8420000,5,drive_disabled,,,,manual
+997ebe74ca8d4e37ac45a6ddc96b97cc,8420000,6,park,,,before_door,manual

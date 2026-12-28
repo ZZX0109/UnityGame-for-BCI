@@ -41,7 +41,7 @@ namespace Neuralife.VirtualHand
         public Vector3[] Tips { get; internal set; } = Array.Empty<Vector3>();
         public DailyWorld(Transform root) => Root = root;
         public bool Tracked(bool left) => Tracking[left ? 0 : 1];
-        public bool Released(int id) => ReleasedNormally[id] && !Held(id);
+        public bool Released(int id) => id>0 && id<ReleasedNormally.Length && ReleasedNormally[id] && !Held(id);
         public bool Held(int id) => Executor && Executor.TryGetBinding(id, out _);
         public bool Pinched(int id) => Executor && Executor.TryGetBinding(id, out var b) && b.Mode == GraspMode.Pinch;
         public bool BothHeld => Executor && Executor.TryGetBinding(1, out var a) &&
