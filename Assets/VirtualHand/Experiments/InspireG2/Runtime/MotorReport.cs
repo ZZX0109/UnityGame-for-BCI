@@ -215,7 +215,10 @@ namespace Neuralife.G2
                 if (!lane.grip.HasValue || !attempt) return;
                 invalid |= wasDropped || lane.geometry!=true;
                 held |= lane.grip==true && !inheritedGrip && !releasing;
-                if (releasing && !lane.grip.Value && lane.released==true) released=true;
+                // Support can return before the opening finishes. A release
+                // confirmed before that grip cannot certify its separation.
+                if (lane.grip.Value) released=false;
+                else if (releasing && lane.released==true) released=true;
                 if (released && !lane.grip.Value && lane.closure<=.1)
                 {
                     if (held && !invalid) s.successes[i]++;

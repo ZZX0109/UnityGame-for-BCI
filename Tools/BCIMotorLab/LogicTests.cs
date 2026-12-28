@@ -1157,6 +1157,91 @@ class LogicTests
         Check(clocks==0 && exports==0,"delayed dispatch preserves source time, heartbeat and repeated exports");
     }
 
+    // Two delayed openings. A momentary separation can be followed by fresh
+    // support before the fingers reach the open threshold. Only the most
+    // recent separation can confirm release of that support.
+    static void ReleaseOverlap(string file)
+    {
+        int cases=0, stale=0, controls=0, terminals=0, exports=0;
+        foreach(int delay in new[]{0,50,100,125})
+        foreach(bool partial in new[]{false,true})
+        foreach(bool missing in new[]{false,true})
+        foreach(bool unknown in new[]{false,true})
+        foreach(string mode in new[]{"before","after","opening","end"})
+        {
+            cases++;
+            long now=0;
+            var input=new System.Collections.Generic.Queue<byte[]>();
+            using var m=new MotorSession(MotorTask.Assistance,false,"live",null,null,
+                ()=>input.Count==0?null:input.Dequeue(),()=>now);
+            var log=new MotorReport(m);
+            int end=mode=="end"?3025:mode=="opening"?2800+delay:2525;
+            int next=0;
+            for(int t=0;t<=end;t+=25)
+            {
+                now=10000+t;
+                bool stop=next==24;
+                bool open=next is 18 or 19 or 22 or 23;
+                int source=stop?2876:next*125;
+                int due=stop?3025:source+(open?delay:next==20?25:0);
+                if(t==due)
+                {
+                    string pred=next<16 || stop?null:open?"OPEN":"CLOSE";
+                    var p=new MotorPacket{session=m.Id,origin="live",model="M1",unit="uV",hz=512,
+                        channels=61,seq=next,tMs=source,sentMs=10000+source,
+                        command=stop?"STOP":pred??"REST",decision=!stop && next>=16 && next%2==0,
+                        prediction=pred,score=pred==null?null:.85,reason=stop?"end":next<16?"warmup":""};
+                    input.Enqueue(System.Text.Encoding.UTF8.GetBytes(Neuralife.Sdk.Wire.Encode(p)));
+                    next++;
+                }
+                m.Step(t);
+                if(m.Gate.Stopped!=(mode=="end" && t==end))
+                    throw new Exception("unexpected release overlap stop "+m.Gate.Termination);
+                if(t==end && mode=="before") m.Gate.Stop("manual_takeover");
+                bool second=t>=2525;
+                int u=t-(second?2750:2250)-delay, close=t-(second?2525:2000);
+                var lanes=Enumerable.Range(0,3).Select(i=>{
+                    if(second && missing && (close==25 || close==50)) return null;
+                    bool regained=i!=0 && u==50;
+                    bool? release=u==75 && i==1 && unknown?null:u==25 || u==75 && i==2;
+                    double closure=u<0?(close>=25?1:0):u<100?.6:!second && partial?.25:0;
+                    return new MotorLane{state="synthetic",geometry=true,dropped=false,closure=closure,
+                        grip=close>=75 && u<25 || regained,released=release};
+                }).ToArray();
+                log.Add(m,new MotorTick{ms=t,lanes=lanes});
+                if(t==end && (mode=="after" || mode=="opening")) m.Gate.Stop("manual_stop");
+                log.Add(m,new MotorTick{ms=t,lanes=lanes});
+            }
+            var s=log.Summary;
+            int valid=(partial?0:1)+(mode=="end" && !missing?1:0);
+            if(s.successes[1]!=0) stale++;
+            if(s.successes[0]!=valid || s.successes[2]!=valid ||
+               s.attempts.Any(n=>n!=(mode=="before"?1:2)) ||
+               s.missingFrames.Any(n=>n!=(missing && end>2525?2:0))) controls++;
+            var last=log.Ticks.Last();
+            if(s.termination!=(mode=="before"?"manual_takeover":mode=="end"?"end":"manual_stop") ||
+               last.ms!=end || last.command!="STOP" || last.lanes!=null || last.dispatchMs!=null ||
+               last.prediction!=null || last.score!=null || last.decision || log.Ticks.Count(r=>r.command=="STOP")!=1 ||
+               log.Ticks.Count(r=>r.ms==end)!=(mode=="after" || mode=="opening"?2:1) ||
+               log.Ticks.Any(r=>r.command=="OPEN" && r.decision && r.dispatchMs!=delay)) terminals++;
+            string first=log.Export(Path.GetDirectoryName(file));
+            m.Step(end+25);
+            log.Add(m,new MotorTick{ms=end-25,lanes=new[]{new MotorLane{grip=true}}});
+            log.Add(m,new MotorTick{ms=end+25});
+            string repeat=log.Export(Path.GetDirectoryName(file));
+            using var json=System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(repeat,"results.json")));
+            var summary=json.RootElement.GetProperty("summary");
+            if(summary.GetProperty("successes")[1].GetInt32()!=0 ||
+               summary.GetProperty("graspRate")[1].GetDouble()!=0 ||
+               first==repeat || new[]{"results.json","frames.csv","report.html"}.Any(name=>
+                !File.ReadAllBytes(Path.Combine(first,name)).SequenceEqual(File.ReadAllBytes(Path.Combine(repeat,name)))))
+                exports++;
+        }
+        Console.WriteLine($"release overlap={cases} stale={stale} controls={controls} terminals={terminals} exports={exports}");
+        Check(stale==0 && controls==0,"renewed grip revokes a prior release until fresh confirmation");
+        Check(terminals==0 && exports==0,"reclose before or after takeover keeps one stable stopped report");
+    }
+
     static void InterruptedExports(string file)
     {
         const string csv="R2_INTENT,0,SIM\n0,0,REST\n1,100,CLOSE\n2,200,HOLD\n3,300,REJECT\n"+
@@ -1695,6 +1780,7 @@ class LogicTests
         GapResponse(args[0]);
         OffGridResponse(args[0]);
         DispatchGaps(args[0]);
+        ReleaseOverlap(args[0]);
         ReportWrites(args[0]);
         RepeatedPresetSteps();
         var takeover = new MotorGate("new","external");
