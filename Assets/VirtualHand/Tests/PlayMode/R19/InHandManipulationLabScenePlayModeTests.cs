@@ -999,6 +999,10 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             var points=new List<Vector3>();
             try
             {
+                using var skinLog = scenario == InHandManipulationScenario.FingerTransferRegrasp
+                    ? new System.IO.BinaryWriter(new System.IO.FileStream(System.IO.Path.Combine(
+                        output, scenario + ".skin-metres.bin"), System.IO.FileMode.CreateNew)) : null;
+                int lastSkinRecord = -1;
                 var file=System.IO.Path.Combine(output,scenario+".steps.csv");
                 using var writer=new System.IO.StreamWriter(new System.IO.FileStream(file,System.IO.FileMode.CreateNew));
                 writer.WriteLine("step,time,record,phase,object,vertexGapMm,faceGapMm,deltaMm,angleDeg,tableGapMm,owned,bound,generation,requested,active,supportLost,detachAboveTable,maskChange,continuous,terminal,nearestVertex,distalFinger,tableOverlapMm,tablePairIgnored,cylinderFaceInside");
@@ -1065,6 +1069,18 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                         else if(target.TryProject(point,out var p)) metric=p.SignedDistanceM;
                         else continue;
                         if(metric<min) { min=metric; nearest=i; }
+                    }
+                    if (skinLog != null && row.fixed_step_index != lastSkinRecord)
+                    {
+                        lastSkinRecord = row.fixed_step_index;
+                        skinLog.Write(lastSkinRecord);
+                        skinLog.Write(points.Count);
+                        foreach (var point in points)
+                        {
+                            skinLog.Write(point.x);
+                            skinLog.Write(point.y);
+                            skinLog.Write(point.z);
+                        }
                     }
                     Assert.True(float.IsFinite(min));
                     if ((row.fixed_step_index==120 && row.phase.EndsWith("acquire")) ||
