@@ -332,7 +332,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         }
         readonly PadTrack[] pads=new PadTrack[5];
         int padMask;
-        bool padPending,unloading,returning,hasReturn;
+        bool padPending,unloading,returning,hasReturn,middleReturn;
         // Least-squares fit of displacement = common translation + lever * angle.
         // A uniform pad offset cannot supply twist, even for an asymmetric grip.
         public struct PadAxisFit
@@ -431,7 +431,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // Choose once from the observed input. TryPlanPadMotion changes
             // padPlan in place, so a second choice could unload two digits.
             bool thumbLimited=padPlan[0]>.97f && padPlan[2]<.03f;
-            int reset=direction>0?1:thumbLimited?0:2;
+            // Once the middle has started its return, finish it under
+            // thumb support. Do not alternate unloaded pads at a joint limit.
+            if(!recruit || direction>0 || !returning || padMask!=obs.SupportMask)
+                middleReturn=false;
+            int reset=direction>0?1:thumbLimited && !middleReturn?0:2;
             // Retain thumb opposition near an edge. If the opposed patch
             // is already clear of the return band, seat it before rolling.
             if (recruit && Action==TrainingAction.DiceFlip &&
@@ -541,6 +545,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 dieHand=sampler.handDriver;
                 dieHand.RetryBlockedPad=true;
             }
+            if(recruit && Action==TrainingAction.DiceFlip && reset==2) middleReturn=true;
             unloading=recruit;
             // Also consume the recruitment step: the free fit must not
             // mistake a support adjustment for an object motion command.
@@ -600,7 +605,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         void ResetMotionReference()
         {
             reference=default;
-            padPending=unloading=returning=hasReturn=false;
+            padPending=unloading=returning=hasReturn=middleReturn=false;
             padMask=0;
         }
 
