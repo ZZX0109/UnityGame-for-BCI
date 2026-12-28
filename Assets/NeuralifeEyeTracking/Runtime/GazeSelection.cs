@@ -54,30 +54,71 @@ namespace Neuralife.EyeTracking
         public bool Confirmed { get; private set; }
         public double Entered { get; private set; }
         double previous = double.NaN, lastGood = double.NaN;
+        double lastInput = double.NaN, renderStart, inputStart, priorSeconds;
         GazeSource source;
         ConfirmMode mode;
         bool continuous;
         public void Reset()
         {
+            ClearTarget();
+            previous = lastInput = double.NaN;
+        }
+
+        void ClearTarget()
+        {
             Target = null; Confirmed = continuous = false;
             Seconds = Entered = 0;
-            previous = lastGood = double.NaN;
+            lastGood = double.NaN;
         }
 
         public bool Step(GazeFrame frame, string hit, ConfirmMode method, float dwellSeconds, bool risingEdge)
         {
             var t = frame.Time;
             if (double.IsNaN(t) || double.IsInfinity(t) || t <= previous) return false;
-            if (source != frame.Source || mode != method || t - lastGood > .25) Reset();
+            if (source != frame.Source || mode != method) Reset();
             mode = method; source = frame.Source;
-            var dt = t - previous;
             previous = t;
+            if (t - lastGood > .25) ClearTarget();
             if (!frame.Valid) { continuous = false; return false; }
+
+            // Render frames can reuse the same OpenXR sample. Only integrate between
+            // distinct observations, bounded by both elapsed clocks.
+            double dt = t - lastGood;
+            double input = t;
+            if (source == GazeSource.OpenXREye)
+            {
+                double stamp = frame.InputTime;
+                if (double.IsInfinity(stamp) || stamp < lastInput ||
+                    (double.IsNaN(stamp) && !double.IsNaN(lastInput)))
+                {
+                    ClearTarget();
+                    return false;
+                }
+                if (stamp == lastInput)
+                {
+                    if (hit != Target) ClearTarget();
+                    return false;
+                }
+                if (!double.IsNaN(stamp))
+                {
+                    double gap = stamp - lastInput;
+                    if (gap > .25 || (double.IsNaN(lastInput) && continuous)) ClearTarget();
+                    if (gap > .15) continuous = false;
+                    input = stamp;
+                    lastInput = stamp;
+                }
+            }
             lastGood = t;
             bool same = hit == Target && !string.IsNullOrEmpty(hit);
             if (!same) { Target = hit; Seconds = 0; Confirmed = false; Entered = t; }
-            else if (continuous && dt <= .15) Seconds += dt;
             bool canConfirm = same && continuous && dt <= .15;
+            if (!canConfirm)
+            {
+                priorSeconds = Seconds;
+                renderStart = t;
+                inputStart = input;
+            }
+            else Seconds = priorSeconds + Math.Min(t - renderStart, input - inputStart);
             continuous = true;
             if (Confirmed || !canConfirm) return false;
             if (method == ConfirmMode.Dwell ? !(Seconds >= Mathf.Max(.1f, dwellSeconds)) : !risingEdge)

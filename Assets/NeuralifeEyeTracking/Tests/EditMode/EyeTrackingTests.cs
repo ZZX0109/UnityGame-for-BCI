@@ -10,6 +10,52 @@ namespace Neuralife.EyeTracking.Tests
         static GazeFrame F(double t, bool valid=true, GazeSource src=GazeSource.OpenXREye) =>
             new GazeFrame(t,src,new Ray(Vector3.zero,Vector3.forward),Pose.identity,valid,true,"sample");
 
+        static GazeFrame Eye(double t,double stamp) =>
+            new GazeFrame(t,GazeSource.OpenXREye,new Ray(Vector3.zero,Vector3.forward),
+                Pose.identity,true,true,"OpenXR sample",stamp);
+
+        [TestCase(ConfirmMode.Dwell)]
+        [TestCase(ConfirmMode.Pinch)]
+        [TestCase(ConfirmMode.NearPinch)]
+        [TestCase(ConfirmMode.BCI)]
+        public void RepeatedInputCannotConfirmOrExtendDwell(ConfirmMode mode)
+        {
+            var s=new GazeSelection();
+            Assert.False(s.Step(Eye(1,40),"A",mode,.125f,false));
+            Assert.False(s.Step(Eye(1.125,40),"A",mode,.125f,true));
+            Assert.Zero(s.Seconds);
+            Assert.True(s.Step(Eye(1.14,40.14),"A",mode,.125f,true));
+        }
+
+        [Test]
+        public void RegressingInputBreaksDwellAndCannotBeCountedTwice()
+        {
+            var s=new GazeSelection();
+            bool At(double t,double stamp)=>s.Step(Eye(t,stamp),"A",ConfirmMode.Dwell,.125f,false);
+            Assert.False(At(1,40));
+            Assert.False(At(1.1,40.1));
+            Assert.False(At(1.14,40.05));
+            Assert.False(At(1.16,40.1));
+            Assert.False(At(1.2,40.2));
+            Assert.Zero(s.Seconds);
+            Assert.True(At(1.34,40.34));
+        }
+
+        [Test]
+        public void DwellUsesElapsedClocksWithoutAccumulatingRenderJitter()
+        {
+            var s=new GazeSelection();
+            for(int i=0;i<=16;i++)
+            {
+                double t=i/64.0;
+                Assert.AreEqual(i==16,s.Step(Eye(t+(i%2)/128.0,40+t),"A",ConfirmMode.Dwell,.25f,false));
+            }
+            Assert.AreEqual(.25,s.Seconds,1e-8);
+            s.Reset();
+            Assert.False(s.Step(Eye(1,42),"A",ConfirmMode.Pinch,.25f,false));
+            Assert.False(s.Step(Eye(1.2,42.1),"A",ConfirmMode.Pinch,.25f,true));
+        }
+
         [Test]
         public void LossPausesDwellAndLongGapDropsIt()
         {
