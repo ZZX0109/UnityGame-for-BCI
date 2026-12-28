@@ -21,7 +21,10 @@ def check(browser,width):
         btn.click()
         assert page.inner_text("#mtitle")==btn.inner_text()
     assert page.locator("#mtable tbody tr").count()>=10
+    page.locator("#probe summary").click()
+    assert page.locator("#sensitivity tbody tr").count()==6
     page.check("#dropout")
+    assert page.locator("#probe").is_hidden()
     assert "87.5%" in page.inner_text("#coverage")
     assert "900–1600" in page.inner_text("#mtable")
     page.uncheck("#dropout")
@@ -34,6 +37,9 @@ def check(browser,width):
     page.click("#confirmed")
     assert page.locator("#signals tbody tr").count()==13
     assert "断流" in page.inner_text("#signals")
+    page.click("#conflict")
+    assert "冲突" in page.inner_text("#signals")
+    assert page.locator("#signals tbody tr").count()==7
     page.get_by_text("验收清单",exact=True).click()
     page.fill("#search","M08")
     assert page.locator("#catalog tbody tr").count()==1

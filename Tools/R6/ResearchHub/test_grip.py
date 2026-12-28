@@ -149,6 +149,59 @@ class EpisodeTests(unittest.TestCase):
         self.assertEqual([e["duration_ms"] for e in runs], [0, 0])
         self.assertFalse(self.collect(frames, "contact_lost")[0])
 
+    def test_delayed_release_survives_stale_hold_and_gap(self):
+        # Old hold telemetry can persist until fingers actually separate.
+        for middle in (
+            [dict(ms=40, state={"contacts": 1, "phase": "hold"})],
+            [dict(ms=40, state={"contacts": 1}, action="hold")],
+            [dict(ms=100, state={"contacts": 1})],
+            [dict(ms=40, sample_index=3, state={"contacts": 1})],
+            [dict(ms=40, valid=False), dict(ms=60, state={"contacts": 1})],
+        ):
+            with self.subTest(middle=middle):
+                end = middle[-1]
+                frames = [
+                    dict(ms=0, state={"contacts": 3, "phase": "hold"}),
+                    dict(ms=20, state={"contacts": 2}, action="open"),
+                    *middle,
+                    dict(ms=end["ms"]+20, sample_index=end.get("sample_index", 1+len(middle))+1,
+                         action="hold", state={"contacts": 0, "table": False}),
+                ]
+                result = grip.analyze(frames)
+                self.assertEqual(result["episodes"], [])
+                self.assertTrue(all(e["reason"] == "sample_gap" for e in result["events"]))
+
+    def test_recontact_after_release_without_controller_tags(self):
+        frames = [dict(ms=i*20, state={"contacts": n, "table": False})
+                  for i, n in enumerate([3, 2, 0, 0, 2, 0])]
+        frames[1]["action"] = "open"
+        frames[-1]["action"] = "hold"
+        result = grip.analyze(frames)
+        self.assertEqual(result["events"], [
+            dict(t_ms=100, reason="contact_lost"),
+            dict(t_ms=100, reason="unexpected_release"),
+        ])
+        self.assertEqual(result["episodes"][0]["lost_contacts"], 2)
+
+    def test_missing_object_tag_does_not_prove_object_change(self):
+        frames = [dict(ms=0, object_id="cup", action="release", state={"contacts": 2}),
+                  dict(ms=20, state={}),
+                  dict(ms=40, object_id="cup", state={"contacts": 1}),
+                  dict(ms=60, object_id="cup", state={"contacts": 0})]
+        self.assertFalse(grip.analyze(frames)["episodes"])
+
+    def test_release_does_not_mask_explicit_regrasp_or_other_object(self):
+        for fresh in (dict(accepted_action="close"), dict(action="grip"),
+                      dict(event="regrasp"), dict(object_id="pen")):
+            with self.subTest(fresh=fresh):
+                frames = [
+                    dict(ms=0, object_id="key", state={"contacts": 2}, action="open"),
+                    dict(ms=20, state={"contacts": 2}, **{"object_id": "key", **fresh}),
+                    dict(ms=40, state={"contacts": 0}, object_id=fresh.get("object_id", "key")),
+                ]
+                runs, _ = self.collect(frames, "contact_lost")
+                self.assertEqual([r["start_ms"] for r in runs], [40])
+
     def test_threshold_input_validation(self):
         for key in ("max_gap_ms", "sustained_ms"):
             for bad in (True, 0, -1, float("inf"), float("nan")):

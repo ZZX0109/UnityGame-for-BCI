@@ -3,6 +3,9 @@
 One ordered trial per file. R6 Palm.slip, Tracker.peak_m and Rigid.gap use
 metres. Negative gap indicates overlap. contacts counts sites, not fingers.
 No force or intent is inferred from missing geometry.
+An open command suppresses contact-loss alarms during separation. Neither
+a missing sample nor a stale hold confirms separation. Re-arm on observed
+separation followed by contact, fresh grip with contact, or an object change.
 
 episodes: observed runs of a strict threshold exceedance or loss of all
 previously observed contacts. start_ms and end_ms refer to samples, not an
@@ -132,6 +135,8 @@ def analyze(frames, *, max_gap_ms=MAX_GAP_MS, sustained_ms=SUSTAINED_MS):
     episodes, runs = [], {}
     previous, active = None, set()
     releasing = False
+    release_object = None
+    separated = False
     identity = None
     ended = False
     unavailable = {"tracking", "tracking_or_support", "nonfinite", "wrist_or_signal_loss"}
@@ -180,17 +185,27 @@ def analyze(frames, *, max_gap_ms=MAX_GAP_MS, sustained_ms=SUSTAINED_MS):
                 run["ended_by"] = boundary or ("stop" if ended else "missing")
             runs.clear()
             previous, active = None, set()
-            releasing = False
         last_index = index
         if not invalid:
-            # A release request can precede physical separation. Do not call
-            # delayed separation a loss. Require fresh grasp evidence to rearm.
+            # Gaps interrupt measured spans, but cannot prove fingers have
+            # opened. Scope the pending request separately from those spans.
+            if releasing and row["object_id"] is not None:
+                if release_object is not None and row["object_id"] != release_object:
+                    releasing = False
+                else:
+                    release_object = row["object_id"]
             if _release(f, obs, s):
+                if not releasing:
+                    separated = False
+                    release_object = row["object_id"]
                 releasing = True
-            elif count and (phase in ("hold", "regrasp", "grip")
-                            or f.get("accepted_action") in ("hold", "grip", "close")
-                            or f.get("action") in ("hold", "grip", "close")):
-                releasing = False
+            elif releasing and count:
+                fresh = any(v in ("grip", "close", "regrasp") for v in
+                            (phase, f.get("accepted_action"), f.get("action"), f.get("event")))
+                if separated or fresh:
+                    releasing = False
+            if releasing and count == 0:
+                separated = True
             if phase == "slip" and not releasing:
                 flags.append("slip")
             if phase == "drop" or s.get("drop") is True:

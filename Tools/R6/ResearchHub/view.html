@@ -13,8 +13,11 @@
 <div class="panel scroll"><h3>异常区间定位</h3><p class="sub"><span id="limits"></span>按连续观测的首末时间计算。选择时间可跳到对应帧，单帧尖峰保留为 0 ms。</p><div id="periods"></div></div>
 <details class="panel"><summary>如何读入自己的抓握记录</summary>在代码目录执行 <code>python -B hub.py --trial 单条试次.jsonl --out 工程外的新目录</code>，打开新目录中的 ResearchHub.html。仅抓握页采用所选记录，其他页继续使用合成样例。报告包含轨迹，请保存在本机。</details></section>
 <section class="pane" hidden><h2>运动质量对照</h2><p>选择工程扰动，比较同一伸手目标下的动作变化。</p><div class="chips tabs" id="cases"></div><label><input type="checkbox" id="dropout"> 模拟 700–900 ms 间断流</label><p class="sub" id="coverage"></p>
-<div class="panel"><div class="bar"><h3 id="mtitle"></h3><select id="channel" aria-label="运动指标"><option value="z_mm">右腕前伸 · mm</option><option value="x_mm">右腕横移 · mm</option><option value="left_z_mm">左腕前伸 · mm</option><option value="middle_deg">中指屈曲 · °</option><option value="trunk_mm">躯干前移 · mm</option></select></div><p id="desc"></p><div id="mchart"></div><small>灰线为基准，绿线为当前动作。SPARC 描述速度频谱，平滑度使用位置三阶差分。请在相同分段、采样率和滤波设置下比较。</small></div><div class="panel scroll" id="mtable"></div></section>
-<section class="pane" hidden><h2>输入与控制权限</h2><p>合成事件按执行时钟排列。眼动和手追踪只观察，已解码的脑电或肌电意图可请求单步模拟动作。</p><div class="chips tabs"><button class="on" id="instant">单步仲裁</button><button id="confirmed">持续确认与超时</button></div><p class="sub" id="policy"></p><div class="line"><button id="advance" class="accent">下一步</button><button id="showall">查看全部</button><button id="reset">从头复查</button></div><div class="panel scroll" id="signals"></div><small>STOP 撤销同一时刻的动作。重开需新会话，上一会话迟到的输入不可复用。示例不进行原始信号解码。</small></section>
+<div class="panel"><div class="bar"><h3 id="mtitle"></h3><select id="channel" aria-label="运动指标"><option value="z_mm">右腕前伸 · mm</option><option value="x_mm">右腕横移 · mm</option><option value="left_z_mm">左腕前伸 · mm</option><option value="middle_deg">中指屈曲 · °</option><option value="trunk_mm">躯干前移 · mm</option></select></div><p id="desc"></p><div id="mchart"></div><small>灰线为基准，绿线为当前动作。SPARC 描述速度频谱，平滑度使用位置三阶差分。请在相同分段、采样率和滤波设置下比较。</small></div><div class="panel scroll" id="mtable"></div>
+<details class="panel" id="probe"><summary>位置噪声会让指标变化多少？</summary>
+<p class="sub">对当前完整动作的右腕三轴分别加入零均值高斯噪声。用相同的三个种子重跑每档，比较与无噪声结果的绝对差。路径效率的差值单位为百分点。此处不叠加断流，噪声水平为测试设定。</p>
+<div class="scroll" id="sensitivity"></div></details></section>
+<section class="pane" hidden><h2>输入与控制权限</h2><p>合成事件按执行时钟排列。眼动和手追踪只观察，已解码的脑电或肌电意图可请求单步模拟动作。</p><div class="chips tabs"><button class="on" id="instant">单步仲裁</button><button id="confirmed">持续确认与超时</button><button id="conflict">脑电与肌电异步冲突</button></div><p class="sub" id="policy"></p><div class="line"><button id="advance" class="accent">下一步</button><button id="showall">查看全部</button><button id="reset">从头复查</button></div><div class="panel scroll" id="signals"></div><small>STOP 撤销同一时刻的动作。重开需新会话，上一会话迟到的输入不可复用。示例不进行原始信号解码。</small></section>
 <section class="pane" hidden><div class="bar"><h2>跨分支验收清单</h2><button class="accent" id="download">导出本次验收 JSON</button></div><p>记录本机复测结果。当前会话内保留，关闭前请导出。R4 入口需单独检出，链接指向固定版本的文档。</p>
 <div class="line"><input type="search" id="search" placeholder="搜索钥匙、轮椅、M08…" aria-label="搜索任务"><select aria-label="分支" id="branch"><option value="">全部分支</option></select><b id="count"></b></div><div class="panel scroll" id="catalog"></div>
 <div class="panel"><h3>各分支离线命令</h3><div id="commands"></div></div></section>
@@ -75,6 +78,9 @@ function motion(change){let o=selected;
  for(let [i,b] of [...$('cases').children].entries())b.classList.toggle('on',data.motion[i]===o);
  $('mtitle').textContent=o.name;$('desc').textContent=o.description;let k=$('channel').value;
  const gap=$('dropout').checked;
+ $('probe').hidden=!!gap;
+ let scores=table($('sensitivity'),['标准差 / mm','指标','原值','绝对差中位数','最大绝对差','有效次数']);
+ for(const r of o.noise_probe.rows)row(scores,[r.sigma_mm,r.metric,r.clean,r.median_abs_delta,r.max_abs_delta,r.n+' / '+o.noise_probe.seeds.length]);
  const visible=c=>gap?c.series.filter(r=>r.t_ms<=700||r.t_ms>=900):c.series;
  plot($('mchart'),[[visible(baseline),k,'#b6c4c9'],[visible(o),k,'#08776b']],null,[],30);
  $('coverage').textContent=gap?'观测覆盖 '+o.dropout.coverage_pct+'% · 可评分覆盖 '+o.dropout.scored_pct+'% · 缺口两侧独立计算，时段不同则隐藏基准值':'完整合成轨迹 · 100 Hz';
@@ -89,15 +95,27 @@ function motion(change){let o=selected;
  let t=table($('mtable'),['工程指标','基准','当前','变化量']);for(let key of Object.keys(o.metrics)){let a=baseline.metrics[key],b=o.metrics[key];row(t,[key,a,b,a==null||b==null?null:b-a])}}
 for(let o of data.motion)click($('cases'),o.name,()=>{selected=o;motion(true)});$('dropout').onchange=$('channel').onchange=()=>motion(false);motion(true);
 let stream=data.signals, limit=stream.length;
-function selectStream(active){
- stream=active?data.confirmed:data.signals;limit=stream.length;
- $('instant').classList.toggle('on',!active);$('confirmed').classList.toggle('on',active);
- $('policy').textContent=active?'连续 100 ms 达到 0.65 才确认，确认后维持阈值为 0.45。模拟时钟检测到断流超过 120 ms 时锁止。':'逐步查看弱信号、不同来源冲突和同一时刻收到停止指令的结果。';
- signal()
+const policies={
+ instant:'逐步查看弱信号、不同来源冲突和同一时刻收到停止指令的结果。',
+ confirmed:'连续 100 ms 达到 0.65 才确认，确认后维持阈值为 0.45。模拟时钟检测到断流超过 120 ms 时锁止。',
+ conflict:'脑电请求握拳，肌电随后请求张开。冲突时撤销确认。肌电回到静息后，脑电需重新持续 50 ms。任一已开始的控制源断流超过 150 ms 即锁止。'
+};
+function selectStream(key){
+ stream=key==='instant'?data.signals:data[key];limit=stream.length;
+ for(const id of Object.keys(policies))$(id).classList.toggle('on',id===key);
+ $('policy').textContent=policies[key];signal()
 }
-$('instant').onclick=()=>selectStream(false);$('confirmed').onclick=()=>selectStream(true);
-function signal(){let t=table($('signals'),['会话','时间 / ms','来源','动作','处理','原因']);for(let v of stream.slice(0,limit)){let cells=row(t,[v.session,v.t_ms,v.source,v.action,v.result,v.reason]);if(v.action==='STOP')cells[4].className='warn'}$('advance').disabled=limit>=stream.length}
-$('reset').onclick=()=>{limit=1;signal()};$('advance').onclick=()=>{limit++;signal()};$('showall').onclick=()=>{limit=stream.length;signal()};selectStream(false);
+for(const id of Object.keys(policies))$(id).onclick=()=>selectStream(id);
+function signal(){
+ const extra=stream===data.conflict;
+ let t=table($('signals'),['会话','时间 / ms','来源',...(extra?['请求']:[]),'模拟输出','处理','原因']);
+ for(let v of stream.slice(0,limit)){
+  let cells=row(t,[v.session,v.t_ms,v.source,...(extra?[v.request]:[]),v.action,v.result,v.reason]);
+  if(v.action==='STOP')cells.at(-2).className='warn'
+ }
+ $('advance').disabled=limit>=stream.length
+}
+$('reset').onclick=()=>{limit=1;signal()};$('advance').onclick=()=>{limit++;signal()};$('showall').onclick=()=>{limit=stream.length;signal()};selectStream('instant');
 const checklist=data.catalog.map(v=>({...v,status:'待验',note:''})), seen=new Set();
 for(let v of checklist)if(!seen.has(v.branch)){seen.add(v.branch);make('option',$('branch'),v.branch);let details=make('details',$('commands'));make('summary',details,v.branch+' · '+v.sha.slice(0,8));make('code',details,v.cmd)}
 function catalog(){let q=$('search').value.trim().toLowerCase(),b=$('branch').value;

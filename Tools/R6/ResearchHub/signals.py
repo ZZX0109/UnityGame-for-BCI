@@ -29,6 +29,8 @@ class Gate:
 
     confirm_ms 是同源同方向连续达到进入阈值的采样时间跨度（含边界）。
     已确认后可维持至 hold_threshold，低于它、静息或冲突则撤销。
+    跨步保留各控制源最近的有效方向至 ttl_ms，仅用于否决相反请求。
+    冲突清空持续确认。需消除分歧后，以新包重新确认，不能重用缓存动作。
     timeout_ms 默认等于 ttl_ms。每个已启用且已出现的控制源独立监测，
     超过末次采样 + timeout_ms 时锁止，不允许迟到包补救。
     首包之前不监测断流。重开用 reset(新会话号)，不会继承确认或时钟。
@@ -61,6 +63,7 @@ class Gate:
         self.stopped = False
 
         self.intent = {}  # source -> (action, first_sample_ms, confirmed)
+        self.directions = {}  # source -> most recent directional veto, never an authorization
         self.stop_reason = ""
 
     def tick(self, t_ms):
@@ -70,6 +73,7 @@ class Gate:
     def _latch(self, reason):
         self.stop_reason = self.stop_reason or reason
         self.intent.clear()
+        self.directions.clear()
         self.stopped = True
 
     def _observe(self, p):
@@ -112,15 +116,20 @@ class Gate:
             return out("拒绝", f"已锁止，需新会话（{self.stop_reason}）")
         if any(p.action in ("STOP", "cancel") for p in current):
             return stop("停止优先，同步动作全部撤销")
-        # 旧会话不推进时钟，也不会刷新当前会话。
+        # 使用调用端虚拟时钟检查断流。旧包不能用自己的时间戳刷新或屏蔽它。
+        for source in sorted(self.controls):
+            if source in self.latest and t_ms - self.latest[source][1] > self.timeout_ms:
+                return stop(f"{source} 断流，超过 {self.timeout_ms:g} ms")
         if batch and not current:
             return out("拒绝", "旧会话")
         if t_ms <= self.clock:
             return stop("时钟回退或重复提交同一步")
         self.clock = t_ms
-        for source in sorted(self.controls):
-            if source in self.latest and t_ms - self.latest[source][1] > self.timeout_ms:
-                return stop(f"{source} 断流，超过 {self.timeout_ms:g} ms")
+        # 当断流上限比时效长时，过期证据不能维持迟滞或累计确认时间。
+        for source in tuple(self.directions):
+            if t_ms - self.latest[source][1] > self.ttl:
+                del self.directions[source]
+                self.intent.pop(source, None)
         if not current:
             return out("拒绝", "无输入，时钟已推进")
         votes, accepted, reasons = set(), {}, {}
@@ -142,15 +151,21 @@ class Gate:
                 supported, ready, reasons[p.source] = self._observe(p)
                 if supported:
                     votes.add(p.action)
+                    self.directions[p.source] = p.action
+                else:
+                    self.directions.pop(p.source, None)
                 # 同源批内最后一条静息或低可信包撤销本批较早意图。
                 if ready:
                     accepted[p.source] = p
                 else:
                     accepted.pop(p.source, None)
             self.latest[p.source] = p.seq, p.sample_ms
-        if len(votes) > 1:
+        opposing = len(set(self.directions.values())) > 1
+        if len(votes) > 1 or (reasons and opposing):
             self.intent.clear()
-            return out("拒绝", "握放意图冲突，等待新证据")
+            detail = "、".join(f"{s}={a}" for s, a in sorted(self.directions.items()))
+            return out("拒绝", "握放意图冲突，等待新证据" +
+                       (f"（{detail}）" if opposing else ""))
         if accepted:
             return out("模拟执行", "仅授权此步，无硬件输出",
                        next(iter(accepted.values())).action, accepted.values())
@@ -215,8 +230,8 @@ def demo_cases():
         gate.step(20, [p("HAND", 0, 20, "POSE")]),
         gate.step(40, [p("EEG", 0, 40, "CLOSE", confidence=0.4)]),
         gate.step(60, [p("EEG", 1, 60, "OPEN"), p("EMG", 0, 60, "CLOSE")]),
-        gate.step(80, [p("EMG", 1, 80, "CLOSE")]),
-        gate.step(100, [p("EEG", 2, 100, "OPEN"), p("HAND", 1, 100, "STOP")]),
+        gate.step(80, [p("EEG", 2, 80, "REST"), p("EMG", 1, 80, "CLOSE")]),
+        gate.step(100, [p("EEG", 3, 100, "OPEN"), p("HAND", 1, 100, "STOP")]),
         gate.step(120, [p("EMG", 2, 120, "CLOSE")]),
     ]
     gate.reset("S2")

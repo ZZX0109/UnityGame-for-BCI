@@ -26,12 +26,37 @@ CASES = {
 }
 _AXES = ("x_mm", "y_mm", "z_mm")
 _OPTIONAL = ("trunk_mm", "left_z_mm", "index_deg", "middle_deg")
+_STREAM_KEYS = ("run_id", "trial_id", "session", "session_id", "clock_id", "side")
 
 
 def _number(x):
-    if isinstance(x, bool) or not isinstance(x, (float, int)) or not math.isfinite(x):
+    if isinstance(x, bool) or not isinstance(x, (float, int)):
         raise ValueError("Expected a finite numeric sample")
-    return float(x)
+    try:
+        value = float(x)
+    except OverflowError as exc:
+        raise ValueError("Sample exceeds floating-point range") from exc
+    if not math.isfinite(value):
+        raise ValueError("Expected a finite numeric sample")
+    return value
+
+
+def _continues(a, b):
+    """Never differentiate or interpolate across a tagged stream boundary."""
+    for key in _STREAM_KEYS:
+        if key in a or key in b:
+            value = a.get(key)
+            if type(value) not in (str, int) or value == "":
+                return False
+            if type(b.get(key)) is not type(value) or b[key] != value:
+                return False
+    for key in ("seq", "sample_index"):
+        if key in a or key in b:
+            if type(a.get(key)) is not int or type(b.get(key)) is not int:
+                return False
+            if not 0 <= a[key] == b[key] - 1:
+                return False
+    return True
 
 
 def _fft(values):
@@ -104,6 +129,8 @@ def metrics(series, target=None):
         raise ValueError("Expected at least four frame dictionaries")
     if any(r.get("valid", True) is not True for r in rows):
         raise ValueError("Segment at invalid frames before computing metrics")
+    if any(not _continues(a, b) for a, b in zip(rows, rows[1:])):
+        raise ValueError("Segment at stream changes or gaps in seq or sample_index")
 
     def column(key):
         if not all(key in r for r in rows):
@@ -167,10 +194,13 @@ def _regularize(part, intervals):
     omitted = []
     for key in _OPTIONAL:
         if any(key in row for row in part):
-            if all(row.get(key) is not None for row in part):
-                keys.append(key)
-            else:
+            try:
+                for row in part:
+                    _number(row.get(key))
+            except ValueError:
                 omitted.append(key)
+            else:
+                keys.append(key)
     data = [{k: _number(row[k]) for k in keys} for row in part]
     grid = [dict(data[0], t_ms=0.0)]
     i = 1
@@ -193,8 +223,13 @@ def segmented_metrics(series, target=None, *, step_ms=10.0, max_gap_ms=30.0):
     the native interval and a dropout threshold appropriate to the source.
     No anti-alias filtering is applied. Linear interpolation can change
     derivative metrics. Compare like sampling, filters and segment lengths.
-    Split on explicit invalidity, missing/nonfinite wrist coordinates or a
-    gap above max_gap_ms. A malformed clock always raises. Coverage uses
+    Split on explicit invalidity, missing/nonfinite wrist coordinates, gaps
+    above max_gap_ms, nonconsecutive frame numbers (seq and/or sample_index),
+    and changes to supplied
+    run_id, trial_id, session, session_id, clock_id or side. Use one
+    strictly increasing timebase even across boundaries. Without indices or
+    explicit validity a short missing interval is indistinguishable from
+    jitter. Incomplete optional channels are omitted per segment. Coverage uses
     elapsed time, including invalid frames at the ends in the denominator.
     Target error is only computed if the final frame is valid and scored.
     """
@@ -220,7 +255,8 @@ def segmented_metrics(series, target=None, *, step_ms=10.0, max_gap_ms=30.0):
                     _number(row.get(k))
             except ValueError:
                 valid = False
-        if current and (not valid or t - previous > max_gap_ms):
+        if current and (not valid or t - previous > max_gap_ms
+                        or not _continues(current[-1], row)):
             current = []
         if valid:
             if not current:
