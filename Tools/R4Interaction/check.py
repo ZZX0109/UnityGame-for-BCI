@@ -2064,6 +2064,92 @@ def check_pairs(root):
     print(f"PASS {pairs} snapshots matched their archives, {rejected} invalid records or pairs rejected")
 
 
+def check_quiet_depth(root):
+    """A private footer can hide a reversal between two valid archive prefixes."""
+    accepted = cases = trials = 0
+    expected = {1:(None,None), 3:(0,0), 6:(.0001,3), 8:(.0001,5), 9:(.0001,5),
+                12:(.0004,5), 18:(.0004,9), 30:(.0004,20), 40:(.0004,20)}
+    for trial in root.iterdir():
+        final = trial/trial.name
+        paths = {audit(p)["last_step"]:p for p in (trial/"snapshots").iterdir()}
+        result = audit_timeline(final,[paths[t] for t in sorted(paths,reverse=True)])
+        history = result["snapshot_history"]
+        require([s["step"] for s in history]==list(expected) and
+                all(s["through_seq"]==1 and s["copies"]==1 for s in history),
+                "collapsed captures across quiet physical steps")
+        for point in history:
+            step, frame = point["step"], point["penetration"]
+            require(len(frame)==int(result["layout"].split("-")[1]), "missing object depth")
+            require(all((row["peak_m"],row["penetration_steps"])==
+                        (expected[step] if i%2==0 else (None,None)) for i,row in enumerate(frame)),
+                    "changed observed zero, missing depth or longest run")
+        trials += 1
+        for step,peak,duration in [(8,.00005,5),(8,.0001,2),(8,None,None),
+                                   (6,None,None),(6,.0001,5),(18,.0004,6)]:
+            path = paths[step]/"events.jsonl"
+            original = path.read_bytes()
+            lines = original.splitlines(keepends=True)
+            footer = json.loads(lines[-1])
+            footer["last_frame"][-2].update(peak_m=peak,penetration_steps=duration)
+            try:
+                path.write_bytes(b"".join(lines[:-1])+json.dumps(footer).encode()+b"\n")
+                audit(paths[step],final)  # independently plausible against the archive
+                cases += 1
+                try:
+                    audit_timeline(final,paths.values())
+                except ValueError as exc:
+                    require("snapshot penetration" in str(exc), "unrelated quiet timeline rejection")
+                else:
+                    accepted += 1
+            finally:
+                path.write_bytes(original)
+    print(f"quiet depth trials={trials} contradictory={cases} accepted={accepted}")
+    require(trials==6 and cases==36 and not accepted, "unchecked penetration between snapshots")
+
+
+def check_depth_gaps(root):
+    """A longest streak can survive a gap, but cannot continue through it."""
+    trials = cases = accepted = 0
+    for trial in root.iterdir():
+        final = trial/trial.name
+        paths = {audit(p)["last_step"]:p for p in (trial/"snapshots").iterdir()}
+        result = audit_timeline(final, paths.values())
+        mode, index, skipped = result["layout"].split("-")
+        index, resume = int(index), 7+int(skipped)
+        if mode=="repeat":
+            resume += int(skipped)+2
+        for point in result["snapshot_history"]:
+            step, frame = point["step"], point["penetration"]
+            require(frame[index]["penetration_steps"]==max(6,step-resume+1) and
+                    frame[1-index]["penetration_steps"]==step, "depth break affected the wrong object")
+        trials += 1
+        # A zero or absent depth resets Transfer, but its cause cannot be
+        # reconstructed from running maxima alone. Only use explicit gaps.
+        if mode not in ("retained","lost","repeat"):
+            continue
+        step = resume+2
+        path = paths[step]/"events.jsonl"
+        original = path.read_bytes()
+        lines = original.splitlines(keepends=True)
+        footer = json.loads(lines[-1])
+        footer["last_frame"][index]["penetration_steps"] = 7
+        try:
+            path.write_bytes(b"".join(lines[:-1])+json.dumps(footer).encode()+b"\n")
+            audit(paths[step],final)
+            for prior in ([6],[6,resume]):
+                cases += 1
+                try:
+                    audit_timeline(final,[paths[t] for t in [step,*prior]])
+                except ValueError as exc:
+                    require("snapshot penetration run grew too fast" in str(exc), "unrelated gap rejection")
+                else:
+                    accepted += 1
+        finally:
+            path.write_bytes(original)
+    print(f"depth gaps trials={trials} impossible={cases} accepted={accepted}")
+    require(trials==40 and cases==48 and not accepted, "depth streak bridged an explicit gap")
+
+
 def check_retries(root):
     """Compare both streams with an immediate export made at the original solver step."""
     def index(*folders):
@@ -2088,7 +2174,7 @@ def check_retries(root):
     # Both intermediate frames can pass a single prefix comparison because
     # the exact dwell count is known only from the private snapshot footer.
     # Conflicting observations of the same solver step must not be coalesced.
-    conflicts = 0
+    conflicts = jumps = 0
     for (trial,status,step), final in reference.items():
         if status!="ended" or step!=30:
             continue
@@ -2109,10 +2195,25 @@ def check_retries(root):
                 conflicts += 1
             else:
                 raise AssertionError("collapsed inconsistent same-step solver observations")
+            # The release at step 8 recorded a longest run of four steps.
+            # At step 10 it can be at most six, even if the final value is 26.
+            footer = json.loads(lines[-1])
+            footer["last_frame"][1]["penetration_steps"] = 7
+            path.write_bytes(b"".join(lines[:-1])+json.dumps(footer).encode()+b"\n")
+            audit(second,final)
+            try:
+                audit_timeline(final,[second])
+            except ValueError as exc:
+                require("snapshot penetration run grew too fast" in str(exc), "unrelated depth rejection")
+                jumps += 1
+            else:
+                raise AssertionError("accepted impossible growth after a release event")
         finally:
             path.write_bytes(original)
     require(conflicts==24, "missing same-step conflict controls")
     print("PASS 24 contradictory same-step settling snapshots rejected")
+    require(jumps==24, "missing event-to-snapshot duration controls")
+    print("PASS 24 impossible penetration runs after release rejected")
 
 
 def object_tool_history(data):
@@ -2890,6 +2991,8 @@ def main():
         check_tool_reset(Path(temp)/"plates")
         check_settling(Path(temp)/"settling")
         check_frames(Path(temp)/"frames")
+        check_quiet_depth(Path(temp)/"quiet-depth")
+        check_depth_gaps(Path(temp)/"depth-gaps")
         check_frame_feedback(Path(temp))
         check_retries(Path(temp))
         check_pairs(Path(temp))

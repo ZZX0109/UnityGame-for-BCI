@@ -4,11 +4,88 @@ using Neuralife.R4Interaction;
 
 partial class Check
 {
+    // No ownership changes or feedback events: every copy shares the same
+    // event prefix, while the depth evidence continues to evolve.
+    static void QuietDepth(string[] args)
+    {
+        foreach(int seed in new[]{17,91})
+        foreach(int count in new[]{2,6,12})
+        {
+            var items=Item.Layout(count,seed);
+            var states=new Transfer[count];
+            for(int i=0;i<count;i++) states[i]=new Transfer();
+            var log=new Trace(args.Length>1?args[1]:"test",seed,"quiet-"+count,"Off",.02,"fixture",count,0,items,states);
+            string output=Path.Combine(args[0],"quiet-depth",log.Id);
+            int prefix=log.Sequence;
+            for(int t=1;t<=40;t++)
+            {
+                for(int i=0;i<count;i++)
+                {
+                    float? depth=t<3 || t==9 || t>=30?null:t==3?0:t<9?.0001f:.0004f;
+                    if(i%2!=0) depth=null;
+                    states[i].Step(new Observation{FixedStep=t,Fresh=true,Depth=depth},
+                        items[i].SettleSteps,kind=>throw new System.Exception("unexpected transition "+kind));
+                }
+                if(t is 1 or 3 or 6 or 8 or 9 or 12 or 18 or 30 or 40)
+                    log.Snapshot(output,t);
+                Expect(log.Sequence==prefix,"quiet snapshot advanced the shared event stream");
+            }
+            for(int i=0;i<count;i++) log.ObjectSummary(40,items[i].Id,0,states[i]);
+            log.Finish(40,TrialStop.Manual);
+            log.Export(output);
+        }
+    }
+
+    static void DepthGaps(string[] args)
+    {
+        foreach(int index in new[]{0,1})
+        foreach(int side in new[]{1,2})
+        foreach(int skipped in new[]{9,18})
+        foreach(string mode in new[]{"retained","lost","repeat","missing","zero"})
+        {
+            var items=Item.Layout(2,17);
+            var states=new[]{new Transfer(),new Transfer()};
+            var log=new Trace(args.Length>1?args[1]:"test",17,$"{mode}-{index}-{skipped}",
+                "Off",.02,"fixture",2,0,items,states);
+            string output=Path.Combine(args[0],"depth-gaps",log.Id);
+            var edges=new List<string>();
+            int first=7+skipped, resume=mode=="repeat"?first+2+skipped:first, end=resume+12;
+            for(int t=1;t<=end;t++)
+            {
+                for(int i=0;i<2;i++)
+                {
+                    bool gap=i==index && t>6 && t<resume && (t<first || t>=first+2);
+                    if(gap && (mode=="retained" || mode=="lost" || mode=="repeat")) continue;
+                    bool held=!(i==index && mode=="lost" && t>=resume);
+                    int hand=i==index?side:3-side;
+                    var obs=new Observation{FixedStep=t,Fresh=true,Owner=held?hand:0,Bound=held,
+                        Touch=i==index && t==resume && side==2 && mode=="retained",
+                        Depth=!gap ? .0001f : mode=="zero" ? 0f : null};
+                    var state=states[i];
+                    edges.Clear();
+                    state.Step(obs,items[i].SettleSteps,edges.Add);
+                    foreach(string kind in edges)
+                        log.ObjectEvent(t,kind,state,hand,items[i].Id,0,0,0,0);
+                    log.Motion(t,state,items[i].Id,0,0,0,0);
+                    int longest=i!=index || t<=6?t:System.Math.Max(6,t-resume+1);
+                    Expect(state.MeasuredPenetrationSteps==longest,"depth streak crossed a break or reset the other object");
+                }
+                if(t==6 || t==resume || t==resume+2 || t==resume+7 || t==end)
+                    log.Snapshot(output,t);
+            }
+            for(int i=0;i<2;i++) log.ObjectSummary(end,items[i].Id,0,states[i]);
+            log.Finish(end,TrialStop.Manual);
+            log.Export(output);
+        }
+    }
+
     // Keep the same live Transfer instances for all snapshots and for shutdown.
     // These are input fixtures. A stop must never stand in for a manual release.
     static void FrameTrials(string[] args)
     {
         if(args.Length==0) return;
+        QuietDepth(args);
+        DepthGaps(args);
         var retry=new RetryBatch(args[0]);
         foreach(var mode in new[]{FeedbackMode.Off,FeedbackMode.Visual,FeedbackMode.Fake,FeedbackMode.Unsupported})
         foreach(int tool in new[]{0,301,302})

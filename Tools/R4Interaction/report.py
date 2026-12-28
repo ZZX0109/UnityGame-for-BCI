@@ -3,7 +3,7 @@ import argparse
 from collections import Counter, deque
 from contextlib import closing
 from heapq import merge
-from itertools import chain
+from itertools import chain, groupby
 import json
 import math
 import struct
@@ -1390,6 +1390,54 @@ def audit(folder, archive=None, *, rejection_limit=None):
     return result
 
 
+def _depth_samples(source):
+    # ObjectEvent can precede Motion's hold_gap on the very same step.
+    # Apply all explicit breaks before comparing that step's measurements.
+    for _, batch in groupby(source, key=lambda r:r["step"]):
+        measurements = []
+        for row in batch:
+            last = (row.get("previous_step") if row.get("event")=="hold_gap" else
+                    row.get("last_hold_step") if row.get("step_gap") else None)
+            if last is not None:
+                yield row, last
+            if "peak_m" in row:
+                measurements.append(row)
+        for row in measurements:
+            yield row, None
+
+
+def _check_snapshot_depth(archive, frames):
+    """Check each object across solver frames and intervening object events."""
+    if not any(frames.values()):
+        return  # Older archives have no private frame measurements.
+    samples = (item for step in sorted(frames) for item in frames[step] or ())
+    previous, limits = {}, {}
+    with closing(rows(archive/"events.jsonl", False)) as source:
+        events = (r for r in source if r["module"]=="O" and r["object_id"])
+        for row, last in _depth_samples(merge(events, samples, key=lambda r:r["step"])):
+            obj, step = row["object_id"], row["step"]
+            measured, longest, streak = limits.get(obj, (0,0,0))
+            if last is not None:
+                require(measured<=last, "snapshot penetration inside a reported gap")
+                # Quiet steps before a gap might still extend the old run.
+                # Only the active streak resets at the break.
+                limits[obj] = step-1, max(longest,streak+last-measured), 0
+                continue
+            peak = row["peak_m"]
+            # An old writer may use a zero counter with an unmeasured peak.
+            run = row["penetration_steps"] if peak is not None else None
+            at, old_peak, old_run = previous.get(obj, (0,None,None))
+            require(old_peak is None or peak is not None and peak>=old_peak and run>=old_run,
+                    f"snapshot penetration decreased for object {obj} at step {step}")
+            streak += step-measured
+            require((run or 0)<=max(longest,streak),
+                    f"snapshot penetration run grew too fast for object {obj} at step {step}")
+            require(obj not in previous or step!=at or (peak,run)==(old_peak,old_run),
+                    f"snapshot penetration differs for object {obj} within step {step}")
+            previous[obj] = step, peak, run
+            limits[obj] = step, run or 0, min(streak,run or 0)
+
+
 def audit_timeline(archive, folders, *, rejection_limit=None):
     """Order verified capture points, independent of publication order or filenames."""
     final = audit(archive, rejection_limit=rejection_limit)
@@ -1408,10 +1456,14 @@ def audit_timeline(archive, folders, *, rejection_limit=None):
                 "conflicting snapshot frames at the same step")
         key = (step, seq)
         if key not in points:
+            depth = [{k:row[k] for k in ("object_id","peak_m","penetration_steps")}
+                     for row in frames[step]] if frames[step] else None
             points[key] = dict(step=step, through_seq=seq, copies=0, active_clamp=snap["active_clamp"],
-                               holds=snap["last_observed_holds"], feedback_stop=snap["feedback_stop"])
+                               holds=snap["last_observed_holds"], feedback_stop=snap["feedback_stop"],
+                               penetration=depth)
         points[key]["copies"] += 1
     require(points, "expected at least one snapshot")
+    _check_snapshot_depth(archive, frames)
     final["snapshot_history"] = [points[key] for key in sorted(points)]
     return final
 
