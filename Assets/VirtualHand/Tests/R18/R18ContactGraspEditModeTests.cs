@@ -128,6 +128,17 @@ namespace Neuralife.VirtualHand.Tests.R18
                     out var first));
                 Assert.AreEqual(5, first.Length);
                 Assert.AreEqual(start + 1, sampler.BakedSnapshotCount);
+                for (int i = 0; i < first.Length; ++i)
+                {
+                    int vertex = first[i].SourceVertexIndex;
+                    Assert.True(sampler.TryReadSnapshotVertex(7,11,vertex,i,out var point));
+                    Assert.AreEqual(first[i].HandSurfaceWorldM, point);
+                    Assert.False(sampler.TryReadSnapshotVertex(8,11,vertex,i,out _));
+                    Assert.False(sampler.TryReadSnapshotVertex(7,12,vertex,i,out _));
+                    Assert.False(sampler.TryReadSnapshotVertex(7,11,vertex,(i+1)%5,out _));
+                }
+                Assert.False(sampler.TryReadSnapshotVertex(7,11,-1,0,out _));
+                Assert.AreEqual(start + 1, sampler.BakedSnapshotCount);
 
                 Assert.IsTrue(sampler.TrySampleAllClosestSurfaces(targets[1], 7, 11,
                     out var second));
@@ -154,6 +165,7 @@ namespace Neuralife.VirtualHand.Tests.R18
                     value.InvalidReason == "invalid_source_revision"));
 
                 sampler.InvalidateAcceptedSnapshot();
+                Assert.False(sampler.TryReadSnapshotVertex(8,12,first[0].SourceVertexIndex,0,out _));
                 Assert.IsTrue(sampler.TrySampleAllClosestSurfaces(targets[0], 8, 12,
                     out _));
                 Assert.AreEqual(start + 4, sampler.BakedSnapshotCount);

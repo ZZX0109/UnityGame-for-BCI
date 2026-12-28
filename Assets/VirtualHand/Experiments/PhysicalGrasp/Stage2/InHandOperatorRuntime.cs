@@ -427,15 +427,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 !StableSupport(obs.SupportMask,false) || obs.RejectionReason.Length!=0) return false;
             var body=_held.body;
             bool planned=false;
-            // A qualifying support point may be on the opposite side of a
-            // corner from the minimum. Back away from the deepest vertex.
-            var closest=Action==TrainingAction.DiceFlip && obs.MinimumSkinDistanceM<0 &&
-                sampler.TrySampleAllClosestSurfaces(activeGeometry,out var skin)?skin:null;
             for(int i=0;i<20;i++) padPlan[i]=physicalLab.ManualArms.GetHandControlValue(side,i);
             // Choose once from the observed input. TryPlanPadMotion changes
             // padPlan in place, so a second choice could unload two digits.
             bool thumbLimited=padPlan[0]>.97f && padPlan[2]<.03f;
             int reset=direction>0?1:thumbLimited?0:2;
+            // Retain thumb opposition near an edge. If the opposed patch
+            // is already clear of the return band, seat it before rolling.
+            if (recruit && Action==TrainingAction.DiceFlip &&
+                obs.Sample(0).Surface.SignedDistanceM>3f*PadGap)
+                reset=-1;
             for(int j=0;j<5;j++)
             {
                 bool roll=Action==TrainingAction.DiceFlip;
@@ -446,10 +447,21 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 if(recruit && !roll ? j!=2 && !clearIndex : (obs.SupportMask&(1<<j))==0) continue;
                 var pad=obs.Sample(j);
                 if(!pad.Valid || !sampler.TryGetTipTransform((FingerContactFinger)j,out var tip,out _)) continue;
-                if(closest!=null && closest[j].Valid && closest[j].Surface.SignedDistanceM<0)
-                    pad=closest[j];
-                var n=pad.Surface.SurfaceNormalWorld;
                 var surface=pad.HandSurfaceWorldM;
+                if (roll && pad.DeeperDistalVertex is int vertex)
+                {
+                    // Correct penetration at the actual minimum without
+                    // rebaking or invalidating the accepted contact snapshot.
+                    if (!contactDriver.TryGetLatestAuthorizedPalm(hand,out var key,out _,out _) ||
+                        !sampler.TryReadSnapshotVertex(key.Epoch,key.Revision,vertex,j,out var deepest) ||
+                        !activeGeometry.TryProject(deepest, out var projection)) return false;
+                    if (projection.SignedDistanceM < 0f)
+                    {
+                        surface=deepest;
+                        pad.Surface=projection;
+                    }
+                }
+                var n=pad.Surface.SurfaceNormalWorld;
                 var correction=-n*Mathf.Clamp(pad.Surface.SignedDistanceM-PadGap,-.0006f,recruit?.0012f:.0006f);
                 Vector3 delta;
                 if(recruit && roll)

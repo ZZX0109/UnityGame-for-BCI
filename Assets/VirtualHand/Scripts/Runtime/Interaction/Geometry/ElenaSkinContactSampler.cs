@@ -112,6 +112,9 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             public Vector3 HandSurfaceWorldM;
             public Vector3 HandSurfaceNormalWorld;
             public int SourceVertexIndex;
+            // The opposed contact may be on a different face from the
+            // deepest vertex. Keep the latter from this same accepted pose.
+            internal int? DeeperDistalVertex;
             public GraspGeometryTarget.Projection Surface;
         }
 
@@ -928,7 +931,14 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                     _graspSupports[finger].Add(new SurfaceSupport(i, distance, normal));
             }
             if (findSupports)
+            {
+                System.Span<int> nearest = stackalloc int[5];
+                closest.AsSpan().CopyTo(nearest);
                 supportMask = SelectOpposingSupports(oppositionLimit, closest);
+                for (int i=0; i<5; i++)
+                    if (nearest[i]>=0 && nearest[i]!=closest[i])
+                        samples[i].DeeperDistalVertex = nearest[i];
+            }
             bool complete = IsFinite(minimumHandDistanceM) && IsFinite(minimumOtherSkinDistanceM);
             for (int finger = 0; finger < closest.Length; finger++)
             {
