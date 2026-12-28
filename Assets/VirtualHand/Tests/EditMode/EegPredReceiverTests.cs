@@ -16,6 +16,23 @@ namespace Neuralife.VirtualHand.Tests
             .Replace("5120", "40960").Replace("10000000000", "80000000000");
         static long At(double seconds) => (long)(seconds * EegPredClock.Frequency);
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void LocalClockRollbackInvalidatesIntentAndRejectsUntilCaughtUp(bool shared)
+        {
+            var stream = new EegPredStream(shared);
+            Assert.True(stream.Receive(First, At(10)).accepted);
+            stream.Tick(At(11.5));
+            stream.Tick(At(10.5));
+            Assert.IsNull(stream.Current);
+            string next = Second.Replace("80000000000", "11000000000");
+            var early = stream.Receive(next, At(11));
+            Assert.False(early.accepted);
+            Assert.AreEqual("clock_regression", early.reason);
+            Assert.IsNull(stream.Current);
+            Assert.True(stream.Receive(next, At(11.6)).accepted);
+        }
+
         [Test]
         public void ValidPacketExpiresWithoutRebasingOrLosingNextTrial()
         {

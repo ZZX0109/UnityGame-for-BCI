@@ -57,7 +57,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         readonly HashSet<string> trials = new HashSet<string>();
         readonly bool sharedClock;
         string session, mode;
-        long lastSample, lastSent;
+        long lastSample, lastSent, lastReceiveTick;
         int lastSeq;
         double expires;
         public string Current { get; private set; }
@@ -118,6 +118,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         public void Tick(long ticks)
         {
+            if (ticks < lastReceiveTick)
+            {
+                Clear();
+                return;
+            }
+            lastReceiveTick = ticks;
             double now = ticks / (double)EegPredClock.Frequency;
             if (Current != null && now >= expires) Clear();
             Gaze.Expire(now);
@@ -128,7 +134,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Tick(ticks);
             var row = new EegPredAck { rx_ticks = ticks, shared_clock = sharedClock };
             double now = ticks / (double)EegPredClock.Frequency;
-            row.reason = Parse(text, row);
+            row.reason = ticks < lastReceiveTick ? "clock_regression" : Parse(text, row);
             // Shared QPC epoch only on the Windows loopback test. Samples stay on the GDF clock.
             double age = sharedClock ? now - row.mono_ns / 1e9 : 0;
             if (row.reason == null)
