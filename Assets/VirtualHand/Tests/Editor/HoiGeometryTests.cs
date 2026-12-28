@@ -45,6 +45,11 @@ namespace Neuralife.VirtualHand.Tests
                         prop.wallM = j==4 ? .002f : 0;
                         Assert.AreEqual(Mathf.Min(0, ElenaSkinContactSampler.MeasurePropClearance(prop,points,delta)),
                             sweep.Prop(prop,delta), $"sample {n}, geometry {j}");
+                        const float margin = .0007f;
+                        prop.FingerStopOffsetM = margin;
+                        float gap = ElenaSkinContactSampler.MeasurePropClearance(prop,points,delta)-margin;
+                        Assert.AreEqual(Mathf.Min(0f,gap),sweep.FingerGap(prop,delta));
+                        Assert.AreEqual(gap,sweep.FingerGap(prop,delta,compound:true));
                         prop.FingerStopOffsetM=j==4?.0005f:0;
                         var props=new[]{prop};
                         const float tolerance=HandRigDriver.DesktopGraspPenetrationToleranceM;
@@ -54,6 +59,33 @@ namespace Neuralife.VirtualHand.Tests
                         Assert.AreEqual(full,sweep.FingerLimit(props,table,float.NegativeInfinity));
                         Assert.AreEqual(full>=-tolerance,sweep.FingerLimit(props,table,-tolerance)>=-tolerance);
                     }
+                }
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        [Test]
+        public void FingerMarginIncludesBottleNeckAboveBody()
+        {
+            var go = new GameObject("neck");
+            try
+            {
+                var bottle = go.AddComponent<GraspGeometryTarget>();
+                bottle.shape = GraspGeometryTarget.SurfaceShape.Cylinder;
+                bottle.cylinderRadiusM = .045f;
+                bottle.cylinderHeightM = .15f;
+                bottle.SolidProfile = new[] { new Vector2(-.075f,.041f), new Vector2(.051f,.045f),
+                    new Vector2(.081f,.022f), new Vector2(.093f,.021f) };
+                bottle.FingerStopOffsetM = .0005f;
+                var sweep = new ElenaSkinContactSampler.SkinSweep();
+                var points = new Vector3[1];
+                for (int i=-12; i<=12; ++i)
+                {
+                    points[0] = new Vector3(.015f, .093f+i*.00005f, 0f);
+                    sweep.Prepare(points);
+                    float full = ElenaSkinContactSampler.MeasurePropClearance(bottle,points,Matrix4x4.identity);
+                    Assert.AreEqual(Mathf.Min(0f,full-bottle.FingerStopOffsetM),
+                        sweep.FingerGap(bottle,Matrix4x4.identity));
                 }
             }
             finally { Object.DestroyImmediate(go); }

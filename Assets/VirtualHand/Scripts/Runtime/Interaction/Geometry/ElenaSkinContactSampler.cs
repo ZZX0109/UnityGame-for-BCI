@@ -467,7 +467,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             if(other<rejectBelow) return other;
             if(!TryReadBakedSkin(out var vertices,out _)) return float.NegativeInfinity;
             _fingerSweep.Prepare(vertices);
-            float actual = Mathf.Min(other, _fingerSweep.FingerLimit(_deskTargets, _deskTable, rejectBelow));
+            float actual = Mathf.Min(other, _fingerSweep.FingerLimit(_deskTargets, _deskTable, rejectBelow, ExtraClearance != null));
             if(ExtraClearance!=null && actual>=rejectBelow)
                 actual=Mathf.Min(actual,ExtraClearance(_fingerSweep,Matrix4x4.identity)-HandRigDriver.DesktopGraspPenetrationToleranceM);
             if (!DeskLoadExecutor || actual < rejectBelow) return actual;
@@ -479,7 +479,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 if (!prop.Owned) continue;
                 // Respect the same wall margin at the joint's rest pose. A transient
                 // opening on the trailing side is not room for further flexion.
-                float gap = _fingerSweep.FingerGap(target, prop.AnchorDelta);
+                float gap = _fingerSweep.FingerGap(target, prop.AnchorDelta, ExtraClearance != null);
                 if (float.IsNegativeInfinity(rejectBelow))
                     prop.AnchorLimit = Mathf.Min(gap, -HandRigDriver.DesktopGraspPenetrationToleranceM);
                 else if (gap < prop.AnchorLimit)
@@ -524,7 +524,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 }
             }
 
-            internal float FingerLimit(IReadOnlyList<GraspGeometryTarget> props,Bounds table,float rejectBelow)
+            internal float FingerLimit(IReadOnlyList<GraspGeometryTarget> props,Bounds table,float rejectBelow, bool compound = false)
             {
                 // Table() is capped at zero. Subtracting tolerance also caps
                 // the joint limit at -tolerance, as in the exhaustive guard.
@@ -532,7 +532,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 for(int i=0;i<props.Count && limit>=rejectBelow;i++)
                 {
                     var prop=props[i];
-                    limit=Mathf.Min(limit,FingerGap(prop, Matrix4x4.identity));
+                    limit=Mathf.Min(limit,FingerGap(prop, Matrix4x4.identity, compound));
                 }
                 return limit;
             }
@@ -586,29 +586,35 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
 
             // Both finger thresholds are non-positive. A positive reserve
             // expands the candidate bounds; subtract it only after projection.
-            internal float FingerGap(GraspGeometryTarget prop, Matrix4x4 delta)
+            internal float FingerGap(GraspGeometryTarget prop, Matrix4x4 delta, bool compound = false)
             {
                 float reserve = prop.FingerStopOffsetM;
                 if (reserve <= 0f) return Prop(prop, delta);
-                bool box = prop.shape == GraspGeometryTarget.SurfaceShape.Box && prop.gripSpacingM <= 0f;
-                bool cylinder = prop.shape == GraspGeometryTarget.SurfaceShape.Cylinder &&
-                    prop.SolidProfile == null;
-                if (!box && !cylinder)
-                    return MeasurePropClearance(prop, _points, delta) - reserve;
-                Vector3 half = prop.DimensionsM * .5f + Vector3.one * reserve;
-                return Minimum(prop, prop.transform.worldToLocalMatrix * delta,
-                    Vector3.zero, half, reserve) - reserve;
+                // Preserve the full signed margin on compound grips. Their
+                // rail or blade clearance is evaluated separately from the
+                // handle at both the live pose and the joint anchor.
+                if (compound) return MeasurePropClearance(prop, _points, delta) - reserve;
+                return Prop(prop, delta, reserve) - reserve;
             }
 
-            internal float Prop(GraspGeometryTarget prop, Matrix4x4 delta)
+            internal float Prop(GraspGeometryTarget prop, Matrix4x4 delta, float reserve = 0f)
             {
                 if (prop.shape == GraspGeometryTarget.SurfaceShape.Plane)
-                    return Mathf.Min(0f, MeasurePropClearance(prop, _points, delta));
+                    return Mathf.Min(reserve, MeasurePropClearance(prop, _points, delta));
                 Vector3 half = prop.DimensionsM * .5f;
-                if(prop.SolidProfile!=null)half.y=Mathf.Max(half.y,prop.SolidProfile[prop.SolidProfile.Length-1].x);
+                if (prop.SolidProfile != null)
+                {
+                    // The neck may extend above the nominal cylindrical body.
+                    foreach (var row in prop.SolidProfile)
+                    {
+                        half.x = half.z = Mathf.Max(half.x, row.y);
+                        half.y = Mathf.Max(half.y, Mathf.Abs(row.x));
+                    }
+                }
                 if (prop.shape == GraspGeometryTarget.SurfaceShape.Box && prop.gripSpacingM > 0)
                     half.y += prop.gripSizeM.y;
-                return Minimum(prop, prop.transform.worldToLocalMatrix * delta, Vector3.zero, half);
+                return Minimum(prop, prop.transform.worldToLocalMatrix * delta, Vector3.zero,
+                    half + Vector3.one * reserve, reserve);
             }
 
             float Minimum(GraspGeometryTarget prop, Matrix4x4 m, Vector3 center, Vector3 half,
@@ -641,7 +647,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                             minimum = Mathf.Min(minimum, d);
                     }
                 }
-                return sphere ? Mathf.Min(0f, Mathf.Sqrt(nearestSquared) - prop.sphereRadiusM) : minimum;
+                return sphere ? Mathf.Min(minimum, Mathf.Sqrt(nearestSquared) - prop.sphereRadiusM) : minimum;
             }
         }
 
