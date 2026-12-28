@@ -403,7 +403,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             for(int j=0;j<5;j++)
             {
                 bool roll=Action==TrainingAction.DiceFlip;
-                if(recruit && !roll ? j!=2 : (obs.SupportMask&(1<<j))==0) continue;
+                // Guide the loaded index around the barrel as the middle
+                // finger approaches. Only the working pad supplies traction.
+                bool clearIndex = recruit && !roll && direction > 0 && j == 1 && (obs.SupportMask & 2) != 0 &&
+                    obs.Sample(2).Valid && obs.Sample(2).Surface.SignedDistanceM < .012f;
+                if(recruit && !roll ? j!=2 && !clearIndex : (obs.SupportMask&(1<<j))==0) continue;
                 var pad=obs.Sample(j);
                 if(!pad.Valid || !sampler.TryGetTipTransform((FingerContactFinger)j,out var tip,out _)) continue;
                 if(closest!=null && closest[j].Valid && closest[j].Surface.SignedDistanceM<0)
@@ -430,12 +434,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     }
                     else delta = correction;
                 }
-                else if(recruit)
+                else if(recruit && !clearIndex)
                 {
                     // The passive pinch supports the pen while the working digit
                     // unloads radially, then slides back along the outside.
                     delta=direction>0?correction:
-                        n*Mathf.Clamp(.006f-pad.Surface.SignedDistanceM,-.001f,.001f)+
+                        n*Mathf.Clamp(.00675f-pad.Surface.SignedDistanceM,-.001f,.001f)+
                         (pad.Surface.SignedDistanceM>.004f?body.transform.up*.00065f:Vector3.zero);
                 }
                 else if(Action==TrainingAction.DiceFlip)
@@ -446,21 +450,32 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     // The pinch pads yield slightly along the barrel while the
                     // middle pad is driving. This reduces tangential shear
                     // without letting either passive pad drive the target.
-                    float stroke = .0005f;
+                    float stroke = clearIndex ? 0f : .0005f;
                     if ((obs.SupportMask & 4) != 0 && j < 2)
                     {
                         // Yield more on the trailing side of a skewed pinch.
                         float skew = Vector3.Dot(surface - obs.Sample(1-j).HandSurfaceWorldM,
                             body.transform.up) * direction;
-                        stroke = .000055f + .00012f * Mathf.Clamp01(skew / activeGeometry.cylinderRadiusM);
+                        stroke = .00009f + .00012f * Mathf.Clamp01(skew / activeGeometry.cylinderRadiusM);
                     }
                     delta = correction - Vector3.ProjectOnPlane(body.transform.up, n) * (stroke * direction);
+                    if (clearIndex || (j == 1 && (obs.SupportMask & 4) != 0))
+                    {
+                        var middle = obs.Sample(2);
+                        var tangent = Vector3.Cross(body.transform.up, n).normalized;
+                        if (Vector3.Dot(tangent, middle.HandSurfaceWorldM - surface) > 0f) tangent = -tangent;
+                        float pressure = Mathf.Clamp01(Vector3.Dot(n, middle.Surface.SurfaceNormalWorld));
+                        float separation = Mathf.Abs(Vector3.Dot(middle.HandSurfaceWorldM - surface, body.transform.up));
+                        delta += tangent * (.00036f * pressure * Mathf.Clamp01(1f - separation / .018f));
+                    }
                 }
                 planned|=sampler.handDriver.TryPlanPadMotion(j,tip,surface,delta,padPlan);
             }
             if(!planned || !physicalLab.ManualArms.TrySetHandControls(side,padPlan)) return false;
             unloading=recruit;
-            padPending=!recruit || direction<0 || Action==TrainingAction.DiceFlip;
+            // Also consume the recruitment step: the free fit must not
+            // mistake a support adjustment for an object motion command.
+            padPending=true;
             OperatorActed=true;
             return true;
         }
