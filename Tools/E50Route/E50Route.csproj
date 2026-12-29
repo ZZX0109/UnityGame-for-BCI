@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Same sources as R5.csproj. Keep this offline adapter outside Unity's assembly graph. -->
+    <Compile Include="../../Assets/VirtualHand/Experiments/R5Rehab12/Core/**/*.cs" />
+    <Compile Include="../../Assets/Neuralife/Wheelchair/Geometry/ChairFootprint.cs" />
+  </ItemGroup>
+</Project>
