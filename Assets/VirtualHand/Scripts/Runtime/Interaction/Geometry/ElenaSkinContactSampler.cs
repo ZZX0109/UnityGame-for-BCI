@@ -611,6 +611,46 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 Minimum(null, delta, table.center, table.extents);
             internal float Box(Matrix4x4 inverse,Vector3 half)=>Minimum(null,inverse,Vector3.zero,half);
 
+            // Test against the cooked convex rather than the render mesh.
+            // A ray from outside to a known interior point crosses one entry
+            // face. A binary "inside" loses the distinction between touching
+            // and travelling farther into a body on the next joint step.
+            internal float ConvexClearance(MeshCollider hull, Vector3 insideLocal, Matrix4x4 delta)
+            {
+                Bounds local=hull.sharedMesh.bounds;
+                Vector3 half=local.extents;
+                var transform=hull.transform;
+                var toLocal=transform.worldToLocalMatrix*delta;
+                toLocal.m03-=local.center.x;
+                toLocal.m13-=local.center.y;
+                toLocal.m23-=local.center.z;
+                var origin=transform.TransformPoint(insideLocal);
+                float length=hull.bounds.size.magnitude+.001f;
+                float radius=Mathf.Max(half.x,half.z)+.0001f;
+                float minimum=0;
+                for(int b=0;b<_blocks.Length;b++)
+                {
+                    if(Outside(_blocks[b],toLocal,radius,half.y+.0001f)!=0)continue;
+                    int end=Math.Min((b+1)*Block,_points.Count);
+                    for(int i=b*Block;i<end;i++)
+                    {
+                        var point=_array!=null?_array[i]:_points[i];
+                        var v=toLocal.MultiplyPoint3x4(point);
+                        if(Mathf.Abs(v.x)>half.x || Mathf.Abs(v.y)>half.y || Mathf.Abs(v.z)>half.z)continue;
+                        var p=delta.MultiplyPoint3x4(point);
+                        var radial=p-origin;
+                        var n=radial.sqrMagnitude>1e-12f?radial.normalized:Vector3.up;
+                        if(!hull.Raycast(new Ray(p+length*n,-n),out var hit,2f*length))
+                        {
+                            if((hull.ClosestPoint(p)-p).sqrMagnitude<=1e-12f)minimum=Mathf.Min(minimum,-.0001f);
+                            continue;
+                        }
+                        minimum=Mathf.Min(minimum,Vector3.Dot(p-hit.point,hit.normal));
+                    }
+                }
+                return minimum;
+            }
+
             // Extra convex surfaces prevent intrusion without granting a grip.
             internal bool Enters(Collider hull,Matrix4x4 delta)
             {

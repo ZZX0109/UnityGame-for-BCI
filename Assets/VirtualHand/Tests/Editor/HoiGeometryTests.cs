@@ -182,6 +182,36 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(start,end,"Managed allocation in geometry queries");
         }
 
+        [TestCase(0f)]
+        [TestCase(55f)]
+        public void WorkpieceClearanceDistinguishesDeepeningFromEscape(float yaw)
+        {
+            var go=GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                var surface=go.AddComponent<MeshCollider>();
+                surface.convex=true;
+                surface.sharedMesh=go.GetComponent<MeshFilter>().sharedMesh;
+                go.transform.SetPositionAndRotation(new Vector3(-.07f,.056f,-.119f),Quaternion.Euler(9,yaw,2));
+                go.transform.localScale=new Vector3(.075f,.069f,.104f);
+                UnityEngine.Physics.SyncTransforms();
+                var sweep=new ElenaSkinContactSampler.SkinSweep();
+                var skin=new Vector3[65];
+                for(int i=0;i<skin.Length-1;i++)skin[i]=go.transform.position+Vector3.one;
+                skin[64]=go.transform.TransformPoint(new Vector3(0,0,.5f));
+                sweep.Prepare(skin);
+                float Gap(float step)=>sweep.ConvexClearance(surface,Vector3.zero,
+                    Matrix4x4.Translate(go.transform.forward*step));
+                Assert.AreEqual(0f,Gap(.001f));
+                Assert.AreEqual(0f,Gap(0f),.000001f);
+                Assert.AreEqual(-.0002f,Gap(-.0002f),.000001f);
+                Assert.AreEqual(-.005f,Gap(-.005f),.000001f);
+                Assert.Less(Gap(-.005f),Gap(-.0002f));
+                Assert.Greater(Gap(.001f),Gap(-.0002f));
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
         [Test]
         public void WorkpieceGuardMatchesConvexPointQueriesIncludingBoundsOnlyContact()
         {

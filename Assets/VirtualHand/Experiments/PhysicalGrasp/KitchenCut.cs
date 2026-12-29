@@ -8,6 +8,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
     internal sealed class KitchenCut
     {
         MeshCollider bladeCollider,workpiece;
+        Vector3 tailInterior;
         readonly SkinVolumeGuard[] guards={new SkinVolumeGuard(),new SkinVolumeGuard()};
         const float InitialMass=.18f;
         float initialVolume;
@@ -28,7 +29,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         float Clearance(ElenaSkinContactSampler.SkinSweep sweep,Matrix4x4 delta,float margin)
         {
             float blade=sweep.Box(BladeWorld.inverse*delta,bladeHalf+Vector3.one*margin);
-            return sweep.Enters(workpiece,delta)?Mathf.Min(blade,-.0001f):blade;
+            return Mathf.Min(blade,sweep.ConvexClearance(workpiece,tailInterior,delta));
         }
         public void Protect(PhysicalGraspLabDriver lab)
         {
@@ -428,6 +429,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             assets.Add(tail);
             CookShape(tail,main,16,end*1000);
             BindHull(workpiece,tail,main,false);
+            // The mean is inside a convex even when the AABB centre is not.
+            tailInterior=Vector3.zero;
+            foreach(var vertex in tail.vertices)tailInterior+=vertex;
+            tailInterior/=tail.vertexCount;
             if(old){assets.Remove(old);Object.Destroy(old);}
             food.Body.ResetCenterOfMass();
             food.Body.ResetInertiaTensor();
