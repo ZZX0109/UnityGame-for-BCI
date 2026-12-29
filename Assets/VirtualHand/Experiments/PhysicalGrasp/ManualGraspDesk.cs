@@ -414,6 +414,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 {
                     RefineWrist(ref Arms.ikOptions);
                     Arms.ikOptions.orientationWeightM=.025f;
+                    Arms.ikOptions.damping=.025f;
                 }
             }
             bool accepted;
