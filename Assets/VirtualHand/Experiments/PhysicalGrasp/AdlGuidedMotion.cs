@@ -364,9 +364,18 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             var anchor=Item(603);
             float worst=0;
 #endif
+            // The settled shoulder can obstruct the descending index. On
+            // actual contact skirt toward the uncut end, at most one tenth
+            // of the root radius. Keep the same grip target, timing and IK
+            // guards. Never move the workpiece to compensate for the wrist.
+            var away=Vector3.ProjectOnPlane(-menu.ActiveSuite.CutAxis,Vector3.up).normalized;
+            float retreat=0;
             for(int j=1;j<=56;j++)
             {
-                Aim(Side.Left,l+up*(1-Mathf.SmoothStep(0,1,j/46f)),ql);
+                if(j<=42 && arms.IsCarryLimited(Side.Left))
+                    retreat=Mathf.Min(.0044f,retreat+.0006f);
+                if(j>46)retreat=Mathf.MoveTowards(retreat,0,.00044f);
+                Aim(Side.Left,l+up*(1-Mathf.SmoothStep(0,1,j/46f))+away*retreat,ql);
                 Aim(Side.Right,r+up*(1-Mathf.SmoothStep(0,1,j/56f)),qr);
                 yield return Tick;
 #if UNITY_EDITOR
@@ -379,7 +388,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 if(j==1 || j%4==0 || increasing)
                 {
                     lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,603,out var contact);
-                    Debug.Log($"[CutApproach] j={j} step={lab.ManualStep} targetMm={l*1000:F5} foodMm={anchor.position*1000:F5} up={anchor.up:F6} wristMm={wrist.position*1000:F5} dq={delta:F4} angle={Quaternion.Angle(wrist.rotation,ql):F4} extra={arms.IsCarryLimited(Side.Left)} table={arms.IsGraspTableLimited(Side.Left)} collision={arms.CollisionMotionLimited} gaps={contact.DistanceM((FingerContactFinger)0)*1000:F4},{contact.DistanceM((FingerContactFinger)1)*1000:F4}");
+                    Debug.Log($"[CutApproach] j={j} step={lab.ManualStep} targetMm={l*1000:F5} foodMm={anchor.position*1000:F5} up={anchor.up:F6} wristMm={wrist.position*1000:F5} dq={delta:F4} angle={Quaternion.Angle(wrist.rotation,ql):F4} extra={arms.IsCarryLimited(Side.Left)} table={arms.IsGraspTableLimited(Side.Left)} collision={arms.CollisionMotionLimited} retreatMm={retreat*1000:F4} gaps={contact.DistanceM((FingerContactFinger)0)*1000:F4},{contact.DistanceM((FingerContactFinger)1)*1000:F4}");
                 }
 #endif
             }

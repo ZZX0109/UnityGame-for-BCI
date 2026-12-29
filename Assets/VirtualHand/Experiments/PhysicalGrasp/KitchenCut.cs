@@ -13,6 +13,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         float initialVolume;
         bool soft;
         Quaternion FoodFrame=>food.Rotation*yaw;
+        internal Vector3 Axis=>FoodFrame*Vector3.forward;
         readonly BilateralProp food,tool,board;
         readonly Quaternion yaw=Quaternion.Euler(0,55,0);
         readonly Quaternion unroll=Quaternion.Euler(0,0,-80);

@@ -104,6 +104,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         internal bool BottleDesk { get; set; }
         internal bool DirectCutDesk { get; set; }
         KitchenCut kitchen;
+        internal Vector3 CutAxis=>kitchen?.Axis??Vector3.zero;
         internal void ProtectBlade(PhysicalGraspLabDriver lab)=>kitchen?.Protect(lab);
         internal bool CapLatched=>capDetent && capDetent.connectedBody==Pen.Body;
         internal BilateralTaskId? HomeProps;
