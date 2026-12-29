@@ -16,6 +16,48 @@ using Object = UnityEngine.Object;
 
 namespace Neuralife.VirtualHand.PlayTests
 {
+    // Editor-only collision telemetry. Never writes body state or contact data.
+    public sealed class PicoTableContactProbe : MonoBehaviour
+    {
+        [Serializable] struct Hit
+        {
+            public double fixedTime;
+            public bool enter;
+            public int count,basePoints,wallPoints;
+            public float separationMm;
+            public Vector3 point,normal,impulse,relativeVelocity,position,velocity,spin;
+            public Quaternion rotation;
+        }
+        readonly List<Hit> hits=new List<Hit>(256);
+        public Collider Table;
+        public Rigidbody Body;
+        void OnCollisionEnter(Collision collision)=>Capture(collision,true);
+        void OnCollisionStay(Collision collision)=>Capture(collision,false);
+        void Capture(Collision c,bool enter)
+        {
+            if(!Table||!Body||c.collider!=Table||c.contactCount==0)return;
+            var hit=new Hit{fixedTime=Time.fixedTimeAsDouble,enter=enter,count=c.contactCount,
+                impulse=c.impulse,relativeVelocity=c.relativeVelocity,position=Body.position,
+                rotation=Body.rotation,velocity=Body.velocity,spin=Body.angularVelocity};
+            for(int i=0;i<c.contactCount;i++)
+            {
+                var point=c.GetContact(i);
+                if(point.thisCollider is MeshCollider)hit.basePoints++;
+                if(point.thisCollider is BoxCollider)hit.wallPoints++;
+                if(i>0 && point.separation*1000>=hit.separationMm)continue;
+                hit.separationMm=point.separation*1000;
+                hit.point=point.point;
+                hit.normal=point.normal;
+            }
+            hits.Add(hit);
+        }
+        public void Save(string file)
+        {
+            using var output=new StreamWriter(File.Open(file,FileMode.CreateNew));
+            foreach(var hit in hits)output.WriteLine(JsonUtility.ToJson(hit));
+        }
+    }
+
     /// <summary>
     /// Exercise the real ADL5 scene and tracked replay route. The only writes to
     /// the lab select its offline source, Pour and the chosen guard configuration.
@@ -158,7 +200,8 @@ namespace Neuralife.VirtualHand.PlayTests
         [Serializable] sealed class Tick
         {
             public int frame,mask,target,scoredSteps;
-            public float tablePenetrationMm,bodyPenetrationMm;
+            public float tablePenetrationMm,bodyPenetrationMm,baseDepthMm,wallDepthMm,tableTopY;
+            public Vector3 velocity,spin;
             public string drive;
             public bool originalOpening;
             public float cupTiltDeg;
@@ -219,6 +262,7 @@ namespace Neuralife.VirtualHand.PlayTests
             int strikes=0,firstStrike=0;
             PhysicalGraspExecutor executor=null;
             var ticks=new List<Tick>(length);
+            PicoTableContactProbe contactProbe=null;
             try
             {
                 if(align)
@@ -286,6 +330,12 @@ namespace Neuralife.VirtualHand.PlayTests
                 var target=Interaction.GetMethod("Target",Fields);
                 var released=world.GetType().GetMethod("Released",Fields);
                 var table=(Collider)Get(world,"Table");
+                if(align)
+                {
+                    contactProbe=bodies[1].gameObject.AddComponent<PicoTableContactProbe>();
+                    contactProbe.Table=table;
+                    contactProbe.Body=bodies[1];
+                }
                 var colliders=bodies[1].GetComponentsInChildren<Collider>();
                 var bottle=action==Action.BottleReturn?bodies[2].GetComponentsInChildren<Collider>():null;
                 if(Two(action)&&!Interruption(action)&&action!=Action.ModerateImpact)
@@ -322,6 +372,12 @@ namespace Neuralife.VirtualHand.PlayTests
                         position=bodies[1].position,secondPosition=bodies[2].position,rotation=bodies[1].rotation,
                         goal=b.DesiredWorldPositionM,fault=(string)Get(lab,"Error")};
                     frame.fixedDelta=Time.fixedDeltaTime;
+                    if(align)
+                    {
+                        frame.velocity=bodies[1].velocity;
+                        frame.spin=bodies[1].angularVelocity;
+                        frame.tableTopY=table.bounds.max.y;
+                    }
                     frame.linearSpring=cup.linearSpring;
                     frame.desiredRotation=b.DesiredWorldRotationXyzw;
                     if(bottle!=null)
@@ -362,7 +418,11 @@ namespace Neuralife.VirtualHand.PlayTests
                         var pos=frame.position+correction*(col.transform.position-bodies[1].transform.position);
                         if(Physics.ComputePenetration(col,pos,correction*col.transform.rotation,
                             table,table.transform.position,table.transform.rotation,out _,out float raw))
+                        {
                             frame.bodyPenetrationMm=Mathf.Max(frame.bodyPenetrationMm,raw*1000);
+                            if(col is MeshCollider)frame.baseDepthMm=Mathf.Max(frame.baseDepthMm,raw*1000);
+                            if(col is BoxCollider)frame.wallDepthMm=Mathf.Max(frame.wallDepthMm,raw*1000);
+                        }
                         if(!col.bounds.Intersects(table.bounds))continue;
                         if(Physics.ComputePenetration(col,col.transform.position,col.transform.rotation,
                             table,table.transform.position,table.transform.rotation,out _,out float depth))
@@ -425,6 +485,11 @@ namespace Neuralife.VirtualHand.PlayTests
                 if(executor)File.WriteAllText(Path.Combine(path,"executor.ndjson"),executor.BuildNdjson());
                 using(var stream=new StreamWriter(Path.Combine(path,"trace.ndjson")))
                     foreach(var t in ticks)stream.WriteLine(JsonUtility.ToJson(t));
+                if(contactProbe)
+                {
+                    contactProbe.Save(Path.Combine(path,"table.ndjson"));
+                    Object.DestroyImmediate(contactProbe);
+                }
                 if(lab)Object.DestroyImmediate(lab);
                 if(study=="Clock")Time.fixedDeltaTime=oldStep;
                 Time.captureDeltaTime=oldDelta;
