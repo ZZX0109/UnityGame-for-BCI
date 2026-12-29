@@ -45,6 +45,8 @@ namespace Neuralife.Wheelchair.Editor
                 var profile=WheelchairProfile.E50Preview();
                 var root=Create("Axle").transform;
                 var rig=E50Model.Build(root,profile);
+                var binding=rig.GetComponent<E50Model>();
+                Debug.Log("[E50] geometry="+binding.GeometryFingerprint+" cavity="+binding.CavityStatus);
                 var model=new Glb().Encode(rig.transform);
                 var camera=Create("Catalogue").AddComponent<Camera>();
                 camera.scene=scene;
@@ -189,15 +191,13 @@ namespace Neuralife.Wheelchair.Editor
                 var triangles=mesh.triangles;
                 var groups=new List<string>();
                 // In the Unity shader alpha stores surface gloss, not opacity.
-                for(int mat=0;mat<6;mat++)
+                for(int mat=0;mat<E50Cavity.SurfaceCount;mat++)
                 {
                     start=(int)data.Length;
                     int count=0;
                     for(int i=0;i<triangles.Length;i+=3)
                     {
-                        int gloss=paint[triangles[i]].a;
-                        int surface=gloss==20 || gloss==26 ? 0 : gloss==18 || gloss==24 ? 1 :
-                            gloss>=128 ? 2 : gloss==96 || gloss==45 || gloss==70 ? 3 : gloss==83 ? 4 : 5;
+                        int surface=E50Cavity.Surface(paint[triangles[i]].a);
                         if(surface!=mat) continue;
                         writer.Write(triangles[i]);writer.Write(triangles[i+2]);writer.Write(triangles[i+1]);
                         count+=3;

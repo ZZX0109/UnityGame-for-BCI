@@ -71,6 +71,7 @@ namespace Neuralife.Wheelchair.Tests
                     room.SendMessage("FixedUpdate");
                     if (simulate) Physics.Simulate(Time.fixedDeltaTime);
                     room.SendMessage("LateUpdate");
+                    RecordApproachFrame();
                 }
             }
             Frames(Vector2.zero,true,Key.None,1);
@@ -93,7 +94,7 @@ namespace Neuralife.Wheelchair.Tests
 
         // Drive with the same synthetic mouse path as the original fixture, then
         // step Unity physics between inputs. No body poses or contacts are injected.
-        System.Func<Transform,Vector2> DriveToTable(MouseSteps step,out Vector3 parked)
+        System.Func<Transform,Vector2> DriveToTable(MouseSteps step,out Vector3 parked,bool enterCup=true)
         {
             if(room.profile.IsE50)
             {
@@ -102,7 +103,7 @@ namespace Neuralife.Wheelchair.Tests
                 CapturePose("door",new Vector3(.02f,2.24f,4.26f),new Vector3(0,.53f,2.94f),true);
                 // Release at z = 4.29 m. The remaining 0.219 m of preview braking
                 // centres the eye ray on the table approach before the 90.3° turn.
-                step(Vector2.up,count:122);
+                step(Vector2.up,count:approachSteps-265);
                 step(Vector2.zero,count:40);
                 step(Vector2.right,count:129);
                 step(Vector2.zero,count:12);
@@ -127,8 +128,8 @@ namespace Neuralife.Wheelchair.Tests
             Vector2 center = camera.WorldToScreenPoint(cap.bounds.center);
             Vector2 Point(Transform t) => ((Vector2)camera.WorldToScreenPoint(t.position) - center) /
                 Mathf.Clamp(Screen.height*.105f,48,140);
-            step(Vector2.zero,false,Key.C);
-            Assert.IsTrue(room.AtTable && !room.Authorized);
+            if(enterCup)step(Vector2.zero,false,Key.C);
+            Assert.IsTrue(room.AtTable==enterCup && !room.Authorized);
             return Point;
         }
 
@@ -354,9 +355,12 @@ namespace Neuralife.Wheelchair.Tests
             }
             var place = point(pad);
             Drag(place);
+            CheckBoundary(pad);
             Assert.IsTrue(room.Cup.Holding,room.Cup.Status);
+            RecordSupport(pad);
             step(place,true,Key.Q);
             step(place,count:multi ? 65 : 60);
+            CheckBoundary(pad);
             Assert.AreEqual("Lowered",room.Cup.Status);
             step(place,false,count:25);
             Assert.AreEqual(expected,room.Cup.Status);
@@ -507,10 +511,12 @@ namespace Neuralife.Wheelchair.Tests
                 {
                     if (occupied) RejectOccupied(occupied,true);
                     var pad = room.Cup.Pads[slot-1];
-                    step(point(pad),false,count:3);
+                    var padPointer = PadPointer(pad,point(pad),slot);
+                    step(padPointer,false,count:3);
+                    RecordPadHit(slot,pad);
                     Assert.AreEqual(slot,room.CandidatePad);
                     Assert.AreEqual(0,room.Cup.SelectedPad);
-                    step(point(pad),false,Key.Enter);
+                    step(padPointer,false,Key.Enter);
                     Assert.IsFalse(room.Choosing || room.Cup.Holding || room.Authorized);
                     Assert.AreEqual(slot,room.Cup.SelectedPad);
                     return pad;

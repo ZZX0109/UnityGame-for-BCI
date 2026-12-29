@@ -8,6 +8,7 @@ namespace Neuralife.Wheelchair
     {
         public static void Build(Transform axle, ChairCollisionGuard guard, WheelchairProfile p)
         {
+            guard.E50Sweep=true;
             void Box(string name, Vector3 center, Vector3 size)
             {
                 var part=new GameObject(name).transform;
@@ -24,7 +25,8 @@ namespace Neuralife.Wheelchair
                 V(.47f,.60f,p.rearExtent-.067f));
             Box("Joystick",co+V(0,-.024f,.025f),V(.098f,.066f,.173f));
             float cap=.046f+2*p.stickTravel;
-            Box("Stick cap",co+V(0,.055f,0),V(cap,.11f,cap));
+            float height=p.stickHeight+.027f;
+            Box("Stick cap",co+V(0,height*.5f,0),V(cap,height,cap));
             for(int s=-1;s<=1;s+=2)
             {
                 Box("Drive wheel "+s,V(s*p.track/2,p.radius+.002f,0),V(p.width-p.track,p.radius*2,p.radius*2));

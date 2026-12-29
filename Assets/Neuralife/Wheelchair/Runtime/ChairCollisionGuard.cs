@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Neuralife.Wheelchair
 {
-    public sealed class ChairCollisionGuard
+    public sealed partial class ChairCollisionGuard
     {
         public const int ObstacleLayer = 0;
         readonly List<Transform> parts = new List<Transform>();
@@ -70,7 +70,9 @@ namespace Neuralife.Wheelchair
             else Marker(axle.position,"Drive axle",Color.yellow);
             if(task.FirstHit!=null)
                 foreach(var t in parts)
-                    if(task.FirstHit.StartsWith(t.name+"/",System.StringComparison.Ordinal))
+                    if(task.FirstContact!=null ? System.Array.Exists(task.FirstContact.pairs,
+                        s=>s.StartsWith(t.name+"/",System.StringComparison.Ordinal)) :
+                        task.FirstHit.StartsWith(t.name+"/",System.StringComparison.Ordinal))
                     {
                         Marker(t.position,"First: "+t.name,new Color(1,.46f,.24f));
                         Vector3 Corner(int i)=>view.WorldToScreenPoint(t.TransformPoint(
@@ -86,7 +88,7 @@ namespace Neuralife.Wheelchair
                             GUI.DrawTexture(new Rect(start.x,start.y,delta.magnitude,2),Texture2D.whiteTexture);
                             GUI.matrix=old;
                         }
-                        break;
+                        if(task.FirstContact==null)break;
                     }
             GUI.color=color;
         }
@@ -116,7 +118,12 @@ namespace Neuralife.Wheelchair
         public float Move(Transform axle, float distance, float yaw, float resolution)
         {
             Hit = null;
-            if (distance == 0 && yaw == 0) return Clear(axle.position,axle.rotation,Vector3.zero) ? 1 : 0;
+            LastContact=null;
+            if (distance == 0 && yaw == 0)
+            {
+                if(E50Sweep)return BlockedStep(axle.position,axle.rotation,Vector3.zero,0,0,1,0,0) ? 0 : 1;
+                return Clear(axle.position,axle.rotation,Vector3.zero) ? 1 : 0;
+            }
             float steps = (Mathf.Abs(distance) + radius * Mathf.Abs(yaw)) / resolution;
             if (!(resolution > 0 && resolution <= float.MaxValue && steps >= 0 && steps < int.MaxValue))
             {
@@ -153,7 +160,8 @@ namespace Neuralife.Wheelchair
                     travel = end - pos;
                     next = start * new Quaternion(0, s, 0, c);
                 }
-                if (!Clear(pos, rot, travel) || !Clear(end, next, Vector3.zero)) break;
+                if (E50Sweep ? BlockedStep(pos,rot,travel,yaw/n,i,n,distance,yaw) :
+                    !Clear(pos, rot, travel) || !Clear(end, next, Vector3.zero)) break;
                 pos = end;
                 rot = next;
             }

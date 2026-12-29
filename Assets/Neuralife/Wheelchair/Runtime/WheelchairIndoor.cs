@@ -102,28 +102,22 @@ namespace Neuralife.Wheelchair
 
         void SwitchTable()
         {
-            if (AtTable && (!Cup.CanExit || Cup.AwaitingSelection || Cup.Batch && !Cup.CheckPlaced())) return;
+            if (cleaning || External || AtTable && (!station.HandsFree || station.Pending)) return;
             if (!AtTable && (!Task.Docked || drive.Authorized || confirm || (replayState == null && !valid)))
             {
                 log?.Event("table_denied","not_docked");
                 return;
             }
-            AtTable = !AtTable;
-            log?.Table(new TableCommand { action = AtTable ? "enter" : "exit" });
-            if (AtTable)
+            log?.Table(new TableCommand { action = AtTable ? "exit" : "enter" });
+            if (!AtTable)
             {
-                TopView = false;
-                Perspective=ViewMode.Driver;
-                look = 0;
-                pitch = 28;
-                Cup.Enter(log);
+                EnterStation(new CupStation(this));
+                station.Begin(Current);
             }
             else
             {
                 ResolveChoice(cancel:"cancelled");
-                Cup.Exit(false);
-                ResetPointer();
-                inhibitDrive = PicoXR.Requested;
+                CloseStation(null);
             }
             stick = Vector2.zero;
             confirm = park = false;
@@ -273,9 +267,9 @@ namespace Neuralife.Wheelchair
             view.fieldOfView = 88f;
             view.nearClipPlane = .035f;
             view.transform.SetParent(Axle,false);
-            view.transform.localPosition = Vector3.up*p.eyeHeight;
+            view.transform.localPosition = Vector3.up*p.EffectiveEyeHeight;
             choice = new TableChoice(transform);
-            rig = PicoRig.Attach(view, Axle,p.eyeHeight);
+            rig = PicoRig.Attach(view, Axle,p.EffectiveEyeHeight);
             Cup = new TableCup(this,driver);
             feedback = new IndoorView(view,rig,transform.Find("Cup reference"),transform.Find("Placement pad"),Task.Target);
             // Register the walls built after SetDoor before the first swept move.
@@ -385,13 +379,10 @@ namespace Neuralife.Wheelchair
             coasting=false;
             if (AtTable)
             {
-                ResolveChoice(cancel:"interrupted");
-                ResetPointer();
-                inhibitDrive = PicoXR.Requested;
-                log?.Table(new TableCommand { action = "interrupt" });
-                Cup.Exit(true);
-                AtTable = false;
-                log?.Event("table_exit","interrupted");
+                bool cupTask=!External;
+                if(cupTask)log?.Table(new TableCommand { action = "interrupt" });
+                CloseStation("interrupted");
+                if(cupTask)log?.Event("table_exit","interrupted");
             }
             inputTime = null;
             if (drive.Authorized) log?.Event("drive_disabled","interrupted");
@@ -454,6 +445,11 @@ namespace Neuralife.Wheelchair
                 stick = axis.ReadValue();
                 slow = buttons.Auxiliary.Held;
                 if (!(stick.sqrMagnitude <= 2.01f)) { Interrupt(); return; }
+                if(External)
+                {
+                    if(buttons.Pause.Pressed) { Interrupt();return; }
+                    valid=true;return;
+                }
                 if (AtTable)
                 {
                     if (!PollTable(buttons)) { Interrupt(); return; }
@@ -493,6 +489,7 @@ namespace Neuralife.Wheelchair
                 var k = Keyboard.current;
                 if (k == null) { Interrupt(); return; }
                 if (k.escapeKey.isPressed) { Interrupt(); return; }
+                if(External) { valid=true;return; }
                 if (k.f6Key.wasPressedThisFrame && SwitchVehicle()) return;
                 if (k.leftBracketKey.wasPressedThisFrame) TryGear(profile.gear-1);
                 if (k.rightBracketKey.wasPressedThisFrame) TryGear(profile.gear+1);
@@ -691,6 +688,7 @@ namespace Neuralife.Wheelchair
                         (Cup.CanExit ? "B exit" : Cup.CanChoose(true) ? "A next cup" : "Trigger hold   Y up / X down") :
                     $"Cup {Cup.Status}   Trigger hold   Y up / X down\nX+A continuous   Y+A pair   A cups   B exit\n{Cup.SelectionHint ?? "Y reset (empty)"}";
                 if (AtTable && Cup.Batch) hint = Cup.Progress+"\n"+hint+(!choice.Active && !Cup.CanExit ? "   Y+B abort" : "");
+                if(External) hint="Table task  |  Drive locked";
                 feedback.Display(DriveStatus,slow,Task,doorWidth,hint,VehicleHint);
                 return;
             }
@@ -713,7 +711,7 @@ namespace Neuralife.Wheelchair
             }
             else
             {
-                view.transform.localPosition = Vector3.up*profile.eyeHeight;
+                view.transform.localPosition = Vector3.up*profile.EffectiveEyeHeight;
                 view.transform.localRotation = Quaternion.Euler(pitch,look,0);
             }
             if(reviewFolder!=null && replay!=null)
@@ -825,17 +823,15 @@ namespace Neuralife.Wheelchair
             if (fraction < 1) drive.Block();
             Task.Observe(Axle,sample,drive.Authorized,v*fraction,omega*fraction,Guard.Hit,dt,log);
             ObserveTrial(sample,prior,v*fraction,dt);
+            lastStationSample=sample.Valid ? Time.realtimeSinceStartupAsDouble-sample.Age : double.NegativeInfinity;
+            RecordDeparture(prior,v*fraction,omega*fraction);
             if (AtTable && !Task.Docked)
             {
-                ResolveChoice(cancel:"dock_lost");
-                ResetPointer();
-                Cup.Exit(true);
-                AtTable = false;
-                inhibitDrive = PicoXR.Requested;
-                log?.Event("table_exit","dock_lost");
+                bool cupTask=!External;
+                CloseStation("dock_lost");
+                if(cupTask)log?.Event("table_exit","dock_lost");
             }
-            if (AtTable && Cup.Batch && !Cup.CheckPlaced()) Interrupt();
-            if (AtTable) Cup.Step(dt);
+            if (AtTable) StationStep(dt);
             log.Record(sample,v,omega,fraction,Axle,angles,drive.Authorized,Task,dt,inputTime,InputDevice,InputEvidence);
         }
 
@@ -897,6 +893,11 @@ namespace Neuralife.Wheelchair
                 GUI.Label(new Rect(36,31,275,28),profile.modelId+"    /    "+(rider.Female?"IRIS":"ATLAS"),title);
                 GUI.Label(new Rect(36,63,274,26),"H   Switch rider       J   Switch style",small);
                 GUI.Label(new Rect(36,90,274,26),"V   Driver view        Arrows   Orbit",small);
+                return;
+            }
+            if (External)
+            {
+                GUI.Box(new Rect(12,12,420,42),"Table task  |  Drive locked  |  Esc abort");
                 return;
             }
             string controls = Manual

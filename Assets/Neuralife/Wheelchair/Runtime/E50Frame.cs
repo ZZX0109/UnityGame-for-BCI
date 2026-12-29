@@ -5,6 +5,11 @@ namespace Neuralife.Wheelchair
 {
     public sealed partial class E50Model
     {
+#if UNITY_EDITOR
+        // Keep audit ranges in original mesh order without adding draw calls.
+        public readonly Vector2Int[] FrameArmVertices=new Vector2Int[2];
+        public int FrameCableStart { get; private set; }
+#endif
         // The pale swept cheeks, battery lid and black frame follow the reference
         // silhouette. All pivot, panel and fastener sizes are illustrative.
         static void Fastener(E50ModelMesh m,Vector3 at,Vector3 n,float r)
@@ -94,6 +99,9 @@ namespace Neuralife.Wheelchair
                 m.Rod(front-n*.036f,hanger,.012f,Carbon,16);
 
                 // Narrow support with an inset hinge and a separate soft arm pad.
+#if UNITY_EDITOR
+                int armStart=m.VertexCount;
+#endif
                 float x=s*control.x;
                 var elbow=V(x,control.y-.051f,-.070f);
                 var joint=pivot+n*.026f;
@@ -116,6 +124,9 @@ namespace Neuralife.Wheelchair
                     new Ring(.025f,.025f,len-.028f),new Ring(.026f,.016f,len-.045f));
                 m.Panel(pad-Y*.012f,V(.084f,.002f,2*len-.01f),Tread,.0008f,null,24);
                 // Low profile backrest hardware, without tall attendant handles.
+#if UNITY_EDITOR
+                FrameArmVertices[(s+1)/2]=new Vector2Int(armStart,m.VertexCount);
+#endif
                 var strut=V(s*.216f,seat-.03f,-.077f);
                 m.Rod(pivot,strut,.016f,Carbon);
                 m.Rod(strut,V(s*.216f,seat+.317f,-.180f),.012f,Carbon,16);
@@ -123,6 +134,9 @@ namespace Neuralife.Wheelchair
                 m.Panel(V(s*.202f,seat+.154f,-.191f),V(.017f,.051f,.004f),Red,.001f);
             }
             // Jacketed cable with an intentional slack bend below the right arm.
+#if UNITY_EDITOR
+            FrameCableStart=m.VertexCount;
+#endif
             Vector3 Cable(float t)
             {
                 float k=1-t;

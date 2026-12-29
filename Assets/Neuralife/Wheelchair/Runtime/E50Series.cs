@@ -110,19 +110,21 @@ namespace Neuralife.Wheelchair
         // Only nearest, valid, unused observations within the supplied tolerance can be paired.
         public Difference Compare(E50Series other,long offsetUs,long toleranceUs)
         {
-            if (Reference!=other.Reference || toleranceUs<0)
-                throw new InvalidDataException("Coordinate references must match and tolerance must be non-negative");
+            if (Reference!=other.Reference || Conditions!=other.Conditions || toleranceUs<0)
+                throw new InvalidDataException("Reference and measurement conditions must match. Tolerance must be non-negative.");
             var diff=new Difference();
+            // Do not consume a valid neighbour when the nearest timestamp is
+            // invalid. Retain the original sequence for audit and gap counts.
+            var valid=other.Samples.FindAll(sample=>sample.Valid);
             int index=0;
             foreach (var a in Samples)
             {
-                if (!a.Valid || index==other.Samples.Count) continue;
+                if (!a.Valid || index==valid.Count) continue;
                 decimal target=(decimal)a.TimeUs-offsetUs;
-                decimal Distance(int n) => Math.Abs(target-other.Samples[n].TimeUs);
-                while (index+1<other.Samples.Count && Distance(index+1)<Distance(index)) index++;
+                decimal Distance(int n) => Math.Abs(target-valid[n].TimeUs);
+                while (index+1<valid.Count && Distance(index+1)<Distance(index)) index++;
                 if (Distance(index)>toleranceUs) continue;
-                var b=other.Samples[index++];
-                if (!b.Valid) continue;
+                var b=valid[index++];
                 if (a.Gear.HasValue && b.Gear.HasValue && a.Gear!=b.Gear)
                 {
                     diff.GearConflicts++;

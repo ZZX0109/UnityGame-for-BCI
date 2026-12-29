@@ -43,7 +43,7 @@ namespace Neuralife.Wheelchair
             stem.position=controller.position;
             stem.localRotation=stemRest;
             if(deflection.sqrMagnitude>1e-12f)
-                stem.rotation=Quaternion.FromToRotation(axle.up,axle.up*.065f+deflection)*stem.rotation;
+                stem.rotation=Quaternion.FromToRotation(axle.up,axle.up*(Omni?profile.stickHeight-.018f:.065f)+deflection)*stem.rotation;
         }
 
         public void TiltPlate(int side,float degrees)
