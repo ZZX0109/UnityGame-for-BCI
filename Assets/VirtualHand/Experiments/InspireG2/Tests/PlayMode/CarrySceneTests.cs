@@ -8,6 +8,51 @@ namespace Neuralife.G2.Play
 {
     public class CarrySceneTests
     {
+        [UnityTest] public IEnumerator FixedAndFreeWristSameLanding()
+        {
+#if UNITY_EDITOR
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                "Assets/VirtualHand/Experiments/InspireG2/InspireG2Lab.unity",new LoadSceneParameters(LoadSceneMode.Single));
+#endif
+            yield return null;
+            var lab=Object.FindObjectOfType<InspireLab>();
+            void Steps(int n){for(int i=0;i<n;i++)lab.Step();}
+            foreach(bool free in new[]{false,true,false})
+            {
+                lab.StartCarry(true,free);
+                Steps(32);
+                yield return null;
+                var wrist=lab.stand.Find("Actual right_hand_base");
+                var reference=wrist.localRotation;
+                Assert.AreEqual(free,lab.shown.setup.freeReturn);
+                Assert.AreEqual(0f,lab.shown.motion.pitchRad);
+                lab.CloseLoad();
+                Steps(75);
+                var end=new Vector3(-.023f,.073f,0);
+                lab.HandTarget(end+Vector3.forward*.059f);
+                Steps(76);
+                Assert.True(lab.shown.motion.grip&&!lab.shown.motion.supported);
+                lab.HandTarget(end);
+                Steps(64);
+                lab.OpenLoad();
+                Steps(46);
+                var rest=lab.shown.motion.position;
+                Assert.Less((rest-end).magnitude,.0002f);
+                lab.HandTarget(Vector3.zero);
+                Steps(70);
+                yield return null;
+                yield return null;
+                var m=lab.shown.motion;
+                Assert.True(m.supported&&!m.grip&&WrapReturnCheck.Measure(lab.shown).Blocked);
+                Assert.Less((m.position-rest).magnitude,.0002f);
+                Assert.That(Quaternion.Angle(reference,wrist.localRotation),
+                    Is.EqualTo(Mathf.Abs(m.pitchRad)*Mathf.Rad2Deg).Within(.05f));
+                if(free)Assert.Less(m.hand.magnitude,.00015f);
+                else Assert.Greater(m.hand.magnitude,.01f);
+                TestContext.WriteLine($"free={free} errorM={m.hand.magnitude:R} pitchRad={m.pitchRad:R}");
+            }
+        }
+
         [UnityTest] public IEnumerator WrapLandingMap(){
 #if UNITY_EDITOR
             yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
