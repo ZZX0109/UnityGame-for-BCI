@@ -14,6 +14,84 @@ namespace Neuralife.VirtualHand.PlayTests
 {
  public class AdlPresetChecks
  {
+  // Compare the production selector with a full vertex scan of the
+  // accepted Elena mesh. Pause only this probe, never the scored replay.
+  [UnityTest,Timeout(120000)]
+  public IEnumerator VerifyKitchenContactSampling(){
+   yield return EditorSceneManager.LoadSceneInPlayMode("Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity",
+       new LoadSceneParameters(LoadSceneMode.Single));
+   yield return null;
+   var menu=Object.FindObjectOfType<BilateralTaskMenu>();
+   Assert.True(menu.BeginTask(BilateralTaskId.CutPotato));
+   yield return new WaitForSeconds(1.2f);
+   var app=menu.GetComponent<AdlPresetPlayer>();
+   Assert.True(app.Play(),app.Message);
+   try {
+     foreach(int frame in new[]{120,280}){
+       while(app.Running && !app.Completed && app.Frame<frame)yield return null;
+       Assert.AreEqual(frame,app.Frame);
+       app.SetPause(true);
+       var lab=menu.lab;
+       int held=0;
+       foreach(var item in lab.ManualTargets){
+         if(lab.executor.TryGetBinding(item.objectId,out var binding) && binding.Valid) held++;
+         for(int h=0;h<2;h++){
+           Assert.True(lab.contactDriver.TryGetLatestAuthorizedPalm((FingerContactHand)h,out var key,out _,out _));
+           var sampler=lab.ManualSampler(h==0 ? SeatedHandSide.Left : SeatedHandSide.Right);
+           Assert.True(sampler.TryReadAcceptedSkin(key.Epoch,key.Revision,out var points));
+           var labels=sampler.DistalFingerByVertex;
+           var local=item.transform.worldToLocalMatrix;
+           var best=Enumerable.Repeat(float.PositiveInfinity,5).ToArray();
+           var vertex=Enumerable.Repeat(-1,5).ToArray();
+           float all=float.PositiveInfinity, others=float.PositiveInfinity;
+           for(int i=0;i<points.Count;i++){
+             if(!item.TryProjectLocal(local.MultiplyPoint3x4(points[i]),out _,out _,out float d))continue;
+             int f=labels[i];
+             all=Mathf.Min(all,d);
+             if(f!=0 && f!=1)others=Mathf.Min(others,d);
+             if(f<0 || d>=best[f])continue;
+             vertex[f]=i; best[f]=d;
+           }
+           bool Sample(bool retain,out Neuralife.VirtualHand.Interaction.Geometry.ElenaSkinContactSampler.SkinSample[] pads,
+               out float whole,out float other,out int mask) =>
+             sampler.TrySampleObjectClearance(item,key.Epoch,key.Revision,out pads,out whole,out other,out mask,
+               retain?VirtualHandHost.ManualContactExitM:VirtualHandHost.ManualContactEnterM,retain?-.1f:-.4f);
+           foreach(bool retain in new[]{false,true}){
+             Assert.True(Sample(retain,out var pads,out float whole,out float other,out int mask));
+             Assert.AreEqual(all,whole);
+             Assert.AreEqual(others,other);
+             for(int f=0;f<5;f++)
+               Assert.AreEqual(vertex[f],pads[f].DeeperDistalVertex??pads[f].SourceVertexIndex);
+             Debug.Log($"[KitchenPads] frame={frame} prop={item.objectId} hand={h} retain={retain} mask={mask} gap={whole:R} other={other:R} selected={string.Join(",",pads.Select(p=>p.SourceVertexIndex))}");
+           }
+           if(frame!=280)continue;
+           // Alternate entry and exit hysteresis so every call must rescan.
+           using var events=Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Memory,
+               "GC.Alloc",1024,Unity.Profiling.ProfilerRecorderOptions.CollectOnlyOnCurrentThread |
+               Unity.Profiling.ProfilerRecorderOptions.StartImmediately);
+           var timer=new System.Diagnostics.Stopwatch();
+           bool valid=true;
+           int start=events.Count;
+           var control=new byte[65536];
+           int calibration=events.Count-start;
+           System.GC.KeepAlive(control);
+           int before=events.Count;
+           timer.Start();
+           for(int n=0;n<64;n++) valid &= Sample((n&1)!=0,out _,out _,out _,out _);
+           timer.Stop();
+           int end=events.Count;
+           Assert.True(valid);
+           Assert.Greater(calibration,0);
+           Assert.Less(end,1024);
+           Debug.Log($"[KitchenScan] prop={item.objectId} hand={h} vertices={points.Count} calls=64 ms={timer.Elapsed.TotalMilliseconds:F3} calibration={calibration} events={end-before}");
+         }
+       }
+       Assert.AreEqual(frame==120?0:2,held);
+       app.SetPause(false);
+     }
+   }finally{ if(app.Running)app.ResetDesk(false); }
+  }
+
   [UnityTest,Timeout(900000)] public IEnumerator B1_Pour()=>Run(BilateralTaskId.PourMilk);
   [UnityTest,Timeout(900000)] public IEnumerator B_Tray()=>Run(BilateralTaskId.CarryTray);
   [UnityTest,Timeout(900000)] public IEnumerator D_RepeatTray()=>Run(BilateralTaskId.CarryTray);
