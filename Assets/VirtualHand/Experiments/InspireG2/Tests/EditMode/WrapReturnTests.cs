@@ -93,6 +93,11 @@ namespace Neuralife.G2.Tests
             cfg.handGoal=Vector3.zero;
             Row last=landed;
             float worst=float.PositiveInfinity;
+            if(rotate){
+                TestContext.WriteLine($"object {worldCenter.ToString("F6")} hand {last.motion.hand.ToString("F6")}");
+                foreach(var pad in last.feedback.contacts)
+                    TestContext.WriteLine($"{pad.finger} {pad.part} {pad.center.ToString("F6")} {pad.radius:F6}");
+            }
             for(int i=0;i<70;i++)
             {
                 double t=frame*.025;
