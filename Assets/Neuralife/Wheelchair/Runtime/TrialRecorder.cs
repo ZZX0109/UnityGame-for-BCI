@@ -46,6 +46,8 @@ namespace Neuralife.Wheelchair
         {
             public string replay_of, trial_id, input_source, unity, build_sha, scene_version = "indoor-2";
             public string provenance, table_mode;
+            public int profile_schema;
+            public string motion_source, motion_reference, motion_clock;
             public WheelchairProfile chair_profile;
             public float door_width_m, fixed_dt_s;
             public Vector2 dock_xz_m;
@@ -54,7 +56,14 @@ namespace Neuralife.Wheelchair
         internal const string Header = "trial_id,t_us,input_source,stick_x,stick_y,cmd_v,cmd_yaw_rate,actual_v,actual_yaw_rate,x_m,z_m,yaw_deg,wheel_left_rad,wheel_right_rad,valid,confirm,slow,park,authorized,age_s,dock_error_m,heading_error_deg";
         internal const string EventHeader = "trial_id,t_us,event_id,event_type,object_id,chair_part,reason,assist_mode";
         readonly string id = Guid.NewGuid().ToString("N");
-        readonly StreamWriter drive, events, timeline, sources;
+        readonly StreamWriter drive, events, timeline, sources, motion;
+        readonly WheelchairProfile profile;
+        readonly string motionSource;
+        readonly long periodUs;
+        int lastGear;
+        internal int Placements {get;private set;}
+        internal int FailedAttempts {get;private set;}
+        internal string InputMode {get;set;}="Idle";
         readonly string source;
         StreamWriter table, choice, cupSteps;
         int eventId, tableSequence;
@@ -66,11 +75,15 @@ namespace Neuralife.Wheelchair
         public TrialRecorder(string root, string source, WheelchairProfile profile, float width, float dt, Vector2 dock, string replayOf = null, bool legacyGeometry = false, bool physicalTable = false)
         {
             this.source = source;
+            this.profile = profile;
+            motionSource = source == "Replay" && !string.IsNullOrWhiteSpace(replayOf) ? "replay" : "simulated";
+            periodUs = (long)Math.Round(dt * 1000000.0);
             Folder = Path.Combine(root, id);
             Directory.CreateDirectory(Folder);
             var session = new Session {
                 scene_version = legacyGeometry ? "indoor-2" : "indoor-3", replay_of = replayOf, trial_id = id, input_source = source, unity = Application.unityVersion,
                 build_sha = Revision, table_mode = physicalTable ? "physical" : "kinematic",
+                motion_source = motionSource, profile_schema = 2, motion_reference = "axle_xz", motion_clock = "physics_us",
                 provenance = source == "Replay" ? "Replay" : Application.isBatchMode ? "Synthetic" : source,
                 chair_profile = profile, door_width_m = width, fixed_dt_s = dt, dock_xz_m = dock
             };
@@ -83,6 +96,11 @@ namespace Neuralife.Wheelchair
             sources.WriteLine("trial_id,t_us,input_source,evidence,valid");
             drive.WriteLine(Header);
             events.WriteLine(EventHeader);
+            if (profile.IsE50)
+            {
+                motion = new StreamWriter(Path.Combine(Folder,"motion.csv"));
+                motion.WriteLine(E50Series.Header);
+            }
         }
 
         // Gaze rows are asynchronous. Pair by monotonic time, not by the upcoming physics tick.
@@ -125,9 +143,12 @@ namespace Neuralife.Wheelchair
 
         public void Event(string kind, string reason="", string hit=null)
         {
+            if(kind=="cup_placed") Placements++;
+            if(kind=="cup_failed") FailedAttempts++;
             var parts = hit?.Split('/');
             Trace(kind, parts?[0] ?? source, null, parts?[1], reason);
-            events.WriteLine($"{id},{us},{++eventId},{kind},{parts?[1]},{parts?[0]},{reason},manual");
+            string mode=profile.IsE50 ? (source=="Replay"?"Replay":InputMode) : "manual";
+            events.WriteLine($"{id},{us},{++eventId},{kind},{parts?[1]},{parts?[0]},{reason},{mode}");
         }
 
         public void Record(DriveSample input, float speed, float omega, float fraction, Transform axle,
@@ -138,12 +159,24 @@ namespace Neuralife.Wheelchair
             // Keep legacy drive rows byte-compatible and key provenance by the same physics timestamp.
             sources.WriteLine($"{id},{us},{device},{evidence},{input.Valid}");
             var p = axle.position;
+            if (motion != null)
+            {
+                if (lastGear != profile.gear)
+                {
+                    lastGear = profile.gear;
+                    Event("sim_gear",lastGear.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                }
+                // Keep device input separate from the simulated collision-clipped movement.
+                // Both heading and yaw rate are right-positive in this export.
+                string axes = input.Valid ? FormattableString.Invariant($"{input.Axis.x:R},{input.Axis.y:R}") : ",";
+                motion.WriteLine(FormattableString.Invariant($"{id},{motionSource},physics_us,{us},{periodUs},{input.Valid},{profile.gear},{axes},{speed:R},{-omega*Mathf.Rad2Deg:R},{speed*fraction:R},{-omega*fraction*Mathf.Rad2Deg:R},{p.x:R},{p.z:R},{axle.eulerAngles.y:R},axle_xz,virtual_flat"));
+            }
             drive.WriteLine(FormattableString.Invariant($"{id},{us},{source},{input.Axis.x:R},{input.Axis.y:R},{speed:R},{omega:R},{speed*fraction:R},{omega*fraction:R},{p.x:R},{p.z:R},{axle.eulerAngles.y:R},{angles.x:R},{angles.y:R},{input.Valid},{input.Confirm},{input.Slow},{input.Park},{authorized},{input.Age:R},{task.Distance:R},{task.HeadingError:R}"));
             us = (long)Math.Round(++tick * (double)dt * 1000000);
             if (tick % 50 == 0) Flush();
         }
 
-        public void Flush() { drive.Flush(); events.Flush(); timeline.Flush(); sources.Flush(); table?.Flush(); choice?.Flush(); cupSteps?.Flush(); }
-        public void Dispose() { drive.Dispose(); events.Dispose(); timeline.Dispose(); sources.Dispose(); table?.Dispose(); choice?.Dispose(); cupSteps?.Dispose(); }
+        public void Flush() { drive.Flush(); events.Flush(); timeline.Flush(); sources.Flush(); motion?.Flush(); table?.Flush(); choice?.Flush(); cupSteps?.Flush(); }
+        public void Dispose() { drive.Dispose(); events.Dispose(); timeline.Dispose(); sources.Dispose(); motion?.Dispose(); table?.Dispose(); choice?.Dispose(); cupSteps?.Dispose(); }
     }
 }

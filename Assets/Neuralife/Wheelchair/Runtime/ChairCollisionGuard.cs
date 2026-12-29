@@ -11,6 +11,7 @@ namespace Neuralife.Wheelchair
         float radius;
         public IReadOnlyList<Transform> Envelope => parts;
         public string Hit { get; private set; }
+        internal bool LegacyGeometry { get; private set; }
 
         // Parts are direct children of the unit-scale drive axle.
         public void Add(Transform part)
@@ -21,10 +22,73 @@ namespace Neuralife.Wheelchair
 
         internal void RestoreGreybox()
         {
+            LegacyGeometry = true;
             parts.RemoveAll(t => t.name.StartsWith("Rear caster "));
             radius = 0;
             foreach (var t in parts)
                 radius = Mathf.Max(radius,t.localPosition.magnitude + .5f*t.localScale.magnitude);
+        }
+
+        // Support intervals on the normal and tangent of the doorway.
+        // Unlike a single rectangle, this respects the shorter, narrower
+        // footplate and the asymmetric position of the joystick when rotated.
+        public void ProjectDoor(Transform axle,float width,out float trailing,out float side)
+        {
+            float minZ=float.PositiveInfinity, maxAbsX=0;
+            var rotation=axle.rotation;
+            var origin=axle.position;
+            var r=rotation*Vector3.right;
+            var u=rotation*Vector3.up;
+            var f=rotation*Vector3.forward;
+            foreach(var part in parts)
+            {
+                Vector3 center=origin+rotation*part.localPosition, e=part.localScale*.5f;
+                float rz=Mathf.Abs(r.z)*e.x+Mathf.Abs(u.z)*e.y+Mathf.Abs(f.z)*e.z;
+                float rx=Mathf.Abs(r.x)*e.x+Mathf.Abs(u.x)*e.y+Mathf.Abs(f.x)*e.z;
+                minZ=Mathf.Min(minZ,center.z-rz);
+                maxAbsX=Mathf.Max(maxAbsX,Mathf.Abs(center.x)+rx);
+            }
+            trailing=minZ-3.06f;
+            side=Neuralife.Mobility.ChairFootprint.SideGap(width,maxAbsX*2);
+        }
+
+        public void DrawDiagnostics(Transform axle,Camera view,DockingTask task)
+        {
+            if(Event.current.type!=EventType.Repaint)return;
+            var color=GUI.color;
+            void Marker(Vector3 point,string label,Color tint)
+            {
+                var p=view.WorldToScreenPoint(point);
+                if(p.z<=0)return;
+                GUI.color=tint;
+                GUI.DrawTexture(new Rect(p.x-6,Screen.height-p.y-1,12,2),Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(p.x-1,Screen.height-p.y-6,2,12),Texture2D.whiteTexture);
+                GUI.Box(new Rect(p.x+8,Screen.height-p.y-12,162,24),label);
+            }
+            if(task.TurnCenterX.HasValue)
+                Marker(axle.position+axle.right*task.TurnCenterX.Value,"Turn centre",Color.yellow);
+            else Marker(axle.position,"Drive axle",Color.yellow);
+            if(task.FirstHit!=null)
+                foreach(var t in parts)
+                    if(task.FirstHit.StartsWith(t.name+"/",System.StringComparison.Ordinal))
+                    {
+                        Marker(t.position,"First: "+t.name,new Color(1,.46f,.24f));
+                        Vector3 Corner(int i)=>view.WorldToScreenPoint(t.TransformPoint(
+                            new Vector3((i&1)-.5f,((i>>1)&1)-.5f,((i>>2)&1)-.5f)));
+                        for(int i=0;i<8;i++) for(int bit=1;bit<8;bit*=2)
+                        {
+                            if((bit&i)!=0)continue;
+                            var a=Corner(i);var b=Corner(i|bit);
+                            if(a.z<=0 || b.z<=0) continue;
+                            Vector2 delta=new Vector2(b.x-a.x,a.y-b.y), start=new Vector2(a.x,Screen.height-a.y);
+                            var old=GUI.matrix;
+                            GUIUtility.RotateAroundPivot(Mathf.Atan2(delta.y,delta.x)*Mathf.Rad2Deg,start);
+                            GUI.DrawTexture(new Rect(start.x,start.y,delta.magnitude,2),Texture2D.whiteTexture);
+                            GUI.matrix=old;
+                        }
+                        break;
+                    }
+            GUI.color=color;
         }
 
         bool Clear(Vector3 origin, Quaternion rotation, Vector3 travel)

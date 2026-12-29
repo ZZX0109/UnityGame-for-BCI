@@ -8,5 +8,6 @@
   <ItemGroup>
     <Compile Remove="Motor/**/*.cs" />
     <Compile Include="../../Assets/VirtualHand/Experiments/R5Rehab12/Core/**/*.cs" />
+    <Compile Include="../../Assets/Neuralife/Wheelchair/Geometry/ChairFootprint.cs" />
   </ItemGroup>
 </Project>

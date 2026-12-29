@@ -9,7 +9,7 @@ using System.Linq;
 
 namespace Neuralife.Wheelchair.Tests
 {
-    public class IndoorTests
+    public partial class IndoorTests
     {
         WheelchairIndoor room;
         Transform axle;
@@ -95,12 +95,31 @@ namespace Neuralife.Wheelchair.Tests
         // step Unity physics between inputs. No body poses or contacts are injected.
         System.Func<Transform,Vector2> DriveToTable(MouseSteps step,out Vector3 parked)
         {
-            step(Vector2.up,count:405);
-            step(Vector2.zero,false);
-            step(Vector2.zero);
-            step(Vector2.right,count:129);
-            step(Vector2.up,count:152);
-            step(Vector2.zero,false,count:27);
+            if(room.profile.IsE50)
+            {
+                CapturePose("grip",new Vector3(.55f,1.01f,.45f),room.Seating.grip.position,false,43);
+                step(Vector2.up,count:265);
+                CapturePose("door",new Vector3(.02f,2.24f,4.26f),new Vector3(0,.53f,2.94f),true);
+                // Release at z = 4.29 m. The remaining 0.219 m of preview braking
+                // centres the eye ray on the table approach before the 90.3° turn.
+                step(Vector2.up,count:122);
+                step(Vector2.zero,count:40);
+                step(Vector2.right,count:129);
+                step(Vector2.zero,count:12);
+                step(Vector2.up,count:134);
+                step(Vector2.zero,false,count:66);
+                Assert.IsTrue(room.Task.Docked,$"Pose {axle.position:F4}, yaw {axle.eulerAngles.y}, distance {room.Task.Distance}, hit {room.FirstContact}, {room.DriveStatus}");
+                CapturePose("clearance",new Vector3(1.82f,.82f,3.34f),new Vector3(1.79f,.49f,4.5f));
+            }
+            else
+            {
+                step(Vector2.up,count:405);
+                step(Vector2.zero,false);
+                step(Vector2.zero);
+                step(Vector2.right,count:129);
+                step(Vector2.up,count:152);
+                step(Vector2.zero,false,count:27);
+            }
             Assert.IsTrue(room.Task.Docked);
             parked = axle.position;
             var camera = Camera.main;
@@ -240,6 +259,7 @@ namespace Neuralife.Wheelchair.Tests
                     "BuildOutput/Wheelchair/InterruptedReplay/"+System.Guid.NewGuid().ToString("N")).FullName;
                 foreach (var name in new[]{"session.json","events.csv","drive.csv"})
                     System.IO.File.WriteAllText(folder+"/"+name,ReadLog(name));
+                if(room.profile.IsE50) System.IO.File.WriteAllText(folder+"/motion.csv",ReadLog("motion.csv"));
                 var lines = ReadLog("table.ndjson").Replace("\r","").TrimEnd().Split('\n');
                 System.IO.File.WriteAllLines(folder+"/table.ndjson",lines.Take(lines.Length-1));
                 var error = Assert.Throws<System.IO.InvalidDataException>(() =>

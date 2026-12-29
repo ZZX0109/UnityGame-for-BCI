@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Neuralife.Wheelchair;
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
 using Neuralife.VirtualHand.Experiments.PhysicalGrasp;
 #endif
@@ -16,13 +17,22 @@ namespace Neuralife.Integration
             Root+"PhysicalGrasp/PhysicalGraspLab.unity", Root+"UpperLimbCore/NeuralifeUpperLimbLab.unity",
             Root+"InHandManipulation/InHandManipulationLab.unity",Root+"DexterousInputLab/Scenes/DexterousInputLab.unity",
             Root+"PhysicalGrasp/LowerBody/NeuralifeLowerLimbLab.unity","Assets/NeuralifeEyeTracking/NeuralifeEyeTrackingLab.unity",
-            "Assets/Neuralife/Wheelchair/WheelchairIndoor.unity",Root+"RehabGlove/NeuralifeGloveLab.unity",
+            ChairPath,Root+"RehabGlove/NeuralifeGloveLab.unity",
             ArmPath,Root+"InspireG2/HandSyncLab.unity",
             Root+"RehabGlove/NeuralifeHandAssessmentLab.unity",Root+"RehabGlove/NeuralifeRehabTrainingLab.unity",
             Root+"InspireG2/EEGStudio.unity"
         };
-        public static readonly string[] Names={"桌面抓握","双臂与手指","掌内操作","键盘与钢琴","双腿与足部","眼动实验 • 桌面","虚拟轮椅","手套评估","RH5 灵巧手","三手联动","手部评估","康复训练","EEG Studio · 离线"};
+        public static readonly string[] Names={"桌面抓握","双臂与手指","掌内操作","键盘与钢琴","双腿与足部","眼动实验 • 桌面","Orbit 轮椅 · 桌面","手套评估","RH5 灵巧手","三手联动","手部评估","康复训练","EEG Studio · 离线"};
         public string revision,branch;
+        public const string ChairPath="Assets/Neuralife/Wheelchair/WheelchairIndoor.unity";
+        static int ChairIndex=>1+Array.IndexOf(Paths,ChairPath);
+        bool chairE50;
+        void OpenChair(bool e50){
+            if(loading || ChairIndex<=0)return;
+            WheelchairIndoor.ChooseNextDesktop(e50);
+            Open(ChairIndex);
+            if(!loading)WheelchairIndoor.CancelDesktopSelection();
+        }
         public const string ArmPath=Root+"InspireG2/InspireG2Lab.unity";
         static int ArmIndex=>1+Array.IndexOf(Paths,ArmPath);
         static UnifiedDesk active;
@@ -110,6 +120,11 @@ namespace Neuralife.Integration
         }
         System.Collections.IEnumerator Start(){
             string[] args=Environment.GetCommandLineArgs();
+            if(Array.IndexOf(args,"--e50")>=0 || Array.IndexOf(args,"--wheelchair-replay")>=0){
+                yield return null;
+                OpenChair(Array.IndexOf(args,"--e50")>=0);
+                yield break;
+            }
             int option=Array.IndexOf(args,"-neuralifeSmoke");
             if(option<0||option+1>=args.Length)yield break;
             string output=args[option+1];
@@ -138,6 +153,21 @@ namespace Neuralife.Integration
                 yield return new WaitForSecondsRealtime(.25f);
             }
             yield return CheckDual(output);
+            foreach(bool e50 in new[]{true,false}){
+                OpenChair(e50);
+                float until=Time.realtimeSinceStartup+45;
+                while(loading && Time.realtimeSinceStartup<until)yield return null;
+                yield return new WaitForSecondsRealtime(.8f);
+                var room=FindObjectOfType<WheelchairIndoor>();
+                if(!room || room.profile.IsE50!=e50 || room.Authorized || room.AtTable || room.Task.Docked)
+                    Debug.LogError("[Unified] chair startup "+e50);
+                else{
+                    Debug.Log("[Unified] confirmed "+(e50?"E50":"Orbit")+" locked");
+                    CaptureCamera(Path.Combine(output,e50?"E50.png":"Orbit.png"));
+                }
+                ReturnHome();
+                while(loading && Time.realtimeSinceStartup<until)yield return null;
+            }
             Application.logMessageReceived-=CountError;
             Debug.Log("[Unified] smoke scenes="+total+" errors="+errors);
             Application.Quit(errors==0?0:1);
@@ -201,6 +231,11 @@ namespace Neuralife.Integration
             if(mode!=LoadSceneMode.Single)return;
             loading=false;
             current=scene.buildIndex;
+            if(current==ChairIndex){
+                var room=FindObjectOfType<WheelchairIndoor>();
+                chairE50=room && room.profile.IsE50;
+                Debug.Log("[Unified] vehicle "+(chairE50?"E50 preview":"Orbit"));
+            }
             if(current==ArmIndex&&armRequested)StartCoroutine(Arm());
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
             shelf.ResetNavigation();
@@ -219,7 +254,7 @@ namespace Neuralife.Integration
         void Update(){
             if(Input.GetKeyDown(KeyCode.F1))ReturnHome();
             else if(Input.GetKeyDown(KeyCode.F5)){
-                if(Panel!=null)OpenDual(Panel.Page);else Open(current);
+                if(Panel!=null)OpenDual(Panel.Page);else if(current==ChairIndex)OpenChair(chairE50);else Open(current);
             }else Panel?.Advance(Time.unscaledDeltaTime);
         }
         void OnGUI(){
@@ -235,10 +270,11 @@ namespace Neuralife.Integration
             GUILayout.Label("   NEURALIFE     /     研究与康复训练     •     Windows 模拟",new GUIStyle(GUI.skin.label){fontSize=24});
             GUILayout.Label("     "+branch+"    "+revision+"      F1 返回目录     F5 重开当前场景     切换前请先保存试次");
             GUILayout.Space(16);
+            if(GUILayout.Button("E50 轮椅预览   /   桌面模拟 · 未标定",GUILayout.Height(34)))OpenChair(true);
             GUILayout.Label("外骨骼与遥操作    •    仅限本地模拟");
             for(int i=0;i<DualPanel.Titles.Length;i++){
                 if(i%3==0)GUILayout.BeginHorizontal();
-                if(GUILayout.Button(DualPanel.Titles[i],GUILayout.Height(32),GUILayout.Width((width-40)/3)))OpenDual(i);
+                if(GUILayout.Button("EX0"+(i+1)+"  "+DualPanel.Titles[i],GUILayout.Height(32),GUILayout.Width((width-40)/3)))OpenDual(i);
                 if(i%3==2||i==DualPanel.Titles.Length-1)GUILayout.EndHorizontal();
             }
             GUILayout.Space(14);
@@ -254,7 +290,7 @@ namespace Neuralife.Integration
             GUILayout.Label(title);
             for(int i=0;i<names.Length;i++){
                 if(i%3==0)GUILayout.BeginHorizontal();
-                if(GUILayout.Button(names[i],GUILayout.Height(36),GUILayout.Width((Mathf.Min(900,Screen.width-24)-40)/3)))Open(start+i);
+                if(GUILayout.Button(names[i],GUILayout.Height(36),GUILayout.Width((Mathf.Min(900,Screen.width-24)-40)/3))){if(start+i==ChairIndex)OpenChair(false);else Open(start+i);}
 #if UNITY_EDITOR
                 if(menuRects!=null && Event.current.type==EventType.Repaint)
                     menuRects[start+i-1]=GUILayoutUtility.GetLastRect();

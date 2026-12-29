@@ -14,6 +14,8 @@ namespace Neuralife.Wheelchair
         readonly Dictionary<long,List<string[]>> changes = new Dictionary<long,List<string[]>>();
         readonly Queue<TableCommand> table = new Queue<TableCommand>();
         readonly float dt;
+        readonly WheelchairProfile profile;
+        readonly List<int> gears = new List<int>();
         public readonly float Width;
         internal readonly bool LegacyGeometry, PhysicalTable;
         public int Step { get; private set; }
@@ -28,10 +30,40 @@ namespace Neuralife.Wheelchair
             return f;
         }
 
+        static TrialRecorder.Session ReadSession(string folder)
+        {
+            string json = File.ReadAllText(Path.Combine(folder,"session.json"));
+            var s = JsonUtility.FromJson<TrialRecorder.Session>(json);
+            if (s?.chair_profile == null) throw new InvalidDataException("Missing wheelchair profile");
+            var p = s.chair_profile;
+            if (s.profile_schema == 0)
+            {
+                if (json.Contains("\"modelId\"") || json.Contains("\"profile_schema\"") || p.IsE50)
+                    throw new InvalidDataException("Unversioned custom wheelchair profile");
+                // Migrate every original field onto a fresh Orbit. Newly added fields take
+                // the Orbit defaults, not values from the caller. Equality is checked below.
+                s.chair_profile = new WheelchairProfile {
+                    track=p.track, radius=p.radius, width=p.width, length=p.length,
+                    forward=p.forward, reverse=p.reverse, creep=p.creep, yawDeg=p.yawDeg,
+                    acceleration=p.acceleration, braking=p.braking, wheelLimit=p.wheelLimit,
+                    deadzone=p.deadzone, timeout=p.timeout, sweepResolution=p.sweepResolution,
+                    seatHeight=p.seatHeight, eyeHeight=p.eyeHeight, tableHeight=p.tableHeight
+                };
+            }
+            else if (s.profile_schema != 2 || (p.IsE50 && (!p.ValidDynamics || s.scene_version != "indoor-3")))
+                throw new InvalidDataException("Unknown or invalid wheelchair profile");
+            return s;
+        }
+
+        public static WheelchairProfile ReadProfile(string folder) => ReadSession(folder).chair_profile;
+        public static bool IsE50(string folder) => ReadProfile(folder).IsE50;
+        public static int InitialGear(string folder) => ReadProfile(folder).gear;
+
         public TrialReplay(string folder, WheelchairProfile profile, Vector2 dock, float timestep)
         {
             dt = timestep;
-            var session = JsonUtility.FromJson<TrialRecorder.Session>(File.ReadAllText(Path.Combine(folder,"session.json")));
+            this.profile = profile;
+            var session = ReadSession(folder);
             TrialId = session.trial_id;
             if (!string.IsNullOrEmpty(session.table_mode) && session.table_mode!="kinematic" && session.table_mode!="physical")
                 throw new InvalidDataException("Unknown table interaction mode");
@@ -59,15 +91,45 @@ namespace Neuralife.Wheelchair
                 });
             }
             if (Count == 0) throw new InvalidDataException("Empty replay");
+            if (profile.IsE50)
+            {
+                // Reproduce changes of gear only. Poses and observed motion never drive playback.
+                using var file = File.OpenText(Path.Combine(folder,"motion.csv"));
+                var data = E50Series.Read(file);
+                bool replayOf = session.input_source == "Replay" && !string.IsNullOrWhiteSpace(session.replay_of);
+                if (data.Trial != TrialId || data.Source != session.motion_source ||
+                    data.Source != (replayOf ? "replay" : "simulated") ||
+                    data.Clock != "physics_us" || data.Reference != "axle_xz" ||
+                    data.Clock != session.motion_clock || data.Reference != session.motion_reference ||
+                    data.Samples.Count != Count || data.PeriodUs != TimeUs(1))
+                    throw new InvalidDataException("Incompatible wheelchair motion stream");
+                for (int i=0;i<Count;i++)
+                {
+                    var sample = data.Samples[i];
+                    if (!sample.Gear.HasValue || sample.TimeUs != TimeUs(i) || sample.Valid != inputs[i].Valid ||
+                        (sample.Valid && (sample.XAxis != inputs[i].Axis.x || sample.YAxis != inputs[i].Axis.y)))
+                        throw new InvalidDataException($"Invalid motion sample at tick {i}");
+                    gears.Add(sample.Gear.Value);
+                }
+            }
 
             // Boundaries validate the input archive. They never inject a cup pose or an outcome.
             var boundaries = new Queue<(long time, string action, bool startsBatch)>();
+            int gearIndex=0;
             using var events = File.OpenText(Path.Combine(folder,"events.csv"));
             if (events.ReadLine() != TrialRecorder.EventHeader) throw new InvalidDataException("Unknown event schema");
             while ((line = events.ReadLine()) != null)
             {
                 var r = line.Split(',');
                 if (r.Length != 8 || r[0] != TrialId) throw new InvalidDataException("Invalid replay event");
+                if (profile.IsE50 && r[3]=="sim_gear")
+                {
+                    if (gearIndex>=Count || long.Parse(r[1],CultureInfo.InvariantCulture)!=TimeUs(gearIndex) ||
+                        r[6]!=gears[gearIndex].ToString(CultureInfo.InvariantCulture))
+                        throw new InvalidDataException("Inconsistent gear event");
+                    int applied=gears[gearIndex];
+                    while (gearIndex<Count && gears[gearIndex]==applied) gearIndex++;
+                }
                 if (PhysicalTable && (r[3] == "choice_start" || r[3] == "choice_end" ||
                     r[3] == "pad_start" || r[3] == "pad_end"))
                     boundaries.Enqueue((long.Parse(r[1],CultureInfo.InvariantCulture),r[3],
@@ -84,6 +146,7 @@ namespace Neuralife.Wheelchair
                 if (!changes.TryGetValue(us,out var list)) changes[us] = list = new List<string[]>();
                 list.Add(r);
             }
+            if (profile.IsE50 && gearIndex!=Count) throw new InvalidDataException("Missing gear event");
             string commands = Path.Combine(folder,"table.ndjson");
             if (!File.Exists(commands))
             {
@@ -131,6 +194,7 @@ namespace Neuralife.Wheelchair
 
         public DriveSample Next(Action<float> setDoor, Action interrupt)
         {
+            if (gears.Count != 0) profile.gear = gears[Step];
             if (changes.TryGetValue(TimeUs(Step),out var list))
                 foreach (var change in list)
                     if (change[3] == "door_width") setDoor(Number(change[6]));

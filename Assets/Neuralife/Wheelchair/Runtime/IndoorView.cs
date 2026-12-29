@@ -48,29 +48,29 @@ namespace Neuralife.Wheelchair
             var canvas = panel.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
             canvas.worldCamera = view;
-            panel.GetComponent<RectTransform>().sizeDelta = new Vector2(925,155);
+            panel.GetComponent<RectTransform>().sizeDelta = new Vector2(945,205);
             panel.GetComponent<Image>().color = new Color(.02f,.06f,.1f,.85f);
             prompt = new GameObject("Instructions",typeof(RectTransform),typeof(Text)).GetComponent<Text>();
             prompt.transform.SetParent(panel.transform,false);
-            prompt.rectTransform.sizeDelta = new Vector2(910,150);
+            prompt.rectTransform.sizeDelta = new Vector2(930,200);
             prompt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            prompt.fontSize = 27;
+            prompt.fontSize = 24;
             prompt.alignment = TextAnchor.MiddleCenter;
             prompt.raycastTarget = false;
         }
 
-        public void Display(string state, bool slow, DockingTask task, float width, string taskHint)
+        public void Display(string state, bool slow, DockingTask task, float width, string taskHint,string vehicle="")
         {
             if (!prompt || Time.unscaledTime < refresh) return;
             refresh = Time.unscaledTime+.1f;
             if (taskHint != null)
             {
-                prompt.text = "DRIVE LOCKED   " + Status + "\n" + taskHint;
+                prompt.text = vehicle+"\nDRIVE LOCKED   " + Status + "\n" + taskHint;
                 return;
             }
             string next = !task.InputValid || state=="Stopped" ? "Center stick, release and press A" :
                 task.Docked ? "Docked   Y+A table" : !task.PassedDoor ? "Clear door" : "Turn right to dock";
-            prompt.text = $"{state}  {(slow ? "SLOW" : "")}  {next}  |  Door {width:F2} m\n" +
+            prompt.text = vehicle+"\n"+$"{state}  {(slow ? "SLOW" : "")}  {next}  |  Door {width:F2} m\n" +
                 $"Dock  {task.Distance:F2} m   Heading {task.HeadingError:+0.0;-0.0;0} deg   {Status}\n" +
                 (!task.PassedDoor && (state=="Stopped" || task.Parked) ?
                     "Y+B door width    R click center    R trigger gaze" : "Y slow   X/B park   R click center   R trigger gaze (stopped)");

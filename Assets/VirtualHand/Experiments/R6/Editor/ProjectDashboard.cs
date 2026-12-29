@@ -26,7 +26,7 @@ namespace Neuralife.R6.Editor
             "选择 Keyboard 或 Piano，打开 Hand controls。",
             "选择人体外观，逐侧调节关节或足部目标。",
             "检查页面输入来源。头向演示不能作为眼动记录。",
-            "仅操作虚拟底盘。坐姿展示另见 Orbit 菜单。",
+            "Orbit 对照。E50 预览使用上方单独入口。",
             "使用模拟输入，进入训练前核对标定。",
             "选择手动或模拟点输入，不连接设备。",
             "使用内置仿真，历史 EEG 需独立验证授权数据包。",
@@ -42,8 +42,7 @@ namespace Neuralife.R6.Editor
                 throw new InvalidDataException("桌面入口名称、场景与操作提示必须逐项对应");
             Debug.Log("[Unified] verified dashboard entries="+paths.Length);
         }
-        string version;
-        void OnFocus(){version=UnifiedBuild.Branch()+"   "+UnifiedBuild.Revision();}
+        void OnFocus(){revision=UnifiedBuild.Branch()+"   "+UnifiedBuild.Revision();}
         static readonly string[] Pages = {"A EMG","B Door","C Sponge","D Key","E Reach","F Exo"};
         [SerializeField] int tab, scene, task, vr, feed, page, module;
         Vector2 scroll;
@@ -51,7 +50,7 @@ namespace Neuralife.R6.Editor
         static ProjectDashboard(){EditorApplication.playModeStateChanged += State;}
         [MenuItem("Neuralife/00. Project Dashboard",false,0)]
         static void ShowDesk(){GetWindow<ProjectDashboard>("Neuralife");}
-        void OnEnable(){revision=UnifiedBuild.Revision();}
+        void OnEnable(){OnFocus();}
         static void State(PlayModeStateChange state)
         {
             if(state==PlayModeStateChange.EnteredEditMode){
@@ -94,7 +93,7 @@ namespace Neuralife.R6.Editor
             if(EditorApplication.isPlayingOrWillChangePlaymode)return;
             if(tab==0){
                 if(scene==0)SessionState.SetString(Pending,HandTaskShelf.Items.Where(i=>i.path==HandTaskShelf.Desk).ElementAt(task).action);
-                if(scene==8)SessionState.SetString(Pending,"RH5/"+feed);
+                if(SelectedPath==UnifiedDesk.ArmPath)SessionState.SetString(Pending,"RH5/"+feed);
             }
             EditorApplication.isPlaying=true;
         }
@@ -108,14 +107,13 @@ namespace Neuralife.R6.Editor
             var playing=EditorApplication.isPlayingOrWillChangePlaymode;
             EditorGUILayout.HelpBox((playing?"运行或切换中   ":"编辑中   ")+UnityEngine.SceneManagement.SceneManager.GetActiveScene().name+
                 "    •    "+EditorUserBuildSettings.activeBuildTarget+"    •    未经人工验收",MessageType.Info);
-            EditorGUILayout.SelectableLabel(version,GUILayout.Height(20));
             using(new EditorGUI.DisabledScope(playing)){
                 tab=GUILayout.Toolbar(tab,new[]{"桌面模拟","VR 场景","研究与康复","外骨骼与遥操作"});
                 GUILayout.Space(8);
                 if(tab==3){
                     EditorGUILayout.HelpBox("仅限软件模拟 · F5 重开面板 · 退出前请导出。七轴臂使用原场景。",MessageType.Info);
                     for(int i=0;i<DualPanel.Titles.Length;i++){
-                        if(!GUILayout.Button(DualPanel.Titles[i],GUILayout.Height(30)))continue;
+                        if(!GUILayout.Button("EX0"+(i+1)+"  "+DualPanel.Titles[i],GUILayout.Height(30)))continue;
                         if(!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())break;
                         if(i==4)EditorSceneManager.OpenScene(UnifiedDesk.ArmPath);
                         else {
@@ -134,9 +132,15 @@ namespace Neuralife.R6.Editor
                     EditorGUILayout.HelpBox("打开后按 Play。EEG / EMG 离线诊断与共享控制检查见 Research Hub。",MessageType.None);
                 }else{
                     if(tab==0){
+                        if(GUILayout.Button("E50 轮椅预览   /   桌面模拟 · 未标定",GUILayout.Height(30)) &&
+                            EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()){
+                            EditorSceneManager.OpenScene(UnifiedDesk.ChairPath);
+                            SessionState.SetBool("Neuralife.E50Once",true);
+                            EditorApplication.isPlaying=true;
+                        }
                         scene=EditorGUILayout.Popup("虚拟模块",scene,UnifiedDesk.Names);
                         if(scene==0)task=EditorGUILayout.Popup("桌面任务",task,HandTaskShelf.Items.Where(i=>i.path==HandTaskShelf.Desk).Select(i=>i.code+"   "+i.title).ToArray());
-                        if(scene==8)feed=EditorGUILayout.Popup("输入源",feed,new[]{"手动","模拟点"});
+                        if(SelectedPath==UnifiedDesk.ArmPath)feed=EditorGUILayout.Popup("输入源",feed,new[]{"手动","模拟点"});
                         EditorGUILayout.HelpBox(Tips[scene],MessageType.None);
                     }else{
                         vr=EditorGUILayout.Popup("PICO",vr,new[]{"裸手","双臂","五项生活任务","手套 VR"});

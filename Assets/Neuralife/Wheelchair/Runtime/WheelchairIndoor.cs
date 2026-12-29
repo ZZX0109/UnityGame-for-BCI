@@ -7,7 +7,7 @@ using UnityEngine.InputSystem.XR;
 
 namespace Neuralife.Wheelchair
 {
-    public sealed class WheelchairIndoor : MonoBehaviour
+    public sealed partial class WheelchairIndoor : MonoBehaviour
     {
         public WheelchairProfile profile = new WheelchairProfile();
         public float doorWidth = .9f;
@@ -132,11 +132,15 @@ namespace Neuralife.Wheelchair
 
         public void HandInput(Vector2 offset, bool pressed, bool held)
         {
-            if (!Manual || AtTable || interruptionPending || park) return;
+            if (!Manual || AtTable || interruptionPending || park || coasting) return;
             bool prior = driver.Holding;
             stick = driver.Manipulate(offset,pressed,held);
-            // Preserve the explicit park request until the next physics tick.
-            if (prior && !driver.Holding) park = true;
+            // E50 release recentres first. Explicit park and interruption still stop immediately.
+            if (prior && !driver.Holding)
+            {
+                if (profile.IsE50 && drive.Authorized) { coasting=true; log?.Event("stick_release"); }
+                else park=true;
+            }
             if (!prior && driver.Holding) confirm = true;
             if (confirm) stick = Vector2.zero;
             stamp = Time.realtimeSinceStartupAsDouble;
@@ -174,6 +178,7 @@ namespace Neuralife.Wheelchair
 
         public void SetDoor(float width)
         {
+            Task.DoorWidth = width;
             doorWidth = width;
             log?.Event("door_width",width.ToString("R",System.Globalization.CultureInfo.InvariantCulture));
             for (int i=0; i<2; i++)
@@ -196,12 +201,14 @@ namespace Neuralife.Wheelchair
 
         void Awake()
         {
+            ChooseProfile();
             var p = profile;
             drive = new DifferentialDrive(p);
             Axle = new GameObject("Drive axle").transform;
             Axle.SetParent(transform, false);
             driver = new SeatedDriver(Axle,p);
-            ShowRider(false);
+            ShowRider(false,p.IsE50);
+            if(p.IsE50) driver.Rig.GetComponent<E50Model>().FloorContact(p);
             Box("Floor", new Vector3(1,-.05f,2.5f),new Vector3(6,.1f,8),new Color(.55f,.57f,.57f));
             for (int i=0;i<2;i++)
             {
@@ -210,6 +217,7 @@ namespace Neuralife.Wheelchair
                 jamb[i] = Box("Jamb "+s,Vector3.zero,Vector3.one,new Color(.12f,.47f,.5f));
                 Box("Leg near "+s,new Vector3(2.1f,.35f,4.5f+s*.62f),new Vector3(.06f,.7f,.06f),frame);
                 Box("Leg far "+s,new Vector3(2.7f,.35f,4.5f+s*.62f),new Vector3(.06f,.7f,.06f),frame);
+                if (p.IsE50) continue;
                 Box("Armrest "+s,new Vector3(s*.28f,.69f,.13f),new Vector3(.08f,.06f,.5f),frame,true);
                 Box("Caster "+s,new Vector3(s*.24f,.09f,.39f),new Vector3(.07f,.16f,.16f),frame,true);
                 var center = new Vector3(s*p.track/2,p.radius+.002f,0);
@@ -239,11 +247,15 @@ namespace Neuralife.Wheelchair
             }
             Marker("Cup reference",4.40f,.07f,.09f,new Color(.93f,.55f,.17f));
             Marker("Placement pad",4.20f,.13f,.002f,new Color(.06f,.52f,.55f));
-            Box("Seat",new Vector3(0,p.seatHeight-.06f,.09f),new Vector3(.49f,.12f,.5f),frame,true);
-            Box("Back",new Vector3(0,.79f,-.205f),new Vector3(.5f,.72f,.21f),frame,true);
-            Box("Rear",new Vector3(0,.105f,-.27f),new Vector3(.45f,.09f,.16f),frame,true);
-            Box("Footplate",new Vector3(0,.105f,.545f),new Vector3(.43f,.046f,.242f),frame,true);
-            Box("Joystick",new Vector3(.27f,.737f,.298f),new Vector3(.116f,.176f,.196f),Color.yellow,true);
+            if (!p.IsE50)
+            {
+                Box("Seat",new Vector3(0,p.seatHeight-.06f,.09f),new Vector3(.49f,.12f,.5f),frame,true);
+                Box("Back",new Vector3(0,.79f,-.205f),new Vector3(.5f,.72f,.21f),frame,true);
+                Box("Rear",new Vector3(0,.105f,-.27f),new Vector3(.45f,.09f,.16f),frame,true);
+                Box("Footplate",new Vector3(0,.105f,.545f),new Vector3(.43f,.046f,.242f),frame,true);
+                Box("Joystick",new Vector3(.27f,.737f,.298f),new Vector3(.116f,.176f,.196f),Color.yellow,true);
+            }
+            Task.BindGeometry(Axle,Guard,p,doorWidth);
             var sun = new GameObject("Key light").AddComponent<Light>();
             sun.transform.SetParent(transform,false);
             sun.type = LightType.Directional;
@@ -334,7 +346,7 @@ namespace Neuralife.Wheelchair
             driver.Steer(Vector2.zero);
             drive.Stop();
             replayState = status;
-            log?.Flush();
+            FlushTrial();
         }
 
         public void StepReplay()
@@ -370,6 +382,7 @@ namespace Neuralife.Wheelchair
 
         void Interrupt()
         {
+            coasting=false;
             if (AtTable)
             {
                 ResolveChoice(cancel:"interrupted");
@@ -402,6 +415,7 @@ namespace Neuralife.Wheelchair
 
         void Update()
         {
+            if (switchingVehicle) return;
             if (paused || unfocused) { Suspend(); return; }
             if (interruptionPending) return;
             if (replayState != null)
@@ -418,7 +432,7 @@ namespace Neuralife.Wheelchair
             if (PicoXR.Requested)
             {
                 var buttons = PicoXR.Controls;
-                if (!AtTable && buttons.Select.Pressed && !drive.Authorized)
+                if (!AtTable && buttons.Select.Pressed && !buttons.Auxiliary.Held && !drive.Authorized)
                 {
                     observation = observation == LookSource.Off ? LookSource.HeadDirection :
                         observation == LookSource.HeadDirection ? LookSource.OpenXREye : LookSource.Off;
@@ -428,15 +442,15 @@ namespace Neuralife.Wheelchair
 #endif
                 }
                 // Timestamp and stick must be from the very same Input System device.
-                var left = XRController.leftHand;
-                var axis = left?.TryGetChildControl<Vector2Control>("thumbstick") ??
-                    left?.TryGetChildControl<Vector2Control>("primary2DAxis");
-                if (!PicoXR.HeadTracked || left == null || !left.added || !left.enabled ||
-                    !left.isTracked.isPressed || axis == null ||
-                    !FreshUpdate(InputState.currentTime, left.lastUpdateTime, profile.timeout, out double age))
+                var stickDevice = profile.IsE50 && profile.xrStick=="right" ? XRController.rightHand : XRController.leftHand;
+                var axis = stickDevice?.TryGetChildControl<Vector2Control>("thumbstick") ??
+                    stickDevice?.TryGetChildControl<Vector2Control>("primary2DAxis");
+                if (!PicoXR.HeadTracked || stickDevice == null || !stickDevice.added || !stickDevice.enabled ||
+                    !stickDevice.isTracked.isPressed || axis == null ||
+                    !FreshUpdate(InputState.currentTime, stickDevice.lastUpdateTime, profile.timeout, out double age))
                 { Interrupt(); return; }
                 stamp -= age;
-                inputTime = left.lastUpdateTime;
+                inputTime = stickDevice.lastUpdateTime;
                 stick = axis.ReadValue();
                 slow = buttons.Auxiliary.Held;
                 if (!(stick.sqrMagnitude <= 2.01f)) { Interrupt(); return; }
@@ -447,6 +461,11 @@ namespace Neuralife.Wheelchair
                     return;
                 }
                 bool neutral = stick.magnitude <= profile.deadzone;
+                if (neutral && !inhibitDrive && !drive.Authorized && slow && !buttons.Undo.Held && !buttons.Reset.Held)
+                {
+                    if (buttons.Select.Pressed && !buttons.Pause.Held && SwitchVehicle()) return;
+                    if (buttons.Pause.Pressed && TryGear(profile.gear%5+1)) return;
+                }
                 if (inhibitDrive)
                 {
                     stick = Vector2.zero;
@@ -474,6 +493,9 @@ namespace Neuralife.Wheelchair
                 var k = Keyboard.current;
                 if (k == null) { Interrupt(); return; }
                 if (k.escapeKey.isPressed) { Interrupt(); return; }
+                if (k.f6Key.wasPressedThisFrame && SwitchVehicle()) return;
+                if (k.leftBracketKey.wasPressedThisFrame) TryGear(profile.gear-1);
+                if (k.rightBracketKey.wasPressedThisFrame) TryGear(profile.gear+1);
                 look += (k.rightArrowKey.ReadValue()-k.leftArrowKey.ReadValue())*90*Time.deltaTime;
                 pitch = Mathf.Clamp(pitch + (k.downArrowKey.ReadValue()-k.upArrowKey.ReadValue())*70*Time.deltaTime,0,80);
                 if (k.homeKey.wasPressedThisFrame) { look = 0; pitch = 28; }
@@ -669,7 +691,7 @@ namespace Neuralife.Wheelchair
                         (Cup.CanExit ? "B exit" : Cup.CanChoose(true) ? "A next cup" : "Trigger hold   Y up / X down") :
                     $"Cup {Cup.Status}   Trigger hold   Y up / X down\nX+A continuous   Y+A pair   A cups   B exit\n{Cup.SelectionHint ?? "Y reset (empty)"}";
                 if (AtTable && Cup.Batch) hint = Cup.Progress+"\n"+hint+(!choice.Active && !Cup.CanExit ? "   Y+B abort" : "");
-                feedback.Display(DriveStatus,slow,Task,doorWidth,hint);
+                feedback.Display(DriveStatus,slow,Task,doorWidth,hint,VehicleHint);
                 return;
             }
             float fov=Perspective==ViewMode.Driver || TopView ? 88 : 61;
@@ -733,6 +755,13 @@ namespace Neuralife.Wheelchair
 
         void FixedUpdate()
         {
+            if(switchingVehicle)return;
+            if(coasting)
+            {
+                stick=Vector2.zero;
+                if(park || !drive.Authorized || (drive.Speed==0 && drive.Omega==0))
+                { coasting=false; park=true; }
+            }
             if (replayState != null) { if (paused || unfocused) Suspend(); else StepReplay(); return; }
             var sample = new DriveSample { Axis = stick, Valid = valid, Confirm = confirm, Slow = slow,
                 Park = park, Age = valid ? Time.realtimeSinceStartupAsDouble-stamp : 0 };
@@ -764,12 +793,19 @@ namespace Neuralife.Wheelchair
             float dt = Time.fixedDeltaTime;
             BeginTrial(source,root);
             sample.Valid &= sample.Age >= 0 && sample.Age <= profile.timeout && sample.Axis.sqrMagnitude <= 2.01f;
+            if(profile.IsE50)
+            {
+                sample.Valid &= Mathf.Abs(sample.Axis.x)<=1 && Mathf.Abs(sample.Axis.y)<=1;
+                if(!sample.Valid) sample.Axis=Vector2.zero; // drive.csv needs finite values, motion.csv marks the axes missing.
+                if(double.IsNaN(sample.Age)||double.IsInfinity(sample.Age))sample.Age=-1;
+            }
             bool prior = drive.Authorized;
             bool pointer = source == "Desktop" && (Manual || AtTable);
             InputDevice = source == "Replay" ? "Replay" : pointer ? "Mouse" :
                 source == "Desktop" ? "Keyboard" : source == "PICO" ? "XRController" : source;
             InputEvidence = !sample.Valid ? "Missing" : source == "Replay" ? "Replay" :
                 AtTable ? "DriveLocked" : pointer ? (driver.Holding ? "AssistedHold" : "Pointer") : "DriveInput";
+            if(profile.IsE50)log.InputMode=InputEvidence;
             drive.Tick(sample.Axis,sample.Valid && !sample.Park,sample.Age,sample.Confirm,sample.Slow,dt);
             if (prior != drive.Authorized)
                 log.Event(drive.Authorized ? "drive_enabled" : "drive_disabled",
@@ -788,6 +824,7 @@ namespace Neuralife.Wheelchair
             else driver.Steer(drive.Authorized && sample.Axis.magnitude > profile.deadzone ? sample.Axis : Vector2.zero);
             if (fraction < 1) drive.Block();
             Task.Observe(Axle,sample,drive.Authorized,v*fraction,omega*fraction,Guard.Hit,dt,log);
+            ObserveTrial(sample,prior,v*fraction,dt);
             if (AtTable && !Task.Docked)
             {
                 ResolveChoice(cancel:"dock_lost");
@@ -810,9 +847,10 @@ namespace Neuralife.Wheelchair
         void OnDestroy()
         {
             choice?.End("shutdown");
+            WriteSummary();
             log?.Dispose();
         }
-        public void FlushTrial() => log?.Flush();
+        public void FlushTrial() { log?.Flush(); WriteSummary(); }
         void DrawMechanism()
         {
             if (Event.current.type!=EventType.Repaint) return;
@@ -840,27 +878,29 @@ namespace Neuralife.Wheelchair
             foreach(var t in Seating.hinges) Axis(t,Axle.right*.098f);
             foreach(var t in Seating.swivels) Axis(t,Axle.up*.13f);
             for(int i=0;i<Seating.rollers.Length;i++)
-                Axis(Seating.rollers[i],Seating.swivels[i].right*.064f);
+                Axis(Seating.rollers[i],Seating.rollers[i].right*.064f);
             Axis(Seating.handle,Axle.up*.12f);
             GUI.color=tint;
             GUI.Box(new Rect(12,165,420,28),$"Cyan: sweep boxes   Orange: axes   Track {profile.track:F2} m");
+            Guard.DrawDiagnostics(Axle,view,Task);
         }
 
         void OnGUI()
         {
             if (PicoXR.Requested) return;
+            VehiclePanel();
             if(Perspective==ViewMode.Rider && !TopView && !AtTable && replayState==null && !drive.Authorized)
             {
                 var title=new GUIStyle(GUI.skin.label){fontSize=18,fontStyle=FontStyle.Bold};
                 var small=new GUIStyle(GUI.skin.label){fontSize=14};
                 GUI.Box(new Rect(20,20,300,112),"");
-                GUI.Label(new Rect(36,31,275,28),"ORBIT    /    "+(rider.Female?"IRIS":"ATLAS"),title);
+                GUI.Label(new Rect(36,31,275,28),profile.modelId+"    /    "+(rider.Female?"IRIS":"ATLAS"),title);
                 GUI.Label(new Rect(36,63,274,26),"H   Switch rider       J   Switch style",small);
                 GUI.Label(new Rect(36,90,274,26),"V   Driver view        Arrows   Orbit",small);
                 return;
             }
             string controls = Manual
-                ? "Mouse · AssistedHold: aim at cap, hold left + drag\nRelease / Space park   M keyboard   Tab view   Arrows look\n"
+                ? "Mouse · AssistedHold: aim at cap, hold left + drag\n"+(profile.IsE50?"Release: brake   Space: park   M keyboard   Tab view\n":"Release / Space park   M keyboard   Tab view   Arrows look\n")
                 : "Enter enable at neutral   WASD drive   Shift creep\nSpace park   M hand   Tab view   Arrows look   Home center\n";
             if (AtTable) controls = choice.Active ?
                 choice.Prompt + "\nEnter accept candidate   Click choose   C cancel   12 s\n" : Cup.Hint;
