@@ -39,6 +39,13 @@ namespace Neuralife.Wheelchair
         StationResult Result { get; }
     }
 
+    // Same optional contract as the integration adapter. A receives only a
+    // fixed-step value snapshot; observing it cannot unlock or move the chair.
+    public interface IStationStep
+    {
+        void ObserveStation(StationState state, float dt);
+    }
+
     [Serializable] internal sealed class StationEvent
     {
         public string runId,session,vehicleId,phase,kind,reason,device,input,version,platform,build;
@@ -79,6 +86,9 @@ namespace Neuralife.Wheelchair
         double lastStationSample=double.NegativeInfinity;
         float taskRemaining;
         bool External => station!=null && !(station is CupStation);
+        bool ExternalReady => External && !cleaning && AtTable && !drive.Authorized &&
+            Task.Docked && Fresh && taskRoot && taskRoot.activeInHierarchy &&
+            (!(station is Behaviour owner) || owner && owner.isActiveAndEnabled);
         bool Fresh => Task.InputValid && !interruptionPending && !paused && !unfocused &&
             (replayState!=null || Time.realtimeSinceStartupAsDouble-lastStationSample<=profile.timeout);
         public StationState Current
@@ -116,20 +126,24 @@ namespace Neuralife.Wheelchair
         // from another module can issue Confirm, move the chair or change scenes.
         public bool TryEnterTask(IStationTask task,GameObject root,string session,float timeoutSeconds=120)
         {
-            if(task==null || cleaning || AtTable || log==null || replayState!=null || !Task.Docked || drive.Authorized ||
+            if(task==null || cleaning || switchingVehicle || AtTable || log==null || replayState!=null || !Task.Docked || drive.Authorized ||
                confirm || !Fresh || session!=log.SessionId || !OwnRoot(root) || root.activeSelf ||
                !(timeoutSeconds>0 && timeoutSeconds<float.PositiveInfinity))return false;
             taskRemaining=timeoutSeconds;
             taskRoot=root;
             EnterStation(task);
+            int epoch=stationEpoch;
             try
             {
                 root.SetActive(true);
+                // Activation can itself interrupt the host. Never begin on a retired ticket.
+                if(station!=task || stationEpoch!=epoch)return false;
+                if(!ExternalReady){ CloseStation("invalid");return false; }
                 task.Begin(Current);
-                if(OwnRoot(root) && root.activeInHierarchy && station==task)return true;
+                if(OwnRoot(root) && ExternalReady && station==task && stationEpoch==epoch)return true;
             }
             catch(Exception e) { Debug.LogWarning("Station begin: "+e.Message); }
-            CloseStation("begin_failed");
+            if(station==task && stationEpoch==epoch)CloseStation("begin_failed");
             return false;
         }
 
@@ -188,11 +202,19 @@ namespace Neuralife.Wheelchair
             }
             // Fixed step only. Invalidity and cancellation take precedence over completion.
             taskRemaining-=dt;
-            if(!Fresh || !taskRoot || !taskRoot.activeInHierarchy || taskRemaining<=0)
+            if(!(dt>0 && dt<float.PositiveInfinity) || !ExternalReady || taskRemaining<=0)
             { CloseStation(taskRemaining<=0?"timeout":"invalid");return; }
+            var active=station;
+            int epoch=stationEpoch;
             try
             {
-                var report=station.Result;
+                // Process the current safety sample before the task can confirm a result.
+                if(active is IStationStep observer)observer.ObserveStation(Current,dt);
+                // Focus loss or a disconnected task in the callback wins over a
+                // pending completion, even when the same adapter is reused.
+                if(station!=active || stationEpoch!=epoch)return;
+                if(!ExternalReady){ CloseStation("invalid");return; }
+                var report=active.Result;
                 if(report.session!=log.SessionId || report.epoch!=stationEpoch)return;
                 if(report.status=="aborted" || report.status=="failed")
                 { CloseStation(report.status,report);return; }
@@ -201,7 +223,11 @@ namespace Neuralife.Wheelchair
                    !station.HandsFree || station.Pending)return;
                 CloseStation(null,report);
             }
-            catch(Exception ex) { Debug.LogWarning("Station update: "+ex.Message);CloseStation("exception"); }
+            catch(Exception ex)
+            {
+                Debug.LogWarning("Station update: "+ex.Message);
+                if(station==active && stationEpoch==epoch)CloseStation("exception");
+            }
         }
 
         void RecordDeparture(bool prior,float v,float omega)
