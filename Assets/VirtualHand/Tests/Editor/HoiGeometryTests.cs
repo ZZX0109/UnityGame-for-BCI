@@ -182,6 +182,33 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(start,end,"Managed allocation in geometry queries");
         }
 
+        [TestCase(0f)]
+        [TestCase(55f)]
+        public void OpposingBoxPadsCannotShareCompression(float yaw)
+        {
+            var pose = Matrix4x4.TRS(new Vector3(-.091f,.05f,-.120f),
+                Quaternion.Euler(4,yaw,-2), Vector3.one);
+            var half = new Vector3(.1125f,.021f,.0195f);
+            var sweep = new ElenaSkinContactSampler.SkinSweep();
+            var vertices = new Vector3[66];
+            for(int k=0;k<64;k++) vertices[k]=Vector3.one;
+            vertices[64]=pose.MultiplyPoint3x4(new Vector3(.08f,0,-half.z+.001f));
+            Vector2 Sample(float gap)
+            {
+                vertices[65]=pose.MultiplyPoint3x4(new Vector3(.08f,0,half.z+gap));
+                sweep.Prepare(vertices);
+                return sweep.BoxSideClearance(pose.inverse,half);
+            }
+            var initial = Sample(.0002f);
+            Assert.AreEqual(-.001f,initial.x,.000001f);
+            Assert.AreEqual(0,initial.y,.000001f);
+            var compressed = Sample(-.0006f);
+            Assert.AreEqual(initial.x,compressed.x,.000001f);
+            Assert.AreEqual(-.0006f,compressed.y,.000001f);
+            Assert.Less(compressed.y,initial.y);
+            Assert.Greater(Sample(-.0001f).y,compressed.y);
+        }
+
         [Test]
         public void RootCompressionDoesNotPermitTravelIntoAnAdjacentSurface()
         {

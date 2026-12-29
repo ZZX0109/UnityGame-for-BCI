@@ -42,6 +42,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             public bool Owned;
             public Matrix4x4 AnchorDelta;
             public float AnchorLimit;
+            public Vector2 PinchFloor;
             public Vector3 Dimensions, GripSize;
             public float Wall, GripSpacing;
             public GraspGeometryTarget.SurfaceShape Shape;
@@ -533,6 +534,21 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             foreach (var target in _deskTargets)
             {
                 var prop = _deskProps[target];
+                // A moving bar may already be pressing against one pad.
+                // Preserve the individual floors across the digit sweep:
+                // a loaded thumb is no clearance for the opposing index.
+                if (target.shape == GraspGeometryTarget.SurfaceShape.Box &&
+                    target.FingerStopOffsetM > 0 && target.gripSpacingM <= 0 &&
+                    (float.IsNegativeInfinity(rejectBelow) ||
+                     rejectBelow < -HandRigDriver.DesktopGraspPenetrationToleranceM))
+                {
+                    var depths = _fingerSweep.BoxSideClearance(target.transform.worldToLocalMatrix,
+                        target.boxSizeM * .5f);
+                    if (float.IsNegativeInfinity(rejectBelow))
+                        prop.PinchFloor = depths;
+                    else if (depths.x < prop.PinchFloor.x || depths.y < prop.PinchFloor.y)
+                        return float.NegativeInfinity;
+                }
                 if (!prop.Owned) continue;
                 // Respect the same wall margin at the joint's rest pose. A transient
                 // opening on the trailing side is not room for further flexion.
@@ -708,6 +724,30 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                     }
                 }
                 return false;
+            }
+
+            // Split by the two sides of the local pinch plane. Positive
+            // distances do not enter either penetration budget. The global
+            // skin, table and anchor guards still apply to every trial.
+            internal Vector2 BoxSideClearance(Matrix4x4 inverse, Vector3 half)
+            {
+                Vector2 depths = Vector2.zero;
+                float radius = Mathf.Max(half.x, half.z) + .00001f;
+                for (int b = 0; b < _blocks.Length; b++)
+                {
+                    if (Outside(_blocks[b], inverse, radius, half.y + .00001f) != 0) continue;
+                    int end = Math.Min((b+1)*Block, _points.Count);
+                    for (int i=b*Block; i<end; i++)
+                    {
+                        var v = inverse.MultiplyPoint3x4(_array != null ? _array[i] : _points[i]);
+                        float z = Mathf.Abs(v.z) - half.z;
+                        if (z >= 0) continue;
+                        float d = Mathf.Max(z, Mathf.Max(Mathf.Abs(v.x)-half.x, Mathf.Abs(v.y)-half.y));
+                        if (v.z < 0) depths.x = Mathf.Min(depths.x, d);
+                        else depths.y = Mathf.Min(depths.y, d);
+                    }
+                }
+                return depths;
             }
 
             // Both finger thresholds are non-positive. A positive reserve
