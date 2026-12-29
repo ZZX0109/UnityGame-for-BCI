@@ -182,7 +182,7 @@ namespace Neuralife.VirtualHand.PlayTests
             public string fault;
         }
 
-        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false,bool priorOpening=false,string study=null)
+        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false,bool priorOpening=false,string study=null,bool align=false)
         {
             var path=Path.Combine(dest,action+"-"+attempt);
             Directory.CreateDirectory(path);
@@ -221,6 +221,19 @@ namespace Neuralife.VirtualHand.PlayTests
             var ticks=new List<Tick>(length);
             try
             {
+                if(align)
+                {
+                    // No replay scene is active yet. Phase the editor clock once
+                    // before loading. 72 inputs/s and 50 steps/s have 36 slots.
+                    // The same slot is used by both arms, including reversed order.
+                    Assert.AreEqual(.02f,oldStep);
+                    Assert.AreEqual(1f,Time.timeScale);
+                    double target=((attempt-1)*13%36+.5)*oldStep/36;
+                    double offset=Time.timeAsDouble-Time.fixedTimeAsDouble;
+                    Time.captureDeltaTime=(float)(oldStep+(target-offset+oldStep)%oldStep);
+                    yield return null;
+                    Time.captureDeltaTime=1f/Rate;
+                }
                 if(study=="Clock")Time.fixedDeltaTime=1f/Rate;
                 EditorSceneManager.LoadSceneInPlayMode(ScenePath,new LoadSceneParameters(LoadSceneMode.Single));
                 for(int wait=0;wait<12&&(!lab||Get(lab,"World")==null);wait++)yield return null;
@@ -415,6 +428,22 @@ namespace Neuralife.VirtualHand.PlayTests
                 if(study=="Clock")Time.fixedDeltaTime=oldStep;
                 Time.captureDeltaTime=oldDelta;
             }
+            if(align)
+            {
+                // Require an identical input-to-physics schedule, even after release.
+                Assert.AreEqual(length,ticks.Count);
+                var cadence=new StringBuilder(length);
+                for(int i=0;i<ticks.Count;i++)
+                {
+                    Assert.AreEqual(i+1,ticks[i].frame);
+                    Assert.AreEqual(oldStep,ticks[i].fixedDelta);
+                    if(i==0)continue;
+                    double dt=ticks[i].fixedTime-ticks[i-1].fixedTime;
+                    Assert.IsTrue(dt==0 || Math.Abs(dt-oldStep)<1e-7);
+                    cadence.Append(dt==0?'0':'1');
+                }
+                File.WriteAllText(Path.Combine(path,"cadence.txt"),cadence.ToString());
+            }
             var first=ticks.Find(t=>t.bound);
             var last=ticks.Count==0?null:ticks[ticks.Count-1];
             var drop=ticks.Find(t=>first!=null&&t.frame>first.frame&&!t.bound);
@@ -566,7 +595,18 @@ namespace Neuralife.VirtualHand.PlayTests
                 bool reference=study!=null && (i+order)%2==1;
                 string root=legacy || priorOpening || reference?Path.Combine(Path.GetDirectoryName(destination),
                     legacy?"Legacy":"Reference","PicoGrip"):destination;
-                yield return Once(action,root,i,legacy,priorOpening,reference?(study=="Firm"?"Normal":null):study);
+                bool align=study=="Cadence";
+                string arm=align?"Firm":study;
+                yield return Once(action,root,i,legacy,priorOpening,reference?(arm=="Firm"?"Normal":null):arm,align);
+                if(align && order==1)
+                {
+                    var key=action+"-"+i;
+                    var pathA=Path.Combine(Path.GetDirectoryName(destination),"Reference","PicoGrip",key);
+                    var pathB=Path.Combine(destination,key);
+                    foreach(string file in new[]{"synthetic-pair.jsonl","cadence.txt"})
+                        if(File.ReadAllText(Path.Combine(pathA,file))!=File.ReadAllText(Path.Combine(pathB,file)))
+                            failures.Add(key+" mismatched "+file);
+                }
                 string result=File.ReadAllText(Path.Combine(root,action+"-"+i,"result.txt"));
                 bool success=result.EndsWith("result=ok",StringComparison.Ordinal);
                 if(legacy && (action==Action.Spike || action==Action.Sustained))
@@ -580,6 +620,10 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.IsEmpty(failures,string.Join("\n",failures));
         }
 
+        [UnityTest,Explicit("Phase matched vessel practice"),Timeout(900000)] public IEnumerator PhaseForward()=>Run(Action.RollOpen,"Cadence");
+        [UnityTest,Explicit("Phase matched vessel practice"),Timeout(900000)] public IEnumerator PhaseReverse()=>Run(Action.ReverseOpen,"Cadence");
+        [UnityTest,Explicit("Phase matched vessel practice"),Timeout(900000)] public IEnumerator PhaseTilt()=>Run(Action.TiltedRelease,"Cadence");
+        [UnityTest,Explicit("Phase matched vessel practice"),Timeout(900000)] public IEnumerator PhaseTurn()=>Run(Action.Rotate,"Cadence");
         [UnityTest,Timeout(900000)] public IEnumerator MotionForwardOpening()=>Run(Action.RollOpen);
         [UnityTest,Timeout(900000)] public IEnumerator MotionReverseOpening()=>Run(Action.ReverseOpen);
         [UnityTest,Timeout(900000)] public IEnumerator MotionBothReturn()=>Run(Action.BottleReturn);
