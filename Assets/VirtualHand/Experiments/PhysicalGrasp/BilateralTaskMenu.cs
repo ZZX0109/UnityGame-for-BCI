@@ -93,7 +93,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             FreeCup=freeCup;
             _suite=new BilateralTaskSuite(deskTable,Debug.Log) { SimDeltaTime=Time.fixedDeltaTime, Practice=practice, SpillLimitL=Mathf.Max(0,spillLimitMl)/1000f };
             _suite.BottleDesk=id==BilateralTaskId.UnscrewLid && configure==null && !freeCup;
-            _suite.DirectCutDesk=id==BilateralTaskId.CutPotato && !freeCup && configure==null;
+            // Single-tool practice uses the original solid board and tool.
+            // Only the formal task has a separate blade and requires two holds.
+            bool cutDesk=id==BilateralTaskId.CutPotato && !freeCup && configure==null;
+            _suite.DirectCutDesk=cutDesk && !practice;
             if(!freeCup && configure==null && (id==BilateralTaskId.CarryTray || id==BilateralTaskId.CapPen || id==BilateralTaskId.PourMilk && !practice))_suite.HomeProps=id;
             _suite.SideGripDesk=id==BilateralTaskId.PourMilk && !freeCup && !practice && configure==null;
             _suite.StreamClear=StreamClear;
@@ -111,7 +114,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _error="";
             lab.ManualArms.ProtectCarriedVessels=!freeCup && id==BilateralTaskId.PourMilk;
             if(_suite.DirectCutDesk)_suite.ProtectBlade(lab);
-            if(_suite.DirectCutDesk || _suite.BottleDesk)
+            if(cutDesk || _suite.BottleDesk)
             {
                 foreach (var side in new[] { SeatedHandSide.Left, SeatedHandSide.Right })
                     lab.ManualSampler(side).GuardTaskRelease(lab.executor, lab.contactDriver.ManualIntent);
