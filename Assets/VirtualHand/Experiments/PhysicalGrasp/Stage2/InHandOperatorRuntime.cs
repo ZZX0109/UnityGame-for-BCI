@@ -328,7 +328,6 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         // are identical to the unchanged ContinuousDieRoll control.
         const float restSeconds=.56f;
         const float returnStepM=.00075f;
-        public float thumbYieldM;
         public int rollMode;
         // Least-squares fit of displacement = common translation + lever * angle.
         // A uniform pad offset cannot supply twist, even for an asymmetric grip.
@@ -553,12 +552,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     float stroke = .0005f;
                     if ((obs.SupportMask & 4) != 0 && j < 2)
                     {
-                        // Yield more on the trailing side of a skewed pinch.
+                        // The thumb is already near its flexion stop. Give it
+                        // a short axial stroke. Only the index can accommodate
+                        // additional travel when the passive grip is skewed.
                         float skew = Vector3.Dot(surface - obs.Sample(1-j).HandSurfaceWorldM,
                             body.transform.up) * direction;
-                        stroke = .00002f + .00008f * Mathf.Clamp01(skew / activeGeometry.cylinderRadiusM);
+                        stroke = j==0 ? .00004f :
+                            .00002f + .00008f * Mathf.Clamp01(skew / activeGeometry.cylinderRadiusM);
                     }
-                    if(j==0 && (obs.SupportMask&4)!=0)stroke=thumbYieldM;
                     delta = correction - Vector3.ProjectOnPlane(body.transform.up, n) * (stroke * direction);
                     if (j == 1 && (obs.SupportMask & 4) != 0)
                     {

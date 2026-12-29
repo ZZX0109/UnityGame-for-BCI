@@ -307,15 +307,6 @@ namespace Neuralife.VirtualHand.PlayTests
             yield return OperatorInput(true);
         }
 
-        static readonly int[] contacts={1,2,3,4,5,6};
-        [UnityTest] public IEnumerator RollContactSurvey([ValueSource(nameof(contacts))] int mode)
-        {
-            var op=Object.FindObjectOfType<InHandOperatorRuntime>(true);
-            op.rollMode=mode;
-            Debug.Log($"TRIAL roll {mode}");
-            yield return OperatorInput(false,true);
-        }
-
         [UnityTest] public IEnumerator ContinuousDieRoll() => OperatorInput(false,true);
         [UnityTest] public IEnumerator ContinuousPenWalk() => OperatorInput(true,true);
 
