@@ -471,7 +471,10 @@ namespace Neuralife.VirtualHand.UpperLimb
                 // A loaded thin wall sweeps across the gripping skin before
                 // PhysX advances the vessel. Bound that lag to 0.15 mm
                 // while permitting retreat from any existing penetration.
-                float tolerance = !held ? HandRigDriver.DesktopGraspPenetrationToleranceM :
+                // An incoming second hand needs the same reserve for joint
+                // lag as the current owner before their loads can be shared.
+                float tolerance = prop.gripSpacingM > 0f ? .00015f :
+                    !held ? HandRigDriver.DesktopGraspPenetrationToleranceM :
                     prop == vessel ? .00015f : HeldPropTrackingToleranceM;
                 float initialClearance = _wristSweep.Prop(prop, Matrix4x4.identity);
                 _graspClearanceLimits[i] = Mathf.Min(initialClearance, -tolerance);

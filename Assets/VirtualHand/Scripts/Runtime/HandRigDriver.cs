@@ -180,6 +180,7 @@ namespace Neuralife.VirtualHand
         int[] _nativeSpreadControl;
         Vector3[] _nativeSpreadAxisLocal;
         int _nativeThumbBaseIndex = -1;
+        internal bool TrackBarrelSurface { get; set; }
         int _nativeOppositionControl = -1;
         Quaternion _nativeThumbOppositionReference = Quaternion.identity;
         bool _hasNativeThumbOppositionReference;
@@ -634,7 +635,15 @@ namespace Neuralife.VirtualHand
                     RelieveOpposition(requested, clearance);
                 bool rolling = (RollingPads & (1 << (first/4))) != 0;
                 if (SlidingSurface && (safe < 1f || rolling))
+                {
                     SlideAtContact(first, requested, clearance, rolling);
+                    // During recruitment the working digit may still be well
+                    // outside the surface band. A coupled bend can be blocked
+                    // by the neighbour while one of the distal joints is free.
+                    if (!rolling && safe < 1f && first >= 8 &&
+                        requested[first+1] > _target[first+1])
+                        OpenAlongFreeJoints(first, requested, clearance);
+                }
                 else if (safe < 1f && GraspDeskSampler.GuardCylinderRelease &&
                          requested[first] < _current[first] && requested[first+1] < _current[first+1])
                     OpenAlongFreeJoints(first, requested, clearance);
@@ -710,6 +719,12 @@ namespace Neuralife.VirtualHand
                 ApplyPose(_target);
                 if (!GraspDeskSampler.TryReadBakedSkin(out var points, out var labels))
                     return float.NaN;
+                // The web may touch the barrel before the distal patch. Use
+                // the limiting vertex for the gradient, keeping the ordinary
+                // whole-hand sweep as the final check on each candidate.
+                if (TrackBarrelSurface && !rolling && first == 8)
+                    return ElenaSkinContactSampler.MeasurePropClearance(
+                        SlidingSurface, points, Matrix4x4.identity);
                 float gap = float.PositiveInfinity;
                 var m = SlidingSurface.transform.worldToLocalMatrix;
                 for (int i = 0; i < points.Count; i++)
@@ -737,7 +752,7 @@ namespace Neuralife.VirtualHand
                 int k = first + i;
                 float x = basePose[i] = _target[k];
                 remaining[i] = requested[k] - x;
-                if (i == 3 && (!rolling || first != 0)) continue;
+                if (i == 3 && (!rolling || first != 0) && !(TrackBarrelSurface && first == 8)) continue;
                 float h = x < .999f ? .001f : -.001f;
                 _target[k] = x + h;
                 gradient[i] = (Gap() - gap) / h;
@@ -937,7 +952,8 @@ namespace Neuralife.VirtualHand
                     rotation *= Quaternion.SlerpUnclamped(Quaternion.identity, _nativeDelta[i], weight);
                 t.localRotation = rotation;
             }
-            ApplyNativeThumbOpposition(v);        }
+            ApplyNativeThumbOpposition(v);
+        }
 
         // Project a small user-requested displacement of one material point onto
         // the four controls of its digit. Sample the actual native hierarchy and

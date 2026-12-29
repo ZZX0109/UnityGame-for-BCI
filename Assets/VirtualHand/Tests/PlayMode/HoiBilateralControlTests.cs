@@ -261,6 +261,33 @@ namespace Neuralife.VirtualHand.PlayTests
             for(int k=0;k<8;k++) Assert.AreEqual(k==7,progress.ObserveDie(rotation,90,top,true));
         }
 
+        [TestCase(0f)]
+        [TestCase(.008f)]
+        [TestCase(-.009f)]
+        public void PadFitRejectsCommonTravelAsTwist(float angle)
+        {
+            var fit = new InHandOperatorRuntime.PadAxisFit();
+            var shift = new Vector3(.0001f, .00015f, -.00012f);
+            foreach (var lever in new[] { Vector3.up * .015f, Vector3.forward * .012f,
+                                          Vector3.down * .008f })
+                fit.Add(lever, shift + lever * angle);
+            Assert.True(fit.TrySolve(out float turn, out Vector3 delta));
+            Assert.AreEqual(angle, turn, 1e-7f);
+            Assert.Less(Vector3.Distance(delta, shift), 1e-8f);
+        }
+
+        [Test] public void PadFitRequiresDistinctLeversAndTripod()
+        {
+            var fit = new InHandOperatorRuntime.PadAxisFit();
+            fit.Add(Vector3.up * .02f, Vector3.zero);
+            fit.Add(Vector3.down * .02f, Vector3.zero);
+            Assert.False(fit.TrySolve(out _, out _));
+            fit = default;
+            for (int i = 0; i < 3; i++)
+                fit.Add(Vector3.up * .02f, Vector3.up * (.0001f * i));
+            Assert.False(fit.TrySolve(out _, out _));
+        }
+
         [Test] public void ActiveTrainingNeedsRealDigitSets()
         {
             Assert.False(InHandOperatorRuntime.StableSupport(2,false));

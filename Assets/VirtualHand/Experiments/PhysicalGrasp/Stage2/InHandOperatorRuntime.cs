@@ -260,8 +260,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         void Clear()
         {
+            if (padDriver) padDriver.TrackBarrelSurface=false;
             if(physicalLab.ActiveTraining==this) physicalLab.ActiveTraining=null;
             physicalLab.ManualStopping-=Clear;
+            if (padDriver && padDriver.SlidingSurface == activeGeometry)
+            {
+                padDriver.SlidingSurface = null;
+                padDriver.RollingPads = 0;
+            }
+            padDriver = null;
             if(activeGeometry)activeGeometry.FingerStopOffsetM=originalFingerStop;
             activeGeometry=null;
             physicalLab.ManualAnchorsReady-=Drive;
@@ -303,21 +310,50 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         struct PadTrack
         {
             public Transform Tip;
-            public Vector3 Material,Previous,Patch;
+            public Vector3 Material,Previous,Patch,BeforeReturn;
         }
         readonly PadTrack[] pads=new PadTrack[5];
         int padMask;
-        bool padPending,unloading;
+        bool padPending,unloading,returning,hasReturn,middleReturn;
+        // Least-squares fit of displacement = common translation + lever * angle.
+        // A uniform pad offset cannot supply twist, even for an asymmetric grip.
+        public struct PadAxisFit
+        {
+            Vector3 sumLever, sumOffset;
+            float moment, inertia;
+            int samples;
+
+            public void Add(Vector3 lever, Vector3 offset)
+            {
+                samples++;
+                sumLever += lever;
+                sumOffset += offset;
+                moment += Vector3.Dot(lever, offset);
+                inertia += lever.sqrMagnitude;
+            }
+
+            public bool TrySolve(out float radians, out Vector3 translation)
+            {
+                radians = 0f;
+                translation = default;
+                if (samples < 3) return false;
+                float spread = inertia - sumLever.sqrMagnitude / samples;
+                if (!(spread >= 1e-6f)) return false;
+                radians = (moment - Vector3.Dot(sumLever, sumOffset) / samples) / spread;
+                translation = (sumOffset - radians * sumLever) / samples;
+                return true;
+            }
+        }
+
         // Project measured skin motion onto the operator axis. Contact migration
         // without motion of the same pad material cannot turn or slide an object.
         bool PadMotion(Pose palm,int mask,bool rotate,out float travel,out bool rolling,out Vector3 residual)
         {
             residual=Vector3.zero;
-            var meanLever=Vector3.zero;
-            int count=0;
+            var fit = new PadAxisFit();
             travel=0;
             rolling=false;
-            int migrated=0;
+            int migrated=0, reseated=0;
             float norm=0;
             var body=_held.body;
             var axis=rotate?Vector3.left:-body.transform.up;
@@ -330,28 +366,33 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 var offset=point-(palm.position+palm.rotation*p.Previous);
                 if(offset.sqrMagnitude>.003f*.003f) return false;
                 var tangent=rotate?Vector3.Cross(axis,point-body.position):axis;
-                if(rotate)
-                {
-                    count++;
-                    residual+=offset;
-                    meanLever+=tangent;
-                }
-                if(rotate || (mask&4)==0 || j==2)
+                if (rotate) fit.Add(tangent, offset);
+                else if ((mask & 4) == 0 || j == 2)
                 {
                     travel+=Vector3.Dot(tangent,offset);
                     norm+=tangent.sqrMagnitude;
                 }
-                if((body.transform.InverseTransformPoint(point)-p.Patch).sqrMagnitude>.0001f) migrated++;
+                var patch = body.transform.InverseTransformPoint(point);
+                if ((patch - p.Patch).sqrMagnitude > .0001f) migrated++;
+                if (rotate && hasReturn && (patch - p.BeforeReturn).sqrMagnitude > .0001f) reseated++;
             }
-            rolling=migrated>=2;
-            if(norm<1e-6f) return false;
-            travel/=norm;
-            if(count>0) residual=Vector3.ClampMagnitude((residual-travel*meanLever)/count,.00035f);
+            rolling = migrated >= 2 || reseated >= 2;
+            if (rotate)
+            {
+                if (!fit.TrySolve(out travel, out residual)) return false;
+                residual = Vector3.ClampMagnitude(residual, .00035f);
+            }
+            else
+            {
+                if (norm < 1e-6f) return false;
+                travel /= norm;
+            }
             return true;
         }
 
         readonly float[] padPlan=new float[20];
         GraspGeometryTarget activeGeometry;
+        HandRigDriver padDriver;
         float originalFingerStop;
         float PadGap=>Action==TrainingAction.DiceFlip?.00055f:.00025f;
         // The operator chooses the axis direction. This only sends hand inputs.
@@ -371,49 +412,131 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             bool planned=false;
             // A qualifying support point may be on the opposite side of a
             // corner from the minimum. Back away from the deepest vertex.
-            var closest=Action==TrainingAction.DiceFlip && obs.MinimumSkinDistanceM<0 &&
-                sampler.TrySampleAllClosestSurfaces(activeGeometry,out var skin)?skin:null;
+            // Select the closest material point on the same routed snapshot.
+            // Pen support can migrate to a different vertex than the one
+            // limiting the sweep, even when the reported gap is positive.
+            bool rollingDie=Action==TrainingAction.DiceFlip;
+            var closest=(!rollingDie || obs.MinimumSkinDistanceM<0) &&
+                contactDriver.TryGetLatestAuthorizedPalm(hand,out var sampleKey,out _,out _) &&
+                sampler.TrySampleAllClosestSurfaces(activeGeometry,sampleKey.Epoch,sampleKey.Revision,out var skin)
+                ? skin : null;
             for(int i=0;i<20;i++) padPlan[i]=physicalLab.ManualArms.GetHandControlValue(side,i);
             // Choose once from the observed input. TryPlanPadMotion changes
             // padPlan in place, so a second choice could unload two digits.
             bool thumbLimited=padPlan[0]>.97f && padPlan[2]<.03f;
-            int reset=direction>0?1:thumbLimited?0:2;
+            // Once the middle has started its return, finish it under
+            // thumb support. Do not alternate unloaded pads at a joint limit.
+            if(!recruit || direction>0 || !returning || padMask!=obs.SupportMask)
+                middleReturn=false;
+            int reset=direction>0?1:thumbLimited && !middleReturn?0:2;
+            // Retain thumb opposition near an edge. If the opposed patch
+            // is already clear of the return band, seat it before rolling.
+            if (recruit && Action==TrainingAction.DiceFlip &&
+                obs.Sample(0).Surface.SignedDistanceM>3f*PadGap)
+                reset=-1;
             for(int j=0;j<5;j++)
             {
                 bool roll=Action==TrainingAction.DiceFlip;
-                if(recruit && !roll ? j!=2 : (obs.SupportMask&(1<<j))==0) continue;
+                bool support = (obs.SupportMask & (1<<j)) != 0;
+                if (!support && !(recruit && !roll && j==2)) continue;
                 var pad=obs.Sample(j);
                 if(!pad.Valid || !sampler.TryGetTipTransform((FingerContactFinger)j,out var tip,out _)) continue;
-                if(closest!=null && closest[j].Valid && closest[j].Surface.SignedDistanceM<0)
+                if(closest!=null && closest[j].Valid &&
+                    closest[j].Surface.SignedDistanceM < (roll ? 0f : pad.Surface.SignedDistanceM))
                     pad=closest[j];
+                if (recruit && !roll && j!=2)
+                {
+                    // The middle MCP also deforms the neighbouring index pad.
+                    // Reserve room with a measured normal correction first.
+                    float reserve = PadGap + .00020f - pad.Surface.SignedDistanceM;
+                    if (direction > 0 && reserve > .00001f)
+                        planned |= sampler.handDriver.TryPlanPadMotion(j, tip, pad.HandSurfaceWorldM,
+                            pad.Surface.SurfaceNormalWorld * Mathf.Min(reserve, .0003f), padPlan);
+                    continue;
+                }
+                if (recruit && !roll && direction>0 && pad.Surface.SignedDistanceM>.015f)
+                {
+                    // A straight finger has a singular local curl Jacobian.
+                    // Pre-shape towards the neighbouring supporting finger,
+                    // then switch to measured surface tracking within reach.
+                    var actual = sampler.handDriver.LastControls;
+                    for (int k=0;k<3;k++)
+                        padPlan[8+k]=Mathf.MoveTowards(actual[8+k],actual[4+k],.012f);
+                    planned=true;
+                    continue;
+                }
                 var n=pad.Surface.SurfaceNormalWorld;
                 var surface=pad.HandSurfaceWorldM;
-                var correction=-n*Mathf.Clamp(pad.Surface.SignedDistanceM-PadGap,-.0006f,recruit?.0012f:.0006f);
+                // Avoid pinning the two passive supports at the sweep floor
+                // during an axial stroke. Their normal load remains measured.
+                float gap = !roll && j!=2 && (obs.SupportMask&4)!=0 ? PadGap+.0002f : PadGap;
+                var correction=-n*Mathf.Clamp(pad.Surface.SignedDistanceM-gap,-.0006f,recruit?.0012f:.0006f);
                 Vector3 delta;
                 if(recruit && roll)
                 {
                     // Re-seat one pad at a time. The remaining contacts support
                     // the object, and the unloaded digit contributes no traction.
                     var back=Vector3.ProjectOnPlane(Vector3.Cross(Vector3.right,surface-body.position),n);
-                    delta=correction+(j==reset?back.normalized*.00050f:Vector3.zero);
+                    // Unload perpendicular to the current face before
+                    // moving back. A loaded pad at a sharp edge cannot
+                    // slide back across that edge in its tangent plane.
+                    if (j == reset)
+                    {
+                        float distance = pad.Surface.SignedDistanceM;
+                        float lift = Mathf.Clamp(2.5f * PadGap - distance, -.0005f, .0005f);
+                        delta = n * lift;
+                        if (distance > 2f * PadGap)
+                            delta += back.normalized * (.0005f * Mathf.InverseLerp(5f*PadGap,4f*PadGap,distance));
+                    }
+                    else delta = correction;
                 }
                 else if(recruit)
                 {
                     // The passive pinch supports the pen while the working digit
                     // unloads radially, then slides back along the outside.
                     delta=direction>0?correction:
-                        n*Mathf.Clamp(.006f-pad.Surface.SignedDistanceM,-.001f,.001f)+
+                        n*Mathf.Clamp(.00675f-pad.Surface.SignedDistanceM,-.001f,.001f)+
                         (pad.Surface.SignedDistanceM>.004f?body.transform.up*.00065f:Vector3.zero);
                 }
                 else if(Action==TrainingAction.DiceFlip)
-                    delta=correction+Vector3.Cross(Vector3.left,surface-body.position)*(.009f*direction)
-                        +Vector3.up*(.000085f*direction);
-                else delta=correction-((obs.SupportMask&4)==0 || j==2?body.transform.up*(.0005f*direction):Vector3.zero);
+                {
+                    // Reduce lift as the die travels up the fingers. Keep
+                    // the tangential stroke independent of the measured angle.
+                    float liftScale = Mathf.InverseLerp(.02f, .01f, -RelativeSlide);
+                    delta = correction + Vector3.Cross(Vector3.left, surface-body.position)*(.009f*direction)
+                        + Vector3.up*(.000085f*direction*liftScale);
+                }
+                else
+                {
+                    // The pinch pads yield slightly along the barrel while the
+                    // middle pad is driving. This reduces tangential shear
+                    // without letting either passive pad drive the target.
+                    float stroke = .0005f;
+                    if ((obs.SupportMask & 4) != 0 && j < 2)
+                    {
+                        // Yield more on the trailing side of a skewed pinch.
+                        float skew = Vector3.Dot(surface - obs.Sample(1-j).HandSurfaceWorldM,
+                            body.transform.up) * direction;
+                        stroke = .00009f + .00012f * Mathf.Clamp01(skew / activeGeometry.cylinderRadiusM);
+                    }
+                    delta = correction - Vector3.ProjectOnPlane(body.transform.up, n) * (stroke * direction);
+                    if (j == 1 && (obs.SupportMask & 4) != 0)
+                    {
+                        var middle = obs.Sample(2);
+                        var tangent = Vector3.Cross(body.transform.up, n).normalized;
+                        if (Vector3.Dot(tangent, middle.HandSurfaceWorldM - surface) > 0f) tangent = -tangent;
+                        float pressure = Mathf.Clamp01(Vector3.Dot(n, middle.Surface.SurfaceNormalWorld));
+                        float separation = Mathf.Abs(Vector3.Dot(middle.HandSurfaceWorldM - surface, body.transform.up));
+                        delta += tangent * (.00036f * pressure * Mathf.Clamp01(1f - separation / .018f));
+                    }
+                }
                 planned|=sampler.handDriver.TryPlanPadMotion(j,tip,surface,delta,padPlan);
             }
             if(!planned || !physicalLab.ManualArms.TrySetHandControls(side,padPlan)) return false;
+            if (recruit && rollingDie && reset==2) middleReturn=true;
             unloading=recruit;
-            padPending=!recruit || direction<0 || Action==TrainingAction.DiceFlip;
+            // Returning a digit must not drive the body through the free fit.
+            padPending=true;
             OperatorActed=true;
             return true;
         }
@@ -468,7 +591,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         void ResetMotionReference()
         {
             reference=default;
-            padPending=unloading=false;
+            padPending=unloading=returning=hasReturn=middleReturn=false;
             padMask=0;
         }
 
@@ -488,6 +611,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             else if(Input.GetKey(KeyCode.LeftBracket)!=Input.GetKey(KeyCode.RightBracket))
                 NudgePads(Input.GetKey(KeyCode.RightBracket)?1:-1);
             var sampler=lab.ManualSampler(side);
+            if (Action == TrainingAction.PenRegrip)
+            {
+                padDriver=sampler.handDriver;
+                padDriver.SlidingSurface=activeGeometry;
+                padDriver.TrackBarrelSurface=true;
+            }
             points.Clear();
             for(int digit=0;digit<5;digit++)
             {
@@ -511,19 +640,27 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 PadMotion(palm,obs.SupportMask,rotate,out travel,out rolling,out residual);
             if(advancing)
             {
+                // Preserve the loaded patches immediately before a return.
+                // The new seating can be near the original pickup even after
+                // two pads have travelled over a centimetre across the die.
+                bool startReturn = rotate && unloading && !returning && padMask == obs.SupportMask;
+                returning = rotate && unloading;
+                if (rolling || padMask != obs.SupportMask) hasReturn = false;
+                else if (startReturn) hasReturn = true;
                 for(int j=0;j<5;j++)
                 {
                     if((obs.SupportMask&(1<<j))==0) continue;
                     ref var pad=ref pads[j];
                     if(!sampler.TryGetTipTransform((FingerContactFinger)j,out pad.Tip,out _)) return;
                     var point=obs.Sample(j).HandSurfaceWorldM;
+                    if (startReturn) pad.BeforeReturn = _held.body.transform.InverseTransformPoint(point);
                     pad.Material=pad.Tip.InverseTransformPoint(point);
                     pad.Previous=Quaternion.Inverse(palm.rotation)*(point-palm.position);
                     if(rolling || padMask!=obs.SupportMask) pad.Patch=_held.body.transform.InverseTransformPoint(point);
                 }
                 padMask=obs.SupportMask;
             }
-            else padMask=0;
+            else { padMask=0; returning=hasReturn=false; }
             bool changed=rolling || lastSet!=0 && lastSet!=obs.SupportMask;
             if((!reference.Valid && !advancing) || changed || (rotate && !advancing &&
                 (reference.FirstBasisFinger!=now.FirstBasisFinger ||
@@ -576,8 +713,22 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             var worldGoal=new Pose(palm.position+palm.rotation*desired.position,palm.rotation*desired.rotation);
             if(!HandsClear(lab,worldGoal,true))
             {
-                LastRefusal="blocked_by_skin_or_missing_snapshot";
-                return;
+                // Near an edge only part of the measured increment may fit.
+                // Shorten both components about the current joint target.
+                bool clear=false;
+                if(rotate && measured && Mathf.Abs(travel)>1e-5f)
+                {
+                    for(int pass=0;pass<3;pass++)
+                    {
+                        desired.position=Vector3.Lerp(binding.PalmRelativePositionM,desired.position,.5f);
+                        desired.rotation=Quaternion.Slerp(binding.PalmRelativeRotationXyzw,desired.rotation,.5f);
+                        worldGoal=new Pose(palm.position+palm.rotation*desired.position,palm.rotation*desired.rotation);
+                        if ((desired.position-binding.PalmRelativePositionM).sqrMagnitude<1e-10f &&
+                            Quaternion.Angle(desired.rotation,binding.PalmRelativeRotationXyzw)<.05f) break;
+                        if(HandsClear(lab,worldGoal,true)) { clear=true; break; }
+                    }
+                }
+                if(!clear) { LastRefusal="blocked_by_skin_or_missing_snapshot"; return; }
             }
             if(!executor.TryUpdateAuthorizedPalmRelativeTarget(id,identity,palm,desired,time,
                 out var rejected,out bool clamped))

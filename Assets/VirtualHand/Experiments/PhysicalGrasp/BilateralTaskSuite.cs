@@ -481,7 +481,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     // Reserve the contact margin before loading the first grip
                     // and keep vertical sag below 0.1 mm at rest.
                     target.FingerStopOffsetM=HandRigDriver.DesktopGraspPenetrationToleranceM+.00035f;
-                    profile.linearSpring=8000f;
+                    profile.linearSpring=ServingTray ? 8000f : 14000f;
                     profile.linearDamper=2f*Mathf.Sqrt(.070f*profile.linearSpring);
                 }
                 // A single off-centre handle must resist the load until
