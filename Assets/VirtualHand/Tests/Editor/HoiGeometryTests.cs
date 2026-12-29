@@ -17,6 +17,31 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void RollStrokePreservesOutwardAndTangentTravelWithoutDrivingIntoTheFace()
+        {
+            var n=new Vector3(0,.8f,.6f);
+            var along=new Vector3(.0001f,.0003f,-.0004f);
+            var step=along+n*.0003f;
+            Assert.AreEqual(step,InHandOperatorRuntime.RollStroke(step,n));
+            var clipped=InHandOperatorRuntime.RollStroke(along-n*.0002f,n);
+            Assert.That((clipped-along).magnitude,Is.LessThan(1e-9f));
+            Assert.That(Vector3.Dot(n,clipped),Is.EqualTo(0f).Within(1e-9f));
+        }
+
+        [Test]
+        public void RegripNeedsTheMiddleFingerAtAllThreeLimits()
+        {
+            var controls=new float[20];
+            controls[9]=controls[10]=1;
+            Assert.False(InHandOperatorRuntime.NeedMiddleReturn(controls));
+            controls[11]=.96f;
+            Assert.True(InHandOperatorRuntime.NeedMiddleReturn(controls));
+            controls[10]=float.NaN;
+            Assert.False(InHandOperatorRuntime.NeedMiddleReturn(controls));
+            Assert.False(InHandOperatorRuntime.NeedMiddleReturn(null));
+        }
+
+        [Test]
         public void PinchTrimIsSymmetricBoundedAndIgnoresUnknownSamples()
         {
             float x=BilateralTaskMenu.CenterPinch(0,-.0001f,.001f);
