@@ -63,6 +63,26 @@ namespace Neuralife.Wheelchair
             if(!PassedDoor || trailing<=0) DoorClearance=side;
         }
 
+        // Read-only geometry oracle shared by scoring and hypothetical poses.
+        // A valid pose still needs a real park command and the full dwell time.
+        internal void MeasureDockPose(Vector3 p,Quaternion rotation,float yaw,out float distance,out float headingError)
+        {
+            distance = Vector2.Distance(new Vector2(p.x,p.z),Target);
+            headingError = Mathf.DeltaAngle(90,yaw);
+            // Re-encoding a mathematically exact boundary as a float world pose
+            // can put a coordinate one ULP outside. Only canonical axis-aligned
+            // endpoints are snapped, never a band outside the scoring zone.
+            if(e50)
+            {
+                if((p.z==Target.y && (p.x==upper.x || p.x==lower.x)) ||
+                   (p.x==Target.x && (p.z==upper.y || p.z==lower.y))) distance=.1f;
+                if(rotation.Equals(Quaternion.Euler(0,80,0)) ||
+                   rotation.Equals(Quaternion.Euler(0,80,0).normalized)) headingError=-10;
+                if(rotation.Equals(Quaternion.Euler(0,100,0)) ||
+                   rotation.Equals(Quaternion.Euler(0,100,0).normalized)) headingError=10;
+            }
+        }
+
         public void Observe(Transform axle, DriveSample sample, bool authorized, float v, float omega,
                             string hit, float dt, TrialRecorder log)
         {
@@ -125,20 +145,9 @@ namespace Neuralife.Wheelchair
                 else if(!TableClear && (Vector3.Distance(contactPosition,p)>.005f ||
                     Quaternion.Angle(contactRotation,axle.rotation)>1f)) TableClear=true;
             }
-            Distance = Vector2.Distance(new Vector2(p.x,p.z),Target);
-            HeadingError = Mathf.DeltaAngle(90,yaw);
-            // Re-encoding a mathematically exact boundary as a float world pose
-            // can put a coordinate one ULP outside. Only canonical axis-aligned
-            // endpoints are snapped, never a band outside the scoring zone.
-            if(e50)
-            {
-                if((p.z==Target.y && (p.x==upper.x || p.x==lower.x)) ||
-                   (p.x==Target.x && (p.z==upper.y || p.z==lower.y))) Distance=.1f;
-                if(axle.rotation.Equals(Quaternion.Euler(0,80,0)) ||
-                   axle.rotation.Equals(Quaternion.Euler(0,80,0).normalized)) HeadingError=-10;
-                if(axle.rotation.Equals(Quaternion.Euler(0,100,0)) ||
-                   axle.rotation.Equals(Quaternion.Euler(0,100,0).normalized)) HeadingError=10;
-            }
+            MeasureDockPose(p,axle.rotation,yaw,out float distance,out float headingError);
+            Distance=distance;
+            HeadingError=headingError;
             if (!InputValid || authorized) Parked = false;
             else if (sample.Park && !Parked)
             {

@@ -246,7 +246,7 @@ namespace Neuralife.Wheelchair
                 if (!place.gameObject.activeSelf) continue;
                 // Adjacent V6 cups need room for the grip offset and both radii.
                 // The 12 cm single-pair layout remains unchanged for old replays.
-                place.position = multi ? new Vector3(2.135f,originalPad.y+ShelfRise,4.36f+(1-i)*(batch ? .15f : .12f)) :
+                place.position = multi ? LayoutPad(i,batch) :
                     triple ? new Vector3(2.05f,originalPad.y,4.13f) : originalPad;
                 place.localScale = multi ? new Vector3(.11f,padScale.y,.11f) : padScale;
                 Paint(place,multi ? TableChoice.PadTint(i+1) : originalPadColor);
@@ -257,7 +257,7 @@ namespace Neuralife.Wheelchair
                 item.gameObject.SetActive(triple || item == cup);
                 if (!item.gameObject.activeSelf) continue;
                 Paint(item,triple ? TableChoice.Tint(i+1) : originalColor);
-                Vector3 point = multi ? new Vector3(2.04f,spawn.y,4.40f+(1-i)*.15f) :
+                Vector3 point = multi ? LayoutCup(i) :
                     triple ? new Vector3(2.05f,spawn.y,4.44f+(1-i)*.15f) : spawn;
                 PhysicalCup.ResetPose(item.GetComponent<Rigidbody>(),point);
             }
@@ -265,6 +265,14 @@ namespace Neuralife.Wheelchair
             Physics.SyncTransforms();
         }
 
+        // Practice reads these same fixtures before C / N. No spawning or moving bodies.
+        internal Vector3 LayoutPad(int index,bool batch) =>
+            new Vector3(2.135f,originalPad.y+ShelfRise,4.36f+(1-index)*(batch ? .15f : .12f));
+        internal Vector3 LayoutCup(int index) => new Vector3(2.04f,spawn.y,4.40f+(1-index)*.15f);
+        internal Vector3 SingleStart => spawn;
+        internal Vector3 SinglePad => originalPad;
+        internal float PadRestHeight => halfHeight+padScale.y;
+        internal Bounds TableBounds => table;
         internal bool HitsOtherCup(Vector3 p)
         {
             foreach (var option in Options)
@@ -431,7 +439,7 @@ namespace Neuralife.Wheelchair
         // centre and the side grip together, both at acquisition and while moving.
         internal bool Reachable(Vector3 centre, float reach)
         {
-            Vector3 shoulder = room.Axle.TransformPoint(new Vector3(.18f,1.04f,0));
+            Vector3 shoulder = room.Axle.TransformPoint(E50Workspace.ShoulderLocal(room.profile));
             Vector3 grip = centre + GripOffset;
             return centre.x >= table.min.x + radius && centre.x <= table.max.x - radius &&
                 grip.z >= table.min.z + .012f && centre.z <= table.max.z - radius &&

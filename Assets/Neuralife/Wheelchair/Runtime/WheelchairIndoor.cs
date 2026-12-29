@@ -490,6 +490,7 @@ namespace Neuralife.Wheelchair
                 if (k == null) { Interrupt(); return; }
                 if (k.escapeKey.isPressed) { Interrupt(); return; }
                 if(External) { valid=true;return; }
+                PracticeKeys(k);
                 if (k.f6Key.wasPressedThisFrame && SwitchVehicle()) return;
                 if (k.leftBracketKey.wasPressedThisFrame) TryGear(profile.gear-1);
                 if (k.rightBracketKey.wasPressedThisFrame) TryGear(profile.gear+1);
@@ -721,6 +722,7 @@ namespace Neuralife.Wheelchair
                 view.transform.localPosition = Vector3.up*profile.EffectiveEyeHeight;
                 view.transform.localRotation = Quaternion.Euler(pitch,look,0);
             }
+            DrawPractice();
             if(reviewFolder!=null && replay!=null)
             {
                 if(!shotDriving && replay.Step>50) { Shot("driving"); shotDriving=true; }
@@ -840,6 +842,7 @@ namespace Neuralife.Wheelchair
                 if(cupTask)log?.Event("table_exit","dock_lost");
             }
             if (AtTable) StationStep(dt);
+            RefreshPractice(dt);
             log.Record(sample,v,omega,fraction,Axle,angles,drive.Authorized,Task,dt,inputTime,InputDevice,InputEvidence);
         }
 
@@ -850,6 +853,7 @@ namespace Neuralife.Wheelchair
 
         void OnDestroy()
         {
+            reachPanel?.Dispose();
             choice?.End("shutdown");
             WriteSummary();
             log?.Dispose();
@@ -893,6 +897,8 @@ namespace Neuralife.Wheelchair
         {
             if (PicoXR.Requested) return;
             VehiclePanel();
+            if(!reachPractice && OnDuty && !AtTable && Perspective==ViewMode.Driver && !TopView)
+                GUI.Label(new Rect(16,Screen.height-36,300,24),"F7   取物范围练习     F8   单杯",vehicleLabel);
             if(Perspective==ViewMode.Rider && !TopView && !AtTable && replayState==null && !drive.Authorized)
             {
                 var title=new GUIStyle(GUI.skin.label){fontSize=18,fontStyle=FontStyle.Bold};
