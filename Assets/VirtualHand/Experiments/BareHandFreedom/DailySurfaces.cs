@@ -64,9 +64,12 @@ namespace Neuralife.VirtualHand
         readonly List<Surface> solids = new List<Surface>();
         readonly Dictionary<Collider,Surface> grips = new Dictionary<Collider,Surface>();
         Surface deck, table;
+        const float PalmAllowanceM=.0051f;
+        bool protectPalm;
         internal void Build(DailyWorld world)
         {
             solids.Clear(); grips.Clear();
+            protectPalm=world.Vessels && world.ProtectPalm;
             deck = table = null;
             if (world.Vessels)
                 for (int id=1;id<=2;id++)
@@ -151,7 +154,7 @@ namespace Neuralife.VirtualHand
         internal float TestVesselPadding { get; set; }
         internal float TestPalmPadding { get; set; }
 #endif
-        internal Vector3 Push(Vector3 p, float radius, Vector3 palm)
+        internal Vector3 Push(Vector3 p, float radius, Vector3 palm, bool metacarpal=false)
         {
             Vector3 push = Vector3.zero;
             float depth = 0;
@@ -172,7 +175,10 @@ namespace Neuralife.VirtualHand
                         return s.rotation * (Vector3.right*(sign*(s.half.x+radius)-local.x));
                     }
                 }
-                float overlap = radius - s.Distance(p,out var n,side);
+                // Only the vessel-facing palm samples need extra allowance.
+                // Keep the table, wrist, fingertips and raw grip queries unchanged.
+                float reach=protectPalm && metacarpal && s.round ? radius+PalmAllowanceM : radius;
+                float overlap = reach - s.Distance(p,out var n,side);
 #if UNITY_EDITOR
                 // Display only. The study never changes raw Grip or physics.
                 if (s.round && radius<.014f) overlap += TestVesselPadding;

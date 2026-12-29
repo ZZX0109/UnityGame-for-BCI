@@ -34,6 +34,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
         [Range(1, 255)] public int solverVelocityIterations = 4;
 
         public bool UseSpeculativeCcd { get; set; }
+        public bool PreserveReleasePose { get; set; }
 
         PhysicMaterial _runtimeMaterial;
         PhysicMaterial[] _originalMaterials;

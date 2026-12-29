@@ -102,13 +102,20 @@ namespace Neuralife.VirtualHand
         }
 
         internal bool FirmVessels { get; private set; }
+        internal bool PreserveReleasePose { get; private set; }
+        internal bool ProtectPalm { get; private set; }
         internal const float CylinderSpring=14000f;
-        internal static bool UseFirmDrive(bool vessels,bool guarded,bool requested,int practiceMs) =>
+        internal static bool UseVesselOption(bool vessels,bool guarded,bool requested,int practiceMs) =>
             vessels && guarded && requested && DailyGripGuard.Window(practiceMs)>0;
+        internal static bool UseFirmDrive(bool vessels,bool guarded,bool requested,int practiceMs) =>
+            UseVesselOption(vessels,guarded,requested,practiceMs);
 
-        internal void BindPhysics(bool guardVesselBase=false,bool firmRequested=false,int practiceMs=0)
+        internal void BindPhysics(bool guardVesselBase=false,bool firmRequested=false,int practiceMs=0,
+            bool releaseRequested=false,bool palmRequested=false)
         {
             FirmVessels=UseFirmDrive(Vessels,guardVesselBase,firmRequested,practiceMs);
+            PreserveReleasePose=UseVesselOption(Vessels,guardVesselBase,releaseRequested,practiceMs);
+            ProtectPalm=UseVesselOption(Vessels,guardVesselBase,palmRequested,practiceMs);
             Surfaces.Build(this);
             var profiles = new PhysicalGraspBody[2];
             for (int id = 1; id <= 2; ++id)
@@ -123,6 +130,7 @@ namespace Neuralife.VirtualHand
                 // The thin convex mesh base can cross the tabletop in one
                 // physics step. Preserve its speculative contacts after release.
                 p.UseSpeculativeCcd = guardVesselBase && Vessels;
+                p.PreserveReleasePose=PreserveReleasePose;
                 // Match the bilateral cylinder's compliance for an opt-in practice
                 // comparison. Retain gravity, wrist targets, force caps and slip limits.
                 if(FirmVessels)p.linearSpring=CylinderSpring;

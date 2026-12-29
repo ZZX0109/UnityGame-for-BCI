@@ -23,6 +23,39 @@ namespace Neuralife.VirtualHand
             Assert.AreEqual(firm,DailyWorld.UseFirmDrive(vessels,guard,requested,window));
         }
 
+        [TestCase(false,false,50,true,true,false,false)]
+        [TestCase(true,true,0,true,true,false,false)]
+        [TestCase(true,true,49,true,true,false,false)]
+        [TestCase(true,false,50,true,true,false,false)]
+        [TestCase(true,true,30,true,false,true,false)]
+        [TestCase(true,true,50,false,true,false,true)]
+        [TestCase(true,true,65,true,true,true,true)]
+        [TestCase(true,true,50,false,false,false,false)]
+        public void VesselReleaseAndPalmAreSeparatePracticeOptions(bool pour,bool guarded,int window,
+            bool release,bool palm,bool expectedRelease,bool expectedPalm)
+        {
+            var root=new GameObject("Independent release and display");
+            try
+            {
+                var world=new DailyWorld(root.transform);
+                if(pour)new PourTask().Build(world);
+                else new BottleCapTask().Build(world);
+                world.BindPhysics(guarded,false,window,release,palm);
+                Assert.AreEqual(expectedRelease,world.PreserveReleasePose);
+                Assert.AreEqual(expectedPalm,world.ProtectPalm);
+                Assert.False(world.FirmVessels);
+                foreach(int id in new[]{1,2})
+                    Assert.AreEqual(expectedRelease,world.Bodies[id].GetComponent<Interaction.Grasp.Physics.PhysicalGraspBody>().PreserveReleasePose);
+                if(!pour)return;
+                var point=world.Bodies[1].position+new Vector3(0,.095f,.059f);
+                var regular=world.Surfaces.Push(point,.013f,point);
+                var padded=world.Surfaces.Push(point,.013f,point,true);
+                Assert.AreEqual(Vector3.zero,regular);
+                Assert.AreEqual(expectedPalm ? .0041f : 0f,padded.z,.00001f);
+            }
+            finally{UnityEngine.Object.DestroyImmediate(root);}
+        }
+
         [TestCase(60)]
         [TestCase(72)]
         [TestCase(90)]

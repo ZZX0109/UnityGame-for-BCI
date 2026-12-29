@@ -1512,7 +1512,6 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
 
 #if UNITY_EDITOR
         internal Action<string,Rigidbody,ConfigurableJoint> ReleaseObserver { get; set; }
-        internal bool TestRetireFreeJoint { get; set; }
 #endif
 
         bool TryRelease(GraspPreviewCommand command, out PhysicalGraspRefusal refusal)
@@ -1671,6 +1670,22 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
             joint.angularXDrive = joint.angularYZDrive = joint.slerpDrive = default;
         }
 
+        // On an interpolated body, reconnecting a joint to the world in
+        // LateUpdate can copy the older rendered pose into the solver. A free
+        // six-axis joint with no projection and no drives exerts no constraint.
+        // Retire that joint and its own anchor together on an ordinary release.
+        static bool CanRetireInPlace(Binding binding)
+        {
+            var joint=binding.Joint;
+            return binding.Profile && binding.Profile.PreserveReleasePose &&
+                binding.Profile.body && binding.Profile.body.interpolation==RigidbodyInterpolation.Interpolate &&
+                binding.AnchorBody && binding.AnchorBody.isKinematic && joint.connectedBody==binding.AnchorBody &&
+                joint.projectionMode==JointProjectionMode.None &&
+                joint.xMotion==ConfigurableJointMotion.Free && joint.yMotion==ConfigurableJointMotion.Free &&
+                joint.zMotion==ConfigurableJointMotion.Free && joint.angularXMotion==ConfigurableJointMotion.Free &&
+                joint.angularYMotion==ConfigurableJointMotion.Free && joint.angularZMotion==ConfigurableJointMotion.Free;
+        }
+
         void DisableAndDestroyConstraint(Binding binding,bool released=false)
         {
             if (binding == null)
@@ -1684,8 +1699,8 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
                 ClearDrives(binding.Joint);
 #if UNITY_EDITOR
                 if (released) ReleaseObserver?.Invoke("cleared",binding.Profile.body,binding.Joint);
-                if (!released || !TestRetireFreeJoint)
 #endif
+                if (!released || !CanRetireInPlace(binding))
                     binding.Joint.connectedBody = null;
 #if UNITY_EDITOR
                 if (released) ReleaseObserver?.Invoke("disconnected",binding.Profile.body,binding.Joint);
