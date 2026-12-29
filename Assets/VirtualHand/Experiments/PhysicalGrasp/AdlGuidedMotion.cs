@@ -359,11 +359,29 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Phase="左手扣稳土豆 · 右手包握刀柄";
             Pose(Side.Left,HalfClose(Digits(.77f,.49f,.53f,.34f,.36f,.70f,.73f,.5f,.36f,.68f,.63f,.5f,.47f,.73f,.58f,.5f,.65f,.72f,.60f,.5f),.87f));Pose(Side.Right,HalfClose(right,.70f));
             yield return HoldTicks(24);
+#if UNITY_EDITOR
+            bool audit=!string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("NEURALIFE_FINE_PINCH_EVIDENCE_DIR"));
+            var anchor=Item(603);
+            float worst=0;
+#endif
             for(int j=1;j<=56;j++)
             {
                 Aim(Side.Left,l+up*(1-Mathf.SmoothStep(0,1,j/46f)),ql);
                 Aim(Side.Right,r+up*(1-Mathf.SmoothStep(0,1,j/56f)),qr);
                 yield return Tick;
+#if UNITY_EDITOR
+                if(!audit)continue;
+                var wrist=Wrist(Side.Left);
+                float delta=0;
+                for(int k=0;k<10;k++)delta=Mathf.Max(delta,Mathf.Abs(arms.leftTarget.Get(k)-arms.LeftCurrent.Get(k)));
+                bool increasing=delta>worst+.1f;
+                worst=Mathf.Max(worst,delta);
+                if(j==1 || j%4==0 || increasing)
+                {
+                    lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,603,out var contact);
+                    Debug.Log($"[CutApproach] j={j} step={lab.ManualStep} targetMm={l*1000:F5} foodMm={anchor.position*1000:F5} up={anchor.up:F6} wristMm={wrist.position*1000:F5} dq={delta:F4} angle={Quaternion.Angle(wrist.rotation,ql):F4} extra={arms.IsCarryLimited(Side.Left)} table={arms.IsGraspTableLimited(Side.Left)} collision={arms.CollisionMotionLimited} gaps={contact.DistanceM((FingerContactFinger)0)*1000:F4},{contact.DistanceM((FingerContactFinger)1)*1000:F4}");
+                }
+#endif
             }
             yield return HoldTicks(12);
             Pose(Side.Left,left);
