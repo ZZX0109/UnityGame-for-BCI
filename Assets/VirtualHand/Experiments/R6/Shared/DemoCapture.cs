@@ -19,6 +19,7 @@ namespace Neuralife.Integration
         Camera eye;
         E50Demo drive;
         AdlPresetPlayer slicer;
+        BilateralTaskMenu cutMenu;
         int image, last, started, errors;
         bool cut, stopping, complete, passed;
         float timeout;
@@ -50,7 +51,7 @@ namespace Neuralife.Integration
             monitor.revision=owner.revision;
             monitor.font=font;
             monitor.Prepare();
-            if(cut)monitor.StartCoroutine(monitor.RunCut(shelf));
+            if(cut)monitor.StartCoroutine(monitor.RunCut(owner,shelf));
             return cut;
         }
 
@@ -71,9 +72,10 @@ namespace Neuralife.Integration
             StartCoroutine(Capture());
         }
 
-        IEnumerator RunCut(HandTaskShelf shelf)
+        IEnumerator RunCut(UnifiedDesk owner,HandTaskShelf shelf)
         {
             yield return null;
+            yield return owner.OpenCaptureDesk();
             shelf.Choose("CutPotato");
             while(shelf.Loading)yield return null;
             yield return new WaitForSeconds(1.2f);
@@ -82,13 +84,16 @@ namespace Neuralife.Integration
             if(shelf.Error.Length>0 || shelf.Current!="CutPotato" || !lab || !lab.ManualContactReady ||
                !slicer || slicer.Running || !slicer.Play())
             {
-                Finish(false,"cut startup failed "+shelf.Error);
+                Finish(false,"cut startup failed "+shelf.Error+" current="+shelf.Current+
+                    " ready="+(lab && lab.ManualContactReady)+" player="+(slicer?slicer.Message:"absent"));
                 yield break;
             }
+            cutMenu=slicer.GetComponent<BilateralTaskMenu>();
             eye=lab.experimentCamera;
             while(slicer && slicer.Running && !slicer.Completed)yield return null;
             passed=slicer && slicer.Completed && slicer.Scored && slicer.Frame==slicer.Total &&
-                lab.executor.ActiveBindingCount==0;
+                lab.executor.ActiveBindingCount==0 && cutMenu &&
+                cutMenu.CutSliceCount==3;
             complete=true;
             Debug.Log("[A-Record] cut complete="+passed+" step="+(slicer?slicer.Frame:-1));
         }
@@ -114,10 +119,15 @@ namespace Neuralife.Integration
                 phase=drive.Phase;
                 caption=drive.Caption;
             }
-            if(slicer)
+            if(slicer && cutMenu)
             {
-                phase=complete?"end":"slice";
-                caption=slicer.Message;
+                int count=cutMenu.CutSliceCount;
+                bool bound=cutMenu.HasAnyBinding;
+                phase=complete?"end":"slice-"+count+(bound?"-bound":"-free");
+                caption=complete?slicer.Message:
+                    (count==0 && !bound?"双手接近土豆与刀柄":
+                    count<3?"已切 "+count+" / 3 片，观察刀刃与土豆":
+                    bound?"已切 3 / 3 片，放回刀具":"双手已松开，观察切片与砧板");
             }
         }
 

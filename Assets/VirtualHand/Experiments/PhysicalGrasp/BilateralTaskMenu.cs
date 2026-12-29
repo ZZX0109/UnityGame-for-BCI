@@ -20,6 +20,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public bool StreamBlocked => _suite!=null && _suite.StreamBlocked;
         public bool ShowingMilk => _stream && _stream.enabled;
         internal BilateralTaskSuite ActiveSuite => _suite;
+        public int CutSliceCount => _suite!=null && Selected==BilateralTaskId.CutPotato
+            ? _suite.SliceThicknessesM.Count : 0;
         public float Turns=>_suite?.LidTurnProgress ?? 0;
         public bool TwoSupports=>_suite!=null && _suite.TrayCarriedByBothHands;
         public float ReceivedL=>_suite?.MilkInCupL ?? 0;

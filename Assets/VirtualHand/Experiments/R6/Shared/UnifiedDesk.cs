@@ -236,6 +236,13 @@ namespace Neuralife.Integration
             Application.Quit(errors==0?0:1);
         }
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        // The task shelf is valid only after leaving the launcher. Use the
+        // same scene loader and sceneLoaded gate as the desktop buttons.
+        internal System.Collections.IEnumerator OpenCaptureDesk(){
+            OpenNamed("PhysicalGraspLab");
+            while(loading)yield return null;
+            yield return null;
+        }
         System.Collections.IEnumerator CheckTasks(string output){
             foreach(string id in new[]{"PourMilk","CutPotato","UnscrewLid","CapPen","CarryTray","Practice","Manual","Piano","Arms","Legs","SphereTranslation"}){
                 shelf.Choose(id);
