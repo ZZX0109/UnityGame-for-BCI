@@ -330,7 +330,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         // are identical to the unchanged ContinuousDieRoll control.
         public float restSeconds=.4f;
         const float returnStepM=.00075f;
-        public float releaseYieldM;
+        public float thumbYieldM;
         // Least-squares fit of displacement = common translation + lever * angle.
         // A uniform pad offset cannot supply twist, even for an asymmetric grip.
         public struct PadAxisFit
@@ -479,15 +479,6 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     // The middle MCP also deforms the neighbouring index pad.
                     // Reserve room with a measured normal correction first.
                     float reserve = PadGap + .00020f - pad.Surface.SignedDistanceM;
-                    if(direction<0 && (obs.SupportMask&4)!=0 && j==1)
-                    {
-                        // During unloading only, yield axially with the barrel
-                        // while maintaining normal clearance at the pinch.
-                        var outward=pad.Surface.SurfaceNormalWorld;
-                        var axial=Vector3.ProjectOnPlane(body.transform.up,outward);
-                        var release=outward*Mathf.Clamp(reserve,-.0002f,.0003f)-axial*releaseYieldM;
-                        planned |= sampler.handDriver.TryPlanPadMotion(j,tip,pad.HandSurfaceWorldM,release,padPlan);
-                    }
                     if (direction > 0 && reserve > .00001f)
                         planned |= sampler.handDriver.TryPlanPadMotion(j, tip, pad.HandSurfaceWorldM,
                             pad.Surface.SurfaceNormalWorld * Mathf.Min(reserve, .0003f), padPlan);
@@ -564,6 +555,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                             body.transform.up) * direction;
                         stroke = .00002f + .00008f * Mathf.Clamp01(skew / activeGeometry.cylinderRadiusM);
                     }
+                    if(j==0 && (obs.SupportMask&4)!=0)stroke=thumbYieldM;
                     delta = correction - Vector3.ProjectOnPlane(body.transform.up, n) * (stroke * direction);
                     if (j == 1 && (obs.SupportMask & 4) != 0)
                     {
