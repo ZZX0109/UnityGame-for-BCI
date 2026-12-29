@@ -55,10 +55,22 @@ namespace Neuralife.VirtualHand.PlayTests.R19
             var wait=new WaitForFixedUpdate();
             try
             {
+                // The arm's FixedUpdate runs before the desktop recorder submits.
+                // Prime the first command, then sample after each actual arm tick.
+                // Close the stream before EOF can synthesize a release request.
+                yield return wait;
+                Assert.True(rec.Replaying,rec.ReplayEndReason);
+                int start=desk.ManualStep;
                 for(int i=0;i<count;i++)
                 {
+                    if(i==count-1)
+                    {
+                        Debug.Log($"[LastSubmit] {id} state={last.State} owner={last.Owner} transfers={desk.TransferCount}");
+                        rec.End();
+                    }
                     yield return wait;
-                    Assert.True(rec.Replaying,rec.ReplayEndReason);
+                    if(i<count-1)Assert.True(rec.Replaying,rec.ReplayEndReason);
+                    Assert.AreEqual(start+i+1,desk.ManualStep,"No skipped observation step");
                     Assert.True(desk.TryGetManualGraspFeedback(id,out var fb));
                     Assert.LessOrEqual(desk.executor.ActiveBindingCount,1);
                     int step=56+i;

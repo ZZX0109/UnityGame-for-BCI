@@ -1191,6 +1191,8 @@ namespace Neuralife.VirtualHand.PlayTests
                 yield return null;
             }
             for (int i = 0; i < 8; i++) yield return null;
+            if (router.ActiveObjectByActor.Count != 0)
+                LogConcurrentTips(driver, aTarget, FingerContactFinger.Index, bTarget, FingerContactFinger.Middle);
             Assert.That(router.ActiveObjectByActor, Is.Empty,
                 "both concurrent contacts must release without leaving a held key");
             Assert.That(router.keyboard.Trace.Count(x => x.Kind == "Up" &&
@@ -1678,6 +1680,8 @@ namespace Neuralife.VirtualHand.PlayTests
                 driver.softwarePoseSource.boardFrame);
             for (int i = 0; i < 8; i++) yield return null;
 
+            if (driver.piano.Player.OnsetCount != 2)
+                LogConcurrentTips(driver, e4, FingerContactFinger.Ring, c4, FingerContactFinger.Middle);
             Assert.That(driver.piano.Player.OnsetCount, Is.EqualTo(2),
                 "both actual fingertip contacts must create one piano onset each; " +
                 driver.piano.Player.SummaryLine());
@@ -2088,6 +2092,31 @@ namespace Neuralife.VirtualHand.PlayTests
                 controls.wristLocalPosition += board.InverseTransformVector(error);
                 for (int settle = 0; settle < 3; settle++) yield return null;
             }
+        }
+
+        // Read only after the original observation window. No additional
+        // input, wait, hand correction or layout changes during a failed trial.
+        private static void LogConcurrentTips(IntegratedDexterousInputLabDriver driver,
+            GraspGeometryTarget leftKey, FingerContactFinger leftDigit,
+            GraspGeometryTarget rightKey, FingerContactFinger rightDigit)
+        {
+            var router = driver.contactRouter;
+            var board = driver.softwarePoseSource.boardFrame;
+            void Log(int side, GraspGeometryTarget key, FingerContactFinger digit)
+            {
+                var sampler = router.handSamplers[side];
+                if (!sampler.TryGetTipTransform(digit, out var tip, out _)) return;
+                var requested = (side == 0 ? driver.softwarePoseSource.left : driver.softwarePoseSource.right).wristLocalPosition;
+                var wrist = sampler.skinRenderer.GetComponentInParent<FirstPersonWrist>();
+                if (!wrist) return;
+                var displayed = board.InverseTransformPoint(wrist.transform.position);
+                var error = board.InverseTransformVector(tip.position - key.transform.position);
+                Debug.Log($"[ConcurrentTip] side={side} digit={digit} key={key.targetId} " +
+                    $"wristMm={requested*1000:F3} constrainedMm={displayed*1000:F3} tipMinusCenterMm={error*1000:F3}");
+            }
+            Log(0, leftKey, leftDigit);
+            Log(1, rightKey, rightDigit);
+            Debug.Log("[ConcurrentRouter] " + router.ExportDiagnostics());
         }
 
         private static IEnumerator MoveTwoFingerTipsToPoints(
