@@ -175,6 +175,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             public float slip_limit_m;
             public string fault_injection;
             public float impulse_velocity_delta_mps;
+            public float passive_contact_impulse_ns;
             public float pre_drop_position_error_m;
             public float injected_slip_limit_m;
             public string pose_source;
@@ -749,6 +750,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 targetBindingGeneration);
             if (hasObservation && executorOutcome.Terminal == PhysicalGraspTerminal.SlipDropped.ToString())
                 contactDriver.host.NotifyPhysicalSlip(target.objectId, FingerContactHand.Left, identity.Epoch);
+
+            float passiveContactImpulseNs = 0f;
+            if (stage.Action == StageAction.SlipThresholdFailure && _slipLimitOverridden &&
+                skinClear && target.shape == GraspGeometryTarget.SurfaceShape.Sphere &&
+                !executor.TryGetBinding(target.objectId, out _) &&
+                !contactDriver.host.TryGetGraspOwner(target.objectId, out _) &&
+                sampler.TryReadAcceptedSkin(identity.Epoch, identity.Revision, out var releasedSkin))
+                passiveContactImpulseNs = ResolveReleasedSphereContact(body.body,
+                    target.sphereRadiusM, releasedSkin, Time.fixedDeltaTime);
+
             if (targetRequestAccepted)
             {
                 _lastTargetAccepted = executorOutcome.CommitCount == 1 &&
@@ -770,7 +781,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if(transfer)_transferGeneration=live?afterStep.BindingGeneration:0;
             Record(stage, target, body, hasObservation, identity, palmPose,
                 timestampS, anchorRefusal, executorOutcome,
-                targetRequestAccepted, targetRequestPreviewClamped);
+                targetRequestAccepted, targetRequestPreviewClamped, passiveContactImpulseNs);
 
             if (stage.Action == StageAction.Acquire)
             {
@@ -906,6 +917,39 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     ForceMode.VelocityChange);
                 _faultImpulseVelocityMps += impulse;
             }
+        }
+
+        // During fault injection the hand pose stays fixed. Once the joint has
+        // actually released, constrain only inward normal travel against the
+        // accepted skin for the next physics step. No attraction or friction.
+        static float ResolveReleasedSphereContact(Rigidbody body, float radius,
+            IReadOnlyList<Vector3> skin, float dt)
+        {
+            if (!body || body.isKinematic || !(radius > 0f) || !(dt > 0f))
+                return 0f;
+            Vector3 centre = body.position;
+            Vector3 free = body.velocity + (body.useGravity ? Physics.gravity * dt : Vector3.zero);
+            if (!Finite(centre) || !Finite(free)) return 0f;
+
+            const float roundoffM = 0.000005f;
+            float reach = radius + free.magnitude * dt;
+            Vector3 resolved = free;
+            for (int i = 0; i < skin.Count; i++)
+            {
+                Vector3 offset = centre - skin[i];
+                if (offset.sqrMagnitude >= reach * reach) continue;
+                float distance = offset.magnitude;
+                if (!(distance > 0f)) continue;
+                Vector3 normal = offset / distance;
+                float closing = -Vector3.Dot(resolved, normal);
+                float allowed = Mathf.Max(0f, distance - radius - roundoffM) / dt;
+                if (closing > allowed)
+                    resolved += normal * (closing - allowed);
+            }
+            Vector3 impulse = body.mass * (resolved - free);
+            if (!Finite(impulse) || !(impulse.sqrMagnitude > 0f)) return 0f;
+            body.AddForce(impulse, ForceMode.Impulse);
+            return impulse.magnitude;
         }
 
         void RestoreSlipLimit()
@@ -2167,7 +2211,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             bool hasObservation, GraspObservationIdentity identity, Pose palmPose,
             double timestampS, string anchorRefusal,
             ExecutorStepOutcome executorOutcome, bool targetRequestAccepted,
-            bool targetRequestPreviewClamped)
+            bool targetRequestPreviewClamped, float passiveContactImpulseNs)
         {
             bool hasBinding = executor.TryGetBinding(target.objectId,
                 out PhysicalGraspBindingSnapshot binding);
@@ -2335,6 +2379,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     ? "RIGIDBODY_VELOCITY_CHANGE_AND_TEMP_SLIP_LIMIT"
                     : string.Empty,
                 impulse_velocity_delta_mps = _faultImpulseVelocityMps,
+                passive_contact_impulse_ns = passiveContactImpulseNs,
                 pre_drop_position_error_m = _faultPreDropErrorM,
                 injected_slip_limit_m = _faultInjectedSlipLimitM,
                 pose_source = "UNITY_RIGIDBODY_TRANSFORM",

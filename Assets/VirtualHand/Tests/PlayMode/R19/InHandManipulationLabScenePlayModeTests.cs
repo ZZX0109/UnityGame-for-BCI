@@ -695,6 +695,14 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 value.pre_drop_position_error_m >
                     value.injected_slip_limit_m &&
                 !value.direct_object_transform_write), Is.True);
+            Assert.That(fault.All(value => value.whole_skin_clear &&
+                !value.support_collision_ignored && !value.direct_object_transform_write &&
+                !value.manipulation_counted), Is.True);
+            Assert.That(fault.Any(value => value.passive_contact_impulse_ns > 0f), Is.True,
+                "The released ball must encounter the stationary hand in this fault replay.");
+            Assert.That(driver.Records.Where(value => value.passive_contact_impulse_ns != 0f)
+                .All(value => value.phase == "slip_limit_failure" && !value.has_owner &&
+                    !value.constraint_active && float.IsFinite(value.passive_contact_impulse_ns)), Is.True);
             Assert.That(fault.SkipWhile(value =>
                     value.terminal != PhysicalGraspTerminal.SlipDropped.ToString())
                 .All(value => !value.has_owner && !value.constraint_active), Is.True,
@@ -1016,6 +1024,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 Quaternion turn=default;
                 int id=-1,mask=0,n=0;
                 int firstSupportViolation=0;
+                int firstSlipViolation=0;
                 var cylinderAudit = new CylinderAudit();
                 ulong generation=0;
                 bool held=false,wasBound=false, captured=false;
@@ -1095,6 +1104,7 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                                 target.cylinderRadiusM,target.cylinderHeightM*.5f);
                     }
                     string face="";
+                    float faceGapM = float.NaN;
                     if(sphere)
                     {
                         for(int i=0;i<faces.Length;i+=3)
@@ -1104,7 +1114,8 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                             if(lower>0 && lower*lower>=a.sqrMagnitude*min)continue;
                             min=Mathf.Min(min,SlideAudit.Triangle(a,b,c));
                         }
-                        face=((Mathf.Sqrt(min)-target.sphereRadiusM)*1000).ToString("F6",System.Globalization.CultureInfo.InvariantCulture);
+                        faceGapM = Mathf.Sqrt(min) - target.sphereRadiusM;
+                        face=(faceGapM*1000).ToString("F6",System.Globalization.CultureInfo.InvariantCulture);
                     }
                     // Keep infinite-plane clearance separate from actual shape
                     // overlap. ComputePenetration queries geometry even for an
@@ -1147,6 +1158,10 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                         (entered || vertex < 0f || !float.IsFinite(dy) || dy < 0f || !tableClear ||
                          row.support_collision_ignored))
                         firstSupportViolation = n+1;
+                    if (scenario == InHandManipulationScenario.SlipDropRecovery && firstSlipViolation == 0 &&
+                        (!float.IsFinite(faceGapM) || faceGapM < 0f || !float.IsFinite(vertex) || vertex < 0f ||
+                         !float.IsFinite(dy) || dy < 0f || !tableClear || row.support_collision_ignored))
+                        firstSlipViolation = n+1;
                     bool supported=bound && row.has_owner && row.constraint_active && row.active_finger_mask!=0;
                     bool lost=same && held && !supported;
                     bool change=same && mask!=0 && mask!=row.active_finger_mask;
@@ -1160,6 +1175,8 @@ namespace Neuralife.VirtualHand.PlayTests.R19
                 Assert.True(driver.AutoComplete && n>0,scenario.ToString());
                 Assert.AreEqual(0, firstSupportViolation,
                     "Y cylinder: first step with skin or table intrusion or missing table collisions");
+                Assert.AreEqual(0, firstSlipViolation,
+                    "Slip recovery: first step with skin or table intrusion or missing table collisions");
             }
             finally{UnityEngine.Object.Destroy(mesh);}
         }
