@@ -314,15 +314,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         // One reference per motion. The editor can compare candidate wrist
         // frames without changing the next action or the default pose.
         Quaternion cutPivot=Quaternion.Euler(0,-5,0);
-        Vector4 indexFold=new Vector4(.25f,.72f,.96f,.02f);
-        float cutSetbackM=.012f;
+        Vector4 indexFold=new Vector4(.21f,.59f,.88f,.015f);
+        float cutSetbackM=.018f;
+        float thumbPlane=.12f;
         IEnumerator Cut()
         {
             // Fold the distal joints before lowering the palm. The proximal
             // joint remains above the shoulder. Contact still requires real
             // opposing pads on the uncut end.
             Vector4 fold=indexFold;
-            var left=Digits(.82f,.51f,.55f,.35f,fold.x+.08f,fold.y,fold.z,fold.w,.49f,.76f,.71f,.5f,.56f,.79f,.66f,.5f,.69f,.78f,.66f,.5f);
+            var left=Digits(.94f,.70f,.62f,thumbPlane,fold.x+.08f,fold.y,fold.z,fold.w,.49f,.76f,.71f,.5f,.56f,.79f,.66f,.5f,.69f,.78f,.66f,.5f);
             var right=Digits(.71f,.41f,.46f,.34f,.528f,.868f,.588f,.5f,.564f,.904f,.614f,.5f,.612f,.942f,.662f,.5f,.629f,.889f,.569f,.5f);
             var home=Item(605).position;
             var food=Item(603).position;
@@ -368,7 +369,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             yield return ReachPair(lp,rp,qr0,46);
             yield return ReachPair(l+up,r+up,qr,78);
             Phase="左手扣稳土豆 · 右手包握刀柄";
-            var pre=HalfClose(Digits(.77f,.49f,.53f,.34f,0,0,0,.5f,.36f,.68f,.63f,.5f,.47f,.73f,.58f,.5f,.65f,.72f,.60f,.5f),.87f);
+            var pre=HalfClose(Digits(.74f,.38f,.40f,thumbPlane,0,0,0,.5f,.36f,.68f,.63f,.5f,.47f,.73f,.58f,.5f,.65f,.72f,.60f,.5f),.87f);
             for(int i=0;i<4;i++)pre[4+i]=fold[i];
             // Leave the middle finger raised until the thumb and the folded
             // index have reached the short end. Close it with the other pads.
