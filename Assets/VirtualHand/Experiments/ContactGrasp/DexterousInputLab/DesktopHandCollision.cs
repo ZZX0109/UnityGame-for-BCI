@@ -107,8 +107,54 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             }
         }
 
+        // A desktop control can be pushed well past the other wrist. Only
+        // integrate fresh pressure from the displayed pose until the control
+        // comes back across it. Repeated input must not replay old overtravel.
+        private static float DepthTarget(float displayed, float prior, float raw)
+        {
+            if (Mathf.Abs(prior - displayed) <= Epsilon ||
+                (prior - displayed) * (raw - displayed) <= 0f)
+                return raw;
+            float delta = raw - prior;
+            // Reversing within the blocked interval just removes pressure.
+            // A large slider reset must never launch the hand past its target.
+            return delta * (raw - displayed) > 0f ? displayed + delta : displayed;
+        }
+
+        internal static void LimitPianoMotion(SkinBounds leftSkin, SkinBounds rightSkin,
+            Vector3 previousLeft, Vector3 previousRight, Vector3 priorLeftRaw, Vector3 priorRightRaw,
+            ref Vector3 leftTarget, ref Vector3 rightTarget)
+        {
+            float leftStroke = leftTarget.y - priorLeftRaw.y;
+            float rightStroke = rightTarget.y - priorRightRaw.y;
+            leftTarget.z = DepthTarget(previousLeft.z, priorLeftRaw.z, leftTarget.z);
+            rightTarget.z = DepthTarget(previousRight.z, priorRightRaw.z, rightTarget.z);
+            float requestedSum = leftTarget.z + rightTarget.z;
+
+            LimitMotion(leftSkin, rightSkin, previousLeft, previousRight, ref leftTarget, ref rightTarget, true);
+
+            // The normal solver already splits opposing depth inputs. On a
+            // common stroke both hands can also yield along the keys. Preserve
+            // their swept relative path by adding the same translation to both.
+            // Pay for it from the common vertical distance, so a resting hand
+            // cannot be pushed and a tiny stroke cannot cause a large slide.
+            if (leftStroke * rightStroke <= 0f) return;
+            float sign = Mathf.Sign(leftStroke);
+            float common = Mathf.Min(Mathf.Abs(leftStroke), Mathf.Abs(rightStroke));
+            common = Mathf.Min(common, (leftTarget.y - previousLeft.y) * sign);
+            common = Mathf.Min(common, (rightTarget.y - previousRight.y) * sign);
+            if (common <= Epsilon) return;
+
+            float shift = Mathf.Clamp((requestedSum - (leftTarget.z + rightTarget.z)) * .5f, -common, common);
+            if (Mathf.Abs(shift) <= Epsilon) return;
+            float vertical = Mathf.Sqrt(Mathf.Max(0f, common * common - shift * shift));
+            var transfer = new Vector3(0f, sign * (vertical - common), shift);
+            leftTarget += transfer;
+            rightTarget += transfer;
+        }
+
         public static void LimitMotion(SkinBounds leftSkin, SkinBounds rightSkin, Vector3 previousLeft,
-            Vector3 previousRight, ref Vector3 leftTarget, ref Vector3 rightTarget)
+            Vector3 previousRight, ref Vector3 leftTarget, ref Vector3 rightTarget, bool piano = false)
         {
             Vector3 left = previousLeft;
             Vector3 right = previousRight;
@@ -129,12 +175,25 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 if (normal == Vector3.zero || inward <= Epsilon) break;
 
                 float leftShare = leftInward / (leftInward + rightInward);
-                leftTarget -= normal * (inward * leftShare);
-                rightTarget += normal * (inward * (1f - leftShare));
+                Vector3 correction = SlideDirection(normal, piano);
+                leftTarget -= correction * (inward * leftShare);
+                rightTarget += correction * (inward * (1f - leftShare));
             }
 
             leftTarget = left;
             rightTarget = right;
+        }
+
+        // Keep a stroke in its lane. Both YZ and XZ support planes can absorb
+        // contact along the length of a key. A normal-only XZ correction would
+        // turn a blocked depth request into lateral motion across adjacent keys.
+        // Pure X and Y faces still stop the stroke. dot(correction, normal) is one.
+        // Re-sweep the new path against all regions, including both forearms.
+        internal static Vector3 SlideDirection(Vector3 normal, bool piano)
+        {
+            if (piano && Mathf.Abs(normal.z) > 0.5f)
+                return Vector3.forward / normal.z;
+            return normal;
         }
 
         public static bool RepairOverlap(SkinBounds leftSkin, SkinBounds rightSkin, Vector3 priorSeparation,
