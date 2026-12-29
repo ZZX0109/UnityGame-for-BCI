@@ -164,6 +164,19 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             playback=new StreamReader(path);
             source="Replay";
         }
+        internal void ReplayPreset(MemoryStream trajectory)
+        {
+            if(lab && lab.EegOwnsRightFingers){
+                trajectory.Dispose();
+                ReplayEndReason="eeg_active";
+                return;
+            }
+            End();
+            prior=null;
+            ReplayEndReason="";
+            playback=new StreamReader(trajectory);
+            source="Replay";
+        }
         static bool ValidChannels(float[] values)
         {
             if(values==null || values.Length!=20) return false;

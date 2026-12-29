@@ -30,7 +30,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         PhysicalGraspLabDriver lab;
         HoiRecorder rec;
         BilateralTaskId task;
-        string file;
+        MemoryStream trajectory;
         bool started,one;
         float speed=1,oldTime,oldMax;
         int pending;
@@ -47,11 +47,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             task=menu.Selected;
             if(!Guided){
             var root=Path.GetFullPath(Path.Combine(Application.dataPath,"..","Trajectories"));
-            file=Path.Combine(Application.temporaryCachePath,"NL-"+Guid.NewGuid().ToString("N")+".ndjson");
+            // Decode the bundled preset before admitting input. A Windows player
+            // need not have a writable cache and never needs a temporary recording.
             try{
                 using(var raw=File.OpenRead(Path.Combine(root,task+".ndjson.gz")))
                 using(var zip=new GZipStream(raw,CompressionMode.Decompress))
-                using(var output=File.Create(file))zip.CopyTo(output);
+                {
+                    trajectory=new MemoryStream();
+                    zip.CopyTo(trajectory);
+                    trajectory.Position=0;
+                }
             }catch(Exception e){Message="轨迹不可用 "+e.Message;Clean();return false;}
             }
             // SelectSource already restarts the active task. Preserve the manual desk camera and diagnostics filter.
@@ -97,7 +102,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 if(driver.ManualStep<Settle[(int)task])return;
                 started=true;Message="";
                 if(Guided)return;
-                rec.Replay(file);
+                rec.ReplayPreset(trajectory);
+                trajectory=null; // Reader takes ownership, including refusal.
                 if(!rec.Replaying)Finish("输入被拒绝");
                 return;
             }
@@ -145,7 +151,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if(!Paused)Time.timeScale=speed;
         }
         public void Step(){if(Running && Paused&&!Completed){one=true;Paused=false;Time.timeScale=.1f;}}
-        void Clean(){if(!string.IsNullOrEmpty(file)&&File.Exists(file))File.Delete(file);file=null;}
+        void Clean(){trajectory?.Dispose();trajectory=null;}
         void Cancel(){
             if(!Running)return;
             Running=false;Paused=one=false;
