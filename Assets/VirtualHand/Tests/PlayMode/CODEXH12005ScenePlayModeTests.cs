@@ -1134,24 +1134,33 @@ namespace Neuralife.VirtualHand.PlayTests
             ElenaSkinContactSampler leftSampler = router.handSamplers[(int)FingerContactHand.Left];
             ElenaSkinContactSampler rightSampler = router.handSamplers[(int)FingerContactHand.Right];
             SetFingerPoseAtTarget(left, board, aTarget, FingerContactHand.Left,
-                FingerContactFinger.Index, true);
+                FingerContactFinger.Index, true, concurrent: true);
             SetFingerPoseAtTarget(right, board, bTarget, FingerContactHand.Right,
-                FingerContactFinger.Middle, true);
+                FingerContactFinger.Middle, true, concurrent: true);
             for (int i = 0; i < 4; i++) yield return null;
 
             Vector3 aPoint = aTarget.transform.position;
             Vector3 bPoint = bTarget.transform.position;
             Vector3 aApproach = aPoint + aProjection.SurfaceNormalWorld * 0.04f;
             Vector3 bApproach = bPoint + bProjection.SurfaceNormalWorld * 0.04f;
-            yield return MoveTwoFingerTipsToPoints(left, leftSampler,
-                FingerContactFinger.Index, aApproach,
-                right, rightSampler, FingerContactFinger.Middle, bApproach, board);
-
-            // Correct both real fingertip transforms together so rig smoothing
-            // cannot leave one target short of the frozen contact threshold.
-            yield return MoveTwoFingerTipsToPoints(left, leftSampler,
-                FingerContactFinger.Index, aPoint,
-                right, rightSampler, FingerContactFinger.Middle, bPoint, board);
+            // Align at hover, then apply one bounded stroke to each wrist. The
+            // cap guard must not cause the input to integrate the blocked motion.
+            yield return MoveFingerTipToPoint(left, board, leftSampler,
+                FingerContactFinger.Index, aApproach);
+            yield return MoveFingerTipToPoint(right, board, rightSampler,
+                FingerContactFinger.Middle, bApproach);
+            Vector3 leftHover = left.wristLocalPosition;
+            Vector3 rightHover = right.wristLocalPosition;
+            Vector3 leftStroke = board.InverseTransformVector(
+                aPoint - aApproach - aProjection.SurfaceNormalWorld * 0.022f);
+            Vector3 rightStroke = board.InverseTransformVector(
+                bPoint - bApproach - bProjection.SurfaceNormalWorld * 0.022f);
+            for (int step = 1; step <= 4; step++)
+            {
+                left.wristLocalPosition = leftHover + leftStroke * (step / 4f);
+                right.wristLocalPosition = rightHover + rightStroke * (step / 4f);
+                for (int settle = 0; settle < 3; settle++) yield return null;
+            }
             for (int i = 0; i < 8; i++) yield return null;
 
             FingertipTextEvent[] downs = router.keyboard.Trace
@@ -1184,10 +1193,8 @@ namespace Neuralife.VirtualHand.PlayTests
 
             for (int step = 1; step <= 4; step++)
             {
-                left.wristLocalPosition += board.InverseTransformVector(
-                    (aApproach - aPoint) * 0.25f);
-                right.wristLocalPosition += board.InverseTransformVector(
-                    (bApproach - bPoint) * 0.25f);
+                left.wristLocalPosition = leftHover + leftStroke * (1f - step / 4f);
+                right.wristLocalPosition = rightHover + rightStroke * (1f - step / 4f);
                 yield return null;
             }
             for (int i = 0; i < 8; i++) yield return null;
@@ -1656,8 +1663,8 @@ namespace Neuralife.VirtualHand.PlayTests
 
             Vector3 c4Point = c4.transform.position;
             Vector3 e4Point = e4.transform.position;
-            Vector3 c4Approach = c4Point + c4Center.SurfaceNormalWorld * 0.04f;
-            Vector3 e4Approach = e4Point + e4Center.SurfaceNormalWorld * 0.04f;
+            Vector3 c4Approach = c4Point + c4.transform.up * 0.04f;
+            Vector3 e4Approach = e4Point + e4.transform.up * 0.04f;
             InteractiveHandPoseController.HandControls right = driver.softwarePoseSource.right;
             InteractiveHandPoseController.HandControls left = driver.softwarePoseSource.left;
             ElenaSkinContactSampler rightSampler = router.handSamplers[(int)FingerContactHand.Right];
@@ -1672,10 +1679,15 @@ namespace Neuralife.VirtualHand.PlayTests
             yield return MoveFingerTipToPoint(left, driver.softwarePoseSource.boardFrame,
                 leftSampler, FingerContactFinger.Ring, e4Approach);
 
-            yield return MoveTwoFingerTipsToPoints(
-                right, rightSampler, FingerContactFinger.Middle, c4Point,
-                left, leftSampler, FingerContactFinger.Ring, e4Point,
-                driver.softwarePoseSource.boardFrame);
+            // Let each tip cross the key's approach region from above.
+            for (int step = 1; step <= 4; step++)
+            {
+                float fraction = step / 4f;
+                yield return MoveTwoFingerTipsToPoints(
+                    right, rightSampler, FingerContactFinger.Middle, Vector3.Lerp(c4Approach, c4Point, fraction),
+                    left, leftSampler, FingerContactFinger.Ring, Vector3.Lerp(e4Approach, e4Point, fraction),
+                    driver.softwarePoseSource.boardFrame);
+            }
             for (int i = 0; i < 8; i++) yield return null;
 
             Assert.That(driver.piano.Player.OnsetCount, Is.EqualTo(2),
@@ -1865,7 +1877,7 @@ namespace Neuralife.VirtualHand.PlayTests
         private static void SetFingerPoseAtTarget(
             InteractiveHandPoseController.HandControls controls, Transform board,
             GraspGeometryTarget target, FingerContactHand hand,
-            FingerContactFinger finger, bool aboveSurface)
+            FingerContactFinger finger, bool aboveSurface, bool concurrent = false)
         {
             int fingerIndex = (int)finger;
             strokes.Remove(controls);
@@ -1879,7 +1891,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 if(fingerIndex==0 && target.boxSizeM.x>.06f)
                     stroke.bias=board.right*(hand==FingerContactHand.Left?-.024f:.024f);
                 strokes.Add(controls,stroke);
-                if(!driver.keyboard.IsShiftHeld)
+                if(!concurrent && !driver.keyboard.IsShiftHeld)
                 {
                     var idle=hand==FingerContactHand.Left ? driver.softwarePoseSource.right : driver.softwarePoseSource.left;
                     idle.wristLocalPosition=new Vector3(hand==FingerContactHand.Left?.31f:-.19f,.16f,-.16f);
