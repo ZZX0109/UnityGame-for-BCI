@@ -6,6 +6,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using Neuralife.VirtualHand.Interaction;
 using Neuralife.VirtualHand.Experiments.PhysicalGrasp;
 
 namespace Neuralife.VirtualHand.PlayTests
@@ -168,6 +169,93 @@ namespace Neuralife.VirtualHand.PlayTests
                 }
                 finally { Object.DestroyImmediate(skin); Object.DestroyImmediate(hull); }
             }
+        }
+
+        // The original ADL opening test measures the grasp root and handle.
+        // Independently inspect both accepted skins against the rest of the
+        // workpiece, every detached slice and the blade after physics.
+        [UnityTest,Timeout(900000)]
+        public IEnumerator C_CutFreeSurfaces()
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode("Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity",
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var menu=Object.FindObjectOfType<BilateralTaskMenu>();
+            Assert.True(menu.BeginTask(BilateralTaskId.CutPotato));
+            yield return new WaitForSeconds(1.2f);
+            var app=menu.GetComponent<AdlPresetPlayer>();
+            Assert.True(app.Play(),app.Message);
+            var lab=menu.lab;
+            int[] items={603,605},remaining={0,0},count={0,0};
+            bool[] had={false,false};
+            int last=-1,through=0,queries=0,opening=0,approach=0;
+            float depth=0;
+            MeshCollider[] surfaces=null;
+            try
+            {
+                while(app.Running && !app.Completed)
+                {
+                    yield return null;
+                    if(lab.ManualStep==last)continue;
+                    last=lab.ManualStep;
+                    for(int i=0;i<2;i++)
+                    {
+                        bool bound=lab.executor.TryGetBinding(items[i],out var b) && b.Valid;
+                        if(had[i] && !bound)
+                        {
+                            Assert.False(lab.contactDriver.ManualIntent[i],"Dropped while still requested");
+                            remaining[i]=12;
+                            surfaces=null;
+                        }
+                        had[i]=bound;
+                    }
+                    bool before=app.Frame>=170 && app.Frame<=248;
+                    if(!before && remaining[0]+remaining[1]==0)continue;
+                    if(surfaces==null)surfaces=Object.FindObjectsByType<MeshCollider>(FindObjectsInactive.Exclude,FindObjectsSortMode.None)
+                        .Where(m=>m.name=="Tail hull" || m.name=="Slice hull" || m.name=="Chef knife").ToArray();
+                    Assert.AreEqual(before?2:5,surfaces.Length);
+                    for(int h=0;h<2;h++)
+                    {
+                        Assert.True(lab.contactDriver.TryGetLatestAuthorizedPalm((FingerContactHand)h,out var key,out _,out _));
+                        var sampler=lab.ManualSampler(h==0?SeatedHandSide.Left:SeatedHandSide.Right);
+                        Assert.True(sampler.TryReadAcceptedSkin(key.Epoch,key.Revision,out var skin));
+                        foreach(var surface in surfaces)
+                        {
+                            Assert.True(surface.enabled && surface.convex && !surface.isTrigger);
+                            var bounds=surface.bounds;
+                            Vector3 center=Vector3.zero;
+                            var vertices=surface.sharedMesh.vertices;
+                            foreach(var p in vertices)center+=p;
+                            center=surface.transform.TransformPoint(center/vertices.Length);
+                            for(int k=0;k<skin.Count;k++)
+                            {
+                                var p=skin[k];
+                                if(!bounds.Contains(p))continue;
+                                var normal=(p-center).normalized;
+                                queries++;
+                                if(!surface.Raycast(new Ray(p+.4f*normal,-normal),out var hit,.8f))
+                                    Assert.Fail($"No convex entry at {last} {surface.name} {k}");
+                                float d=Vector3.Dot(hit.point-p,hit.normal);
+                                if(!float.IsFinite(d))Assert.Fail("Invalid convex surface distance");
+                                if(d<=NoiseM)continue;
+                                if(before)approach++;else opening++;
+                                if(through++==0 || d>depth+.0001f)
+                                    Debug.Log($"[FreeSurface] frame={app.Frame} step={last} hand={h} surface={surface.name} vertex={k} depthMm={1000*d:F5}");
+                                depth=Mathf.Max(depth,d);
+                            }
+                        }
+                        if(remaining[h]>0){remaining[h]--;count[h]++;}
+                    }
+                }
+                Assert.True(app.Completed && app.Scored && !menu.HasAnyBinding,app.Message);
+                Debug.Log($"[FreeSurface] releaseSteps={count[0]}/{count[1]} rays={queries} entry={approach} open={opening} maxMm={1000*depth:F5}");
+                Assert.AreEqual(12,count[0]);
+                Assert.AreEqual(12,count[1]);
+                Assert.Positive(queries);
+                Assert.Zero(opening,"Contact with free surfaces after opening");
+                Assert.Zero(approach,"Contact with free surfaces while approaching");
+            }
+            finally { if(app.Running)app.ResetDesk(false); }
         }
 
         [UnityTest,Timeout(900000)]
