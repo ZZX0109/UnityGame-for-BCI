@@ -148,6 +148,15 @@ namespace Neuralife.VirtualHand.PlayTests
        float gap,Vector3 center,Vector3 velocity,Vector3 angular,Vector3 wrist)>(
        task==BilateralTaskId.UnscrewLid?16384:task==BilateralTaskId.CutPotato?2048:0);
    int worstMotion=-1;
+   var opening=new System.Collections.Generic.List<(int id,int hand,int frame,int since,
+       float gap,Vector3 requested,Vector3 applied,int step,Neuralife.VirtualHand.Interaction.Geometry.GraspGeometryTarget prop)>(768);
+   var solved=new System.Collections.Generic.List<(int id,int frame,int tick,float gap)>(768);
+   bool capture=System.Environment.GetEnvironmentVariable("NL_ADL_CAPTURE")=="1";
+   var captured=new System.Collections.Generic.HashSet<int>();
+   int checkedCount=0;
+   var releasedAt=new System.Collections.Generic.Dictionary<(int item,int hand),int>();
+   int missingReleaseSamples=0;
+   int collections=System.GC.CollectionCount(0);
    var trialStart=Time.realtimeSinceStartupAsDouble;
    void SampleStep(PhysicalGraspLabDriver driver){
      int bindings=0;
@@ -156,12 +165,33 @@ namespace Neuralife.VirtualHand.PlayTests
        var body=item.GetComponent<Rigidbody>();
        int owner=driver.executor.TryGetBinding(id,out var snapshot)&&snapshot.Valid?(int)snapshot.OwnerHand:-1;
        for(int h=0;h<2;h++){
+         var pair=(id,h);
+         bool released=false;
+         int since=0;
+         if(task==BilateralTaskId.UnscrewLid || task==BilateralTaskId.CutPotato){
+           if(owner>=0 || driver.contactDriver.ManualIntent[h]) releasedAt.Remove(pair);
+           else if(owners.TryGetValue(id,out var prior) && prior==h)releasedAt[pair]=driver.ManualStep;
+           if(releasedAt.TryGetValue(pair,out var start)){
+             since=driver.ManualStep-start;
+             released=since<12;
+           }
+         }
          if(!driver.contactDriver.TryGetManualGraspProximity(
              (Neuralife.VirtualHand.Interaction.FingerContactHand)h,id,out var p)||
-             float.IsNaN(p.MinimumSkinDistanceM)||float.IsInfinity(p.MinimumSkinDistanceM))continue;
+             float.IsNaN(p.MinimumSkinDistanceM)||float.IsInfinity(p.MinimumSkinDistanceM)){
+           if(released)missingReleaseSamples++;
+           continue;
+         }
+         if(released){
+           var side=h==0 ? SeatedHandSide.Left : SeatedHandSide.Right;
+           var actual=driver.ManualSampler(side).handDriver.LastControls;
+           var arm=driver.ManualArms;
+           opening.Add((id,h,app.Frame,since,p.MinimumSkinDistanceM,
+             new Vector3(arm.GetHandControlValue(side,4),arm.GetHandControlValue(side,5),arm.GetHandControlValue(side,6)),
+             new Vector3(actual[4],actual[5],actual[6]),driver.ManualStep,item));
+         }
          measured++;
          depth=Mathf.Max(depth,-p.MinimumSkinDistanceM);
-         var pair=(id,h);
          bool adjacent=previousSurface.TryGetValue(pair,out var lastSurface) &&
              lastSurface.step+1==driver.ManualStep;
          if(body && ((task==BilateralTaskId.UnscrewLid && id==607 && h==1) ||
@@ -230,6 +260,27 @@ namespace Neuralife.VirtualHand.PlayTests
        stepCosts.Add((app.Frame,bindings,arms.DeskControlMs,driver.LastManualMs));
      else unsynced++;
    }
+   // ManualStepCompleted precedes PhysX. Read the same accepted hand
+   // against the integrated body once on the next render update.
+   void AfterSolve(){
+     var lab=menu.lab;
+     while(checkedCount<opening.Count){
+       var m=opening[checkedCount++];
+       if(lab.ManualStep!=m.step || !lab.contactDriver.TryGetLatestAuthorizedPalm(
+           (FingerContactHand)m.hand,out var key,out _,out _) ||
+           !lab.ManualSampler(m.hand==0 ? SeatedHandSide.Left : SeatedHandSide.Right)
+               .TryReadAcceptedSkin(key.Epoch,key.Revision,out var skin))continue;
+       var toLocal=m.prop.transform.worldToLocalMatrix;
+       float gap=float.PositiveInfinity;
+       for(int k=0;k<skin.Count;k++)
+         if(m.prop.TryProjectLocal(toLocal.MultiplyPoint3x4(skin[k]),out _,out _,out float d))
+           gap=Mathf.Min(gap,d);
+       if(float.IsFinite(gap))solved.Add((m.id,m.frame,m.since,gap));
+       if(capture && (m.since==0 || m.since==5) && captured.Add(10*m.id+m.since))
+         R19.PhysicalGraspLabScenePlayModeTests.CaptureScene(lab.experimentCamera ? lab.experimentCamera : Camera.main,
+           System.Environment.GetEnvironmentVariable("NL_HAND_OUTPUT"),$"{task}-{m.id}-{m.frame}.png");
+     }
+   }
    menu.lab.ManualStepCompleted+=SampleStep;
    double prev=Time.realtimeSinceStartupAsDouble;
    var times=new System.Collections.Generic.List<double>();
@@ -238,6 +289,7 @@ namespace Neuralife.VirtualHand.PlayTests
    int last=-1;
    bool held=false;
    while(app.Running && !app.Completed && Time.realtimeSinceStartup<end){
+     if(checkedCount<opening.Count)AfterSolve();
      if(task==BilateralTaskId.PourMilk && app.Frame>=180 && app.Frame<330 && !held){
        var left=menu.lab.ManualWrist(Neuralife.VirtualHand.SeatedHandSide.Left);
        var right=menu.lab.ManualWrist(Neuralife.VirtualHand.SeatedHandSide.Right);
@@ -265,6 +317,7 @@ namespace Neuralife.VirtualHand.PlayTests
      yield return null;
    }
    menu.lab.ManualStepCompleted-=SampleStep;
+   AfterSolve();
    if(verifyPhysicsWrites){
      Debug.Log($"[ADL Render] checks={checks} firstMismatch={firstMismatch}");
      Assert.Greater(checks,0);
@@ -272,6 +325,20 @@ namespace Neuralife.VirtualHand.PlayTests
    }
    double seconds=Time.realtimeSinceStartupAsDouble-trialStart;
    Debug.Log($"[ADL Contact] {task} samples={measured} peakOwners={peakBindings} heldObjectTicks={heldTicks} lossWithIntent={lostWithIntent} depthMm={depth*1000:F3} slipMm={slip*1000:F3} duration={seconds:F2} renderFps={times.Count/seconds:F1}");
+   if(task==BilateralTaskId.UnscrewLid || task==BilateralTaskId.CutPotato){
+     Debug.Log($"[ADL Opens] {task} missing={missingReleaseSamples} gc0={System.GC.CollectionCount(0)-collections}");
+     foreach(var group in solved.GroupBy(m=>m.id)){
+       var worst=group.OrderBy(m=>m.gap).First();
+       Debug.Log($"[ADL Solved] {task} id={group.Key} samples={group.Count()} negative={group.Count(m=>m.gap<0)} minMm={1000*worst.gap:F4} frame={worst.frame} tick={worst.tick}");
+     }
+     foreach(var group in opening.GroupBy(m=>m.id)){
+       var worst=group.OrderBy(m=>m.gap).First();
+       int start=worst.frame-worst.since;
+       Debug.Log($"[ADL Release] {task} id={group.Key} hand={worst.hand} events={group.Count(m=>m.since==0)} samples={group.Count()} negative={group.Count(m=>m.gap<0)} minMm={1000*worst.gap:F4} frame={worst.frame} tick={worst.since}");
+       foreach(var m in group.Where(m=>m.frame-m.since==start && m.since<6))
+         Debug.Log($"[ADL Open] {task} id={m.id} frame={m.frame} tick={m.since} mm={1000*m.gap:F4} request={m.requested:F5} applied={m.applied:F5}");
+     }
+   }
    if(worstMotion>=0){
      for(int i=Mathf.Max(0,worstMotion-12);i<=Mathf.Min(motion.Count-1,worstMotion+5);i++){
        var m=motion[i];
