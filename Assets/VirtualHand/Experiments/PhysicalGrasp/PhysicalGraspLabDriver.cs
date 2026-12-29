@@ -550,9 +550,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     if(target.objectId==id && target.wallM>0)target.FingerStopOffsetM=.0004f;
             }
         }
-        internal void ConfigureSideGripApproach()
+        internal void ConfigureSideGripApproach(int cupId)
         {
-            _manualDesk.SideGripApproach=true;
+            _manualDesk.SideGripCupId=cupId;
             foreach(var sampler in _manualDesk.Samplers)
             {
                 sampler.SideGripExecutor=executor;

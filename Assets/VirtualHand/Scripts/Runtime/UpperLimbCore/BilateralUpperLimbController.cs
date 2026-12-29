@@ -1232,19 +1232,20 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (!IsFinite(targetReferenceM) || !targetReferenceRotation.IsFinite())
                 return false;
 
-            if (!TryResolveWristTarget(side, targetReferenceM, targetReferenceRotation,
-                    out Vector3 targetCurrentBodyM, out Quaternion targetCurrentBodyRotation,
-                    out result))
-                return false;
+            if(!TryPrepareWristTarget(side,targetReferenceM,targetReferenceRotation,
+                   out var targetCurrentBodyM,out var targetCurrentBodyRotation,out var request))return false;
             if(origin.HasValue)
             {
+                // A rejected optional approach must not publish a failed wrist input.
                 if(!origin.Value.IsFinite() || !(maxTurnDeg>0f) ||
-                    !bodyController.TryGetUpperLimbGeometry(side,out var geometry))return false;
+                   !_upperLimbRuntime.TrySolveWristTarget(request,romProfile,ikOptions,out var solution,out _))return false;
+                result=solution.ToLegacyResult();
                 var accepted=romProfile.Clamp(result.jointAngles,out _);
-                if(!UpperLimbKinematics.TryForward(geometry,accepted,romProfile,out var fk,out _))return false;
+                if(!UpperLimbKinematics.TryForward(request.geometry,accepted,romProfile,out var fk,out _))return false;
                 var actual=UpperLimbCoordinateFrames.BodyToWorldRotation(bodySpace,fk.wristRotationBody);
                 if(!(Quaternion.Angle(origin.Value,actual)<=maxTurnDeg))return false;
             }
+            else if(!TrySolveSharedWristTarget(side,request,out result))return false;
             EndInputFrameStream(side, "A wrist-target IK command replaced the source-frame stream.");
             bool assistanceChanged = StoreWristTarget(side, targetReferenceM,
                 targetReferenceRotation.normalized, targetCurrentBodyM,

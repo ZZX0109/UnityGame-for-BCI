@@ -126,6 +126,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             public UpperLimbJointAngles JointTarget;
             public Pose DesiredPose;
+            public bool Descending;
         }
 
         public readonly GameObject Root;
@@ -141,7 +142,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         readonly PhysicalGraspExecutor _executor;
         readonly bool[] _hasHeld;
         readonly bool _looseProps;
-        internal bool SideGripApproach { get; set; }
+        internal int? SideGripCupId { get; set; }
+        bool SideGripApproach => SideGripCupId.HasValue;
         bool _passiveSupport;
         int _passiveReceivers;
         readonly ManualGraspFeedback[] _feedback;
@@ -158,9 +160,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         bool TryClearRim(SeatedHandSide side,int hand,float remaining,ref Pose command,out ApproachBudget trial)
         {
             trial=_approachBudget[hand];
-            if(!Arms.TryGetStoppedRim(side,out var prop) ||
-                !GripHints.TryGetValue(prop.objectId,out var hint) || hint!=PhysicalGraspLabDriver.NearCupHint ||
-                Host.TryGetGraspOwner(prop.objectId,out _))return false;
+            if(!(_lastNudge[hand] is WristNudge last) || !last.Descending ||
+               !last.JointTarget.ApproximatelyEquals(JointTarget(side),.0001f) ||
+               !Arms.TryGetStoppedRim(side,out var prop) || SideGripCupId!=prop.objectId ||
+               Host.TryGetGraspOwner(prop.objectId,out _))return false;
             var wrist=Wrists[hand];
             if(trial.rim!=prop)trial=new ApproachBudget{rim=prop,origin=wrist.rotation};
             if(trial.spent>=MaxApproachTurn || !Samplers[hand].TryReadSweepSkin(out var points))return false;
@@ -173,8 +176,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             {
                 Vector3 p=toLocal.MultiplyPoint3x4(vertex);
                 if(Mathf.Abs(p.y-top)>best || Mathf.Abs(Mathf.Sqrt(p.x*p.x+p.z*p.z)-radius)>prop.wallM+best ||
-                    !prop.TryProjectLocal(p,out var projected,out _,out float distance) ||
-                    !float.IsFinite(distance) || distance>=best || projected.y<top-prop.wallM)continue;
+                    !prop.TryProjectLocal(p,out var projected,out var normal,out float distance) ||
+                    !(distance>=0f && distance<best) || normal.y<=0f || projected.y<top-1e-6f)continue;
                 found=true;
                 best=distance;
                 point=vertex;
@@ -185,8 +188,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if(radial.sqrMagnitude<1e-8f || Vector3.Dot(up,Vector3.up)<.99f)return false;
             var axis=Vector3.Cross(point-wrist.position,up+.5f*radial.normalized);
             if(axis.sqrMagnitude<1e-8f)return false;
-            float step=Mathf.Min(.002f,remaining);
-            float degrees=Mathf.Min(2.5f*step/.002f,MaxApproachTurn-trial.spent);
+            float available=MaxApproachTurn-Mathf.Max(trial.spent,Quaternion.Angle(trial.origin,wrist.rotation));
+            float degrees=Mathf.Min(2.5f*Mathf.Min(1f,remaining/.002f),available);
+            float step=.002f*degrees/2.5f;
             if(degrees<.01f)return false;
             var pose=new Pose(wrist.position+Vector3.down*step,Quaternion.AngleAxis(degrees,axis.normalized)*wrist.rotation);
             if(!(Quaternion.Angle(trial.origin,pose.rotation)<=MaxApproachTurn))return false;
@@ -416,7 +420,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Pose command = WristCommandPose(side);
             ApproachBudget trial=default;
             bool guided=false;
-            bool down=SideGripApproach && degrees==0 && offset.y<0 && offset.x==0 && offset.z==0;
+            bool down=SideGripApproach && degrees==0 && float.IsFinite(offset.y) && offset.y<0 && offset.x==0 && offset.z==0;
             if(!down && (degrees!=0 || offset.sqrMagnitude>0 || !SideGripApproach))_approachBudget[index]=default;
             command.position += offset;
             if(degrees!=0) command.rotation=Quaternion.AngleAxis(degrees,axis==default?Vector3.up:axis)*command.rotation;
@@ -453,6 +457,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 }
                 Arms.ikOptions.orientationWeightM=.025f;
             }
+            Pose fallback=command;
             if(SideGripApproach && degrees==0f && offset.sqrMagnitude>0f)
             {
                 bool loaded=false;
@@ -470,6 +475,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     // Translation has no rotation input. Start at the measured
                     // wrist instead of accumulating residual from an old pose.
                     command.rotation=Wrists[index].rotation;
+                    fallback=command;
                     if(down)guided=TryClearRim(side,index,-offset.y,ref command,out trial);
                     RefineWrist(ref Arms.ikOptions);
                     Arms.ikOptions.orientationWeightM=.025f;
@@ -485,6 +491,17 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 accepted=Arms.TrySetWorldWristWithinTurn(side,command.position,command.rotation,
                     UpperLimbInputProvenance.KinematicInference,"physical_grasp_lab_desktop",out result,
                     guided ? (Quaternion?)trial.origin : null,MaxApproachTurn);
+                if(guided && !accepted)
+                {
+                    command=fallback;
+                    guided=false;
+#if UNITY_EDITOR
+                    LastWristRequest=command;
+                    Debug.Log("[RimApproach] rejected probe, using original descent");
+#endif
+                    accepted=Arms.TrySetWristTargetWorld(side,command.position,command.rotation,
+                        UpperLimbInputProvenance.KinematicInference,"physical_grasp_lab_desktop",out result);
+                }
             }
             finally { Arms.ikOptions=options; }
 #if UNITY_EDITOR
@@ -497,7 +514,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 return false;
             }
             if(guided)_approachBudget[index]=trial;
-            _lastNudge[index] = new WristNudge { JointTarget = JointTarget(side), DesiredPose = command };
+            _lastNudge[index] = new WristNudge { JointTarget = JointTarget(side), DesiredPose = command, Descending=down };
             return true;
         }
 

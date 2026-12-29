@@ -120,7 +120,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             _error="";
             lab.ManualArms.ProtectCarriedVessels=!freeCup && id==BilateralTaskId.PourMilk;
-            if(_suite.SideGripDesk) lab.ConfigureSideGripApproach();
+            if(_suite.SideGripDesk) lab.ConfigureSideGripApproach(_suite.Cup.Id);
             if(_suite.DirectCutDesk)_suite.ProtectBlade(lab);
             if(cutDesk || _suite.BottleDesk)
             {
