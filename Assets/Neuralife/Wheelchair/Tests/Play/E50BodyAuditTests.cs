@@ -169,6 +169,7 @@ namespace Neuralife.Wheelchair.Tests
                 }
                 if(room.Perspective==WheelchairIndoor.ViewMode.Driver && name!="empty")
                 {
+                    Assert.AreEqual(name=="Atlas"?.075f:.035f,camera.nearClipPlane,.00001f);
                     Assert.IsTrue(Inside(grip) && Inside(top));
                     Assert.IsFalse(body.HasValue || capBody.HasValue,$"{name} {phase} blocked by rider at {body} / {capBody} m");
                 }
