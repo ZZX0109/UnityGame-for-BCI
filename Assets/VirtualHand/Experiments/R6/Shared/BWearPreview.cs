@@ -144,6 +144,12 @@ namespace Neuralife.Integration
                 Brace.Visible(false,false);
             }
         }
+        public float BoxGapMm(Mesh baked)
+        {
+            var r=(SkinnedMeshRenderer)skin[1];
+            r.BakeMesh(baked,true);
+            return Brace.SkinBoxGap(baked,r.transform.localToWorldMatrix);
+        }
         // Optional diagnostic only. Vertex samples do not certify triangle clearance.
         public float VertexGapMm(Mesh baked)
         {

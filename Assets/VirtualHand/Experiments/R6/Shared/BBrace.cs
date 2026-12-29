@@ -15,6 +15,8 @@ namespace Neuralife.Integration
         readonly List<MeshRenderer> renderers=new List<MeshRenderer>();
         readonly List<bool> marks=new List<bool>();
         readonly Transform root;
+        readonly List<Transform> bars=new List<Transform>();
+        readonly List<Vector3> vertices=new List<Vector3>();
         readonly Material steel,teal,ink,gold,signal;
         readonly Mesh plate,pin,cuff;
         int next;
@@ -118,6 +120,7 @@ namespace Neuralife.Integration
                 go.transform.SetParent(root,false);
                 go.AddComponent<MeshFilter>().sharedMesh=mesh;
                 var rend=go.AddComponent<MeshRenderer>();rend.sharedMaterial=mat;rend.enabled=false;
+                if(label=="P09 · 浮动导杆"||label=="P10 · 食指近节"||label=="中节随动")bars.Add(go.transform);
                 parts.Add(go.transform);renderers.Add(rend);marks.Add(inspect);
             }
             var t=parts[next++];t.SetPositionAndRotation(pos,rot);t.localScale=size;
@@ -191,13 +194,42 @@ namespace Neuralife.Integration
             var distal=DistalPin=Vector3.Lerp(b,c,.68f)+n2*h;
             Bar("中节随动",EndPin,distal,n2,.009f,.004f,steel);
             Part("指套",cuff,teal,distal-n2*h,Quaternion.LookRotation(c-b,n2),new Vector3(.025f,.024f,.011f));
-            Bar("指套座",distal,distal-n2*.009f,c-b,.008f,.007f,ink);
+            Bar("指套座",distal,distal-n2*(h-.011f),c-b,.008f,.007f,ink);
             float Gap(Vector3 u,Vector3 v,Vector3 p,Vector3 q)=>
                 BHandRig.Distance(u,v,p,q,out _,out _)-.009f-.003f;
             GapMm=1000*Mathf.Min(Mathf.Min(Gap(IndexPin,EndPin,a,b),Gap(IndexPin,EndPin,b,c)),
                 Mathf.Min(Gap(EndPin,distal,a,b),Gap(EndPin,distal,b,c)));
             Angle=Vector3.SignedAngle(b-a,c-b,x);
             DriftMm=1000*Vector3.Distance(support.position-shift+along*.023f,w);
+        }
+        // Distances from baked skin vertices to oriented boxes enclosing the three
+        // index bars. A negative sample is retained. Unmeasured joints and surfaces
+        // are not inferred to be clear from this diagnostic.
+        public float SkinBoxGap(Mesh mesh,Matrix4x4 skinToWorld)
+        {
+            mesh.GetVertices(vertices);
+            float min=float.PositiveInfinity;
+            foreach(var bar in bars)
+            {
+                Matrix4x4 map=bar.worldToLocalMatrix*skinToWorld;
+                var scale=bar.lossyScale;
+                foreach(var point in vertices)
+                {
+                    var p=map.MultiplyPoint3x4(point);
+                    float x=(Mathf.Abs(p.x)-.5f)*scale.x;
+                    float y=(Mathf.Abs(p.y)-.5f)*scale.y;
+                    float z=(Mathf.Abs(p.z)-.5f)*scale.z;
+                    float max=Mathf.Max(x,Mathf.Max(y,z));
+                    if(max>=min)continue;
+                    if(max<=0)min=max;
+                    else
+                    {
+                        var v=new Vector3(Mathf.Max(x,0),Mathf.Max(y,0),Mathf.Max(z,0));
+                        min=Mathf.Min(min,v.magnitude);
+                    }
+                }
+            }
+            return 1000*min;
         }
         public void Dispose()
         {

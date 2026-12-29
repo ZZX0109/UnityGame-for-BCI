@@ -28,7 +28,7 @@ public class BWearPreviewTests
     [Test] public void BothCamerasAndFivePoses()
     {
         using var p=new BWearPreview();
-        string stats="pose,angle,proxyGapMm,skinVertexGapMm,driftMm,wristX,wristY,wristZ,indexX,indexY,indexZ,endX,endY,endZ\n";
+        string stats="pose,angle,proxyGapMm,skinVertexGapMm,barBoxGapMm,driftMm,wristX,wristY,wristZ,indexX,indexY,indexZ,endX,endY,endZ\n";
         for(int n=0;n<5;n++)
         {
             p.Sample(n);
@@ -42,11 +42,12 @@ public class BWearPreviewTests
             }
             var b=p.Brace;
             var mesh=new Mesh();
-            float sample;
-            try{sample=p.VertexGapMm(mesh);}finally{BWearPreview.Release(mesh);}
+            float sample,box;
+            try{sample=p.VertexGapMm(mesh);box=p.BoxGapMm(mesh);}finally{BWearPreview.Release(mesh);}
             string Coords(Vector3 v)=>FormattableString.Invariant($"{v.x:F6},{v.y:F6},{v.z:F6}");
-            stats+=FormattableString.Invariant($"{n},{b.Angle:F3},{b.GapMm:F4},{sample:F4},{b.DriftMm:F5},{Coords(b.Hub)},{Coords(b.IndexPin)},{Coords(b.EndPin)}\n");
+            stats+=FormattableString.Invariant($"{n},{b.Angle:F3},{b.GapMm:F4},{sample:F4},{box:F4},{b.DriftMm:F5},{Coords(b.Hub)},{Coords(b.IndexPin)},{Coords(b.EndPin)}\n");
             Assert.Less(b.DriftMm,.01f);
+            Assert.That(sample,Is.InRange(-10f,25f),"Unexpected skin scale");
         }
         if(!string.IsNullOrEmpty(Output))File.WriteAllText(Path.Combine(Output,"joints.csv"),stats);
     }
@@ -59,7 +60,10 @@ public class BWearPreviewTests
         using var p=new BWearPreview();
         float min=1000;int step=-1;
         float minAngle=180,maxAngle=-180,maxDrift=0;
-        var samples=new System.Text.StringBuilder("frame,phase,pads,complete,angle,proxyGapMm,driftMm,cupX,cupY,cupZ,bonesEqual\n");
+        var samples=new System.Text.StringBuilder("frame,phase,pads,complete,angle,proxyGapMm,driftMm,barBoxGapMm,cupX,cupY,cupZ,bonesEqual\n");
+        var surface=new Mesh();
+        try
+        {
         foreach(var t in copy.need)
         {
             p.Pose(t.q,t.wrist);p.Render(0,false,false);
@@ -67,9 +71,11 @@ public class BWearPreviewTests
             CollectionAssert.AreEqual(before,p.BoneState());
             var b=p.Brace;
             minAngle=Mathf.Min(minAngle,b.Angle);maxAngle=Mathf.Max(maxAngle,b.Angle);maxDrift=Mathf.Max(maxDrift,b.DriftMm);
-            samples.AppendLine(FormattableString.Invariant($"{t.ms/10},{t.phase},{t.pads},{t.complete},{b.Angle:F4},{b.GapMm:F4},{b.DriftMm:F5},{t.item.x:F6},{t.item.y:F6},{t.item.z:F6},True"));
+            samples.AppendLine(FormattableString.Invariant($"{t.ms/10},{t.phase},{t.pads},{t.complete},{b.Angle:F4},{b.GapMm:F4},{b.DriftMm:F5},{p.BoxGapMm(surface):F4},{t.item.x:F6},{t.item.y:F6},{t.item.z:F6},True"));
             if(p.Brace.GapMm<min){min=p.Brace.GapMm;step=t.ms/10;}
         }
+        }
+        finally{BWearPreview.Release(surface);}
         Assert.AreEqual(JsonUtility.ToJson(original),JsonUtility.ToJson(copy));
         Assert.Greater(min,0);Assert.Less(maxDrift,.01f);
         Assert.Greater(minAngle,-1);Assert.Less(maxAngle,110);

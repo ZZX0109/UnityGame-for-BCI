@@ -76,6 +76,39 @@ public class BStudyTests
         }
         Write("sensitivity.csv",string.Join("\n",rows)+"\n");
     }
+    [Test] public void FrozenValidationSetAndBoundedRecovery()
+    {
+        var rows=new List<string>{"strength,scenario,method,enter,exit,assistMs,limitMs,interventionMs,maxErrorMm,padLossOutsideOpen,complete,result"};
+        foreach(float s in new[]{.22f,.32f,.48f,.62f,.78f,.95f})
+        for(int i=0;i<2;i++)
+        {
+            var d=BStudy.Example(i,60,s);
+            for(int k=0;k<3;k++)
+            {
+                var m=d.measures[k];int loss=d.paths[k].Count(t=>t.lost!=0&&!t.open);
+                rows.Add(FormattableString.Invariant($"{s},{i},{k},{m.enter},{m.exit},{m.totalMs},{m.limitMs},{m.interventionMs},{m.peakMm:F4},{loss},{m.complete},{m.outcome}"));
+                foreach(var t in d.paths[k].Where(t=>t.reason=="recovery_limit"))
+                {
+                    Assert.AreEqual(2,k);Assert.IsFalse(t.open);
+                    for(int axis=0;axis<3;axis++)
+                        if(Mathf.Abs(t.active[axis])<=.16f/18+1e-7f)
+                            Assert.LessOrEqual(Mathf.Abs(t.active[axis]+t.aid[axis]),.16f/18+1e-7f);
+                }
+            }
+        }
+        Write("validation.csv",string.Join("\n",rows)+"\n");
+    }
+    [Test] public void NoForcedOutcomeWhenStrengthOrTrackingIsMissing()
+    {
+        var run=BStudy.Example(0,60,0);
+        Assert.IsFalse(run.measures[2].complete);
+        Assert.Zero(run.measures[2].interventionMs);
+        var weak=BStudy.Example(4,60,.15f);
+        Assert.Greater(weak.measures[2].interventionMs,0);
+        Assert.AreEqual("tracking_lost",weak.paths[2].Last().fault);
+        Assert.AreEqual(0,weak.paths[2].Last().request.Length);
+        Assert.IsFalse(weak.measures[2].complete);
+    }
     [Test] public void LagNeedsDwellAndSelfRecoveryReducesAssistance()
     {
         var study=BStudy.Example(1);
