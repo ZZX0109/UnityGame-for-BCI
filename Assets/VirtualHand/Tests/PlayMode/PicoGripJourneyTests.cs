@@ -237,6 +237,7 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.IsTrue(disc && disc.convex && disc.sharedMesh && disc.sharedMesh.isReadable);
             Assert.AreEqual("Base",disc.name);
             var mesh=disc.sharedMesh;
+            float originalOffset=disc.contactOffset;
             var ring=new List<Vector3>();
             foreach(var point in mesh.vertices)
             {
@@ -280,9 +281,10 @@ namespace Neuralife.VirtualHand.PlayTests
                     node.transform.SetParent(disc.transform,false);
                     col=node.AddComponent<MeshCollider>();
                     col.convex=true;
-                    col.contactOffset=disc.contactOffset;
                 }
                 col.sharedMesh=piece;
+                // A new PhysX shape adopts the scene default during assignment.
+                col.contactOffset=originalOffset;
             }
         }
 
