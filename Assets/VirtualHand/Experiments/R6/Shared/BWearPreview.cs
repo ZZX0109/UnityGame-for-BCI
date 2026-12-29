@@ -148,7 +148,7 @@ namespace Neuralife.Integration
         public float VertexGapMm(Mesh baked)
         {
             var r=(SkinnedMeshRenderer)skin[1];
-            r.BakeMesh(baked);
+            r.BakeMesh(baked,true);
             Vector3 a=Brace.IndexPin,b=Brace.EndPin,c=Brace.DistalPin;
             float min=float.PositiveInfinity;
             foreach(var point in baked.vertices)

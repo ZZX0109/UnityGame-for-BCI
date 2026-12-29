@@ -20,7 +20,7 @@ public class BWearDeskTests
                 var practice=(BPractice)typeof(DualPanel).GetField("practice",flags).GetValue(desk.Panel);
                 typeof(BPractice).GetProperty("Visible").SetValue(practice,true);
                 if(page>=5)typeof(BPractice).GetMethod("Demo",flags).Invoke(practice,null);
-                var ui=BWearPanel.Open();
+                var ui=BWearPanel.Open(desk.Panel);
                 typeof(BPractice).GetField("wearable",flags).SetValue(practice,ui);
                 if(page==5)
                 {
@@ -30,7 +30,8 @@ public class BWearDeskTests
                     typeof(BPractice).GetField("pair",flags).SetValue(practice,study.View(2));
                 }
                 yield return null;yield return null;yield return null;
-                Assert.True(ui);
+                Assert.True(ui,"preview prematurely closed on EX0"+(page+1));
+                Assert.True(desk!=null&&desk.Panel!=null);
                 Assert.AreEqual(0,ui.GetComponentsInChildren<Collider>(true).Length);
                 if(page==6)desk.Panel.Stop();
                 desk.ReturnHome();

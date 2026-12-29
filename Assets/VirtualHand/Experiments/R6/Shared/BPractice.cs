@@ -17,7 +17,7 @@ namespace Neuralife.Integration
             if(GUILayout.Button(wearable?"关闭三维穿戴预览":"打开三维穿戴预览  ·  Elena 右臂  /  代理件",GUILayout.Height(30)))
             {
                 if(wearable){wearable.Close();wearable=null;}
-                else wearable=BWearPanel.Open();
+                else wearable=BWearPanel.Open(p);
             }
         }
         void Demo()

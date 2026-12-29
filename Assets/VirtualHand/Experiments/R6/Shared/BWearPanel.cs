@@ -7,14 +7,19 @@ namespace Neuralife.Integration
     public sealed class BWearPanel : MonoBehaviour
     {
         BWearPreview preview;
+        UnifiedDesk desk;
+        DualPanel owner;
         int seen,mode=1,cam,pose;
         float seconds;
         bool autoPlay=true,tracking=true,manual;
         readonly float[] controls=new float[20];
         readonly float[] from=new float[20],to=new float[20];
-        public static BWearPanel Open()
+        public static BWearPanel Open(DualPanel owner)
         {
             var panel=new GameObject("B · 穿戴预览").AddComponent<BWearPanel>();
+            panel.owner=owner;
+            foreach(var host in FindObjectsOfType<UnifiedDesk>())
+                if(host.Panel==owner){panel.desk=host;break;}
             try{panel.preview=new BWearPreview();panel.seen=Time.frameCount;return panel;}
             catch{BWearPreview.Release(panel.gameObject);throw;}
         }
@@ -25,7 +30,10 @@ namespace Neuralife.Integration
             BWearPreview.Release(gameObject);
         }
         void OnDestroy(){preview?.Dispose();preview=null;}
-        void LateUpdate(){if(Time.frameCount>seen+1)Close();}
+        void LateUpdate()
+        {
+            if(owner.State.stopped||(desk?desk.Panel!=owner:Time.frameCount>seen+1))Close();
+        }
         public void Draw(float[] input,Quaternion wrist,int side,bool replay)
         {
             seen=Time.frameCount;
