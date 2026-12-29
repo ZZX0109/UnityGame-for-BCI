@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Neuralife · 手部装配对照</title>
+<style>
+*{box-sizing:border-box}
+body{font:15px "Microsoft YaHei UI",sans-serif;color:#183341;background:#eff3f4;margin:auto;max-width:1320px;padding:clamp(12px,2.5vw,40px)}
+header,nav,.row{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+header{padding-bottom:15px;border-bottom:1px solid #c1cfd1;color:#476473;font-size:13px;letter-spacing:.04em}
+a{color:#116355}h1{font-size:clamp(24px,3vw,36px);margin:20px 0 4px}p,footer{margin:8px 0 16px;color:#4f6570;line-height:1.8}
+nav{justify-content:start;padding:12px 0 18px}label{display:grid;gap:5px;font-size:13px;color:#516875}
+select,button{background:white;color:#183341;border:1px solid #b8cbd0;border-radius:7px;cursor:pointer;font:inherit;padding:9px 10px;max-width:100%}
+button:focus,button:hover{border-color:#218575} .main{background:#155c56;color:white}
+section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+article,.rail{padding:clamp(12px,2vw,22px);border-radius:13px;background:white;min-width:0}
+article{border-top:4px solid var(--line);position:relative}
+h2{color:var(--line);font-size:19px;margin:0}canvas{width:100%;display:block;touch-action:none;cursor:grab;margin:10px 0}
+dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 14px;margin:8px 0}dl div{border-top:1px solid #e0e7e9;padding-top:8px}
+dt{font-size:13px;color:#57707e}dd{font:600 18px Consolas,monospace;margin:4px 0}
+.tag{background:#edf7f4;padding:5px 10px;border-radius:6px;color:#06685f}.bad{color:#a03516;background:#fce7dc}
+.rail{margin-top:16px}.rail label{flex:1;min-width:105px}input{width:100%;accent-color:#197e75}
+small{color:#506773}strong{font-size:18px}#sweep{margin:8px 0 0;cursor:crosshair}
+@media(max-width:760px){section{grid-template-columns:1fr}nav{display:grid;grid-template-columns:1fr 1fr}dd{font-size:16px}.row{gap:8px}footer{font-size:13px}}
+</style></head><body>
+<header><b>NEURALIFE　/　装配评审</b><span id="rev"></span><a href="index.html">同输入抓杯复盘 →</a></header>
+<h1>同一手型，比较采集与助力</h1>
+<p>两侧共用人体标定与动作。拖动画面旋转，切换局部观察绑点。所有距离以毫米表示。</p>
+<nav>
+<label>手侧<select id="side"><option value="right">右手</option><option value="left">左手</option></select></label>
+<label>手型<select id="size"><option>S</option><option selected>M</option><option>L</option></select></label>
+<label>助力结构<select id="mech"><option value="link">连杆</option><option value="tendon">腱索</option></select></label>
+<label>导向<select id="pivot"><option value="moving">随动</option><option value="fixed">固定</option></select></label>
+<label>装配偏差<select id="offset"><option value="normal">标称</option><option value="shift">+3 mm / −0.04 rad</option><option value="tilt">−2 mm / +0.05 rad</option></select></label>
+<label>局部放大<select id="focus"><option value="-1">全手</option><option value="0">拇指</option><option value="1">食指</option><option value="2">中指</option><option value="3">无名指</option><option value="4">小指</option></select></label>
+</nav>
+<section>
+<article style="--line:#02766e"><div class="row"><h2 id="rTitle"></h2><span id="rStatus" class="tag"></span></div>
+<canvas id="rView" width="1080" height="700" aria-label="助力装配三维投影"></canvas><dl id="rMetrics"></dl>
+<div class="row"><small id="rPair"></small><button id="rWorst">定位最差帧</button></div></article>
+<article style="--line:#365bb3"><div class="row"><h2>遥操作 · 无助力采集</h2><span id="tStatus" class="tag"></span></div>
+<canvas id="tView" width="1080" height="700" aria-label="采集装配三维投影"></canvas><dl id="tMetrics"></dl>
+<div class="row"><small id="tPair"></small><button id="tWorst">定位最差帧</button></div></article>
+</section>
+<div class="rail">
+<div class="row"><strong id="stage"></strong><button id="home">重置视角</button><button id="export">导出当前帧</button><button class="main" id="play">播放</button></div>
+<canvas id="sweep" width="1200" height="65" aria-label="上下两行对应助力与采集的干涉帧"></canvas>
+<input id="frame" aria-label="开合帧" type="range" min="0" max="40" value="14" step="1">
+<div class="row"><small>开掌</small><small>握拳</small><small>复位</small></div>
+<div class="row"><label>水平旋转<input id="yaw" type="range" min="-180" max="180" value="-22"></label>
+<label>俯仰<input id="pitch" type="range" min="-90" max="90" value="29"></label>
+<label>缩放<input id="zoom" type="range" min="50" max="180" value="100"></label></div>
+</div>
+<footer id="note"></footer>
+<script>
+const doc=/*MODEL*/, el=id=>document.getElementById(id), val=id=>el(id).value, num=id=>Number(val(id)), rad=Math.PI/180
+let timer=0, list={}, keys={}, drag=null
+el('rev').textContent='视图 '+doc.source.slice(0,8)+'　/　基准 '+doc.replay.slice(0,8)
+el('note').textContent='灰色为人体骨段，橙色为绑点，青色和蓝色为装置导向。红色刻度表示三维扫描出现负净空。红色腕端示意快拆空间。背侧导向 '+doc.guide_mm.toFixed(1)+' mm，标称条件已核对 '+doc.checks+' 帧。采用胶囊几何，间隙按三维线段计算。未验证材料、人体压力、真实精度及活动安全性。'
+function projectFrame(key){
+ const [h,c,d,m]=list[key][num('frame')], ctx=el(key+'View').getContext('2d'), colour=key==='r'?'#0c897e':'#4167bb'
+ const roots=[2,7,12,17,22], io=num('focus'), root=roots[io]
+ const center=io<0?[0,81,-14]:h[root+1]
+ let a=num('yaw')*rad,b=num('pitch')*rad,scale=(io<0?3.15:5.8)*num('zoom')/100
+ function point(p){
+  let [x,y,z]=p.map((v,i)=>v-center[i]), u=x*Math.cos(a)+z*Math.sin(a), w=-x*Math.sin(a)+z*Math.cos(a)
+  return [540+scale*u,350-scale*(y*Math.cos(b)-w*Math.sin(b)),y*Math.sin(b)+w*Math.cos(b)]
+ }
+ const layers=[]
+ function bar(p,q,r,color,opacity=1){
+  const a=point(p),b=point(q)
+  layers.push({a,b,r,color,opacity,depth:(a[2]+b[2])/2})
+ }
+ function between(a,b){return a.map((v,i)=>v+(b[i]-v)*doc.strap)}
+ for(let i of roots){
+  if(io>=0&&Math.abs(root-i)>5)continue
+  const opacity=io>=0&&i!==root ? .19 : 1
+  bar(h[1],h[i],5,'#c0cbd0',opacity)
+  bar(d[1],d[i],2,'#71898e',opacity)
+  for(let j=i;j<i+3;j++){
+   bar(h[j],h[j+1],6,'#b0bfc5',opacity)
+   bar(d[j],d[j+1],key==='r'&&val('mech')==='tendon'?1.2:2.2,colour,opacity)
+   bar(between(c[j],c[j+1]),between(d[j],d[j+1]),1.55,'#e18c32',opacity)
+   bar(d[j],d[j],3.2,colour,opacity)
+  }
+ }
+ bar(d[0],d[1],3,'#657c84')
+ bar(d[0],[d[0][0],d[0][1],d[0][2]+25],5,'#c94b41',.8)
+ ctx.fillStyle='#f5f8f9';ctx.fillRect(0,0,1080,700)
+ ctx.lineCap='round'
+ for(let e of layers.sort((a,b)=>a.depth-b.depth)){
+  ctx.globalAlpha=e.opacity
+  for(let pass of [0,1,2]){
+   ctx.strokeStyle=[e.color+'25',e.color,'#ffffff55'][pass]
+   ctx.lineWidth=Math.max(1,[2.4,2,.45][pass]*e.r*scale)
+   let off=[3,0,-e.r*scale*.32][pass]
+   ctx.beginPath();ctx.moveTo(e.a[0]+off,e.a[1]+off);ctx.lineTo(e.b[0]+off+.01,e.b[1]+off);ctx.stroke()
+  }
+ }
+ ctx.globalAlpha=1
+ ctx.fillStyle='#466675';ctx.font='25px sans-serif';ctx.fillText('20 mm',43,648)
+ ctx.strokeStyle='#466675';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(45,663);ctx.lineTo(45+20*scale,663);ctx.stroke()
+ let status=el(key+'Status');status.className='tag'+(m.clash?' bad':'');status.textContent=m.clash?'存在干涉':'本帧未见干涉'
+ const fields=[['最小净空',m.clearance_mm],['最大轴偏',m.axis_mm],['食指尖偏差',m.index_tip_mm],['最大绑距',m.strap_mm],['邻指净空',m.between_mm],['快拆净空',m.release_mm]]
+ el(key+'Metrics').innerHTML=fields.map(([k,x])=>'<div><dt>'+k+'</dt><dd>'+x.toFixed(2)+'</dd></div>').join('')
+ el(key+'Pair').textContent='最近导向 / 人体段 '+m.joints.join(' / ')+'　·　干涉 '+list[key].filter(x=>x[3].clash).length+' / 41'
+}
+function render(){
+ const k=[val('side'),val('size'),val('offset')]
+ keys={r:[...k,val('mech'),val('pivot')].join('/'),t:[...k,'capture',val('pivot')].join('/')}
+ list={r:doc.groups[keys.r],t:doc.groups[keys.t]}
+ el('rTitle').textContent='康复助力 · '+(val('mech')==='link'?'连杆':'腱索')
+ const i=num('frame')
+ el('stage').textContent='第 '+i+' / 40 帧　'+(i===20?'握拳':i===0?'张开':i===40?'复位':i<20?'屈曲':'伸展')
+ const ctx=el('sweep').getContext('2d')
+ ctx.clearRect(0,0,1200,65)
+ for(let key of ['r','t']){
+  projectFrame(key)
+  list[key].forEach((entry,j)=>{
+   ctx.fillStyle=entry[3].clash?'#d26848':key==='r'?'#a3d6c8':'#a8bdea'
+   ctx.fillRect(j*1200/41,key==='r'?4:35,1200/41-2,24)
+  })
+ }
+ ctx.strokeStyle='#142f3c';ctx.lineWidth=4;ctx.strokeRect(i*1200/41+2,2,1200/41-4,60)
+}
+function stop(){clearInterval(timer);timer=0;el('play').textContent='播放'}
+for(let field of document.querySelectorAll('input,select'))field.oninput=()=>{stop();render()}
+el('play').onclick=()=>{
+ if(timer){stop();return}
+ el('play').textContent='暂停';timer=setInterval(()=>{el('frame').value=(num('frame')+1)%41;render()},130)
+}
+el('home').onclick=()=>{el('yaw').value=-22;el('pitch').value=29;el('zoom').value=100;el('focus').value=-1;render()}
+el('sweep').onclick=e=>{stop();el('frame').value=Math.floor(e.offsetX*41/e.target.clientWidth);render()}
+for(let key of ['r','t']){
+ el(key+'Worst').onclick=()=>{stop();const a=list[key].map(x=>x[3].clearance_mm);el('frame').value=a.indexOf(Math.min(...a));render()}
+ let c=el(key+'View')
+ c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,num('yaw'),num('pitch')]}
+ c.onpointermove=e=>{if(!drag)return;el('yaw').value=drag[2]+(e.clientX-drag[0])*.65;el('pitch').value=drag[3]+(e.clientY-drag[1])*.65;render()}
+ c.onlostpointercapture=c.onpointercancel=c.onpointerup=()=>drag=null
+}
+el('export').onclick=()=>{
+ stop()
+ const i=num('frame'),payload={revision:doc.source,units:'mm',frame:i,keys,fields:['human','centers','guides','metrics'],R:list.r[i],T:list.t[i]}
+ let a=document.createElement('a');a.download='Neuralife-fit-'+i+'.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(payload)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+}
+render()
+</script></body></html>

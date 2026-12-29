@@ -29,6 +29,16 @@ public static class UnifiedBuild
         if(source!=null && source.Length==40 && source.All(Uri.IsHexDigit)) return source;
         return "Git SHA unavailable";
     }
+    public static string Branch(){
+        var info=new System.Diagnostics.ProcessStartInfo("git","branch --show-current"){
+            CreateNoWindow=true,UseShellExecute=false,RedirectStandardOutput=true,
+            WorkingDirectory=Directory.GetParent(Application.dataPath).FullName};
+        try{using(var p=System.Diagnostics.Process.Start(info)){
+            var name=p.StandardOutput.ReadToEnd().Trim();
+            if(p.WaitForExit(4000)&&p.ExitCode==0&&name.Length>0)return name;
+        }}catch(Exception e){Debug.LogWarning(e.Message);}
+        return "branch unavailable";
+    }
     public static void Windows(){
         Neuralife.R6.Editor.ProjectDashboard.ValidateEntries();
         string output=Environment.GetEnvironmentVariable("NEURALIFE_UNIFIED_EXE");
@@ -45,6 +55,7 @@ public static class UnifiedBuild
         if(!workers.Any(p=>Path.GetFileName(p)=="worker.py") || Directory.Exists(signal))
             throw new IOException("Studio source missing or Signal output already exists");
         var sha=Revision();
+        var branch=Branch();
         var tmp=AssetDatabase.GenerateUniqueAssetPath("Assets/UnifiedBuildScenes");
         AssetDatabase.CreateFolder("Assets",Path.GetFileName(tmp));
         var list=new List<string>();
@@ -69,7 +80,7 @@ public static class UnifiedBuild
         try{
             if(manager && !manager.TrySetLoaders(new List<XRLoader>()))
                 throw new InvalidOperationException("Cannot isolate the desktop XR loader list");
-            Generate("Neuralife",root=>{CameraForGui();root.AddComponent<UnifiedDesk>().revision=sha;});
+            Generate("Neuralife",root=>{CameraForGui();var desk=root.AddComponent<UnifiedDesk>();desk.revision=sha;desk.branch=branch;});
             list.AddRange(UnifiedDesk.Paths);
             for(int i=0;i<6;i++)Generate("R6_"+i,root=>root.AddComponent<R6Lab>().Page=i);
             for(int i=1;i<=12;i++)Generate("R5_"+i,root=>{CameraForGui();root.AddComponent<RehabView>().module="M"+i.ToString("00");});

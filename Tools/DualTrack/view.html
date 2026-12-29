@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Neuralife ｜ 双轨复盘</title>
+<style>
+:root{font:15px "Microsoft YaHei UI",sans-serif;color:#172e40;background:#eef3f5;--ink:#142e41}
+*{box-sizing:border-box}body{max-width:1150px;margin:auto;padding:clamp(12px,3vw,44px)}
+header,.controls,.line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{border-bottom:1px solid #becdd5;padding-bottom:15px}b{font-size:13px;letter-spacing:2px}
+small,footer{color:#526978;overflow-wrap:anywhere}h1{font-size:clamp(24px,4vw,38px);margin:24px 0 6px;letter-spacing:-1px}
+p{margin:6px 0 18px;line-height:1.7}button,select{font:inherit;border:1px solid #cbd7dd;padding:9px 13px;border-radius:7px;background:white;color:var(--ink);cursor:pointer;max-width:100%}
+button:hover,select:hover{border-color:#16776d}button:disabled{opacity:.5}#play{background:var(--ink);color:white;min-width:85px}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:20px 0}
+article,.panel{background:white;border-radius:14px;padding:clamp(12px,2vw,25px);box-shadow:0 3px 12px #34485b08}
+article{border-top:4px solid var(--color)}h2{font-size:20px;margin:0;color:var(--color)}
+canvas{width:100%;display:block;margin:12px 0}dl{margin:8px 0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+dt,dd{padding-top:7px;border-top:1px solid #e4ebef;margin:0}dt{color:#52707e}dd{text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tag{padding:5px 10px;border-radius:12px;background:#e3f3eb;color:#176853;font-weight:600}
+.fail{background:#fce8d8;color:#9f410b}input{width:100%;accent-color:#147d70;margin:16px 0}
+time{font:bold 23px Consolas,monospace}footer{margin:18px 0;line-height:1.8}#id{word-break:break-all}
+@media(max-width:760px){.cards{grid-template-columns:1fr}.controls{justify-content:flex-start}button,select{font-size:14px}select{width:100%}}
+</style>
+<header><b>NEURALIFE　/　双轨实验室</b><small id="rev"></small></header>
+<h1>同一只空杯，两条运动轨迹</h1>
+<p>离线只读复盘　·　独立积分的桌面简化模型　·　手指和杯子均为代理几何</p>
+<div class="controls"><select aria-label="选择工况" id="case"></select><button id="export">导出这组 JSON</button></div>
+<div class="cards"><article style="--color:#007b72" id="R"></article><article style="--color:#415dba" id="T"></article></div>
+<section class="panel">
+<div class="line"><time id="time"></time><span id="delta"></span></div>
+<input id="seek" aria-label="毫秒" type="range" min="0" max="549" value="0">
+<div class="controls"><button id="play">播放</button><button id="prev">上一步</button><button id="next">下一步</button><button id="diverge">首差</button><button id="first">首个异常</button><button id="restart">从头看</button></div>
+</section>
+<footer id="id"></footer>
+<footer>虚线表示输入参考，实线表示模拟响应。目标区在横向 96 mm 处。触点记录来自代理夹垫，支撑确认和释放判定分别计时。机械臂七轴与原生物理结果另列。没有实体测量，运动学辅助量不能换算成人体省力。</footer>
+<script>
+const data=/*DATA*/;
+const $=id=>document.getElementById(id),modes=['R','T'],names={reference:'无辅助参考',weak:'弱输入 · 无辅助',fixed:'固定辅助',need:'按需辅助 · 原候选',bounded:'按需辅助 · 限速候选',passive:'被动示教',stream:'输入断流',stop:'中途停止',clutch:'离合期间搬运 · 未补发',clutch_resume:'重新定中心 · 主动续行',side:'手侧错误',early:'提前张开',replay:'文件重算'};
+const labels={calibrated:'已标定',approach:'接近',preshape:'预形',contact:'触碰',stable:'稳定持有',lift:'抬起',carry:'搬运',support:'落桌支撑',release:'释放',withdraw:'撤回'};
+const reasons={timeout:'信号超时',lost_support:'失去支撑',side:'手侧不符',early_release:'悬空释放',STOP:'停止锁定',tracking:'失追',incomplete_after_lift:'抬起后未搬运'};
+const mm=x=>(x*1000).toFixed(1)+' mm';
+let c,timer=0;
+$('rev').textContent='feature/exo-okr-offline  ·  '+data.revision.slice(0,10);
+data.cases.forEach((x,i)=>$('case').add(new Option(names[x.name]||x.name,i)));
+function pause(){clearInterval(timer);timer=0;$('play').textContent='播放'}
+function jump(i){$('seek').value=i;draw()}
+function select(){
+ pause();c=data.cases[+$('case').value];$('seek').max=Math.max(...modes.map(m=>c[m].frames.length))-1;
+ $('id').textContent='试次对　'+c.R.summary.pair_id+'　输入 SHA-256　'+c.T.summary.input_hash;
+ $('delta').textContent=c.first==null?'模拟轨迹一致':'首次响应差异　'+c.first+' ms';
+ $('diverge').disabled=c.first==null;
+ $('first').disabled=modes.every(m=>c[m].summary.first_ms==null);
+ for(let m of modes){
+ let s=c[m].summary,a=$(m);
+ a.innerHTML='<div class="line"><h2></h2><span class="tag"></span></div><p></p><canvas width="850" height="390"></canvas><dl></dl><small></small>';
+ a.querySelector('h2').textContent=m=='R'?'R　康复助力':'T　自由腕跟随';
+ a.querySelector('p').textContent=(m=='R'?names[c.name]+'　'+s.policy:'右手 · 五指通道')+'　/　'+s.origin;
+ let badge=a.querySelector('.tag');badge.textContent=s.completed?'终态 · 完成':reasons[s.reason]||'未完成';badge.classList.toggle('fail',!s.completed);
+ a.querySelector('small').textContent=s.run_id+'　'+(s.reason||'complete')
+ }
+ jump(0)
+}
+function draw(){
+ let i=+$('seek').value;$('time').textContent=(i*.01).toFixed(2)+' s';
+ for(let m of modes){
+ let a=$(m),rows=c[m].frames,f=rows[Math.min(i,rows.length-1)],s=c[m].summary;
+ let ctx=a.querySelector('canvas').getContext('2d'),col=getComputedStyle(a).getPropertyValue('--color');
+ let x=v=>300+v*2900,y=v=>280-v*2400;
+ ctx.clearRect(0,0,850,390);ctx.lineWidth=2;ctx.strokeStyle='#e4ebef';
+ for(let j=20;j<850;j+=58){ctx.beginPath();ctx.moveTo(j,30);ctx.lineTo(j,320);ctx.stroke()}
+ ctx.fillStyle='#d8e5e9';ctx.fillRect(0,320,850,8);ctx.fillStyle='#8ac4a7';ctx.fillRect(x(.086),316,58,12);
+ ctx.font='22px sans-serif';ctx.fillStyle='#526978';ctx.fillText('起点',x(0)-20,363);ctx.fillText('目标',x(.096)-20,363);
+ for(let key of ['raw','model']){
+ ctx.beginPath();ctx.strokeStyle=key=='model'?col:'#748896';ctx.lineWidth=key=='model'?5:3;ctx.setLineDash(key=='model'?[]:[8,7]);
+ rows.slice(0,i+1).forEach(u=>{if(u[key])ctx.lineTo(x(u[key][0]),y(u[key][1]))});ctx.stroke()}
+ ctx.setLineDash([]);ctx.fillStyle=f.owner?col:'#647888';ctx.fillRect(x(f.position[0])-31,y(f.position[1])-39,62,78);
+ ctx.fillStyle='white';ctx.fillRect(x(f.position[0])-24,y(f.position[1])-39,48,68);
+ ctx.fillStyle=col;ctx.beginPath();ctx.arc(x(f.model[0]),y(f.model[1]),10,0,Math.PI*2);ctx.fill();
+ for(let j=0;j<5;j++){ctx.fillStyle=f.pads&(1<<j)?col:'#c4d5db';ctx.fillRect(26+j*29,65-44*f.model[j+3],18,44*f.model[j+3]+3)}
+ let phase=s.events.filter(e=>e[1]<=f.ms).pop();
+ let metrics=[['阶段',f.stop||f.fault||labels[phase?.[0]]||'未开始'],['输入时标',f.source_ms==null?'缺失':f.source_ms+' ms'],['腕部横向位置',mm(f.model[0])],['物体离桌',mm(f.position[1])],['支撑 / 物权',(f.table?'桌面':'离桌')+' / '+(f.owner||'无')],['有效指垫',f.pads.toString(2).padStart(5,'0')],['滑移代理',mm(f.slip_m)],m=='R'?['累计介入',rows.slice(0,i+1).filter(z=>z.assist?.some(x=>Math.abs(x)>1e-7)).length*10+' ms']:['全程接管',s.takeovers+' 次'],['实体观测','缺失']];
+ a.querySelector('dl').replaceChildren(...metrics.flatMap(([k,v])=>[Object.assign(document.createElement('dt'),{textContent:k}),Object.assign(document.createElement('dd'),{textContent:v})]))
+ }}
+$('diverge').onclick=()=>{pause();jump(c.first/10)};
+$('case').onchange=select;$('seek').oninput=draw;
+$('play').onclick=()=>{if(timer)return pause();if($('seek').value==$('seek').max)jump(0);$('play').textContent='暂停';timer=setInterval(()=>{jump(+$('seek').value+2);if($('seek').value==$('seek').max)pause()},20)};
+$('next').onclick=()=>{pause();jump(+$('seek').value+1)};$('prev').onclick=()=>{pause();jump(+$('seek').value-1)};
+$('restart').onclick=()=>{pause();jump(0)};$('first').onclick=()=>{pause();jump(Math.min(...modes.map(m=>c[m].summary.first_ms??Infinity))/10)};
+$('export').onclick=()=>{let u=URL.createObjectURL(new Blob([JSON.stringify(c)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download=c.R.summary.pair_id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+select()
+</script></html>
