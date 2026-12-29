@@ -138,6 +138,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         readonly bool[] _hasHeld;
         readonly bool _looseProps;
         bool _passiveSupport;
+        int _passiveReceivers;
         readonly ManualGraspFeedback[] _feedback;
         readonly WristNudge?[] _lastNudge = new WristNudge?[2];
 
@@ -236,7 +237,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     model, geometry.SizeM, cylinderHull, out Targets[i]);
                 if (geometry.Shape == GraspGeometryTarget.SurfaceShape.Cylinder)
                     Bodies[i].gameObject.AddComponent<DeskCylinderRollingResistance>()
-                        .Configure(table, Bodies[i].body, Targets[i].cylinderRadiusM);
+                        .Configure(table, Bodies[i].body, Targets[i].cylinderRadiusM, Targets[i].cylinderHeightM);
             }
             Arms.ConfigureGraspSurfaces(Samplers, Targets, executor, _table, _looseProps);
             foreach (ElenaSkinContactSampler sampler in Samplers)
@@ -521,6 +522,19 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     }
                     if (prop.sceneCollider.contactOffset != margin) prop.sceneCollider.contactOffset = margin;
                 }
+                // A long face amplifies the impulse of a newly created passive
+                // mesh. Establish real receiver contacts while both hands still
+                // support the box, before the giver's drive switches off.
+                if (!_passiveSupport && _acrossBox && _feedback[index].State == ManualGraspState.Lifted &&
+                    Targets[index].shape == GraspGeometryTarget.SurfaceShape.Box &&
+                    _feedback[index].Owner is FingerContactHand owner)
+                {
+                    var other = owner == FingerContactHand.Left ? FingerContactHand.Right : FingerContactHand.Left;
+                    if (contacts.TryGetManualGraspProximity(other, Targets[index].objectId, out var pad) &&
+                        string.IsNullOrEmpty(pad.RejectionReason) && pad.ValidSkinClearance &&
+                        (pad.SupportMask & (pad.SupportMask - 1)) != 0)
+                        _passiveReceivers |= 1 << (int)other;
+                }
                 if((_looseProps || Samplers[0].GuardCylinderRelease) && _hasHeld[index] &&
                    (!_feedback[index].Owner.HasValue ||
                    _feedback[index].State==ManualGraspState.Separating))
@@ -528,8 +542,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             // Before first release the contact guard already bounds approach.
             // Once a prop is free to fall keep both passive surfaces live.
-            if (!_passiveSupport) return;
-            foreach (var sampler in Samplers) sampler.SyncDeskSupport(Root.transform);
+            if (!_passiveSupport && _passiveReceivers == 0) return;
+            for (int h = 0; h < Samplers.Length; h++)
+                if (_passiveSupport || (_passiveReceivers & (1 << h)) != 0)
+                    Samplers[h].SyncDeskSupport(Root.transform);
             if (!_looseProps) return;
             for (int i = 0; i < Targets.Length; i++)
                 if (_hasHeld[i] && !_feedback[i].Owner.HasValue &&
@@ -790,13 +806,33 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
     {
         Collider _table;
         Rigidbody _body;
-        float _radius;
+        float _radius, _height;
 
-        internal void Configure(Collider table, Rigidbody body, float radius)
+        internal void Configure(Collider table, Rigidbody body, float radius, float height)
         {
             _table = table;
             _body = body;
             _radius = radius;
+            _height = height;
+        }
+
+        // Both rims must be within the desk contact band. A leaning
+        // cylinder pivots on one rim and has a different moment arm.
+        internal static bool FlatBarrel(Vector3 axis,Vector3 normal,float height) =>
+            height>0f && Mathf.Abs(Vector3.Dot(axis,normal))*height<=.001f;
+
+        internal static float RollingDrag(float omega, float velocity, float mass, float radius,
+            float inverseInertia, float budget, out float torque)
+        {
+            torque = 0f;
+            if (!(velocity > 0f && omega > 0f && mass > 0f && radius > 0f &&
+                inverseInertia > 0f && budget > 0f && float.IsFinite(budget))) return 0f;
+            float effective = 1f / inverseInertia + mass * radius * radius;
+            float dw = Mathf.Min(budget / effective, Mathf.Min(omega, velocity / radius));
+            float drag = mass * radius * dw;
+            if (!float.IsFinite(drag) || !(drag > 0f)) return 0f;
+            torque = dw / inverseInertia;
+            return drag;
         }
 
         void OnCollisionEnter(Collision collision) => ResistRoll(collision);
@@ -811,13 +847,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             {
                 Vector3 normal = collision.GetContact(i).normal;
                 if (normal.y < .95f) continue;
-                Apply(_body,_body.angularVelocity,normal,support,_radius);
+                Apply(_body,_body.angularVelocity,normal,support,_radius,
+                    FlatBarrel(_body.rotation * Vector3.up,normal,_height));
                 break;
             }
         }
 
         internal static Vector3 Apply(Rigidbody body, Vector3 angularVelocity, Vector3 normal,
-            float support, float radius)
+            float support, float radius, bool table = false)
         {
             if (!(support > 0f && radius > 0f)) return Vector3.zero;
             // A tilted cylinder also rolls around its rim. Oppose rotation
@@ -835,8 +872,23 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // Resolve the actual normal impulse, including intermittent rim
             // contacts. A static weight cap would discard load across bounces.
             const float rollingCoefficient = .05f;
-            float impulse = Mathf.Min(speed / inverse, rollingCoefficient * support * radius);
+            float budget = rollingCoefficient * support * radius;
+            float impulse = Mathf.Min(speed / inverse, budget);
             if (!(impulse > 0f) || !float.IsFinite(impulse)) return Vector3.zero;
+            // A flat barrel rolling on the mat has coupled translation and
+            // rotation. A torque alone leaves slip for the next solve, which
+            // can restart motion. Share the same rolling moment between them.
+            if (table && Mathf.Abs(Vector3.Dot(axis, body.rotation * Vector3.up)) > .999f)
+            {
+                Vector3 tangent = Vector3.Cross(axis, normal);
+                float forward = Vector3.Dot(body.velocity, tangent);
+                float drag = RollingDrag(speed, forward, body.mass, radius, inverse, budget, out float torque);
+                if (drag > 0f)
+                {
+                    impulse = torque;
+                    body.AddForce(-drag * tangent, ForceMode.Impulse);
+                }
+            }
             body.AddTorque(-axis * impulse, ForceMode.Impulse);
             return -impulse * (principal * new Vector3(u.x/inertia.x,u.y/inertia.y,u.z/inertia.z));
         }
