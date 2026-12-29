@@ -469,8 +469,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // Thin sections can settle against another slice and the board
             // simultaneously. Resolve the coupled contacts before sleeping.
             // Keep the scene defaults for the knife, workpiece and hands.
-            body.solverIterations=Mathf.Max(body.solverIterations,32);
-            body.solverVelocityIterations=Mathf.Max(body.solverVelocityIterations,12);
+            body.solverIterations=Mathf.Max(body.solverIterations,16);
+            body.solverVelocityIterations=Mathf.Max(body.solverVelocityIterations,8);
             // The peel dissipates rolling energy after impact. Use a
             // per-slice angular damper, leaving translational inertia intact.
             body.angularDrag=3f;
