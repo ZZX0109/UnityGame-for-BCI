@@ -313,7 +313,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         }
         IEnumerator Cut()
         {
-            var left=Digits(.82f,.51f,.55f,.35f,.49f,.76f,.77f,.5f,.49f,.76f,.71f,.5f,.56f,.79f,.66f,.5f,.69f,.78f,.66f,.5f);
+            // Keep the index above the long cutting shoulder. Establish the
+            // opposing grasp on the uncut end with the thumb and remaining
+            // fingers. The binding still needs measured, opposed skin contact.
+            var left=Digits(.82f,.51f,.55f,.35f,.06f,.22f,.21f,.5f,.49f,.76f,.71f,.5f,.56f,.79f,.66f,.5f,.69f,.78f,.66f,.5f);
             var right=Digits(.71f,.41f,.46f,.34f,.528f,.868f,.588f,.5f,.564f,.904f,.614f,.5f,.612f,.942f,.662f,.5f,.629f,.889f,.569f,.5f);
             var home=Item(605).position;
             var food=Item(603).position;
@@ -357,7 +360,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             yield return ReachPair(lp,rp,qr0,46);
             yield return ReachPair(l+up,r+up,qr,78);
             Phase="左手扣稳土豆 · 右手包握刀柄";
-            Pose(Side.Left,HalfClose(Digits(.77f,.49f,.53f,.34f,.36f,.70f,.73f,.5f,.36f,.68f,.63f,.5f,.47f,.73f,.58f,.5f,.65f,.72f,.60f,.5f),.87f));Pose(Side.Right,HalfClose(right,.70f));
+            Pose(Side.Left,HalfClose(Digits(.77f,.49f,.53f,.34f,.06f,.22f,.21f,.5f,.36f,.68f,.63f,.5f,.47f,.73f,.58f,.5f,.65f,.72f,.60f,.5f),.87f));Pose(Side.Right,HalfClose(right,.70f));
             yield return HoldTicks(24);
 #if UNITY_EDITOR
             bool audit=!string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("NEURALIFE_FINE_PINCH_EVIDENCE_DIR"));
