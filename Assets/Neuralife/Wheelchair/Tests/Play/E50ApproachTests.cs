@@ -58,6 +58,7 @@ namespace Neuralife.Wheelchair.Tests
         sealed class ReachBoundary : System.Exception {}
         void CheckBoundary(Transform pad)
         {
+            CheckRetryBoundary(pad);
             if(approach==null || room.Cup.Status!="out_of_reach")return;
             Assert.IsTrue(room.Task.Docked && !room.Authorized && !room.Cup.Holding);
             Assert.IsTrue(approachSteps==385 || approachSteps==388);
@@ -81,6 +82,7 @@ namespace Neuralife.Wheelchair.Tests
             approach.WriteLine("tick,end_s,x_m,z_m,yaw_deg,target_error_m,docked,table,authorized,choosing,cup,pad,holding,placed");
             try
             {
+                BeginReachTrace(steps,useVisible?"visible":"batch");
                 var route=RunMultiPad(false,true);
                 bool boundary=false;
                 while(true)
@@ -95,6 +97,7 @@ namespace Neuralife.Wheelchair.Tests
             }
             finally
             {
+                EndReachTrace();
                 approach?.Dispose(); approach=null;approachSteps=387; visiblePoint=false;
                 room.FlushTrial();
                 foreach(var f in Directory.GetFiles(room.TrialFolder))
@@ -107,8 +110,8 @@ namespace Neuralife.Wheelchair.Tests
         {
             yield return LoadE50();
             approachSteps=steps;
-            try { PhysicalCarryAndRedrive("placed"); }
-            finally { approachSteps=387; }
+            try { BeginReachTrace(steps,"single"); PhysicalCarryAndRedrive("placed"); }
+            finally { approachSteps=387; EndReachTrace(); }
         }
         [UnityTest] public IEnumerator E50VisiblePointProbe() => Probe(386,true);
     }

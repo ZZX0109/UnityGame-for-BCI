@@ -72,6 +72,7 @@ namespace Neuralife.Wheelchair.Tests
                     if (simulate) Physics.Simulate(Time.fixedDeltaTime);
                     room.SendMessage("LateUpdate");
                     RecordApproachFrame();
+                    TraceReachStep();
                 }
             }
             Frames(Vector2.zero,true,Key.None,1);
@@ -105,7 +106,7 @@ namespace Neuralife.Wheelchair.Tests
                 // centres the eye ray on the table approach before the 90.3° turn.
                 step(Vector2.up,count:approachSteps-265);
                 step(Vector2.zero,count:40);
-                step(Vector2.right,count:129);
+                step(Vector2.right,count:129+approachYawFrames);
                 step(Vector2.zero,count:12);
                 step(Vector2.up,count:134);
                 step(Vector2.zero,false,count:66);
@@ -470,7 +471,7 @@ namespace Neuralife.Wheelchair.Tests
         [UnityTest] public IEnumerator MultiBatch() => RunMultiPad(false,true);
         [UnityTest] public IEnumerator MultiBatchInterrupted() => RunMultiPad(true,true);
 
-        IEnumerator RunMultiPad(bool interrupt,bool batch=false)
+        IEnumerator RunMultiPad(bool interrupt,bool batch=false,int retrySteps=0)
         {
             var original = Physics.simulationMode;
             var fixture = new InputTestFixture();
@@ -481,6 +482,15 @@ namespace Neuralife.Wheelchair.Tests
                 var step = BeginMouse(true);
                 var point = DriveToTable(step,out var parked);
                 room.observation = LookSource.SimulatedMouse;
+                int retryRow=0;
+                if(retrySteps!=0)
+                {
+                    RunParkingRetry(step,point,parked,retrySteps,SelectCup,SelectPad);
+                    parked=axle.position;
+                    room.FlushTrial();
+                    retryRow=ReadLog("events.csv").Split('\n').Length-1;
+                    yield return null;
+                }
                 void RejectOccupied(Transform target,bool pad)
                 {
                     var p = point(target);
@@ -588,7 +598,7 @@ namespace Neuralife.Wheelchair.Tests
                     Assert.AreSame(gold,room.Cup.Options[1]);
                     Assert.Less(Vector3.Distance(secondRest,gold.position),.005f);
                     LeaveTableAndDrive(step,point(c),parked);
-                    var rows = ReadLog("events.csv").Split('\n');
+                    var rows = ReadLog("events.csv").Split('\n').Skip(retryRow).ToArray();
                     Assert.AreEqual(1,rows.Count(r => r.Contains(",tray_blocked,") && r.Contains("pad=A;id=403")));
                     Assert.AreEqual(4,rows.Count(r => r.Contains(",tray_snapshot,")));
                     Assert.AreEqual(4,rows.Count(r => r.Contains(",cup_held,")));
