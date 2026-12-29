@@ -36,6 +36,41 @@ namespace Neuralife.VirtualHand.PlayTests
             yield return new WaitForSeconds(.24f);
         }
 
+        [UnityTest] public IEnumerator CuttingPracticeAndFormalTaskKeepSeparateToolsOnRestart()
+        {
+            foreach(bool practice in new[]{false,true,false})
+            {
+                Assert.True(menu.BeginTask(BilateralTaskId.CutPotato,false,practice));
+                for(int pass=0;pass<2;pass++)
+                {
+                    if(pass==1)menu.RestartTask();
+                    yield return Ready();
+                    Assert.AreEqual(BilateralTaskId.CutPotato,menu.Selected);
+                    Assert.False(menu.FreeCup || menu.HasAnyBinding || menu.HasScored);
+                    Assert.False(lab.contactDriver.ManualIntent[0] || lab.contactDriver.ManualIntent[1]);
+                    var targets=lab.ManualTargets;
+                    CollectionAssert.AreEquivalent(new[]{603,604,605},targets.Select(t=>t.objectId));
+                    var tool=targets.Single(t=>t.objectId==605);
+                    var board=targets.Single(t=>t.objectId==604);
+                    // Practice uses the solid rectangular tool. Only the formal
+                    // task has the separate blade and the cylindrical handle.
+                    Assert.AreEqual(practice?GraspGeometryTarget.SurfaceShape.Box:
+                        GraspGeometryTarget.SurfaceShape.Cylinder,tool.shape);
+                    Assert.AreEqual(practice?.22f:.54f,board.boxSizeM.x,.00001f);
+                    Assert.True(tool.sceneCollider.enabled && board.sceneCollider.enabled);
+                    if(!practice)
+                    {
+                        var body=board.GetComponent<Rigidbody>();
+                        Assert.AreEqual(RigidbodyConstraints.FreezeAll,body.constraints);
+                        Assert.AreEqual(1.5552f,body.mass,.0001f);
+                    }
+                    if(pass==0)lab.contactDriver.ManualIntent[1]=true;
+                }
+            }
+            lab.UsePresetMode();
+            yield return null;
+        }
+
         [UnityTest] public IEnumerator CupInputOnlyFree() => CupInputOnly(true);
         [UnityTest] public IEnumerator CupInputOnlyAdl() => CupInputOnly(false);
         IEnumerator CupInputOnly(bool free)
