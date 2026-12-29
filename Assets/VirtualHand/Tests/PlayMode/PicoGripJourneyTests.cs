@@ -206,6 +206,8 @@ namespace Neuralife.VirtualHand.PlayTests
             public float baseContactOffset;
             public int velocityIterations,basePieces;
             public Vector3 velocity,spin;
+            public Pose rendered;
+            public bool hasJoint;
             public string drive;
             public bool originalOpening;
             public float cupTiltDeg;
@@ -530,7 +532,39 @@ namespace Neuralife.VirtualHand.PlayTests
             }
         }
 
-        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false,bool priorOpening=false,string study=null,bool align=false,string landing=null,string driveTrial=null,float? padding=null,bool palmProbe=false)
+        [Serializable] sealed class ReleaseRecord
+        {
+            public string stage;
+            public int frame;
+            public ulong step;
+            public double fixedTime;
+            public Pose body,screen;
+            public Vector3 velocity,spin;
+            public bool attached,free,gravity;
+            public float spring,damper,maximum;
+            public ReleaseRecord(string phase,Rigidbody rb,ConfigurableJoint joint,ulong sequence)
+            {
+                stage=phase; step=sequence;
+                frame=Time.frameCount;fixedTime=Time.fixedTimeAsDouble;
+                body=new Pose(rb.position,rb.rotation);
+                screen=new Pose(rb.transform.position,rb.transform.rotation);
+                velocity=rb.velocity; spin=rb.angularVelocity;
+                gravity=rb.useGravity && !rb.isKinematic;
+                if(!joint)return;
+                attached=joint.connectedBody!=null;
+                free=joint.xMotion==ConfigurableJointMotion.Free && joint.yMotion==ConfigurableJointMotion.Free &&
+                    joint.zMotion==ConfigurableJointMotion.Free && joint.angularXMotion==ConfigurableJointMotion.Free &&
+                    joint.angularYMotion==ConfigurableJointMotion.Free && joint.angularZMotion==ConfigurableJointMotion.Free;
+                foreach(var drive in new[]{joint.xDrive,joint.yDrive,joint.zDrive,joint.slerpDrive,joint.angularXDrive,joint.angularYZDrive})
+                {
+                    spring+=drive.positionSpring;
+                    damper+=drive.positionDamper;
+                    maximum+=drive.maximumForce;
+                }
+            }
+        }
+
+        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false,bool priorOpening=false,string study=null,bool align=false,string landing=null,string driveTrial=null,float? padding=null,bool palmProbe=false,bool? retire=null)
         {
             var path=Path.Combine(dest,action+"-"+attempt);
             Directory.CreateDirectory(path);
@@ -570,7 +604,8 @@ namespace Neuralife.VirtualHand.PlayTests
             PicoTableContactProbe contactProbe=null;
             SkinStudy meshProbe=null;
             DriveStudy probe=null;
-            PropertyInfo driveHook=null;
+            PropertyInfo driveHook=null,releaseHook=null;
+            var retirement=retire.HasValue?new List<ReleaseRecord>(4):null;
             FieldInfo sectorHook=null;
             int pieces=landing=="Sector4"?4:landing=="Sector2"?2:1;
             try
@@ -638,6 +673,14 @@ namespace Neuralife.VirtualHand.PlayTests
                     }
                 }
                 executor=(PhysicalGraspExecutor)Get(world,"Executor");
+                if(retire.HasValue)
+                {
+                    releaseHook=typeof(PhysicalGraspExecutor).GetProperty("ReleaseObserver",Fields);
+                    typeof(PhysicalGraspExecutor).GetProperty("TestRetireFreeJoint",Fields).SetValue(executor,retire.Value);
+                    releaseHook.SetValue(executor,(System.Action<string,Rigidbody,ConfigurableJoint>)((stage,rb,joint)=>{
+                        if(rb==bodies[1])retirement.Add(new ReleaseRecord(stage,rb,joint,executor.LastPhysicsStepSequence));
+                    }));
+                }
                 if(driveTrial!=null)
                 {
                     driveHook=typeof(PhysicalGraspExecutor).GetProperty("ReplayDrive",Fields);
@@ -745,6 +788,12 @@ namespace Neuralife.VirtualHand.PlayTests
                             frame.baseContactOffset=floorDisc.contactOffset;
                             frame.velocityIterations=bodies[1].solverVelocityIterations;
                         }
+                        if(retire.HasValue)
+                        {
+                            var tr=bodies[1].transform;
+                            frame.rendered=new Pose(tr.position,tr.rotation);
+                            frame.hasJoint=bodies[1].TryGetComponent<ConfigurableJoint>(out _);
+                        }
                         frame.velocity=bodies[1].velocity;
                         frame.spin=bodies[1].angularVelocity;
                         frame.tableTopY=table.bounds.max.y;
@@ -851,6 +900,12 @@ namespace Neuralife.VirtualHand.PlayTests
             }
             finally
             {
+                if(releaseHook!=null && executor)
+                {
+                    releaseHook.SetValue(executor,null);
+                    using var data=new StreamWriter(Path.Combine(path,"retire.ndjson"));
+                    foreach(var sample in retirement)data.WriteLine(JsonUtility.ToJson(sample));
+                }
                 if(driveHook!=null && executor && probe!=null)
                 {
                     driveHook.SetValue(executor,null);
@@ -913,6 +968,15 @@ namespace Neuralife.VirtualHand.PlayTests
             {
                 var firstRow=JsonUtility.FromJson<SkinLine>(File.ReadAllLines(Path.Combine(path,"skin.ndjson"))[0]);
                 Assert.Less(firstRow.boneErrorMm,.02f,"Baked world vertices disagree with bone skinning");
+            }
+            if(retire.HasValue)
+            {
+                Assert.AreEqual(4,retirement.Count,"Left cup must reach a real release");
+                Assert.IsTrue(retirement.TrueForAll(r=>r.gravity));
+                Assert.IsTrue(retirement[1].free && retirement[2].free);
+                Assert.AreEqual(0,retirement[1].spring+retirement[1].damper+retirement[1].maximum);
+                Assert.AreEqual(retire.Value,retirement[2].attached);
+                Assert.IsFalse(ticks.Exists(t=>t.released && t.hasJoint),"Joint survived into a later frame");
             }
             var state=ticks.Find(t=>t.frame==Start-1)??last;
             var check=new List<string>();
@@ -1052,11 +1116,12 @@ namespace Neuralife.VirtualHand.PlayTests
                 bool compareLanding=study=="Sector4" || study=="Sector2" || study=="Base12" || study=="Base16" || study=="Velocity12";
                 bool motion=study=="Step" || study=="Smooth" || study=="Sync";
                 bool skinStudy=study=="Skin" || study=="Palm" || study=="Palm51" || study=="SamePalm";
-                bool align=study=="Cadence" || compareLanding || motion || skinStudy;
+                bool retirement=study=="Retire";
+                bool align=study=="Cadence" || compareLanding || motion || skinStudy || retirement;
                 string arm=study=="Cadence"?"Firm":study;
                 string landing=compareLanding?(reference?"Stock":study):null;
-                string drive=compareLanding||motion||skinStudy?"Normal":reference?(arm=="Firm"?"Normal":null):arm;
-                yield return Once(action,root,i,legacy,priorOpening,drive,align,landing,motion?(reference?"Raw":study):null,skinStudy?(reference || study=="SamePalm" ? 0f : study=="Palm51" ? .0051f : study=="Palm" ? .0042f : .0015f):(float?)null,study=="Palm" || study=="Palm51" || study=="SamePalm");
+                string drive=compareLanding||motion||skinStudy||retirement?"Normal":reference?(arm=="Firm"?"Normal":null):arm;
+                yield return Once(action,root,i,legacy,priorOpening,drive,align,landing,motion?(reference?"Raw":study):null,skinStudy?(reference || study=="SamePalm" ? 0f : study=="Palm51" ? .0051f : study=="Palm" ? .0042f : .0015f):(float?)null,study=="Palm" || study=="Palm51" || study=="SamePalm",retirement?!reference:(bool?)null);
                 if(align && order==1)
                 {
                     var key=action+"-"+i;
@@ -1079,6 +1144,13 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.IsEmpty(failures,string.Join("\n",failures));
         }
 
+        [UnityTest,Explicit("Original vs cleared free joint retirement"),Timeout(900000)] public IEnumerator RetireLift()=>Run(Action.Lift,"Retire");
+        [UnityTest,Explicit("Original vs cleared free joint retirement"),Timeout(900000)] public IEnumerator RetireTableRelease()=>Run(Action.TableRelease,"Retire");
+        [UnityTest,Explicit("Original vs cleared free joint retirement"),Timeout(900000)] public IEnumerator RetireRollOpen()=>Run(Action.RollOpen,"Retire");
+        [UnityTest,Explicit("Original vs cleared free joint retirement"),Timeout(900000)] public IEnumerator RetireReverseOpen()=>Run(Action.ReverseOpen,"Retire");
+        [UnityTest,Explicit("Original vs cleared free joint retirement"),Timeout(900000)] public IEnumerator RetireRotate()=>Run(Action.Rotate,"Retire");
+        [UnityTest,Explicit("Original vs cleared free joint retirement"),Timeout(900000)] public IEnumerator RetireTiltedRelease()=>Run(Action.TiltedRelease,"Retire");
+        [UnityTest,Explicit("Original vs cleared free joint retirement"),Timeout(900000)] public IEnumerator RetireBottleReturn()=>Run(Action.BottleReturn,"Retire");
         [UnityTest,Explicit("Two unmodified displays, same inputs and phase"),Timeout(900000)]
         public IEnumerator RepeatOriginalPalm()=>Run(Action.ReverseOpen,"SamePalm");
 

@@ -1510,6 +1510,11 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
             return true;
         }
 
+#if UNITY_EDITOR
+        internal Action<string,Rigidbody,ConfigurableJoint> ReleaseObserver { get; set; }
+        internal bool TestRetireFreeJoint { get; set; }
+#endif
+
         bool TryRelease(GraspPreviewCommand command, out PhysicalGraspRefusal refusal)
         {
             if (!_bindings.TryGetValue(command.ObjectId, out Binding binding))
@@ -1535,7 +1540,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
             // no pose, so falling back to command.ObjectPose would fabricate
             // an identity pose as terminal evidence.
             _pendingReleaseEvidence = binding;
-            DisableAndDestroyConstraint(binding);
+            DisableAndDestroyConstraint(binding,terminal==PhysicalGraspTerminal.Released);
             _bindings.Remove(command.ObjectId);
             refusal = PhysicalGraspRefusal.None;
 
@@ -1666,17 +1671,30 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
             joint.angularXDrive = joint.angularYZDrive = joint.slerpDrive = default;
         }
 
-        void DisableAndDestroyConstraint(Binding binding)
+        void DisableAndDestroyConstraint(Binding binding,bool released=false)
         {
             if (binding == null)
                 return;
 
             if (binding.Joint != null)
             {
+#if UNITY_EDITOR
+                if (released) ReleaseObserver?.Invoke("before",binding.Profile.body,binding.Joint);
+#endif
                 ClearDrives(binding.Joint);
-                binding.Joint.connectedBody = null;
+#if UNITY_EDITOR
+                if (released) ReleaseObserver?.Invoke("cleared",binding.Profile.body,binding.Joint);
+                if (!released || !TestRetireFreeJoint)
+#endif
+                    binding.Joint.connectedBody = null;
+#if UNITY_EDITOR
+                if (released) ReleaseObserver?.Invoke("disconnected",binding.Profile.body,binding.Joint);
+#endif
             }
             DestroyConstraint(binding);
+#if UNITY_EDITOR
+            if (released) ReleaseObserver?.Invoke("retired",binding.Profile.body,null);
+#endif
         }
 
         void DestroyConstraint(Binding binding)
