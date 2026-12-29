@@ -387,6 +387,21 @@ namespace Neuralife.VirtualHand.PlayTests
    Assert.IsFalse(app.Running);Assert.AreEqual(previousMax,Time.maximumDeltaTime);
    Assert.True(menu.lab.ManualMode && menu.lab.showOnGui && !menu.HasAnyBinding && Time.timeScale==1);
    Assert.AreEqual(total,n);Assert.True(scored);
+   if(task==BilateralTaskId.UnscrewLid || task==BilateralTaskId.CutPotato){
+     Assert.Zero(lostWithIntent,"Binding lost while the hand was still gripping");
+     Assert.Zero(missingReleaseSamples,"Missing skin samples after release");
+     Assert.AreEqual(opening.Count,solved.Count,"Missed an integrated release pose");
+     foreach(int id in task==BilateralTaskId.UnscrewLid ? new[]{607} : new[]{603,605}){
+       var item=opening.Where(m=>m.id==id).ToList();
+       int count=item.Count(m=>m.since==0);
+       Assert.Greater(count,0,$"{task} object {id} never released");
+       Assert.AreEqual(12*count,item.Count,$"{task} object {id} incomplete opening");
+       var before=item.OrderBy(m=>m.gap).First();
+       var after=solved.Where(m=>m.id==id).OrderBy(m=>m.gap).First();
+       Assert.GreaterOrEqual(before.gap,0f,$"{task} object {id} before solve, frame {before.frame}");
+       Assert.GreaterOrEqual(after.gap,0f,$"{task} object {id} after solve, frame {after.frame}");
+     }
+   }
   }
  }
 }
