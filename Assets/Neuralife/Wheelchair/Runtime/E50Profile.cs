@@ -11,6 +11,12 @@ namespace Neuralife.Wheelchair
         public string variant = "unknown", controllerVersion = "unknown", units = "m,s,deg";
         public int gear = 1;
         public float frontTrack, frontRadius, wheelbase, stickTravel=.007f, rearExtent=ChairFootprint.OrbitRear;
+        // Pivot to grip centre. Calibration must move both the cap and the hand target.
+        public float stickHeight=.083f;
+        public float CapHeight => .103f+(stickHeight-.083f);
+        // E50 eyeHeight is the eye datum at the preview seat setting.
+        public float EffectiveEyeHeight => IsE50 ? eyeHeight+(seatHeight-.49f) : eyeHeight;
+        public const string GeometryRevision="axle-preview-1", ResponseRevision="five-gear-preview-1", VisualRevision="e50-v2";
         public Vector3 controllerOrigin, soleRight;
         public string controllerMount = "right", xrStick = "left";
         public bool IsE50 => modelId == "E50";

@@ -22,7 +22,8 @@ namespace Neuralife.Wheelchair
         internal Vector3 Grip => hand.position-axle.TransformVector(handRest-gripRest);
         public bool Holding { get; private set; }
         public bool Ready { get; private set; }
-        public Vector3 Target => axle.TransformPoint(handleRest + Vector3.up*.103f);
+        public Vector3 Target => axle.TransformPoint(handleRest + Vector3.up*neutralCap);
+        readonly float neutralCap;
 
         public void Release()
         {
@@ -87,6 +88,7 @@ namespace Neuralife.Wheelchair
             left = Rig.drives[0];
             right = Rig.drives[1];
             handle = Rig.handle;
+            neutralCap=profile.IsE50 ? profile.CapHeight : .103f;
             hand = Part(hands,"Elena_R");
             fingers = hand.GetComponent<SkinnedMeshRenderer>();
             if(profile.IsE50)
@@ -94,7 +96,7 @@ namespace Neuralife.Wheelchair
                 // The Elena meshes have their rest pose baked in the original axle
                 // frame. Align each wrist before recording rest offsets for reach/return.
                 Vector3 delta=profile.controllerOrigin-new Vector3(.270f,.716f,.261f);
-                hand.position+=axle.TransformVector(delta);
+                hand.position+=axle.TransformVector(delta+Vector3.up*(profile.stickHeight-.083f));
                 Part(hands,"Elena_L").position+=axle.TransformVector(new Vector3(-delta.x,delta.y,delta.z));
             }
             handRest = axle.InverseTransformPoint(hand.position);

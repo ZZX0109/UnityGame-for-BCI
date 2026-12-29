@@ -8,6 +8,7 @@ namespace Neuralife.Wheelchair
     internal sealed partial class E50ModelMesh
     {
         readonly List<Vector3> points = new List<Vector3>();
+        internal int VertexCount => points.Count;
         readonly List<int> triangles = new List<int>();
         readonly List<Color32> colours = new List<Color32>();
         readonly List<Vector2> circle = new List<Vector2>(48);

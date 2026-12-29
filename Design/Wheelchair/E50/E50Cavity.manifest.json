@@ -1,0 +1,86 @@
+{
+  "schema": "E5V3",
+  "blender": "5.2.3 LTS",
+  "source": "E50.glb",
+  "source_sha256": "bfc742e7150a2437c18408dca6dbf7c1d818e0ca234645e2af43a3154f32da11",
+  "script_sha256": "90fc4e770faaaa402429fbe243bc51c552cdf2d2a9584e876736d6ee320bb7fc",
+  "sampling": "cosine-fibonacci",
+  "samples": 36,
+  "bias_m": 0.0006,
+  "distance_m": 0.24,
+  "vertices": 71708,
+  "triangles": 97024,
+  "materials": [
+    "Textile",
+    "Rubber",
+    "Metal",
+    "Paint",
+    "Indicator",
+    "Polymer"
+  ],
+  "geometry_sha256": "1ac789d317b3c9f617732072c9081a501753e013a5303875d3fc3aa5284e84b8",
+  "parts": [
+    {
+      "name": "E50 Frame",
+      "vertices": 14944,
+      "sha256": "b8845a5421085ee469c53fbd979dbee8dda858b7356c7f46abd3b4137f240b39"
+    },
+    {
+      "name": "E50 Seat and back",
+      "vertices": 10442,
+      "sha256": "d374ed674c1ca29a9e811a11833be716ab70bdd60f8b7043bd07bb6badacb867"
+    },
+    {
+      "name": "E50 ControllerAnchor",
+      "vertices": 2924,
+      "sha256": "88354a7013367f621adcf7ea21014623146c344a31339ef4cc2a430b696446aa"
+    },
+    {
+      "name": "E50 Stem",
+      "vertices": 74,
+      "sha256": "8f09c64960268489f6a65acd57665c47ac4eb416dd89ecbcd106cc3ac1ad5e7f"
+    },
+    {
+      "name": "E50 Grip",
+      "vertices": 170,
+      "sha256": "7b4769e7f0bf1494ee02eefa0573df799dc53581a477d300804334ab9e68217b"
+    },
+    {
+      "name": "E50 Top",
+      "vertices": 194,
+      "sha256": "dc760deca0c007b1ce1b6ef772ec72821e4e8833ae1f2bd8d67d3fc858b45a65"
+    },
+    {
+      "name": "E50 Drive_L",
+      "vertices": 10258,
+      "sha256": "f4c953ee2e3ec54231a4e6e8e7f7cc574adbc7e0f24bfafe77d37830ad6d0cd0"
+    },
+    {
+      "name": "E50 Omni_L",
+      "vertices": 10344,
+      "sha256": "eb77fc8ee1ba8a208ed4feda4043cbe9372a1ac901ebff92448d52c19b1e760b"
+    },
+    {
+      "name": "E50 Hinge_L",
+      "vertices": 878,
+      "sha256": "15a39c69e1aab77ea2fe698a8534592f9bc885c6785d94da4f036d68d5a13849"
+    },
+    {
+      "name": "E50 Drive_R",
+      "vertices": 10258,
+      "sha256": "0818b82c58a8997f6f589c170a829b785cf70eb3986426621654d6af971f8998"
+    },
+    {
+      "name": "E50 Omni_R",
+      "vertices": 10344,
+      "sha256": "c4b29885f49352304ada7b3b892b9047c034c08ace5a79ec9a80e85b802ac455"
+    },
+    {
+      "name": "E50 Hinge_R",
+      "vertices": 878,
+      "sha256": "81c153630a3874583e69a47016e12b30c7abbd886d8bf1b1e776378958b58ae6"
+    }
+  ],
+  "output": "E50Cavity.bytes",
+  "output_sha256": "8f79f3816b6893cf964e655c0249a4797c658761e32fc616c8fa2f8666e8b82c"
+}

@@ -36,31 +36,34 @@ namespace Neuralife.Wheelchair
         void Finish(E50ModelMesh part, Transform anchor)
             => generated.Add(part.Finish(anchor,coating));
 
-        // Regenerated from the exported mesh by Design/Wheelchair/E50/bake_cavity.py.
-        // UV2 contains local occlusion, independent of room lighting and wheel angle.
+        public string CavityStatus { get; private set; }
+        public string GeometryFingerprint { get; private set; }
+        public bool CavityLoaded { get; private set; }
+
+        // Validate only the initial rest shape, before moving joints or adding
+        // non-exported scene details. UV2 rotates with its original rigid part.
         void ApplyCavity()
         {
             var asset=Resources.Load<TextAsset>("E50Cavity");
-            if(!asset) return;
-            using var f=new System.IO.BinaryReader(new System.IO.MemoryStream(asset.bytes));
-            if(f.ReadUInt32()!=0x32563545) return;
-            while(f.BaseStream.Position<f.BaseStream.Length)
-            {
-                string name=f.ReadString();
-                int count=f.ReadInt32();
-                var mesh=generated.Find(m=>m.name==name);
-                byte[] samples=f.ReadBytes(count);
-                if(!mesh || count!=mesh.vertexCount || samples.Length!=count) continue;
-                var data=new Vector2[count];
-                for(int i=0;i<count;i++) data[i].x=samples[i]*(1f/255f);
-                mesh.uv2=data;
-            }
+            CavityLoaded=E50Cavity.TryApply(transform,asset ? asset.bytes : null,
+                out string status,out string fingerprint);
+            CavityStatus=status;
+            GeometryFingerprint=fingerprint;
+            if(!CavityLoaded)
+                Debug.LogWarning("[E50] Local shading disabled: "+status+" / "+fingerprint,this);
+        }
+
+        void OnGUI()
+        {
+            if(!CavityLoaded && CavityStatus!=null)
+                GUI.Box(new Rect(12,Screen.height-46,405,28),"E50  |  Cavity off  /  "+CavityStatus);
         }
 
         // Only the flat indoor scene gets a floor-contact decal. It is outside
         // the export hierarchy, has no collider and never casts a second shadow.
         internal void FloorContact(WheelchairProfile p)
         {
+            indoorProfile=p;
             var surface=Node(transform.parent,"Wheel contact",Y*.001f);
             contact=new Material(Resources.Load<Shader>("E50Contact"));
             var mesh=new Mesh { name="E50 floor contact" };
@@ -118,7 +121,7 @@ namespace Neuralife.Wheelchair
             model.coating=new Material(Resources.Load<Shader>("E50Surface")) {name="E50 trim"};
             var rig=root.gameObject.AddComponent<OrbitRig>();
             rig.seat=Node(root,"SeatAnchor",Y*p.seatHeight);
-            rig.eye=Node(root,"EyeAnchor",Y*p.eyeHeight);
+            rig.eye=Node(root,"EyeAnchor",Y*p.EffectiveEyeHeight);
             rig.pelvis=Node(root,"PelvisAnchor",V(0,p.seatHeight+.096f,.036f));
             rig.drives=new Transform[2];
             rig.rollers=new Transform[2];
@@ -128,13 +131,13 @@ namespace Neuralife.Wheelchair
             rig.hinges=new Transform[2];
             model.Chassis(p);
             model.Upholstery(p);
-            model.Controller(p.controllerOrigin,rig);
+            model.Controller(p.controllerOrigin,rig,p);
             for(int i=0;i<2;i++)
             {
                 int side=2*i-1;
                 string suffix=i==0?"_L":"_R";
                 rig.wrists[i]=Node(root,"Wrist"+suffix,
-                    V(side*p.controllerOrigin.x,p.controllerOrigin.y+.044f,p.controllerOrigin.z-.091f));
+                    V(side*p.controllerOrigin.x,p.controllerOrigin.y+.044f+(i==1?p.stickHeight-.083f:0),p.controllerOrigin.z-.091f));
                 rig.drives[i]=Node(root,"Drive"+suffix,V(side*p.track*.5f,p.radius,0));
                 rig.rollers[i]=Node(root,"Omni"+suffix,V(side*p.frontTrack*.5f,p.frontRadius,p.wheelbase));
                 model.DriveWheel(p,side,rig.drives[i]);
@@ -187,7 +190,7 @@ namespace Neuralife.Wheelchair
             }
         }
 
-        void Controller(Vector3 mount,OrbitRig rig)
+        void Controller(Vector3 mount,OrbitRig rig,WheelchairProfile profile)
         {
             rig.controller=Node(transform,"ControllerAnchor",mount);
             var m=new E50ModelMesh();
@@ -233,9 +236,9 @@ namespace Neuralife.Wheelchair
             Finish(m,rig.controller);
             rig.handle=Node(transform,"Handle",mount);
             m=new E50ModelMesh();
-            m.Rod(Vector3.zero,Y*.073f,.0074f,Alloy,18);
+            m.Rod(Vector3.zero,Y*(.073f+(profile.stickHeight-.083f)),.0074f,Alloy,18);
             Finish(m,Node(rig.handle,"Stem",Vector3.zero));
-            rig.grip=Node(rig.handle,"Grip",Y*.083f);
+            rig.grip=Node(rig.handle,"Grip",Y*profile.stickHeight);
             m=new E50ModelMesh();
             // Preserve the engaged Elena grasp envelope, independent of the throw.
             m.Turn(Vector3.zero,Y,Tyre,24,false,new Ring(-.0205f,.009f),
@@ -245,7 +248,7 @@ namespace Neuralife.Wheelchair
             m=new E50ModelMesh();
             m.Turn(Vector3.zero,Y,Tread,32,false,new Ring(-.002f,.010f),
                 new Ring(.0006f,.010f),new Ring(.002f,.0085f),new Ring(.0026f,.005f));
-            Finish(m,Node(rig.handle,"Top",Y*.103f));
+            Finish(m,Node(rig.handle,"Top",Y*profile.CapHeight));
         }
     }
 }
