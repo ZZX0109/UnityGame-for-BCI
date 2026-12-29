@@ -1,0 +1,6 @@
+{
+    "name": "Neuralife.GooseCove.PlayMode",
+    "rootNamespace": "GooseCove.Sorting.Tests",
+    "references": ["Neuralife.GooseCove"],
+    "optionalUnityReferences": ["TestAssemblies"]
+}

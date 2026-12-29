@@ -6,7 +6,9 @@
     "Neuralife.VirtualHand.PhysicalGrasp",
     "Neuralife.InspireG2",
     "Unity.XR.Management",
-    "Unity.XR.Management.Editor"
+    "Unity.XR.Management.Editor",
+    "Neuralife.GooseCove",
+    "Neuralife.GooseCove.Breakfast"
   ],
   "includePlatforms": [
     "Editor"

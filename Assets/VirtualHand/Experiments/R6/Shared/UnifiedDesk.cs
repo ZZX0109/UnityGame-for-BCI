@@ -24,6 +24,23 @@ namespace Neuralife.Integration
         };
         public static readonly string[] Names={"桌面抓握","双臂与手指","掌内操作","键盘与钢琴","双腿与足部","眼动实验 • 桌面","Orbit 轮椅 · 桌面","手套评估","RH5 灵巧手","三手联动","手部评估","康复训练","EEG Studio · 离线"};
         public string revision,branch;
+        public const string Classic="GooseClassic",Breakfast="Breakfast";
+        public static void SetupGame(GameObject root,bool breakfast){
+            if(breakfast)root.AddComponent<GooseCove.Breakfast.BreakfastTable>();
+            else{
+                var game=root.AddComponent<GooseCove.Sorting.GooseTable>();
+                game.fixedSeed=74;game.autoSelectRay=false;game.recordEvents=true;
+            }
+        }
+        void OpenNamed(string name){
+            for(int i=1;i<SceneManager.sceneCountInBuildSettings;i++){
+                if(Path.GetFileNameWithoutExtension(SceneUtility.GetScenePathByBuildIndex(i))!=name)continue;
+                Open(i);
+                return;
+            }
+            notice="构建中缺少场景 "+name;
+            Debug.LogError(notice);
+        }
         public const string ChairPath="Assets/Neuralife/Wheelchair/WheelchairIndoor.unity";
         static int ChairIndex=>1+Array.IndexOf(Paths,ChairPath);
         bool chairE50;
@@ -168,6 +185,20 @@ namespace Neuralife.Integration
                 ReturnHome();
                 while(loading && Time.realtimeSinceStartup<until)yield return null;
             }
+            foreach(string name in new[]{Classic,Breakfast,Breakfast,"PhysicalGraspLab"}){
+                OpenNamed(name);
+                float until=Time.realtimeSinceStartup+45;
+                while(loading && Time.realtimeSinceStartup<until)yield return null;
+                yield return new WaitForSecondsRealtime(.65f);
+                bool classic=FindObjectOfType<GooseCove.Sorting.GooseTable>();
+                var order=FindObjectOfType<GooseCove.Breakfast.BreakfastTable>();
+                if(loading || SceneManager.GetActiveScene().name!=name || classic!=(name==Classic) ||
+                   (order!=null)!=(name==Breakfast) || (order && order.Game==null) || Camera.allCamerasCount==0)
+                    Debug.LogError("[Unified] game handoff "+name);
+                else Debug.Log("[Unified] reopened "+name+" cameras="+Camera.allCamerasCount);
+            }
+            ReturnHome();
+            while(loading)yield return null;
             Application.logMessageReceived-=CountError;
             Debug.Log("[Unified] smoke scenes="+total+" errors="+errors);
             Application.Quit(errors==0?0:1);
@@ -270,7 +301,11 @@ namespace Neuralife.Integration
             GUILayout.Label("   NEURALIFE     /     研究与康复训练     •     Windows 模拟",new GUIStyle(GUI.skin.label){fontSize=24});
             GUILayout.Label("     "+branch+"    "+revision+"      F1 返回目录     F5 重开当前场景     切换前请先保存试次");
             GUILayout.Space(16);
-            if(GUILayout.Button("E50 轮椅预览   /   桌面模拟 · 未标定",GUILayout.Height(34)))OpenChair(true);
+            GUILayout.BeginHorizontal();
+            if(GUILayout.Button("E50 轮椅预览 · 未标定",GUILayout.Height(34)))OpenChair(true);
+            if(GUILayout.Button("鹅湾经典 · 鼠标",GUILayout.Height(34)))OpenNamed(Classic);
+            if(GUILayout.Button("早餐订单 · 独立鼠标练习",GUILayout.Height(34)))OpenNamed(Breakfast);
+            GUILayout.EndHorizontal();
             GUILayout.Label("外骨骼与遥操作    •    仅限本地模拟");
             for(int i=0;i<DualPanel.Titles.Length;i++){
                 if(i%3==0)GUILayout.BeginHorizontal();

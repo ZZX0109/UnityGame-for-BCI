@@ -132,6 +132,17 @@ namespace Neuralife.R6.Editor
                     EditorGUILayout.HelpBox("打开后按 Play。EEG / EMG 离线诊断与共享控制检查见 Research Hub。",MessageType.None);
                 }else{
                     if(tab==0){
+                        using(new EditorGUILayout.HorizontalScope()){
+                            foreach(bool breakfast in new[]{false,true}){
+                                if(!GUILayout.Button(breakfast?"早餐订单 · 独立鼠标练习":"鹅湾经典 · 鼠标",GUILayout.Height(30)))continue;
+                                if(!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())break;
+                                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
+                                var root=new GameObject(breakfast?UnifiedDesk.Breakfast:UnifiedDesk.Classic);
+                                UnifiedDesk.SetupGame(root,breakfast);
+                                EditorApplication.isPlaying=true;
+                                break;
+                            }
+                        }
                         if(GUILayout.Button("E50 轮椅预览   /   桌面模拟 · 未标定",GUILayout.Height(30)) &&
                             EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()){
                             EditorSceneManager.OpenScene(UnifiedDesk.ChairPath);

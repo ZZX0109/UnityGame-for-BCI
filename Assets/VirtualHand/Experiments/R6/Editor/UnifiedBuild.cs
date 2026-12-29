@@ -86,6 +86,10 @@ public static class UnifiedBuild
             list.AddRange(UnifiedDesk.Paths);
             for(int i=0;i<6;i++)Generate("R6_"+i,root=>root.AddComponent<R6Lab>().Page=i);
             for(int i=1;i<=12;i++)Generate("R5_"+i,root=>{CameraForGui();root.AddComponent<RehabView>().module="M"+i.ToString("00");});
+            Generate(UnifiedDesk.Classic,root=>UnifiedDesk.SetupGame(root,false));
+            Generate(UnifiedDesk.Breakfast,root=>UnifiedDesk.SetupGame(root,true));
+            if(list.Select(p=>Path.GetFileNameWithoutExtension(p)).Distinct().Count()!=list.Count)
+                throw new InvalidDataException("Duplicate scene name");
             if(list.Any(path=>!File.Exists(path)))throw new IOException("Missing launch scene");
             var report=BuildPipeline.BuildPlayer(list.ToArray(),output,BuildTarget.StandaloneWindows64,BuildOptions.None);
             if(report.summary.result!=BuildResult.Succeeded)throw new Exception(report.summary.result.ToString());

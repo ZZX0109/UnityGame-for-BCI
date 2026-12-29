@@ -1,0 +1,6 @@
+{
+    "name": "Neuralife.GooseCove.Breakfast.Editor",
+    "rootNamespace": "GooseCove.Breakfast.Editor",
+    "references": ["Neuralife.GooseCove.Breakfast"],
+    "includePlatforms": ["Editor"]
+}
