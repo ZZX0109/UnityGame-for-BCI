@@ -4,12 +4,16 @@
 
 ## 版本与责任
 
-- 使用本地 Dual，分支 feature/exo-okr-offline。已推送基线 4f5927221f60ccb74f819f40d49795c87cc8b084。专项开发前本地后继 2bba391b。首版运行时 4e26fee69ff20cb9425e59a010278cb4c88e0a8e，复核版 a1d56b280b87c6ba6e43e793bc3273179d9396ed，Unity 2022.3.62f3c1。后续离线分析至 f8665c4e8c98beaec00293ad448e20af311884a2。使用 git rev-parse HEAD 核对交接文档提交。
+- 使用本地 Dual，分支 feature/exo-okr-offline。已推送基线 4f5927221f60ccb74f819f40d49795c87cc8b084。专项开发前本地后继 2bba391b。首版运行时 4e26fee69ff20cb9425e59a010278cb4c88e0a8e，复核版 a1d56b280b87c6ba6e43e793bc3273179d9396ed，Unity 2022.3.62f3c1。后续离线分析至 f0769859e3d42b4518834b893630560e8635524a。使用 git rev-parse HEAD 核对交接文档提交。
 - 根证据目录 E 为同级 DualEvidence-1229-0834。首包在 E/Windows-4e26fee6。复核版证据在 E/Release-a1d56b28，包在其 Windows-a1d56b28 子目录。BWindows/trees.txt 中 Assets、Packages、ProjectSettings 的树对象应与本地 git rev-parse HEAD:Assets HEAD:Packages HEAD:ProjectSettings 完全相同。Windows 不是 A 统一版，未签发安装或设备权限。
-- A 比较基点 08c3dcdd 和统一版 dd37fb1d。先用 git diff --name-status 08c3dcdd HEAD -- Assets/VirtualHand 核对。ArmDrive.cs、DexArm.cs、手动抓取及掌内驱动、ProjectDashboard.cs、UnifiedDesk.cs 和 UnifiedBuild.cs 存在分支差异。不要整树替换。4f592722 至 2bba391b 含早期接触、轨迹、键盘与导出改动，须由 A 单独对照。七轴实际握持与共享冲突规则仍归 A。另查本机 Opt 的 9ab250a3，已选择性接入早期 B。3f216ef6 的界面保护已在 a1d56b28 同步。向该本机候选交付时只核对新的差异。
+- A 比较基点 08c3dcdd 和统一版 dd37fb1d。先用 git diff --name-status 08c3dcdd HEAD -- Assets/VirtualHand 核对。ArmDrive.cs、DexArm.cs、手动抓取及掌内驱动、ProjectDashboard.cs、UnifiedDesk.cs 和 UnifiedBuild.cs 存在分支差异。不要整树替换。4f592722 至 2bba391b 含早期接触、轨迹、键盘与导出改动，须由 A 单独对照。七轴实际握持与共享冲突规则仍归 A。另查本机 Opt 的 9ab250a3，已选择性接入早期 B。3f216ef6 的界面保护已在 a1d56b28 同步。向该本机候选交付时只核对新的差异。12:32 再查本机 b3bd202577d3d392c6ee500028f0682cfe1265d7，本次 86 个交付源文件范围与 9ab250a3 相同。E/Delivery/B-against-9ab250a3.patch 仅 25 个文件，在这两个提交对应的工作树上 git apply --check --whitespace=error 均通过，未实际应用。
 - 本次 Unity 增量为 790bd024、4e26fee6 和 a1d56b28，基础面板原已存在。入口为 Neuralife.Integration.DualPanel，构造参数为从 0 开始的页面号、版本字符串。由既有 UnifiedDesk.OpenDual 调用，EX05 走页号 4 的独立场景分支。其余页面每帧 Advance、Draw，失焦 Stop，F5 建新试次。EX06 只读。BPractice 接本地输入与复盘，BHandRig 提供装配和正解，BView 负责显示，BCup 负责独立代理积分。保留旧 DualTests、DualDeskTests，另加 BPracticeTests。共享脚本和资源的原 .meta 必须匹配。不要给重复 GUID 新建第二份资产。
 - 依赖原 R6 的 Neuralife.Rehab、Neuralife.VirtualHand.Runtime、Neuralife.UpperLimb.Core、Neuralife.VirtualHand.PhysicalGrasp 和 Neuralife.InspireG2。保留 R6 的 asmdef 与项目包锁，使用已授权安装中的 G2Model、ArmModel 和旧 Resources/DualExamples.json。旧压缩资源固定 11 对。新离线 12 对另存，勿复制回 Resources。A 在自己基线上审查差异后集成。
 - b_events.Index(session, epochs, standalone=False, bindings=...) 只消费本地数据。每条绑定是物体、D 抓次、A 抓次三元组，跨会话重新建立。仅接受明确授权的同会话时钟和标识映射。B-index/1 单位 ms，simulation_ms，顺序验证后才评估。B 的 requested 为建议，applied 为空，A 负责记录实用量。b_seated 是固定工件的驻车夹具，b_intent 走现有 motor_gate。当前 D 夹具只支持 cup/desk/17/1，A、C、D 联机消息、原生手指接触和真实独立观测待适配。
+
+### 驻车与早餐对接
+
+C 的 317aa999 在 E50Station.cs 暴露 StationState，D 的 9f674c38 在 BreakfastStation.cs 输出 StationResult。读取的是获准的同步快照值。不要把源事件的 physics/us 与 UnityRealtime/s 视为同一时钟。B 的 b_station.Station 使用独立仿真读数时间。启动时提供会话、C 票据代次、各适配器代次、布局、种子、尝试号、杯标识、D 字符串抓次和 A 抓次。只处理指定的右侧杯，不假设三端编号一致。需要 E50、table、已停、已锁驾驶、新鲜和有效座椅到桌面刚体变换。驾驶、仅到站、姿态变化、错手、旧票、挂起和未完成均不计分。D 的 completed 还必须对应 A 同一抓次主动释放且有支撑。该夹具不写入任务权限，也不恢复驾驶。Python 值测试与真实进程联动分开。
 
 ## 复算
 
@@ -26,7 +30,8 @@ python -B -m Tools.DualTrack --out "$n/Run" --all --pack
 python -B -m Tools.DualTrack.audit "$n/Run" "$n/Audit"
 python -B -m Tools.DualTrack.review "$n/Run"
 python -B -m Tools.DualTrack.selection "$n/Selection"
-python -B -m Tools.DualTrack.b_study "$n/Run" "$n/Repeat" --arm "$e/BPlay1/arm" --package "$e/Windows-4e26fee6" --recordings "$prior/external-cc"
+python -B -m Tools.DualTrack.b_station "$n/Station"
+python -B -m Tools.DualTrack.b_study "$n/Run" "$n/Repeat" --arm "$e/Release-a1d56b28/BPlay2/arm" --package "$e/Release-a1d56b28/Windows-a1d56b28" --recordings "$prior/external-cc"
 foreach ($task in 'economy','observed','palm','grid','mount') {
     python -B -m Tools.DualTrack.b_extension $task "$n/$task"
 }
@@ -64,7 +69,7 @@ function Invoke-NeuralifeBCheck([string]$batch,[string]$platform,[string]$filter
     $LASTEXITCODE | Set-Content "$p/exit.txt"
 }
 Invoke-NeuralifeBCheck BEdit2 EditMode 'DualTests;BPracticeTests;HoiGeometryTests;WrapReturnTests'
-Invoke-NeuralifeBCheck BPlay2 PlayMode 'DualDeskTests;ArmSceneTests;NativeTransferTests;WrapLandingMap;AssessmentPourManual;DeskExchangeCylinderFromLeft;TwoHandsPlayConcurrentPianoChordFromSpatialContacts;TwoHandsTypeDifferentLettersWithConcurrentSpatialContacts'
+Invoke-NeuralifeBCheck BPlay2 PlayMode 'DualDeskTests;ArmSceneTests;NativeTransferTests;WrapLandingMap;AssessmentPourManual;DeskExchangeCylinderFromLeft;TwoHandsPlayConcurrentPianoChordFromSpatialContacts;TwoHandsTypeDifferentLettersWithConcurrentSpatialContacts;A1_Lid;DeskExchangeBoxFromRight'
 Invoke-NeuralifeBCheck BFullEdit EditMode ''
 Invoke-NeuralifeBCheck BFullPlay PlayMode ''
 $env:NEURALIFE_UNIFIED_EXE="$n/Windows/Neuralife.exe"

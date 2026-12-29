@@ -44,11 +44,19 @@ E 代表工程同级 DualEvidence-1229-0834。旧包保留。首版 E/Windows-4e
 2. mount/mount_groups.csv 中主组与留出各 144 条。出现禁止干涉的路径从 122 和 49 降至 0。留出 46800 指帧的假触 763 降至 208，漏触 542 降至 385。配准和背板同时变化，不单独归因给背高。实际受力未知。
 3. palm/palm.csv 的单位置两动作均无阳性，不能比较。grid/palm.csv 后续 25 个固定位置每动作每策略 2625 指帧。原优化、五项 16 次和 64 次上限的总误判，柱握 181/117/104，捏合 53/38/37。64 次上限时本组未见求解失败。旧优化器未返回状态，不能证明收敛性优于旧算法。每帧同一手姿只求一次。原失败不覆盖。
 
+### 新增值接口
+
+f0769859 以 C 317aa999 和 D 9f674c38 的值字段单独构造 A/C/D 夹具，未改变其他工作树。Test-f0769859/station/station.csv 正常 1/1，13 个异常都在 180 ms 锁止，锁止后 0 新建议、0 计分。采用 D 的早餐任务、601 杯、字符串抓次与 C 的 table 阶段。它与 B7seat 不同，后者是原仿真布局。未完成场景间实时数据联接。
+
 ### 批次与回归
 
-Test-f8665c4e/dual.log 为 85 过 0 败。preflight.log 收录 1629 个路径，verify.log 对 36 处证据核对。BRebuilt/batches.csv 的 19 批均正常退出。与首跑对照只有 B6 拟合耗时变化。Recheck-15cd7159 五组附加试验复算，除耗时均一致。B-Review.html 在 1280 与 390 宽各 9/9。12 月 28 日 UCI 七类严格对齐仍未关闭。旧的 55d2d21d 全量被更新中断，无 XML。
+Test-f0769859/dual.log 最新 87 过 0 败 0 跳，预检 1632 路径。Test-f8665c4e/dual.log 为 85 过 0 败。preflight.log 收录 1629 个路径，verify.log 对 36 处证据核对。BRebuilt/batches.csv 的 19 批均正常退出。与首跑对照只有 B6 拟合耗时变化。Recheck-15cd7159 五组附加试验复算，除耗时均一致。B-Review.html 在 1280 与 390 宽各 9/9。12 月 28 日 UCI 七类严格对齐仍未关闭。旧的 55d2d21d 全量被更新中断，无 XML。
 
 4e26fee6 首轮 EditMode 定向 25/25，全量 1157 过、0 败、6 跳。此前 790bd024 PlayMode 的指定四组 20/20，扩展合计 23 过、1 败、0 跳。双手钢琴预期 2 个触点仅得 1。两项优先回归 AssessmentPourManual、DeskExchangeCylinderFromLeft 在此定向批次通过。首次冒烟因截图文件夹已存在退出 2，BSmoke2 在新路径 31 场景零错误。早期空状态文件缺失的批次不宣称完成严格状态审计。
+
+E/BFullPlay 首版全量 411 过、10 败、9 跳，旧 32 恢复 24、仍败 8。新增 A1_Lid 在 10718 步第 42 次重握中止，2.54879/3 圈，DeskExchangeBoxFromRight 在 PhysicalGraspLabScenePlayModeTests.cs 第 953 行读到 0 次而要求 1 次。五杯 5/5，九项 DeskExchange 为 8/9，左圆柱恢复而右盒退化。见 B-ledger/old32.csv、focus.csv、remaining.csv。
+
+a1d56b28 复核版证据在 E/Release-a1d56b28。BEdit2 定向 31/31，BPlay2 指定 20/20，扩展 25 过、1 败、0 跳。仍败双手钢琴，原两优先及新两项均定向通过。开盖 12728 步、升高 46.2 mm，保留与前次不一致的记录。BFullEdit 1163 过、0 败、6 跳，BSmoke 31 场景 0 错。使用此包的程序集与定向臂日志再次运行 19 批，paired-recheck.csv 比较 46 张表 109702 行，仅拟合耗时差异。BRebuilt/revision.json 对应 db3014ed。
 
 ## 4　人工体验
 
