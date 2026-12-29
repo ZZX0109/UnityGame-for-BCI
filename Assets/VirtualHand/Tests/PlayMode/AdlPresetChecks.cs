@@ -93,6 +93,82 @@ namespace Neuralife.VirtualHand.PlayTests
   }
 
   [UnityTest,Timeout(900000)] public IEnumerator B1_Pour()=>Run(BilateralTaskId.PourMilk);
+  // Release the secondary intent at an observed two-hand support. The
+  // next soft target may follow the owner, but must not snap back to the
+  // original one-hand pose. Never seed a grip or move a physical object.
+  [UnityTest,Timeout(120000)]
+  public IEnumerator TraySecondaryReleaseKeepsOwnerReference(){
+   yield return EditorSceneManager.LoadSceneInPlayMode("Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity",
+       new LoadSceneParameters(LoadSceneMode.Single));
+   yield return null;
+   var menu=Object.FindObjectOfType<BilateralTaskMenu>();
+   Assert.True(menu.BeginTask(BilateralTaskId.CarryTray));
+   yield return new WaitForSeconds(1.2f);
+   var lab=menu.lab;
+   var player=menu.GetComponent<AdlPresetPlayer>();
+   Assert.True(player.Play(),player.Message);
+   var tick=new WaitForFixedUpdate();
+   Pose Relative(PhysicalGraspBindingSnapshot x){
+     Assert.True(lab.contactDriver.TryGetLatestAuthorizedPalm(x.OwnerHand,out var key,out var raw,out _));
+     Assert.AreEqual(x.SourceEpoch,key.Epoch);
+     var inv=Quaternion.Inverse(raw.rotation);
+     return new Pose(inv*(x.DesiredWorldPositionM-raw.position),inv*x.DesiredWorldRotationXyzw);
+   }
+   bool exercised=false;
+   try {
+     while(player.Running && !player.Completed){
+       yield return null;
+       if(player.Completed || !menu.TwoSupports || menu.HasScored ||
+          !lab.executor.TryGetBinding(610,out var held) || !held.Valid || held.Separated ||
+          !lab.TryGetManualGraspFeedback(610,out var state) || state.State!=ManualGraspState.Lifted)continue;
+       var before=Relative(held);
+       float offset=Vector3.Distance(before.position,held.PalmRelativePositionM);
+       if(offset<.00001f)continue;
+       int step=lab.ManualStep;
+       int primary=(int)held.OwnerHand;
+       var intent=lab.contactDriver.ManualIntent;
+       Assert.True(intent[primary] && intent[1-primary]);
+       // Stop only the input routine, as in AbortTray. Cancel must leave
+       // the current contacts, clock and ownership available for a live step.
+       player.enabled=false;
+       Assert.False(player.Running);
+       Assert.True(lab.ManualContactReady && menu.TwoSupports && Time.timeScale>0f);
+       Assert.AreEqual(step,lab.ManualStep);
+       Assert.True(lab.executor.TryGetBinding(610,out var preserved) && preserved.Valid && !preserved.Separated);
+       Assert.AreEqual(held.BindingGeneration,preserved.BindingGeneration);
+       Assert.AreEqual(held.OwnerHand,preserved.OwnerHand);
+       Assert.AreSame(intent,lab.contactDriver.ManualIntent);
+       Assert.True(intent[primary] && intent[1-primary],"Stopping the input player revoked hand intent");
+       intent[1-primary]=false;
+       yield return tick;
+       Assert.AreEqual(step+1,lab.ManualStep);
+       Assert.True(lab.executor.TryGetBinding(610,out var one) && one.Valid && !one.Separated);
+       Assert.AreEqual(held.BindingGeneration,one.BindingGeneration);
+       Assert.AreEqual(held.OwnerHand,one.OwnerHand);
+       Assert.Greater(one.SourceRevision,held.SourceRevision);
+       Assert.AreEqual(1,lab.executor.ActiveBindingCount);
+       Assert.False(menu.TwoSupports || menu.HasScored);
+       var after=Relative(one);
+       float jump=Vector3.Distance(before.position,after.position);
+       float angle=Quaternion.Angle(before.rotation,after.rotation);
+       Debug.Log($"[TrayRelease] step={step} owner={one.OwnerHand} generation={one.BindingGeneration} rawOffsetMm={offset*1000:F6} jumpMm={jump*1000:F6} angleDeg={angle:F6} before={before.position:F7} after={after.position:F7}");
+       Assert.LessOrEqual(jump,.000001f,"Single-hand fallback lost the current relative target");
+       Assert.LessOrEqual(angle,.06f);
+       intent[primary]=false;
+       for(int i=0;i<16;i++)yield return tick;
+       Assert.False(menu.HasAnyBinding || menu.HasScored);
+       exercised=true;
+       break;
+     }
+     Assert.True(exercised,"Missing lifted two-hand evidence distinct from initial one-hand pose");
+   }
+   finally {
+     if(player.Running)player.ResetDesk(false);
+     player.enabled=true;
+     lab.contactDriver.ManualIntent[0]=lab.contactDriver.ManualIntent[1]=false;
+   }
+  }
+
   [UnityTest,Timeout(900000)] public IEnumerator B_Tray()=>Run(BilateralTaskId.CarryTray);
   [UnityTest,Timeout(900000)] public IEnumerator D_RepeatTray()=>Run(BilateralTaskId.CarryTray);
   [UnityTest,Timeout(900000)] public IEnumerator C_Cut()=>Run(BilateralTaskId.CutPotato);
