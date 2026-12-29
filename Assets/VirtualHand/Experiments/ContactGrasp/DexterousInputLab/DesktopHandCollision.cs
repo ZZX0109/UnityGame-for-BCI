@@ -108,7 +108,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
         }
 
         public static void LimitMotion(SkinBounds leftSkin, SkinBounds rightSkin, Vector3 previousLeft,
-            Vector3 previousRight, ref Vector3 leftTarget, ref Vector3 rightTarget)
+            Vector3 previousRight, ref Vector3 leftTarget, ref Vector3 rightTarget, bool piano = false)
         {
             Vector3 left = previousLeft;
             Vector3 right = previousRight;
@@ -129,12 +129,24 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 if (normal == Vector3.zero || inward <= Epsilon) break;
 
                 float leftShare = leftInward / (leftInward + rightInward);
-                leftTarget -= normal * (inward * leftShare);
-                rightTarget += normal * (inward * (1f - leftShare));
+                Vector3 correction = SlideDirection(normal, piano);
+                leftTarget -= correction * (inward * leftShare);
+                rightTarget += correction * (inward * (1f - leftShare));
             }
 
             leftTarget = left;
             rightTarget = right;
+        }
+
+        // A key stroke is vertical. On a diagonal YZ separating plane, let the
+        // wrists slide along the length of the keys instead of pushing a tip up
+        // or sideways into another lane. dot(correction, normal) stays one.
+        // Re-sweep the new path against all regions, including both forearms.
+        internal static Vector3 SlideDirection(Vector3 normal, bool piano)
+        {
+            if (piano && Mathf.Abs(normal.z) > 0.5f && Mathf.Abs(normal.y) > 0.5f)
+                return Vector3.forward / normal.z;
+            return normal;
         }
 
         public static bool RepairOverlap(SkinBounds leftSkin, SkinBounds rightSkin, Vector3 priorSeparation,

@@ -17,6 +17,74 @@ namespace Neuralife.VirtualHand.PlayTests
 {
     public sealed class R24KeyboardSurfacePlayModeTests
     {
+        [Test]
+        public void KeyboardOvertravelCannotSwallowLiftOrLeakAcrossCaps()
+        {
+            // A real overrun left the wrist 5.772 mm below its stop even
+            // after four 10 mm lifts. Check repeated requests and reversal.
+            const float floor = .091057f;
+            float y = .045285f;
+            var stroke = new KeyboardSurfaceContact.KeyStroke();
+            for (int i = 0; i < 24; i++)
+                Assert.AreEqual(floor, stroke.Resolve(1001, y, floor), 1e-6f);
+            float partial = stroke.Resolve(1001, y + .0002f, floor);
+            Assert.AreEqual(floor + .0002f, partial, 1e-6f);
+            Assert.AreEqual(floor, stroke.Resolve(1001, y, floor), 1e-6f);
+            for (int i = 1; i <= 4; i++)
+                Assert.Greater(stroke.Resolve(1001, y + i * .01f, floor),
+                    floor + KeyboardKeycapVisual.MaxTravelM + .0007f);
+            Assert.AreEqual(floor, stroke.Resolve(1012, y + .041f, floor), 1e-6f);
+            Assert.AreEqual(y, stroke.Resolve(0, y, float.NegativeInfinity));
+            Assert.AreEqual(floor, stroke.Resolve(1012, y + .042f, floor), 1e-6f);
+            Assert.AreEqual(.14f, stroke.Resolve(1012, .14f, floor));
+        }
+
+        [Test]
+        public void PianoDiagonalContactAllowsDownstrokeWithoutHandOverlap()
+        {
+            // One region per hand, an octahedron of radius 20 mm. A vertical
+            // stroke encounters the YZ separating plane before either axis.
+            var root = new GameObject("Synthetic piano hand");
+            var mesh = new Mesh();
+            try
+            {
+                var points = new[]{Vector3.right, Vector3.left, Vector3.up, Vector3.down,
+                    Vector3.forward, Vector3.back}.Select(p => p * .02f).ToArray();
+                mesh.vertices = points;
+                mesh.boneWeights = Enumerable.Repeat(new BoneWeight { weight0 = 1f }, points.Length).ToArray();
+                mesh.triangles = new[]{0,2,4, 0,4,3, 0,3,5, 0,5,2, 1,4,2, 1,3,4, 1,5,3, 1,2,5};
+                var renderer = root.AddComponent<SkinnedMeshRenderer>();
+                renderer.sharedMesh = mesh;
+                var shape = new DesktopHandCollision.SkinBounds(new[]{renderer});
+                shape.Read(points, Vector3.zero);
+                foreach (float sign in new[]{-1f, 1f})
+                {
+                    var left = Vector3.zero;
+                    var start = new Vector3(0f,.025f,sign*.018f);
+                    var end = new Vector3(0f,.010f,sign*.018f);
+                    Assert.False(DesktopHandCollision.Overlaps(shape,shape,start));
+                    Assert.True(DesktopHandCollision.Overlaps(shape,shape,end));
+                    DesktopHandCollision.LimitMotion(shape,shape,left,start,ref left,ref end,piano:true);
+                    Assert.AreEqual(Vector3.zero,left);
+                    Assert.False(DesktopHandCollision.Overlaps(shape,shape,end-left));
+                    Assert.AreEqual(.010f,end.y,1e-6f);
+                    Assert.AreEqual(0f,end.x,1e-6f);
+                    Assert.Greater(end.z*sign,.030f);
+                    var vertical = new Vector3(0f,.05f,0f);
+                    end = Vector3.zero;
+                    DesktopHandCollision.LimitMotion(shape,shape,left,vertical,ref left,ref end,piano:true);
+                    Assert.Greater(end.y,.04f,"Direct vertical impact must still stop.");
+                    Assert.AreEqual(0f,end.z,1e-6f);
+                    Assert.False(DesktopHandCollision.Overlaps(shape,shape,end-left));
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(mesh);
+            }
+        }
+
         [UnityTest]
         public IEnumerator DesktopKeyboardsTypeWithSkinStoppedAtTheCap()
         {

@@ -65,6 +65,32 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             public bool Prepared;
             public bool HasPrevious;
             public bool OffsetApplied;
+            public KeyStroke Stroke;
+        }
+
+        // A desktop height control can keep requesting downward travel after
+        // the cap bottoms out. Discard that blocked displacement on reversal.
+        // Resolve the same slider against the same physical stop at most once
+        // per frame. The raw pose, cap geometry and Host switch remain unchanged.
+        internal struct KeyStroke
+        {
+            int _stopId;
+            float _blockedM;
+
+            public float Resolve(int stopId, float requested, float floor)
+            {
+                float y = Mathf.Max(requested, floor);
+                if (stopId != 0 && stopId == _stopId && _blockedM > 0f)
+                {
+                    // Follow the upward delta through the switch stroke and one
+                    // stroke of clearance. Then let the absolute slider catch up.
+                    float recovery = Mathf.Min(requested + _blockedM, floor + 2f * KeyboardKeycapVisual.MaxTravelM);
+                    y = Mathf.Max(y, recovery);
+                }
+                _stopId = stopId;
+                _blockedM = stopId == 0 ? 0f : y - requested;
+                return y;
+            }
         }
 
         public void BeginFrame(bool useQwerty, bool useNineKey)
@@ -80,7 +106,11 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             Array.Clear(_readings, 0, _readings.Length);
             _usedThisFrame = false;
             Layout nextLayout = useNineKey ? _nineKey : useQwerty ? _qwerty : null;
-            if (nextLayout != _layout) _layout?.ResetOwners();
+            if (nextLayout != _layout)
+            {
+                _layout?.ResetOwners();
+                foreach (Hand hand in _hands) hand.Stroke = default;
+            }
             _layout = nextLayout;
             if (_layout == null) return;
             foreach (SurfaceSamples samples in _layout.Samples) samples.Captured = false;
@@ -165,8 +195,8 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             Hand right = _hands[1];
             Vector3 leftTarget = left.RawOrigin;
             Vector3 rightTarget = right.RawOrigin;
-            ConstrainToKeyboard(0, ref leftTarget);
-            ConstrainToKeyboard(1, ref rightTarget);
+            ConstrainToKeyboard(0, ref leftTarget, true);
+            ConstrainToKeyboard(1, ref rightTarget, true);
 
             if (left.Prepared && right.Prepared)
             {
@@ -174,7 +204,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 if (havePrevious)
                 {
                     DesktopHandCollision.LimitMotion(left.Skin, right.Skin, left.PreviousOrigin,
-                        right.PreviousOrigin, ref leftTarget, ref rightTarget);
+                        right.PreviousOrigin, ref leftTarget, ref rightTarget, piano: _layout == null);
                     ConstrainToKeyboard(0, ref leftTarget);
                     ConstrainToKeyboard(1, ref rightTarget);
                 }
@@ -197,7 +227,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             ApplyResolvedHand(1, rightTarget);
         }
 
-        private void ConstrainToKeyboard(int side, ref Vector3 target)
+        private void ConstrainToKeyboard(int side, ref Vector3 target, bool firstPass = false)
         {
             Hand hand = _hands[side];
             if (_layout == null || !hand.Prepared) return;
@@ -227,11 +257,21 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
 
                 // Non-fingertip skin also stops at the surface, but cannot type.
                 for (int i = 0; i < _layout.Keys.Length; i++)
-                    samples.MinimumOffsetY = Mathf.Max(samples.MinimumOffsetY,
-                        _layout.Keys[i].Surface.TopM - KeyboardKeycapVisual.MaxTravelM - samples.Lowest[i]);
+                {
+                    float stop = _layout.Keys[i].Surface.TopM - KeyboardKeycapVisual.MaxTravelM - samples.Lowest[i];
+                    if (stop <= samples.MinimumOffsetY) continue;
+                    samples.MinimumOffsetY = stop;
+                    samples.StopId = _layout.Keys[i].ObjectId;
+                }
             }
 
-            target.y = Mathf.Max(target.y, hand.RawOrigin.y + samples.MinimumOffsetY);
+            float floor = hand.RawOrigin.y + samples.MinimumOffsetY;
+            if (firstPass)
+            {
+                if (!hand.HasPrevious) hand.Stroke = default;
+                target.y = hand.Stroke.Resolve(samples.StopId, target.y, floor);
+            }
+            else target.y = Mathf.Max(target.y, floor);
         }
 
         private void ApplyResolvedHand(int side, Vector3 target)
@@ -393,6 +433,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             public readonly Vector3[] Tips;
             public Vector2 HorizontalOffset;
             public float MinimumOffsetY;
+            public int StopId;
             public bool Captured;
 
             public SurfaceSamples(int keyCount)
@@ -406,6 +447,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 Captured = true;
                 HorizontalOffset = offset;
                 MinimumOffsetY = float.NegativeInfinity;
+                StopId = 0;
                 for (int i = 0; i < Lowest.Length; i++) Lowest[i] = float.PositiveInfinity;
                 var missing = new Vector3(0f, float.PositiveInfinity, 0f);
                 for (int i = 0; i < Tips.Length; i++) Tips[i] = missing;
