@@ -19,69 +19,6 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         readonly Quaternion yaw=Quaternion.Euler(0,55,0);
         readonly Quaternion unroll=Quaternion.Euler(0,0,-80);
         readonly List<GameObject> slices=new List<GameObject>();
-        readonly List<SliceContact> sliceContacts=new List<SliceContact>();
-
-        // Thin convex meshes in a stack can lose an edge of the board
-        // manifold for a step. Supplement it at actual support vertices.
-        // The board is fixed. No position, rotation or ownership is imposed.
-        sealed class SliceContact
-        {
-            readonly Rigidbody body;
-            readonly Vector3[] support;
-            readonly float skin;
-            public SliceContact(Rigidbody rigidbody,MeshCollider hull)
-            {
-                body=rigidbody;
-                skin=hull.contactOffset;
-                support=hull.sharedMesh.vertices;
-                for(int i=0;i<support.Length;i++)
-                    support[i]=hull.transform.localPosition+Vector3.Scale(hull.transform.localScale,support[i]);
-            }
-
-            public void Solve(BilateralProp board)
-            {
-                if(!body || body.IsSleeping() || body.isKinematic)return;
-                var dt=Time.fixedDeltaTime;
-                var half=board.Size*.5f;
-                var n=board.Rotation*Vector3.up;
-                var local=Quaternion.Inverse(board.Rotation);
-                var rotation=body.rotation;
-                var origin=body.position;
-                var center=body.worldCenterOfMass;
-                var velocity=body.velocity+(body.useGravity?Physics.gravity*dt:Vector3.zero);
-                var spin=body.angularVelocity;
-                var inertia=body.inertiaTensor;
-                if(!(dt>0 && inertia.x>0 && inertia.y>0 && inertia.z>0))return;
-                var principal=rotation*body.inertiaTensorRotation;
-                var inverse=Quaternion.Inverse(principal);
-                var supportPlane=board.Position+n*half.y;
-                // Sequential impulses include the angular compliance at a rim.
-                // Limit friction by the normal load at that same contact.
-                for(int i=0;i<support.Length;i++)
-                {
-                    var point=origin+rotation*support[i];
-                    var v=local*(point-supportPlane);
-                    if(v.y>skin || Mathf.Abs(v.x)>half.x || Mathf.Abs(v.z)>half.z)continue;
-                    var arm=point-center;
-                    var speed=velocity+Vector3.Cross(spin,arm);
-                    float desired=v.y>=0 ? -v.y/dt : Mathf.Min(.01f,-.3f*v.y/dt);
-                    float delta=desired-Vector3.Dot(n,speed);
-                    if(!(delta>0))continue;
-                    var torque=Vector3.Cross(arm,n);
-                    var t=inverse*torque;
-                    var response=principal*new Vector3(t.x/inertia.x,t.y/inertia.y,t.z/inertia.z);
-                    float impulse=delta/(1f/body.mass+Vector3.Dot(torque,response));
-                    if(!(impulse>0 && float.IsFinite(impulse)))continue;
-                    velocity+=n*(impulse/body.mass);
-                    spin+=response*impulse;
-                    var friction=ManualGraspDesk.SlidingImpulse(velocity+Vector3.Cross(spin,arm),
-                        n,arm,principal,inertia,body.mass,board.Profile.dynamicFriction,impulse,out var angular);
-                    velocity+=friction/body.mass;
-                    spin+=angular;
-                    body.AddForceAtPosition(n*impulse+friction,point,ForceMode.Impulse);
-                }
-            }
-        }
         float end,previous,plane;
         bool raised,cutting;
         Vector3 start;
@@ -135,7 +72,6 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             food.Profile.massKg=food.Body.mass=InitialMass;
             foreach(var s in slices)if(s)Object.Destroy(s);
             slices.Clear();
-            sliceContacts.Clear();
             Rebuild();
             initialVolume=Volume(main);
         }
@@ -154,7 +90,6 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         }
         public string Tick(bool held,List<float> cuts)
         {
-            foreach(var contact in sliceContacts)contact.Solve(board);
             var rel=Quaternion.Inverse(FoodFrame)*(tool.Position-food.Position);
             var edge=tool.Position+Blade*new Vector3(.036f-rel.x,-.060f,0);
             float height=edge.y-board.Position.y-.006f;
@@ -457,7 +392,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             var points=hull.vertices;
             var center=visible.bounds.center;
             bool tapered=slice || visible.bounds.max.z>.11999f;
-            float floor=Mathf.Max(-.044f,visible.bounds.min.y-.00004f);
+            float floor=slice ? visible.bounds.min.y-.0002f : Mathf.Max(-.044f,visible.bounds.min.y-.00004f);
             for(int i=0;i<points.Length;i++)
             {
                 var v=points[i];
@@ -466,9 +401,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 // exposed flat-ended body already has support on its rim.
                 if(tapered)v+=outward.normalized*.0002f;
                 v.y=Mathf.Max(floor,v.y);
-                // Give the degenerate tip a finite support margin. Keep
-                // matching cut planes coincident, even on adjacent slices.
-                if(v.z>.11999f)v.z+=.000035f;
+                // A detached slice can turn onto either cut face. Use the
+                // same 0.2 mm physical skin as at the rim, bounded by the
+                // existing 0.3 mm contact offset. The cut plane on the
+                // workpiece, visual mesh and volume remain unchanged.
+                if(slice)
+                {
+                    if(v.z>=visible.bounds.max.z-.000001f)v.z+=.0002f;
+                    else if(v.z<=visible.bounds.min.z+.000001f)v.z-=.0002f;
+                }
+                else if(v.z>.11999f)v.z+=.000035f;
                 points[i]=Vector3.Scale(v-shift,stretch);
             }
             hull.vertices=points;
@@ -525,14 +467,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // Keep the scene defaults for the knife, workpiece and hands.
             body.solverIterations=Mathf.Max(body.solverIterations,16);
             body.solverVelocityIterations=Mathf.Max(body.solverVelocityIterations,8);
-            const float restSpeedMps=.003f;
+            const float restSpeedMps=.015f;
             body.sleepThreshold=Mathf.Min(body.sleepThreshold,.5f*restSpeedMps*restSpeedMps);
             body.mass=Mathf.Clamp(InitialMass*Volume(mesh)/initialVolume,.0001f,food.Body.mass-.0001f);
             food.Profile.massKg=food.Body.mass=food.Body.mass-body.mass;
             body.velocity=food.Body.GetPointVelocity(body.worldCenterOfMass);
             body.angularVelocity=food.Body.angularVelocity;
             body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
-            sliceContacts.Add(new SliceContact(body,col));
             body.AddForceAtPosition(FoodFrame*Vector3.forward*(body.mass*.0875f),food.Position+FoodFrame*Mm(40,20,lo*1000),ForceMode.Impulse);
         }
         public void Dispose()
