@@ -67,6 +67,7 @@ namespace Neuralife.Wheelchair
             if (released) return "Wait for the cup to settle";
             if (!Busy)
             {
+                if (Status == "out_of_reach" && desk.Batch) return "Out of reach   Esc abort batch   Regrip and dock closer";
                 if (desk.NeedsCorrection) return $"Regrip here   E lift   Q lower on {desk.Destination}   Esc abort";
                 if (desk.Batch && desk.CanChoose(true)) return "N next cup   Esc abort";
                 if (desk.Batch && desk.CanExit) return "All three placed   C exit then regrip stick";
