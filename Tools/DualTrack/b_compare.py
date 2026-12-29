@@ -40,12 +40,27 @@ def compare(old,previous,base,out,*supplemental):
     absent=first.keys()-latest.keys()
     all_latest={**latest,**{k:('Uncovered','missing full test name') for k in absent}}
     rows,counts=ledger(original,first,all_latest,supplements,registry)
+    # A matching test ID alone cannot establish recovery when its inputs,
+    # environment, or wrist degrees of freedom have changed. Classify a
+    # release only if its run carries the explicit comparison manifest.
+    basis_path=base/'comparison_basis.json'
+    basis={}
+    if basis_path.exists():
+        import json
+        with basis_path.open(encoding='utf-8-sig') as stream:
+            manifest=json.load(stream)
+        require(manifest['sha']==sources[0], 'wrong_basis_revision')
+        basis=manifest['changes']
+        require(set(basis)<=latest.keys() and all(basis.values()), 'unknown_basis')
     focus=Counter()
     for r in rows:
         name=r['case']
         r['group']='cups' if name in cups else 'exchange' if name in exchanges else ''
         r['priority']=name.endswith(('.AssessmentPourManual','.DeskExchangeCylinderFromLeft'))
-        if r['first']=='Failed':
+        r['changed_condition']=basis.get(name,'')
+        if r['first']=='Failed' and name in basis and r['latest']=='Passed':
+            r['change']='different_condition_pass'
+        elif r['first']=='Failed':
             r['change']={'Passed':'recovered','Failed':'still_failed'}.get(r['latest'],'not_covered')
         elif r['latest']=='Failed':r['change']='new_failure'
         elif r['latest']=='Passed':r['change']='additional_pass' if r['first']=='new' else 'passed'
@@ -55,7 +70,7 @@ def compare(old,previous,base,out,*supplemental):
         a=[r for r in rows if r['group']==label]
         return {k:dict(Counter(r[k] for r in a)) for k in ('baseline','first','latest')}
     total=dict(changes=dict(focus),missing=sorted(absent),cups=report('cups'),exchange=report('exchange'),
-               legacy=counts,source=sources)
+               legacy=counts,source=sources,changed_conditions=basis)
     edit=read(base/'BFullEdit/results.xml')
     out.mkdir()
     table(out/'play.csv',rows)

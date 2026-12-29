@@ -18,10 +18,12 @@ namespace Neuralife.VirtualHand.PlayTests
     public sealed class HoiControlMovieTests
     {
         [UnityTest] public IEnumerator CaptureFreeControlReplay() => Run(true);
-        [UnityTest] public IEnumerator CapturePourControlReplay() => Run(false);
+        // The archived practice take releases the cup before the jug is
+        // picked up. Exercise it separately under the unchanged formal rules.
+        [UnityTest] public IEnumerator CaptureUnsupportedPourMustNotScore() => Run(false);
 
         [UnityTest,Timeout(900000)]
-        public IEnumerator CaptureFormalTwoHandPour()
+        public IEnumerator CapturePourControlReplay()
         {
             string trace=null;
             yield return new HoiAdlInputTests().RecordFormalPour(path=>trace=path);
@@ -62,6 +64,8 @@ namespace Neuralife.VirtualHand.PlayTests
             var tex=new Texture2D(w,h,TextureFormat.RGBA32,false);
             int k=0,count=0;
             bool savedAction=false,scoredTogether=false,pausedTogether=false;
+            bool anyConcurrent=false,anyScored=false,concurrentIntent=false;
+            bool historical=!free && trace==null;
             bool gotCup=false,gotJug=false,released=false,lifted=false;
             try
             {
@@ -76,6 +80,9 @@ namespace Neuralife.VirtualHand.PlayTests
                         yield return new WaitForFixedUpdate();
                         bool cup=lab.executor.TryGetBinding(601,out var left) && left.Valid;
                         bool jug=!free && lab.executor.TryGetBinding(602,out var right) && right.Valid;
+                        anyConcurrent|=cup && jug;
+                        concurrentIntent|=lab.contactDriver.ManualIntent[0] && lab.contactDriver.ManualIntent[1];
+                        anyScored|=menu.HasScored;
                         if(trace!=null && cup && jug)
                         {
                             pausedTogether|=menu.PausedMidway && !menu.HasScored && !menu.ShowingMilk && menu.ReceivedL>0;
@@ -118,7 +125,19 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.AreEqual("finished",rec.ReplayEndReason);
             Assert.True(gotCup && released && lifted);
             Assert.Greater(new FileInfo(Path.Combine(dir,"desktop.mp4")).Length,1024L);
-            if(trace!=null) Assert.True(pausedTogether && scoredTogether,menu.Status);
+            if(historical)
+            {
+                Assert.True(gotJug && !concurrentIntent && !anyConcurrent,menu.Status);
+                Assert.AreEqual(2079+1,k,"Expected all archived control rows and end of replay");
+                Assert.False(anyScored || menu.HasScored,menu.Status);
+                Assert.Zero(menu.ReceivedL,menu.Status);
+                yield break;
+            }
+            if(trace!=null)
+            {
+                Assert.True(concurrentIntent && pausedTogether && scoredTogether,menu.Status);
+                Assert.That(menu.ReceivedL,Is.InRange(.2f,.3f));
+            }
             if(!free) Assert.True(gotJug && menu.HasScored && menu.PausedMidway,menu.Status);
         }
     }
