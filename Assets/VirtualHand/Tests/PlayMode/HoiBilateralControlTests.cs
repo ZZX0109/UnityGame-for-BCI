@@ -307,13 +307,6 @@ namespace Neuralife.VirtualHand.PlayTests
             yield return OperatorInput(true);
         }
 
-        static readonly int[] repeat={1,2,3};
-        [UnityTest] public IEnumerator RollingRepeated([ValueSource(nameof(repeat))] int run)
-        {
-            Debug.Log($"TRIAL duplicate {run}");
-            yield return OperatorInput(false,true);
-        }
-
         [UnityTest] public IEnumerator ContinuousDieRoll() => OperatorInput(false,true);
         [UnityTest] public IEnumerator ContinuousPenWalk() => OperatorInput(true,true);
 
