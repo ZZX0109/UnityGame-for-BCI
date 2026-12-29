@@ -35,13 +35,13 @@ class HandoffTests(unittest.TestCase):
 
     def test_regrasp_invalidates_previous_release(self):
         for old in (True,False):
-            gate=Index('paired',EPOCHS,True)
+            gate=Index('paired',EPOCHS,True,bindings=[(7,102,2),(7,103,3)])
             for t in (0,10,20,30):
                 h=2 if t<20 else 3
                 opened=t%20==10
                 gate.step(t,[synthetic(t,'observer'),synthetic(t,'A',holdId=h,
                     phase='release' if opened else 'begin',supported=opened,explicitOpen=opened)])
-            gate.step(40,[synthetic(40,'D',holdId=2 if old else 3)])
+            gate.step(40,[synthetic(40,'D',holdId=102 if old else 103)])
             self.assertEqual(gate.result,None if old else 'complete')
 
     def test_stale_and_same_tick_abort(self):
@@ -55,3 +55,49 @@ class HandoffTests(unittest.TestCase):
         gate=Index('new-session',EPOCHS)
         gate.step(0,[synthetic(0,'observer'),synthetic(0,'C')])
         self.assertEqual(gate.stopped[1],'stale_session')
+
+    def test_distinct_namespaces_and_late_result(self):
+        for hold,t,ok in ((2,20,False),(102,5,False),(102,20,True)):
+            gate=Index('paired',EPOCHS,True,bindings=[(7,102,2)])
+            gate.step(0,iter([synthetic(0,'observer'),synthetic(0,'A')]))
+            gate.step(10,[synthetic(10,'A',phase='release',explicitOpen=True,supported=True)])
+            gate.step(20,[synthetic(20,'D',holdId=hold,sourceMs=t)])
+            self.assertEqual(gate.result=='complete',ok)
+        with self.assertRaises(ValueError):
+            Index('paired',EPOCHS,True,bindings=[(7,102,2),(7,103,2)])
+
+    def test_malformed_and_delayed_mutation(self):
+        for event in (None,42,synthetic(0,'observer',sequence=False),synthetic(0,'observer',position=True)):
+            gate=Index('paired',EPOCHS,True)
+            gate.step(0,[event])
+            self.assertIsNotNone(gate.stopped)
+            self.assertFalse(gate.rows)
+        gate=Index('paired',EPOCHS,True)
+        observation=synthetic(0,'observer')
+        gate.step(0,[observation])
+        observation.update(sourceMs=10,receivedMs=10)
+        self.assertIsNone(gate.step(10,[]))
+        self.assertEqual(len(gate.rows),1)
+
+    def test_table_requires_separate_ticket_and_transform(self):
+        from .b_station import fixture
+        adapter,seat,_=fixture()
+        adapter.read(0,seat,[synthetic(0,'observer')])
+        self.assertEqual(adapter.table_point([0,0,0]).tolist(),[.1,-.2,.3])
+        self.assertEqual(adapter.gate.requests,0)
+        seat['seatToTable'][1][3]=.9
+        adapter.read(10,seat,[synthetic(10,'observer')])
+        self.assertEqual(adapter.gate.stopped,(10,'seat_changed'))
+        with self.assertRaises(ValueError):adapter.table_point([0,0,0])
+
+    def test_station_boundaries(self):
+        from .b_station import fixture,study
+        from pathlib import Path
+        import tempfile
+        for phase in ('parked','drive','docked'):
+            adapter,seat,result=fixture()
+            adapter.read(0,dict(seat,phase=phase),[synthetic(0,'observer')],result)
+            self.assertIsNone(adapter.gate.result)
+            self.assertFalse(adapter.gate.rows)
+        with tempfile.TemporaryDirectory() as tmp:
+            study(Path(tmp)/'station')

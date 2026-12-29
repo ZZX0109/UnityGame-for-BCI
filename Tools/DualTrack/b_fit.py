@@ -91,7 +91,7 @@ def study(out):
     rows=[];control=[];effects=[];motion=[];summary=[]
     for base,mech in product(configurations(),MECH):
         m=nominal(base,mech)
-        drawings(out,m,mech,articulated,'-screen')
+        drawings(out,m,mech,articulated,'-screen',skin_radius_mm=6)
         for name,q in POSES.items():
             by={}
             for shift,tilt in GRID:

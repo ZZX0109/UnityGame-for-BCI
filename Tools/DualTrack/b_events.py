@@ -15,13 +15,16 @@ FIELDS={
 }
 
 
-def checked(r,source):
+def checked(r,source,task=('cup','desk',17,1)):
     require(source in FIELDS and set(META+FIELDS[source])<=r.keys(),'missing_field')
     require(r['source']==source and r['clock']=='simulation_ms' and r['version']=='B-index/1','source')
     require(all(type(r[k]) is int and r[k]>=0 for k in ('sourceMs','receivedMs','seq','epoch')),'clock')
+    require(all(type(r[k]) is str and r[k] for k in ('runId','session')),'run')
+    if source in ('A','D'):
+        require(type(r['objectId']) is int and r['objectId']>0,'object')
     if source=='D':
-        require(type(r['holdId']) is int and r['holdId']>0 and r['task']=='cup'
-                and r['layout']=='desk' and r['attempt']==1 and r['seed']==17,'task')
+        require(type(r['holdId']) is int and r['holdId']>0 and type(r['seed']) is int
+                and type(r['attempt']) is int and (r['task'],r['layout'],r['seed'],r['attempt'])==task,'task')
     if source=='C':
         require(r['vehicleId'] and r['phase']=='parked' and all(r[k] is True for k in ('docked','driveLocked','fresh')),'parking')
     if source=='A':
@@ -33,13 +36,23 @@ def checked(r,source):
         require(not r.get('jammed',False),'jam')
         require(r['feedback']=='independent_sim' and r['validity'] is True and
                 r['capability']=='position_only' and r['units']=='m' and r['mode']=='R' and
-                r['sequence']==r['seq'] and r['side']=='right' and
-                math.isfinite(r['position']),'observer')
+                type(r['sequence']) is int and r['sequence']==r['seq'] and r['side']=='right' and
+                type(r['position']) in (float,int) and math.isfinite(r['position']),'observer')
 
 
 class Index:
     """Foreign epochs are mapped by source, never assigned to the local lease."""
-    def __init__(self,session,epochs,standalone=False):
+    def __init__(self,session,epochs,standalone=False,*,bindings=(),task=('cup','desk',17,1)):
+        self.task=task
+        # Local, explicit (object, D hold, A hold) correspondence for this
+        # session/epoch only. A numeric coincidence grants no authority.
+        self.bindings={}
+        for item,d_hold,a_hold in bindings:
+            require(all(type(k) is int and k>0 for k in (item,d_hold,a_hold))
+                    and (item,d_hold) not in self.bindings
+                    and (item,a_hold) not in self.bindings.values(),'ambiguous_hold')
+            self.bindings[item,d_hold]=(item,a_hold)
+        self.released_ms=None
         self.session=session
         self.epochs=dict(epochs)
         self.standalone=standalone
@@ -59,6 +72,9 @@ class Index:
     def step(self,t,events,target=.01,training=True,confirm=True):
         if self.stopped or self.result:return None
         try:
+            events=tuple(events)
+            require(all(type(r) is dict for r in events),'malformed_event')
+            require(type(training) is bool and type(t) is int,'mode_or_clock')
             require(sum(1 for r in events if r.get('source')=='D')<=1,'duplicate_result')
             require(t==self.last_ms+10 or self.last_ms<0 and t==0,'step')
             self.last_ms=t
@@ -66,7 +82,7 @@ class Index:
             # Validate the batch before touching the score. Reject stale or conflicting identities.
             for r in events:
                 source=r.get('source')
-                checked(r,source)
+                checked(r,source,self.task)
                 require(r['session']==self.session and r['epoch']==self.epochs.get(source),'stale_session')
                 require(self.ids.setdefault(source,r['runId'])==r['runId'],'old_run')
                 n,ms=self.seen.get(source,(-1,-1))
@@ -78,7 +94,7 @@ class Index:
                 if source=='C':
                     require(self.parking in (None,r['vehicleId']),'vehicle')
                     self.parking=r['vehicleId']
-                if source=='observer':self.observer=r
+                if source=='observer':self.observer=r.copy()
                 if source=='A':require(r['phase'] not in ('cancel','lost'),'cancel')
                 if source=='D':require(r['status']=='complete','aborted')
             require(self.standalone or self.parking and t-self.seen['C'][1]<=TIMEOUT,'parking')
@@ -96,10 +112,11 @@ class Index:
                 else:
                     require(r['phase']=='release' and self.hold==key and r['supported'] is True
                             and r['explicitOpen'] is True,'release')
-                    self.release=key;self.hold=None
+                    self.release=key;self.hold=None;self.released_ms=r['sourceMs']
             for r in events:
                 if r['source']!='D':continue
-                require(self.release==(r['objectId'],r['holdId']) and self.hold is None
+                require(self.release is not None and self.bindings.get((r['objectId'],r['holdId']))==self.release
+                        and r['sourceMs']>=self.released_ms and self.hold is None
                         and r['handsFree'] is True and r['pending'] is False,'unverified_end')
                 require(self.result is None,'duplicate_result')
                 self.result=r['status']
@@ -119,7 +136,7 @@ class Index:
                 sourceSeq=obs['seq'],observationMs=obs['sourceMs'],standalone=self.standalone)
             self.rows.append(row)
             return row
-        except (TypeError,KeyError,ValueError) as error:
+        except (TypeError,KeyError,ValueError,OverflowError) as error:
             self.result=None
             return self.stop(t,str(error))
 
@@ -145,7 +162,7 @@ FAULTS=('delay','reorder','duplicate','drop','side','jam','echo','stale_release'
 
 
 def experiment(faults):
-    gate=Index('paired',EPOCHS)
+    gate=Index('paired',EPOCHS,bindings=[(7,102,2)])
     first=None
     for t in range(0,500,10):
         events=[synthetic(t,'C'),synthetic(t,'observer')]
@@ -161,7 +178,7 @@ def experiment(faults):
             if 'disconnect' in faults:events[0]['fresh']=False
             if 'cancel' in faults:events.append(synthetic(t,'A',phase='cancel'))
             if 'drop' in faults:events=[r for r in events if r['source']!='observer']
-        if t==400:events.extend([synthetic(t,'D'),synthetic(t,'A',phase='release',supported=True,explicitOpen=True)])
+        if t==400:events.extend([synthetic(t,'D',holdId=102),synthetic(t,'A',phase='release',supported=True,explicitOpen=True)])
         gate.step(t,events)
         if gate.stopped and first is None:first=len(gate.rows)
     return dict(faults='+'.join(faults) or 'none',detected_ms=gate.stopped[0] if gate.stopped else None,

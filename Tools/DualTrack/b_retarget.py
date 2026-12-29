@@ -25,7 +25,7 @@ def palm(q):
     return OPEN[:,:3]+M.joints(q)[TIP]@HUMAN_TO_G2.T-H,goal[15:].reshape(5,3)/.015
 
 
-def solve(x0,prior,target,level):
+def solve(x0,prior,target,level,*,budget=16):
     xyz,norm=target
     def fun(x):
         p=fk(x)[0]
@@ -39,7 +39,7 @@ def solve(x0,prior,target,level):
             # Pad-centre proximity proxy only. No full-link collision claim.
             losses.append(np.array([max(0,.010-np.linalg.norm(p[i,:3]-p[j,:3]))/.004 for i,j in PAIRS]))
         return np.concatenate(losses)
-    result=least_squares(fun,x0,bounds=(LO,HI),max_nfev=16)
+    result=least_squares(fun,x0,bounds=(LO,HI),max_nfev=budget)
     return result.x,result.nfev,result.status
 
 
