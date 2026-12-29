@@ -14,6 +14,8 @@ E 代表工程同级 DualEvidence-1229-0834。旧包保留。首版 E/Windows-4e
 - feb99e9c 加入逐关节代理，790bd024 新增 BHandRig、BView、BPractice、BCup 和测试，4e26fee6 加入配置跳转与手套假设。a1d56b28 同步 A 的布局保护、核对 EX01 字节后重算、独立故障副本、退让候选与输入保护。桌面杯仅解析接触，未接入 A 的权威抓取或计分。EX07 掉电副本仅移除支撑后计算 50 个 10 ms 重力步，其余停止不外推。
 - 40d08d7c、663197b8、5ea0b30e、60140cfb 分别补装配与按需、信号与掌系、事件与 MuJoCo、驻车与查看器。a155d179 七轴独立校核，71bbf4f1 显式映射抓次。312b0477 汇总离线复算。518eb5fb、acb62a2f、d3524929 和 15cd7159 为三组研究、否定结果及改进。f8665c4e 为查看器与全名对照。具体差异见 E/Delivery，逐提交可用 git show 查看。
 
+13:24 只读复核发现 A 本机候选 fc5b9d97d0920cb7b1c1149a89148e6e8a6e4f07 已经由 6e414d1d 接入 B 运行时、43b2da89 接入离线对照。86 个文件与 B 的 Git 对象逐一相同，范围内无额外工作区差异。再次正向校验因已有改动而拒绝，git apply --reverse --check 通过。**当前 A 候选不需要再应用补丁。** 早期 9ab250a3 的差异仅供复原和评审。此核对没有修改 A，也不说明 A 的当前全量结果。跨场景的权威接触、实际独立观测与计分仍需 A 验证。
+
 ## 3　对照结果与最小反例
 
 本节的 B0 至 B7 文件夹以 E/BRebuilt 为根，补充研究以 E/Recheck-15cd7159 为根。Unity、旧例、Selection 均以 E 为根。原始信号、人体轨迹、许可几何与 Windows 仅存本机。工具正常退出、任务完成、预期拒绝分别计数。Python 3.12.10，主积分 10 ms，输入 25 ms，单位 m、rad。姿势和配置以文件列为准。
@@ -90,6 +92,21 @@ a1d56b28 复核版证据在 E/Release-a1d56b28。BEdit2 定向 31/31，BPlay2 �
 |ContinuousPenWalk|input-Pen-041555 步 288 开始持有，299 首报皮肤相交或缺快照。1742 步仍 Holding，位移 43.49 mm，稳定 0 步。该拒绝码不能区分相交和缺快照。|
 |CapturePourControlReplay|replay-042325-pour-041549/timeline.csv，视频帧 333、物理步 1393 首次持壶。521 帧接收量均为 0，步 2140 终止，未暂停、未计分。该回放与手动倒奶不同。|
 |DeskExchangeCylinderFromLeft|407 左交接，释放步 10 最小 −0.940464 mm，限值 −0.5 mm。PhysicalGraspLabScenePlayModeTests.cs 第 1007 行。另次第 1010 行未放稳。|
+
+### 环境补测与剩余依赖
+
+仅核对完整名称与参数匹配的记录。V/Ledger/sources.csv 保留各批 XML 摘要，V/Ledger/old32.csv 是上一版失败的逐条变化，V/Ledger/remaining.csv 同时列全量例外和定向结果。V/Ledger/edit_exceptions.csv 保留编辑器跳过原因。V/BWindows 及各批的三棵源码树与运行时版本一致，测试副本已恢复为干净状态。
+
+|批次|补测结果|边界|
+|---|---|---|
+|BR2|MatchedVirtualBench 1/1|EditMode 原 6 跳补到 1 项。另 4 项需要同一时钟下的获准双侧 PICO 记录，1 项需要长接触轨迹。|
+|BSurvey|SurveyReachablePads 1/1|本机校核。|
+|BSignals|R2ClipInterop、PackageFailureIsAtomicAndRetryable、SdkElena、HeldOutRunsUsePredictionFilesAlone 共 4/4|仅使用已生成的输入、历史预测与保留的文件，不证明新信号准确率。|
+|BCyl0、BCyl1、BCyl2、BCyl3|每批原脚本各 1/1。原手指输入 4/4、固定输入 6/6、练习 6/6、独立矩阵 30/30 放置。共 46 条不同试次记录，抬起 46、放置 46、中断 0、逆解拒绝 0。|见 V/Ledger/cylinder-summary.csv 和各批 matrix/matrix.csv。单手 40、60、80 mm 分层，首批只用 40、60 mm。不能代替 407 的左右交接。|
+|BWrap|本机授权细网格下 WrapEvidence 1/1|这是全量失败的环境对照，主批没有网格，发布包也不附带。|
+|BExchange|右盒通过，左圆柱未落稳|保持左圆柱失败。|
+
+PlayMode 全量跳过的 9 项均已在独立条件下通过。全量仍有 8 败、9 跳。EditMode 原 6 项跳过里 5 项缺获准记录。不能从这些复测给合并后的工程、用户手测或头显签收。
 
 ## 4　人工体验
 

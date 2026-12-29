@@ -4,6 +4,8 @@
 
 ## 版本与责任
 
+13:24 只读复核发现 A 本机候选 fc5b9d97d0920cb7b1c1149a89148e6e8a6e4f07 已经由 6e414d1d 接入 B 运行时、43b2da89 接入离线对照。86 个文件与 B 的 Git 对象逐一相同，范围内无额外工作区差异。再次正向校验因已有改动而拒绝，git apply --reverse --check 通过。**当前 A 候选不需要再应用补丁。** 早期 9ab250a3 的差异仅供复原和评审。此核对没有修改 A，也不说明 A 的当前全量结果。跨场景的权威接触、实际独立观测与计分仍需 A 验证。
+
 - 使用本地 Dual，分支 feature/exo-okr-offline。已推送基线 4f5927221f60ccb74f819f40d49795c87cc8b084。专项开发前本地后继 2bba391b。首版运行时 4e26fee69ff20cb9425e59a010278cb4c88e0a8e，复核版 a1d56b280b87c6ba6e43e793bc3273179d9396ed，Unity 2022.3.62f3c1。后续离线分析至 602474282232a933318db91fda26ee9162bdbd85。使用 git rev-parse HEAD 核对交接文档提交。
 - 根证据目录 E 为同级 DualEvidence-1229-0834。首包在 E/Windows-4e26fee6。复核版证据在 E/Release-a1d56b28，包在其 Windows-a1d56b28 子目录。BWindows/trees.txt 中 Assets、Packages、ProjectSettings 的树对象应与本地 git rev-parse HEAD:Assets HEAD:Packages HEAD:ProjectSettings 完全相同。Windows 不是 A 统一版，未签发安装或设备权限。
 - A 比较基点 08c3dcdd 和统一版 dd37fb1d。先用 git diff --name-status 08c3dcdd HEAD -- Assets/VirtualHand 核对。ArmDrive.cs、DexArm.cs、手动抓取及掌内驱动、ProjectDashboard.cs、UnifiedDesk.cs 和 UnifiedBuild.cs 存在分支差异。不要整树替换。4f592722 至 2bba391b 含早期接触、轨迹、键盘与导出改动，须由 A 单独对照。七轴实际握持与共享冲突规则仍归 A。另查本机 Opt 的 9ab250a3，已选择性接入早期 B。3f216ef6 的界面保护已在 a1d56b28 同步。向该本机候选交付时只核对新的差异。12:32 再查本机 b3bd202577d3d392c6ee500028f0682cfe1265d7，本次 86 个交付源文件范围与 9ab250a3 相同。E/Delivery/B-against-9ab250a3.patch 仅 25 个文件，在这两个提交对应的工作树上 git apply --check --whitespace=error 均通过，未实际应用。包含节奏试验的最终补丁为 E/Delivery/B-60247428-against-9ab250a3.patch，替代前份，共 26 个文件。以本机 Opt 的 635a647686b9d5013e25802835bc747b2d19360a 对照，范围内 72 个已存在源文件仍与 9ab250a3 相同。已再次 git apply --check，仅在外部空目录提取 72 个基准文件并试应用，按 Git 内部 LF 核对 86 个文件全部相同。Windows 默认检出时部分文件可能是 CRLF。见 patch-proof.txt。无需在 A 工程叠加前后两份补丁。
