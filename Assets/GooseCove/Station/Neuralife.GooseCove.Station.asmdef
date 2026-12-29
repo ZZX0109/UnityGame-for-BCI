@@ -1,0 +1,5 @@
+{
+  "name": "Neuralife.GooseCove.Station",
+  "rootNamespace": "GooseCove.Station",
+  "references": ["Neuralife.GooseCove.Breakfast", "Neuralife.Wheelchair"]
+}

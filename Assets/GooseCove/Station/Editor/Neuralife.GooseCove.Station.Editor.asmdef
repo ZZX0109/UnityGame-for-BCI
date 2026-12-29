@@ -1,0 +1,4 @@
+{
+    "name": "Neuralife.GooseCove.Station.Editor",
+    "includePlatforms": ["Editor"]
+}

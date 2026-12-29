@@ -1,0 +1,5 @@
+{
+  "name": "Neuralife.GooseCove.Breakfast",
+  "rootNamespace": "GooseCove.Breakfast",
+  "references": ["UnityEngine.UI"]
+}
