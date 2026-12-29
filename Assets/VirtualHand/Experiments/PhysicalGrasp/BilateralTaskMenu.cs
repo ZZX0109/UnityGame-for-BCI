@@ -387,7 +387,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 !lab.ManualContactReady || lab.externalExperimentControl || lab.HoiPlayback ||
                 lab.PresetPlaying || lab.TrialRunning || lab.EegOwnsRightFingers ||
                 !lab.ManualArms || lab.ManualArms.HasActiveJointControlSource(side) ||
-                lab.contactDriver.ManualIntent[(int)side])return false;
+                lab.contactDriver.ManualIntent[side==SeatedHandSide.Left?0:1])return false;
             if(HasAnyBinding)
                 foreach(var target in lab.ManualTargets)
                     if(lab.executor.TryGetBinding(target.objectId,out var b) && b.Valid &&

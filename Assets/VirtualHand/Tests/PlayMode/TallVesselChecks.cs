@@ -53,7 +53,7 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.True(menu.BeginTask(BilateralTaskId.PourMilk));
             yield return new WaitForSeconds(1.2f);
             var d=menu.lab;
-            int h=(int)side, id=601+h;
+            int h=side==SeatedHandSide.Left?0:1, id=601+h;
             var hand=h==0?FingerContactHand.Left:FingerContactHand.Right;
             var prop=d.ManualTargets.Single(x=>x.objectId==id).GetComponent<Rigidbody>();
             float y=prop.position.y;
@@ -66,6 +66,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 var gaps=string.Join(" ",Enumerable.Range(0,5).Select(j=>(1000*c.DistanceM((FingerContactFinger)j)).ToString("F3")));
                 Debug.Log($"[SideCue] {id} {stage} step={d.ManualStep} wrist={d.ManualWrist(side).position*1000:F3} rise={(prop.position.y-y)*1000:F3} gaps={gaps} mask={c.SupportMask} bindings={d.executor.ActiveBindingCount} {c.RejectionReason}");
             }
+            Assert.False(menu.TrySideCue(SeatedHandSide.Unspecified,Cue.Wrap));
             Assert.False(menu.TrySideCue((SeatedHandSide)7,Cue.Wrap));
             Assert.False(menu.TrySideCue(side,(Cue)8));
             foreach(var cue in new[]{Cue.Upright,Cue.Outside,Cue.Approach,Cue.Wrap,Cue.Oppose})
