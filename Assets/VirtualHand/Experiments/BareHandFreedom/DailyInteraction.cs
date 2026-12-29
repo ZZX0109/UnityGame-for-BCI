@@ -16,6 +16,7 @@ namespace Neuralife.VirtualHand
     {
 #if UNITY_EDITOR
         internal static Func<int,Pose,Pose> TestAnchor;
+        internal bool TestOriginalOpening { get; set; }
 #endif
         readonly VirtualHandHost host;
         readonly DailyWorld world;
@@ -160,6 +161,20 @@ namespace Neuralife.VirtualHand
                 GuardedAnchor(h,id,binding,proposal);
                 if (Fault!=null) return;
                 if (!h.accepted) continue;
+                // A widening pinch and unfolding digits change the fitted finger
+                // constellation even when the wrist is stationary. Rebase after
+                // opening so a departing finger cannot torque a supported vessel.
+                // Contact edges, release, wrist motion and PhysX remain authoritative.
+                bool opening=protection && world.Vessels && h.openingVessel;
+#if UNITY_EDITOR
+                if (TestOriginalOpening) opening=false;
+#endif
+                if(opening)
+                {
+                    h.reference=default;
+                    h.motion="opening";
+                    continue;
+                }
                 if (!world.Tray && !(world.Knife && id == 2)) h.DriveFingers(world, binding);
             }
             if(Feedback==null)
@@ -261,6 +276,8 @@ namespace Neuralife.VirtualHand
             internal int down, up, cancel, measured, eventId, traceOwner;
             internal string action, cause, refusal, trend;
             internal float spread, curl;
+            internal bool openingVessel;
+            double trendTime;
             internal Pose before, attempt;
             long lastEpoch;
             internal void ReadTrend()
@@ -270,6 +287,9 @@ namespace Neuralife.VirtualHand
                 float distance=frame.PinchDistanceM;
                 trend=lastEpoch!=identity.Epoch?"unknown":c<curl && distance>spread?"opening":
                     c>curl && distance<spread?"closing":"mixed";
+                openingVessel=trend=="opening" &&
+                    DailyGripGuard.Opening(stamp-trendTime,distance-spread,curl-c);
+                trendTime=stamp;
                 lastEpoch=identity.Epoch;
                 curl=c;
                 spread=distance;

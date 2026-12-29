@@ -17,6 +17,12 @@ namespace Neuralife.VirtualHand
         ulong generation;
         double last;
         int duration;
+        // Reject rigid-pose noise without tying the opening detector to a
+        // specific display rate. Only the finger-relative fit is gated.
+        internal static bool Opening(double dt,float spreadM,float extensionDeg) =>
+            Finite(dt) && dt>0 && dt<.045 && Finite(spreadM) && Finite(extensionDeg) &&
+            spreadM>=.072*dt && extensionDeg>=72*dt;
+
         internal static int Window(int ms) => ms==0 || ms==30 || ms==50 || ms==65 ? ms : 0;
         internal void Reset() { Pending=Kind.None; ObjectId=0; }
         internal bool Expired(double time) => Pending!=Kind.None &&

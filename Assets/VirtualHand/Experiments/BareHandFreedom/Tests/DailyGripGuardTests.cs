@@ -10,6 +10,24 @@ namespace Neuralife.VirtualHand
 {
     public sealed class DailyGripGuardTests
     {
+        [TestCase(60)]
+        [TestCase(72)]
+        [TestCase(90)]
+        [TestCase(120)]
+        public void OpeningRequiresTwoConsistentRatesOnNewSamples(int hz)
+        {
+            double dt=1d/hz;
+            Assert.True(DailyGripGuard.Opening(dt,.09f/hz,90f/hz));
+            Assert.False(DailyGripGuard.Opening(dt,.01f/hz,90f/hz));
+            Assert.False(DailyGripGuard.Opening(dt,.09f/hz,10f/hz));
+            Assert.False(DailyGripGuard.Opening(dt,-.09f/hz,90f/hz));
+            Assert.False(DailyGripGuard.Opening(dt,.09f/hz,-90f/hz));
+            Assert.False(DailyGripGuard.Opening(0,.01f,3f));
+            Assert.False(DailyGripGuard.Opening(.045,.01f,12f));
+            Assert.False(DailyGripGuard.Opening(dt,float.PositiveInfinity,3f));
+            Assert.False(DailyGripGuard.Opening(dt,.01f,float.NaN));
+        }
+
         [TestCase(0)]
         [TestCase(30)]
         [TestCase(50)]
