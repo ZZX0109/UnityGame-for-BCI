@@ -798,6 +798,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             profile.angularSpring = 0.03f;
             profile.angularDamper = 0.001f;
             bool bar=_acrossBox && target.shape==GraspGeometryTarget.SurfaceShape.Box;
+            // Stop at the measured face when closing on a long bar. Avoid
+            // preloading the contact manifold before the second support arrives.
+            if (bar) target.FingerStopOffsetM = HandRigDriver.DesktopGraspPenetrationToleranceM;
             if (bar || target.shape == GraspGeometryTarget.SurfaceShape.Cylinder)
             {
                 // Critical damping about the transverse axis. Off-centre grips magnify
