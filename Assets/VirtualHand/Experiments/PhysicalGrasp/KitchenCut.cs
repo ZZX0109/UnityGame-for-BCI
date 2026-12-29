@@ -391,7 +391,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             {
                 var v=points[i];
                 var outward=new Vector3(v.x-center.x,v.y-center.y,0);
-                v+=outward.normalized*.0002f;
+                // The long body already interpolates support across the
+                // rounded shoulder. Padding it radially can merge short flats
+                // during cooking. Only the narrow free sections need padding.
+                if(slice)v+=outward.normalized*.0002f;
                 v.y=Mathf.Max(floor,v.y);
                 // Give the degenerate tip a finite support margin. Keep
                 // matching cut planes coincident, even on adjacent slices.

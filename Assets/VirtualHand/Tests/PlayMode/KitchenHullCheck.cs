@@ -39,7 +39,7 @@ namespace Neuralife.VirtualHand.PlayTests
             var vertices = skin.sharedMesh.vertices;
             int count=0, misses=0, first=-1;
             int behind=0, lost=0;
-            float rayMax=0;
+            float rayMax=0;Vector3 worst=default;
             Vector3 center=Vector3.zero;
             if(region!=Region.Root)
             {
@@ -73,7 +73,7 @@ namespace Neuralife.VirtualHand.PlayTests
                         float d=Vector3.Dot(p-hit.point,hit.normal);
                         if(!float.IsFinite(d) || Vector3.Dot(normal,hit.normal)<=0f)lost++;
                         if(d>NoiseM)behind++;
-                        rayMax=Mathf.Max(rayMax,d);
+                        if(d>rayMax){rayMax=d;worst=v;}
                     }
                 }
                 count++;
@@ -95,7 +95,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 Debug.Log($"[SliceFloor] {stage} renderBoardMm={(bottom-topY)*1000:F5} hullBoardMm={(lower-topY)*1000:F5} expansionMm={(bottom-lower)*1000:F5} speedMm={rb.velocity.magnitude*1000:F4} spin={rb.angularVelocity.magnitude:F5}");
             }
             if(region!=Region.Root)
-                Debug.Log($"[CookRay] {stage} region={region} rays={count} lost={lost} behind={behind} maxMm={rayMax*1000:F6}");
+                Debug.Log($"[CookRay] {stage} region={region} rays={count} lost={lost} behind={behind} maxMm={rayMax*1000:F6} atLocalMm={worst*1000:F4}");
             return rays && region!=Region.Root ? lost+behind : misses;
         }
 
@@ -108,7 +108,7 @@ namespace Neuralife.VirtualHand.PlayTests
             const System.Reflection.BindingFlags flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static;
             var shape=type.GetMethod("Shape",flags);
             var cook=type.GetMethod("CookShape",flags);
-            foreach(var pair in new[]{(16f,120f),(16f,105.6767f),(105.6767f,120f),(92.84132f,105.6767f),(79.89582f,92.84132f)})
+            foreach(var pair in new[]{(16f,120f),(16f,105.6839f),(16f,92.89331f),(16f,79.92f),(105.6839f,120f),(92.89331f,105.6839f),(79.92f,92.89331f)})
             {
                 float low=pair.Item1,high=pair.Item2;
                 bool slice=low>16;
@@ -126,19 +126,20 @@ namespace Neuralife.VirtualHand.PlayTests
                         var mesh=new Mesh();
                         try
                         {
-                            float factor=variant==0?1:100;
+                            float factor=variant==0?1:variant==8?1000:100;
                             float zfactor=variant>=3 && slice?factor*6:factor;
                             var shift=variant<2?Vector3.zero:hull.bounds.center;
                             var stretch=new Vector3(factor,factor,zfactor);
-                            float pad=variant<4?0:variant==9?.0002f:.00008f;
-                            float ends=variant<5?0:(variant==5?5:variant==6?15:variant==7?30:variant==8?60:10)*1e-6f;
+                            float pad=variant<4?0:variant==4?.00005f:variant==5?.0001f:variant==6?.00015f:.0002f;
+                            float ends=variant<3?0:.000035f;
                             obj.transform.position=shift;
                             obj.transform.localScale=new Vector3(1f/factor,1f/factor,1f/zfactor);
                             mesh.vertices=hull.vertices.Select(v=>{
-                                var radial=new Vector3(v.x-center.x,v.y-center.y,0);
+                                var origin=variant==9?center:skin.bounds.center;
+                                var radial=new Vector3(v.x-origin.x,v.y-origin.y,0);
                                 v+=radial.normalized*pad;
-                                v.y=Mathf.Max(-.044f,v.y);
-                                v.z+=Mathf.Sign(v.z-center.z)*ends;
+                                v.y=Mathf.Max(Mathf.Max(-.044f,skin.bounds.min.y-.00004f),v.y);
+                                if(v.z>.11999f)v.z+=ends;
                                 return Vector3.Scale(v-shift,stretch);
                             }).ToArray();
                             mesh.triangles=hull.triangles;
@@ -233,6 +234,9 @@ namespace Neuralife.VirtualHand.PlayTests
                 Assert.True(app.Completed && app.Scored && app.Frame==app.Total && !menu.HasAnyBinding,app.Message);
                 Assert.AreEqual(3,cuts);
                 Sample("before-reset",cuts);
+                R19.PhysicalGraspLabScenePlayModeTests.CaptureScene(menu.lab.experimentCamera,
+                    System.Environment.GetEnvironmentVariable("NEURALIFE_FINE_PINCH_EVIDENCE_DIR"),
+                    rays?"cut-ray-final.png":"cut-point-final.png");
             }
             finally { if(app.Running) app.ResetDesk(false); }
             yield return new WaitForSeconds(.2f);
