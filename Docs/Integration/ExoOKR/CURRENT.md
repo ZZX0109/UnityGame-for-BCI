@@ -1,4 +1,10 @@
-# B 上肢与手部 · 软件交接
+# B 八项复核
+
+2026-12-29 13:34:43 北京时间。Dual / feature/exo-okr-offline。13:28 GitHub 已确认 edfc11696b4022185220b89b3fcb1033dd812a86，原 40 个本地提交均已推送。新证据根 N 为工程同级 DualEvidence-1229-1327。后续变更本地验证，未改 A。已核对 8 项失败的原始档案，原有已构建入口见下方。
+
+38e06e59 对照 A 的键盘，46405e05 自由腕候选。两项待测。当前 8 项仍以 V/BFullPlay 为准。
+
+## 上一轮冻结交付 · edfc1169
 
 [操作卡](B_MANUAL.md) · [验收与反例](B_ACCEPTANCE.md) · [复算与回退](B_REPRODUCE.md) · [70 项 OKR](OKR.csv) · [装配](B_MECHANICAL.md) · [进度](HOURLY_PROGRESS.md)
 
