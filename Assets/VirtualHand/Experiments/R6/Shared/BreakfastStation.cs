@@ -38,7 +38,24 @@ namespace Neuralife.Integration
             if(!room.TryGetComponent<BreakfastStation>(out _))room.gameObject.AddComponent<BreakfastStation>();
             return true;
         }
-        void Awake()=>room=GetComponent<WheelchairIndoor>();
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        E50Demo demo;
+        internal void Rehearse(Vector2 point,bool press,bool hold,bool release)
+        {
+            if(demo && demo.Running)Buffer(point,press,hold,release);
+        }
+#endif
+        void Awake()
+        {
+            room=GetComponent<WheelchairIndoor>();
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            string[] args=Environment.GetCommandLineArgs();
+            int i=Array.IndexOf(args,"--e50-demo");
+            if(i<0 || Array.IndexOf(args,"--e50")<0)return;
+            demo=gameObject.AddComponent<E50Demo>();
+            demo.Begin(this,i+1<args.Length?args[i+1]:"");
+#endif
+        }
         // Preserve the existing blocked level-5 recording for direct callers.
         public bool TryStart()=>TryStart(5,Layout.Blocked);
         public bool TryStart(int orderLevel)=>TryStart(orderLevel,
@@ -90,6 +107,8 @@ namespace Neuralife.Integration
             Order.Finished+=Finish;
 #if UNITY_EDITOR
             if(TestClockMs>0)Order.MarkSyntheticStation();
+#elif UNITY_STANDALONE_WIN
+            if(demo)Order.MarkSyntheticStation();
 #endif
             Order.BindStationPointer(eye,grant.session,grant.session,grant.epoch,level,layout);
             notice="";
@@ -143,6 +162,9 @@ namespace Neuralife.Integration
 #if UNITY_EDITOR
                 if(TestClockMs>0)Order.Game.Abort(reason,TestClockMs);
                 else
+#elif UNITY_STANDALONE_WIN
+                if(demo)Order.Game.Abort(reason,Clock);
+                else
 #endif
                 Order.Interrupt(reason);
             }
@@ -169,6 +191,8 @@ namespace Neuralife.Integration
             {
 #if UNITY_EDITOR
                 if(TestClockMs>0)return TestClockMs;
+#elif UNITY_STANDALONE_WIN
+                if(demo)return demo.Clock;
 #endif
                 return BreakfastTable.Now;
             }
@@ -200,6 +224,8 @@ namespace Neuralife.Integration
             // The Input System fixture sends Update to the entire chair root.
             // A recorded pointer and the user's live mouse must never compete.
             if(TestClockMs>0)return;
+#elif UNITY_STANDALONE_WIN
+            if(demo)return;
 #endif
             if(!room)return;
             if(!Order){

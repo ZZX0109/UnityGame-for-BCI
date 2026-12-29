@@ -52,7 +52,7 @@ namespace GooseCove.Breakfast
             epoch=mappedEpoch;
         }
 
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN
         public void MarkSyntheticStation(){if(!props)Synthetic=true;}
 #endif
         bool stationPointer;

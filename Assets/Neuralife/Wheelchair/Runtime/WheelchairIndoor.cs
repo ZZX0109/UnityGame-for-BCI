@@ -404,6 +404,50 @@ namespace Neuralife.Wheelchair
             else if (replayState == null) Interrupt();
         }
 
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        public sealed class RehearsalInput
+        {
+            public Vector2 position;
+            public int frame=-1;
+            public bool hold,press,escape,park;
+        }
+        RehearsalInput rehearsal;
+        public Vector2 RehearsalCap=>Cap;
+        public RehearsalInput BeginRehearsal()
+        {
+            if(rehearsal!=null || log!=null || !profile.IsE50 || PicoXR.Requested ||
+               !string.IsNullOrWhiteSpace(replayFolder) ||
+               System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"--e50-demo")<0)return null;
+            return rehearsal=new RehearsalInput();
+        }
+#endif
+        bool ReadGrip(Vector2 position,bool pressed,bool held,bool braking)
+        {
+            var cap=Cap;
+            if (TopView || !(cap.z>0) || !view.pixelRect.Contains(cap) || !view.pixelRect.Contains(position))
+            {
+                Interrupt();
+                return false;
+            }
+            if (braking)
+            {
+                driver.Release();
+                stick=Vector2.zero;
+                confirm=false;
+            }
+            else
+            {
+                // Freeze the basis and scale for this drag. Visibility still uses the live cap.
+                if (!driver.Holding || !held)
+                {
+                    gripCapPixels=cap;
+                    gripThrowPixels=ThrowPixels;
+                }
+                HandInput((position-gripCapPixels)/gripThrowPixels,pressed,held);
+            }
+            return true;
+        }
+
         void Update()
         {
             if (switchingVehicle) return;
@@ -487,6 +531,19 @@ namespace Neuralife.Wheelchair
             else
             {
                 var k = Keyboard.current;
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+                if (rehearsal!=null)
+                {
+                    if(rehearsal.frame!=Time.frameCount || rehearsal.escape || (k!=null && k.escapeKey.isPressed))
+                    { Interrupt(); return; }
+                    if(External){valid=true;return;}
+                    if(!Manual || AtTable){Interrupt();return;}
+                    if(Perspective!=ViewMode.Driver){stick=Vector2.zero;confirm=false;return;}
+                    park|=rehearsal.park;
+                    if(ReadGrip(rehearsal.position,rehearsal.press,rehearsal.hold,park))valid=true;
+                    return;
+                }
+#endif
                 if (k == null) { Interrupt(); return; }
                 if (k.escapeKey.isPressed) { Interrupt(); return; }
                 if(External) { valid=true;return; }
@@ -550,31 +607,9 @@ namespace Neuralife.Wheelchair
                 if (Manual)
                 {
                     var mouse = Mouse.current;
-                    var cap = Cap;
-                    if (mouse == null || !mouse.added || !mouse.enabled || TopView || !(cap.z > 0) ||
-                        !view.pixelRect.Contains(cap) || !view.pixelRect.Contains(mouse.position.ReadValue()))
-                    {
-                        Interrupt();
-                        return;
-                    }
-                    if (park || k.spaceKey.isPressed)
-                    {
-                        driver.Release();
-                        stick = Vector2.zero;
-                        confirm = false;
-                    }
-                    else
-                    {
-                        // Manipulate stores the down point in this coordinate system. Freeze
-                        // both the basis and scale for the drag; visibility still uses the live cap.
-                        if (!driver.Holding || !mouse.leftButton.isPressed)
-                        {
-                            gripCapPixels = cap;
-                            gripThrowPixels = ThrowPixels;
-                        }
-                        HandInput((mouse.position.ReadValue()-gripCapPixels)/gripThrowPixels,
-                            mouse.leftButton.wasPressedThisFrame,mouse.leftButton.isPressed);
-                    }
+                    if(mouse==null || !mouse.added || !mouse.enabled){Interrupt();return;}
+                    if(!ReadGrip(mouse.position.ReadValue(),mouse.leftButton.wasPressedThisFrame,
+                        mouse.leftButton.isPressed,park || k.spaceKey.isPressed))return;
                 }
                 else
                 {
@@ -790,6 +825,9 @@ namespace Neuralife.Wheelchair
 
         void BeginTrial(string source,string root)
         {
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            if(rehearsal!=null && source=="Desktop")source="SyntheticMouse";
+#endif
             log ??= new TrialRecorder(System.IO.Path.Combine(root,"Wheelchair"),source,profile,doorWidth,
                 Time.fixedDeltaTime,Task.Target,replay?.TrialId,replay?.LegacyGeometry == true,PhysicalTable);
         }
@@ -892,7 +930,14 @@ namespace Neuralife.Wheelchair
         void OnGUI()
         {
             if (PicoXR.Requested) return;
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            bool prior=GUI.enabled;
+            if(rehearsal!=null)GUI.enabled=false;
             VehiclePanel();
+            GUI.enabled=prior;
+#else
+            VehiclePanel();
+#endif
             if(Perspective==ViewMode.Rider && !TopView && !AtTable && replayState==null && !drive.Authorized)
             {
                 var title=new GUIStyle(GUI.skin.label){fontSize=18,fontStyle=FontStyle.Bold};
