@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Collections.Generic;
 using Neuralife.VirtualHand.Interaction;
+using Neuralife.VirtualHand.Interaction.Geometry;
 using UnityEngine;
 
 namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
