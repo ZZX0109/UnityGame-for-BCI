@@ -662,6 +662,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _manualDesk.Arms.maximumJointSpeedDegPerSecond = holding ? 38f : 180f;
             _manualDesk.Arms.maximumJointAccelerationDegPerSecondSquared = holding ? 125f : 720f;
             _manualDesk.ObserveGrasps(contactDriver);
+            DeskRollingContact.AfterContact(_manualDesk,executor);
             RecordBodies(null);
             LastManualBytes=GC.GetAllocatedBytesForCurrentThread()-allocated;
             LastManualMs=(System.Diagnostics.Stopwatch.GetTimestamp()-startTicks)*1000.0/System.Diagnostics.Stopwatch.Frequency;

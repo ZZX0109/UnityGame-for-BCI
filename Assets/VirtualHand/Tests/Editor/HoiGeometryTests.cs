@@ -17,6 +17,74 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void CoupledDragOnlyForFlatBarrel()
+        {
+            bool Flat(float tilt)=>DeskRollingContact.FlatBarrel(
+                Quaternion.AngleAxis(tilt,Vector3.forward)*Vector3.right,Vector3.up,.1375f);
+            Assert.True(Flat(0f));
+            Assert.True(Flat(.2f));
+            Assert.False(Flat(15f));
+            Assert.False(Flat(-15f));
+            Assert.False(Flat(90f));
+        }
+
+        [Test]
+        public void BarrelResistanceSharesOneLoadBudgetWithoutReversingOrAddingSlip()
+        {
+            const float m=.035f, r=.04f, inertia=.5f*m*r*r;
+            float Solve(float w,float v,float cap,out float torque) =>
+                DeskRollingContact.RollingDrag(
+                    w,v,m,r,1f/inertia,cap,out torque);
+            Assert.Zero(Solve(2f,.1f,0f,out var unloaded));
+            Assert.Zero(unloaded);
+            Assert.Zero(Solve(2f,-.1f,.001f,out _));
+            Assert.Zero(Solve(0f,.1f,.001f,out _));
+            Assert.Zero(Solve(2f,.1f,float.NaN,out _));
+            foreach(float omega in new[]{.001f,.695f,10f})
+            foreach(float ratio in new[]{.1f,1f,2f})
+            foreach(float cap in new[]{.000001f,.00001373f,.01f})
+            {
+                float v=ratio*omega*r;
+                float drag=Solve(omega,v,cap,out float torque);
+                float v1=v-drag/m, w1=omega-torque/inertia;
+                Assert.Greater(drag,0f);
+                Assert.Greater(torque,0f);
+                Assert.GreaterOrEqual(v1,-1e-6f);
+                Assert.GreaterOrEqual(w1,-1e-6f);
+                Assert.LessOrEqual(drag*r+torque,cap+1e-9f);
+                Assert.AreEqual(v-omega*r,v1-w1*r,1e-6f);
+                Assert.Less(m*v1*v1+inertia*w1*w1,m*v*v+inertia*omega*omega);
+            }
+        }
+
+        [Test]
+        public void RimFrictionIsDissipativeAndCannotActInFlight()
+        {
+            var inertia = new Vector3(.00008f,.00003f,.00008f);
+            var principal = Quaternion.Euler(18,56,24);
+            const float mass = .035f;
+            var arm = new Vector3(.025f,-.04f,.056f);
+            Vector3 Solve(Vector3 v, float mu, float load, out Vector3 dw) =>
+                DeskRollingContact.SlidingImpulse(v,Vector3.up,arm,
+                    principal,inertia,mass,mu,load,out dw);
+            Assert.AreEqual(Vector3.zero,Solve(Vector3.right,.4f,0,out var spin));
+            Assert.AreEqual(Vector3.zero,spin);
+            Assert.AreEqual(Vector3.zero,Solve(Vector3.right,0,.01f,out _));
+            Assert.AreEqual(Vector3.zero,Solve(Vector3.down,.4f,.01f,out _));
+            for (int i=0; i<36; ++i)
+            foreach (float speed in new[] { .001f, .1f, 3f })
+            {
+                var v = Quaternion.AngleAxis(i*10f,Vector3.up)*Vector3.right*speed;
+                Vector3 impulse = Solve(v,.4f,.01f,out var dw);
+                Assert.AreEqual(0f,impulse.y);
+                Assert.That(impulse.magnitude,Is.InRange(1e-10f,.00400001f));
+                var dv = impulse/mass + Vector3.Cross(dw,arm);
+                Assert.GreaterOrEqual(Vector3.Dot(v+dv,v),-1e-7f);
+                Assert.Less(Vector3.Dot(impulse,v+.5f*dv),0f);
+            }
+        }
+
+        [Test]
         public void DeskRollNeedsLoadAndDoesNotBrakeYaw()
         {
             Vector3 Impulse(Vector3 spin, float load) => DeskRollingContact.RollingImpulse(
