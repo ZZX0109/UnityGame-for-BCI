@@ -40,7 +40,7 @@ namespace Neuralife.VirtualHand.PlayTests
         [UnityTest] public IEnumerator CupInputOnlyAdl() => CupInputOnly(false);
         IEnumerator CupInputOnly(bool free)
         {
-            Assert.True(menu.BeginTask(BilateralTaskId.PourMilk,free));
+            Assert.True(menu.BeginClassicTask(BilateralTaskId.PourMilk,free));
             yield return Ready();
             var rec=lab.GetComponent<HoiRecorder>();
             string path=System.IO.Path.GetFullPath("evidence/HOI/"+(menu.FreeCup?"free":"adl")+"-"+DateTime.UtcNow.ToString("HHmmss"));
@@ -349,7 +349,11 @@ namespace Neuralife.VirtualHand.PlayTests
         {
             foreach(int k in new[]{-1,0,1,2,3,4,-1})
             {
-                Assert.True(menu.BeginTask((BilateralTaskId)Math.Max(0,k),k<0));
+                // Only the short cup has a calibrated 50 mm half height.
+                // Other switches use the live two-prop bottle and three-prop board.
+                Assert.True(k == (int)BilateralTaskId.PourMilk
+                    ? menu.BeginClassicTask(BilateralTaskId.PourMilk)
+                    : menu.BeginTask((BilateralTaskId)Math.Max(0,k),k<0));
                 var targets=lab.ManualTargets;
                 Assert.That(targets.Count,Is.EqualTo(k<0?1:k==1?3:2));
                 Assert.False(lab.contactDriver.ManualIntent[0]||lab.contactDriver.ManualIntent[1]);

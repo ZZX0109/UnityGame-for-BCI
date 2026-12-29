@@ -83,7 +83,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 assessment=lab.GetComponent<FunctionalAssessment>()??lab.gameObject.AddComponent<FunctionalAssessment>();
                 Assert.True(assessment.StartAttempt(FunctionTask.Pour,lane.Value,0));
             }
-            else Assert.True(menu.BeginTask(BilateralTaskId.PourMilk,practice:practice));
+            else Assert.True(menu.BeginClassicTask(BilateralTaskId.PourMilk,practice:practice));
             yield return new WaitForSeconds(1.2f);
             Assert.True(lab.ManualContactReady);
             var rec=lab.GetComponent<HoiRecorder>();

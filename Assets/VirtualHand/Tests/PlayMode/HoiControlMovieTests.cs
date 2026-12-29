@@ -27,7 +27,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 new LoadSceneParameters(LoadSceneMode.Single));
             yield return null;
             var menu=Object.FindObjectOfType<BilateralTaskMenu>();
-            Assert.True(menu.BeginTask(BilateralTaskId.PourMilk,free));
+            Assert.True(menu.BeginClassicTask(BilateralTaskId.PourMilk,free));
             yield return new WaitForSeconds(1.2f);
             var lab=Object.FindObjectOfType<PhysicalGraspLabDriver>();
             Assert.True(lab.ManualContactReady);

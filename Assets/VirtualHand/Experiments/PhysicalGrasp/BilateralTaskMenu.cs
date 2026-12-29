@@ -36,6 +36,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         ulong _generation;
         Vector3 _center,_baseline,_localLeft,_localRight;
         Pose _owner;
+        Pose _pairedInOwner;
         Rect _window=new Rect(0,12,550,235);
         string _error="";
         void Awake()
@@ -85,10 +86,21 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public bool BeginTask(BilateralTaskId id,bool freeCup=false,bool practice=false)
         => BeginAssessmentDesk(id,freeCup,practice,null);
 
-        internal bool BeginAssessmentDesk(BilateralTaskId id,bool freeCup,bool practice,Func<BilateralTaskSuite,IEnumerable<BilateralProp>> configure)
+        // Earlier control recordings were calibrated on the short vessels,
+        // straight pen and flat tray. Select their physical layout explicitly
+        // without changing the live desktop menu or granting a preset score.
+        bool _classic;
+        public bool BeginClassicTask(BilateralTaskId id, bool freeCup=false, bool practice=false)
+        {
+            if (!lab || lab.TrialRunning) return false;
+            return BeginAssessmentDesk(id, freeCup, practice, suite => suite.ActiveProps, true);
+        }
+
+        internal bool BeginAssessmentDesk(BilateralTaskId id,bool freeCup,bool practice,Func<BilateralTaskSuite,IEnumerable<BilateralProp>> configure, bool classic=false)
         {
             if(!lab || lab.PresetPlaying || (configure==null && lab.TrialRunning) || !deskTable || !Enum.IsDefined(typeof(BilateralTaskId),id)) return false;
             if(lab.ManualMode) lab.UsePresetMode();
+            _classic=classic;
             FreeCup=freeCup;
             _suite=new BilateralTaskSuite(deskTable,Debug.Log) { SimDeltaTime=Time.fixedDeltaTime, Practice=practice, SpillLimitL=Mathf.Max(0,spillLimitMl)/1000f };
             _suite.BottleDesk=id==BilateralTaskId.UnscrewLid && configure==null && !freeCup;
@@ -126,7 +138,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             return true;
         }
 
-        public void RestartTask() => BeginTask(Selected,FreeCup,_suite!=null && _suite.Practice);
+        public void RestartTask()
+        {
+            bool practice = _suite != null && _suite.Practice;
+            if (_classic) BeginClassicTask(Selected, FreeCup, practice);
+            else BeginTask(Selected, FreeCup, practice);
+        }
         void Clear()
         {
             RestoreStep();
@@ -145,7 +162,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 #endif
             lab.ManualStepCompleted-=Observe;
             lab.ManualStopping-=Clear;
-            _paired=FreeCup=leftGrip=rightGrip=false;
+            _generation=0;
+            _classic=_paired=FreeCup=leftGrip=rightGrip=false;
             if(_stream)
             {
                 _stream.enabled=false;
@@ -327,7 +345,26 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             if(Selected!=BilateralTaskId.CarryTray) return;
             if(!lab.executor.TryGetBinding(_suite.Tray.Id,out var binding) || !binding.Valid ||
-                !_suite.Support(lab,SeatedHandSide.Left,out var a) || !_suite.Support(lab,SeatedHandSide.Right,out var b) ||
+               binding.Separated)
+            {
+                _paired=false;
+                _generation=0;
+                return;
+            }
+            if(binding.OwnerHand!=hand) return;
+            if (_generation!=binding.BindingGeneration)
+            {
+                _paired=false;
+                _generation=binding.BindingGeneration;
+                _pairedInOwner=new Pose(Vector3.zero,Quaternion.identity);
+            }
+            // Keep the latest shared driver in the owner's palm frame. On loss
+            // of secondary support this avoids snapping back to a stale grasp.
+            // Only the owner's fresh input drives the single-hand interval.
+            var raw=pose;
+            pose=new Pose(raw.position+raw.rotation*_pairedInOwner.position,
+                raw.rotation*_pairedInOwner.rotation);
+            if(!_suite.Support(lab,SeatedHandSide.Left,out var a) || !_suite.Support(lab,SeatedHandSide.Right,out var b) ||
                 !lab.contactDriver.TryGetLatestAuthorizedPalm(FingerContactHand.Left,out _,out _,out var t0) ||
                 !lab.contactDriver.TryGetLatestAuthorizedPalm(FingerContactHand.Right,out _,out _,out var t1) ||
                 Math.Abs(t0-t1)>.0001)
@@ -335,11 +372,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 _paired=false;
                 return;
             }
-            if(binding.OwnerHand!=hand) return;
             var left=lab.ManualWrist(SeatedHandSide.Left);
             var right=lab.ManualWrist(SeatedHandSide.Right);
             var mid=(a+b)*.5f;
-            if(!_paired || _generation!=binding.BindingGeneration)
+            if(!_paired)
             {
                 // Recheck both live supports on every sample. Keep a stable driver
                 // within the binding: changing the nearest skin vertex is not wrist motion.
@@ -348,7 +384,6 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 _center=mid;
                 _baseline=b-a;
                 _owner=pose;
-                _generation=binding.BindingGeneration;
                 _paired=true;
             }
             a=left.TransformPoint(_localLeft);
@@ -356,6 +391,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             mid=(a+b)*.5f;
             var rotation=Quaternion.FromToRotation(_baseline,b-a);
             pose=new Pose(mid+rotation*(_owner.position-_center),rotation*_owner.rotation);
+            var inv=Quaternion.Inverse(raw.rotation);
+            _pairedInOwner=new Pose(inv*(pose.position-raw.position),inv*pose.rotation);
         }
 
         FunctionalAssessment assessment;
