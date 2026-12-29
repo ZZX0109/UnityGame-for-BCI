@@ -307,23 +307,12 @@ namespace Neuralife.VirtualHand.PlayTests
             yield return OperatorInput(true);
         }
 
-        static readonly int[] penGains={0,55,70,90,110};
-        [UnityTest] public IEnumerator PenGainSurvey([ValueSource(nameof(penGains))] int gain)
+        static readonly int[] returns={700,740,760,800,850,900};
+        [UnityTest] public IEnumerator ReturnGainSurvey([ValueSource(nameof(returns))] int microns)
         {
             var op=Object.FindObjectOfType<InHandOperatorRuntime>(true);
-            op.penYieldM=gain*1e-6f;
-            Debug.Log($"TRIAL pen {gain}");
-            yield return OperatorInput(true,true);
-        }
-
-        static readonly int[] dieGains={40,65,100,120,150,180};
-        [UnityTest] public IEnumerator DieGainSurvey([ValueSource(nameof(dieGains))] int gain)
-        {
-            var op=Object.FindObjectOfType<InHandOperatorRuntime>(true);
-            op.dieLiftM=(gain>=150?85:gain)*1e-6f;
-            if(gain==150)op.rollStepRad=.012f;
-            if(gain==180)op.returnStepM=.00075f;
-            Debug.Log($"TRIAL die {gain}");
+            op.returnStepM=microns*1e-6f;
+            Debug.Log($"TRIAL return {microns} {op.returnStepM:R}");
             yield return OperatorInput(false,true);
         }
 

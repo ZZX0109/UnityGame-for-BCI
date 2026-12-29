@@ -317,7 +317,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         bool padPending,unloading,returning,hasReturn,middleReturn;
         // Temporary offline gain survey. All input, contact and score gates
         // are identical to the unchanged ContinuousDieRoll control.
-        public float dieLiftM=.000085f, rollStepRad=.009f, returnStepM=.0005f;
+        public float returnStepM=.0005f;
         public float penYieldM=.00004f;
         // Least-squares fit of displacement = common translation + lever * angle.
         // A uniform pad offset cannot supply twist, even for an asymmetric grip.
@@ -513,8 +513,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     // Reduce lift as the die travels up the fingers. Keep
                     // the tangential stroke independent of the measured angle.
                     float liftScale = Mathf.InverseLerp(.02f, .01f, -RelativeSlide);
-                    delta = correction + Vector3.Cross(Vector3.left, surface-body.position)*(rollStepRad*direction)
-                        + Vector3.up*(dieLiftM*direction*liftScale);
+                    delta = correction + Vector3.Cross(Vector3.left, surface-body.position)*(.009f*direction)
+                        + Vector3.up*(.000085f*direction*liftScale);
                 }
                 else
                 {
