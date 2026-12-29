@@ -69,7 +69,10 @@ namespace Neuralife.VirtualHand.PlayTests
         [UnityTest] public IEnumerator AssessmentPourManual()=>Pour(false,lane:TestLane.Unassisted);
         [UnityTest] public IEnumerator AssessmentPourCued()=>Pour(false,lane:TestLane.Highlight);
 
-        IEnumerator Pour(bool practice,bool crossing=false,bool excess=false,bool obstructed=false,int mouthHeightMm=0,bool traceOnly=false,TestLane? lane=null)
+        internal IEnumerator RecordFormalPour(System.Action<string> saved) =>
+            Pour(false,traceOnly:true,saveForReplay:saved);
+
+        IEnumerator Pour(bool practice,bool crossing=false,bool excess=false,bool obstructed=false,int mouthHeightMm=0,bool traceOnly=false,TestLane? lane=null,System.Action<string> saveForReplay=null)
         {
             yield return EditorSceneManager.LoadSceneInPlayMode(
                 "Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity",
@@ -324,6 +327,16 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.False(menu.HasScored);
             if(!practice)
             {
+                if(saveForReplay!=null)
+                {
+                    // Both hands remain loaded. Interrupt flow by wrist tilt,
+                    // then resume and return upright before the explicit release.
+                    var pause=Quaternion.Euler(0,-26,-50f)*roll;
+                    yield return Move(aim,pause,4);
+                    for(int n=0;n<6;n++) yield return new WaitForFixedUpdate();
+                    Assert.True(menu.PausedMidway && !menu.ShowingMilk && !menu.HasScored,menu.Status);
+                    yield return Move(aim,goalRotation,4);
+                }
                 for(int n=0;n<85&&menu.ReceivedL<.18f;n++) yield return new WaitForFixedUpdate();
                 Debug.Log("Bilateral final "+menu.Status);
                 rec.Capture("both");
@@ -351,6 +364,17 @@ namespace Neuralife.VirtualHand.PlayTests
                 Assert.LessOrEqual(Vector3.Angle(jug.up,Vector3.up),45);
                 Assert.True(lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,601,out var steady));
                 Assert.GreaterOrEqual(steady.MinimumSkinDistanceM,-.00035f,"Cup wall clipped the supporting hand");
+                if(saveForReplay!=null)
+                {
+                    for(int n=0;n<8;n++) yield return new WaitForFixedUpdate();
+                    lab.contactDriver.ManualIntent[0]=false;
+                    lab.contactDriver.ManualIntent[1]=false;
+                    for(int n=0;n<8;n++) yield return new WaitForFixedUpdate();
+                    Assert.False(menu.HasAnyBinding);
+                    rec.End();
+                    saveForReplay(System.IO.Path.Combine(rec.Folder,"events.ndjson"));
+                    yield break;
+                }
                 rec.End();
                 yield break;
             }
