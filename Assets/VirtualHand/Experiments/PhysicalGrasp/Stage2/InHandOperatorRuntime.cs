@@ -318,7 +318,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         // Temporary offline gain survey. All input, contact and score gates
         // are identical to the unchanged ContinuousDieRoll control.
         public float returnStepM=.0005f;
-        public float penYieldM=.00004f;
+        public float releaseYieldM;
         // Least-squares fit of displacement = common translation + lever * angle.
         // A uniform pad offset cannot supply twist, even for an asymmetric grip.
         public struct PadAxisFit
@@ -453,6 +453,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     // The middle MCP also deforms the neighbouring index pad.
                     // Reserve room with a measured normal correction first.
                     float reserve = PadGap + .00020f - pad.Surface.SignedDistanceM;
+                    if(direction<0 && (obs.SupportMask&4)!=0 && j==1)
+                    {
+                        // During unloading only, yield axially with the barrel
+                        // while maintaining normal clearance at the pinch.
+                        var outward=pad.Surface.SurfaceNormalWorld;
+                        var axial=Vector3.ProjectOnPlane(body.transform.up,outward);
+                        var release=outward*Mathf.Clamp(reserve,-.0002f,.0003f)-axial*releaseYieldM;
+                        planned |= sampler.handDriver.TryPlanPadMotion(j,tip,pad.HandSurfaceWorldM,release,padPlan);
+                    }
                     if (direction > 0 && reserve > .00001f)
                         planned |= sampler.handDriver.TryPlanPadMotion(j, tip, pad.HandSurfaceWorldM,
                             pad.Surface.SurfaceNormalWorld * Mathf.Min(reserve, .0003f), padPlan);
@@ -527,7 +536,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         // Yield more on the trailing side of a skewed pinch.
                         float skew = Vector3.Dot(surface - obs.Sample(1-j).HandSurfaceWorldM,
                             body.transform.up) * direction;
-                        stroke = penYieldM + .00008f * Mathf.Clamp01(skew / activeGeometry.cylinderRadiusM);
+                        stroke = .00002f + .00008f * Mathf.Clamp01(skew / activeGeometry.cylinderRadiusM);
                     }
                     delta = correction - Vector3.ProjectOnPlane(body.transform.up, n) * (stroke * direction);
                     if (j == 1 && (obs.SupportMask & 4) != 0)

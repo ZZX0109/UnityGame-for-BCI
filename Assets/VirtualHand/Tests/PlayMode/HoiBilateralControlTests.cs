@@ -307,13 +307,13 @@ namespace Neuralife.VirtualHand.PlayTests
             yield return OperatorInput(true);
         }
 
-        static readonly int[] returns={700,740,760,800,850,900};
-        [UnityTest] public IEnumerator ReturnGainSurvey([ValueSource(nameof(returns))] int microns)
+        static readonly int[] yields={100,200,300,400,500,600};
+        [UnityTest] public IEnumerator PenReleaseSurvey([ValueSource(nameof(yields))] int microns)
         {
             var op=Object.FindObjectOfType<InHandOperatorRuntime>(true);
-            op.returnStepM=microns*1e-6f;
-            Debug.Log($"TRIAL return {microns} {op.returnStepM:R}");
-            yield return OperatorInput(false,true);
+            op.releaseYieldM=microns*1e-6f;
+            Debug.Log($"TRIAL yield {microns} {op.releaseYieldM:R}");
+            yield return OperatorInput(true,true);
         }
 
         [UnityTest] public IEnumerator ContinuousDieRoll() => OperatorInput(false,true);
