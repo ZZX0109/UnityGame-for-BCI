@@ -307,13 +307,13 @@ namespace Neuralife.VirtualHand.PlayTests
             yield return OperatorInput(true);
         }
 
-        static readonly int[] drags={40,80,120,160,200,250,300,400};
-        [UnityTest] public IEnumerator ThumbFollowSurvey([ValueSource(nameof(drags))] int microns)
+        static readonly int[] contacts={1,2,3,4,5,6};
+        [UnityTest] public IEnumerator RollContactSurvey([ValueSource(nameof(contacts))] int mode)
         {
             var op=Object.FindObjectOfType<InHandOperatorRuntime>(true);
-            op.thumbYieldM=microns*1e-6f;
-            Debug.Log($"TRIAL follow {microns} {op.thumbYieldM:R}");
-            yield return OperatorInput(true,true);
+            op.rollMode=mode;
+            Debug.Log($"TRIAL roll {mode}");
+            yield return OperatorInput(false,true);
         }
 
         [UnityTest] public IEnumerator ContinuousDieRoll() => OperatorInput(false,true);

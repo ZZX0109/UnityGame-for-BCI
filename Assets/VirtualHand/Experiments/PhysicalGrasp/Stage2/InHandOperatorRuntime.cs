@@ -315,22 +315,21 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         readonly PadTrack[] pads=new PadTrack[5];
         int padMask;
         bool padPending,unloading,returning,hasReturn,middleReturn;
-        float indexReturnRemaining;
-        // Both non-thumb supports are at their distal and abduction stops.
-        // Unload the index, leaving the other two digits in opposition.
-        internal static bool NeedIndexReturn(float[] controls)
+        float middleReturnRemaining;
+        // The longer working finger reaches its stops before the index.
+        internal static bool NeedMiddleReturn(float[] controls)
         {
             if(controls==null || controls.Length!=20)return false;
-            for(int digit=1;digit<=2;digit++)
-                for(int i=1;i<4;i++)
-                    if(!(controls[4*digit+i]>=.95f && controls[4*digit+i]<=1))return false;
+            for(int i=9;i<12;i++)
+                if(!(controls[i]>=.95f && controls[i]<=1))return false;
             return true;
         }
         // Temporary offline gain survey. All input, contact and score gates
         // are identical to the unchanged ContinuousDieRoll control.
-        public float restSeconds=.4f;
+        const float restSeconds=.56f;
         const float returnStepM=.00075f;
         public float thumbYieldM;
+        public int rollMode;
         // Least-squares fit of displacement = common translation + lever * angle.
         // A uniform pad offset cannot supply twist, even for an asymmetric grip.
         public struct PadAxisFit
@@ -432,6 +431,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // Pen support can migrate to a different vertex than the one
             // limiting the sweep, even when the reported gap is positive.
             bool rollingDie=Action==TrainingAction.DiceFlip;
+            int tangential=obs.SupportMask;
             var closest=
                 contactDriver.TryGetLatestAuthorizedPalm(hand,out var sampleKey,out _,out _) &&
                 sampler.TrySampleAllClosestSurfaces(activeGeometry,sampleKey.Epoch,sampleKey.Revision,out var skin)
@@ -439,16 +439,17 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             for(int i=0;i<20;i++) padPlan[i]=physicalLab.ManualArms.GetHandControlValue(side,i);
             // No new motion is produced without the operator's forward
             // command. Recruiting a pad is non-driving in Drive().
+            bool freeMiddle=false;
             if(!rollingDie || recruit || direction<=0 || (obs.SupportMask&7)!=7)
-                indexReturnRemaining=0;
+                middleReturnRemaining=0;
             else
             {
-                if(indexReturnRemaining<=0 && NeedIndexReturn(padPlan))
-                    indexReturnRemaining=restSeconds;
-                if(indexReturnRemaining>0)
+                if(middleReturnRemaining<=0 && NeedMiddleReturn(padPlan))
+                    middleReturnRemaining=restSeconds;
+                if(middleReturnRemaining>0)
                 {
-                    recruit=true;
-                    indexReturnRemaining-=Time.fixedDeltaTime;
+                    recruit=freeMiddle=true;
+                    middleReturnRemaining-=Time.fixedDeltaTime;
                 }
             }
             // Choose once from the observed input. TryPlanPadMotion changes
@@ -458,7 +459,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // thumb support. Do not alternate unloaded pads at a joint limit.
             if(!recruit || direction>0 || !returning || padMask!=obs.SupportMask)
                 middleReturn=false;
-            int reset=direction>0?1:thumbLimited && !middleReturn?0:2;
+            int reset=freeMiddle?2:direction>0?1:thumbLimited && !middleReturn?0:2;
             // Retain thumb opposition near an edge. If the opposed patch
             // is already clear of the return band, seat it before rolling.
             if (recruit && Action==TrainingAction.DiceFlip &&
@@ -539,6 +540,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     // Reduce lift as the die travels up the fingers. Keep
                     // the tangential stroke independent of the measured angle.
                     float liftScale = Mathf.InverseLerp(.02f, .01f, -RelativeSlide);
+                    if(rollMode==5)liftScale=Mathf.InverseLerp(.012f,.008f,-RelativeSlide);
+                    if(rollMode==6)liftScale=Mathf.InverseLerp(.024f,.016f,-RelativeSlide);
                     delta = correction + Vector3.Cross(Vector3.left, surface-body.position)*(.009f*direction)
                         + Vector3.up*(.000085f*direction*liftScale);
                 }
@@ -567,6 +570,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         delta += tangent * (.00036f * pressure * Mathf.Clamp01(1f - separation / .018f));
                     }
                 }
+                if(roll && !recruit)
+                {
+                    bool leaving=Vector3.Dot(delta,n)>.000025f;
+                    if(rollMode==1 && leaving || rollMode==2 && j!=0 && leaving ||
+                       rollMode==3 && j==0 || rollMode==4 && j!=0)
+                        tangential&=~(1<<j);
+                }
                 planned|=sampler.handDriver.TryPlanPadMotion(j,tip,surface,delta,padPlan);
             }
             if(!planned || !physicalLab.ManualArms.TrySetHandControls(side,padPlan)) return false;
@@ -576,7 +586,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             {
                 padDriver=sampler.handDriver;
                 padDriver.SlidingSurface=activeGeometry;
-                padDriver.RollingPads=recruit ? 0 : obs.SupportMask;
+                padDriver.RollingPads=recruit ? 0 : tangential;
             }
             if (recruit && rollingDie && reset==2) middleReturn=true;
             unloading=recruit;
@@ -637,7 +647,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             reference=default;
             padPending=unloading=returning=hasReturn=middleReturn=false;
-            indexReturnRemaining=0;
+            middleReturnRemaining=0;
             padMask=0;
         }
 
