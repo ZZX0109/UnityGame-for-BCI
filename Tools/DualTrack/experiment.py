@@ -94,7 +94,8 @@ class Patient:
 
 class TimedPatient(Patient):
     """R only. Active intent is an input, not a label obtained from the object or scorer."""
-    def __init__(self,start,strength):
+    def __init__(self,start,strength,*,progress_rate=12.):
+        self.progress_rate=progress_rate
         super().__init__(start,'none',strength)
         self.gain=[0.]*8
         self.elapsed=[0.]*8
@@ -114,7 +115,7 @@ class TimedPatient(Patient):
             err=target-value
             effort=err*self.strength
             progress=(value-self.last[i])*math.copysign(1.,err)/dt
-            slow=progress<abs(err)*12.
+            slow=progress<abs(err)*self.progress_rate
             reverse=(target-self.goal[i])*err<0.
             opening=i>=3 and (target<value or f.command=='OPEN')
             valid=permitted and not (withdrawing or reverse or opening) and self.strength>0
@@ -246,8 +247,8 @@ def run(frames,mode,policy='none',strength=1.,kind='cup',fault='',goal=.096,seed
     domain.align(frames[0].side,frames[0].calibration)
     key=domain.arm()
     world=Prop(kind,mode,grip)
-    if mode=='R' and policy in ('need_time','need_time_fade'):
-        model=TimedPatient(KNOTS[0][1:4],strength)
+    if mode=='R' and policy in ('need_time','need_time_fade','need_economy'):
+        model=TimedPatient(KNOTS[0][1:4],strength,progress_rate=8.5 if policy=='need_economy' else 12.)
     else:
         model=Patient(KNOTS[0][1:4],policy,strength) if mode=='R' else Follower(KNOTS[0][1:4])
     timeline=sorted(frames,key=lambda s:s.received)

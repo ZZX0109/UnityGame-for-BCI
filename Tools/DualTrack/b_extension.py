@@ -66,10 +66,11 @@ def mount(out):
     table(out/'mount_groups.csv',groups)
 
 
-def contact(out):
+def contact(out,grid=False):
     rows=[]
     g=dict(gestures())
-    for gesture,method in product(('cylinder','pinch'),('optimized','pads')):
+    methods=('optimized','pads','pads64') if grid else ('optimized','pads')
+    for gesture,method in product(('cylinder','pinch'),methods):
         prior=np.zeros(13)
         for k in range(21):
             b=1-abs(10-k)/10
@@ -81,25 +82,57 @@ def contact(out):
                 x=optimize(operator_feature(M,q),prior,initial)
                 status=None
             else:
-                x,_,status=solve(prior if k else initial,prior,target,4)
+                x,_,status=solve(prior if k else initial,prior,target,4,budget=64 if method=='pads64' else 16)
             elapsed=1000*(time.perf_counter()-start)
             prior=x
             p=fk(x)[0][:,:3]
-            def touch(x):return labels(x-[.04,0,.145],.09)
-            ref,actual=touch(target[0]),touch(p)
             gap=1000*min(np.linalg.norm(p[i]-p[j]) for i,j in PAIRS)-10
-            rows.append(dict(gesture=gesture,method=method,frame=k,**counts(ref,actual),
-                target=ref.tolist(),actual=actual.tolist(),nonconverged=None if status is None else int(status<=0),
-                penetrated=int(gap<0),gap_mm=gap,elapsed_ms=elapsed))
-    require(len(rows)==84,'denominator')
+            places=product(range(-40,121,40),range(80,241,40)) if grid else [(40,145)]
+            for cx,cz in places:
+                def touch(x):return labels(x-[cx*.001,0,cz*.001],.09)
+                ref,actual=touch(target[0]),touch(p)
+                rows.append(dict(gesture=gesture,method=method,frame=k,x_mm=cx,z_mm=cz,**counts(ref,actual),
+                    target=ref.tolist(),actual=actual.tolist(),nonconverged=None if status is None else int(status<=0),
+                    penetrated=int(gap<0),gap_mm=gap,elapsed_ms=elapsed))
+    require(len(rows)==(3150 if grid else 84),'denominator')
     table(out/'palm.csv',rows)
+
+
+def economy(out):
+    from .b_assist import trial_input, metrics, run
+    rows=[];pairs=[]
+    for held in (False,True):
+        split='held' if held else 'primary'
+        kinds=('soft',) if held else ('cup','block','cylinder')
+        for kind,strength in product(kinds,(.35,.55,1.)):
+            start=2231 if held else 1721
+            for seed in range(start,start+10):
+                frames=tuple(trial_input(kind,strength,seed,held))
+                key=f'{split}-{kind}-{strength}-{seed}'
+                batch=[]
+                for policy in ('none','need_time','need_economy'):
+                    data=run(frames,'R',policy,strength,kind,seed=seed,grip='opposed')
+                    entry=metrics(data,split,key,'S' if held else 'M')
+                    rows.append(entry);batch.append(entry)
+                nop,a,b=batch
+                require(nop['hash']==a['hash']==b['hash'],'different_input')
+                both=a['complete'] and b['complete']
+                pairs.append(dict(group=split,kind=kind,strength=strength,seed=seed,
+                    lost=int(a['complete'] and not b['complete']),gain=int(b['complete'] and not a['complete']),
+                    aid_ms=b['assist_ms']-a['assist_ms'],interventions=b['interventions']-a['interventions'],
+                    oppose=b['opposes']-a['opposes'],opening=b['opposes_open']-a['opposes_open'],
+                    slip_mm=b['slip_mm']-a['slip_mm'],lost_support=int(b['lost_support'])-int(a['lost_support']),
+                    both=both,delta_ms=b['done_ms']-a['done_ms'] if both else None))
+    require(len(rows)==360 and len(pairs)==120,'denominator')
+    table(out/'trials.csv',rows)
+    table(out/'paired.csv',pairs)
 
 
 def main(task,out):
     require(not out.resolve().is_relative_to(ROOT),'external')
     out.mkdir()
     save(out/'study.json',dict(protocol='518eb5fb',task=task,reference='synthetic only'))
-    {'palm':contact,'mount':mount}[task](out)
+    {'palm':contact,'mount':mount,'grid':lambda p:contact(p,True),'economy':economy}[task](out)
 
 
 if __name__=='__main__':
