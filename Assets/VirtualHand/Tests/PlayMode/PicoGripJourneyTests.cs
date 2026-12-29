@@ -288,6 +288,111 @@ namespace Neuralife.VirtualHand.PlayTests
             }
         }
 
+        [Serializable] sealed class SkinLine
+        {
+            public long revision;
+            public bool display;
+            public Vector3 rendererScale;
+            public int vertices,inside,cavity,deepest=-1,nearest=-1;
+            public float wallMm,tableMm,minEnvelopeMm=100,skinDeltaMm;
+            public int[] inWall=new int[6];
+            public float[] minimumMm={100,100,100,100,100,100};
+            public Vector3 atDepth,atMinimum;
+        }
+
+        // Sample all left-hand vertices independently. No access to mutable
+        // sampler snapshots and no change to any contact, score or transform.
+        sealed class SkinStudy : IDisposable
+        {
+            internal Transform body;
+            internal SkinnedMeshRenderer renderer;
+            internal IReadOnlyList<int> digit;
+            internal BoxCollider[] walls;
+            internal float table;
+            readonly Mesh baked=new Mesh();
+            readonly List<Vector3> points=new List<Vector3>(), compare=new List<Vector3>();
+            readonly Matrix4x4[] boxFromCup=new Matrix4x4[16];
+            readonly Vector3[] scales=new Vector3[16];
+            readonly Vector3[] centers=new Vector3[16], halfSize=new Vector3[16];
+            readonly List<SkinLine> history=new List<SkinLine>();
+            public void Observe(long revision,bool display)
+            {
+                if(revision<25 || !renderer.enabled)return;
+                var row=new SkinLine{revision=revision,display=display,rendererScale=renderer.transform.lossyScale};
+                renderer.BakeMesh(baked,false);
+                baked.GetVertices(points);
+                bool checkScale=history.Count<2 || revision==154;
+                if(checkScale)
+                {
+                    renderer.BakeMesh(baked,true);
+                    baked.GetVertices(compare);
+                }
+                row.vertices=points.Count;
+                var cup=body.worldToLocalMatrix;
+                var world=renderer.transform.localToWorldMatrix;
+                for(int q=0;q<walls.Length;q++)
+                {
+                    boxFromCup[q]=walls[q].transform.worldToLocalMatrix*body.localToWorldMatrix;
+                    scales[q]=walls[q].transform.lossyScale;
+                    centers[q]=walls[q].center;
+                    halfSize[q]=walls[q].size*.5f;
+                }
+                for(int i=0;i<points.Count;i++)
+                {
+                    Vector3 p=world.MultiplyPoint3x4(points[i]);
+                    if(checkScale)row.skinDeltaMm=Mathf.Max(row.skinDeltaMm,
+                        Vector3.Distance(p,world.MultiplyPoint3x4(compare[i]))*1000);
+                    row.tableMm=Mathf.Max(row.tableMm,(table-p.y)*1000);
+                    Vector3 pos=cup.MultiplyPoint3x4(p);
+                    float r2=pos.x*pos.x+pos.z*pos.z;
+                    if(pos.y<-.05f || pos.y>.24f || r2>.01f)continue;
+                    int f=digit[i]<0?5:digit[i];
+                    float radial=Mathf.Sqrt(r2)-.045f;
+                    float y=Mathf.Abs(pos.y-.094f)-.094f;
+                    float gap=Mathf.Max(y,radial);
+                    if(y>0 && radial>0)gap=Mathf.Sqrt(y*y+radial*radial);
+                    gap*=1000;
+                    row.minimumMm[f]=Mathf.Min(row.minimumMm[f],gap);
+                    if(gap<row.minEnvelopeMm)
+                    {
+                        row.minEnvelopeMm=gap;
+                        row.nearest=i;
+                        row.atMinimum=pos;
+                    }
+                    if(pos.y<.00399f || pos.y>.18801f || r2>.047f*.047f)continue;
+                    if(r2<.04199f*.04199f){row.cavity++;continue;}
+                    float depth=0;
+                    for(int k=0;k<walls.Length;k++)
+                    {
+                        Vector3 local=boxFromCup[k].MultiplyPoint3x4(pos)-centers[k];
+                        Vector3 half=halfSize[k];
+                        float dz=half.z-Mathf.Abs(local.z);
+                        if(dz<=0)continue;
+                        float dx=half.x-Mathf.Abs(local.x);
+                        if(dx<=0)continue;
+                        float dy=half.y-Mathf.Abs(local.y);
+                        Vector3 s=scales[k];
+                        depth=Mathf.Max(depth,Mathf.Min(dx*s.x,Mathf.Min(dy*s.y,dz*s.z)));
+                    }
+                    if(depth<=0)continue;
+                    row.inside++;
+                    row.inWall[f]++;
+                    if(depth*1000<=row.wallMm)continue;
+                    row.wallMm=depth*1000;
+                    row.deepest=i;
+                    row.atDepth=pos;
+                }
+                history.Add(row);
+            }
+
+            public void Write(string path)
+            {
+                using var f=new StreamWriter(Path.Combine(path,"skin.ndjson"));
+                foreach(var row in history)f.WriteLine(JsonUtility.ToJson(row));
+            }
+            public void Dispose()=>Object.DestroyImmediate(baked);
+        }
+
         [Serializable] sealed class DriveRecord
         {
             public long revision;
@@ -372,7 +477,7 @@ namespace Neuralife.VirtualHand.PlayTests
             }
         }
 
-        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false,bool priorOpening=false,string study=null,bool align=false,string landing=null,string driveTrial=null)
+        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false,bool priorOpening=false,string study=null,bool align=false,string landing=null,string driveTrial=null,float? padding=null)
         {
             var path=Path.Combine(dest,action+"-"+attempt);
             Directory.CreateDirectory(path);
@@ -410,6 +515,7 @@ namespace Neuralife.VirtualHand.PlayTests
             PhysicalGraspExecutor executor=null;
             var ticks=new List<Tick>(length);
             PicoTableContactProbe contactProbe=null;
+            SkinStudy meshProbe=null;
             DriveStudy probe=null;
             PropertyInfo driveHook=null;
             FieldInfo sectorHook=null;
@@ -505,6 +611,20 @@ namespace Neuralife.VirtualHand.PlayTests
                     contactProbe.Body=bodies[1];
                 }
                 var colliders=bodies[1].GetComponentsInChildren<Collider>();
+                if(padding.HasValue)
+                {
+                    var sampler=Get(leftState,"skin");
+                    var boxes=bodies[1].GetComponentsInChildren<BoxCollider>();
+                    Assert.AreEqual(16,boxes.Length);
+                    Assert.Less(Vector3.Distance(bodies[1].transform.lossyScale,Vector3.one),1e-5f);
+                    foreach(var box in boxes)Assert.IsTrue(box.enabled && box.name=="Wall");
+                    meshProbe=new SkinStudy{renderer=(SkinnedMeshRenderer)Get(sampler,"skinRenderer"),
+                        digit=(IReadOnlyList<int>)Get(sampler,"DistalFingerByVertex"),
+                        body=bodies[1].transform,walls=boxes,table=table.bounds.max.y};
+                    var surfaces=Get(world,"Surfaces");
+                    surfaces.GetType().GetProperty("TestVesselPadding",Fields).SetValue(surfaces,padding.Value);
+                    Interaction.GetProperty("TestSkin",Fields).SetValue(interaction,(System.Action<long,bool>)meshProbe.Observe);
+                }
                 var floorDisc=landing==null?null:Array.Find(colliders,c=>c is MeshCollider && c.name=="Base");
                 if(landing!=null)
                 {
@@ -628,7 +748,7 @@ namespace Neuralife.VirtualHand.PlayTests
                     }
                     ticks.Add(frame);
                     if(Environment.GetEnvironmentVariable("NEURALIFE_GRIP_IMAGES")=="1" &&
-                        attempt==1 && (k==69 || k==90 || k==111 || k==open+30 || ((Roll(action)!=0||bottle!=null) && k==open+2)))
+                        attempt==1 && ((padding.HasValue && (k==154 || k==open+4 || k==226)) || k==69 || k==90 || k==111 || k==open+30 || ((Roll(action)!=0||bottle!=null) && k==open+2)))
                     {
                         var cam=(Camera)Get(lab,"view");
                         var previous=cam.targetTexture;var active=RenderTexture.active;
@@ -683,6 +803,11 @@ namespace Neuralife.VirtualHand.PlayTests
                     driveHook.SetValue(executor,null);
                     using var data=new StreamWriter(Path.Combine(path,"drive.ndjson"));
                     foreach(var sample in probe.records)data.WriteLine(JsonUtility.ToJson(sample));
+                }
+                if(meshProbe!=null)
+                {
+                    if(lab)Interaction.GetProperty("TestSkin",Fields).SetValue(Get(lab,"Interaction"),null);
+                    try {meshProbe.Write(path);} finally {meshProbe.Dispose();}
                 }
                 if(sectorHook!=null)sectorHook.SetValue(null,null);
                 if(Two(action)&&Hook!=null)Hook.SetValue(null,null);
@@ -868,11 +993,12 @@ namespace Neuralife.VirtualHand.PlayTests
                     legacy?"Legacy":"Reference","PicoGrip"):destination;
                 bool compareLanding=study=="Sector4" || study=="Sector2" || study=="Base12" || study=="Base16" || study=="Velocity12";
                 bool motion=study=="Step" || study=="Smooth" || study=="Sync";
-                bool align=study=="Cadence" || compareLanding || motion;
+                bool skinStudy=study=="Skin";
+                bool align=study=="Cadence" || compareLanding || motion || skinStudy;
                 string arm=study=="Cadence"?"Firm":study;
                 string landing=compareLanding?(reference?"Stock":study):null;
-                string drive=compareLanding||motion?"Normal":reference?(arm=="Firm"?"Normal":null):arm;
-                yield return Once(action,root,i,legacy,priorOpening,drive,align,landing,motion?(reference?"Raw":study):null);
+                string drive=compareLanding||motion||skinStudy?"Normal":reference?(arm=="Firm"?"Normal":null):arm;
+                yield return Once(action,root,i,legacy,priorOpening,drive,align,landing,motion?(reference?"Raw":study):null,skinStudy?(reference?0f:.0015f):(float?)null);
                 if(align && order==1)
                 {
                     var key=action+"-"+i;
@@ -894,6 +1020,11 @@ namespace Neuralife.VirtualHand.PlayTests
             }
             Assert.IsEmpty(failures,string.Join("\n",failures));
         }
+
+        [UnityTest,Explicit("Vessel display and contact geometry"),Timeout(900000)] public IEnumerator SkinLift()=>Run(Action.Lift,"Skin");
+        [UnityTest,Explicit("Vessel display and contact geometry"),Timeout(900000)] public IEnumerator SkinRotate()=>Run(Action.Rotate,"Skin");
+        [UnityTest,Explicit("Vessel display and contact geometry"),Timeout(900000)] public IEnumerator SkinReverseOpen()=>Run(Action.ReverseOpen,"Skin");
+        [UnityTest,Explicit("Vessel display and contact geometry"),Timeout(900000)] public IEnumerator SkinTiltedRelease()=>Run(Action.TiltedRelease,"Skin");
 
         [UnityTest,Explicit("Matched physics study"),Timeout(900000)] public IEnumerator DriveStepTranslate()=>Run(Action.Translate,"Step");
         [UnityTest,Explicit("Matched physics study"),Timeout(900000)] public IEnumerator DriveStepSlowTranslate()=>Run(Action.SlowTranslate,"Step");

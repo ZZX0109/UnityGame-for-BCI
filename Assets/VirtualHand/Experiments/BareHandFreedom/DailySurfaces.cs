@@ -147,6 +147,9 @@ namespace Neuralife.VirtualHand
             return true;
         }
 
+#if UNITY_EDITOR
+        internal float TestVesselPadding { get; set; }
+#endif
         internal Vector3 Push(Vector3 p, float radius, Vector3 palm)
         {
             Vector3 push = Vector3.zero;
@@ -169,6 +172,10 @@ namespace Neuralife.VirtualHand
                     }
                 }
                 float overlap = radius - s.Distance(p,out var n,side);
+#if UNITY_EDITOR
+                // Display only. The study never changes raw Grip or physics.
+                if (s.round && radius<.014f) overlap += TestVesselPadding;
+#endif
                 if (overlap <= depth) continue;
                 depth = overlap;
                 push = n*depth;

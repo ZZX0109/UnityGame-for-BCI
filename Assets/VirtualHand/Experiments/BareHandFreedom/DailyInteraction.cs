@@ -17,6 +17,7 @@ namespace Neuralife.VirtualHand
 #if UNITY_EDITOR
         internal static Func<int,Pose,Pose> TestAnchor;
         internal bool TestOriginalOpening { get; set; }
+        internal Action<long,bool> TestSkin { get; set; }
 #endif
         readonly VirtualHandHost host;
         readonly DailyWorld world;
@@ -185,7 +186,13 @@ namespace Neuralife.VirtualHand
                 else if(hands[0].mask!=0 || hands[1].mask!=0 || hands[0].target!=0 || hands[1].target!=0)
                     Feedback="接触中";
             }
+#if UNITY_EDITOR
+            TestSkin?.Invoke(Revision(0),false);
+#endif
             rig.DisplayContacts(world);
+#if UNITY_EDITOR
+            TestSkin?.Invoke(Revision(0),true);
+#endif
         }
 
         void Drain(int droppedId=0,ulong droppedCommand=0)
