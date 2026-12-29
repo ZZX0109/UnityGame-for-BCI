@@ -13,6 +13,8 @@ namespace Neuralife.G2
         public bool grip,supported,slipping,released,dropped;
         public float limitN,slip,normalN;
         // Simulated free wrist only. Restoring translation may require a nonzero pitch.
+        // 25 degree search cone for an unmounted desktop hand only.
+        internal const float FreePitchLimit=25f*Deg2Rad;
         public float pitchRad;
         public Quaternion Attitude=>Quaternion.AngleAxis(pitchRad*Rad2Deg,Vector3.up);
         public int contacts,supportFrames;
@@ -28,7 +30,7 @@ namespace Neuralife.G2
 
         public bool Valid(Feedback y,Target x,Setup s)=>
             Retarget.Finite(hand)&&Retarget.Finite(position)&&Retarget.Finite(velocity)&&position.z>=0&&
-            float.IsFinite(pitchRad)&&pitchRad>=-.401f&&pitchRad<=0f&&(pitchRad==0f||s.freeReturn)&&
+            float.IsFinite(pitchRad)&&pitchRad>=-FreePitchLimit&&pitchRad<=0f&&(pitchRad==0f||s.freeReturn)&&
             supported==y.supported&&supported==(position.z<=1e-6f)&&
             limitN>=0&&float.IsFinite(limitN)&&slip>=0&&float.IsFinite(slip)&&
             normalN>=0&&normalN<=5.0001f&&Abs(normalN*s.friction-limitN)<1e-5f&&
@@ -96,7 +98,12 @@ namespace Neuralife.G2
             }
             // Choose the smallest clear pitch at the requested endpoint. If
             // none fits, retain the surface stop instead of forcing a return.
-            for(int i=0;i<=20;i++)if(Clear(-.02f*i))return -.02f*i;
+            if(pitch==0f && (goal-hand).sqrMagnitude<1e-10f)return 0f;
+            for(int degree=0;degree<=25;degree++)
+            {
+                float angle=-degree*Deg2Rad;
+                if(Clear(angle))return angle;
+            }
             return pitch;
         }
         void TurnOpenWrist(Setup s,Feedback f,float target,float h)
@@ -246,6 +253,9 @@ namespace Neuralife.G2
                 velocity.sqrMagnitude<=1e-12f&&Array.TrueForAll(drive,a=>Abs(a)<.001f)&&
                 Array.TrueForAll(actual,a=>Abs(a)<.005f);
             float desiredPitch=canTurn?ReturnAngle(s,f,goal):pitch;
+            // Clear the palm and thumb at the landing side before traversing.
+            // If the turn is obstructed the translation stays blocked.
+            if(canTurn && desiredPitch<pitch)handVelocity=Vector3.zero;
             for(int i=0;i<sub;i++)
             {
                 Vector3 free=velocity-Vector3.forward*(Gravity*h);

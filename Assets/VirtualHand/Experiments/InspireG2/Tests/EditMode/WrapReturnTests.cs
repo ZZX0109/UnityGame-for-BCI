@@ -107,6 +107,8 @@ namespace Neuralife.G2.Tests
                 Assert.True(m.supported&&!m.grip&&last.feedback.valid);
                 Assert.Less(Vector3.Distance(rest,m.position),.0002f);
                 Assert.LessOrEqual(Mathf.Abs(prior-m.pitchRad),.03001f);
+                Assert.LessOrEqual(Mathf.Abs(m.pitchRad),25f*Mathf.Deg2Rad);
+                Assert.True(m.Valid(last.feedback,last.target,cfg));
                 foreach(var pad in last.feedback.contacts)
                 {
                     float gap=ContactGeometry.Distance(m.hand+m.Attitude*pad.center,cfg,worldCenter,pad.radius,out _,out _);
