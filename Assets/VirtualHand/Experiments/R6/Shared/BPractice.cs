@@ -7,6 +7,57 @@ namespace Neuralife.Integration
     // All writes below are local evidence. EX06 reads a finished comparison only.
     public sealed class BPractice
     {
+        BWearPanel wearable;
+        BStudy study;
+        int example=1,method=2,dwell=60;
+        bool experiments;
+        byte[] synthetic;
+        void WearButton()
+        {
+            if(GUILayout.Button(wearable?"关闭三维穿戴预览":"打开三维穿戴预览  ·  Elena 右臂  /  代理件",GUILayout.Height(30)))
+            {
+                if(wearable){wearable.Close();wearable=null;}
+                else wearable=BWearPanel.Open();
+            }
+        }
+        void Demo()
+        {
+            var raw=BWearSample.Capture();
+            var original=BCup.Compare(raw,new BFit{subject="B.demo.M"},.55f,"EX03 合成示例");
+            verified=pair=BCup.ReadVerified(original,raw);
+            synthetic=raw;inputPath="";study=null;view.Reset();Seek(0);
+            message="内置合成抓杯 · 只读副本，未覆盖本机记录";
+        }
+        void Experiments()
+        {
+            experiments=GUILayout.Toggle(experiments,"助力策略实验  /  独立副本  ·  10 ms 每帧");
+            if(!experiments)
+            {
+                if(study!=null){pair=verified;study=null;Seek(0);x=y=null;}
+                return;
+            }
+            example=GUILayout.Toolbar(example,BStudy.Examples);
+            dwell=10*Mathf.RoundToInt(BView.Slider("持续落后 ms",dwell,20,300,"F0")/10);
+            using(new GUILayout.HorizontalScope())
+            {
+                if(GUILayout.Button("重算所选合成场景"))
+                {study=BStudy.Example(example,dwell);pair=study.View(method);Seek(0);message="只读实验 · 合成输入";}
+                GUI.enabled=verified!=null&&synthetic==null&&!p.State.stopped;
+                if(GUILayout.Button("重算已核对的本机输入"))
+                {study=BStudy.FromVerified(verified,File.ReadAllBytes(inputPath),dwell);pair=study.View(method);Seek(0);message="只读实验 · 本机输入";}
+                GUI.enabled=!p.State.stopped;
+            }
+            if(study==null)return;
+            GUILayout.Label($"{study.Sample}   ·   已计算 {study.Dwell} ms   ·   标定 {study.FitHash.Substring(0,12)}   ·   右侧为选择的策略");
+            GUILayout.Label("策略          首入 / 首退帧       累计辅助       腕位峰差       丢指帧数（含张手）       结果");
+            for(int k=0;k<3;k++)
+            {
+                var a=study.measures[k];
+                GUILayout.Label($"{BStudy.Methods[k]}      {a.enter} / {a.exit}           {a.totalMs} ms          {a.peakMm:F2} mm            {a.losses}             {a.outcome}");
+            }
+            int next=1+GUILayout.Toolbar(method-1,new[]{"无助力  /  原计时","无助力  /  进展按需"});
+            if(next!=method){method=next;pair=study.View(method);Seek(cursor);}
+        }
         readonly DualPanel p;
         readonly BView view=new BView();
         BFit fit=new BFit();
@@ -46,7 +97,10 @@ namespace Neuralife.Integration
             return path;
         }
         public BPractice(DualPanel parent){p=parent;}
-        public void Stop(){active=play=false;record=null;}
+        public void Stop(){
+            active=play=false;record=null;
+            if(wearable){wearable.Close();wearable=null;}
+        }
         public void WristRotation(){
             view.Euler.x=BView.Slider("腕 X °",view.Euler.x,-90,90);
             view.Euler.y=BView.Slider("腕 Y °",view.Euler.y,-90,90);
@@ -135,7 +189,7 @@ namespace Neuralife.Integration
             }
             if(capture==null)throw new IOException("缺少匹配的原始采样，未载入");
             var replay=BCup.ReadVerified(data,File.ReadAllBytes(capture));
-            inputPath=capture;
+            inputPath=capture;synthetic=null;study=null;
             verified=pair=replay;view.Reset();Seek(0);
             message="已核对原始输入并独立重算 · "+path;
         }
@@ -143,7 +197,7 @@ namespace Neuralife.Integration
             if(verified==null)return;
             faultMode=GUILayout.Toolbar(faultMode,new[]{"断流超时","错侧","主动停止","失去动力"});
             if(GUILayout.Button("在当前帧注入 · 独立副本")){
-                var copy=BCup.ReadVerified(verified,File.ReadAllBytes(inputPath));
+                var copy=BCup.ReadVerified(verified,synthetic??File.ReadAllBytes(inputPath));
                 BCup.Interrupt(copy,cursor,faultMode);
                 pair=copy;Seek(cursor);
                 message="故障副本 · 停后新请求 0 · 不计完成 · 停后物体轨迹仅掉电时作自由落体估计";
@@ -274,9 +328,22 @@ namespace Neuralife.Integration
             GUILayout.Label("joint-cup/1   ·   逐关节   ·   解析接触代理   ·   原生抓取未测   ·   无实体输出");
             try{
                 if(p.Page>=5){
+                    using(new GUILayout.HorizontalScope()){
                     if(GUILayout.Button("载入最近一次重算 · 只读"))Load(Latest(".pair.json"));
+                    if(GUILayout.Button("内置合成抓杯 · 不覆盖记录"))Demo();
+                    }
+                    if(p.Page==5)Experiments();
+                    if(p.Page==6&&verified!=null&&GUILayout.Button("跳到双路离桌")){
+                        int n=verified.none.FindIndex(t=>t.held&&!t.table&&t.item.y>.025f&&
+                            t.ms/10<verified.need.Count&&verified.need[t.ms/10].held&&!verified.need[t.ms/10].table);
+                        if(n>=0){pair=verified;Seek(n);}else message="未找到双路有效持杯离桌帧";
+                    }
                     if(p.Page==6)FaultPanel();
                 }else if(!active){
+                    if(p.Page==1){
+                        WearButton();
+                        if(wearable)wearable.Draw(p.State.controls,Quaternion.Euler(view.Euler),fit.side,false);
+                    }
                     Profile(p.Page==1);
                     if(p.Page==2){
                         strength=BView.Slider("合成强度",strength,0,1);
@@ -295,10 +362,14 @@ namespace Neuralife.Integration
                     }
                 }
                 if(active||pair!=null){
-                    using(new GUILayout.HorizontalScope()){Show(x,"无助力");Show(y,"按需");}
+                    using(new GUILayout.HorizontalScope()){Show(x,"无助力");Show(y,study!=null?BStudy.Methods[method]:"按需");}
                     need=GUILayout.Toolbar(need?1:0,new[]{"显示无助力","显示按需"})==1;
                 }
                 var t=need?y:x;
+                if(p.Page>=5&&t!=null&&pair!=null){
+                    WearButton();
+                    if(wearable)wearable.Draw(t.q,t.wrist,pair.fit.side,true);
+                }
                 if(t!=null)view.Inspect(pair!=null?pair.fit:fit,t.q,t.hand,t.wrist,t.item,t.ms/10);
                 else if(p.Page<5 && !(glove&&drop)){
                     var preview=fit;

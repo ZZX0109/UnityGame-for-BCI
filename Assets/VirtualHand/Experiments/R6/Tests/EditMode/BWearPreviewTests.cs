@@ -28,7 +28,7 @@ public class BWearPreviewTests
     [Test] public void BothCamerasAndFivePoses()
     {
         using var p=new BWearPreview();
-        string stats="pose,angle,proxyGapMm,driftMm,wristX,wristY,wristZ,indexX,indexY,indexZ,endX,endY,endZ\n";
+        string stats="pose,angle,proxyGapMm,skinVertexGapMm,driftMm,wristX,wristY,wristZ,indexX,indexY,indexZ,endX,endY,endZ\n";
         for(int n=0;n<5;n++)
         {
             p.Sample(n);
@@ -41,8 +41,11 @@ public class BWearPreviewTests
                 Capture(p.Image,$"pose{n}-cam{side}-view{mode}");
             }
             var b=p.Brace;
+            var mesh=new Mesh();
+            float sample;
+            try{sample=p.VertexGapMm(mesh);}finally{BWearPreview.Release(mesh);}
             string Coords(Vector3 v)=>FormattableString.Invariant($"{v.x:F6},{v.y:F6},{v.z:F6}");
-            stats+=FormattableString.Invariant($"{n},{b.Angle:F3},{b.GapMm:F4},{b.DriftMm:F5},{Coords(b.Hub)},{Coords(b.IndexPin)},{Coords(b.EndPin)}\n");
+            stats+=FormattableString.Invariant($"{n},{b.Angle:F3},{b.GapMm:F4},{sample:F4},{b.DriftMm:F5},{Coords(b.Hub)},{Coords(b.IndexPin)},{Coords(b.EndPin)}\n");
             Assert.Less(b.DriftMm,.01f);
         }
         if(!string.IsNullOrEmpty(Output))File.WriteAllText(Path.Combine(Output,"joints.csv"),stats);
@@ -55,14 +58,22 @@ public class BWearPreviewTests
         var copy=BCup.ReadVerified(original,raw);
         using var p=new BWearPreview();
         float min=1000;int step=-1;
+        float minAngle=180,maxAngle=-180,maxDrift=0;
+        var samples=new System.Text.StringBuilder("frame,phase,pads,complete,angle,proxyGapMm,driftMm,cupX,cupY,cupZ,bonesEqual\n");
         foreach(var t in copy.need)
         {
             p.Pose(t.q,t.wrist);p.Render(0,false,false);
             var before=p.BoneState();p.Render(1,false,false);
             CollectionAssert.AreEqual(before,p.BoneState());
+            var b=p.Brace;
+            minAngle=Mathf.Min(minAngle,b.Angle);maxAngle=Mathf.Max(maxAngle,b.Angle);maxDrift=Mathf.Max(maxDrift,b.DriftMm);
+            samples.AppendLine(FormattableString.Invariant($"{t.ms/10},{t.phase},{t.pads},{t.complete},{b.Angle:F4},{b.GapMm:F4},{b.DriftMm:F5},{t.item.x:F6},{t.item.y:F6},{t.item.z:F6},True"));
             if(p.Brace.GapMm<min){min=p.Brace.GapMm;step=t.ms/10;}
         }
         Assert.AreEqual(JsonUtility.ToJson(original),JsonUtility.ToJson(copy));
+        Assert.Greater(min,0);Assert.Less(maxDrift,.01f);
+        Assert.Greater(minAngle,-1);Assert.Less(maxAngle,110);
+        if(!string.IsNullOrEmpty(Output))File.WriteAllText(Path.Combine(Output,"frames.csv"),samples.ToString());
         if(!string.IsNullOrEmpty(Output))File.WriteAllText(Path.Combine(Output,"overlay.txt"),
             $"{copy.sha256} ticks={copy.need.Count} minMm={min:F4} frame={step} complete={copy.need.Last().complete}");
     }

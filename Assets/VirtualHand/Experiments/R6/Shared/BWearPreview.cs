@@ -14,7 +14,7 @@ namespace Neuralife.Integration
         readonly Dictionary<Transform,Transform> nodes=new Dictionary<Transform,Transform>();
         readonly GameObject root;
         readonly Camera camera;
-        readonly Light fill,key;
+        readonly List<Material> skinMaterials=new List<Material>();
         readonly Renderer[] skin;
         readonly Transform forearm,wrist,elena;
         readonly HandRigDriver driver;
@@ -45,18 +45,16 @@ namespace Neuralife.Integration
         {
             var r=Copy(src.transform).gameObject.AddComponent<SkinnedMeshRenderer>();
             r.bones=src.bones.Select(Copy).ToArray();
-            r.rootBone=Copy(src.rootBone);r.sharedMesh=src.sharedMesh;r.sharedMaterials=src.sharedMaterials;
+            r.rootBone=Copy(src.rootBone);r.sharedMesh=src.sharedMesh;var original=src.sharedMaterial;
+            var mat=new Material(Resources.Load<Shader>("BWearStudio"));
+            skinMaterials.Add(mat);
+            bool fore=original.HasProperty("_ElenaColor");
+            mat.SetTexture("_Skin",original.GetTexture(fore?"_ElenaColor":"baseColorTexture"));
+            if(fore){mat.SetTexture("_Arm",original.GetTexture("_DonorColor"));mat.SetFloat("_Forearm",1);}
+            r.sharedMaterial=mat;
             r.localBounds=src.localBounds;r.updateWhenOffscreen=true;r.quality=SkinQuality.Bone4;
             r.gameObject.layer=Layer;r.enabled=false;
             return r;
-        }
-        Light Lamp(string name,float intensity,Color color)
-        {
-            var l=new GameObject(name).AddComponent<Light>();
-            l.transform.SetParent(root.transform,false);
-            l.type=LightType.Directional;l.cullingMask=1<<Layer;l.enabled=false;
-            l.color=color;l.intensity=intensity;
-            return l;
         }
         public BWearPreview()
         {
@@ -91,8 +89,6 @@ namespace Neuralife.Integration
                 camera.backgroundColor=new Color(.058f,.096f,.15f);
                 camera.nearClipPlane=.01f;camera.farClipPlane=2;
                 camera.stereoTargetEye=StereoTargetEyeMask.None;
-                key=Lamp("B · 主光",.77f,new Color(1,.95f,.87f));
-                fill=Lamp("B · 轮廓",.61f,new Color(.64f,.84f,1));
                 Image=new RenderTexture(960,520,24,RenderTextureFormat.ARGB32){antiAliasing=4};
                 camera.targetTexture=Image;
                 root.SetActive(true);
@@ -130,27 +126,43 @@ namespace Neuralife.Integration
         {
             Brace.Follow();
             if(!draw)return;
-            Vector3 focus=restOrigin+frame*Vector3.forward*.032f;
+            Vector3 focus=restOrigin+frame*Vector3.forward*(seated?.052f:.032f);
             var gaze=seated?new Vector3(-.48f,1,-.67f):new Vector3(-1,.52f,.035f);
-            camera.transform.position=focus+frame*gaze.normalized*(seated?.525f:.51f);
+            camera.transform.position=focus+frame*gaze.normalized*(seated?.612f:.51f);
             camera.transform.rotation=Quaternion.LookRotation(focus-camera.transform.position,
                 frame*(seated?Vector3.forward:Vector3.up));
             camera.fieldOfView=seated?35:31;
-            key.transform.rotation=camera.transform.rotation*Quaternion.Euler(29,-25,0);
-            fill.transform.rotation=camera.transform.rotation*Quaternion.Euler(15,135,0);
             try
             {
-                key.enabled=fill.enabled=true;
                 foreach(var r in skin)r.enabled=mode!=2;
                 Brace.Visible(mode>0,mode==2);
                 camera.Render();
             }
             finally
             {
-                key.enabled=fill.enabled=false;
                 foreach(var r in skin)r.enabled=false;
                 Brace.Visible(false,false);
             }
+        }
+        // Optional diagnostic only. Vertex samples do not certify triangle clearance.
+        public float VertexGapMm(Mesh baked)
+        {
+            var r=(SkinnedMeshRenderer)skin[1];
+            r.BakeMesh(baked);
+            Vector3 a=Brace.IndexPin,b=Brace.EndPin,c=Brace.DistalPin;
+            float min=float.PositiveInfinity;
+            foreach(var point in baked.vertices)
+            {
+                var p=r.transform.TransformPoint(point);
+                float Gap(Vector3 u,Vector3 v)
+                {
+                    var axis=v-u;
+                    float t=Mathf.Clamp01(Vector3.Dot(axis,p-u)/Mathf.Max(axis.sqrMagnitude,1e-10f));
+                    return (p-u-t*axis).sqrMagnitude;
+                }
+                min=Mathf.Min(min,Mathf.Min(Gap(a,b),Gap(b,c)));
+            }
+            return 1000*Mathf.Sqrt(min)-3;
         }
         public static void Release(Object obj)
         {
@@ -162,6 +174,7 @@ namespace Neuralife.Integration
             if(root)root.SetActive(false);
             if(camera)camera.targetTexture=null;
             if(Image){Image.Release();Release(Image);}
+            foreach(var mat in skinMaterials)Release(mat);
             Brace?.Dispose();Release(root);
         }
     }

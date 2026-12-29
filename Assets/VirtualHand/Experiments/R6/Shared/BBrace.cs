@@ -24,11 +24,13 @@ namespace Neuralife.Integration
         public Vector3 Hub{get;private set;}
         public Vector3 IndexPin{get;private set;}
         public Vector3 EndPin{get;private set;}
+        public Vector3 DistalPin{get;private set;}
+        readonly Vector3 mountLocal;
         public float HeightMm=18;
         public float CuffOffsetMm=0;
         static Material Finish(Color c,float metallic,float gloss)
         {
-            var material=new Material(Shader.Find("Standard")){color=c};
+            var material=new Material(Resources.Load<Shader>("BWearStudio")){color=c};
             material.SetFloat("_Metallic",metallic);
             material.SetFloat("_Glossiness",gloss);
             return material;
@@ -96,6 +98,7 @@ namespace Neuralife.Integration
             Transform middle,Transform distal,Quaternion zero)
         {
             root=parent;fore=forearm;wrist=palm;mcp=index;pip=middle;dip=distal;
+            mountLocal=fore.InverseTransformPoint(wrist.position);
             wristBasis=Quaternion.Inverse(wrist.rotation)*zero;
             armBasis=Quaternion.Inverse(fore.rotation)*Quaternion.LookRotation(wrist.position-fore.position,zero*Vector3.up);
             axis0=mcp.InverseTransformDirection(zero*Vector3.right);
@@ -149,15 +152,16 @@ namespace Neuralife.Integration
             var along=arm*Vector3.forward;var top=arm*Vector3.up;
             var up=hand*Vector3.up;var right=hand*Vector3.right;var fwd=hand*Vector3.forward;
             var shift=along*(CuffOffsetMm*.001f);
-            var band=w+shift-along*.09f;
-            var socket=w+shift-along*.023f;
+            var mount=fore.TransformPoint(mountLocal);
+            var band=mount+shift-along*.09f;
+            var socket=mount+shift-along*.023f;
             Part("P01 · 前臂固定环",cuff,ink,band,arm,new Vector3(.091f,.083f,.046f));
             Part("P02 · 前臂锁带",cuff,teal,band,arm,new Vector3(.094f,.085f,.024f));
             var support=Part("P03 · 腕托",cuff,steel,socket,arm,new Vector3(.077f,.067f,.027f));
             Part("腕托衬垫",cuff,ink,socket,arm,new Vector3(.071f,.061f,.032f));
             Bar("P04 · 近端脊架",band+top*.045f,socket+top*.036f,top,.033f,.009f,steel);
             Bar("近端嵌条",band+top*.050f,socket+top*.041f,top,.011f,.002f,teal);
-            Hub=w+top*.035f;
+            Hub=mount+top*.035f;
             Bar("P05 · 腕铰座",socket+top*.036f,Hub,top,.022f,.009f,ink);
             Axle("P06 · 腕铰",Hub,arm*Vector3.right,.017f,.033f);
             var basePin=w+up*.032f+fwd*.03f;
@@ -179,7 +183,7 @@ namespace Neuralife.Integration
             Bar("指背刻线",IndexPin+.003f*n,EndPin+.003f*n,n,.003f,.001f,steel);
             Axle("MCP 孔",IndexPin,x,.013f,.015f);
             Axle("PIP 孔",EndPin,y,.012f,.014f);
-            var distal=Vector3.Lerp(b,c,.68f)+n2*h;
+            var distal=DistalPin=Vector3.Lerp(b,c,.68f)+n2*h;
             Bar("中节随动",EndPin,distal,n2,.009f,.004f,steel);
             Part("指套",cuff,teal,distal-n2*h,Quaternion.LookRotation(c-b,n2),new Vector3(.025f,.024f,.011f));
             Bar("指套座",distal,distal-n2*.009f,c-b,.008f,.007f,ink);

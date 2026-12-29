@@ -1,6 +1,6 @@
 {
   "name": "Neuralife.R6.EditMode",
-  "references": ["Neuralife.R6", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+  "references": ["Neuralife.R6", "Neuralife.InspireG2", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
   "includePlatforms": ["Editor"],
   "overrideReferences": true,
   "precompiledReferences": ["nunit.framework.dll"],
