@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 import time
 import numpy as np
-from .common import ROOT, require, pose, save, table
+from .common import ROOT, require, pose, save, table, freeze
 from .b_design import KEYS, landmarks, register, cell, nominal, MECH, configurations
 from .b_fit import trajectory
 from .b_joint import TIPS, BASIS, GRIP
@@ -98,22 +98,29 @@ def contact(out,grid=False):
     table(out/'palm.csv',rows)
 
 
-def economy(out):
+def economy(out,observe=False):
     from .b_assist import trial_input, metrics, run
     rows=[];pairs=[]
-    for held in (False,True):
-        split='held' if held else 'primary'
+    for split in (('primary','held','edge') if observe else ('primary','held')):
+        held=split=='held'
         kinds=('soft',) if held else ('cup','block','cylinder')
-        for kind,strength in product(kinds,(.35,.55,1.)):
+        strengths=(.35,.55,1.)
+        if split=='edge':
+            strengths=(.28,.45,.50,.65,.8)
+            kinds=('cup',)
+        for kind,strength in product(kinds,strengths):
             start=2231 if held else 1721
+            if observe:start={'primary':3101,'held':4211,'edge':6051}[split]
             for seed in range(start,start+10):
                 frames=tuple(trial_input(kind,strength,seed,held))
                 key=f'{split}-{kind}-{strength}-{seed}'
                 batch=[]
-                for policy in ('none','need_time','need_economy'):
+                for policy in ('none','need_time','need_observed' if observe else 'need_economy'):
                     data=run(frames,'R',policy,strength,kind,seed=seed,grip='opposed')
                     entry=metrics(data,split,key,'S' if held else 'M')
                     rows.append(entry);batch.append(entry)
+                    if entry['failure'] and policy!='none':
+                        save(out/(key+'-'+policy+'.json'),dict(input=freeze(frames),trial=data))
                 nop,a,b=batch
                 require(nop['hash']==a['hash']==b['hash'],'different_input')
                 both=a['complete'] and b['complete']
@@ -123,7 +130,7 @@ def economy(out):
                     oppose=b['opposes']-a['opposes'],opening=b['opposes_open']-a['opposes_open'],
                     slip_mm=b['slip_mm']-a['slip_mm'],lost_support=int(b['lost_support'])-int(a['lost_support']),
                     both=both,delta_ms=b['done_ms']-a['done_ms'] if both else None))
-    require(len(rows)==360 and len(pairs)==120,'denominator')
+    require(len(rows)==3*len(pairs) and len(pairs)==(170 if observe else 120),'denominator')
     table(out/'trials.csv',rows)
     table(out/'paired.csv',pairs)
 
@@ -132,7 +139,7 @@ def main(task,out):
     require(not out.resolve().is_relative_to(ROOT),'external')
     out.mkdir()
     save(out/'study.json',dict(protocol='518eb5fb',task=task,reference='synthetic only'))
-    {'palm':contact,'mount':mount,'grid':lambda p:contact(p,True),'economy':economy}[task](out)
+    {'palm':contact,'mount':mount,'grid':lambda p:contact(p,True),'economy':economy,'observed':lambda p:economy(p,True)}[task](out)
 
 
 if __name__=='__main__':

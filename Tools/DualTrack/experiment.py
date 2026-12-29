@@ -94,7 +94,9 @@ class Patient:
 
 class TimedPatient(Patient):
     """R only. Active intent is an input, not a label obtained from the object or scorer."""
-    def __init__(self,start,strength,*,progress_rate=12.):
+    def __init__(self,start,strength,*,progress_rate=12.,observe=False):
+        self.observe=observe
+        self.previous_dt=None
         self.progress_rate=progress_rate
         super().__init__(start,'none',strength)
         self.gain=[0.]*8
@@ -114,7 +116,8 @@ class TimedPatient(Patient):
         for i,(target,value) in enumerate(zip(wanted,self.x)):
             err=target-value
             effort=err*self.strength
-            progress=(value-self.last[i])*math.copysign(1.,err)/dt
+            interval=self.previous_dt if self.observe and self.previous_dt else dt
+            progress=(value-self.last[i])*math.copysign(1.,err)/interval
             slow=progress<abs(err)*self.progress_rate
             reverse=(target-self.goal[i])*err<0.
             opening=i>=3 and (target<value or f.command=='OPEN')
@@ -122,6 +125,13 @@ class TimedPatient(Patient):
             threshold=.001 if i<3 else .008
             if self.gain[i]>0:threshold*=.6
             eligible=abs(err)>threshold and slow
+            # Estimate only on unassisted, same-direction observations. Never
+            # use the synthetic strength, upcoming samples or expected result.
+            prior_error=self.goal[i]-self.last[i]
+            if (self.observe and self.previous_dt and self.gain[i]==0. and
+                    prior_error*err>0. and abs(prior_error)>1e-9):
+                observed=(value-self.last[i])/(self.previous_dt*prior_error)
+                if observed>=8.5:eligible=False
             self.elapsed[i]=self.elapsed[i]+dt if eligible and valid else 0.
             limit_gain=.55 if not self.holding else .36
             ramp=limit_gain if self.elapsed[i]>=.05-1e-10 or (self.gain[i]>0 and eligible) else 0.
@@ -132,6 +142,7 @@ class TimedPatient(Patient):
             self.last[i]=value
             self.x[i]+=limit((effort+extra)*18*dt,-abs(err),abs(err))
             active.append(effort);aid.append(extra)
+        self.previous_dt=dt
         self.goal=wanted
         return wanted,self.x.copy(),active,aid
 
@@ -247,8 +258,9 @@ def run(frames,mode,policy='none',strength=1.,kind='cup',fault='',goal=.096,seed
     domain.align(frames[0].side,frames[0].calibration)
     key=domain.arm()
     world=Prop(kind,mode,grip)
-    if mode=='R' and policy in ('need_time','need_time_fade','need_economy'):
-        model=TimedPatient(KNOTS[0][1:4],strength,progress_rate=8.5 if policy=='need_economy' else 12.)
+    if mode=='R' and policy in ('need_time','need_time_fade','need_economy','need_observed'):
+        model=TimedPatient(KNOTS[0][1:4],strength,progress_rate=8.5 if policy=='need_economy' else 12.,
+                           observe=policy=='need_observed')
     else:
         model=Patient(KNOTS[0][1:4],policy,strength) if mode=='R' else Follower(KNOTS[0][1:4])
     timeline=sorted(frames,key=lambda s:s.received)
