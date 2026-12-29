@@ -288,6 +288,11 @@ namespace Neuralife.VirtualHand
             {
                 if (candidate.sqrMagnitude > best.sqrMagnitude) best = candidate;
             }
+            float palmPad=0;
+#if UNITY_EDITOR
+            // Isolate the proximal web. Do not increase fingertip radii.
+            palmPad=surfaces.TestPalmPadding;
+#endif
             for (int pass=0;pass<3;pass++)
             {
                 var at = wrist+WristOffset+shift;
@@ -297,9 +302,9 @@ namespace Neuralife.VirtualHand
                 for (int i=15;i<19;i++)
                 {
                     var s = segments[i];
-                    Check(ref push,Probe(s.a+WristOffset+shift,s.r));
-                    Check(ref push,Probe(s.b+WristOffset+shift,s.r));
-                    Check(ref push,Probe((s.a+s.b)*.5f+WristOffset+shift,s.r));
+                    Check(ref push,Probe(s.a+WristOffset+shift,s.r+palmPad));
+                    Check(ref push,Probe(s.b+WristOffset+shift,s.r+palmPad));
+                    Check(ref push,Probe((s.a+s.b)*.5f+WristOffset+shift,s.r+palmPad));
                 }
                 if (push.sqrMagnitude < 1e-10f) break;
                 shift = Vector3.ClampMagnitude(shift+push,.055f);

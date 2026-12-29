@@ -149,6 +149,7 @@ namespace Neuralife.VirtualHand
 
 #if UNITY_EDITOR
         internal float TestVesselPadding { get; set; }
+        internal float TestPalmPadding { get; set; }
 #endif
         internal Vector3 Push(Vector3 p, float radius, Vector3 palm)
         {
