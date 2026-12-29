@@ -77,11 +77,34 @@ class BreakfastReportTests(unittest.TestCase):
         self.assertIsNone(data["attempts"][-1]["eventsMs"]["release"])
 
     def test_interruption_never_disappears_on_retry(self):
-        for reason in ("tracking_lost", "timeout", "dock_lost", "stale", "focus_lost", "invalid_pose"):
+        for reason in ("tracking_lost", "timeout", "dock_lost", "stale", "focus_lost", "invalid_pose",
+                       "interrupted", "camera_lost"):
             log = Stream().add("contact").add("cancel", reason).add("recover", reason).success()
             data = report(log.lines())
             self.assertIn(reason, data["runs"][0]["issues"])
             self.assertIsNone(data["groups"][0]["completionPerValidRun"])
+
+    def test_linked_interruption_excluded_from_completion_denominator(self):
+        logs = [Stream("done", level=5).success()]
+        for reason in ("interrupted", "dock_lost"):
+            logs.append(Stream(reason, level=5).add("contact").add("cancel", reason)
+                        .add("recover", reason).add("aborted", reason))
+        g, = report(line for log in logs for line in log.lines())["groups"]
+        self.assertEqual((g["started"], g["valid"], g["invalid"], g["completed"]), (3, 1, 2, 1))
+
+    def test_context_is_not_pooled_or_changed_during_play(self):
+        variants = [{"permission": "linked"}, {"permission": "simulated"}, {"seed": 74},
+                    {"platform": "WindowsPlayer"}, {"build": "other"}, {"assistance": "fixed"},
+                    {"clock": "monotonic-ms"}, {}]
+        lines = []
+        for i, fields in enumerate(variants):
+            log = Stream(str(i), level=5).success()
+            for row in log.rows:
+                row.update(fields)
+            lines.extend(log.lines())
+        self.assertEqual(len(report(lines)["groups"]), len(variants))
+        log.rows[-1]["permission"] = "linked"
+        self.assertIn("changed_settings", report(log.lines())["runs"][0]["issues"])
 
     def test_two_slots_and_attempt_counters(self):
         log = Stream(level=3).add("reject", "wrong_hand").add("reject", "wrong_item", objectId=604)

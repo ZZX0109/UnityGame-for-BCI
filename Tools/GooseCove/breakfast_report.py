@@ -1,6 +1,7 @@
 """Offline breakfast/1 JSONL report. Files are read in the supplied order.
 
-Each source, level, layout and hand gets a separate group. Started counts
+Keep input, level, layout, hand, seed, platform, build, assistance and
+station authority separate. Started counts
 distinct run IDs, including incomplete logs. Completion divides completed
 valid runs by all valid runs. An attempted but abandoned order counts
 as valid and incomplete unless interrupted or structurally invalid. A withdrawal
@@ -15,10 +16,12 @@ from pathlib import Path
 import sys
 
 
-GROUP = ("source", "level", "layout", "hand")
+CONTEXT = ("platform", "build", "assistance", "permission", "clock")
+GROUP = ("source", "level", "layout", "hand", "seed", *CONTEXT)
 INTS = ("level", "hand", "seed", "seq", "ms", "activeMs", "attempt", "slot",
         "objectId", "ticket", "boxMm", "x", "y", "z")
-INTERRUPTIONS = {"tracking_lost", "timeout", "dock_lost", "stale", "focus_lost", "invalid_pose"}
+INTERRUPTIONS = {"tracking_lost", "timeout", "dock_lost", "stale", "focus_lost", "invalid_pose",
+                 "interrupted", "camera_lost"}
 END = {"complete", "aborted"}
 MILESTONES = ("contact", "stable", "lift", "enter", "release", "settling", "rest", "confirm")
 OTHER = {"start", "pause", "resume", "hint", "cancel", "reject", "open", "slide",
@@ -48,6 +51,10 @@ def read(lines):
                 row["seed"] <= 0 or not isinstance(row.get("action"), str) or
                 row.get("reason") is not None and not isinstance(row["reason"], str)):
             raise ValueError(f"Line {n}: invalid breakfast/1 fields for {key}")
+        # Legacy fixtures omit context. They must never merge into a known build or mode.
+        for field in CONTEXT:
+            if not isinstance(row.setdefault(field, ""), str):
+                raise ValueError(f"Line {n}: invalid {field} for {key}")
         by_seq = runs[key]
         seq = row["seq"]
         if seq in by_seq:
@@ -63,7 +70,7 @@ def read(lines):
 
 def summarize(rows, problems):
     first, last = rows[0], rows[-1]
-    settings = {k: first[k] for k in ("runId", *GROUP, "seed")}
+    settings = {k: first[k] for k in ("runId", *GROUP)}
     goal = 2 if first["level"] == 3 else 1
     if first["action"] != "start" or first["attempt"] != 0 or first["slot"] != 0:
         problems.add("missing_start")
