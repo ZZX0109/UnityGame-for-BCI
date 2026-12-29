@@ -15,10 +15,11 @@ namespace Neuralife.Wheelchair.Tests
     {
         // Double-sided segment test on visible baked rider triangles. This is
         // a centre ray to the grip, not a visibility percentage or XR eye test.
-        static bool PoseRayHit(Vector3 eye, Vector3 grip, Vector3[] v, int[] triangles, float near)
+        static void PoseRayDepth(Vector3 eye, Vector3 grip, Vector3[] v, int[] triangles, Camera camera, ref float? nearest)
         {
             var dir=(grip-eye).normalized;
             float length=(grip-eye).magnitude;
+            float cosine=Vector3.Dot(dir,camera.transform.forward);
             for(int i=0;i<triangles.Length;i+=3)
             {
                 var a=v[triangles[i]];
@@ -34,9 +35,10 @@ namespace Neuralife.Wheelchair.Tests
                 float w=Vector3.Dot(dir,q)/det;
                 if(w<0 || u+w>1)continue;
                 float depth=Vector3.Dot(other,q)/det;
-                if(depth>near && depth<length)return true;
+                float z=depth*cosine;
+                if(depth>0 && z>camera.nearClipPlane && depth<length && (!nearest.HasValue || z<nearest))
+                    nearest=z;
             }
-            return false;
         }
 
         // Evaluate the actual rounded surface under sampled vertices. A negative
@@ -81,7 +83,8 @@ namespace Neuralife.Wheelchair.Tests
             var camera=Camera.main;
             var p=room.profile;
             var rows=new List<string>{
-                "rider,state,view,side,source,authorized,cap_in_view,body_on_ray,hands_on_ray,environment_on_ray,"+
+                "rider,state,view,side,source,authorized,grip_in_view,body_on_ray,hands_on_ray,environment_on_ray,"+
+                "cap_in_view,cap_body_on_ray,cap_hands_on_ray,grip_body_z_m,grip_hands_z_m,cap_body_z_m,cap_hands_z_m,near_z_m,"+
                 "camera_step_m,camera_step_deg,hip_anchor_m,shoulder_down_deg,elbow_flex_deg,knee_flex_deg,"+
                 "wrist_to_hand_centroid_deg,forearm_m,wrist_anchor_m,hand_centroid_to_grip_m,nearest_hand_vertex_to_grip_m,"+
                 "wrist_to_pad_box_m,sole_gap_proxy_m,sole_below_plane_proxy_m,hand_arm_vertical_m,shoe_plate_vertical_m,actual_penetration"
@@ -97,11 +100,27 @@ namespace Neuralife.Wheelchair.Tests
             {
                 var eye=camera.transform.position;
                 var grip=rig.grip.position;
-                var viewport=camera.WorldToViewportPoint(grip);
-                bool inside=viewport.z>camera.nearClipPlane && viewport.x>=0 && viewport.x<=1 &&
-                    viewport.y>=0 && viewport.y<=1;
-                bool wall=Physics.Linecast(eye,grip,1,QueryTriggerInteraction.Ignore);
-                bool body=false,hand=false;
+                var top=rig.handle.Find("Top").position;
+                bool Inside(Vector3 p)
+                {
+                    var vp=camera.WorldToViewportPoint(p);
+                    return vp.z>camera.nearClipPlane && vp.x>=0 && vp.x<=1 && vp.y>=0 && vp.y<=1;
+                }
+                bool wall=Physics.Linecast(camera.ViewportPointToRay(camera.WorldToViewportPoint(grip)).origin,grip,1,QueryTriggerInteraction.Ignore);
+                float? body=null,hand=null,capBody=null,capHand=null;
+                void Trace(Vector3[] vertices,int[] triangles,bool isHand)
+                {
+                    if(isHand)
+                    {
+                        PoseRayDepth(eye,grip,vertices,triangles,camera,ref hand);
+                        PoseRayDepth(eye,top,vertices,triangles,camera,ref capHand);
+                    }
+                    else
+                    {
+                        PoseRayDepth(eye,grip,vertices,triangles,camera,ref body);
+                        PoseRayDepth(eye,top,vertices,triangles,camera,ref capBody);
+                    }
+                }
                 var points=new Dictionary<string,Vector3[]>();
                 if(name!="empty")
                 {
@@ -109,20 +128,23 @@ namespace Neuralife.Wheelchair.Tests
                     {
                         if(!skin.enabled)continue;
                         mesh.Clear();
-                        skin.BakeMesh(mesh);
+                        // With useScale=false the posed vertices already include the
+                        // FBX scale. Applying TransformPoint here scales the rider twice.
+                        skin.BakeMesh(mesh,false);
+                        var toWorld=Matrix4x4.TRS(skin.transform.position,skin.transform.rotation,Vector3.one);
                         var vertices=mesh.vertices;
                         for(int j=0;j<vertices.Length;j++)
-                            vertices[j]=skin.transform.TransformPoint(vertices[j]);
+                            vertices[j]=toWorld.MultiplyPoint3x4(vertices[j]);
                         if(phase=="hold")
                         {
                             var area=new Bounds(vertices[0],Vector3.zero);
                             foreach(var v in vertices)area.Encapsulate(v);
-                            Debug.Log($"[PoseAudit] {name} {skin.name} world bounds {area} local {mesh.bounds} scale {skin.transform.lossyScale}");
+                            Debug.Log($"[PoseAudit] {name} {skin.name} world bounds {area} scale {skin.transform.lossyScale}");
+                            if(skin.name=="Performance")
+                                Assert.That(area.size.y,Is.InRange(.7f,1.6f),"Seated mesh world scale");
                         }
                         points[skin.name]=vertices;
-                        if(!PoseRayHit(eye,grip,vertices,mesh.triangles,camera.nearClipPlane))continue;
-                        if(skin.name.StartsWith("Elena"))hand=true;
-                        else body=true;
+                        Trace(vertices,mesh.triangles,skin.name.StartsWith("Elena"));
                     }
                     // A rest hand with no blend shapes may import as a static mesh.
                     foreach(var part in axle.GetComponentsInChildren<MeshFilter>())
@@ -141,15 +163,47 @@ namespace Neuralife.Wheelchair.Tests
                         {
                             using var indices=new NativeArray<int>(handMesh.GetSubMesh(j).indexCount,Allocator.Temp);
                             handMesh.GetIndices(indices,j,true);
-                            hand|=PoseRayHit(eye,grip,vertices,indices.ToArray(),camera.nearClipPlane);
+                            Trace(vertices,indices.ToArray(),true);
                         }
                     }
                 }
+                if(room.Perspective==WheelchairIndoor.ViewMode.Driver && name!="empty")
+                {
+                    Assert.AreEqual(name=="Atlas"?.075f:.035f,camera.nearClipPlane,.00001f);
+                    Assert.IsTrue(Inside(grip) && Inside(top));
+                    Assert.IsFalse(body.HasValue || capBody.HasValue,$"{name} {phase} blocked by rider at {body} / {capBody} m");
+                }
                 string Common(string side)=>System.FormattableString.Invariant(
-                    $"{name},{phase},{room.Perspective},{side},simulated_mouse,{room.Authorized},{inside},{body},{hand},{wall},{Vector3.Distance(eye,prev.position):F6},{Quaternion.Angle(camera.transform.rotation,prev.rotation):F5}");
+                    $"{name},{phase},{room.Perspective},{side},simulated_mouse,{room.Authorized},{Inside(grip)},{body.HasValue},{hand.HasValue},{wall},{Inside(top)},{capBody.HasValue},{capHand.HasValue},{body:F6},{hand:F6},{capBody:F6},{capHand:F6},{camera.nearClipPlane:F6},{Vector3.Distance(eye,prev.position):F6},{Quaternion.Angle(camera.transform.rotation,prev.rotation):F5}");
                 if(name=="empty")rows.Add(Common("none")+new string(',',15)+"unobserved");
                 else
                 {
+                    if((phase=="hold" || phase=="park") && !string.IsNullOrEmpty(evidence) &&
+                        SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Null)
+                    {
+                        string folder=Path.Combine(evidence,"Review");
+                        Directory.CreateDirectory(folder);
+                        var previous=RenderTexture.active;
+                        var original=camera.targetTexture;
+                        var rt=RenderTexture.GetTemporary(Screen.width,Screen.height,24);
+                        var pixels=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
+                        try
+                        {
+                            camera.targetTexture=rt;
+                            camera.Render();
+                            RenderTexture.active=rt;
+                            pixels.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
+                            pixels.Apply();
+                            File.WriteAllBytes(Path.Combine(folder,name+"-"+phase+".png"),pixels.EncodeToPNG());
+                        }
+                        finally
+                        {
+                            camera.targetTexture=original;
+                            RenderTexture.active=previous;
+                            RenderTexture.ReleaseTemporary(rt);
+                            Object.Destroy(pixels);
+                        }
+                    }
                     var bones=axle.GetComponentsInChildren<Transform>();
                     Transform Bone(string id)=>bones.Single(t=>t.name==id);
                     Assert.IsTrue(bones.Any(t=>t.name.StartsWith(name+"Rider")),name);
