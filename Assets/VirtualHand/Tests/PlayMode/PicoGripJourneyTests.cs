@@ -38,7 +38,7 @@ namespace Neuralife.VirtualHand.PlayTests
             return t.GetField(name,Fields).GetValue(o);
         }
 
-        enum Action { Calibration, Spike, Sustained, Lift, Stationary, Translate, Rotate, Release, TableRelease, SlowTranslate, ImmediateLift }
+        enum Action { Calibration, Spike, Sustained, Lift, Stationary, Translate, Rotate, Release, TableRelease, SlowTranslate, ImmediateLift, SwitchFinger, ModerateImpact, Little, Thumb, Wrist, Whole, Focus, Impact }
         [Serializable] sealed class Input
         {
             public string side;
@@ -72,7 +72,8 @@ namespace Neuralife.VirtualHand.PlayTests
                 default:return new Vector3(6-36*open,y,49+30*open-(finger==0||finger==3?press*(1-open):0));
             }
         }
-        static bool Two(Action action)=>action==Action.Spike||action==Action.Sustained||action==Action.Calibration;
+        static bool Interruption(Action action)=>(int)action>=(int)Action.Little;
+        static bool Two(Action action)=>Interruption(action)||action==Action.ModerateImpact||action==Action.Spike||action==Action.Sustained||action==Action.Calibration;
         static float Transit(int i,int start,int ticks)=>Mathf.InverseLerp(start,start+ticks,i);
         static int Begin(Action action)=>action==Action.ImmediateLift?35:Start;
         static int OpenAt(Action action)
@@ -108,7 +109,9 @@ namespace Neuralife.VirtualHand.PlayTests
             var wrist=Vector3.Scale(Local(0,0),new Vector3(sign,1,1))*.001f;
             for(int j=0;j<26;j++)
             {
-                var raw=Local(j,open);
+                float roll=action==Action.SwitchFinger&&!right&&j>=6&&j<=10?
+                    Transit(i,70,12)-Transit(i,122,12):0;
+                var raw=Local(j,Mathf.Max(open,roll));
                 raw.x*=sign;
                 sample.tracked[j].position=origin+wrist+q*(raw*.001f-wrist);
                 sample.valid[j]=true;
@@ -122,14 +125,26 @@ namespace Neuralife.VirtualHand.PlayTests
                 if(j<2||j>=6&&!tip&&(j-6)%5<=1)hint=Vector3.left*sign;
                 sample.tracked[j].rotation=Quaternion.LookRotation(forward,q*hint);
             }
+            if(!right && i>=90 && i<93)
+            {
+                if(action==Action.Little)sample.valid[25]=false;
+                if(action==Action.Thumb)sample.valid[5]=false;
+                if(action==Action.Wrist)sample.valid[0]=false;
+                if(action==Action.Whole)Array.Clear(sample.valid,0,sample.valid.Length);
+            }
             return sample;
         }
 
         [Serializable] sealed class Tick
         {
-            public int frame,mask,target;
+            public int frame,mask,target,scoredSteps;
+            public float tablePenetrationMm,bodyPenetrationMm;
+            public string ccd;
+            public bool success,protection;
             public long revision;
-            public double fixedTime;
+            public double fixedTime,sampleUs,executorUs;
+            public long sampleBytes,executorBytes;
+            public ulong physicsStep;
             public bool bound,other,released;
             public ulong generation,secondGeneration;
             public string owner,secondOwner;
@@ -139,7 +154,7 @@ namespace Neuralife.VirtualHand.PlayTests
             public string fault;
         }
 
-        static IEnumerator Once(Action action,string dest,int attempt)
+        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false)
         {
             var path=Path.Combine(dest,action+"-"+attempt);
             Directory.CreateDirectory(path);
@@ -158,6 +173,8 @@ namespace Neuralife.VirtualHand.PlayTests
                 if(scene.path!=ScenePath)return;
                 lab=(Component)Object.FindObjectOfType(Lab);
                 Lab.GetField("replayPath").SetValue(lab,source);
+                if(legacy)Lab.GetField("guardGrip").SetValue(lab,false);
+                if(action==Action.SwitchFinger)Lab.GetField("practiceRecoveryMs").SetValue(lab,50);
                 if(Environment.GetEnvironmentVariable("NEURALIFE_GRIP_METRICS")=="1")
                     Lab.GetField("recordMetrics").SetValue(lab,true);
                 var field=Lab.GetField("initialTask");
@@ -183,7 +200,9 @@ namespace Neuralife.VirtualHand.PlayTests
                 var mask=Interaction.GetMethod("Mask",Fields);
                 var target=Interaction.GetMethod("Target",Fields);
                 var released=world.GetType().GetMethod("Released",Fields);
-                if(Two(action))
+                var table=(Collider)Get(world,"Table");
+                var colliders=bodies[1].GetComponentsInChildren<Collider>();
+                if(Two(action)&&!Interruption(action)&&action!=Action.ModerateImpact)
                 {
                     Assert.NotNull(Hook,"The editor-only TestAnchor hook must be present in both snapshots");
                     Assert.IsNull(Hook.GetValue(null));
@@ -215,7 +234,75 @@ namespace Neuralife.VirtualHand.PlayTests
                         thumbMm=Gap(0),indexMm=Gap(1),middleMm=Gap(2),ringMm=Gap(3),littleMm=Gap(4),
                         position=bodies[1].position,secondPosition=bodies[2].position,rotation=bodies[1].rotation,
                         goal=b.DesiredWorldPositionM,fault=(string)Get(lab,"Error")};
+                    frame.sampleUs=(double)Get(lab,"sampleUs");
+                    frame.executorUs=(double)Get(lab,"executorUs");
+                    frame.sampleBytes=(long)Get(lab,"sampleBytes");
+                    frame.executorBytes=(long)Get(lab,"executorBytes");
+                    frame.physicsStep=executor.LastPhysicsStepSequence;
+                    frame.protection=(bool)Get(lab,"guardGrip");
+                    frame.success=(bool)Get(Get(lab,"Result"),"success");
+                    frame.scoredSteps=(int)Get(lab,"steps");
+                    frame.ccd=bodies[1].collisionDetectionMode.ToString();
+                    var correction=frame.rotation*Quaternion.Inverse(bodies[1].transform.rotation);
+                    foreach(var col in colliders)
+                    {
+                        if(!col.enabled||col.isTrigger)continue;
+                        var pos=frame.position+correction*(col.transform.position-bodies[1].transform.position);
+                        if(Physics.ComputePenetration(col,pos,correction*col.transform.rotation,
+                            table,table.transform.position,table.transform.rotation,out _,out float raw))
+                            frame.bodyPenetrationMm=Mathf.Max(frame.bodyPenetrationMm,raw*1000);
+                        if(!col.bounds.Intersects(table.bounds))continue;
+                        if(Physics.ComputePenetration(col,col.transform.position,col.transform.rotation,
+                            table,table.transform.position,table.transform.rotation,out _,out float depth))
+                            frame.tablePenetrationMm=Mathf.Max(frame.tablePenetrationMm,depth*1000);
+                    }
                     ticks.Add(frame);
+                    if(Environment.GetEnvironmentVariable("NEURALIFE_GRIP_IMAGES")=="1" &&
+                        attempt==1 && (k==69 || k==90 || k==111 || k==open+30))
+                    {
+                        var cam=(Camera)Get(lab,"view");
+                        var previous=cam.targetTexture;var active=RenderTexture.active;
+                        var rt=RenderTexture.GetTemporary(1600,1100,24);
+                        var image=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
+                        try
+                        {
+                            cam.targetTexture=rt;
+                            cam.Render();
+                            RenderTexture.active=rt;
+                            image.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
+                            image.Apply();
+                            File.WriteAllBytes(Path.Combine(path,"scene-"+k+".png"),image.EncodeToPNG());
+                            var obj=new GameObject("Grip test inspection camera");
+                            try
+                            {
+                                var inspection=obj.AddComponent<Camera>();
+                                inspection.CopyFrom(cam);
+                                inspection.enabled=false;
+                                inspection.stereoTargetEye=StereoTargetEyeMask.None;
+                                inspection.targetTexture=rt;
+                                inspection.transform.position=new Vector3(.045f,.14f,-.064f);
+                                inspection.transform.LookAt(new Vector3(0,-.25f,.392f));
+                                inspection.fieldOfView=42;
+                                inspection.Render();
+                                RenderTexture.active=rt;
+                                image.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
+                                image.Apply();
+                                File.WriteAllBytes(Path.Combine(path,"hands-"+k+".png"),image.EncodeToPNG());
+                            }
+                            finally {Object.DestroyImmediate(obj);}
+                        }
+                        finally
+                        {
+                            cam.targetTexture=previous;RenderTexture.active=active;
+                            RenderTexture.ReleaseTemporary(rt);Object.DestroyImmediate(image);
+                        }
+                    }
+                    if(k==89 && strikes==0 && (action==Action.Focus || action==Action.Impact || action==Action.ModerateImpact))
+                    {
+                        strikes=1;firstStrike=k;
+                        if(action==Action.Focus)Lab.GetMethod("SuspendSession",Fields).Invoke(lab,null);
+                        else bodies[1].AddForce(Vector3.left*(action==Action.Impact?65:7),ForceMode.VelocityChange);
+                    }
                     if(frame.fault!=null||k>=length|| (bool)Get(lab,"Finished"))break;
                 }
             }
@@ -248,16 +335,26 @@ namespace Neuralife.VirtualHand.PlayTests
             var state=ticks.Find(t=>t.frame==Start-1)??last;
             var check=new List<string>();
             if(first==null||first.frame>Begin(action)||first.owner!="Left")check.Add("no-acquisition");
-            if(last==null||last.fault!=null||last.frame<length)check.Add("interrupted");
+            if(ticks.Exists(t=>t.success))check.Add("wrong-task-score");
+            if(ticks.Exists(t=>t.protection==legacy))check.Add("wrong-mode");
+            if(action!=Action.Focus && (last==null||last.fault!=null||last.frame<length))check.Add("interrupted");
             if(Two(action))
             {
                 if(before==null||!before.other||!before.bound||before.secondOwner!="Right")check.Add("not-both");
-                if(strikes==0)check.Add("not-injected");
-                if(before==null||after==null||ticks.Exists(t=>t.frame>=Start+19&&t.frame<open&&(!t.other||t.secondGeneration!=before.secondGeneration)))
+                if(!Interruption(action)&&strikes==0)check.Add("not-injected");
+                if(action!=Action.Focus && (before==null||after==null||ticks.Exists(t=>t.frame>=Start+19&&t.frame<open&&(!t.other||t.secondGeneration!=before.secondGeneration))))
                     check.Add("peer-lost");
                 if(action==Action.Spike&&strikes!=1)check.Add("injection-count");
             }
-            if(action==Action.Sustained)
+            if(Interruption(action))
+            {
+                if(drop==null || drop.frame<89 || drop.frame>98 || drop.released)check.Add("missing-cancel");
+                if(action==Action.Focus && (last==null || last.other || last.bound || last.fault==null ||
+                    !last.fault.Contains("SessionLost")))check.Add("session-retained");
+                if(action==Action.Impact && !File.ReadAllText(Path.Combine(path,"executor.ndjson")).Contains("SlipDropped"))
+                    check.Add("missing-physical-drop");
+            }
+            else if(action==Action.Sustained)
             {
                 if(after==null||after.bound)check.Add("persistent-not-stopped");
             }
@@ -280,6 +377,8 @@ namespace Neuralife.VirtualHand.PlayTests
                         ticks.Exists(t=>t.frame>=Begin(action)+84&&t.frame<=open&&t.position.y-first.position.y<.09f))check.Add("insufficient-static-hold");
                 }
             }
+            if(action==Action.SwitchFinger && !ticks.Exists(t=>t.frame>=82 && t.frame<=122 &&
+                t.bound && (t.mask&2)==0 && (t.mask&1)!=0 && (t.mask&28)!=0))check.Add("no-finger-switch");
             if(rebound!=null)check.Add("reattached");
             var status=check.Count==0?"ok":string.Join(",",check);
             string result=FormattableString.Invariant($"[PicoGrip] source=SYNTHETIC_REPLAY task=Pour item=1 side=Left case={action} run={attempt} pressMm={press:F1} acquired={first?.frame} last={last?.frame} open={open} drop={drop?.frame} normal={drop?.released} strike={firstStrike} count={strikes} liftMm={lift*1000:F3} shiftMm={shift*1000:F3} rotDeg={rot:F3} maxErrorMm={err:F3} maxAngleDeg={ang:F3} mask={state?.mask} gaps={state?.thumbMm:F2}/{state?.indexMm:F2}/{state?.middleMm:F2}/{state?.ringMm:F2}/{state?.littleMm:F2} result={status}");
@@ -300,11 +399,23 @@ namespace Neuralife.VirtualHand.PlayTests
                 Assert.True(configured=="3"||configured=="10","Choose a 3-run screen or a 10-run software repeat.");
                 runs=int.Parse(configured);
             }
+            bool paired=Environment.GetEnvironmentVariable("NEURALIFE_GRIP_PAIRED")=="1" &&
+                !Interruption(action)&&action!=Action.Calibration;
             for(int i=1;i<=runs;i++)
+            for(int order=0;order<(paired?2:1);order++)
             {
-                yield return Once(action,destination,i);
-                string result=File.ReadAllText(Path.Combine(destination,action+"-"+i,"result.txt"));
-                if(!result.EndsWith("result=ok",StringComparison.Ordinal))failures.Add(result);
+                bool legacy=paired && (i+order)%2==1;
+                string root=legacy?Path.Combine(Path.GetDirectoryName(destination),"Legacy","PicoGrip"):destination;
+                yield return Once(action,root,i,legacy);
+                string result=File.ReadAllText(Path.Combine(root,action+"-"+i,"result.txt"));
+                bool success=result.EndsWith("result=ok",StringComparison.Ordinal);
+                if(legacy && (action==Action.Spike || action==Action.Sustained))
+                {
+                    // Positive reproduction is required for the unguarded control arm.
+                    if(success || !result.Contains("interrupted") || !result.Contains("peer-lost") ||
+                        !result.Contains("strike=90"))failures.Add(result);
+                }
+                else if(!success)failures.Add(result);
             }
             Assert.IsEmpty(failures,string.Join("\n",failures));
         }
@@ -320,6 +431,14 @@ namespace Neuralife.VirtualHand.PlayTests
         [UnityTest,Timeout(900000)] public IEnumerator CheckWristRotation()=>Run(Action.Rotate);
         [UnityTest,Timeout(900000)] public IEnumerator CheckRelease()=>Run(Action.Release);
         [UnityTest,Timeout(900000)] public IEnumerator CheckTableRelease()=>Run(Action.TableRelease);
+        [UnityTest,Timeout(900000)] public IEnumerator PracticeOpposedFinger()=>Run(Action.SwitchFinger);
+        [UnityTest,Timeout(900000)] public IEnumerator LossLittleTip()=>Run(Action.Little);
+        [UnityTest,Timeout(900000)] public IEnumerator LossThumbTip()=>Run(Action.Thumb);
+        [UnityTest,Timeout(900000)] public IEnumerator LossWrist()=>Run(Action.Wrist);
+        [UnityTest,Timeout(900000)] public IEnumerator LossWholeHand()=>Run(Action.Whole);
+        [UnityTest,Timeout(900000)] public IEnumerator LossSessionFocus()=>Run(Action.Focus);
+        [UnityTest,Timeout(900000)] public IEnumerator LossModerateImpact()=>Run(Action.ModerateImpact);
+        [UnityTest,Timeout(900000)] public IEnumerator LossPhysicsImpact()=>Run(Action.Impact);
     }
 }
 #endif
