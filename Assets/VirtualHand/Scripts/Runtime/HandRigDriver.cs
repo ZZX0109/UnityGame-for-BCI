@@ -1061,6 +1061,7 @@ namespace Neuralife.VirtualHand
             if (!isActiveAndEnabled || !writer || _controlWriter != writer ||
                 !IsValidControlArray(controls))
                 return false;
+            ManualClosure = false;
             ApplySmoothControls(controls, smooth, dt);
             return true;
         }

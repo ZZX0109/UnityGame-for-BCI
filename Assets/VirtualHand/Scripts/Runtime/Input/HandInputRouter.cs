@@ -971,7 +971,7 @@ namespace Neuralife.VirtualHand
                 var intent = IntentSource.GetPose(side);
                 if (intent != null)
                 {
-                    bool intentWritten = !SameControls(intent, driver.LastControls) &&
+                    bool intentWritten = NeedsPoseWrite(driver, intent) &&
                                          driver.ApplyRoutedControls(this, intent);
                     if (intentWritten)
                     {
@@ -996,7 +996,7 @@ namespace Neuralife.VirtualHand
 
                 if (controls != null)
                 {
-                    if (!SameControls(controls, driver.LastControls) &&
+                    if (NeedsPoseWrite(driver, controls) &&
                         driver.ApplyRoutedControls(this, controls))
                     {
                         route.Writes++;
@@ -1084,10 +1084,13 @@ namespace Neuralife.VirtualHand
                 state.OutputSource != selectedControl.Source ||
                 selectedControl.RoutedEpoch != selectedControl.Epoch ||
                 selectedControl.RoutedRevision != selectedControl.Revision;
+            // Manual and replay share the authored open pose. A wrist-only
+            // frame there must publish its lineage without rewriting fingers.
+            // Away from rest the same controls can produce different geometry.
             bool manualClosure = selectedControl.Source == AuthorizedHandInputSource.Manual &&
-                                 !route.Driver.GraspDeskSampler;
-            bool controlsWritten = opening || manualClosure != route.Driver.ManualClosure || !SameControls(composition.Controls,
-                                                 route.Driver.LastControls);
+                                 !route.Driver.GraspDeskSampler &&
+                                 !SameControls(composition.Controls, route.Driver.ProfileOpen);
+            bool controlsWritten = opening || NeedsPoseWrite(route.Driver, composition.Controls, manualClosure);
             if (controlsWritten &&
                 !route.Driver.ApplyRoutedControls(this, composition.Controls, manualClosure, opening))
             {
@@ -1572,6 +1575,9 @@ namespace Neuralife.VirtualHand
             return new Quaternion(value.x * inverseMagnitude, value.y * inverseMagnitude,
                                   value.z * inverseMagnitude, value.w * inverseMagnitude);
         }
+
+        static bool NeedsPoseWrite(HandRigDriver driver, float[] controls, bool manualClosure = false) =>
+            manualClosure != driver.ManualClosure || !SameControls(controls, driver.LastControls);
 
         static bool SameControls(float[] first, float[] second)
         {

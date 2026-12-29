@@ -311,6 +311,49 @@ namespace Neuralife.VirtualHand.Tests
             Assert.That(second.WristRevision, Is.EqualTo(2));
         }
 
+        [TestCase(SeatedHandSide.Left)]
+        [TestCase(SeatedHandSide.Right)]
+        public void SameFistRequiresOnePoseRefreshPerManualReplaySwitch(SeatedHandSide side)
+        {
+            using var h = new ProductionHandsFixture();
+            var hand = side == SeatedHandSide.Left ? h.Pair.leftHand : h.Pair.rightHand;
+            var manual = h.Authorize(AuthorizedHandInputSource.Manual, "sandbox.hand");
+            var replay = h.Authorize(AuthorizedHandInputSource.Replay, "sandbox.clip");
+            var open = (float[])hand.ProfileOpen.Clone();
+            Assert.That(h.Submit(manual, Frame(side, AuthorizedHandInputSource.Manual,
+                "sandbox.hand", 1, 1, 1d, open, true, Vector3.up, Quaternion.identity)), Is.True);
+            h.Router.RouteInputForTesting(.02f, 1);
+            Assert.That(h.Router.ControlWrites(side), Is.Zero);
+
+            var fist = (float[])hand.ProfileFist.Clone();
+            Assert.That(h.Submit(manual, Frame(side, AuthorizedHandInputSource.Manual,
+                "sandbox.hand", 1, 2, 2d, fist)), Is.True);
+            Assert.That(h.Submit(replay, Frame(side, AuthorizedHandInputSource.Replay,
+                "sandbox.clip", 1, 1, 2d, fist)), Is.True);
+            for (int tick = 2; tick <= 101; tick++)
+                h.Router.RouteInputForTesting(.02f, tick);
+            Assert.That(hand.LastControls, Is.EqualTo(fist));
+            var bones = hand.GetComponentsInChildren<Transform>(true);
+            var closed = bones.Select(b => b.localRotation).ToArray();
+            long settled = h.Router.ControlWrites(side);
+            Assert.That(settled, Is.GreaterThan(0));
+            Assert.That(h.Host.EndAuthorizedInput(manual, side), Is.True);
+            h.Router.RouteInputForTesting(.02f, 102);
+            Assert.That(h.Router.ControlWrites(side), Is.EqualTo(settled + 1));
+            Assert.That(bones.Select((b, i) => Quaternion.Angle(b.localRotation, closed[i])).Max(),
+                Is.GreaterThan(1f), "A replay must release the extra manual closure.");
+            Assert.That(hand.LastControls, Is.EqualTo(fist));
+
+            Assert.That(h.Submit(manual, Frame(side, AuthorizedHandInputSource.Manual,
+                "sandbox.hand", 2, 1, 3d, fist)), Is.True);
+            h.Router.RouteInputForTesting(.02f, 103);
+            h.Router.RouteInputForTesting(.02f, 104);
+            Assert.That(h.Router.ControlWrites(side), Is.EqualTo(settled + 2));
+            Assert.That(bones.Select((b, i) => Quaternion.Angle(b.localRotation, closed[i])).Max(),
+                Is.LessThan(.1f), "Manual mode must restore the same closed geometry.");
+            Assert.That(hand.LastControls, Is.EqualTo(fist));
+        }
+
         [Test]
         public void CapabilityIsRouterBoundAndDisableRequiresNewGrantAndEpoch()
         {
