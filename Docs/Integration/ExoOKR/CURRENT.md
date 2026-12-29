@@ -1,8 +1,21 @@
-# B 八项复核
+# B 双轨验收进度 · 2026-12-29 16:02 北京时间
 
-2026-12-29 14:34:42 北京时间。Dual / feature/exo-okr-offline。13:28 GitHub 已确认 edfc11696b4022185220b89b3fcb1033dd812a86，原 40 个本地提交均已推送。新证据根 N 为工程同级 DualEvidence-1229-1327。后续变更本地验证，未改 A。已核对 8 项失败的原始档案，原有已构建入口见下方。
+分支 feature/exo-okr-offline，冻结源码 0e32622ae279fec3f7d349266098918447cbbc93，Unity 2022.3.62f3c1。本轮证据根 N 为工程同级 DualEvidence-1229-1327。原始信号、手部记录、网格与 Windows 包仅留本机。B 专项使用原操作卡，完整对比待补测后归档。无实体运动控制，无人体试验。
 
-Piano1 键盘 6/6，Return2Play 左右圆柱及右盒 3/3，Four4 托盘通过。Seven3 自由腕和授权网格、Return6 正例与旧倒奶反例分别计。cd2925ef 拇指退让 40 微米，待按原例复核，翻骰继续。当前未签收新全量或人工测试。
+|来源|结果|
+|---|---|
+|N/BFullEdit|1171 过、0 败、6 跳，BR2 另过 1 项。其余 5 项缺获准记录|
+|N/BFullPlay|425 过、0 败、9 跳。相对上轮 430 项，新增 4 项，无删除，无原通过项退化。五杯 5/5、交接 9/9|
+|N/Test-0e32622a 与 BEdit2|离线 92 过，搬运 540 组复算，定向 EditMode 51/51|
+|N/BWindows|Windows 构建成功，BSmoke 启动 31 个场景，0 错误。人工体验待本人操作|
+
+原 8 败中的钢琴、托盘、翻骰、移笔、左圆柱在原输入下通过。翻骰 90.35°，顶面 3，移笔 64.56 mm，各稳定 8 步。翻骰对接触敏感，失败的试验分支及测量保留。下列三项不计作原条件恢复。
+
+- 固定腕 73 mm 回位仍受阻。桌面自由腕松手落稳后按接触检查转 −24°，不改变七轴限制。新场景可切回固定腕并重置。
+- WrapEvidence 通过编辑器环境变量 NEURALIFE_G2_GEOMETRY 只读加载经校验的本机 G2Geometry.bytes。未把网格写入工程或 Windows。
+- 倒奶历史记录 2079 帧无双手握持意图重叠，按现行规则不计分。CaptureUnsupportedPourMustNotScore 保留原输入。CapturePourControlReplay 新录双手输入再独立重演，286 mL，洒出 0，未放宽正式计分。
+
+复算与证据对照见 [小时记录](HOURLY_PROGRESS.md)、[开源依据](REFERENCES.md)。A 对照所需 B 增量在 edfc1169 到 0e32622a 之间。N/Delivery 中的补丁仅供差异核对。A 已有部分功能，并在修改 BenchView.cs，不应整包覆盖。
 
 ## 上一轮冻结交付 · edfc1169
 
