@@ -593,8 +593,14 @@ namespace Neuralife.VirtualHand.UpperLimb
                 var delta = Matrix4x4.TRS(position, rotation, Vector3.one) * fromWorld;
                 bool blocked=ownedProps!=0 && CarriedToolClear!=null && !CarriedToolClear(index,delta,firstToolProbe);
                 firstToolProbe=false;
-                if (blocked || (vessel && !_vesselSweep.VesselClear(vessel,anchorInverse*delta.inverse)) ||
-                    (sampler.ExtraClearance!=null && !(sampler.ExtraClearance(_wristSweep,delta)>=extraLimit)))
+                if (!blocked && vessel) blocked=!_vesselSweep.VesselClear(vessel,anchorInverse*delta.inverse);
+                if (!blocked && sampler.ExtraClearance!=null)
+                {
+                    // Infinity is missing surface evidence, not free travel.
+                    float gap=sampler.ExtraClearance(_wristSweep,delta);
+                    blocked=!float.IsFinite(gap) || gap<extraLimit;
+                }
+                if (blocked)
                 {
                     _carryLimited[index] = true;
                     return false;
