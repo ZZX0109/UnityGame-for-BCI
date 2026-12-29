@@ -88,4 +88,17 @@ public sealed class BPracticeTests
         Assert.AreEqual(0,BHandRig.Distance(-x,x,-y,y,out _,out _),1e-6f);
         Assert.AreEqual(2,BHandRig.Distance(x,x,-x,-x,out _,out _),1e-6f);
     }
+    [Test] public void ReportRowAndThreeGloveHypotheses(){
+        var m=new BFit();var c=Pose(.5f);
+        BPractice.Configuration("right-L-link-open-+0--0.04",m,c);
+        var rig=new BHandRig();rig.Update(m,c,Vector3.zero,Quaternion.identity);
+        Assert.AreEqual(2,m.size);Assert.Less(rig.clearance,-.004f);
+        BPractice.Configuration("left-S-tendon-extend_Index--3-+0.04",m,c);
+        Assert.AreEqual(0,c[4]);Assert.AreEqual(1,m.side);
+        foreach(int h in new[]{0,1,2}){
+            BHandRig.Glove(Enumerable.Repeat(.42f,5).ToArray(),c,h,true);
+            Assert.AreEqual(.42f,(c[0]+c[1]+c[2])/3,1e-5f);
+        }
+        Assert.Throws<ArgumentException>(()=>BHandRig.Glove(new float[4],c,0,false));
+    }
 }
