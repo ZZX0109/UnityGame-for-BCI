@@ -43,10 +43,13 @@ namespace Neuralife.Integration
                 motion[i]=Mathf.Lerp(motion[i],progress,.45f);
             }
             else motion[i]=0;
-            bool lag=distance>enter&&motion[i]<.078f;
+            // A descending wrist with confirmed support has less time to settle than
+            // unconstrained reaching. Never delay or override a release command.
+            bool lowering=carrying&&i==1&&error<0;
+            bool lag=distance>enter&&motion[i]<(lowering?.090f:.078f);
             behind[i]=lag?behind[i]+1:0;
             if(behind[i]>=delay)engaged[i]=true;
-            if(distance<exit||motion[i]>.09f)engaged[i]=false;
+            if(distance<exit||motion[i]>(lowering?.097f:.09f))engaged[i]=false;
             level[i]=Mathf.MoveTowards(level[i],engaged[i]?.55f:0f,engaged[i]?.055f:.09f);
             if(i<3&&carrying&&engaged[i])recovery[i]=true;
             return level[i];

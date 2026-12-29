@@ -59,6 +59,7 @@ public class BWearPreviewTests
         var copy=BCup.ReadVerified(original,raw);
         using var p=new BWearPreview();
         float min=1000;int step=-1;
+        float boxMin=float.PositiveInfinity;
         float minAngle=180,maxAngle=-180,maxDrift=0;
         var samples=new System.Text.StringBuilder("frame,phase,pads,complete,angle,proxyGapMm,driftMm,barBoxGapMm,cupX,cupY,cupZ,bonesEqual\n");
         var surface=new Mesh();
@@ -70,13 +71,16 @@ public class BWearPreviewTests
             var before=p.BoneState();p.Render(1,false,false);
             CollectionAssert.AreEqual(before,p.BoneState());
             var b=p.Brace;
+            float gap=p.BoxGapMm(surface);
+            boxMin=Mathf.Min(boxMin,gap);
             minAngle=Mathf.Min(minAngle,b.Angle);maxAngle=Mathf.Max(maxAngle,b.Angle);maxDrift=Mathf.Max(maxDrift,b.DriftMm);
-            samples.AppendLine(FormattableString.Invariant($"{t.ms/10},{t.phase},{t.pads},{t.complete},{b.Angle:F4},{b.GapMm:F4},{b.DriftMm:F5},{p.BoxGapMm(surface):F4},{t.item.x:F6},{t.item.y:F6},{t.item.z:F6},True"));
+            samples.AppendLine(FormattableString.Invariant($"{t.ms/10},{t.phase},{t.pads},{t.complete},{b.Angle:F4},{b.GapMm:F4},{b.DriftMm:F5},{gap:F4},{t.item.x:F6},{t.item.y:F6},{t.item.z:F6},True"));
             if(p.Brace.GapMm<min){min=p.Brace.GapMm;step=t.ms/10;}
         }
         }
         finally{BWearPreview.Release(surface);}
         Assert.AreEqual(JsonUtility.ToJson(original),JsonUtility.ToJson(copy));
+        Assert.That(boxMin,Is.InRange(.1f,15f));
         Assert.Greater(min,0);Assert.Less(maxDrift,.01f);
         Assert.Greater(minAngle,-1);Assert.Less(maxAngle,110);
         if(!string.IsNullOrEmpty(Output))File.WriteAllText(Path.Combine(Output,"frames.csv"),samples.ToString());

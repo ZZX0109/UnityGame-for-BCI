@@ -49,10 +49,10 @@ namespace Neuralife.Integration
             }
         }
 
-        public static BStudy Example(int index,int dwell=60,float strength=.55f)
+        public static BStudy Example(int index,int dwell=60,float strength=.55f,int sampleMs=25)
         {
             if(index<0||index>=Examples.Length)throw new ArgumentOutOfRangeException(nameof(index));
-            return new BStudy(BWearSample.Capture(index==2),new BFit{subject="B.demo.M"},strength,index,dwell);
+            return new BStudy(BWearSample.Capture(index==2,sampleMs),new BFit{subject="B.demo.M"},strength,index,dwell);
         }
         public static BStudy FromVerified(BCup.Comparison original,byte[] raw,int dwell)
         {

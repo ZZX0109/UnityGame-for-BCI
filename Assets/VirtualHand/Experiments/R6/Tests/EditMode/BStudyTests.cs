@@ -109,6 +109,33 @@ public class BStudyTests
         Assert.AreEqual(0,weak.paths[2].Last().request.Length);
         Assert.IsFalse(weak.measures[2].complete);
     }
+    [Test] public void AlternateSamplingIntervalAndHeldOutStrengths()
+    {
+        var rows=new List<string>{"strength,scenario,method,inputSha256,intervalMs,enter,exit,assistMs,limitMs,interventionMs,maxErrorMm,padLossOutsideOpen,complete,result"};
+        for(int n=18;n<=98;n+=5)
+        for(int i=0;i<2;i++)
+        {
+            float strength=n/100f;
+            var d=BStudy.Example(i,60,strength,20);
+            Assert.IsTrue(d.paths.All(p=>p.Count>0&&p.Count<=551));
+            for(int k=0;k<3;k++)
+            {
+                var m=d.measures[k];int loss=d.paths[k].Count(t=>t.lost!=0&&!t.open);
+                rows.Add(FormattableString.Invariant($"{strength},{i},{k},{d.Hash},20,{m.enter},{m.exit},{m.totalMs},{m.limitMs},{m.interventionMs},{m.peakMm:F4},{loss},{m.complete},{m.outcome}"));
+                Assert.IsTrue(d.paths[k].All(t=>t.sourceMs<=t.ms&&t.ms-t.sourceMs<20));
+            }
+        }
+        Write("heldout20.csv",string.Join("\n",rows)+"\n");
+    }
+    [TestCase(0)][TestCase(1)]
+    public void DescentDoesNotOverrideVoluntaryRelease(int scenario)
+    {
+        var d=BStudy.Example(scenario,60,.48f);
+        var candidate=d.paths[2];
+        Assert.True(d.measures[2].complete);
+        Assert.True(candidate.Any(t=>t.phase==7&&t.aid.y<0));
+        Assert.IsTrue(candidate.Where(t=>t.open).All(t=>t.aid==Vector3.zero&&t.assist.All(a=>a==0)));
+    }
     [Test] public void LagNeedsDwellAndSelfRecoveryReducesAssistance()
     {
         var study=BStudy.Example(1);

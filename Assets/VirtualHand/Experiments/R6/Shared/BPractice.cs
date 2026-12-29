@@ -33,7 +33,12 @@ namespace Neuralife.Integration
             experiments=GUILayout.Toggle(experiments,"助力策略实验  /  独立副本  ·  10 ms 每帧");
             if(!experiments)
             {
-                if(study!=null){pair=verified;study=null;Seek(0);x=y=null;}
+                if(study!=null)
+                {
+                    pair=verified;study=null;play=false;x=y=null;clock=0;cursor=0;
+                    if(pair==null&&wearable){wearable.Close();wearable=null;}
+                    message=pair==null?"已关闭实验":"已恢复原始对照";
+                }
                 return;
             }
             example=GUILayout.Toolbar(example,BStudy.Examples);
@@ -325,7 +330,7 @@ namespace Neuralife.Integration
                 if(p.Playing)p.Toggle();
             }
             if(!Visible)return false;
-            GUILayout.Label("joint-cup/1   ·   逐关节   ·   解析接触代理   ·   原生抓取未测   ·   无实体输出");
+            GUILayout.Label((study!=null?"B-study/1":"joint-cup/1")+"   ·   逐关节   ·   解析接触代理   ·   原生抓取未测   ·   无实体输出");
             try{
                 if(p.Page>=5){
                     using(new GUILayout.HorizontalScope()){
@@ -368,7 +373,12 @@ namespace Neuralife.Integration
                 var t=need?y:x;
                 if(p.Page>=5&&t!=null&&pair!=null){
                     WearButton();
-                    if(wearable)wearable.Draw(t.q,t.wrist,pair.fit.side,true);
+                    if(wearable)
+                    {
+                        if(t.fault=="timeout"||t.fault=="tracking_lost"||t.fault=="side"||t.fault=="STOP")
+                            GUILayout.Label("输入失效 · 已停止显示，回到有效帧后可查看");
+                        else wearable.Draw(t.q,t.wrist,pair.fit.side,true);
+                    }
                 }
                 if(t!=null)view.Inspect(pair!=null?pair.fit:fit,t.q,t.hand,t.wrist,t.item,t.ms/10);
                 else if(p.Page<5 && !(glove&&drop)){
