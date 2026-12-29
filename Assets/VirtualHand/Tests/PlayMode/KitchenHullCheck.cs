@@ -89,14 +89,27 @@ namespace Neuralife.VirtualHand.PlayTests
                     cook.Invoke(null,new object[]{hull,skin,low,high,slice});
                     var vertices=skin.vertices.Where(p=>p.z>=low*.001f).ToArray();
                     var center=vertices.Aggregate(Vector3.zero,(a,b)=>a+b)/vertices.Length;
-                    foreach(float factor in new[]{1f,10f,100f,1000f})
+                    foreach(int variant in new[]{0,1,2,3,4,5,6,7,8,9})
                     {
                         var obj=new GameObject("isolated cooker");
                         var mesh=new Mesh();
                         try
                         {
-                            obj.transform.localScale=Vector3.one/factor;
-                            mesh.vertices=hull.vertices.Select(v=>v*factor).ToArray();
+                            float factor=variant==0?1:100;
+                            float zfactor=variant>=3 && slice?factor*6:factor;
+                            var shift=variant<2?Vector3.zero:hull.bounds.center;
+                            var stretch=new Vector3(factor,factor,zfactor);
+                            float pad=variant<4?0:variant==9?.0002f:.00008f;
+                            float ends=variant<5?0:(variant==5?5:variant==6?15:variant==7?30:variant==8?60:10)*1e-6f;
+                            obj.transform.position=shift;
+                            obj.transform.localScale=new Vector3(1f/factor,1f/factor,1f/zfactor);
+                            mesh.vertices=hull.vertices.Select(v=>{
+                                var radial=new Vector3(v.x-center.x,v.y-center.y,0);
+                                v+=radial.normalized*pad;
+                                v.y=Mathf.Max(-.044f,v.y);
+                                v.z+=Mathf.Sign(v.z-center.z)*ends;
+                                return Vector3.Scale(v-shift,stretch);
+                            }).ToArray();
                             mesh.triangles=hull.triangles;
                             var col=obj.AddComponent<MeshCollider>();
                             col.convex=true;
@@ -115,7 +128,7 @@ namespace Neuralife.VirtualHand.PlayTests
                                 if(behind < -NoiseM)late++;
                                 peak=Mathf.Max(peak,-behind);
                             }
-                            Debug.Log($"[CookProbe] lo={low:F2} hi={high:F2} factor={factor} n={vertices.Length} exterior={outside} mm={max*1000:F6} rayBehind={late} rayMm={peak*1000:F6} lost={lost}");
+                            Debug.Log($"[CookProbe] lo={low:F2} hi={high:F2} variant={variant} n={vertices.Length} exterior={outside} mm={max*1000:F6} rayBehind={late} rayMm={peak*1000:F6} lost={lost}");
                             Assert.Zero(lost);
                         }
                         finally { Object.DestroyImmediate(obj); Object.DestroyImmediate(mesh); }
