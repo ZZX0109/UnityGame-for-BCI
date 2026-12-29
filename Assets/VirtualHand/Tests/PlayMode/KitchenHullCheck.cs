@@ -1,0 +1,141 @@
+#if UNITY_EDITOR
+using System.Collections;
+using System.Linq;
+using NUnit.Framework;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using Neuralife.VirtualHand.Experiments.PhysicalGrasp;
+
+namespace Neuralife.VirtualHand.PlayTests
+{
+    public class KitchenHullCheck
+    {
+        // ClosestPoint gives positive exterior distance, zero on or inside.
+        // The signed residual is exterior distance minus one micron of float noise.
+        const float NoiseM = .000001f;
+        enum Region { Root, Tail, Slice }
+
+        static int Scan(string stage, MeshFilter skin, Collider hull, Region region,float topY=0)
+        {
+            Assert.True(skin && skin.sharedMesh && skin.gameObject.activeInHierarchy && skin.GetComponent<Renderer>().enabled, stage);
+            Assert.True(hull && hull.enabled && hull.gameObject.activeInHierarchy && !hull.isTrigger, stage);
+            var rb = hull.attachedRigidbody;
+            Assert.True(rb && rb.detectCollisions && !rb.isKinematic && rb.useGravity &&
+                skin.GetComponentInParent<Rigidbody>() == rb, stage);
+            if (region != Region.Root)
+                Assert.True(hull is MeshCollider m && m.convex && m.sharedMesh && m.sharedMesh.vertexCount >= 4, stage);
+            var bounds = hull.bounds;
+            var outside = bounds.max + Vector3.one * .01f;
+            Assert.True(bounds.size.sqrMagnitude > 0 && (hull.ClosestPoint(outside)-outside).sqrMagnitude > .000001f,
+                stage + " missing cooked collider");
+
+            // Use the current physics pose, not the interpolated draw pose. Keep
+            // the partition in the Potato frame even for its sibling root sphere.
+            var toBody = rb.transform.worldToLocalMatrix * skin.transform.localToWorldMatrix;
+            var pose = Matrix4x4.TRS(rb.position, rb.rotation, rb.transform.lossyScale) * toBody;
+            var toPotato = Matrix4x4.TRS(skin.transform.localPosition, skin.transform.localRotation, skin.transform.localScale);
+            var vertices = skin.sharedMesh.vertices;
+            int count=0, misses=0, first=-1;
+            float max=0, firstGap=0, bottom=float.PositiveInfinity;
+            for (int i=0; i<vertices.Length; i++)
+            {
+                var v=vertices[i];
+                if (region != Region.Slice && (toPotato.MultiplyPoint3x4(v).z >= .016f) != (region == Region.Tail)) continue;
+                var p=pose.MultiplyPoint3x4(v);
+                bottom=Mathf.Min(bottom,p.y);
+                float gap=Vector3.Distance(p,hull.ClosestPoint(p));
+                if (!float.IsFinite(gap)) Assert.Fail(stage+" invalid vertex "+i);
+                count++;
+                max=Mathf.Max(max,gap);
+                if (gap <= NoiseM) continue;
+                if (misses++ == 0) { first=i; firstGap=gap; }
+            }
+            Assert.Positive(count, stage);
+            string point=first<0 ? "none" : $"{first} localMm={vertices[first]*1000:F5} firstMm={firstGap*1000:F6}";
+            Debug.Log($"[KitchenHull] {stage} region={region} valid=true points={count} outside={misses} maxMm={max*1000:F6} excessMm={(max-NoiseM)*1000:F6} first={point}");
+            if(region==Region.Slice)
+            {
+                // Report the lowest rendered point relative to the board and to
+                // the support of the input hull. Bounds may include an AABB margin.
+                var col=(MeshCollider)hull;
+                var local=rb.transform.worldToLocalMatrix * col.transform.localToWorldMatrix;
+                var world=Matrix4x4.TRS(rb.position,rb.rotation,rb.transform.lossyScale)*local;
+                float lower=col.sharedMesh.vertices.Min(v=>world.MultiplyPoint3x4(v).y);
+                Debug.Log($"[SliceFloor] {stage} renderBoardMm={(bottom-topY)*1000:F5} hullBoardMm={(lower-topY)*1000:F5} expansionMm={(bottom-lower)*1000:F5} speedMm={rb.velocity.magnitude*1000:F4} spin={rb.angularVelocity.magnitude:F5}");
+            }
+            return misses;
+        }
+
+        [UnityTest,Timeout(900000)]
+        public IEnumerator C_CutRenderedHullCoverage()
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode("Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity",
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var menu=Object.FindObjectOfType<BilateralTaskMenu>();
+            Assert.True(menu.BeginTask(BilateralTaskId.CutPotato));
+            yield return new WaitForSeconds(1.2f);
+            var app=menu.GetComponent<AdlPresetPlayer>();
+            Transform Item(int id) => menu.lab.ManualTargets.Single(t=>t.objectId==id).transform;
+            MeshFilter Skin() => Item(603).Find("Potato/Skin and cut face").GetComponent<MeshFilter>();
+            int outside=0, rootOutside=0;
+            void Sample(string phase, int expected)
+            {
+                string stage=$"{phase} frame={app.Frame} slices={expected}";
+                var main=Skin();
+                rootOutside+=Scan(stage,main,Item(603).GetComponentInChildren<SphereCollider>(true),Region.Root);
+                outside+=Scan(stage,main,main.transform.parent.GetComponent<MeshCollider>(),Region.Tail);
+                var pieces=Object.FindObjectsByType<MeshFilter>(FindObjectsInactive.Include,FindObjectsSortMode.None)
+                    .Where(f=>f.name=="Slice" && f.transform.parent && f.transform.parent.name=="Potato slice")
+                    .OrderByDescending(f=>f.sharedMesh.bounds.max.z).ToArray();
+                Assert.AreEqual(expected,pieces.Length,stage);
+                for(int i=0;i<pieces.Length;i++)
+                    outside+=Scan(stage+" piece="+(i+1),pieces[i],pieces[i].transform.parent.GetComponent<MeshCollider>(),Region.Slice,Item(604).position.y+.006f);
+            }
+
+            Assert.True(app.Play(),app.Message);
+            int cuts=0;
+            try
+            {
+                var skin=Skin();
+                var blade=Item(605).Find("Chef knife");
+                var board=Item(604);
+                float end=skin.sharedMesh.bounds.max.z;
+                bool raised=false, sampled=false;
+                while(app.Running && !app.Completed)
+                {
+                    yield return null;
+                    // Observe the falling edge before the kerf reaches the board.
+                    float height=blade.TransformPoint(new Vector3(-.138f,-.060f,0)).y-board.position.y-.006f;
+                    if(height>.079f) raised=true;
+                    if(cuts<3 && raised && !sampled && height<.020f)
+                    {
+                        Assert.Greater(height,.004f,"Skipped pre-cut sample");
+                        Sample("before-"+(cuts+1),cuts);
+                        sampled=true;
+                    }
+                    float next=skin.sharedMesh.bounds.max.z;
+                    if(next>=end) continue;
+                    Assert.True(sampled,"Cut without a pre-cut sample");
+                    end=next;
+                    cuts++;
+                    Sample("after-"+cuts,cuts);
+                    raised=sampled=false;
+                }
+                Assert.True(app.Completed && app.Scored && app.Frame==app.Total && !menu.HasAnyBinding,app.Message);
+                Assert.AreEqual(3,cuts);
+                Sample("before-reset",cuts);
+            }
+            finally { if(app.Running) app.ResetDesk(false); }
+            yield return new WaitForSeconds(.2f);
+            Assert.True(menu.lab.ManualMode && !menu.HasAnyBinding && !app.Running);
+            Assert.AreEqual(.120f,Skin().sharedMesh.bounds.max.z,NoiseM);
+            Sample("after-reset",0);
+            Debug.Log($"[KitchenHull] rootSphereOutside={rootOutside} convexOutside={outside}");
+            Assert.Zero(outside,"Exposed tail or detached slice vertices. See [KitchenHull] for root sphere diagnostics.");
+        }
+    }
+}
+#endif
