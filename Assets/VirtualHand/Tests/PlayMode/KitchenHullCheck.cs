@@ -171,6 +171,52 @@ namespace Neuralife.VirtualHand.PlayTests
             }
         }
 
+        // Explicit diagnostic only. These alternate IK requests are not an
+        // acceptance run. Use a fresh player action and the real arm guards.
+        [UnityTest,Explicit("Compare candidate support wrist angles before committing a preset"),Timeout(900000)]
+        public IEnumerator CutApproachSurvey()
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode("Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity",
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var menu=Object.FindObjectOfType<BilateralTaskMenu>();
+            Assert.True(menu.BeginTask(BilateralTaskId.CutPotato));
+            yield return new WaitForSeconds(1.2f);
+            var app=menu.GetComponent<AdlPresetPlayer>();
+            var d=menu.lab;
+            const System.Reflection.BindingFlags flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
+            var motion=typeof(AdlPresetPlayer).GetField("motion",flags);
+            Assert.NotNull(motion);
+            int tried=0,held=0;
+            foreach(float tilt in new[]{0f,-4f,-8f,4f})
+            foreach(float yaw in new[]{-10f,-5f,0f,5f,10f})
+            {
+                Assert.True(app.Play(),app.Message);
+                var instance=motion.GetValue(app);
+                instance.GetType().GetField("cutPivot",flags).SetValue(instance,Quaternion.Euler(tilt,yaw,0));
+                try
+                {
+                    int heldSteps=0,last=-1;
+                    while(app.Running && !app.Completed && app.Frame<280)
+                    {
+                        yield return null;
+                        if(last==app.Frame)continue;
+                        last=app.Frame;
+                        if(d.executor.TryGetBinding(603,out var b) && b.Valid && b.OwnerHand==FingerContactHand.Left)
+                            heldSteps++;
+                    }
+                    bool pair=d.executor.ActiveBindingCount==2 && app.Frame==280;
+                    Debug.Log($"[CutSurvey] tilt={tilt} yaw={yaw} frame={app.Frame} steps={heldSteps} pair={pair} {app.Message}");
+                    if(pair)held++;
+                    tried++;
+                }
+                finally {if(app.Running)app.ResetDesk(false);}
+                yield return new WaitForSeconds(.2f);
+            }
+            Debug.Log($"[CutSurvey] tried={tried} pairs={held}");
+            Assert.AreEqual(20,tried);
+        }
+
         // The original ADL opening test measures the grasp root and handle.
         // Independently inspect both accepted skins against the rest of the
         // workpiece, every detached slice and the blade after physics.

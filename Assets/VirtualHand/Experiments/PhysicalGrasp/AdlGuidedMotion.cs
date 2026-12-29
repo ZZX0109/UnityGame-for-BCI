@@ -311,6 +311,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             for(int i=0;i<f.Length;i++) if(i%4!=3) f[i]*=fraction;
             return f;
         }
+        // One reference per motion. The editor can compare candidate wrist
+        // frames without changing the next action or the default pose.
+        Quaternion cutPivot=Quaternion.Euler(-4,-5,0);
         IEnumerator Cut()
         {
             // Keep the index above the long cutting shoulder. Establish the
@@ -323,7 +326,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // Approach from the uncut end, keeping the index finger clear of the cutting hull.
             // Approach across the short axis, leaving the middle finger
             // on the round end and the extended index away from the blade.
-            var pivot=Quaternion.Euler(-10,-10,0);
+            var pivot=cutPivot;
             var l=food+pivot*V(-58.15f,55.7f,-115f);
             var r=home+V(-62.95979f,56.81898f,-92.26412f);
             var ql=pivot*new Quaternion(.647047f,.441828f,.05317f,.619105f);
