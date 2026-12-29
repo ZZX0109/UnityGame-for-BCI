@@ -881,6 +881,13 @@ namespace Neuralife.VirtualHand
                 else if (safe < 1f && GraspDeskSampler.GuardCylinderRelease &&
                          requested[first] < _current[first] && requested[first+1] < _current[first+1])
                     MoveAlongFreeJoints(first, requested, clearance);
+                // Only an unloaded cylindrical approach can share the web
+                // between thumb and index. No new controls during release.
+                if (first == 4 && SideGripWrap && requested[4] > _target[4] &&
+                    requested[0] >= _current[0] && requested[1] >= _current[1] &&
+                    requested[3] <= _target[3] && _target[3] < .5f &&
+                    GraspDeskSampler.UnloadedDeskHand())
+                    ShareWebClearance(requested, clearance);
             }
             if (RollingPads != 0)
             {
@@ -913,6 +920,29 @@ namespace Neuralife.VirtualHand
                 Array.Copy(requested, _blockedFingerControls, _current.Length);
                 _blockedFingerGeometry = GraspDeskSampler.ReadDeskState();
             }
+        }
+
+        // One small coupled sweep. Return opposition toward neutral only
+        // when that pose and the subsequent index MCP step both clear the skin.
+        void ShareWebClearance(float[] requested, float clearance)
+        {
+            float thumb = _target[3], index = _target[4];
+            float next = Mathf.Min(requested[4], _current[4] + .04f);
+            if (next <= index) return;
+            for (int k=0; k<5; ++k)
+            {
+                _target[3] = Mathf.Min(thumb + .0025f*(1<<k), .5f);
+                _target[4] = index;
+                ApplyPose(_target);
+                if (!(GraspDeskSampler.FingerLimit(clearance) >= clearance)) break;
+                _target[4] = next;
+                ApplyPose(_target);
+                if (GraspDeskSampler.FingerLimit(clearance) >= clearance) return;
+                if (_target[3] == .5f) break;
+            }
+            _target[3] = thumb;
+            _target[4] = index;
+            ApplyPose(_target);
         }
 
         // A single blocked joint need not arrest the rest of the digit.

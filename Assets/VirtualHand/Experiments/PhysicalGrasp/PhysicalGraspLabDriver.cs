@@ -554,7 +554,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             _manualDesk.SideGripApproach=true;
             foreach(var sampler in _manualDesk.Samplers)
+            {
+                sampler.SideGripExecutor=executor;
                 sampler.handDriver.SideGripWrap=true;
+            }
         }
         public int ManualStep => _scenarioFixedStep;
         public Transform ManualWrist(SeatedHandSide side) => _manualDesk?.Wrists[side==SeatedHandSide.Left?0:1];

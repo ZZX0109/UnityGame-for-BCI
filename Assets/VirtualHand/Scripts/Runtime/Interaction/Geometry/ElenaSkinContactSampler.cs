@@ -407,6 +407,18 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             return gap;
         }
 
+        // Formal task props use their own executor. Do not enable loose-body
+        // settling constraints in order to inspect current ownership.
+        internal PhysicalGraspExecutor SideGripExecutor { get; set; }
+        internal bool UnloadedDeskHand()
+        {
+            if (!SideGripExecutor || _deskTargets == null) return false;
+            foreach (var target in _deskTargets)
+                if (SideGripExecutor.TryGetBinding(target.objectId, out var held) &&
+                    (!held.Valid || held.OwnerHand==hand)) return false;
+            return true;
+        }
+
         internal (int Pose, int Surfaces) ReadDeskState()
         {
             foreach (var target in _deskTargets)
