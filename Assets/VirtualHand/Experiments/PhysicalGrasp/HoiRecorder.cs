@@ -118,6 +118,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             public int id;
             public Vector3 position,dimensions,gripSize;
             public float gripSpacing;
+            [NonSerialized] public bool hasGrip;
             public Quaternion rotation;
             public float wall;
             public Initial(GraspGeometryTarget item)
@@ -142,6 +143,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             output=null;
             playback?.Dispose();
             playback=null;
+            replayGeometry.Clear();
             HoldReplayInput=false;
             history.Clear();
             if(paused) Time.timeScale=previousSpeed;
@@ -155,6 +157,28 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         internal bool Busy => Replaying || output!=null || paused;
         public string ReplayEndReason { get; private set; }
         Frame prior;
+        // Full HOI streams declare their targets in order. The bundled input-only
+        // clips have no initial rows and continue to use the original frame guards.
+        readonly List<Initial> replayGeometry=new List<Initial>();
+
+        bool GeometryMatches()
+        {
+            if(replayGeometry.Count==0)return true;
+            var targets=lab.ManualTargets;
+            if(targets==null || replayGeometry.Count!=targets.Count)return false;
+            for(int i=0;i<targets.Count;i++)
+            {
+                var item=targets[i];
+                var row=replayGeometry[i];
+                // A recording can begin mid-grasp. Position and rotation describe
+                // the observed state, never an instruction to restore that state.
+                if(!item || row.id!=item.objectId || !row.dimensions.Equals(item.DimensionsM) ||
+                    row.wall!=item.wallM || (row.hasGrip && (row.gripSpacing!=item.gripSpacingM ||
+                    !row.gripSize.Equals(item.gripSizeM))))return false;
+            }
+            return true;
+        }
+
         public void Replay(string path)
         {
             if (lab && lab.EegOwnsRightFingers) { ReplayEndReason="eeg_active"; return; }
@@ -194,6 +218,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 if(prior.source!=frame.source || prior.session!=frame.session) return "source_changed";
                 if(frame.step!=prior.step+1 || frame.fixedS<=prior.fixedS) return "discontinuous_input";
             }
+            if(!GeometryMatches())return "geometry_changed";
             if(frame.targets==null || frame.targets.Length!=lab.ManualTargets.Count) return "target_changed";
             for(int j=0;j<frame.targets.Length;j++)
                 if(frame.targets[j]!=lab.ManualTargets[j].objectId) return "target_changed";
@@ -211,6 +236,24 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             while(!playback.EndOfStream)
             {
                 string line=playback.ReadLine();
+                if(line.Contains("\"initial\""))
+                {
+                    Initial row;
+                    try { row=JsonUtility.FromJson<Initial>(line); }
+                    catch(ArgumentException) { StopReplay("malformed_frame"); return; }
+                    if(row!=null && row.kind=="initial")
+                    {
+                        // Archived headers predate grip metadata. When present,
+                        // size and spacing must travel together.
+                        row.hasGrip=line.Contains("\"gripSize\"");
+                        if(prior!=null || row.units!="m" || !line.Contains("\"wall\"") ||
+                            row.hasGrip!=line.Contains("\"gripSpacing\"") ||
+                            replayGeometry.Count>=lab.ManualTargets.Count)
+                        { StopReplay("geometry_changed"); return; }
+                        replayGeometry.Add(row);
+                        continue;
+                    }
+                }
                 if(!line.Contains("\"kind\":\"input\"")) continue;
                 Frame frame;
                 try { frame=JsonUtility.FromJson<Frame>(line); }
@@ -228,7 +271,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 prior=frame;
                 return;
             }
-            StopReplay("finished");
+            StopReplay(prior==null && replayGeometry.Count>0 ? "missing_input" : "finished");
         }
         void StopReplay(string reason)
         {

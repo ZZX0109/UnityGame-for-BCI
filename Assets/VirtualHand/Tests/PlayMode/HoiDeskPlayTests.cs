@@ -212,6 +212,72 @@ namespace Neuralife.VirtualHand.PlayTests
             }
         }
 
+        [Serializable] sealed class ReplayHeader
+        {
+            public string kind="initial",units="m";
+            public int id;
+            public Vector3 dimensions,gripSize,position;
+            public float wall,gripSpacing;
+            public Quaternion rotation;
+        }
+
+        [UnityTest] public IEnumerator ReplayChecksOrderedStaticGeometryBeforeAuthorizingInput()
+        {
+            Assert.True(menu.BeginTask(BilateralTaskId.PourMilk));
+            yield return Ready();
+            var rec=lab.GetComponent<HoiRecorder>();
+            var items=lab.ManualTargets;
+            Assert.AreEqual(2,items.Count);
+            ReplayHeader Header(int i) => new ReplayHeader{
+                id=items[i].objectId,dimensions=items[i].DimensionsM,wall=items[i].wallM,
+                gripSize=items[i].gripSizeM,gripSpacing=items[i].gripSpacingM,
+                // Mid-action observations can legitimately have other poses.
+                position=items[i].transform.position+Vector3.forward,
+                rotation=Quaternion.Euler(55,15,10)};
+            string Row(int i,Action<ReplayHeader> edit=null)
+            {
+                var h=Header(i);
+                edit?.Invoke(h);
+                return JsonUtility.ToJson(h);
+            }
+            var start=items[0].transform.position;
+            string cup=Row(0),jug=Row(1);
+            var frame=new HoiRecorder.Frame{source="SyntheticDesktop",session="geometry",step=1,
+                fixedS=1,dt=Time.fixedDeltaTime,targets=items.Select(x=>x.objectId).ToArray(),
+                left=true,right=true,origin=lab.ManualArms.trackingOrigin.localToWorldMatrix,
+                input=lab.ManualArms.CapturePoseSnapshot()};
+            string input=JsonUtility.ToJson(frame);
+            string path="Temp/HOI-geometry-"+Guid.NewGuid().ToString("N")+".ndjson";
+            IEnumerator Check(string reason,params string[] lines)
+            {
+                System.IO.File.WriteAllLines(path,lines);
+                rec.Replay(path);
+                bool intent=false;
+                for(int k=0;k<6 && rec.Replaying;k++)
+                {
+                    yield return new WaitForFixedUpdate();
+                    intent|=lab.contactDriver.ManualIntent.Any(x=>x);
+                }
+                Assert.AreEqual(reason,rec.ReplayEndReason);
+                Assert.AreEqual(reason=="finished",intent,"Replay must validate before submitting the first command");
+                Assert.False(menu.HasAnyBinding || menu.HasScored || lab.contactDriver.ManualIntent.Any(x=>x));
+            }
+            const string reject="geometry_changed";
+            yield return Check(reject,Row(0,x=>x.dimensions.y+=.044f),jug,input);
+            yield return Check(reject,cup,Row(1,x=>x.wall+=.001f),input);
+            yield return Check(reject,Row(0,x=>x.gripSize.z+=.01f),jug,input);
+            yield return Check(reject,Row(0,x=>x.gripSpacing=.12f),jug,input);
+            yield return Check(reject,Row(0,x=>x.units="mm"),jug,input);
+            yield return Check(reject,jug,cup,input);
+            yield return Check(reject,cup,input);
+            yield return Check(reject,cup,cup,input);
+            yield return Check(reject,cup,jug,cup,input);
+            yield return Check("missing_input",cup,jug);
+            yield return Check("finished",cup,jug,input);
+            yield return Check("finished",input);
+            Assert.Less(Vector3.Distance(items[0].transform.position,start),.001f);
+        }
+
         [UnityTest] public IEnumerator IndependentPinchAirOneDigitLiftAndSupportLoss()
         {
             Assert.True(lab.StartManualMode());
