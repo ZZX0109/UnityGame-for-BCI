@@ -13,7 +13,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         [Serializable] public sealed class Fact
         {
             public string runId, session, source="A", version="1.0", kind="grasp",
-                sourceUnit="s", clock="UnityFixed", input, hand, holdId, phase, reason, frameId="world-m";
+                sourceUnit="s", clock="UnityRealtime", input, hand, holdId, phase, reason, frameId="world-m";
             public long epoch, seq, sourceEpoch, sourceSeq, generation;
             public int physicsStep, objectId, supportMask;
             public double sourceTime, receivedTime;
