@@ -389,7 +389,7 @@ namespace Neuralife.VirtualHand.PlayTests
         public IEnumerator C_CutSliceRest()=>Run(true,true);
 
         // Sample each rendered slice in the board's physics frame throughout
-        // the last twelve fixed steps. A stacked piece can rest on another
+        // opening and retraction. A stacked piece can rest on another
         // piece. Report its height without assuming that it is floating.
         static float BoardGap(MeshFilter piece, Vector3[] skin, Transform board)
         {
@@ -436,7 +436,7 @@ namespace Neuralife.VirtualHand.PlayTests
 
             Assert.True(app.Play(),app.Message);
             int cuts=0;
-            int restCount=0,lastStep=-1,firstNegative=-1;
+            int restCount=0,lastStep=-1,firstNegative=-1,opening=-1,observed=0;
             float smallest=float.PositiveInfinity;
             MeshFilter[] piecesAtRest=null;
             Vector3[][] restSkins=null;
@@ -459,7 +459,11 @@ namespace Neuralife.VirtualHand.PlayTests
                         Sample("before-"+(cuts+1),cuts);
                         sampled=true;
                     }
-                    if(rest && app.Frame>app.Total-12 && lastStep!=menu.lab.ManualStep)
+                    if(rest && cuts==3 && opening<0 &&
+                        (!menu.lab.executor.TryGetBinding(605,out var knife) || !knife.Valid ||
+                         !menu.lab.executor.TryGetBinding(603,out var food) || !food.Valid))
+                        opening=app.Frame;
+                    if(rest && opening>=0 && lastStep!=menu.lab.ManualStep)
                     {
                         if(piecesAtRest==null)
                         {
@@ -470,7 +474,8 @@ namespace Neuralife.VirtualHand.PlayTests
                         }
                         if(lastStep>=0) Assert.AreEqual(lastStep+1,menu.lab.ManualStep);
                         lastStep=menu.lab.ManualStep;
-                        restCount++;
+                        observed++;
+                        if(app.Frame>app.Total-12)restCount++;
                         for(int j=0;j<piecesAtRest.Length;j++)
                         {
                             float gap=BoardGap(piecesAtRest[j],restSkins[j],board);
@@ -489,6 +494,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 }
                 Assert.True(app.Completed && app.Scored && app.Frame==app.Total && !menu.HasAnyBinding,app.Message);
                 Assert.AreEqual(3,cuts);
+                if(rest) Assert.AreEqual(app.Total-opening+1,observed);
                 Sample("before-reset",cuts);
                 R19.PhysicalGraspLabScenePlayModeTests.CaptureScene(menu.lab.experimentCamera,
                     System.Environment.GetEnvironmentVariable("NEURALIFE_FINE_PINCH_EVIDENCE_DIR"),
@@ -502,8 +508,9 @@ namespace Neuralife.VirtualHand.PlayTests
             Debug.Log($"[KitchenHull] rootSphereOutside={rootOutside} convexOutside={outside} rayMode={rays}");
             if(rest)
             {
-                Debug.Log($"[SliceRest] steps={restCount} firstNegative={firstNegative} minMm={1000*smallest:F5}");
+                Debug.Log($"[SliceRest] steps={restCount} opening={opening} observed={observed} firstNegative={firstNegative} minMm={1000*smallest:F5}");
                 Assert.AreEqual(12,restCount);
+                Assert.GreaterOrEqual(observed,12);
                 Assert.GreaterOrEqual(smallest,-NoiseM,"Rendered slice intersects the board");
             }
             Assert.Zero(outside,"Exposed tail or detached slice vertices. See [KitchenHull] for root sphere diagnostics.");
