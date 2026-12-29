@@ -32,3 +32,15 @@
 - R06 使用 Pauline Maurice 等的 [AndyData 实验记录](https://doi.org/10.5281/zenodo.1472214)，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。依照原说明表 1 和 CSV 单位行，从第一块状态事件截取 60 Hz 映射后的右肩三个坐标，弧度换算为度。按起点、大小和顺序分组。没有将过头指向记为抬臂、康复或真实电机响应。说明文件和所选分段均取自同一版本。派生处理见 Tools/DualTrack/andy.py。
 - S04、T06 使用 Bianca Lento 等的 [3D-ARM-Gaze v1.0.0](https://doi.org/10.5281/zenodo.10567366)，记录页元数据为 [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0)。按 MainDataExplained、SummaryOfFiles 及排除表过滤，在各自 Unity 世界系内对比虚拟臂和显示臂，另算双眼视线偏差。只提取 s1、s2 同一阶段。读取器见 Tools/DualTrack/gaze.py。
 - R07、S04 复用 [UCI EMG Data for Gestures](https://archive.ics.uci.edu/dataset/481/emg+data+for+gestures)、[GRABMyo 1.0.2](https://physionet.org/content/grabmyo/1.0.2/) 和原 R6 [来源及范围表](../../R6/DATASETS.md)。按原清单核对压缩包与记录，保留原被试和会话划分。E13、E16 按 [R6.1 记录](../../R6/R61/DATASETS.md) 和工具内指纹复核 CMU 动作数据。仅报告复算汇总。不可将可访问的回放推定为许可采集新的用户信号。
+
+## B 专项参考 · 2026-12-29
+
+|应用|开源设计或文献|本次选择与边界|
+|---|---|---|
+|B1、B2 手骨、机构和校准|O04–07、O15–17，另核对 [OpenSim Core](https://github.com/opensim-org/opensim-core)|人体与机构各自正解、分离安装扰动。未引入人体参数或运行 OpenSim|
+|B3、B4 主动进展与退让|O08、O11、O12、O14，[机器人训练控制策略综述](https://pmc.ncbi.nlm.nih.gov/articles/PMC2710333/)|固定辅助、按需辅助、示教分组。门槛和噪声为项目合成设置|
+|B5 信号窗口|O08–10、O14、上表 GRABMyo|原会话核对、保留静息和拒绝，不复刻缺口|
+|B6 右手和七轴|O04、O11、O13、O15，[dex-retargeting](https://github.com/dexsuite/dex-retargeting)|比较位置与向量损失。保持原关节约束、惯例和从动关系，不导入外部手模|
+|B7 动力学与联动|O01、O02、O08、O11、O13、O20，[MuJoCo 建模文档](https://mujoco.readthedocs.io/en/stable/modeling.html)|按本项目方程构造独立 MJCF。外部输入经无通信能力的索引验证。使用本机已有求解器|
+
+未复制外部模型、厂商网格或文章内容。依赖软件、源码、数据和设备材料分别核对权限。

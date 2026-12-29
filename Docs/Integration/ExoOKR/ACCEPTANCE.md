@@ -1,5 +1,7 @@
 # 双轨离线验收记录
 
+> 本页保留旧版条件与结果。12 月 29 日 B 专项见[操作卡](B_MANUAL.md)、[验收](B_ACCEPTANCE.md)、[复现与回退](B_REPRODUCE.md)和[装配接口](B_MECHANICAL.md)。
+
 [入口](ENTRY.md) · [命令与依赖](REPRODUCE.md) · [模型与选型](DESIGN.md) · [分工](ROLES.csv) · [70 项追踪](OKR.csv) · [参考及许可](REFERENCES.md)
 
 本表中相对证据路径在工程同级 DualEvidence-1228-1426。旧 play1.xml 在 D:/NeuralifeQA/UnifiedEvidence-1228。所有结果来自软件，包含成功、未完成、受保护停止和证据不足。一个用例在不同批次可有不同结果，不能跨批累加。源码号为 Git 短 SHA。Windows、EditMode 和末次 PlayMode 在隔离副本 9b0f8f51 执行，主开发树在 805db4e3 纳入相同的构建源码。后续 352801c1 为配套离线程序。构建路径、Unity 锁定版本和实际 Git 状态见 [交接](CURRENT.md)。

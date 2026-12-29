@@ -1,5 +1,7 @@
 # 外骨骼与遥操作 · 单项测试卡
 
+> 本页保留旧版条件与结果。12 月 29 日 B 专项见[操作卡](B_MANUAL.md)、[验收](B_ACCEPTANCE.md)、[复现与回退](B_REPRODUCE.md)和[装配接口](B_MECHANICAL.md)。
+
 本次构建来源为本地分支 feature/exo-okr-offline。请先核对 [CURRENT](CURRENT.md) 中的构建号和目录。Unity 由 Neuralife → 00. Project Dashboard → 外骨骼与遥操作 进入。Windows 由首页同名分组进入。选择指定单项，保留第一次实际点击给测试者。仅限离线，禁止启动实体运动。
 
 |卡号|页面|人工操作|预期和观察|反例或限制|原始证据相对路径|

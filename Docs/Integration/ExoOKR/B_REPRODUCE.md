@@ -1,0 +1,85 @@
+# B 交付边界、安装复核与回退
+
+[运行与失败](B_ACCEPTANCE.md) · [单页操作卡](B_MANUAL.md) · [装配](B_MECHANICAL.md) · [既有脚本](REPRODUCE.md)
+
+## 版本与责任
+
+- 使用本地 Dual，分支 feature/exo-okr-offline。已推送基线 4f5927221f60ccb74f819f40d49795c87cc8b084。专项开发前本地后继 2bba391b。首版运行时 4e26fee69ff20cb9425e59a010278cb4c88e0a8e，复核版 a1d56b280b87c6ba6e43e793bc3273179d9396ed，Unity 2022.3.62f3c1。后续离线分析至 f8665c4e8c98beaec00293ad448e20af311884a2。使用 git rev-parse HEAD 核对交接文档提交。
+- 根证据目录 E 为同级 DualEvidence-1229-0834。首包在 E/Windows-4e26fee6。复核版证据在 E/Release-a1d56b28，包在其 Windows-a1d56b28 子目录。BWindows/trees.txt 中 Assets、Packages、ProjectSettings 的树对象应与本地 git rev-parse HEAD:Assets HEAD:Packages HEAD:ProjectSettings 完全相同。Windows 不是 A 统一版，未签发安装或设备权限。
+- A 比较基点 08c3dcdd 和统一版 dd37fb1d。先用 git diff --name-status 08c3dcdd HEAD -- Assets/VirtualHand 核对。ArmDrive.cs、DexArm.cs、手动抓取及掌内驱动、ProjectDashboard.cs、UnifiedDesk.cs 和 UnifiedBuild.cs 存在分支差异。不要整树替换。4f592722 至 2bba391b 含早期接触、轨迹、键盘与导出改动，须由 A 单独对照。七轴实际握持与共享冲突规则仍归 A。另查本机 Opt 的 9ab250a3，已选择性接入早期 B。3f216ef6 的界面保护已在 a1d56b28 同步。向该本机候选交付时只核对新的差异。
+- 本次 Unity 增量为 790bd024、4e26fee6 和 a1d56b28，基础面板原已存在。入口为 Neuralife.Integration.DualPanel，构造参数为从 0 开始的页面号、版本字符串。由既有 UnifiedDesk.OpenDual 调用，EX05 走页号 4 的独立场景分支。其余页面每帧 Advance、Draw，失焦 Stop，F5 建新试次。EX06 只读。BPractice 接本地输入与复盘，BHandRig 提供装配和正解，BView 负责显示，BCup 负责独立代理积分。保留旧 DualTests、DualDeskTests，另加 BPracticeTests。共享脚本和资源的原 .meta 必须匹配。不要给重复 GUID 新建第二份资产。
+- 依赖原 R6 的 Neuralife.Rehab、Neuralife.VirtualHand.Runtime、Neuralife.UpperLimb.Core、Neuralife.VirtualHand.PhysicalGrasp 和 Neuralife.InspireG2。保留 R6 的 asmdef 与项目包锁，使用已授权安装中的 G2Model、ArmModel 和旧 Resources/DualExamples.json。旧压缩资源固定 11 对。新离线 12 对另存，勿复制回 Resources。A 在自己基线上审查差异后集成。
+- b_events.Index(session, epochs, standalone=False, bindings=...) 只消费本地数据。每条绑定是物体、D 抓次、A 抓次三元组，跨会话重新建立。仅接受明确授权的同会话时钟和标识映射。B-index/1 单位 ms，simulation_ms，顺序验证后才评估。B 的 requested 为建议，applied 为空，A 负责记录实用量。b_seated 是固定工件的驻车夹具，b_intent 走现有 motor_gate。当前 D 夹具只支持 cup/desk/17/1，A、C、D 联机消息、原生手指接触和真实独立观测待适配。
+
+## 复算
+
+PowerShell 7 从工程根运行，输出只写每次新建的外部目录。使用已有 Python 3.12.10 环境，NumPy 2.3.5、SciPy 1.17.0、MuJoCo 3.17.0、Playwright 1.66.1，R6 依赖见 Tools/R6/requirements.txt。离线网页检查用 CHROMIUM_PATH 指向本机 Chrome。原 PyBullet 独立使用 3.11.9。依赖缺失先隔离未运行组，不更改包锁。
+
+~~~powershell
+$e = (Resolve-Path ../DualEvidence-1229-0834).Path
+$prior = (Resolve-Path ../DualEvidence-1228-1426).Path
+$n = Join-Path (Split-Path (Get-Location).Path) ("B-Repeat-"+[guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory $n -ErrorAction Stop
+python -B -m unittest discover -s Tools/DualTrack -t . -v
+python -B Tools/R6/check.py --unified --preflight
+python -B -m Tools.DualTrack --out "$n/Run" --all --pack
+python -B -m Tools.DualTrack.audit "$n/Run" "$n/Audit"
+python -B -m Tools.DualTrack.review "$n/Run"
+python -B -m Tools.DualTrack.selection "$n/Selection"
+python -B -m Tools.DualTrack.b_study "$n/Run" "$n/Repeat" --arm "$e/BPlay1/arm" --package "$e/Windows-4e26fee6" --recordings "$prior/external-cc"
+foreach ($task in 'economy','observed','palm','grid','mount') {
+    python -B -m Tools.DualTrack.b_extension $task "$n/$task"
+}
+python -B -m Tools.DualTrack.b_report "$n/Repeat" "$n/B-Review.html" "$n"
+python -B -m Tools.DualTrack.b_review_check "$n/B-Review.html"
+python -B -m Tools.DualTrack.b_verify "$e" "$n/OriginalAudit"
+~~~
+
+b_study 也可直接以 E/Resume 作第一参数。只允许使用获准的本地记录与可信构建。省略 --recordings、--arm 或 --package 会将相应外部输入标成 missing_input，缺包时跳过跨引擎网页。检查每个 .log、batches.csv 及进程退出码。b_verify 针对本次归档原目录命名。相同输入的首差、原失败窗口与补充样本不可互换。Review 是冻结的 11 对，Resume 是带离合续行的 12 对。BRebuilt 由 312b0477 一次性复跑，五组附加分析在 Recheck-15cd7159。不得分发个人数据。
+
+## Unity 独立验证
+
+使用专用验证副本和独立 Library，每次先记录 HEAD、三棵树、git status --short 和 git diff --binary。保留失败和测试生成物，下一批从干净的相同源开始。每批独立 command.txt、unity.log、results.xml。所有定向和全量分开计数。退出码 2 若有完整 XML，逐项读取结果。缺 XML 不打分。参考 E/BEdit2、BPlay1、BFullEdit、BFullPlay、BWindows、BSmoke2。
+
+~~~powershell
+$unity='D:/SoftwareManagement/Unity/2022.3.62f3c1/Editor/Unity.exe'
+$root=(Get-Location).Path
+$env:G2_SHA=git rev-parse HEAD
+function Invoke-NeuralifeBCheck([string]$batch,[string]$platform,[string]$filter) {
+    $p=Join-Path $n $batch
+    New-Item -ItemType Directory $p -ErrorAction Stop
+    if(git status --porcelain){throw 'Use a clean independent validation copy'}
+    $env:NL_RUN="$p/sync"
+    $env:NL_R3_TRACE="$p/trace"
+    $env:NL_R3_SURVEY="$p/survey"
+    $env:NEURALIFE_RAIL_DIR="$p/rails"
+    $env:NL_ARM_EVIDENCE="$p/arm"
+    New-Item -ItemType Directory $env:NL_RUN,$env:NL_R3_TRACE
+    git rev-parse HEAD HEAD:Assets HEAD:Packages HEAD:ProjectSettings | Set-Content "$p/trees.txt"
+    git diff --binary --output="$p/source.patch"
+    [IO.File]::WriteAllLines("$p/status.txt",[string[]]@(git status --short))
+    $options=@()
+    if($filter){$options=@('-testFilter',$filter)}
+    & $unity -batchmode -projectPath $root -runTests -testPlatform $platform -testResults "$p/results.xml" -logFile "$p/unity.log" @options | Out-Null
+    $LASTEXITCODE | Set-Content "$p/exit.txt"
+}
+Invoke-NeuralifeBCheck BEdit2 EditMode 'DualTests;BPracticeTests;HoiGeometryTests;WrapReturnTests'
+Invoke-NeuralifeBCheck BPlay2 PlayMode 'DualDeskTests;ArmSceneTests;NativeTransferTests;WrapLandingMap;AssessmentPourManual;DeskExchangeCylinderFromLeft;TwoHandsPlayConcurrentPianoChordFromSpatialContacts;TwoHandsTypeDifferentLettersWithConcurrentSpatialContacts'
+Invoke-NeuralifeBCheck BFullEdit EditMode ''
+Invoke-NeuralifeBCheck BFullPlay PlayMode ''
+$env:NEURALIFE_UNIFIED_EXE="$n/Windows/Neuralife.exe"
+New-Item -ItemType Directory "$n/Windows" -ErrorAction Stop
+& $unity -batchmode -projectPath $root -executeMethod UnifiedBuild.Windows -quit -buildTarget Win64 -logFile "$n/build.log" | Out-Null
+& $env:NEURALIFE_UNIFIED_EXE -screen-fullscreen 0 -screen-width 1280 -screen-height 800 -neuralifeSmoke "$n/screens" -logFile "$n/smoke.log" | Out-Null
+~~~
+
+截图目录由冒烟程序新建。仅在旧包之外生成新包。PlayMode 的首批定向 BPlay1 源为 790bd024，后续 4e26fee6 增加配置定位和手套假设。部分早期批次空状态未落单独 status.txt，保留开跑前的干净条件、空补丁和源码树摘要。不能据此补造当时状态文件。B8 全量按 XML 对照，严格批次审计需把缺项单列。复核版各批单独落空状态文件。
+
+~~~powershell
+$batch = "$e/Release-a1d56b28"
+python -B -m Tools.DualTrack.b_compare D:/NeuralifeQA/UnifiedEvidence-1228/play1.xml "$prior" "$batch" "$n/Ledger" "$batch/BPlay2"
+~~~
+
+## 回退
+
+关闭独立副本，旧桌面程序仍在同级 DualEvidence-1228-1426/Windows-9b0f8f51。源码回看可用 git show 或从本地仓库新建隔离副本检出 4f592722。只回退本轮 Unity 时在隔离副本对照 2bba391b 的 Assets，现有用户工程和个人记录不动。不要用旧版读取新版个人文件来覆盖试次。若只移除后续观察策略，按 15cd7159、d3524929、acb62a2f 的文件差异逆序审查，保留主线和历史证据。

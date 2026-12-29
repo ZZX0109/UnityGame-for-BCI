@@ -1,5 +1,7 @@
 # 离线验收与回退
 
+> 本页保留旧版条件与结果。12 月 29 日 B 专项见[操作卡](B_MANUAL.md)、[验收](B_ACCEPTANCE.md)、[复现与回退](B_REPRODUCE.md)和[装配接口](B_MECHANICAL.md)。
+
 工程根目录为 Dual。原始输出均在同级 DualEvidence-1228-1426。下列命令使用新目录。源码必须有 Git 历史，运行前确认 Packages/manifest.json、packages-lock.json 与目标提交一致，Unity 为 2022.3.62f3c1。测试脚本使用 Python 3.12、NumPy、SciPy、Playwright 和本机 Chromium。R6 的额外包见 Tools/R6/requirements.txt。原 R5 对照使用 .NET 8.0.34 运行时。分支、数据或依赖不符应先报告差异。
 
 ## 一条双轨命令
