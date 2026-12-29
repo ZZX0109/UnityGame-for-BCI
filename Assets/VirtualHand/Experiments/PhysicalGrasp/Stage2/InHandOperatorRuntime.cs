@@ -315,9 +315,21 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         readonly PadTrack[] pads=new PadTrack[5];
         int padMask;
         bool padPending,unloading,returning,hasReturn,middleReturn;
+        float indexReturnRemaining;
+        // Both non-thumb supports are at their distal and abduction stops.
+        // Unload the index, leaving the other two digits in opposition.
+        internal static bool NeedIndexReturn(float[] controls)
+        {
+            if(controls==null || controls.Length!=20)return false;
+            for(int digit=1;digit<=2;digit++)
+                for(int i=1;i<4;i++)
+                    if(!(controls[4*digit+i]>=.95f && controls[4*digit+i]<=1))return false;
+            return true;
+        }
         // Temporary offline gain survey. All input, contact and score gates
         // are identical to the unchanged ContinuousDieRoll control.
-        public float returnStepM=.0005f;
+        public float restSeconds=.4f;
+        const float returnStepM=.00075f;
         public float releaseYieldM;
         // Least-squares fit of displacement = common translation + lever * angle.
         // A uniform pad offset cannot supply twist, even for an asymmetric grip.
@@ -425,6 +437,20 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 sampler.TrySampleAllClosestSurfaces(activeGeometry,sampleKey.Epoch,sampleKey.Revision,out var skin)
                 ? skin : null;
             for(int i=0;i<20;i++) padPlan[i]=physicalLab.ManualArms.GetHandControlValue(side,i);
+            // No new motion is produced without the operator's forward
+            // command. Recruiting a pad is non-driving in Drive().
+            if(!rollingDie || recruit || direction<=0 || (obs.SupportMask&7)!=7)
+                indexReturnRemaining=0;
+            else
+            {
+                if(indexReturnRemaining<=0 && NeedIndexReturn(padPlan))
+                    indexReturnRemaining=restSeconds;
+                if(indexReturnRemaining>0)
+                {
+                    recruit=true;
+                    indexReturnRemaining-=Time.fixedDeltaTime;
+                }
+            }
             // Choose once from the observed input. TryPlanPadMotion changes
             // padPlan in place, so a second choice could unload two digits.
             bool thumbLimited=padPlan[0]>.97f && padPlan[2]<.03f;
@@ -619,6 +645,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             reference=default;
             padPending=unloading=returning=hasReturn=middleReturn=false;
+            indexReturnRemaining=0;
             padMask=0;
         }
 
