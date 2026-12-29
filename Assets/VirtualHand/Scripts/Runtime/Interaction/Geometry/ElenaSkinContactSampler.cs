@@ -499,6 +499,24 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         // The tabletop is a fixed, world-aligned box. Keep the guard separate from
         // the targets that can generate finger contact and grasp ownership.
         readonly SkinSweep _fingerSweep = new SkinSweep();
+        // A yielding contact at a grasp root must not grant the fingertip
+        // permission to enter a different surface (e.g. the blade or tail).
+        // Snapshot once before the digit search. Only withdrawal is allowed
+        // when physics has already moved a secondary surface into the skin.
+        internal struct ExtraSurfaceLimit
+        {
+            float floor;
+            internal float Evaluate(float gap, float rejectBelow)
+            {
+                if (float.IsNaN(gap)) return float.NegativeInfinity;
+                if (float.IsNegativeInfinity(rejectBelow))
+                    floor = Mathf.Min(0f, gap);
+                else if (gap < floor)
+                    return float.NegativeInfinity;
+                return gap - HandRigDriver.DesktopGraspPenetrationToleranceM;
+            }
+        }
+        ExtraSurfaceLimit _extraSurface;
         internal float FingerLimit(float rejectBelow=float.NegativeInfinity)
         {
             // Reject the opposite hand before baking, once per trial pose.
@@ -508,7 +526,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             _fingerSweep.Prepare(vertices);
             float actual = Mathf.Min(other, _fingerSweep.FingerLimit(_deskTargets, _deskTable, rejectBelow, ExtraClearance != null));
             if(ExtraClearance!=null && actual>=rejectBelow)
-                actual=Mathf.Min(actual,ExtraClearance(_fingerSweep,Matrix4x4.identity)-HandRigDriver.DesktopGraspPenetrationToleranceM);
+                actual=Mathf.Min(actual,_extraSurface.Evaluate(ExtraClearance(_fingerSweep,Matrix4x4.identity),rejectBelow));
             if (!DeskLoadExecutor || actual < rejectBelow) return actual;
             // A lagging joint can leave a temporary opening. Keep its own
             // depth budget independent of the instantaneous skin clearance.
@@ -615,12 +633,20 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             // A ray from outside to a known interior point crosses one entry
             // face. A binary "inside" loses the distinction between touching
             // and travelling farther into a body on the next joint step.
-            internal float ConvexClearance(MeshCollider hull, Vector3 insideLocal, Matrix4x4 delta)
+            internal float ConvexClearance(MeshCollider hull, Vector3 insideLocal, Matrix4x4 delta, float marginM=0f)
             {
                 Bounds local=hull.sharedMesh.bounds;
                 Vector3 half=local.extents;
                 var transform=hull.transform;
                 var toLocal=transform.worldToLocalMatrix*delta;
+                if(marginM>0f)
+                {
+                    // Expand the local broad phase by the projection of the
+                    // world-space margin, including nonuniform cooking scales.
+                    half.x += marginM * new Vector3(toLocal.m00,toLocal.m01,toLocal.m02).magnitude;
+                    half.y += marginM * new Vector3(toLocal.m10,toLocal.m11,toLocal.m12).magnitude;
+                    half.z += marginM * new Vector3(toLocal.m20,toLocal.m21,toLocal.m22).magnitude;
+                }
                 toLocal.m03-=local.center.x;
                 toLocal.m13-=local.center.y;
                 toLocal.m23-=local.center.z;
@@ -645,7 +671,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                             if((hull.ClosestPoint(p)-p).sqrMagnitude<=1e-12f)minimum=Mathf.Min(minimum,-.0001f);
                             continue;
                         }
-                        minimum=Mathf.Min(minimum,Vector3.Dot(p-hit.point,hit.normal));
+                        minimum=Mathf.Min(minimum,Vector3.Dot(p-hit.point,hit.normal)-marginM);
                     }
                 }
                 return minimum;

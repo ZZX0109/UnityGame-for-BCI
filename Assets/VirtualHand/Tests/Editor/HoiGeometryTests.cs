@@ -182,6 +182,24 @@ namespace Neuralife.VirtualHand.Tests
             Assert.AreEqual(start,end,"Managed allocation in geometry queries");
         }
 
+        [Test]
+        public void RootCompressionDoesNotPermitTravelIntoAnAdjacentSurface()
+        {
+            var limit=new ElenaSkinContactSampler.ExtraSurfaceLimit();
+            const float root=-.001f;
+            Assert.Greater(limit.Evaluate(0f,float.NegativeInfinity),root);
+            Assert.Less(limit.Evaluate(-.0002f,root),root);
+            Assert.GreaterOrEqual(limit.Evaluate(0f,root),root);
+            Assert.Less(limit.Evaluate(float.NaN,root),root);
+            // A subsequent physics step may start with existing overlap.
+            float before=limit.Evaluate(-.0003f,float.NegativeInfinity);
+            Assert.GreaterOrEqual(limit.Evaluate(-.0003f,root),before);
+            Assert.Less(limit.Evaluate(-.00031f,root),root);
+            Assert.Greater(limit.Evaluate(-.0001f,root),before);
+            limit.Evaluate(.001f,float.NegativeInfinity);
+            Assert.Less(limit.Evaluate(-.0001f,root),root);
+        }
+
         [TestCase(0f)]
         [TestCase(55f)]
         public void WorkpieceClearanceDistinguishesDeepeningFromEscape(float yaw)
@@ -203,6 +221,10 @@ namespace Neuralife.VirtualHand.Tests
                 float Gap(float step)=>sweep.ConvexClearance(surface,Vector3.zero,
                     Matrix4x4.Translate(go.transform.forward*step));
                 Assert.AreEqual(0f,Gap(.001f));
+                float Padded(float step)=>sweep.ConvexClearance(surface,Vector3.zero,
+                    Matrix4x4.Translate(go.transform.forward*step),.00015f);
+                Assert.AreEqual(-.0001f,Padded(.00005f),.000001f);
+                Assert.AreEqual(0f,Padded(.00025f),.000001f);
                 Assert.AreEqual(0f,Gap(0f),.000001f);
                 Assert.AreEqual(-.0002f,Gap(-.0002f),.000001f);
                 Assert.AreEqual(-.005f,Gap(-.005f),.000001f);

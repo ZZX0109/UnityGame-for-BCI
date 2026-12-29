@@ -29,7 +29,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         float Clearance(ElenaSkinContactSampler.SkinSweep sweep,Matrix4x4 delta,float margin)
         {
             float blade=sweep.Box(BladeWorld.inverse*delta,bladeHalf+Vector3.one*margin);
-            return Mathf.Min(blade,sweep.ConvexClearance(workpiece,tailInterior,delta));
+            // Keep a small approach margin for drift between the hand sweep
+            // and the rigid-body solve. This is never a grasp contact.
+            const float tailMarginM=.0003f;
+            return Mathf.Min(blade,sweep.ConvexClearance(workpiece,tailInterior,delta,tailMarginM));
         }
         public void Protect(PhysicalGraspLabDriver lab)
         {
