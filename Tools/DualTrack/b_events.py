@@ -15,7 +15,7 @@ FIELDS={
 }
 
 
-def checked(r,source):
+def checked(r,source,task=('cup','desk',17,1)):
     require(source in FIELDS and set(META+FIELDS[source])<=r.keys(),'missing_field')
     require(r['source']==source and r['clock']=='simulation_ms' and r['version']=='B-index/1','source')
     require(all(type(r[k]) is int and r[k]>=0 for k in ('sourceMs','receivedMs','seq','epoch')),'clock')
@@ -23,8 +23,8 @@ def checked(r,source):
     if source in ('A','D'):
         require(type(r['objectId']) is int and r['objectId']>0,'object')
     if source=='D':
-        require(type(r['holdId']) is int and r['holdId']>0 and r['task']=='cup'
-                and r['layout']=='desk' and r['attempt']==1 and r['seed']==17,'task')
+        require(type(r['holdId']) is int and r['holdId']>0 and type(r['seed']) is int
+                and type(r['attempt']) is int and (r['task'],r['layout'],r['seed'],r['attempt'])==task,'task')
     if source=='C':
         require(r['vehicleId'] and r['phase']=='parked' and all(r[k] is True for k in ('docked','driveLocked','fresh')),'parking')
     if source=='A':
@@ -42,7 +42,8 @@ def checked(r,source):
 
 class Index:
     """Foreign epochs are mapped by source, never assigned to the local lease."""
-    def __init__(self,session,epochs,standalone=False,*,bindings=()):
+    def __init__(self,session,epochs,standalone=False,*,bindings=(),task=('cup','desk',17,1)):
+        self.task=task
         # Local, explicit (object, D hold, A hold) correspondence for this
         # session/epoch only. A numeric coincidence grants no authority.
         self.bindings={}
@@ -81,7 +82,7 @@ class Index:
             # Validate the batch before touching the score. Reject stale or conflicting identities.
             for r in events:
                 source=r.get('source')
-                checked(r,source)
+                checked(r,source,self.task)
                 require(r['session']==self.session and r['epoch']==self.epochs.get(source),'stale_session')
                 require(self.ids.setdefault(source,r['runId'])==r['runId'],'old_run')
                 n,ms=self.seen.get(source,(-1,-1))

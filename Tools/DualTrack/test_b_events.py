@@ -78,3 +78,26 @@ class HandoffTests(unittest.TestCase):
         observation.update(sourceMs=10,receivedMs=10)
         self.assertIsNone(gate.step(10,[]))
         self.assertEqual(len(gate.rows),1)
+
+    def test_table_requires_separate_ticket_and_transform(self):
+        from .b_station import fixture
+        adapter,seat,_=fixture()
+        adapter.read(0,seat,[synthetic(0,'observer')])
+        self.assertEqual(adapter.table_point([0,0,0]).tolist(),[.1,-.2,.3])
+        self.assertEqual(adapter.gate.requests,0)
+        seat['seatToTable'][1][3]=.9
+        adapter.read(10,seat,[synthetic(10,'observer')])
+        self.assertEqual(adapter.gate.stopped,(10,'seat_changed'))
+        with self.assertRaises(ValueError):adapter.table_point([0,0,0])
+
+    def test_station_boundaries(self):
+        from .b_station import fixture,study
+        from pathlib import Path
+        import tempfile
+        for phase in ('parked','drive','docked'):
+            adapter,seat,result=fixture()
+            adapter.read(0,dict(seat,phase=phase),[synthetic(0,'observer')],result)
+            self.assertIsNone(adapter.gate.result)
+            self.assertFalse(adapter.gate.rows)
+        with tempfile.TemporaryDirectory() as tmp:
+            study(Path(tmp)/'station')
