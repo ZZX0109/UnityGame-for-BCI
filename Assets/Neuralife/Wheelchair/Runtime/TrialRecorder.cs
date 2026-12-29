@@ -46,6 +46,7 @@ namespace Neuralife.Wheelchair
         {
             public string replay_of, trial_id, input_source, unity, build_sha, scene_version = "indoor-2";
             public string provenance, table_mode;
+            public string geometry_revision, motion_revision, visual_revision;
             public int profile_schema;
             public string motion_source, motion_reference, motion_clock;
             public WheelchairProfile chair_profile;
@@ -65,7 +66,23 @@ namespace Neuralife.Wheelchair
         internal int FailedAttempts {get;private set;}
         internal string InputMode {get;set;}="Idle";
         readonly string source;
-        StreamWriter table, choice, cupSteps;
+        StreamWriter table, choice, cupSteps, station;
+        internal string SessionId => id;
+        long stationSeq;
+        internal void Index(StationEvent row)
+        {
+            station ??= new StreamWriter(Path.Combine(Folder,"station-index.ndjson"));
+            row.runId=row.session=id;
+            row.sequence=++stationSeq;
+            row.physicsStep=tick;
+            row.sourceTime=us;
+            row.receiveTime=Time.realtimeSinceStartupAsDouble;
+            row.build=Revision;
+            row.platform=Application.platform.ToString();
+            row.version=profile.revision;
+            row.input=source;
+            station.WriteLine(JsonUtility.ToJson(row));
+        }
         int eventId, tableSequence;
         long tick, us;
         public readonly string Folder;
@@ -83,7 +100,10 @@ namespace Neuralife.Wheelchair
             var session = new Session {
                 scene_version = legacyGeometry ? "indoor-2" : "indoor-3", replay_of = replayOf, trial_id = id, input_source = source, unity = Application.unityVersion,
                 build_sha = Revision, table_mode = physicalTable ? "physical" : "kinematic",
-                motion_source = motionSource, profile_schema = 2, motion_reference = "axle_xz", motion_clock = "physics_us",
+                motion_source = motionSource, profile_schema = profile.IsE50 ? 3 : 2, motion_reference = "axle_xz", motion_clock = "physics_us",
+                geometry_revision=profile.IsE50?WheelchairProfile.GeometryRevision:"orbit-v1",
+                motion_revision=profile.IsE50?WheelchairProfile.ResponseRevision:"orbit-v1",
+                visual_revision=profile.IsE50?WheelchairProfile.VisualRevision:"orbit-v1",
                 provenance = source == "Replay" ? "Replay" : Application.isBatchMode ? "Synthetic" : source,
                 chair_profile = profile, door_width_m = width, fixed_dt_s = dt, dock_xz_m = dock
             };
@@ -176,7 +196,7 @@ namespace Neuralife.Wheelchair
             if (tick % 50 == 0) Flush();
         }
 
-        public void Flush() { drive.Flush(); events.Flush(); timeline.Flush(); sources.Flush(); motion?.Flush(); table?.Flush(); choice?.Flush(); cupSteps?.Flush(); }
-        public void Dispose() { drive.Dispose(); events.Dispose(); timeline.Dispose(); sources.Dispose(); motion?.Dispose(); table?.Dispose(); choice?.Dispose(); cupSteps?.Dispose(); }
+        public void Flush() { drive.Flush(); events.Flush(); timeline.Flush(); sources.Flush(); motion?.Flush(); table?.Flush(); choice?.Flush(); cupSteps?.Flush(); station?.Flush(); }
+        public void Dispose() { drive.Dispose(); events.Dispose(); timeline.Dispose(); sources.Dispose(); motion?.Dispose(); table?.Dispose(); choice?.Dispose(); cupSteps?.Dispose(); station?.Dispose(); }
     }
 }

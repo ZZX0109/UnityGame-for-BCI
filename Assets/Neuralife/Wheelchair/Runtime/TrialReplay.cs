@@ -50,8 +50,20 @@ namespace Neuralife.Wheelchair
                     seatHeight=p.seatHeight, eyeHeight=p.eyeHeight, tableHeight=p.tableHeight
                 };
             }
-            else if (s.profile_schema != 2 || (p.IsE50 && (!p.ValidDynamics || s.scene_version != "indoor-3")))
-                throw new InvalidDataException("Unknown or invalid wheelchair profile");
+            else
+            {
+                if (s.profile_schema==2)
+                {
+                    if(!json.Contains("\"stickHeight\"")) p.stickHeight=.083f;
+                }
+                else if (s.profile_schema!=3 || !p.IsE50 || !json.Contains("\"stickHeight\"") ||
+                         s.geometry_revision!=WheelchairProfile.GeometryRevision ||
+                         s.motion_revision!=WheelchairProfile.ResponseRevision ||
+                         s.visual_revision!=WheelchairProfile.VisualRevision)
+                    throw new InvalidDataException("Unknown or invalid wheelchair profile");
+                if(p.IsE50 && (!p.ValidDynamics || s.scene_version!="indoor-3" || !(p.stickHeight>.03f && p.stickHeight<.30f)))
+                    throw new InvalidDataException("Invalid wheelchair response or stick height");
+            }
             return s;
         }
 
