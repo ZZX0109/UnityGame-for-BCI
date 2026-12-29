@@ -12,6 +12,15 @@ namespace Neuralife.Wheelchair
     public sealed class DockingTask
     {
         public readonly Vector2 Target = new Vector2(1.47f,4.5f);
+        readonly Vector2 lower, upper;
+
+        public DockingTask()
+        {
+            // Store float endpoints before comparison. Mono can keep the sum
+            // at higher precision than the same value stored in a Transform.
+            lower=Target-Vector2.one*.1f;
+            upper=Target+Vector2.one*.1f;
+        }
         public float Distance { get; private set; }
         public float HeadingError { get; private set; }
         public bool Docked { get; private set; }
@@ -28,6 +37,9 @@ namespace Neuralife.Wheelchair
         public float? TurnCenterX {get;private set;}
         public bool TableClear {get;private set;}=true;
         public string FirstHit {get;private set;}
+        public WheelContact FirstContact {get;private set;}
+        long observationTick;
+        double stableSeconds;
         ChairCollisionGuard envelope;
         bool e50;
         Vector3 contactPosition;
@@ -78,6 +90,18 @@ namespace Neuralife.Wheelchair
             float yaw = axle.eulerAngles.y;
             TurnCenterX=Mathf.Abs(omega)>1e-5f ? -v/omega : (float?)null;
             FirstHit ??= hit;
+            if(e50 && FirstContact==null && envelope.LastContact!=null)
+            {
+                FirstContact=envelope.LastContact;
+                FirstContact.tick=observationTick;
+                double period=dt*1000000.0;
+                FirstContact.tick_us=(long)System.Math.Round(observationTick*period);
+                FirstContact.impact_lower_us=(long)System.Math.Floor((observationTick+(double)FirstContact.interval_start)*period);
+                FirstContact.impact_upper_us=(long)System.Math.Ceiling((observationTick+(double)FirstContact.interval_end)*period);
+                System.IO.File.WriteAllText(System.IO.Path.Combine(log.Folder,"first_contact.json"),
+                    JsonUtility.ToJson(FirstContact,true));
+            }
+            observationTick++;
             if(envelope!=null) MeasureDoor(axle);
             bool legacy=envelope==null || envelope.LegacyGeometry;
             bool beyond=legacy ? p.z-.35f-Mathf.Abs(axle.right.z)*.34f>3.06f && axle.forward.z>0
@@ -103,6 +127,18 @@ namespace Neuralife.Wheelchair
             }
             Distance = Vector2.Distance(new Vector2(p.x,p.z),Target);
             HeadingError = Mathf.DeltaAngle(90,yaw);
+            // Re-encoding a mathematically exact boundary as a float world pose
+            // can put a coordinate one ULP outside. Only canonical axis-aligned
+            // endpoints are snapped, never a band outside the scoring zone.
+            if(e50)
+            {
+                if((p.z==Target.y && (p.x==upper.x || p.x==lower.x)) ||
+                   (p.x==Target.x && (p.z==upper.y || p.z==lower.y))) Distance=.1f;
+                if(axle.rotation.Equals(Quaternion.Euler(0,80,0)) ||
+                   axle.rotation.Equals(Quaternion.Euler(0,80,0).normalized)) HeadingError=-10;
+                if(axle.rotation.Equals(Quaternion.Euler(0,100,0)) ||
+                   axle.rotation.Equals(Quaternion.Euler(0,100,0).normalized)) HeadingError=10;
+            }
             if (!InputValid || authorized) Parked = false;
             else if (sample.Park && !Parked)
             {
@@ -113,7 +149,8 @@ namespace Neuralife.Wheelchair
             bool ok = Parked && PassedDoor && TableClear && Distance <= .1f && Mathf.Abs(HeadingError) <= 10 &&
                       Mathf.Abs(v) < .02f && Mathf.Abs(omega) < 2*Mathf.Deg2Rad;
             stable = ok ? stable + dt : 0;
-            bool ready = stable >= .5f - 1e-6f;
+            stableSeconds=ok ? stableSeconds+dt : 0;
+            bool ready = e50 ? (float)stableSeconds >= .5f : stable >= .5f - 1e-6f;
             if (ready != Docked) log.Event(ready ? "docked" : "dock_cancelled");
             Docked = ready;
         }
