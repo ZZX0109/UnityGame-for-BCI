@@ -1051,12 +1051,12 @@ namespace Neuralife.VirtualHand.PlayTests
                     legacy?"Legacy":"Reference","PicoGrip"):destination;
                 bool compareLanding=study=="Sector4" || study=="Sector2" || study=="Base12" || study=="Base16" || study=="Velocity12";
                 bool motion=study=="Step" || study=="Smooth" || study=="Sync";
-                bool skinStudy=study=="Skin" || study=="Palm" || study=="Palm51";
+                bool skinStudy=study=="Skin" || study=="Palm" || study=="Palm51" || study=="SamePalm";
                 bool align=study=="Cadence" || compareLanding || motion || skinStudy;
                 string arm=study=="Cadence"?"Firm":study;
                 string landing=compareLanding?(reference?"Stock":study):null;
                 string drive=compareLanding||motion||skinStudy?"Normal":reference?(arm=="Firm"?"Normal":null):arm;
-                yield return Once(action,root,i,legacy,priorOpening,drive,align,landing,motion?(reference?"Raw":study):null,skinStudy?(reference?0f:study=="Palm51" ? .0051f : study=="Palm" ? .0042f : .0015f):(float?)null,study=="Palm" || study=="Palm51");
+                yield return Once(action,root,i,legacy,priorOpening,drive,align,landing,motion?(reference?"Raw":study):null,skinStudy?(reference || study=="SamePalm" ? 0f : study=="Palm51" ? .0051f : study=="Palm" ? .0042f : .0015f):(float?)null,study=="Palm" || study=="Palm51" || study=="SamePalm");
                 if(align && order==1)
                 {
                     var key=action+"-"+i;
@@ -1078,6 +1078,9 @@ namespace Neuralife.VirtualHand.PlayTests
             }
             Assert.IsEmpty(failures,string.Join("\n",failures));
         }
+
+        [UnityTest,Explicit("Two unmodified displays, same inputs and phase"),Timeout(900000)]
+        public IEnumerator RepeatOriginalPalm()=>Run(Action.ReverseOpen,"SamePalm");
 
         [UnityTest,Explicit("Metacarpal display envelope"),Timeout(900000)] public IEnumerator Palm51Lift()=>Run(Action.Lift,"Palm51");
         [UnityTest,Explicit("Metacarpal display envelope"),Timeout(900000)] public IEnumerator Palm51Rotate()=>Run(Action.Rotate,"Palm51");
