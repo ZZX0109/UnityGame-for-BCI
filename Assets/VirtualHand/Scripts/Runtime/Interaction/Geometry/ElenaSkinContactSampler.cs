@@ -615,10 +615,31 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             internal bool Enters(Collider hull,Matrix4x4 delta)
             {
                 var bounds=hull.bounds;
-                if(Minimum(null,delta,bounds.center,bounds.extents)>=0)return false;
-                for(int i=0;i<_points.Count;i++){
-                    var p=delta.MultiplyPoint3x4(_points[i]);
-                    if(bounds.Contains(p) && (hull.ClosestPoint(p)-p).sqrMagnitude<1e-12f)return true;
+                var center=bounds.center;
+                var half=bounds.extents;
+                var relative=delta;
+                relative.m03-=center.x;
+                relative.m13-=center.y;
+                relative.m23-=center.z;
+                // Outside uses a box with equal X/Z extents. Enclose the
+                // entire hull and pad only the broad-phase comparisons.
+                float radius=Mathf.Max(half.x,half.z)+.00001f;
+                bool interior=false, contact=false;
+                for (int b=0; b<_blocks.Length; b++)
+                {
+                    if (Outside(_blocks[b],relative,radius,half.y+.00001f)!=0) continue;
+                    int end=Math.Min((b+1)*Block,_points.Count);
+                    for (int i=b*Block; i<end; i++)
+                    {
+                        Vector3 p=delta.MultiplyPoint3x4(_array!=null?_array[i]:_points[i]);
+                        // Keep the original strict bounds test distinct from
+                        // the inclusive closest-point test. Different vertices
+                        // can satisfy the two conditions.
+                        if (!interior && TableClearance(p-center,half)<0f) interior=true;
+                        if (!contact && bounds.Contains(p) &&
+                            (hull.ClosestPoint(p)-p).sqrMagnitude<1e-12f) contact=true;
+                        if (interior && contact) return true;
+                    }
                 }
                 return false;
             }
@@ -641,6 +662,13 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                     return Minimum(prop, prop.transform.worldToLocalMatrix * delta,
                         Vector3.zero, half, float.PositiveInfinity, true) - reserve;
                 }
+                // A cylindrical handle has a separate tool guard. Its enclosing
+                // box also bounds signed distance from below, even inside the
+                // rim. Keep the full minimum (including positive distances).
+                if (compound && prop.shape == GraspGeometryTarget.SurfaceShape.Cylinder &&
+                    prop.SolidProfile == null)
+                    return Minimum(prop, prop.transform.worldToLocalMatrix * delta, Vector3.zero,
+                        prop.DimensionsM * .5f, float.PositiveInfinity, true) - reserve;
                 if (compound) return MeasurePropClearance(prop, _points, delta) - reserve;
                 return Prop(prop, delta, reserve) - reserve;
             }

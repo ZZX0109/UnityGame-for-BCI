@@ -92,6 +92,127 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void WorkpieceGuardMatchesConvexPointQueriesIncludingBoundsOnlyContact()
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                var hull = go.AddComponent<MeshCollider>();
+                hull.sharedMesh = go.GetComponent<MeshFilter>().sharedMesh;
+                hull.convex = true;
+                go.transform.localScale = new Vector3(.075f,.069f,.104f);
+                var sweep = new ElenaSkinContactSampler.SkinSweep();
+                var points = new Vector3[8193];
+                var rng = new System.Random(603);
+                float Next() => (float)rng.NextDouble() * 2 - 1;
+                for (int i=0; i<points.Length-1; i++) points[i]=new Vector3(.25f+.02f*Next(),.04f*Next(),.05f*Next());
+                for (int n=0; n<96; ++n)
+                {
+                    go.transform.SetPositionAndRotation(new Vector3(.01f,.02f,-.015f),
+                        n==0 ? Quaternion.identity : Quaternion.Euler(15*Next(),55+20*Next(),35*Next()));
+                    Physics.SyncTransforms();
+                    var b = hull.bounds;
+                    var delta = n==0 ? Matrix4x4.identity : Matrix4x4.TRS(
+                        new Vector3(.03f*Next(),.04f*Next(),.02f*Next()),
+                        Quaternion.Euler(45*Next(),60*Next(),15*Next()),Vector3.one);
+                    var v = n==0 ? new Vector3(b.max.x,b.center.y,b.center.z) :
+                        n%3==0 ? b.center : n%3==1 ? Vector3.Lerp(b.center,b.max,.95f) :
+                        b.center + Vector3.Scale(b.extents,new Vector3(Next(),Next(),Next())*1.05f);
+                    points[points.Length-1]=delta.inverse.MultiplyPoint3x4(v);
+                    bool interior=false, contact=false;
+                    foreach (var point in points)
+                    {
+                        var p=delta.MultiplyPoint3x4(point);
+                        interior |= ElenaSkinContactSampler.TableClearance(p-b.center,b.extents)<0;
+                        contact |= b.Contains(p) && (hull.ClosestPoint(p)-p).sqrMagnitude<1e-12f;
+                    }
+                    sweep.Prepare(points);
+                    Assert.AreEqual(interior && contact,sweep.Enters(hull,delta),$"sample {n}");
+                }
+                var timer=new System.Diagnostics.Stopwatch();
+                long bytes=System.GC.GetAllocatedBytesForCurrentThread();
+                int inside=0;
+                points[points.Length-1]=hull.bounds.center;
+                sweep.Prepare(points);
+                timer.Start();
+                for(int i=0;i<512;i++) if (sweep.Enters(hull,Matrix4x4.identity)) inside++;
+                timer.Stop();
+                bytes=System.GC.GetAllocatedBytesForCurrentThread()-bytes;
+                Assert.AreEqual(512,inside);
+                Debug.Log($"[ToolHull] queries={inside} points={points.Length} ms={timer.Elapsed.TotalMilliseconds:F3} bytes={bytes}");
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        [Test]
+        public void CompoundHandleMatchesFullScanAtBothEndsAndAcrossTheWall()
+        {
+            var go = new GameObject("compound tool contacts");
+            try
+            {
+                var handle = go.AddComponent<GraspGeometryTarget>();
+                handle.shape = GraspGeometryTarget.SurfaceShape.Cylinder;
+                handle.cylinderRadiusM = .025f;
+                handle.cylinderHeightM = .061f;
+                handle.FingerStopOffsetM = .0005f;
+                var sweep = new ElenaSkinContactSampler.SkinSweep();
+                var points = new Vector3[8193];
+                var rng = new System.Random(605);
+                float Noise() => (float)rng.NextDouble() * 2 - 1;
+                var delta = Matrix4x4.TRS(new Vector3(.014f,.021f,-.013f),
+                    Quaternion.Euler(64,37,18),Vector3.one);
+                go.transform.SetPositionAndRotation(new Vector3(.18f,.072f,.195f),
+                    Quaternion.Euler(0,55,0)*Quaternion.Euler(0,0,80));
+                var toSkin = delta.inverse * go.transform.localToWorldMatrix;
+                // Distant patches, followed by one vertex in a partial final
+                // block. Preserve positive gaps too, including full rejection.
+                for (int i = 0; i < points.Length-1; i++)
+                {
+                    var p = new Vector3(.099f+.012f*Noise(),.016f*Noise(),.024f*Noise());
+                    points[i] = toSkin.MultiplyPoint3x4(p);
+                }
+                void Check()
+                {
+                    sweep.Prepare(points);
+                    float expected = ElenaSkinContactSampler.MeasurePropClearance(handle,points,delta)
+                        - handle.FingerStopOffsetM;
+                    Assert.AreEqual(expected,sweep.FingerGap(handle,delta,compound:true));
+                }
+                points[8192] = points[0];
+                Check();
+                foreach (float wall in new[]{0f,.002f})
+                {
+                    handle.wallM = wall;
+                    foreach (float y in new[]{-.0305f,0f,.0305f})
+                    for (int i = -36; i <= 36; i++)
+                    {
+                        float offset = .0001f*i;
+                        points[8192] = toSkin.MultiplyPoint3x4(new Vector3(.025f+offset,y+offset,0));
+                        Check();
+                    }
+                }
+                // Also exercise active blocks with a mix of inside and outside samples.
+                handle.wallM = 0f;
+                for (int n = 0; n < 72; n++)
+                {
+                    for (int i = 0; i < 1024; i++)
+                        points[i] = toSkin.MultiplyPoint3x4(new Vector3(.026f+.008f*Noise(),
+                            .038f*Noise(),.018f*Noise()));
+                    Check();
+                }
+                var timer = new System.Diagnostics.Stopwatch();
+                float checksum = 0;
+                long bytes = System.GC.GetAllocatedBytesForCurrentThread();
+                timer.Start();
+                for (int i = 0; i < 512; i++) checksum += sweep.FingerGap(handle,delta,compound:true);
+                timer.Stop();
+                bytes = System.GC.GetAllocatedBytesForCurrentThread()-bytes;
+                Debug.Log($"[ToolGap] queries=512 points={points.Length} ms={timer.Elapsed.TotalMilliseconds:F3} bytes={bytes} checksum={checksum:R}");
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        [Test]
         public void BottleProfileMatchesSegmentProjectionIncludingSeams()
         {
             var go=new GameObject("Bottle profile reference");
