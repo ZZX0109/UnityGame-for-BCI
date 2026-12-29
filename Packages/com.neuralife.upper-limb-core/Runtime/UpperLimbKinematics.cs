@@ -1054,6 +1054,8 @@ namespace Neuralife.VirtualHand.UpperLimb
         public int maxIterations;
         // Reserve the last few iterations for the wrist when elbow placement is secondary.
         [System.NonSerialized] public int wristRefinementIterations;
+        // Optional convergence goal. The original admission test is unchanged.
+        [System.NonSerialized] public float wristRefinementGoalM;
         public float damping;
         public float maximumStepDeg;
         public float finiteDifferenceDeg;
@@ -1076,6 +1078,7 @@ namespace Neuralife.VirtualHand.UpperLimb
 
         public bool IsValid => maxIterations > 0 && maxIterations <= 200 &&
             wristRefinementIterations >= 0 && wristRefinementIterations < maxIterations &&
+            wristRefinementGoalM >= 0f && wristRefinementGoalM <= positionToleranceM &&
             IsFinite(damping) && damping > 0f && damping <= 10f &&
             IsFinite(maximumStepDeg) && maximumStepDeg > 0f && maximumStepDeg <= 45f &&
             IsFinite(finiteDifferenceDeg) && finiteDifferenceDeg > 0.001f && finiteDifferenceDeg <= 5f &&
@@ -1370,6 +1373,8 @@ namespace Neuralife.VirtualHand.UpperLimb
             float damping = options.damping;
             float requestedPoleWeight = options.elbowPoleWeight;
             int refinementStart = options.maxIterations - options.wristRefinementIterations;
+            float goal = options.wristRefinementGoalM > 0f
+                ? options.wristRefinementGoalM : options.positionToleranceM;
             int iterations = 0;
 
             for (; iterations < options.maxIterations; iterations++)
@@ -1386,7 +1391,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 bool elbowPoleSatisfied = options.elbowPoleWeight <= 0f ||
                     elbowPoleResidualM <= Mathf.Min(options.positionToleranceM,
                         ElbowPoleConvergenceToleranceMeters);
-                if (positionErrorM <= options.positionToleranceM &&
+                if (positionErrorM <= goal &&
                     orientationErrorDeg <= options.orientationToleranceDeg &&
                     elbowPoleSatisfied)
                     break;

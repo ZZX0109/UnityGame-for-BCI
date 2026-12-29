@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using Neuralife.VirtualHand.Experiments.PhysicalGrasp;
 using UnityEngine;
 using Neuralife.VirtualHand.Interaction.Geometry;
 
@@ -6,6 +7,37 @@ namespace Neuralife.VirtualHand.Tests
 {
     public class HoiGeometryTests
     {
+        [Test]
+        public void DeskRollNeedsLoadAndDoesNotBrakeYaw()
+        {
+            Vector3 Impulse(Vector3 spin, float load) => DeskCylinderRollingResistance.RollingImpulse(
+                spin, Vector3.up, Quaternion.identity, Vector3.one * .00003f, load, .04f);
+            Assert.AreEqual(Vector3.zero, Impulse(Vector3.right, 0f));
+            Assert.AreEqual(Vector3.zero, Impulse(Vector3.up, 1f));
+            Vector3 fast = Impulse(new Vector3(-12, 6, 0), .007f);
+            Assert.That(fast.x, Is.EqualTo(.05f * .04f * .007f).Within(1e-10f));
+            Assert.That(fast.y, Is.Zero);
+            Assert.That(fast.z, Is.Zero);
+        }
+
+        [TestCase(0f)]
+        [TestCase(47f)]
+        [TestCase(90f)]
+        public void EndAndSideRollingCannotReverseOrAddEnergy(float tilt)
+        {
+            Quaternion q = Quaternion.AngleAxis(tilt, Vector3.forward);
+            Vector3 inertia = new Vector3(.00007f, .000028f, .00007f);
+            Vector3 spin = new Vector3(.001f, 0, -.002f);
+            Vector3 impulse = DeskCylinderRollingResistance.RollingImpulse(spin, Vector3.up, q, inertia, .007f, .04f);
+            Assert.Less(Vector3.Dot(spin, impulse), 0f);
+            Vector3 before = Quaternion.Inverse(q) * spin;
+            Vector3 local = Quaternion.Inverse(q) * impulse;
+            Vector3 after = before + new Vector3(local.x/inertia.x, local.y/inertia.y, local.z/inertia.z);
+            Assert.That(Vector3.Dot(before, after), Is.EqualTo(0f).Within(1e-10f));
+            float TwiceEnergy(Vector3 w) => Vector3.Dot(w, Vector3.Scale(inertia, w));
+            Assert.Less(TwiceEnergy(after), TwiceEnergy(before));
+        }
+
         [Test]
         public void WristBroadPhaseMatchesExhaustiveSignedPenetration()
         {

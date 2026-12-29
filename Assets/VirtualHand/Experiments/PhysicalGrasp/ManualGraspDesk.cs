@@ -8,6 +8,8 @@ using Neuralife.VirtualHand.Interaction.Grasp.Physics;
 using Neuralife.VirtualHand.UpperLimb;
 using UnityEngine;
 
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Neuralife.VirtualHand.Tests")]
+
 namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 {
     public enum ManualGraspState
@@ -134,7 +136,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             wristIk.positionToleranceM = 0.0003f;
             wristIk.orientationToleranceDeg = 5f;
             wristIk.elbowPoleWeight = 0.12f;
-            if (taskBodies == null)
+            // Reserve two thirds of a thin wall's 0.15 mm contact margin for the
+            // loaded joint and skin. A normal 0.3 mm IK stop can consume it all.
+            bool vessels = taskBodies != null && taskBodies.Length > 1 && taskBodies.All(body =>
+                body && body.TryGetComponent<GraspGeometryTarget>(out var target) && target.wallM > 0f);
+            if (vessels) wristIk.wristRefinementGoalM = .00005f;
+            if (taskBodies == null || vessels)
             {
                 wristIk.wristRefinementIterations = 8;
                 wristIk.maxIterations += wristIk.wristRefinementIterations;
@@ -151,6 +158,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             for (int i = 0; i < Wrists.Length; i++)
             {
                 HandRigDriver driver = Wrists[i].GetComponentInChildren<HandRigDriver>(true);
+                driver.GuardVesselOpposition = vessels;
                 var sampler = driver.gameObject.AddComponent<ElenaSkinContactSampler>();
                 sampler.hand = (FingerContactHand)i;
                 sampler.handDriver = driver;
@@ -580,23 +588,44 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _radius = radius;
         }
 
-        void OnCollisionStay(Collision collision)
+        void OnCollisionEnter(Collision collision) => ResistRoll(collision);
+        void OnCollisionStay(Collision collision) => ResistRoll(collision);
+
+        void ResistRoll(Collision collision)
         {
             if (collision.collider != _table || _body.isKinematic || _body.IsSleeping()) return;
-            Vector3 axis = transform.up;
-            if (Mathf.Abs(axis.y) > 0.1f) return;
             for (int i = 0; i < collision.contactCount; ++i)
             {
                 ContactPoint contact = collision.GetContact(i);
-                if (contact.normal.y < .95f || contact.separation > .0001f) continue;
-                // Torque = Crr * m * g * r, axial inertia = m * r² / 2.
-                const float rollingCoefficient = .05f;
-                float limit = 2f * rollingCoefficient * Mathf.Abs(Physics.gravity.y) / _radius;
-                float rate = Vector3.Dot(_body.angularVelocity, axis);
-                float deceleration = Mathf.Clamp(rate / Time.fixedDeltaTime, -limit, limit);
-                _body.AddTorque(-axis * deceleration, ForceMode.Acceleration);
+                // PhysX reports pre-solve separation. Restrict the impulse
+                // to the existing contact envelope, excluding distant CCD hits.
+                if (contact.normal.y < .95f ||
+                    contact.separation > contact.thisCollider.contactOffset + _table.contactOffset) continue;
+
+                // The rim can roll over an end before the cylinder lies flat.
+                // Use the measured normal impulse once per manifold. No load
+                // means no resistance, including speculative contacts in air.
+                float load = Mathf.Abs(Vector3.Dot(collision.impulse, contact.normal));
+                Vector3 impulse = RollingImpulse(_body.angularVelocity, contact.normal,
+                    _body.rotation * _body.inertiaTensorRotation, _body.inertiaTensor, load, _radius);
+                if (impulse.sqrMagnitude > 0f) _body.AddTorque(impulse, ForceMode.Impulse);
                 break;
             }
+        }
+
+        internal static Vector3 RollingImpulse(Vector3 spin, Vector3 normal,
+            Quaternion principalAxes, Vector3 inertia, float normalImpulse, float radius)
+        {
+            const float rollingCoefficient = .05f;
+            Vector3 roll = Vector3.ProjectOnPlane(spin, normal);
+            float rate = roll.magnitude;
+            if (rate <= 1e-6f || normalImpulse <= 0f || radius <= 0f ||
+                inertia.x <= 0f || inertia.y <= 0f || inertia.z <= 0f) return Vector3.zero;
+            Vector3 axis = roll / rate;
+            Vector3 u = Quaternion.Inverse(principalAxes) * axis;
+            float inverseInertia = u.x*u.x/inertia.x + u.y*u.y/inertia.y + u.z*u.z/inertia.z;
+            // Bound angular impulse by Crr * r * Jn and never reverse the roll.
+            return -axis * Mathf.Min(rate / inverseInertia, rollingCoefficient * radius * normalImpulse);
         }
     }
 }

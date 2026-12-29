@@ -574,6 +574,8 @@ namespace Neuralife.VirtualHand
             return true;
         }
 
+        internal bool GuardVesselOpposition { get; set; }
+
         void ApplyGraspConstrainedControls(float[] requested)
         {
             var geometry = GraspDeskSampler.ReadDeskState();
@@ -626,6 +628,10 @@ namespace Neuralife.VirtualHand
                 }
                 for (int channel = first; channel < first + 4; channel++)
                     _target[channel] = Mathf.Lerp(_current[channel], requested[channel], safe);
+                if (GuardVesselOpposition && first == 4 && safe < 1f &&
+                    !useFixedThumbOppositionReference && _nativeOppositionControl >= 0 &&
+                    requested[first] > _target[first])
+                    RelieveOpposition(requested, clearance);
                 bool rolling = (RollingPads & (1 << (first/4))) != 0;
                 if (SlidingSurface && (safe < 1f || rolling))
                     SlideAtContact(first, requested, clearance, rolling);
@@ -644,6 +650,33 @@ namespace Neuralife.VirtualHand
                 _blockedFingerControls ??= new float[_current.Length];
                 Array.Copy(requested, _blockedFingerControls, _current.Length);
                 _blockedFingerGeometry = GraspDeskSampler.ReadDeskState();
+            }
+        }
+
+        // The native thumb aims at the moving index. An index curl can
+        // therefore drive a stationary thumb into a thin wall. Trade a small
+        // amount of thumb flexion for index travel, checking the entire skin.
+        void RelieveOpposition(float[] requested, float clearance)
+        {
+            Vector4 index = new Vector4(_target[4], _target[5], _target[6], _target[7]);
+            Vector4 remaining = new Vector4(requested[4], requested[5], requested[6], requested[7]) - index;
+            float budget = Mathf.Min(.005f, remaining.magnitude);
+            if (budget < .00001f) return;
+            Vector4 step = remaining.normalized * budget;
+            for (int joint = 0; joint < 3; joint++)
+            {
+                float start = _target[joint];
+                for (int part = 1; part <= 4; part++)
+                {
+                    _target[joint] = Mathf.Max(0f, start - budget * part * .25f);
+                    ApplyPose(_target);
+                    if (GraspDeskSampler.FingerLimit(clearance) < clearance) break;
+                    for (int k = 0; k < 4; k++) _target[4 + k] = index[k] + step[k];
+                    ApplyPose(_target);
+                    if (GraspDeskSampler.FingerLimit(clearance) >= clearance) return;
+                    for (int k = 0; k < 4; k++) _target[4 + k] = index[k];
+                }
+                _target[joint] = start;
             }
         }
 
