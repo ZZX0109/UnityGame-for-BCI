@@ -109,8 +109,128 @@ namespace GooseCove.Sorting.Tests
             yield return null;
             Assert.IsTrue(entries.Exists(e => e.action == "start" && e.source == "W02"));
             Assert.IsFalse(game.BeginHold(game.Epoch, 1, 0, 0, true, true));
+            Assert.IsFalse(game.CancelHold(game.Epoch, 1, 0, 0));
             Assert.AreEqual(-1, game.Held);
             Assert.AreEqual(0, game.Groups);
+        }
+
+        [TestCase(.044999, GooseSample.Fresh)]
+        [TestCase(.045, GooseSample.Lost)]
+        [TestCase(.045001, GooseSample.Lost)]
+        public void W02AgeAndFrameGapAreStrict(double elapsed, GooseSample expected)
+        {
+            var clock = new GooseFrameClock();
+            clock.Reset(1, 0);
+            Assert.AreEqual(expected, clock.Accept(1, 1, 0, elapsed));
+            clock.Reset(2, 0);
+            Assert.AreEqual(GooseSample.Fresh, clock.Accept(2, 1, 0, 0));
+            Assert.AreEqual(GooseSample.Reused, clock.Accept(2, 1, 0, .001));
+            Assert.AreEqual(expected, clock.Accept(2, 2, elapsed, elapsed));
+            Assert.AreEqual(GooseSample.Lost, clock.Accept(2, 1, 0, elapsed));
+        }
+
+        [TestCase(.149999, true)]
+        [TestCase(.150, true)]
+        [TestCase(.150001, false)]
+        public void CarryObservationGapIsInclusive(double elapsed, bool accepted)
+        {
+            var session = new GooseSession();
+            session.Reset(GooseInput.ExternalHold, .025f);
+            Assert.IsTrue(session.Begin(session.Epoch, 1, 0, 0, 0, true, true, false));
+            Assert.AreEqual(accepted, session.Sample(session.Epoch, 1, 0, 0, elapsed, .025f, false, true, true));
+            Assert.AreEqual(accepted, session.Lifted);
+            Assert.AreEqual(accepted ? 0 : -1, session.Held);
+        }
+
+        [UnityTest]
+        public IEnumerator ExternalCancellationRequiresCurrentOwnerAndCannotScore()
+        {
+            root = new GameObject("External cancellation test");
+            var game = root.AddComponent<GooseTable>();
+            game.initialInput = GooseInput.ExternalHold;
+            game.fixedSeed = 73;
+            var events = new List<GooseTable.Entry>();
+            game.Recorded += events.Add;
+            yield return null;
+            var tray = root.transform.Find("Goose Cove/Drop volume").position;
+            for (int hand = 0; hand < 2; hand++)
+            {
+                game.NewRound();
+                long epoch = game.Epoch;
+                var home = game.Anchor(0);
+                events.Clear();
+                Assert.IsTrue(game.BeginHold(epoch, 1, 0, hand, true, true));
+                Assert.IsFalse(game.BeginHold(epoch, 2, 0, 1 - hand, true, true));
+                Assert.IsFalse(game.CancelHold(epoch - 1, 1, 0, hand));
+                Assert.IsFalse(game.CancelHold(epoch, 2, 0, hand));
+                Assert.IsFalse(game.CancelHold(epoch, 1, 1, hand));
+                Assert.IsFalse(game.CancelHold(epoch, 1, 0, 1 - hand));
+                Assert.IsFalse(game.CancelHold(epoch, 1, 0, hand, (GooseCancelReason)99));
+                Assert.IsTrue(game.Observe(epoch, 1, 0, hand, home + Vector3.up * .05f, true, true));
+                Assert.IsTrue(game.Observe(epoch, 1, 0, hand, tray, true, true));
+                Assert.IsTrue(game.CancelHold(epoch, 1, 0, hand, GooseCancelReason.TrackingLost));
+                Assert.IsFalse(game.CancelHold(epoch, 1, 0, hand));
+                Assert.AreEqual(GooseResult.Rejected, game.Release(epoch, 1, 0, hand, tray, true, true));
+                Assert.AreEqual(home, game.Anchor(0));
+                Assert.AreEqual(-1, game.Held);
+                Assert.AreEqual(GoosePlace.Table, game.Place(0));
+                Assert.AreEqual(1, events.FindAll(e => e.action == "tracking_lost").Count);
+                Assert.AreEqual(1, events.FindAll(e => e.action == "auto_return").Count);
+                Assert.IsFalse(events.Exists(e => e.action == "opening_observed" || e.stores > 0));
+                Assert.IsFalse(game.BeginHold(epoch, 1, 0, hand, true, true));
+                Assert.IsTrue(game.BeginHold(epoch, 3, 0, hand, true, true));
+                Assert.IsTrue(game.CancelHold(epoch, 3, 0, hand, GooseCancelReason.SupportLost));
+                Assert.IsTrue(events.Exists(e => e.action == "support_lost" && e.ticket == 3));
+                Assert.IsTrue(game.BeginHold(epoch, 4, 0, hand, true, true));
+                game.NewRound();
+                Assert.IsTrue(game.BeginHold(game.Epoch, 4, 0, hand, true, true));
+                Assert.IsFalse(game.CancelHold(epoch, 4, 0, hand));
+                Assert.IsTrue(game.CancelHold(game.Epoch, 4, 0, hand));
+                Assert.IsTrue(events.Exists(e => e.action == "stale_or_owner_changed" && e.ticket == 4));
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator InterruptedExternalTransferCannotResumeOnItsOldTicket()
+        {
+            root = new GameObject("External interruption test");
+            var game = root.AddComponent<GooseTable>();
+            game.initialInput = GooseInput.ExternalHold;
+            var events = new List<GooseTable.Entry>();
+            game.Recorded += events.Add;
+            yield return null;
+            var tray = root.transform.Find("Goose Cove/Drop volume").position;
+            for (int step = 0; step < 4; step++)
+            {
+                long epoch = game.Epoch;
+                long ticket = step + 1;
+                Assert.IsTrue(game.BeginHold(epoch, ticket, 0, 1, true, true));
+                Assert.IsTrue(game.Observe(epoch, ticket, 0, 1, game.Anchor(0) + Vector3.up * .05f, true, true));
+                Assert.IsTrue(game.Observe(epoch, ticket, 0, 1, tray, true, true));
+                switch (step)
+                {
+                    case 0:
+                        game.SendMessage("OnApplicationPause", true);
+                        game.SendMessage("OnApplicationPause", false);
+                        break;
+                    case 1:
+                        game.SendMessage("OnApplicationFocus", false);
+                        game.SendMessage("OnApplicationFocus", true);
+                        break;
+                    case 2:
+                        game.Recenter();
+                        break;
+                    case 3:
+                        game.enabled = false;
+                        game.enabled = true;
+                        break;
+                }
+                Assert.Greater(game.Epoch, epoch);
+                Assert.AreEqual(-1, game.Held);
+                Assert.AreEqual(GooseResult.Rejected, game.Release(epoch, ticket, 0, 1, tray, true, true));
+            }
+            Assert.AreEqual(4, events.FindAll(e => e.action == "auto_return").Count);
+            Assert.IsFalse(events.Exists(e => e.action == "opening_observed" || e.stores > 0));
         }
 
         [UnityTest]

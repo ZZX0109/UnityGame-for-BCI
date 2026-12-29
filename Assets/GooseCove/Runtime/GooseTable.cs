@@ -5,6 +5,8 @@ using UnityEngine.XR;
 
 namespace GooseCove.Sorting
 {
+    public enum GooseCancelReason { Aborted, TrackingLost, SupportLost }
+
     // Add to an empty scene. All game objects are owned by this instance.
     [DisallowMultipleComponent]
     public sealed class GooseTable : MonoBehaviour
@@ -143,6 +145,13 @@ namespace GooseCove.Sorting
         }
 
         void OnApplicationQuit() => Finish("quit");
+
+        void OnGUI()
+        {
+            if (Mode != GooseInput.Mouse || !Application.CanStreamedLevelBeLoaded("Breakfast")) return;
+            if (GUI.Button(new Rect(18, 18, 160, 46), "<  Breakfast"))
+                UnityEngine.SceneManagement.SceneManager.LoadScene("Breakfast");
+        }
 
         void OnDestroy()
         {
@@ -364,6 +373,23 @@ namespace GooseCove.Sorting
 
         public bool BeginHold(long epoch, long ticket, int id, int hand, bool fresh, bool confirmed)
             => CustomHold && BeginTransfer(epoch, ticket, id, hand, fresh, confirmed);
+
+        // Revoke only the matching external binding. Never synthesize an opening or move to a release pose.
+        public bool CancelHold(long epoch, long ticket, int id, int hand,
+                               GooseCancelReason reason = GooseCancelReason.Aborted)
+        {
+            if (!CustomHold || useW02 || !Session.Current(epoch, ticket, id) || Session.Hand != hand)
+                return false;
+            // Keep the goose-cove/2 failure vocabulary understood by round_trace.py.
+            switch (reason)
+            {
+                case GooseCancelReason.Aborted: Cancel("stale_or_owner_changed"); break;
+                case GooseCancelReason.TrackingLost: Cancel("tracking_lost"); break;
+                case GooseCancelReason.SupportLost: Cancel("support_lost"); break;
+                default: return false;
+            }
+            return true;
+        }
 
         internal bool BeginTransfer(long epoch, long ticket, int id, int hand, bool fresh, bool confirmed)
         {

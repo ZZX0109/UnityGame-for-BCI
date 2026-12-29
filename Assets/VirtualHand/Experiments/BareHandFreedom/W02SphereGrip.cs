@@ -30,7 +30,7 @@ namespace Neuralife.VirtualHand
         public long Sequence => source ? source.DynamicSequence : -1;
         public double Timestamp => source.DynamicAt;
         public Vector3 Center => prop.Body.position;
-        public bool Supported => prop.Held && prop.Holder == (SeatedHandSide)side &&
+        public bool Supported => prop.Held && prop.Holder == (TrackedTasks.SeatedHandSide)side &&
             !prop.SecondHolder.HasValue && prop.SupportMask != 0 && contact.PairBits(side) != 0 &&
             contact.Phase == TrackedDesk.Contact.GripPhase.Held;
         public bool Opened => !prop.Held && contact.Phase == TrackedDesk.Contact.GripPhase.Opened &&
