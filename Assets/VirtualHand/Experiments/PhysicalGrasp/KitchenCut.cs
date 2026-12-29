@@ -266,6 +266,117 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             mesh.Clear();mesh.SetVertices(vertices);mesh.SetUVs(0,uv);mesh.subMeshCount=2;
             mesh.SetTriangles(shell,0);mesh.SetTriangles(ends,1);mesh.RecalculateNormals();
         }
+        // The visible mesh can have >800 extreme points. PhysX truncates
+        // that hull. Keep the rendering and mass calculation at full resolution
+        // and bound collision cooking to 8 x 16 points (<=252 triangular faces).
+        static readonly float[] SectionMm={37,58,90,104,113,118};
+        static void CookShape(Mesh collider,Mesh visible,float loMm,float hiMm,bool slice=false)
+        {
+            int n=slice?20:16, down=n/2;
+            const float skin=.00004f;
+            float floor=Mathf.Max(-.044f,visible.bounds.min.y-skin);
+            var z=new List<float>(8){loMm*.001f};
+            if(slice)
+            {
+                // Detached slices get their own sections on actual render rings.
+                // Concentrate samples near the tapered tip without exceeding 120 points.
+                int count=Mathf.CeilToInt((hiMm-loMm)/2);
+                for(int j=1;j<5;j++)
+                {
+                    float t=1-j/5f;
+                    int k=Mathf.RoundToInt((1-(hiMm>=119.99f?Mathf.Pow(t,1.45f):t))*count);
+                    float depth=Mathf.Lerp(loMm,hiMm,k/(float)count)*.001f;
+                    if(k<count && depth>z[z.Count-1])z.Add(depth);
+                }
+            }
+            else foreach(float mm in SectionMm)
+                if(mm>loMm+.5f && mm<hiMm-.5f)z.Add(mm*.001f);
+            z.Add(hiMm*.001f);
+            var normal=new Vector2[n];
+            var support=new float[n*z.Count];
+            var pad=new float[support.Length];
+            for(int j=0;j<n;j++)
+            {
+                float a=2*Mathf.PI*j/n;
+                normal[j]=new Vector2(-Mathf.Sin(a),Mathf.Cos(a));
+            }
+            for(int i=0;i<z.Count;i++)
+            {
+                for(int j=0;j<n;j++)support[n*i+j]=float.NegativeInfinity;
+                for(int k=0;k<48;k++)
+                {
+                    Vector2 v=Ring(z[i]*1000f,2*Mathf.PI*k/48);
+                    for(int j=0;j<n;j++)
+                        support[n*i+j]=Mathf.Max(support[n*i+j],Vector2.Dot(v,normal[j]));
+                }
+            }
+
+            // Corresponding edges share a normal. Increase their support at
+            // both ends by the largest deficit of any intervening skin vertex.
+            var vertices=visible.vertices;
+            int Interval(float depth)
+            {
+                int i=0;
+                while(i+2<z.Count && depth>z[i+1])i++;
+                return i;
+            }
+            foreach(var p in vertices)
+            {
+                if(p.z<z[0])continue;
+                int i=Interval(p.z);
+                float t=Mathf.InverseLerp(z[i],z[i+1],p.z);
+                for(int j=0;j<n;j++)
+                {
+                    int a=n*i+j,b=a+n;
+                    float deficit=Vector2.Dot(p,normal[j])-Mathf.Lerp(support[a],support[b],t);
+                    pad[a]=Mathf.Max(pad[a],deficit);
+                    pad[b]=Mathf.Max(pad[b],deficit);
+                }
+            }
+            for(int i=0;i<support.Length;i++)
+            {
+                support[i]+=pad[i]+skin;
+                if(i%n==down)support[i]=Mathf.Min(-floor,support[i]);
+            }
+            // Never expand through the board. If one endpoint is on the
+            // floor, the adjacent endpoint carries the remaining correction.
+            foreach(var p in vertices)
+            {
+                if(p.z<z[0])continue;
+                int i=Interval(p.z),a=n*i+down,b=a+n;
+                float t=Mathf.InverseLerp(z[i],z[i+1],p.z);
+                float delta=-p.y-Mathf.Lerp(support[a],support[b],t);
+                if(delta<=0f)continue;
+                if(t<1f)support[a]=Mathf.Min(-floor,support[a]+delta/(1f-t));
+                if(t>0f)support[b]=Mathf.Min(-floor,support[b]+delta/t);
+            }
+
+            var points=new Vector3[support.Length];
+            var triangles=new List<int>((points.Length-2)*6);
+            float angle=2*Mathf.PI/n;
+            for(int i=0;i<z.Count;i++)
+            for(int j=0;j<n;j++)
+            {
+                int a=i*n+j,b=i*n+(j+1)%n;
+                Vector2 axis=normal[j];
+                float along=(support[b]-support[a]*Mathf.Cos(angle))/Mathf.Sin(angle);
+                Vector2 q=axis*support[a]+new Vector2(-axis.y,axis.x)*along;
+                points[a]=new Vector3(q.x,Mathf.Max(floor,q.y),z[i]);
+                if(i>0){
+                    triangles.Add(a-n);triangles.Add(b-n);triangles.Add(b);
+                    triangles.Add(a-n);triangles.Add(b);triangles.Add(a);
+                }
+            }
+            int last=points.Length-n;
+            for(int j=1;j<n-1;j++){
+                triangles.Add(0);triangles.Add(j+1);triangles.Add(j);
+                triangles.Add(last);triangles.Add(last+j);triangles.Add(last+j+1);
+            }
+            collider.Clear();
+            collider.vertices=points;
+            collider.SetTriangles(triangles,0);
+        }
+
         static float Volume(Mesh mesh)
         {
             var v=mesh.vertices;var t=mesh.triangles;
@@ -279,7 +390,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Shape(main,-44,end*1000);
             if(!tail){tail=new Mesh{name="Cuttable end"};assets.Add(tail);}
             workpiece.sharedMesh=null;
-            Shape(tail,16,end*1000);
+            CookShape(tail,main,16,end*1000);
             workpiece.sharedMesh=tail;
             food.Body.ResetCenterOfMass();
             food.Body.ResetInertiaTensor();
@@ -293,7 +404,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             var mesh=Surface(piece.transform,"Slice",peel,flesh);
             Shape(mesh,lo*1000,hi*1000);
             var col=piece.AddComponent<MeshCollider>();
-            col.sharedMesh=mesh;col.convex=true;col.contactOffset=.0003f;
+            var hull=new Mesh{name="Separated section"};
+            assets.Add(hull);
+            CookShape(hull,mesh,lo*1000,hi*1000,true);
+            col.convex=true;col.sharedMesh=hull;col.contactOffset=.0003f;
             // Separating impulse from the blade wedge. Pieces settle on the board.
             var body=piece.AddComponent<Rigidbody>();
             body.mass=Mathf.Clamp(InitialMass*Volume(mesh)/initialVolume,.0001f,food.Body.mass-.0001f);
