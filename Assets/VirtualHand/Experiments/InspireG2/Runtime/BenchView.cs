@@ -8,7 +8,7 @@ namespace Neuralife.G2
 {
     public sealed partial class BenchView
     {
-        readonly Transform[] actual=new Transform[32],goal=new Transform[32],dots=new Transform[8];
+        readonly Transform[] actual=new Transform[32],goal=new Transform[32],dots;
         readonly List<UnityEngine.Object> owned=new List<UnityEngine.Object>();
         readonly Camera cam;
         readonly Transform block,foam,probe,table,shadow,landing;
@@ -56,18 +56,51 @@ namespace Neuralife.G2
             var mesh=new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32,vertices=v,triangles=t};
             mesh.RecalculateNormals();mesh.RecalculateBounds();owned.Add(mesh);return mesh;
         }
+        // Keep the authorized desktop mesh outside Assets and the distributed player.
+        static BinaryReader OpenGeometry(string name,int length,string digest)
+        {
+            Stream stream=null;
+            try
+            {
+                var asset=Resources.Load<TextAsset>(name);
+                if(asset)stream=new MemoryStream(asset.bytes,false);
+#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
+                else
+                {
+                    var path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                                          "Neuralife","Models",name+".bytes");
+                    if(!File.Exists(path))return null;
+                    stream=File.OpenRead(path);
+                }
+#else
+                else return null;
+#endif
+                using(var sha=System.Security.Cryptography.SHA256.Create())
+                    if(stream.Length!=length || BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","")!=digest)
+                        throw new InvalidDataException("model revision mismatch");
+                stream.Position=0;
+                return new BinaryReader(stream);
+            }
+            catch(Exception e) when(e is IOException || e is InvalidDataException || e is UnauthorizedAccessException)
+            {
+                stream?.Dispose();
+                Debug.LogWarning("[G2] "+name+" unavailable: "+e.Message);
+                return null;
+            }
+        }
         public BenchView(Transform root,Camera camera,Mechanism m)
         {
             cam=camera;fk=new FK(m);desired=new FK(m);
             var white=Paint(new Color(.68f,.75f,.82f));var dark=Paint(new Color(.24f,.31f,.4f));
             idle=Paint(new Color(.09f,.47f,.55f));active=Paint(new Color(1,.39f,.07f));missing=Paint(Color.gray);
             var ghost=Paint(new Color(.13f,.8f,.95f,.29f));
-            var asset=Resources.Load<TextAsset>("G2Geometry");detailed=asset;
-            using(var b=asset?new BinaryReader(new MemoryStream(asset.bytes)):null)
+            var b=OpenGeometry("G2Geometry",35979488,"255834CC908F62432D662F304BB6B7733BB024DF2669EE4E5C5A97D5C9463403");
+            detailed=b!=null;
+            using(b)
             for(int i=0;i<32;i++)
             {
                 var link=m.nodes[i];
-                Mesh mesh=asset?Read(b):null;
+                Mesh mesh=detailed?Read(b):null;
                 var mat=link.link.Contains("sensor")?idle:link.drive>=0||link.link.Contains("palm")?white:dark;
                 for(int k=0;k<2;k++)
                 {
@@ -78,28 +111,10 @@ namespace Neuralife.G2
                         g.AddComponent<MeshFilter>().sharedMesh=mesh;
                         g.AddComponent<MeshRenderer>().sharedMaterial=paint;
                     }
-                    else
-                    {
-                        if(i==1)
-                        {
-                            var palm=Shape(PrimitiveType.Cube,g.transform,paint,1);
-                            palm.localPosition=World(new Vector3(.006f,0,.089f));palm.localScale=new Vector3(.082f,.123f,.031f);
-                        }
-                        if(i>1 && i<30)
-                        {
-                            Shape(PrimitiveType.Sphere,g.transform,paint,.014f);
-                            foreach(var child in m.nodes)if(child.parent==i)
-                            {
-                                var d=World(child.p);
-                                var rod=Shape(PrimitiveType.Cylinder,g.transform,paint,.012f);
-                                rod.localPosition=d*.5f;rod.localRotation=Quaternion.FromToRotation(Vector3.up,d);
-                                rod.localScale=new Vector3(.013f,d.magnitude*.5f,.013f);
-                            }
-                        }
-                    }
                 }
             }
-            for(int j=0;j<8;j++)dots[j]=Shape(PrimitiveType.Sphere,root,idle,.009f);
+            dots=new Transform[detailed?8:0];
+            for(int j=0;j<dots.Length;j++)dots[j]=Shape(PrimitiveType.Sphere,root,idle,.009f);
             // This is a support plane for the payload, not a solid desk collider
             // for the wrist. Show a reference grid rather than hiding the base.
             table=new GameObject("Landing surface").transform;table.SetParent(root,false);
@@ -171,14 +186,14 @@ namespace Neuralife.G2
                 goal[i].gameObject.SetActive(showHand&&overlay&&changed);
                 if(target!=null)goal[i].SetLocalPositionAndRotation(World((arm?.goal??hand)+(arm?.rotation??attitude)*desired.p[i]),World((arm?.rotation??attitude)*desired.r[i]));
             }
-            for(int i=0;i<8;i++)
+            for(int i=0;i<dots.Length;i++)
             {
                 var zone=f?.zones[i];
                 var mat=f==null||!f.valid||zone==null||!zone.valid?missing:zone.level>0?active:idle;
                 dots[i].gameObject.SetActive(showHand&&!arena);
                 dots[i].localPosition=World(hand+fk.pad[i]+fk.normal[i]*FK.Radius);
                 dots[i].GetComponent<Renderer>().sharedMaterial=mat;
-                if(detailed&&i<5)actual[fk.sensors[i]].GetComponent<Renderer>().sharedMaterial=mat;
+                if(i<5)actual[fk.sensors[i]].GetComponent<Renderer>().sharedMaterial=mat;
             }
             block.gameObject.SetActive(setup.fixture==Fixture.Cylinder);
             probe.gameObject.SetActive(setup.fixture==Fixture.Probe&&!setup.selfTest);

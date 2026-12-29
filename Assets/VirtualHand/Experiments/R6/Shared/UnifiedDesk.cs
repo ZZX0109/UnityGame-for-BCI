@@ -137,6 +137,12 @@ namespace Neuralife.Integration
         }
         System.Collections.IEnumerator Start(){
             string[] args=Environment.GetCommandLineArgs();
+            // InspireLab consumes the existing -g2-arm option after its scene is loaded.
+            if(Array.IndexOf(args,"-g2-arm")>=0){
+                yield return null;
+                Open(ArmIndex);
+                yield break;
+            }
             if(Array.IndexOf(args,"--e50")>=0 || Array.IndexOf(args,"--wheelchair-replay")>=0){
                 yield return null;
                 OpenChair(Array.IndexOf(args,"--e50")>=0);
@@ -290,7 +296,7 @@ namespace Neuralife.Integration
             }else Panel?.Advance(Time.unscaledDeltaTime);
         }
         void OnGUI(){
-            if(current==ArmIndex&&armRequested)GUI.Label(new Rect(12,Screen.height-30,Screen.width-24,26),revision+"  T / DEX / RH5 R / SIM / proxy / offline / F1 menu");
+            if(current==ArmIndex&&armRequested)GUI.Label(new Rect(12,Screen.height-30,Screen.width-24,26),revision+"  T / DEX / RH5 R / SIM / offline / F1 menu");
             if(current!=0||loading)return;
             var old=GUI.skin.font;
             GUI.skin.font=font;

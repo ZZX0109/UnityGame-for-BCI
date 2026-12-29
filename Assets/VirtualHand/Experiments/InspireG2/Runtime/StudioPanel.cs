@@ -64,7 +64,9 @@ namespace Neuralife.G2
         {
             GUI.matrix=Matrix4x4.Scale(new Vector3(Screen.width/1440f,Screen.height/900f,1));
             Fill(0,0,1440,171,Dark);Fill(0,171,26,491,Dark);Fill(869,171,571,491,Dark);Fill(0,662,1440,238,Dark);
-            Text(28,16,440,"NEURALIFE   /   EEG Studio",25,White,true);Text(470,17,398,view!=null&&route!=0&&(!view.detailed||route==2&&!view.meshes)?"简化模型   ·   仅软件仿真":"软件仿真   ·   实体输出关闭",17,Mint,true);
+            Text(28,16,440,"NEURALIFE   /   EEG Studio",25,White,true);
+            Text(470,17,398,view!=null&&route!=0&&!view.detailed?"RH5 网格未加载   ·   仅软件仿真":
+                view!=null&&route==2&&!view.meshes?"七轴臂网格未加载   ·   仅软件仿真":"软件仿真   ·   实体输出关闭",17,Mint,true);
             Text(912,17,492,error!=""?error:state,17,Gold,true);Fill(28,62,1384,1,"263a50");
             if(error!=""||motion==null||feedback==null)return;
             string[] tabs={"人体双臂","RH5   DG2","七轴臂 + RH5"};

@@ -1,4 +1,3 @@
-using System.IO;
 using UnityEngine;
 using static Neuralife.G2.FK;
 
@@ -9,7 +8,7 @@ namespace Neuralife.G2
         Transform robot,plate,aimFrame,landmark,hit;
         readonly Transform[] links=new Transform[7],axes=new Transform[7],proxies=new Transform[7];
         DexArm visual;
-        public bool meshes,showAxes=true,showProxies;
+        public bool meshes,showAxes,showProxies;
         public int cameraMode;
 
         void BuildArm()
@@ -20,32 +19,21 @@ namespace Neuralife.G2
             var navy=Paint(new Color(.16f,.26f,.38f));
             var guide=Paint(new Color(.04f,.88f,.77f,.32f));
             var copper=Paint(new Color(1,.52f,.13f));
-            // Neutral fixture indicates the fixed waist frame. It has no drive.
-            var shoulder=visual.root.position+ArmModel.Vec(visual.model.joints[0].p);
-            var anchor=Shape(PrimitiveType.Cube,robot,navy,1);
-            anchor.name="Fixed shoulder stand (illustration)";
-            anchor.localPosition=World(new Vector3(shoulder.x,shoulder.y+.081f,shoulder.z*.5f));
-            anchor.localScale=new Vector3(.055f,shoulder.z,.062f);
-            var bridge=Shape(PrimitiveType.Cylinder,robot,navy,1);
-            bridge.localPosition=World(shoulder+Vector3.up*.044f);
-            bridge.localRotation=Quaternion.FromToRotation(Vector3.up,Vector3.right);
-            bridge.localScale=new Vector3(.067f,.044f,.067f);
-            var foot=Shape(PrimitiveType.Cube,robot,navy,1);
-            foot.localPosition=World(new Vector3(shoulder.x,shoulder.y+.081f,0));
-            foot.localScale=new Vector3(.122f,.017f,.145f);
-            var asset=Resources.Load<TextAsset>("ArmGeometry");meshes=asset;
-            using(var reader=asset?new BinaryReader(new MemoryStream(asset.bytes)):null)
-            for(int i=0;i<7;i++)
+            using var reader=OpenGeometry("ArmGeometry",29664188,"52EDF57273779AAF87500CE4AD2D8D2D115E70F5827BC7E155CF090887057F5B");
+            meshes=reader!=null;
+            if(meshes)BuildStand(navy);
+            for(int i=0;i<links.Length;i++)
             {
                 var link=links[i]=Node(robot,visual.model.joints[i].link);
-                if(asset)
+                if(meshes)
                 {
                     link.gameObject.AddComponent<MeshFilter>().sharedMesh=Read(reader);
                     link.gameObject.AddComponent<MeshRenderer>().sharedMaterial=i%2==0?silver:navy;
                 }
                 axes[i]=Shape(PrimitiveType.Cylinder,robot,copper,1);
-                proxies[i]=Shape(PrimitiveType.Capsule,robot,meshes?guide:silver,1);
+                proxies[i]=Shape(PrimitiveType.Capsule,robot,guide,1);
             }
+            Debug.Log("[G2] DEX arm mesh="+meshes+" hand mesh="+detailed);
             plate=Shape(PrimitiveType.Cube,robot,Paint(new Color(.93f,.2f,.08f,.7f)),1);
             plate.localPosition=World(ArmClearance.Plate);
             plate.localScale=2*new Vector3(ArmClearance.Half.y,ArmClearance.Half.z,ArmClearance.Half.x);
@@ -60,6 +48,22 @@ namespace Neuralife.G2
                 rod.localPosition=axis*.018f;rod.localScale=new Vector3(.002f,.018f,.002f);
             }
             landmark=Shape(PrimitiveType.Cylinder,robot,guide,1);
+        }
+        void BuildStand(Material navy)
+        {
+            // Neutral fixture indicates the fixed waist frame. It has no drive.
+            var shoulder=visual.root.position+ArmModel.Vec(visual.model.joints[0].p);
+            var anchor=Shape(PrimitiveType.Cube,robot,navy,1);
+            anchor.name="Fixed shoulder stand (illustration)";
+            anchor.localPosition=World(new Vector3(shoulder.x,shoulder.y+.081f,shoulder.z*.5f));
+            anchor.localScale=new Vector3(.055f,shoulder.z,.062f);
+            var bridge=Shape(PrimitiveType.Cylinder,robot,navy,1);
+            bridge.localPosition=World(shoulder+Vector3.up*.044f);
+            bridge.localRotation=Quaternion.FromToRotation(Vector3.up,Vector3.right);
+            bridge.localScale=new Vector3(.067f,.044f,.067f);
+            var foot=Shape(PrimitiveType.Cube,robot,navy,1);
+            foot.localPosition=World(new Vector3(shoulder.x,shoulder.y+.081f,0));
+            foot.localScale=new Vector3(.122f,.017f,.145f);
         }
         public void DisplayStudio(float[] q,Setup s,ArmState state)
         {
@@ -97,7 +101,7 @@ namespace Neuralife.G2
                 axes[i].gameObject.SetActive(showAxes);
                 axes[i].SetLocalPositionAndRotation(World(p),Quaternion.FromToRotation(Vector3.up,World(visual.axes[i])));
                 axes[i].localScale=new Vector3(.0035f,.071f,.0035f);
-                proxies[i].gameObject.SetActive(showProxies||!meshes);
+                proxies[i].gameObject.SetActive(showProxies);
                 proxies[i].SetLocalPositionAndRotation(World(p)+delta*.5f,Quaternion.FromToRotation(Vector3.up,delta));
                 float d=2*ArmClearance.Radius[i];
                 proxies[i].localScale=new Vector3(d,(delta.magnitude+d)*.5f,d);
