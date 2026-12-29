@@ -542,7 +542,7 @@ namespace Neuralife.VirtualHand
         internal float EdgeExtension { get; set; }
         internal bool WidePinch { get; set; }
         bool edgeGrip;
-        float? loadedArch;
+        float? loadedArch, wrapArch;
 
         // The native palm arch is normally the mean MCP flexion. With
         // several pads already loaded against a plane, letting an unloaded
@@ -818,6 +818,10 @@ namespace Neuralife.VirtualHand
             float clearance = GraspDeskSampler.FingerLimit();
             if (float.IsNegativeInfinity(clearance) || float.IsNaN(clearance))
                 return;
+            // An MCP drives both a finger and the shared palm arch. Resolve
+            // the digits first so a loaded web does not lock all four MCPs.
+            if (SideGripWrap && !loadedArch.HasValue)
+                wrapArch ??= MeanArch(_current);
             Array.Copy(_current, _target, _current.Length);
             for (int first = 0; first < _current.Length; first += 4)
             {
@@ -885,6 +889,19 @@ namespace Neuralife.VirtualHand
                 inputArc = 0;
             }
             bool moved = !_current.SequenceEqual(_target);
+            if (wrapArch.HasValue && SideGripWrap && !loadedArch.HasValue)
+            {
+                float prior = wrapArch.Value;
+                float desiredArch = MeanArch(_target);
+                if (prior != desiredArch)
+                {
+                    wrapArch = Mathf.MoveTowards(prior,desiredArch,.04f);
+                    ApplyPose(_target);
+                    if (GraspDeskSampler.FingerLimit(clearance) >= clearance)
+                        moved = true;
+                    else wrapArch = prior;
+                }
+            }
             Array.Copy(_target, _current, _current.Length);
             ApplyPose(_current);
             EvaluateSelfIntersection();
@@ -1068,7 +1085,7 @@ namespace Neuralife.VirtualHand
 #if UNITY_EDITOR
         // Values only. The observer receives no control buffers and cannot return a decision.
         internal Action<int,int,float,float,float,Vector4,Vector4,Vector4> FingerRefused;
-        internal Vector2 ProbeArch => new Vector2(loadedArch ?? MeanArch(_current), loadedArch ?? MeanArch(_target));
+        internal Vector2 ProbeArch => new Vector2(loadedArch ?? wrapArch ?? MeanArch(_current), loadedArch ?? wrapArch ?? MeanArch(_target));
         static Vector4 FingerSlice(float[] v, int f) => new Vector4(v[f],v[f+1],v[f+2],v[f+3]);
 #endif
         bool TestGraspFinger(int first, float[] requested, float amount, float minimumClearance)
@@ -1410,7 +1427,7 @@ namespace Neuralife.VirtualHand
         {
             if (control >= 0) return Mathf.Clamp01(v[control]);
             if (control == -2)
-                return loadedArch ?? MeanArch(v);
+                return loadedArch ?? wrapArch ?? MeanArch(v);
             if (control == -3)
             {
                 float sum = Mathf.Clamp01(v[0]) + Mathf.Clamp01(v[1]) + Mathf.Clamp01(v[2]);
