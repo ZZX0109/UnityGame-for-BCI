@@ -36,5 +36,27 @@ body.innerHTML='<h2>RH5 · 开掌标定下的独立指尖误差</h2><p>位置单
 listen(()=>{const a=d.hand.filter(r=>r.method===val('method')&&r.series===val('series'));el('out').innerHTML=table(['指尖','中位','P95','最大','最大误差姿势','方向均值 rad'],a.map(r=>[title(r.digit),fmt(r.median_mm),fmt(r.p95_mm),fmt(r.max_mm),title(r.worst),fmt(r.mean_angle_rad,3)]))+'<div class="note">共 '+a[0].n+' 帧　·　限位帧 '+a[0].saturation_frames+'　·　未收敛 '+a[0].nonconverged+'。NA 表示原方法未提供求解状态。</div>'})}
 function fault(){
 const s=d.solver;body.innerHTML='<h2>授权与独立积分</h2><p>联动索引只读 A、C、D 合成事件。仅记录 B 的辅助建议，不写入外部系统。故障不计为任务完成。</p>'+table(['故障','检测时刻 ms','锁止原因','停后新增'],d.faults.slice(1,11).map(x=>[x.faults,x.detected_ms,x.reason,x.post_stop]))+'<div class="note">另测 45 个双故障组合。MuJoCo '+s.mujoco+' 对照 '+s.steps+' 个单肘与肩肘步。杯子支撑有 '+s.cup.support_differences+' / '+s.cup.steps+' 步不同，首差 '+s.cup.first_difference_ms+' ms。接触掩码为外部输入。</div>'}
-const views=[fit,assist,seat,windowView,hand,fault];['装配间隙','辅助策略','座位范围','失撑回放','RH5 误差','联动保护'].forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>{for(const x of el('nav').children)x.setAttribute('aria-pressed',x===b);views[i]()};el('nav').append(b)});el('nav').firstChild.click()
+Object.assign(names,{primary:'主组',held:'留出',edge:'边界',need_observed:'观察上拍进展',pads64:'五项 · 64 次上限',all:'全部位置'});
+function reduction(){
+body.innerHTML='<h2>同输入下减少辅助</h2><p>比较无助力、计时策略和上一拍无辅助时的观察策略。每项为独立合成输入，训练强度不代表真人用力。</p>'+pick('part','分组',['primary','held','edge'],'held')+'<div id="out"></div>';
+listen(()=>{
+const a=d.follow.filter(r=>r.group===val('part')),policies=['none','need_time','need_observed'];
+const rows=uniq(a,'strength').map(s=>{const at=a.filter(r=>r.strength===s);
+return [s,...policies.map(p=>{const k=at.filter(r=>r.policy===p);return k.filter(r=>ok(r.complete)).length+' / '+k.length}),
+...policies.slice(1).map(p=>{const k=at.filter(r=>r.policy===p);return fmt(k.reduce((u,v)=>u+Number(v.assist_ms),0)/k.length,0)})]});
+const loss=a.filter(r=>!ok(r.complete)&&r.policy==='need_observed');
+el('out').innerHTML=table(['强度','无助力','计时','观察','计时均值 ms','观察均值 ms'],rows)+'<div class="note">'+(loss.length?loss.map(r=>'种子 '+r.seed+'　'+r.first_ms+' ms　'+title(r.failure)+'　'+fmt(r.slip_mm,3)+' mm').join('<br>'):'观察组未检出失败')+'</div><p>另一个降低阈值的方案在 40 条弱输入中均提前松手，未采用。</p>'})}
+function registerView(){
+body.innerHTML='<h2>装偏后重新定位</h2><p>每组各 144 条路径，比较原始状态和配准后背板向腕侧 7 mm、背高 20 mm。假触、漏触比较人体指尖与机构末端的几何判断。</p>'+pick('part','分组',['primary','held'],'held')+'<div id="out"></div>';
+listen(()=>{const a=d.offsets.filter(x=>x.split===val('part'));
+el('out').innerHTML=table(['方案','干涉路径','假触','漏触','总指帧','最小间隙 mm','最大绑距 mm'],a.map(x=>[x.condition==='registered'?'配准候选':'原装偏',x.clash+' / '+x.paths,x.false_touch,x.missed,x.tested,fmt(x.gap_mm,3),fmt(x.strap_mm,3)]))+'<p>按固定姿势逐帧检查。零干涉仍可能有误触。材料、张力与压力均未测量。</p>'})}
+function padView(){
+body.innerHTML='<h2>掌系指尖与圆柱</h2><p>固定 21 帧，五个指尖。离线改变圆柱位置，不把物体输入求解器。每个坐标仅计算一次手姿。</p><div class="filters">'+pick('gesture','动作',['cylinder','pinch'],'cylinder')+pick('px','横向 mm',['all',...uniq(d.grid,'x_mm')],'all')+pick('pz','高度 mm',['all',...uniq(d.grid,'z_mm')],'all')+'</div><div id="out"></div>';
+listen(()=>{const a=d.grid.filter(r=>r.gesture===val('gesture')&&['px','pz'].every(k=>val(k)==='all'||val(k)===r[k==='px'?'x_mm':'z_mm']));
+const rows=uniq(a,'method').map(m=>{const hits=a.filter(r=>r.method===m),sum=k=>hits.reduce((u,r)=>u+Number(r[k]),0);
+return [title(m),sum('reference')+' / '+sum('tested'),sum('false_touch'),sum('missed'),sum('false_touch')+sum('missed'),m==='optimized'?'未知':uniq(hits.filter(r=>r.nonconverged==='1'),'frame').length]});
+el('out').innerHTML=table(['策略','参照接触','假触','漏触','总误判','未收敛帧'],rows)+'<div class="note">首轮单位置 x 40、z 145 mm 没有参照接触。此处为后续网格。单位 mm，未收敛按帧号去重。</div>'})}
+const views=[fit,assist,seat,windowView,hand,fault],tabs=['装配间隙','辅助策略','座位范围','失撑回放','RH5 误差','联动保护'];
+if(d.grid){views.push(reduction,registerView,padView);tabs.push('退让比较','装偏复测','掌系误触')}
+tabs.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>{for(const x of el('nav').children)x.setAttribute('aria-pressed',x===b);views[i]()};el('nav').append(b)});el('nav').firstChild.click()
 </script></html>

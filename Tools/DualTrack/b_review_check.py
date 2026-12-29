@@ -15,8 +15,9 @@ def check(path):
             page.route('http**/*',lambda route:route.abort())
             page.goto(path.resolve().as_uri())
             buttons=page.locator('nav button')
-            assert buttons.count()==6
-            for i in range(6):
+            total=buttons.count()
+            assert total in (6,9)
+            for i in range(total):
                 buttons.nth(i).click()
                 if i==0:
                     assert '导向高度 12.0 mm' in page.inner_text('#detail')
@@ -42,13 +43,28 @@ def check(path):
                     page.select_option('#method','optimized')
                     page.select_option('#series','continuous')
                     assert '40 帧' in page.inner_text('#out')
+                elif i==6:
+                    assert '4216' in page.inner_text('#out')
+                    page.select_option('#part','edge')
+                    assert '0.28' in page.inner_text('#out')
+                elif i==7:
+                    assert '385' in page.inner_text('#out')
+                    page.select_option('#part','primary')
+                    assert '122 / 144' in page.inner_text('#out')
+                elif i==8:
+                    assert '335 / 2625' in page.inner_text('#out')
+                    page.select_option('#gesture','pinch')
+                    assert '274 / 2625' in page.inner_text('#out')
+                    page.select_option('#px','80')
+                    page.select_option('#pz','160')
+                    assert ' / 105' in page.inner_text('#out')
                 else:
                     assert '6840' in page.inner_text('#body')
                 assert not any(x in page.inner_text('#body') for x in ('undefined','NaN'))
                 assert page.evaluate('document.documentElement.scrollWidth')<=width,(width,i)
                 assert not errors,errors
             page.close()
-            print(width,'6/6')
+            print(width,f'{total}/{total}')
         browser.close()
 
 
