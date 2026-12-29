@@ -407,8 +407,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 // workpiece, visual mesh and volume remain unchanged.
                 if(slice)
                 {
-                    if(v.z>=visible.bounds.max.z-.000001f)v.z+=.0002f;
-                    else if(v.z<=visible.bounds.min.z+.000001f)v.z-=.0002f;
+                    // Keep the fresh cut plane coincident with the workpiece.
+                    // A tapered tip also has forward-facing support planes
+                    // between its rings, not only at the final vertex.
+                    if(v.z>visible.bounds.min.z+.000001f &&
+                       (visible.bounds.max.z>.11999f || v.z>=visible.bounds.max.z-.000001f))
+                        v.z+=.0002f;
                 }
                 else if(v.z>.11999f)v.z+=.000035f;
                 points[i]=Vector3.Scale(v-shift,stretch);
@@ -473,7 +477,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             food.Profile.massKg=food.Body.mass=food.Body.mass-body.mass;
             body.velocity=food.Body.GetPointVelocity(body.worldCenterOfMass);
             body.angularVelocity=food.Body.angularVelocity;
-            body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
+            // Account for angular travel when a slice tumbles onto its edge.
+            body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;
             body.AddForceAtPosition(FoodFrame*Vector3.forward*(body.mass*.0875f),food.Position+FoodFrame*Mm(40,20,lo*1000),ForceMode.Impulse);
         }
         public void Dispose()
