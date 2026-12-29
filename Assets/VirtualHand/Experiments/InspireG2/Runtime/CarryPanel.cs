@@ -6,9 +6,11 @@ namespace Neuralife.G2
     public partial class InspireLab
     {
         bool carryPanel;
-        public void StartCarry(bool cylinder=false)
+        public void StartCarry(bool cylinder=false)=>StartCarry(cylinder,false);
+
+        public void StartCarry(bool cylinder,bool freeWrist)
         {
-            setup=new Setup{movable=true,wrap=cylinder,fixture=cylinder?Fixture.Cylinder:Fixture.Foam,
+            setup=new Setup{movable=true,wrap=cylinder,freeReturn=cylinder&&freeWrist,fixture=cylinder?Fixture.Cylinder:Fixture.Foam,
                 diameter=.038f,thickness=cylinder?.10f:.026f};
             knobs=new float[13];pinch=0;
             Switch(Feed.Manual);carryPanel=true;debug=calib=false;speed=1;
@@ -21,6 +23,7 @@ namespace Neuralife.G2
             if(!setup.movable||source!=Feed.Manual)return;
             setup.request=setup.wrap?"Wrap":two?"PinchIK":"Tripod";
             var center=ContactGeometry.Center(setup)+(shown?.motion?.Relative??Vector3.zero);
+            if(shown?.motion!=null)center=Quaternion.Inverse(shown.motion.Attitude)*center;
             knobs=setup.wrap?GraspPose.Wrap(model,setup,center):two?GraspPose.Pinch(model,setup,center):GraspPose.Tripod(model,setup,center);
         }
         public void OpenLoad()
@@ -38,10 +41,13 @@ namespace Neuralife.G2
             T(23,283,"移动物体   /   离线仿真",15,teal);
             if(Btn(23,315,90,"泡棉 26",!setup.wrap)&&setup.wrap)StartCarry(false);
             if(Btn(117,315,90,"圆柱 38",setup.wrap)&&!setup.wrap)StartCarry(true);
-            if(Btn(211,315,86,"重置"))StartCarry(setup.wrap);
-            GUI.enabled=!setup.wrap;
-            if(Btn(23,349,90,"双指捏"))CloseLoad(true);
-            GUI.enabled=true;
+            if(Btn(211,315,86,"重置"))StartCarry(setup.wrap,setup.freeReturn);
+            if(setup.wrap)
+            {
+                if(Btn(23,349,90,setup.freeReturn?"切固定·重置":"切自由·重置"))
+                    StartCarry(true,!setup.freeReturn);
+            }
+            else if(Btn(23,349,90,"双指捏"))CloseLoad(true);
             if(Btn(117,349,90,setup.wrap?"包覆":"三指捏"))CloseLoad();
             if(Btn(211,349,86,"松开"))OpenLoad();
             var goal=setup.handGoal;
@@ -53,7 +59,9 @@ namespace Neuralife.G2
                 T(23,y,label+"   "+v.ToString(format),13);
                 return Slider(141,y,151,v,lo,hi);
             }
-            T(23,419,"腕台目标   /   mm",14,teal);
+            T(23,419,setup.wrap?(setup.freeReturn?"自由腕目标 / mm":"固定腕目标 / mm"):"腕台目标 / mm",14,teal);
+            if(setup.wrap && Btn(166,415,61,"73 mm")){goal.x=-.023f;goal.y=.073f;}
+            if(setup.wrap && Btn(232,415,65,"回零"))goal=Vector3.zero;
             goal.z=.001f*Adjust(446,"高度",goal.z*1000,0,160,"F0");
             goal.y=.001f*Adjust(476,"左右",goal.y*1000,-180,180,"F0");
             goal.x=.001f*Adjust(506,"前后",goal.x*1000,-80,80,"F0");
@@ -69,7 +77,10 @@ namespace Neuralife.G2
             if (setup.wrap && setup.request=="Release")
             {
                 var check = WrapReturnCheck.Measure(shown);
-                T(23,676,check.Caption(),13,check.PalmClear ? teal : amber,274);
+                string info=shown?.motion!=null && Abs(shown.motion.pitchRad)>.001f
+                    ? $"自由腕避让 {shown.motion.pitchRad*Rad2Deg:F1}°"+(check.Blocked?" · 固定腕受阻":"")
+                    : check.Caption();
+                T(23,676,info,13,check.PalmClear ? teal : amber,274);
             }
             else T(23,676,paused?"已暂停，改动将在下一帧生效":"换物体或重置会结束当前录制",13,muted);
         }

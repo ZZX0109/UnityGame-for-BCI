@@ -7,11 +7,11 @@ namespace Neuralife.G2.Tests
     {
         // Drive the ordinary session with hand commands. Do not write a load
         // position, establish grip by fiat, or move the tray or wrist base.
-        static Row LandAndOpen(float lateral, out Session run, out int next)
+        static Row LandAndOpen(float lateral, out Session run, out int next, bool free=false)
         {
             var model = Mechanism.Load();
             var rig = new Session(model);
-            var cfg = new Setup { movable=true, fixture=Fixture.Cylinder, wrap=true,
+            var cfg = new Setup { movable=true, freeReturn=free, fixture=Fixture.Cylinder, wrap=true,
                 thickness=.100f, diameter=.038f, mass=.060f, friction=.85f };
             Row row=null;
             var open = new float[13];
@@ -80,6 +80,47 @@ namespace Neuralife.G2.Tests
             else Assert.Less(last.motion.hand.magnitude,.00015f);
             TestContext.WriteLine(System.FormattableString.Invariant(
                 $"lateral={lateral:R} pad={readout.Pad} gap={readout.GapM:R} measured={last.motion.hand.magnitude:R}"));
+        }
+
+        [TestCase(.073f,true)]
+        [TestCase(.10f,false)]
+        public void FreeWristReturnsWithoutDraggingLoad(float lateral,bool rotate)
+        {
+            var landed=LandAndOpen(lateral,out var run,out var frame,true);
+            var cfg=landed.setup.Copy();
+            var rest=landed.motion.position;
+            var worldCenter=ContactGeometry.Center(cfg)+rest;
+            cfg.handGoal=Vector3.zero;
+            Row last=landed;
+            float worst=float.PositiveInfinity;
+            if(rotate){
+                TestContext.WriteLine($"object {worldCenter.ToString("F6")} hand {last.motion.hand.ToString("F6")}");
+                foreach(var pad in last.feedback.contacts)
+                    TestContext.WriteLine($"{pad.finger} {pad.part} {pad.center.ToString("F6")} {pad.radius:F6}");
+            }
+            for(int i=0;i<70;i++)
+            {
+                double t=frame*.025;
+                float prior=last.motion.pitchRad;
+                last=run.Run(new Sample{source="MANUAL",time=t,frame=frame++,manual=new float[13]},t,false,cfg);
+                var m=last.motion;
+                Assert.True(m.supported&&!m.grip&&last.feedback.valid);
+                Assert.Less(Vector3.Distance(rest,m.position),.0002f);
+                Assert.LessOrEqual(Mathf.Abs(prior-m.pitchRad),.03001f);
+                Assert.LessOrEqual(Mathf.Abs(m.pitchRad),25f*Mathf.Deg2Rad);
+                Assert.True(m.Valid(last.feedback,last.target,cfg));
+                foreach(var pad in last.feedback.contacts)
+                {
+                    float gap=ContactGeometry.Distance(m.hand+m.Attitude*pad.center,cfg,worldCenter,pad.radius,out _,out _);
+                    worst=Mathf.Min(worst,gap);
+                    Assert.That(gap,Is.EqualTo(pad.gap).Within(.000002f));
+                    Assert.GreaterOrEqual(gap,-ContactGeometry.Touch);
+                }
+            }
+            TestContext.WriteLine($"return y={lateral:R} wrist={last.motion.hand.magnitude:R} pitchRad={last.motion.pitchRad:R} minGap={worst:R}");
+            Assert.Less(last.motion.hand.magnitude,.00015f);
+            Assert.AreEqual(rotate,Mathf.Abs(last.motion.pitchRad)>.01f);
+            Assert.AreEqual(rotate,WrapReturnCheck.Measure(last).Blocked);
         }
 
         [Test]
