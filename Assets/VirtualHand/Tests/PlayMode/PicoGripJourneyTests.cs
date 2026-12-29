@@ -201,6 +201,8 @@ namespace Neuralife.VirtualHand.PlayTests
         {
             public int frame,mask,target,scoredSteps;
             public float tablePenetrationMm,bodyPenetrationMm,baseDepthMm,wallDepthMm,tableTopY;
+            public float baseContactOffset;
+            public int velocityIterations;
             public Vector3 velocity,spin;
             public string drive;
             public bool originalOpening;
@@ -225,7 +227,7 @@ namespace Neuralife.VirtualHand.PlayTests
             public string fault;
         }
 
-        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false,bool priorOpening=false,string study=null,bool align=false)
+        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false,bool priorOpening=false,string study=null,bool align=false,string landing=null)
         {
             var path=Path.Combine(dest,action+"-"+attempt);
             Directory.CreateDirectory(path);
@@ -337,6 +339,15 @@ namespace Neuralife.VirtualHand.PlayTests
                     contactProbe.Body=bodies[1];
                 }
                 var colliders=bodies[1].GetComponentsInChildren<Collider>();
+                var floorDisc=landing==null?null:Array.Find(colliders,c=>c is MeshCollider && c.name=="Base");
+                if(landing!=null)
+                {
+                    Assert.NotNull(floorDisc);
+                    Assert.AreEqual(.0008f,floorDisc.contactOffset,1e-7f);
+                    Assert.AreEqual(6,bodies[1].solverVelocityIterations);
+                    Assert.AreEqual(16,bodies[1].solverIterations);
+                    Assert.AreEqual(1200f,cup.linearSpring);
+                }
                 var bottle=action==Action.BottleReturn?bodies[2].GetComponentsInChildren<Collider>():null;
                 if(Two(action)&&!Interruption(action)&&action!=Action.ModerateImpact)
                 {
@@ -374,6 +385,20 @@ namespace Neuralife.VirtualHand.PlayTests
                     frame.fixedDelta=Time.fixedDeltaTime;
                     if(align)
                     {
+                        // Explicit diagnostics only. Isolate the free rigid body,
+                        // after the real release. No changes while held or to inputs.
+                        if(landing!=null)
+                        {
+                            if(!bound && frame.released && ticks.Count>0 && ticks[ticks.Count-1].bound)
+                            {
+                                if(landing=="Base12")floorDisc.contactOffset=.0012f;
+                                else if(landing=="Base16")floorDisc.contactOffset=.0016f;
+                                else if(landing=="Velocity12")bodies[1].solverVelocityIterations=12;
+                                else Assert.AreEqual("Stock",landing);
+                            }
+                            frame.baseContactOffset=floorDisc.contactOffset;
+                            frame.velocityIterations=bodies[1].solverVelocityIterations;
+                        }
                         frame.velocity=bodies[1].velocity;
                         frame.spin=bodies[1].angularVelocity;
                         frame.tableTopY=table.bounds.max.y;
@@ -661,9 +686,12 @@ namespace Neuralife.VirtualHand.PlayTests
                 bool reference=study!=null && (i+order)%2==1;
                 string root=legacy || priorOpening || reference?Path.Combine(Path.GetDirectoryName(destination),
                     legacy?"Legacy":"Reference","PicoGrip"):destination;
-                bool align=study=="Cadence";
-                string arm=align?"Firm":study;
-                yield return Once(action,root,i,legacy,priorOpening,reference?(arm=="Firm"?"Normal":null):arm,align);
+                bool compareLanding=study=="Base12" || study=="Base16" || study=="Velocity12";
+                bool align=study=="Cadence" || compareLanding;
+                string arm=study=="Cadence"?"Firm":study;
+                string landing=compareLanding?(reference?"Stock":study):null;
+                string drive=compareLanding?"Normal":reference?(arm=="Firm"?"Normal":null):arm;
+                yield return Once(action,root,i,legacy,priorOpening,drive,align,landing);
                 if(align && order==1)
                 {
                     var key=action+"-"+i;
@@ -686,6 +714,15 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.IsEmpty(failures,string.Join("\n",failures));
         }
 
+        [UnityTest,Explicit("Free landing comparison"),Timeout(900000)] public IEnumerator Base12RollOpen()=>Run(Action.RollOpen,"Base12");
+        [UnityTest,Explicit("Free landing comparison"),Timeout(900000)] public IEnumerator Base12ReverseOpen()=>Run(Action.ReverseOpen,"Base12");
+        [UnityTest,Explicit("Free landing comparison"),Timeout(900000)] public IEnumerator Base12TiltedRelease()=>Run(Action.TiltedRelease,"Base12");
+        [UnityTest,Explicit("Free landing comparison"),Timeout(900000)] public IEnumerator Base16RollOpen()=>Run(Action.RollOpen,"Base16");
+        [UnityTest,Explicit("Free landing comparison"),Timeout(900000)] public IEnumerator Base16ReverseOpen()=>Run(Action.ReverseOpen,"Base16");
+        [UnityTest,Explicit("Free landing comparison"),Timeout(900000)] public IEnumerator Base16TiltedRelease()=>Run(Action.TiltedRelease,"Base16");
+        [UnityTest,Explicit("Free landing comparison"),Timeout(900000)] public IEnumerator Velocity12RollOpen()=>Run(Action.RollOpen,"Velocity12");
+        [UnityTest,Explicit("Free landing comparison"),Timeout(900000)] public IEnumerator Velocity12ReverseOpen()=>Run(Action.ReverseOpen,"Velocity12");
+        [UnityTest,Explicit("Free landing comparison"),Timeout(900000)] public IEnumerator Velocity12TiltedRelease()=>Run(Action.TiltedRelease,"Velocity12");
         [UnityTest,Explicit("Phase matched vessel practice"),Timeout(900000)] public IEnumerator PhaseForward()=>Run(Action.RollOpen,"Cadence");
         [UnityTest,Explicit("Phase matched vessel practice"),Timeout(900000)] public IEnumerator PhaseReverse()=>Run(Action.ReverseOpen,"Cadence");
         [UnityTest,Explicit("Phase matched vessel practice"),Timeout(900000)] public IEnumerator PhaseTilt()=>Run(Action.TiltedRelease,"Cadence");
