@@ -541,7 +541,10 @@ namespace Neuralife.VirtualHand.PlayTests
             public Pose body,screen;
             public Vector3 velocity,spin;
             public bool attached,free,gravity,unbounded;
-            public float spring,damper,maximum;
+            // A disabled drive can still report float.MaxValue as its cap.
+            // Sum in double and keep the axis order explicit for diagnosis.
+            public double spring,damper,maximum;
+            public int finiteAxes,unboundedAxes,invalidAxes;
             public ReleaseRecord(string phase,Rigidbody rb,ConfigurableJoint joint,ulong sequence)
             {
                 stage=phase; step=sequence;
@@ -555,13 +558,33 @@ namespace Neuralife.VirtualHand.PlayTests
                 free=joint.xMotion==ConfigurableJointMotion.Free && joint.yMotion==ConfigurableJointMotion.Free &&
                     joint.zMotion==ConfigurableJointMotion.Free && joint.angularXMotion==ConfigurableJointMotion.Free &&
                     joint.angularYMotion==ConfigurableJointMotion.Free && joint.angularZMotion==ConfigurableJointMotion.Free;
-                foreach(var drive in new[]{joint.xDrive,joint.yDrive,joint.zDrive,joint.slerpDrive,joint.angularXDrive,joint.angularYZDrive})
+                AddDrive(joint.xDrive,1);
+                AddDrive(joint.yDrive,2);
+                AddDrive(joint.zDrive,4);
+                AddDrive(joint.slerpDrive,8);
+                AddDrive(joint.angularXDrive,16);
+                AddDrive(joint.angularYZDrive,32);
+            }
+
+            void AddDrive(JointDrive drive,int bit)
+            {
+                float k=drive.positionSpring,c=drive.positionDamper,cap=drive.maximumForce;
+                if(float.IsNaN(k)||float.IsInfinity(k)||float.IsNaN(c)||float.IsInfinity(c)||
+                    float.IsNaN(cap)||cap<0)
                 {
-                    spring+=drive.positionSpring;
-                    damper+=drive.positionDamper;
-                    if(float.IsInfinity(drive.maximumForce))unbounded=true;
-                    else maximum+=drive.maximumForce;
+                    invalidAxes|=bit;
+                    return;
                 }
+                spring+=k;
+                damper+=c;
+                if(float.IsPositiveInfinity(cap))
+                {
+                    unbounded=true;
+                    unboundedAxes|=bit;
+                    return;
+                }
+                finiteAxes|=bit;
+                maximum+=cap;
             }
         }
 
@@ -1042,6 +1065,18 @@ namespace Neuralife.VirtualHand.PlayTests
             {
                 Assert.AreEqual(4,retirement.Count,"Left cup must reach a real release");
                 Assert.IsTrue(retirement.TrueForAll(r=>r.gravity));
+                foreach(var row in retirement)
+                {
+                    Assert.AreEqual(0,row.invalidAxes,row.stage);
+                    int observed=row.stage=="retired" ? 0 : 63;
+                    Assert.AreEqual(observed,row.finiteAxes|row.unboundedAxes,row.stage);
+                    Assert.IsFalse(double.IsInfinity(row.maximum)||double.IsNaN(row.maximum),row.stage);
+                    if(row!=retirement[0])
+                    {
+                        Assert.AreEqual(observed,row.finiteAxes,row.stage);
+                        Assert.AreEqual(0d,row.spring+row.damper+row.maximum,row.stage);
+                    }
+                }
                 Assert.IsTrue(retirement[1].free && retirement[2].free && !retirement[1].unbounded);
                 if(retire.Value)
                 {
