@@ -12,7 +12,7 @@
 
 ~~~powershell
 dotnet restore Tools/E50Route --source "$HOME/.nuget/packages" -p:NuGetAudit=false
-$trial = '../E50-C-1229/Candidate/Evidence/Approach/center-387'
+$trial = '../E50-C-1229/Release/Evidence/Approach/center-387'
 dotnet run --no-restore --project Tools/E50Route -- test $trial
 dotnet run --no-build --project Tools/E50Route -- score $trial
 dotnet run --no-build --project Tools/E50Route -- example $trial

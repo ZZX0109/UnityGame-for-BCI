@@ -3,7 +3,7 @@
 先为这一轮 Unity PlayMode 指定独立的 `NEURALIFE_CHAIR_REPORT` 目录。至少运行 `Neuralife.Wheelchair.Tests.IndoorTests.E50ParkingGeometry` 和同类下 `E50CenterProbe` 的四个参数。等待 Unity 关闭日志后在 E50 工程根目录执行下列命令。仅依赖 Python 3.10 或更高版本的标准库。
 
 ```powershell
-python Tools/E50Parking/parking_report.py "../E50-C-1229/Candidate/Evidence"
+python Tools/E50Parking/parking_report.py "../E50-C-1229/Release/Evidence"
 ```
 
 打开该目录的 `parking.html`，或单独查看四张 `parking-*.svg`。脚本仅更新这五个输出文件。需要保留旧图时用新证据目录。页面内的相对链接指向同一目录下的 CSV，原始试次和输出都留在本机。
