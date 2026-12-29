@@ -366,6 +366,16 @@ namespace Neuralife.VirtualHand.UpperLimb
                     leftMotionTarget, rightMotionTarget,
                     out leftMotionTarget, out rightMotionTarget);
             }
+            if (!_motionPaused && ProtectCarriedVessels && _graspProps != null && _graspExecutor)
+            {
+                // A requested vertical wrist translation needs coordinated shoulder,
+                // elbow and wrist increments. Independent axis saturation can tip the
+                // lower rim into the desk or close the wall against a supported digit.
+                if (_leftHasIkTarget && IsLiftingVessel(0, _leftReachableIkTarget))
+                    leftMotionTarget = CoordinateLift(_leftCurrent,leftMotionTarget,maxAcceleration,dt);
+                if (_rightHasIkTarget && IsLiftingVessel(1, _rightReachableIkTarget))
+                    rightMotionTarget = CoordinateLift(_rightCurrent,rightMotionTarget,maxAcceleration,dt);
+            }
             UpperLimbJointAngles stepStartLeft = _leftCurrent;
             UpperLimbJointAngles stepStartRight = _rightCurrent;
             if (!_upperLimbRuntime.TryAdvanceBilateralMotion(
@@ -396,6 +406,41 @@ namespace Neuralife.VirtualHand.UpperLimb
             // A queued revision invalidates the router output until its
             // controls have been applied and would otherwise cancel contact.
             handHost.inputRouter.RouteArticulatedPinchInput(_grant, dt);
+        }
+
+        bool IsLiftingVessel(int index,Vector3 targetBody)
+        {
+            Transform wrist = index==0 ? bodyController.leftWrist : bodyController.rightWrist;
+            if (!wrist || UpperLimbCoordinateFrames.BodyToWorldPosition(bodySpace,targetBody).y<=wrist.position.y)
+                return false;
+            foreach(var prop in _graspProps)
+                if(prop && prop.wallM>0f && prop.cylinderHeightM>.18f &&
+                    _graspExecutor.TryGetBinding(prop.objectId,out var hold) && hold.Valid &&
+                    hold.OwnerHand==_graspSkin[index].hand && !hold.Separated)
+                    return true;
+            return false;
+        }
+
+        // Invert the planner's stopping-distance expression for a shared progress
+        // fraction, bounded by one acceleration increment from rest. The original
+        // motion planner, bilateral sweep and hand/object guards still run.
+        internal static UpperLimbJointAngles CoordinateLift(UpperLimbJointAngles start,
+            UpperLimbJointAngles goal,float acceleration,float dt)
+        {
+            float largest=0f;
+            for(int j=0;j<10;j++)largest=Mathf.Max(largest,Mathf.Abs(goal.Get(j)-start.Get(j)));
+            float step=acceleration*dt*dt;
+            if(!(step>0f && largest>0f))return goal;
+            float travel=Mathf.Min(step,Mathf.Sqrt(step*step+2f*step*largest)-step);
+            float fraction=travel/largest;
+            for(int j=0;j<10;j++)
+            {
+                float d=goal.Get(j)-start.Get(j);
+                float move=Mathf.Abs(d)*fraction;
+                float target=Mathf.Min(Mathf.Abs(d),move+move*move/(2f*step));
+                goal=goal.With(j,start.Get(j)+Mathf.Sign(d)*target);
+            }
+            return goal;
         }
 
         internal void ConfigureGraspSurfaces(ElenaSkinContactSampler[] skin,

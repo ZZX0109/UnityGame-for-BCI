@@ -93,6 +93,7 @@ namespace Neuralife.VirtualHand.PlayTests
                     Assert.True(d.executor.TryGetBinding(id,out var b) && b.Valid &&
                         b.OwnerHand==hand && b.BindingGeneration==first.BindingGeneration);
                     Assert.AreEqual(1,d.executor.ActiveBindingCount);
+                    if(j==0 || j==14)Report("nudge-"+k+"-"+j);
                 }
             }
             Report("lift");

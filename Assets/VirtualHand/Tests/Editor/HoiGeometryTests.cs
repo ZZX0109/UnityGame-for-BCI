@@ -1,11 +1,36 @@
 using NUnit.Framework;
 using UnityEngine;
+using Neuralife.VirtualHand.UpperLimb;
 using Neuralife.VirtualHand.Interaction.Geometry;
 
 namespace Neuralife.VirtualHand.Tests
 {
     public class HoiGeometryTests
     {
+        [TestCase(.01f)]
+        [TestCase(.02f)]
+        public void LoadedLiftKeepsSignedJointRatiosWithinMotionLimits(float dt)
+        {
+            var start=UpperLimbJointAngles.Neutral;
+            var goal=start.With(0,1.6f).With(1,-.4f).With(2,.24f).With(3,-1.1f);
+            var limited=BilateralUpperLimbController.CoordinateLift(start,goal,125f,dt);
+            var velocity=default(UpperLimbJointAnglesRadians);
+            var step=UpperLimbMotionPlanner.Step(UpperLimbJointAnglesRadians.FromDegrees(start),
+                UpperLimbJointAnglesRadians.FromDegrees(limited),ref velocity,out var acceleration,
+                38f*Mathf.Deg2Rad,125f*Mathf.Deg2Rad,dt).ToDegrees();
+            float fraction=step.Get(0)/goal.Get(0);
+            Assert.Greater(fraction,0f);
+            for(int i=0;i<10;i++)
+            {
+                Assert.AreEqual(goal.Get(i)*fraction,step.Get(i),.00001f);
+                Assert.LessOrEqual(Mathf.Abs(step.Get(i)),125f*dt*dt+.00001f);
+                Assert.LessOrEqual(Mathf.Abs(limited.Get(i)),Mathf.Abs(goal.Get(i)));
+            }
+            Assert.True(acceleration.IsFinite);
+            Assert.True(BilateralUpperLimbController.CoordinateLift(goal,goal,125f,dt)
+                .ApproximatelyEquals(goal,0f));
+        }
+
         [Test]
         public void CoupledDragOnlyForFlatBarrel()
         {
