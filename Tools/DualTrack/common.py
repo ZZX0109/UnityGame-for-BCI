@@ -110,7 +110,7 @@ def read_manual(path):
         require(row['seq']==len(samples) and row['side']==doc['side'],'record_order')
         f=Sample(row['seq'],row['ms'],row['ms'],tuple(row['wrist']),
                  ordered(doc['channels'],row['controls']),row['command'],True,
-                 origin='manual-replay',side=side)
+                 origin='manual-replay',side=side,rotation=tuple(row.get('rotation') or (0.,0.,0.,1.)))
         f.validate()
         require(0<=f.ms<=60000 and (0<f.ms-samples[-1].ms<=TIMEOUT if samples else f.ms==0),'capture_gap')
         samples.append(f)

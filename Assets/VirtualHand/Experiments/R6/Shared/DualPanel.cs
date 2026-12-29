@@ -32,7 +32,7 @@ namespace Neuralife.Integration
         [Serializable] public class Pack {public string version,revision;public Pair[] cases;}
         [Serializable] public class InputRow {
             public int seq,ms,side;
-            public float[] wrist,controls;
+            public float[] wrist,controls,rotation;
             public string command;
         }
         [Serializable] public class Snapshot {
@@ -64,6 +64,7 @@ namespace Neuralife.Integration
         float clock,accum;
         public bool Recording {get;private set;}
         public readonly float[] Wrist={-.07f,.05f,.03f};
+        readonly BPractice practice;
         double elapsed;
         public void BeginCapture(){
             if(Page!=0||Recording||State.stopped||State.sealedPath||State.missing)return;
@@ -79,6 +80,7 @@ namespace Neuralife.Integration
             State.recorded.Add(new InputRow{seq=State.recorded.Count,ms=ms,side=State.side,
                 controls=(float[])State.controls.Clone(),wrist=(float[])Wrist.Clone(),
                 command=curl>.05f?"CLOSE":"OPEN"});
+            practice.Rotation(State.recorded[State.recorded.Count-1]);
         }
         public void Seal(){
             if(!Recording||State.recorded.Count<2)return;
@@ -97,7 +99,7 @@ namespace Neuralife.Integration
         string message="";
         public DualPanel(int page,string revision) {
             if(page<0||page>=Titles.Length||page==4)throw new ArgumentOutOfRangeException();
-            Page=page;
+            Page=page;practice=new BPractice(this);
             var resource=Resources.Load<TextAsset>("DualExamples");
             if(!resource)throw new InvalidDataException("缺少 DualExamples");
             Data=JsonUtility.FromJson<Pack>(resource.text);
@@ -120,7 +122,7 @@ namespace Neuralife.Integration
         }
         public int End=>Mathf.Max(Current.R.rows[Current.R.rows.Length-1].ms,Current.T.rows[Current.T.rows.Length-1].ms);
         public void Seek(int ms){if(State.stopped)return;State.ms=Mathf.Clamp(ms,0,End); clock=State.ms;}
-        public void Stop(){Recording=false;Playing=false;State.stopped=true;message="停止锁定 · F5 新建试次";}
+        public void Stop(){practice.Stop();Recording=false;Playing=false;State.stopped=true;message="停止锁定 · F5 新建试次";}
         public void Toggle(){if(!State.stopped)Playing=!Playing;}
         float[] Commands()=>HandSyncTrial.Map(model,SeatedHandSide.Right,HandSyncTrial.Channels,State.controls);
         public void Clutch(){
@@ -135,6 +137,7 @@ namespace Neuralife.Integration
         }
         public void Advance(float seconds){
             if(State.stopped)return;
+            practice.Advance(seconds);
             AdvanceCapture(seconds);
             if(Playing){
                 clock+=seconds*1000;
@@ -165,6 +168,7 @@ namespace Neuralife.Integration
             var check=JsonUtility.FromJson<Snapshot>(File.ReadAllText(path));
             if(check.session!=State.session||check.pair.R.hash!=Current.R.hash||check.ms!=State.ms)
                 throw new InvalidDataException("导出回读失败");
+            if(root==Application.persistentDataPath)BPractice.SaveCapture(check);
             return path;
         }
         static void Bar(float value,float max,Color color){
@@ -213,6 +217,7 @@ namespace Neuralife.Integration
                 if(GUILayout.Button("合拢模板"))Template(.79f);
                 if(GUILayout.Button("张开模板"))Template(0);
                 GUILayout.EndHorizontal();
+                practice.WristRotation();
                 GUILayout.Label($"采样 {State.recorded.Count} 帧    {elapsed:F2} s    限时 60 s · 不补帧");
                 if(Recording){
                     if(GUILayout.Button("结束采样"))Seal();
@@ -294,7 +299,7 @@ namespace Neuralife.Integration
             GUILayout.Label("外骨骼与遥操作    /    "+Titles[Page]+"    •    F1 返回    F5 重开    请先导出");
             bool replay=Page==2||Page>=5;
             GUILayout.Label(State.revision+"    "+State.session.Substring(0,8));
-            GUILayout.Label((replay?"脚本回放 · 右手 · desk-proxy/1 · "+Data.revision.Substring(0,8)+" · "+Current.R.policy:"手动 · 模拟反馈 · 辅助关")+"   仅限本地模拟");
+            GUILayout.Label((practice.Visible?(Page==5?"离线重算 · 只读":"手动仿真 · 逐关节"):replay?"样例回放 · 右手 · 五指聚合 · desk-proxy/1 · "+Data.revision.Substring(0,8)+" · "+Current.R.policy:"手动 · 模拟反馈 · 辅助关")+"   仅限本地模拟");
             GUILayout.BeginHorizontal();
             if(GUILayout.Button("停止并锁定"))Stop();
             if(GUILayout.Button("导出并回读")){
@@ -303,7 +308,7 @@ namespace Neuralife.Integration
             GUILayout.EndHorizontal();
             GUILayout.Label(message);
             GUI.enabled=!State.stopped;
-            if(replay)Playback();else Hand();
+            if(!practice.Draw()){if(replay)Playback();else Hand();}
             GUI.enabled=true;GUILayout.EndScrollView();GUILayout.EndArea();
         }
     }
