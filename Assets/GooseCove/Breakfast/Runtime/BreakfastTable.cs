@@ -22,6 +22,10 @@ namespace GooseCove.Breakfast
         public event Action<BreakfastResult> Finished;
         public string LogPath { get; private set; }
         public string RunId { get; private set; }
+        public int ErrorCount { get; private set; }
+        public bool StationPaused => station!=null && paused;
+        string retryOf;
+        long ActiveMs(long now) => (paused?stopped:now)-start-pausedMs;
         internal bool Synthetic { get; set; }
         public static long Now => (long)(Time.realtimeSinceStartupAsDouble*1000);
         BreakfastView view;
@@ -65,11 +69,12 @@ namespace GooseCove.Breakfast
         // Separate from BindExternal: C provides the permit and camera, the pointer remains
         // a training proxy. External grasp frames and simulated permits stay disabled.
         internal void OpenStation(Camera eye,string id,string mappedSession,long mappedEpoch,
-            Func<long,DockFrame> current,bool synthetic,int orderLevel)
+            Func<long,DockFrame> current,bool synthetic,int orderLevel,string retry=null)
         {
             BindExternal(eye,id,mappedSession,mappedEpoch);
             station=current ?? throw new ArgumentNullException(nameof(current));
             Synthetic=synthetic;
+            retryOf=retry;
             firstLevel=orderLevel;
             Start();
             if (!CheckStation(Now)) throw new InvalidOperationException("Missing locked station");
@@ -195,6 +200,7 @@ namespace GooseCove.Breakfast
             if (fromOwner) external=new BreakfastFacts(Game,RunId,session);
             Game.Changed+=OnEvent;
             paused=menu=pushing=docked=braced=false;
+            ErrorCount=0;
             start=lastFrame=now;
             stopped=eventSeq=sampleSeq=pausedMs=feedbackUntil=0;
             if (recordEvents) OpenLog();
@@ -213,11 +219,13 @@ namespace GooseCove.Breakfast
 
         void Pause(bool value,string reason)
         {
-            if (Game==null || Game.Terminal || value==paused) return;
-            long now=Now;
+            if (Game==null || Game.Terminal) return;
+            long now=Math.Max(lastFrame,Now);
+            if (value && station!=null) { Game.Abort(reason,now); return; }
+            if (value==paused) return;
             if (value)
             {
-                if (docked || external != null || station!=null)
+                if (docked || external != null)
                 {
                     Game.Abort(reason,now);
                     return;
@@ -241,7 +249,7 @@ namespace GooseCove.Breakfast
         void OnDisable()
         {
             if (Game==null) return;
-            Game.Abort("disabled",Now);
+            Game.Abort("disabled",Math.Max(lastFrame,Now));
             CloseLog();
             if (props) props.gameObject.SetActive(false);
         }
@@ -271,6 +279,7 @@ namespace GooseCove.Breakfast
 
         void OnEvent(string action,Food item,long now)
         {
+            if (action=="cancel" || action=="reject") ErrorCount++;
             Log(action,item,now,Game.Reason);
             if (action=="release") fallSpeed=0;
             if (action=="cancel" || action=="reject") feedbackUntil=now+2400;
@@ -287,6 +296,14 @@ namespace GooseCove.Breakfast
                 if (Game.Dock?.Result != null)
                 {
                     var result=Game.Dock.Result;
+                    result.durationMs=now-start;
+                    result.activeMs=ActiveMs(now);
+                    result.confirmed=Game.Count;
+                    result.goal=Game.Goal;
+                    result.level=Game.Level;
+                    result.input=Game.Input.ToString();
+                    result.errorCount=ErrorCount;
+                    result.retryOf=retryOf;
                     if (external!=null) result.holdId=external.Holder;
                     if (LogPath!=null) TryWriteResult(result);
                     Finished?.Invoke(result);
@@ -347,10 +364,23 @@ namespace GooseCove.Breakfast
         }
 
         // Replay uses the same projection as a live pointer, with a separate source tag.
-        internal void Pointer(long now,Vector2 mouse,bool down,bool held,bool up,bool brace)
+        internal void Pointer(long now,Vector2 mouse,bool down,bool held,bool up,bool brace,bool toggle=false)
         {
-            if (Game.Terminal || paused || external!=null || now<=lastFrame) return;
+            if (Game.Terminal || external!=null || now<=lastFrame) return;
             if (station!=null && !CheckStation(now)) return;
+            // Only the empty gap between confirmed items can be paused. C's lease keeps running.
+            if (station!=null && toggle && level==3 && Game.Count==1 && !Game.Busy &&
+                !Game.AwaitingClear && !pushing && !down && !held && !up)
+            {
+                if (paused) pausedMs+=now-stopped;
+                else stopped=now;
+                paused=!paused;
+                lastFrame=now;
+                feedbackUntil=0;
+                Log(paused?"pause":"resume",Game.Target,now,"manual");
+                return;
+            }
+            if (paused) return;
             int elapsed=(int)Min(now-lastFrame,150);
             lastFrame=now;
             braced=brace;
@@ -395,7 +425,7 @@ namespace GooseCove.Breakfast
                 if (choice!=Food.None)
                 {
                     pressedAt=now;
-                    Send(Motion.Begin,choice,Game.Home,now);
+                    Send(Motion.Begin,choice,Game.Home,now,up || !held);
                     return;
                 }
             }
@@ -412,13 +442,13 @@ namespace GooseCove.Breakfast
                 Send(Motion.Open,Food.Cup,Game.Cup,now);
         }
 
-        void Send(Motion motion,Food item,Point position,long now)
+        void Send(Motion motion,Food item,Point position,long now,bool quickTap=false)
         {
             Game.Feed(new Sample {
                 hand=Game.Hand, epoch=epoch, ticket=Game.Ticket+(motion==Motion.Begin?1:0),
                 at=now, seq=++sampleSeq, motion=motion, item=item, pos=position, tracked=true,
                 supported=motion==Motion.Begin || motion==Motion.Move, braced=braced,
-                open=motion==Motion.Open || motion==Motion.Release,
+                open=quickTap || motion==Motion.Open || motion==Motion.Release,
                 contact=motion==Motion.Push || motion==Motion.Begin
             },now);
         }
@@ -428,6 +458,8 @@ namespace GooseCove.Breakfast
         {
             public string version="breakfast/1", runId, source, platform, build, layout, action, reason, session;
             public string clock="monotonic-ms", assistance="none", permission;
+            public string retryOf;
+            public int errorCount;
             public int seed, level, hand, slot, objectId, attempt, x,y,z, boxMm, goal;
             public long epoch, ticket, seq, ms, activeMs;
             public Vector3 camera, table, cup, bread, box, tray, jam;
@@ -458,7 +490,8 @@ namespace GooseCove.Breakfast
                 Game.Area(Food.Cup):Game.Position;
             var e=new Entry {
                 runId=RunId, session=session, epoch=epoch, source=Game.Input.ToString(), platform=Application.platform.ToString(),
-                build=Application.buildGUID, seq=++eventSeq, ms=now-start, activeMs=(paused?stopped:now)-start-pausedMs,
+                build=Application.buildGUID, seq=++eventSeq, ms=now-start, activeMs=ActiveMs(now),
+                retryOf=retryOf, errorCount=ErrorCount,
                 seed=Game.Seed, level=Game.Level, layout=Game.Layout.ToString(), hand=Game.Hand, goal=Game.Goal,
                 slot=Game.Count, objectId=(int)item, attempt=Game.Attempts, action=action, reason=reason??"",
                 x=p.X, y=p.Y, z=p.Z, ticket=Game.Ticket, boxMm=Game.Box.X-Game.StartBox.X,

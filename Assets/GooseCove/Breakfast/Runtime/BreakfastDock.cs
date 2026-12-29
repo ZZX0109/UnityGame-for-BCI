@@ -20,6 +20,9 @@ namespace GooseCove.Breakfast
         public double sourceTime, receivedTime;
         public string task, layout, status, reason, holdId, mode;
         public int seed, attempt, objectId;
+        public int confirmed, goal, level, errorCount;
+        public long durationMs, activeMs;
+        public string input, retryOf;
         public bool handsFree, pending, simulated;
     }
 

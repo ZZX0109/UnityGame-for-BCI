@@ -13,7 +13,8 @@ namespace Neuralife.Wheelchair.Tests
     public partial class IndoorTests
     {
         static readonly string[] BreakfastOutcomes = {
-            "completed", "focus", "expired", "blocked", "pair", "pair_disconnect", "expired_settling"
+            "completed", "focus", "expired", "blocked", "pair", "pair_disconnect", "expired_settling",
+            "stale", "tracking_lost", "ambiguous_edges"
         };
 
         // Test the actual keyboard and mouse bindings through Unity's temporary devices.
@@ -78,6 +79,7 @@ namespace Neuralife.Wheelchair.Tests
                         Assert.AreEqual(cameraCount,Camera.allCamerasCount);
                         Assert.AreEqual(hidden,marker.forceRenderingOff);
                         Assert.AreEqual(stopped,axle.position);
+                        SaveBreakfastEvidence("reentry_"+i,table,i>0);
                         previous=task;
                     }
                     room.FlushTrial();
@@ -96,7 +98,15 @@ namespace Neuralife.Wheelchair.Tests
         }
 
         [UnityTest]
-        public IEnumerator BreakfastEntryKeys([ValueSource(nameof(MenuKeys))] Key key)
+        public IEnumerator BreakfastEntryKeys([ValueSource(nameof(MenuKeys))] Key key) => RunBreakfastKeys(key,false);
+
+        [UnityTest]
+        public IEnumerator BreakfastHalfOrderRetryAndResume() => RunBreakfastKeys(Key.L,true);
+
+        [UnityTest]
+        public IEnumerator BreakfastPausedOrderCannotOutlivePermit() => RunBreakfastKeys(Key.L,true,true);
+
+        IEnumerator RunBreakfastKeys(Key key,bool retry,bool revokePaused=false)
         {
             yield return LoadE50();
             var type=System.Type.GetType("GooseCove.Station.BreakfastStationEntry, Neuralife.GooseCove.Station",true);
@@ -127,6 +137,9 @@ namespace Neuralife.Wheelchair.Tests
                         room.SendMessage("LateUpdate");
                     }
                     Vector2 middle=Camera.main.pixelRect.center;
+                    Frame(middle,true,key);
+                    Assert.IsNull(active.GetValue(entry),"No order while already holding the mouse");
+                    Frame(middle);
                     Frame(middle,false,key);
                     var task=(IStationTask)active.GetValue(entry);
                     Assert.IsNotNull(task,key.ToString());
@@ -135,7 +148,93 @@ namespace Neuralife.Wheelchair.Tests
                     var table=(Component)task.GetType().GetProperty("Table").GetValue(task);
                     var game=table.GetType().GetProperty("Game").GetValue(table);
                     Assert.AreEqual("Synthetic",game.GetType().GetField("Input").GetValue(game).ToString());
-                    if(key==Key.B)
+                    if (retry)
+                    {
+                        int Count() => (int)game.GetType().GetProperty("Count").GetValue(game);
+                        bool Paused() => (bool)table.GetType().GetProperty("StationPaused").GetValue(table);
+                        string Id() => (string)table.GetType().GetProperty("RunId").GetValue(table);
+                        Vector2 At(string name,float y=0) => Camera.main.WorldToScreenPoint(
+                            table.transform.Find("Breakfast props/"+name).position+Vector3.up*y);
+                        void Deliver(bool toast)
+                        {
+                            Vector2 from=toast?At("Butter toast",.022f):At("Latte",.08f);
+                            Vector2 to=At(toast?"Toast slot":"Coffee slot");
+                            for (int j=0;j<14;j++) Frame(from,true);
+                            Assert.IsFalse(task.HandsFree);
+                            Frame(to,true);
+                            Frame(to);
+                            for (int j=0;j<30 && !task.HandsFree;j++) Frame(to);
+                            Assert.AreEqual(toast?2:1,Count(),task.Result.reason);
+                            if (room.AtTable) table.SendMessage("LateUpdate");
+                        }
+                        Deliver(false);
+                        Assert.IsTrue(room.AtTable && room.Current.driveLocked && task.Pending);
+                        var old=task;
+                        string first=Id();
+                        int epoch=room.Current.epoch;
+                        Frame(middle,false,Key.Escape);
+                        Assert.AreEqual("aborted",old.Result.status);
+                        Assert.AreEqual(1,Count());
+                        SaveBreakfastEvidence(revokePaused?"pause_setup":"half_cancel",table);
+                        Frame(middle);
+                        Frame(middle,false,Key.L);
+                        Assert.IsNull(active.GetValue(entry),"No retry before a fresh parking grant");
+                        step(Vector2.zero,false,Key.Space,10);
+                        Assert.IsTrue(room.Task.Parked && !room.Task.Docked);
+                        Frame(middle,false,Key.L);
+                        Assert.IsNull(active.GetValue(entry),"Parking in progress is not a grant");
+                        step(Vector2.zero,false,Key.None,22);
+                        Assert.IsTrue(room.Task.Docked && !room.Authorized);
+                        now=(long)(Time.realtimeSinceStartupAsDouble*1000);
+                        Frame(middle);
+                        Frame(middle,false,Key.L);
+                        task=(IStationTask)active.GetValue(entry);
+                        Assert.IsNotNull(task);
+                        Assert.Greater(room.Current.epoch,epoch);
+                        table=(Component)task.GetType().GetProperty("Table").GetValue(task);
+                        game=table.GetType().GetProperty("Game").GetValue(table);
+                        Assert.AreNotEqual(first,Id());
+                        Assert.AreEqual(0,Count());
+                        Assert.AreEqual(0,task.Result.attempt);
+                        old.GetType().GetMethod("SimulatePointer",flags).Invoke(old,
+                            new object[]{now+20,At("Coffee slot"),false,false,true});
+                        Frame(middle);
+                        Assert.AreEqual(0,Count());
+                        Assert.IsTrue(task.HandsFree && task.Pending);
+                        Deliver(false);
+                        Frame(middle,false,Key.P);
+                        Assert.IsTrue(Paused());
+                        if (revokePaused)
+                        {
+                            room.Advance(new DriveSample { Valid=false },"Desktop","BuildOutput/Wheelchair");
+                            Assert.AreEqual("aborted",task.Result.status);
+                            Assert.AreEqual("dock_lost",task.Result.reason);
+                            Assert.IsFalse(room.AtTable || room.Authorized || task.Pending);
+                            Frame(middle,false,Key.P);
+                            Assert.IsFalse(room.AtTable);
+                            Assert.AreEqual(1,Count());
+                            SaveBreakfastEvidence("paused_revoked",table,true);
+                            return;
+                        }
+                        CaptureBreakfast(Camera.main,table,"paused");
+                        for(int j=0;j<20;j++) Frame(At("Butter toast",.022f),true);
+                        Assert.AreEqual(1,task.Result.attempt);
+                        Assert.AreEqual(1,Count());
+                        Assert.IsTrue(room.Current.driveLocked && !room.Authorized && task.Pending);
+                        Frame(middle);
+                        Frame(middle,false,Key.P);
+                        Assert.IsFalse(Paused());
+                        Assert.AreEqual(1,Count());
+                        Deliver(true);
+                        Assert.AreEqual("completed",task.Result.status);
+                        Assert.AreEqual(2,task.Result.attempt);
+                        var summary=task.GetType().GetProperty("Summary",flags).GetValue(task);
+                        object ResultField(string name) => summary.GetType().GetField(name).GetValue(summary);
+                        Assert.AreEqual(first,ResultField("retryOf"));
+                        Assert.AreEqual(0,ResultField("errorCount"));
+                        Assert.AreEqual(440L,(long)ResultField("durationMs")-(long)ResultField("activeMs"));
+                    }
+                    else if(key==Key.B)
                     {
                         var cup=table.transform.Find("Breakfast props/Latte");
                         var tray=table.transform.Find("Breakfast props/Coffee slot");
@@ -156,6 +255,7 @@ namespace Neuralife.Wheelchair.Tests
                         Assert.AreEqual(0,task.Result.attempt);
                     }
                     Assert.IsFalse(room.AtTable || room.Authorized);
+                    SaveBreakfastEvidence(retry?"half_retry":"keys_"+key,table,retry);
                     Assert.AreEqual(parked,axle.position);
                 },true);
             }
@@ -165,6 +265,34 @@ namespace Neuralife.Wheelchair.Tests
                 if(room) room.enabled=false;
                 if(entry) Object.Destroy(entry.gameObject);
             }
+        }
+
+        [System.Serializable]
+        sealed class BreakfastCase
+        {
+            public string runId,scenario;
+            public bool lateRejected;
+        }
+
+        void SaveBreakfastEvidence(string scenario,Component table,bool lateRejected=false)
+        {
+            var args=System.Environment.GetCommandLineArgs();
+            int i=System.Array.IndexOf(args,"-stationEvidence");
+            if (i<0 || i+1>=args.Length) return;
+            room.FlushTrial();
+            string path=Path.GetFullPath(args[i+1]);
+            string dir=Path.Combine(Path.GetDirectoryName(path),Path.GetFileNameWithoutExtension(path)+"-evidence",room.Current.session);
+            string file=(string)table.GetType().GetProperty("LogPath").GetValue(table);
+            Assert.That(File.ReadLines(file).First(),Does.Contain("\"source\":\"Synthetic\""));
+            Directory.CreateDirectory(dir);
+            foreach (string source in new[]{file,Path.ChangeExtension(file,"result.json")})
+                File.Copy(source,Path.Combine(dir,Path.GetFileName(source)));
+            File.WriteAllText(Path.Combine(dir,"station-index.ndjson"),ReadLog("station-index.ndjson"));
+            var row=new BreakfastCase {
+                runId=(string)table.GetType().GetProperty("RunId").GetValue(table),
+                scenario=scenario,lateRejected=lateRejected
+            };
+            File.AppendAllText(Path.Combine(dir,"scenario.jsonl"),JsonUtility.ToJson(row)+"\n");
         }
 
         static void CaptureBreakfast(Camera eye,Component table,string suffix="")
@@ -332,10 +460,32 @@ namespace Neuralife.Wheelchair.Tests
                         Send(target,false,false);
                         Assert.AreEqual(count+1,Value("Count"));
                     }
+                    if (scenario=="completed")
+                    {
+                        Queue(cup,true);
+                        Send(cup,false,false,true);
+                        Assert.AreEqual("early",Value("Reason"));
+                        Assert.AreEqual("Waiting",Value("State").ToString());
+                        Lift(cup);
+                        var toastPad=Project(cupArea,12,156);
+                        Send(toastPad);
+                        Send(toastPad,false,false,true);
+                        Assert.AreEqual("wrong_area",Value("Reason"));
+                        Assert.AreEqual(0,Value("Count"));
+                        Assert.IsTrue(station.HandsFree && room.Current.driveLocked);
+                    }
                     if(level==2)
                     {
                         Assert.AreEqual(true,Value("Blocked"));
                         CaptureBreakfast(camera,table,"blocked");
+                        Reject(cup,"blocked",0);
+                        var initial=Project(Value("Box"),45);
+                        var shortPush=Project(Value("Box"),45,14);
+                        Send(initial,true);
+                        Send(shortPush);
+                        Send(shortPush,false,false,true);
+                        Assert.AreNotEqual(initial,Project(Value("Box"),45));
+                        Assert.AreEqual(true,Value("Blocked"));
                         Reject(cup,"blocked",0);
                         var start=Project(Value("Box"),45);
                         var end=Project(Value("Box"),45,200);
@@ -360,6 +510,22 @@ namespace Neuralife.Wheelchair.Tests
                     }
                     else if(scenario=="expired")
                         room.Advance(new DriveSample {Valid=true,Age=10},"Desktop","BuildOutput/Wheelchair");
+                    else if(scenario=="stale" || scenario=="tracking_lost" || scenario=="ambiguous_edges")
+                    {
+                        if(scenario=="stale")
+                        {
+                            var delayed=adapter.GetMethod("SimulateDelayedPointer",BindingFlags.Instance|BindingFlags.NonPublic);
+                            delayed.Invoke(station,new object[]{now+20,now+65,cup,false,true,false});
+                        }
+                        else if (scenario=="tracking_lost") Queue(new Vector2(-1,-1));
+                        else
+                        {
+                            Queue(cup,false,false,true);
+                            Queue(cup,true);
+                        }
+                        step(Vector2.zero,false);
+                        Assert.AreEqual(scenario,station.Result.reason);
+                    }
                     else Place(cupArea,0,scenario=="expired_settling");
                     if(pair)
                     {
@@ -385,7 +551,8 @@ namespace Neuralife.Wheelchair.Tests
                         Assert.AreEqual(ticket.session, result.session);
                         Assert.AreEqual(ticket.epoch, result.epoch);
                         Assert.AreEqual(pair?"602":"601",result.objectId);
-                        Assert.AreEqual(pair?4:level==2?2:1, result.attempt);
+                        Assert.AreEqual(pair?4:3, result.attempt);
+                        Assert.AreEqual(2,table.GetType().GetProperty("ErrorCount").GetValue(table));
                         Assert.AreEqual(pair?2:1, Value("Count"));
                         Assert.AreEqual("Complete",Value("State").ToString());
                         Assert.IsTrue(result.handsFree && !result.pending && station.HandsFree && !station.Pending);
@@ -433,6 +600,7 @@ namespace Neuralife.Wheelchair.Tests
                         var motion=rows.Single(x=>x.kind=="first_motion");
                         Assert.IsTrue(exit.sequence<regrip.sequence && regrip.sequence<motion.sequence);
                     }
+                    SaveBreakfastEvidence(scenario,table);
                     Debug.Log($"BreakfastStation {scenario}: {Value("Count")} confirmed, camera unchanged, axle {parked:F5}, regrip and reverse={redrive}.");
                 }, true);
             }

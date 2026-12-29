@@ -11,6 +11,7 @@ namespace GooseCove.Station
     {
         WheelchairIndoor room;
         BreakfastStation task;
+        GooseCove.Breakfast.BreakfastResult retry;
         string message;
         float until;
         GUIStyle caption;
@@ -66,10 +67,14 @@ namespace GooseCove.Station
             if (room.AtTable) { task?.CapturePointer(fixtureMs); return; }
             if (task!=null)
             {
-                message=task.Result.status=="completed" ?
-                    (task.Level==3?"咖啡和吐司已送达":"咖啡已送达")+"   ·   回中重新握杆后才能离桌" :
-                    "已中止   ·   松开按键，按空格重新驻车后再接单";
-                until=Time.unscaledTime+4;
+                var summary=task.Summary;
+                bool done=task.Result.status=="completed";
+                retry=done?null:summary;
+                string key=task.Level==3?"L":task.Level==2?"K":"B";
+                message=done && summary!=null ?
+                    $"已送达 {summary.confirmed}/{summary.goal}   ·   {summary.activeMs*.001:0.0} 秒   ·   {summary.errorCount} 次失误   ·   回中再握杆" :
+                    $"已中止 {summary?.confirmed??0}/{(task.Level==3?2:1)}   ·   松手，空格驻车后按 {key} 重开";
+                until=Time.unscaledTime+5;
                 task=null;
                 return;
             }
@@ -78,7 +83,16 @@ namespace GooseCove.Station
             int level=k.bKey.wasPressedThisFrame?5:k.kKey.wasPressedThisFrame?2:k.lKey.wasPressedThisFrame?3:0;
             if (level!=0)
             {
-                task=BreakfastStation.EnterOrder(room,level,fixtureMs>0);
+                if (!BreakfastStation.EmptyPointer())
+                {
+                    message="请将鼠标移回窗口，松开左键后再接单";
+                    until=Time.unscaledTime+2;
+                    return;
+                }
+                string prior=retry!=null && retry.level==level && retry.session==room.Current.session ?
+                    retry.runId : null;
+                task=BreakfastStation.TryOrder(room,level,fixtureMs>0,120,prior);
+                if (task!=null) retry=null;
                 if (task==null) { message="请先靠近桌面，松开摇杆并等到 DOCKED"; until=Time.unscaledTime+2; }
             }
         }

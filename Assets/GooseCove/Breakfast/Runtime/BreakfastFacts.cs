@@ -62,7 +62,7 @@ namespace GooseCove.Breakfast
                 case "open": action = Motion.Open; break;
                 case "push": action = Motion.Push; break;
                 case "start":
-                    if (game.Busy || string.IsNullOrWhiteSpace(f.holdId) || !seen.Add(f.holdId)) return false;
+                    if (game.Busy || game.AwaitingClear || string.IsNullOrWhiteSpace(f.holdId) || !seen.Add(f.holdId)) return false;
                     holder = f.holdId;
                     ticket++;
                     action = Motion.Begin;

@@ -159,6 +159,7 @@ namespace GooseCove.Breakfast
                     Emit("open", now);
                     return true;
                 }
+                if (AwaitingClear) return false;
                 if (s.motion == Motion.Push) return Push(s, now);
                 if (s.motion != Motion.Begin || s.ticket <= Ticket) return false;
                 Ticket = s.ticket;
@@ -167,6 +168,7 @@ namespace GooseCove.Breakfast
                 if (s.item != Target) return Reject(s.item == Food.Cup && Count > 0 ?
                     "duplicate" : "wrong_item", now, s.item);
                 if (Blocked) return Reject("blocked", now, s.item);
+                if (s.open && Input != Source.External) return Reject("early", now, s.item);
                 if (!Ready) return Reject("open_first", now, s.item);
                 if (Level == 4 && !s.braced) return Reject("brace", now, s.item);
                 if (!s.contact || !s.supported || s.open || !Home.Near(s.pos, 10) || s.pos.Y > 4)

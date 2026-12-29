@@ -18,10 +18,11 @@ namespace GooseCove.Station
         StationState ticket, observed;
         StationResult last;
         bool closed;
-        long lastMs, sampleMs, step;
+        long lastMs, sampleMs, receivedMs, step;
         double fixedSeconds;
         Vector2 point;
-        bool down,held,up,queued,invalid;
+        bool down,held,up,queued,toggle;
+        string invalid, retryOf;
         Camera eye;
         readonly Renderer[] referenceMarkers = new Renderer[2];
         readonly bool[] previousVisibility = new bool[2];
@@ -29,6 +30,7 @@ namespace GooseCove.Station
         public bool HandsFree => !Table || Table.Game==null || (!Table.Game.Busy && !Table.Game.AwaitingClear);
         public bool Pending => Table && Table.Game!=null && !Table.Game.Terminal;
         public int Level => level;
+        internal BreakfastResult Summary { get; private set; }
 
         BreakfastStation(WheelchairIndoor room,int orderLevel,bool fixture)
         {
@@ -43,15 +45,30 @@ namespace GooseCove.Station
         public static BreakfastStation Enter(WheelchairIndoor room,bool synthetic=false) =>
             EnterOrder(room,5,synthetic);
 
-        public static BreakfastStation EnterOrder(WheelchairIndoor room,int level,bool synthetic=false)
+        public static BreakfastStation EnterOrder(WheelchairIndoor room,int level,bool synthetic=false) =>
+            TryOrder(room,level,synthetic,120,null);
+
+        internal static BreakfastStation EnterTimedFixture(WheelchairIndoor room,int level,float timeoutSeconds) =>
+            TryOrder(room,level,true,timeoutSeconds,null);
+
+        internal static bool EmptyPointer()
+        {
+            var mouse=Mouse.current;
+            return mouse!=null && mouse.added && mouse.enabled && !mouse.leftButton.isPressed &&
+                !mouse.leftButton.wasReleasedThisFrame && Camera.main &&
+                Camera.main.pixelRect.Contains(mouse.position.ReadValue());
+        }
+
+        internal static BreakfastStation TryOrder(WheelchairIndoor room,int level,bool synthetic,float timeoutSeconds,string retryOf)
         {
             if ((level!=5 && level!=2 && level!=3) || !room || !room.isActiveAndEnabled ||
-                !room.profile.IsE50 || room.AtTable || !room.Task.Docked || room.Authorized)
+                !room.profile.IsE50 || room.AtTable || !room.Task.Docked || room.Authorized ||
+                (!synthetic && !EmptyPointer()))
                 return null;
             var s=room.Current;
             if (!s.fresh || s.phase!="docked" || !s.docked || string.IsNullOrEmpty(s.session)) return null;
-            var module=new BreakfastStation(room,level,synthetic);
-            if (room.TryEnterTask(module,module.root,s.session)) return module;
+            var module=new BreakfastStation(room,level,synthetic){retryOf=retryOf};
+            if (room.TryEnterTask(module,module.root,s.session,timeoutSeconds)) return module;
             UnityEngine.Object.Destroy(module.root);
             return null;
         }
@@ -82,7 +99,7 @@ namespace GooseCove.Station
             var direction=desk.rotation*Quaternion.Euler(0,90,0);
             root.transform.SetPositionAndRotation(pos-direction*Vector3.forward*.056f,direction);
             Table=root.AddComponent<BreakfastTable>();
-            Table.OpenStation(eye,runId,state.session,state.epoch,ReadTicket,synthetic,level);
+            Table.OpenStation(eye,runId,state.session,state.epoch,ReadTicket,synthetic,level,retryOf);
         }
 
         DockFrame ReadTicket(long now)
@@ -101,31 +118,39 @@ namespace GooseCove.Station
         internal void SimulatePointer(long now,Vector2 mouse,bool down,bool held,bool up)
         {
             if (!synthetic || closed || !Table) return;
-            Buffer(now,mouse,down,held,up);
+            Buffer(now,now,mouse,down,held,up);
+        }
+
+        internal void SimulateDelayedPointer(long sampledMs,long receivedMs,Vector2 mouse,bool down,bool held,bool up)
+        {
+            if (!synthetic || closed || !Table) return;
+            Buffer(sampledMs,receivedMs,mouse,down,held,up);
         }
 
         internal void CapturePointer(long fixtureMs)
         {
             if (synthetic!=(fixtureMs>0) || closed || !Table) return;
             var mouse=Mouse.current;
-            if (mouse==null || !mouse.enabled || !mouse.added) { invalid=true; return; }
+            if (mouse==null || !mouse.enabled || !mouse.added) { invalid="tracking_lost"; return; }
             var button=mouse.leftButton;
-            Buffer(synthetic?fixtureMs:BreakfastTable.Now,mouse.position.ReadValue(),button.wasPressedThisFrame,
+            long now=synthetic?fixtureMs:BreakfastTable.Now;
+            Buffer(now,now,mouse.position.ReadValue(),button.wasPressedThisFrame,
                 button.isPressed,button.wasReleasedThisFrame);
+            if (Keyboard.current!=null && Keyboard.current.pKey.wasPressedThisFrame) toggle=true;
         }
 
-        void Buffer(long now,Vector2 mouse,bool pressed,bool holding,bool released)
+        void Buffer(long now,long receipt,Vector2 mouse,bool pressed,bool holding,bool released)
         {
-            if (!eye || !eye.pixelRect.Contains(mouse)) { invalid=true; return; }
-            if (queued && now<sampleMs) return;
-            // Do not combine an open and a subsequent new grip into one transfer.
-            if (up && pressed) { invalid=true; return; }
-            if (!down && !up) point=mouse;
-            if (released) point=mouse;
+            if (now<lastMs || (synthetic && now==lastMs) || (queued && now<receivedMs)) return;
+            receivedMs=receipt;
+            if (!eye || !eye.pixelRect.Contains(mouse)) { invalid="tracking_lost"; return; }
+            if (pressed && (up || down || held || (released && holding)))
+            { invalid="ambiguous_edges"; return; }
+            // Keep the original edge position and age even when another render frame arrives.
+            if (!down && !up) { point=mouse; sampleMs=now; }
             down|=pressed;
             up|=released;
             held=holding;
-            sampleMs=now;
             queued=true;
         }
 
@@ -136,21 +161,20 @@ namespace GooseCove.Station
                 state.session!=ticket.session || state.epoch!=ticket.epoch || !(dt>0 && dt<float.PositiveInfinity))
             { Cancel("dock_lost"); return; }
             if (!eye || !eye.isActiveAndEnabled) { Cancel("camera_lost"); return; }
-            if (invalid || (!synthetic && (Mouse.current==null || !Mouse.current.enabled ||
-                !Mouse.current.added || !eye.pixelRect.Contains(Mouse.current.position.ReadValue()))))
+            if (invalid!=null) { Cancel(invalid); return; }
+            if (!synthetic && (Mouse.current==null || !Mouse.current.enabled ||
+                !Mouse.current.added || !eye.pixelRect.Contains(Mouse.current.position.ReadValue())))
             { Cancel("tracking_lost"); return; }
             observed=state;
             fixedSeconds+=dt;
             step++;
             if (!queued) return;
-            long now=synthetic ? sampleMs : BreakfastTable.Now;
+            long now=synthetic ? receivedMs : BreakfastTable.Now;
             if (now<=lastMs) return;
-            bool press=down, release=up;
-            queued=down=up=false;
-            if (now-sampleMs>=BreakfastOrder.ContactAge) { Cancel("stale"); return; }
-            // A click shorter than one step has no supported hold sample.
-            if (press && release && !Table.Game.Busy) return;
-            Table.Pointer(now,point,press,held,release,false);
+            bool press=down, release=up, pause=toggle;
+            queued=down=up=toggle=false;
+            if (now<sampleMs || now-sampleMs>=BreakfastOrder.ContactAge) { Cancel("stale"); return; }
+            Table.Pointer(now,point,press,held,release,false,pause);
         }
 
         public StationResult Result
@@ -172,11 +196,11 @@ namespace GooseCove.Station
             }
         }
 
-        public void Pause() { queued=held=down=up=false; }
+        public void Pause() { queued=held=down=up=toggle=false; }
         public void Cancel(string reason)
         {
             if (Table && Table.Game!=null)
-                Table.Game.Abort(reason,Math.Max(lastMs,synthetic ? sampleMs : BreakfastTable.Now));
+                Table.Game.Abort(reason,Math.Max(lastMs,synthetic ? receivedMs : BreakfastTable.Now));
         }
         public void Exit()
         {
@@ -184,6 +208,7 @@ namespace GooseCove.Station
             for(int i=0;i<referenceMarkers.Length;i++)
                 if(referenceMarkers[i]) referenceMarkers[i].forceRenderingOff=previousVisibility[i];
             last=Result;
+            if (Table) Summary=Table.Game?.Dock?.Result;
             closed=true;
         }
         public void ResetTask()

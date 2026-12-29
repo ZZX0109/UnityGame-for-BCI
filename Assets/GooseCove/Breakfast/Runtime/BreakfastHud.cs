@@ -188,12 +188,13 @@ namespace GooseCove.Breakfast
         {
             if (Game.State==Step.Complete) return "订单已完成，等待交接";
             if (Game.State==Step.Aborted) return "订单已中止";
+            if (StationPaused) return "咖啡已保留，松开鼠标后按 P 继续配吐司";
             if (level==5 && station==null && !docked) return "按 D 模拟已停稳并锁定驾驶，再接单";
             if (Now<feedbackUntil)
             {
                 switch(Game.Reason)
                 {
-                    case "wrong_item": return Game.Target==Food.Cup?"这件不在本单里，先拿条纹咖啡杯":"还差一片黄油吐司";
+                    case "wrong_item": return Game.Target==Food.Cup?"先送咖啡，请拿条纹咖啡杯":"还差一片黄油吐司";
                     case "duplicate": return "咖啡已经送到，请拿黄油吐司";
                     case "early": return "松得太早了，按住物品，等它离桌";
                     case "blocked": return "蓝盒挡住杯子了，先向右推开它";
@@ -233,7 +234,10 @@ namespace GooseCove.Breakfast
                 Text(352,680,154,35,level==3?"双件配单":level==2?"推开蓝盒":"单杯拿铁",23,Roast);
                 Text(352,717,154,37,Game.Count+" / "+Game.Goal+"   已送达",18,Mint);
                 Fill(523,684,2,70,0xe1bc83);
-                Text(550,679,609,34,"E50 驻车中     ·     鼠标练习     ·     Esc 中止",18,Roast,false,TextAnchor.MiddleLeft);
+                string pauseKey=StationPaused?"已暂停":level==3 && Game.Count==1 && !Game.Busy?"P 暂停":"鼠标练习";
+                long elapsed=ActiveMs(Synthetic?lastFrame:Now);
+                Text(550,679,609,34,$"E50 驻车   ·   {elapsed*.001:0.0} 秒   ·   失误 {ErrorCount} 次   ·   {pauseKey}   ·   Esc 中止",
+                    18,Roast,false,TextAnchor.MiddleLeft);
                 Text(550,715,624,44,Guide(),24,Now<feedbackUntil?Coral:Mint,true,TextAnchor.MiddleLeft);
                 HideUnused();
                 return;
