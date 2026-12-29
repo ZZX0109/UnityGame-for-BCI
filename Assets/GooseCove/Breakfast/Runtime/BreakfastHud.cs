@@ -110,6 +110,7 @@ namespace GooseCove.Breakfast
 
         bool OverHud(Vector2 mouse)
         {
+            if(stationPointer)return false;
             var p = (new Vector2(mouse.x,Screen.height-mouse.y)-Corner)/Scale;
             return p.y<119 || p.y>687 || (p.x>=855 && p.x<=1234 && p.y>=162 && p.y<=282);
         }
@@ -150,7 +151,7 @@ namespace GooseCove.Breakfast
 
         void OnGUI()
         {
-            if (view==null || external!=null || Scale<=0) return;
+            if (view==null || stationPointer || external!=null || Scale<=0) return;
             if (type==null)
             {
                 font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei UI","Microsoft YaHei","SimHei","Arial"},26);

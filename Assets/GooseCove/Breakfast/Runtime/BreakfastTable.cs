@@ -52,9 +52,28 @@ namespace GooseCove.Breakfast
             epoch=mappedEpoch;
         }
 
+#if UNITY_EDITOR
+        public void MarkSyntheticStation(){if(!props)Synthetic=true;}
+#endif
+        bool stationPointer;
+        // Reuse the standalone mouse exercise. Only C supplies the parking permit.
+        public void BindStationPointer(Camera eye,string id,string stationSession,long stationEpoch)
+        {
+            BindExternal(eye,id,stationSession,stationEpoch);
+            firstLevel=5;
+            stationPointer=true;
+            Start();
+        }
+
+        public void StationPointer(long now,Vector2 position,bool down,bool held,bool up)
+        {
+            if(!stationPointer || Game.Terminal || !Game.Tick(now))return;
+            Pointer(now,position,down,held,up,false);
+        }
+
         public bool ReceiveDock(DockFrame frame, long now)
         {
-            if (!isActiveAndEnabled || external == null || Game.Dock == null || Game.Terminal) return false;
+            if (!isActiveAndEnabled || (!stationPointer && external == null) || Game==null || Game.Dock == null || Game.Terminal) return false;
             bool ok = Game.Dock.Receive(frame,now*.001);
             Game.Tick(now);
             return ok;
@@ -77,6 +96,7 @@ namespace GooseCove.Breakfast
 
         void Start()
         {
+            if(view!=null)return;
             props = new GameObject("Breakfast props").transform;
             props.SetParent(transform,false);
             view = new BreakfastView(props,sharedCamera);
@@ -89,7 +109,7 @@ namespace GooseCove.Breakfast
                 error = Effect(225,.095f);
             }
             level=firstLevel;
-            layout = level==2 ? Layout.Blocked : level==3 ? Layout.Side : Layout.Clear;
+            layout = stationPointer || level==2 ? Layout.Blocked : level==3 ? Layout.Side : Layout.Clear;
             Restart();
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
             if (Array.IndexOf(Environment.GetCommandLineArgs(),"-goosePreview")>=0)
@@ -138,8 +158,8 @@ namespace GooseCove.Breakfast
             seed=Max(1,seed);
             var dock=level==5 ? new BreakfastDock(RunId,session,epoch,!sharedCamera) : null;
             Game=new BreakfastOrder(level,hand,seed,layout,epoch,
-                sharedCamera ? Source.External : Synthetic ? Source.Synthetic : Source.Mouse,dock);
-            if (sharedCamera) external=new BreakfastFacts(Game,RunId,session);
+                sharedCamera && !stationPointer ? Source.External : Synthetic ? Source.Synthetic : Source.Mouse,dock);
+            if (sharedCamera && !stationPointer) external=new BreakfastFacts(Game,RunId,session);
             Game.Changed+=OnEvent;
             paused=menu=pushing=docked=braced=false;
             start=lastFrame=now;
@@ -164,7 +184,7 @@ namespace GooseCove.Breakfast
             long now=Now;
             if (value)
             {
-                if (docked || external != null)
+                if (docked || external != null || stationPointer)
                 {
                     Game.Abort(reason,now);
                     return;
@@ -195,7 +215,7 @@ namespace GooseCove.Breakfast
 
         void OnEnable()
         {
-            if (props && external==null)
+            if (props && external==null && !stationPointer)
             {
                 props.gameObject.SetActive(true);
                 Restart();
@@ -232,6 +252,8 @@ namespace GooseCove.Breakfast
                 if (Game.Dock?.Result != null)
                 {
                     var result=Game.Dock.Result;
+                    result.input=Game.Input.ToString();
+                    result.permit=result.simulated?"standalone":"C.station";
                     if (external!=null) result.holdId=external.Holder;
                     if (LogPath!=null) TryWriteResult(result);
                     Finished?.Invoke(result);
@@ -241,6 +263,7 @@ namespace GooseCove.Breakfast
 
         void Update()
         {
+            if(stationPointer)return;
             if (external!=null) { if (!paused) Game.Tick(Now); return; }
             view.Fit();
             if (Synthetic) return;

@@ -66,6 +66,12 @@ namespace Neuralife.R6.Editor
             if(action.Length==0)return;
             EditorApplication.delayCall+=()=>{
                 if(!EditorApplication.isPlaying)return;
+                if(action=="E50"){
+                    var root=UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects();
+                    foreach(var go in root)if(BreakfastStation.Install(go))return;
+                    Debug.LogError("E50 未加载");
+                    return;
+                }
                 if(action.StartsWith("Dual/")){
                     int id=int.Parse(action.Substring(5));
                     if(id==4){
@@ -147,6 +153,7 @@ namespace Neuralife.R6.Editor
                             EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()){
                             EditorSceneManager.OpenScene(UnifiedDesk.ChairPath);
                             SessionState.SetBool("Neuralife.E50Once",true);
+                            SessionState.SetString(Pending,"E50");
                             EditorApplication.isPlaying=true;
                         }
                         scene=EditorGUILayout.Popup("虚拟模块",scene,UnifiedDesk.Names);

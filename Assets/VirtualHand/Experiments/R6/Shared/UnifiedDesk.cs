@@ -265,6 +265,7 @@ namespace Neuralife.Integration
             if(current==ChairIndex){
                 var room=FindObjectOfType<WheelchairIndoor>();
                 chairE50=room && room.profile.IsE50;
+                if(chairE50)BreakfastStation.Install(room.gameObject);
                 Debug.Log("[Unified] vehicle "+(chairE50?"E50 preview":"Orbit"));
             }
             if(current==ArmIndex&&armRequested)StartCoroutine(Arm());

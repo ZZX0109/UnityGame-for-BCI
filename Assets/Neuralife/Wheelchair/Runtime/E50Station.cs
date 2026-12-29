@@ -39,6 +39,11 @@ namespace Neuralife.Wheelchair
         StationResult Result { get; }
     }
 
+    public interface IStationStep
+    {
+        void ObserveStation(StationState state, float dt);
+    }
+
     [Serializable] internal sealed class StationEvent
     {
         public string runId,session,vehicleId,phase,kind,reason,device,input,version,platform,build;
@@ -192,6 +197,9 @@ namespace Neuralife.Wheelchair
             { CloseStation(taskRemaining<=0?"timeout":"invalid");return; }
             try
             {
+                // Process the current safety sample before the task can confirm a result.
+                if(station is IStationStep observer)observer.ObserveStation(Current,dt);
+                if(station==null)return;
                 var report=station.Result;
                 if(report.session!=log.SessionId || report.epoch!=stationEpoch)return;
                 if(report.status=="aborted" || report.status=="failed")

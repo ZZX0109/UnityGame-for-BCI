@@ -18,7 +18,7 @@ namespace GooseCove.Breakfast
         public string runId, session, sourceUnit, clock, source, version, kind;
         public long epoch, seq;
         public double sourceTime, receivedTime;
-        public string task, layout, status, reason, holdId, mode;
+        public string task, layout, status, reason, holdId, mode, input, permit;
         public int seed, attempt, objectId;
         public bool handsFree, pending, simulated;
     }
