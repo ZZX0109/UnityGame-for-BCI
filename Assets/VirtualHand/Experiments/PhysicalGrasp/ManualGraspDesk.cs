@@ -146,6 +146,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         readonly ManualGraspFeedback[] _feedback;
         readonly WristNudge?[] _lastNudge = new WristNudge?[2];
 
+        // Reserve the final steps for the wrist after the original elbow-pole
+        // solve. This does not change reach, ROM or pose tolerances.
+        internal static void RefineWrist(ref UpperLimbIkOptions options)
+        {
+            int extra = Mathf.Max(0,8-options.wristRefinementIterations);
+            options.wristRefinementIterations += extra;
+            options.maxIterations += extra;
+        }
+
         public ManualGraspDesk(GameObject armsPrefab, Collider table, GraspGeometryTarget[] shapes,
             PhysicalGraspExecutor executor, Mesh cylinderHull, PhysicalGraspBody[] taskBodies = null, bool mirrorLayout = false, int exchangeProp = -1)
         {
@@ -177,11 +186,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             wristIk.positionToleranceM = 0.0003f;
             wristIk.orientationToleranceDeg = 5f;
             wristIk.elbowPoleWeight = 0.12f;
-            if (taskBodies == null)
-            {
-                wristIk.wristRefinementIterations = 8;
-                wristIk.maxIterations += wristIk.wristRefinementIterations;
-            }
+            if (taskBodies == null) RefineWrist(ref wristIk);
             Arms.ikOptions = wristIk;
             Arms.trunkCollisionLower = space;
             var chest = new GameObject("Chest reference").transform;
@@ -401,7 +406,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             finally { Arms.ikOptions=options; }
             if (!accepted)
             {
-                Debug.Log($"Wrist refusal {side} mm={result.positionResidualM*1000:F5} deg={result.orientationResidualDeg:F4} n={result.iterations}");
+                Debug.Log($"Wrist refusal {side} mm={result.positionResidualM*1000:F5} deg={result.orientationResidualDeg:F4} n={result.iterations} status={result.status} reach={result.analyticReach.ReachStatus}");
                 return false;
             }
             _lastNudge[index] = new WristNudge { JointTarget = JointTarget(side), DesiredPose = command };
