@@ -159,6 +159,7 @@ namespace GooseCove.Breakfast
                     Emit("open", now);
                     return true;
                 }
+                if (AwaitingClear) return false;
                 if (s.motion == Motion.Push) return Push(s, now);
                 if (s.motion != Motion.Begin || s.ticket <= Ticket) return false;
                 Ticket = s.ticket;
