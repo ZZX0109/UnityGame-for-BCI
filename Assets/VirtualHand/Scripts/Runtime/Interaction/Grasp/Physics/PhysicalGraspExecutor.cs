@@ -1081,6 +1081,11 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
                        candidateDesired.position) > binding.Profile.maxSlipM;
         }
 
+#if UNITY_EDITOR
+        // Only used by explicit replay studies. Authorization, slip and
+        // reporting still use the original, unfiltered desired pose.
+        internal Func<PhysicalGraspBindingSnapshot,Pose,float,Pose> ReplayDrive { get; set; }
+#endif
         public void PhysicsStep()
         {
             PhysicsStep(Time.fixedDeltaTime);
@@ -1142,8 +1147,21 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
                     }
 
                     binding.DesiredPose = desired;
-                    binding.AnchorBody.MovePosition(desired.position);
-                    binding.AnchorBody.MoveRotation(desired.rotation);
+                    Pose drive = desired;
+#if UNITY_EDITOR
+                    if (ReplayDrive != null && TryGetBinding(pair.Key, out var snapshot))
+                    {
+                        drive = ReplayDrive(snapshot, binding.PalmPose, fixedDeltaTime);
+                        if (!IsFinite(drive) ||
+                            Vector3.Distance(body.position, drive.position) > binding.Profile.maxSlipM)
+                        {
+                            _dropBuffer.Add(pair.Key);
+                            continue;
+                        }
+                    }
+#endif
+                    binding.AnchorBody.MovePosition(drive.position);
+                    binding.AnchorBody.MoveRotation(drive.rotation);
                     binding.PositionErrorM = Vector3.Distance(body.position, desired.position);
                     binding.AngularErrorDeg = Quaternion.Angle(body.rotation, desired.rotation);
                     binding.SlipM = binding.PositionErrorM;

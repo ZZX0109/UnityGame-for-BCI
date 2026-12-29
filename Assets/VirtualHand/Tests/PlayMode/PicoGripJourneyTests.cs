@@ -288,7 +288,91 @@ namespace Neuralife.VirtualHand.PlayTests
             }
         }
 
-        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false,bool priorOpening=false,string study=null,bool align=false,string landing=null)
+        [Serializable] sealed class DriveRecord
+        {
+            public long revision;
+            public bool active;
+            public Pose raw, drive, palm, filtered, actual;
+        }
+
+        // Validate one factor at a time in the real physics solver. The
+        // 72 Hz wrist recording, grip input and unfiltered slip check stay intact.
+        sealed class DriveStudy
+        {
+            internal string variant;
+            internal int until;
+            internal readonly List<DriveRecord> records=new List<DriveRecord>();
+            readonly List<(double time,Pose pose)> recent=new List<(double,Pose)>(4);
+            PhysicalGraspBindingSnapshot last;
+            Pose output;
+            double clock;
+            public Pose Apply(PhysicalGraspBindingSnapshot b,Pose palm,float dt)
+            {
+                var raw=new Pose(b.DesiredWorldPositionM,b.DesiredWorldRotationXyzw);
+                if(b.ObjectId!=1)return raw;
+                long k=b.SourceRevision;
+                double t=b.AnchorTimestampS;
+                bool valid=k>=144 && k<until && b.Valid && !b.Separated && !b.HasPendingRelativeTarget &&
+                    !double.IsNaN(t) && !double.IsInfinity(t) && dt>0 && dt<=.025f;
+                bool continuous=valid && recent.Count>0 && b.BindingGeneration==last.BindingGeneration &&
+                    b.SourceEpoch==last.SourceEpoch && b.OwnerHand==last.OwnerHand &&
+                    k>last.SourceRevision && k<=last.SourceRevision+2 &&
+                    t>last.AnchorTimestampS && t-last.AnchorTimestampS<.030;
+                if(!continuous)
+                {
+                    output=palm;
+                    recent.Clear();
+                    clock=t;
+                }
+                if(valid)
+                {
+                    if(recent.Count==4)recent.RemoveAt(0);
+                    recent.Add((t,palm));
+                }
+                bool active=continuous && variant!="Raw";
+                Pose filtered=palm;
+                if(active)
+                {
+                    if(variant=="Step")filtered.position=Vector3.MoveTowards(output.position,palm.position,.2f*dt);
+                    else if(variant=="Smooth")filtered.rotation=Quaternion.Slerp(output.rotation,palm.rotation,1-Mathf.Exp(-dt/.02f));
+                    else if(variant=="Sync")
+                    {
+                        clock+=dt;
+                        double sample=clock-1d/Rate;
+                        // No extrapolation and no borrowing from a later step.
+                        for(int q=1;q<recent.Count;q++)
+                        {
+                            var a=recent[q-1]; var c=recent[q];
+                            if(sample<a.time || sample>c.time)continue;
+                            float alpha=(float)((sample-a.time)/(c.time-a.time));
+                            filtered=new Pose(Vector3.Lerp(a.pose.position,c.pose.position,alpha),
+                                Quaternion.Slerp(a.pose.rotation,c.pose.rotation,alpha));
+                            break;
+                        }
+                    }
+                    else Assert.Fail(variant);
+                }
+                last=b;
+                output=filtered;
+                var drive=raw;
+                if(active)
+                {
+                    if(filtered.rotation.Equals(palm.rotation))
+                        drive.position+=filtered.position-palm.position;
+                    else
+                    {
+                        var rotation=filtered.rotation.normalized;
+                        drive=new Pose(filtered.position+rotation*b.PalmRelativePositionM,
+                            (rotation*b.PalmRelativeRotationXyzw).normalized);
+                    }
+                }
+                records.Add(new DriveRecord{revision=k,active=active,raw=raw,drive=drive,palm=palm,
+                    filtered=filtered,actual=new Pose(b.ActualWorldPositionM,b.ActualWorldRotationXyzw)});
+                return drive;
+            }
+        }
+
+        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false,bool priorOpening=false,string study=null,bool align=false,string landing=null,string driveTrial=null)
         {
             var path=Path.Combine(dest,action+"-"+attempt);
             Directory.CreateDirectory(path);
@@ -326,6 +410,8 @@ namespace Neuralife.VirtualHand.PlayTests
             PhysicalGraspExecutor executor=null;
             var ticks=new List<Tick>(length);
             PicoTableContactProbe contactProbe=null;
+            DriveStudy probe=null;
+            PropertyInfo driveHook=null;
             FieldInfo sectorHook=null;
             int pieces=landing=="Sector4"?4:landing=="Sector2"?2:1;
             try
@@ -393,6 +479,14 @@ namespace Neuralife.VirtualHand.PlayTests
                     }
                 }
                 executor=(PhysicalGraspExecutor)Get(world,"Executor");
+                if(driveTrial!=null)
+                {
+                    driveHook=typeof(PhysicalGraspExecutor).GetProperty("ReplayDrive",Fields);
+                    Assert.NotNull(driveHook);
+                    Assert.IsNull(driveHook.GetValue(executor));
+                    probe=new DriveStudy{variant=driveTrial,until=open};
+                    driveHook.SetValue(executor,(Func<PhysicalGraspBindingSnapshot,Pose,float,Pose>)probe.Apply);
+                }
                 var interaction=Get(lab,"Interaction");
                 Interaction.GetProperty("TestOriginalOpening",Fields).SetValue(interaction,priorOpening);
                 var leftState=((Array)Get(interaction,"hands")).GetValue(0);
@@ -584,6 +678,12 @@ namespace Neuralife.VirtualHand.PlayTests
             }
             finally
             {
+                if(driveHook!=null && executor && probe!=null)
+                {
+                    driveHook.SetValue(executor,null);
+                    using var data=new StreamWriter(Path.Combine(path,"drive.ndjson"));
+                    foreach(var sample in probe.records)data.WriteLine(JsonUtility.ToJson(sample));
+                }
                 if(sectorHook!=null)sectorHook.SetValue(null,null);
                 if(Two(action)&&Hook!=null)Hook.SetValue(null,null);
                 SceneManager.sceneLoaded-=Configure;
@@ -767,11 +867,12 @@ namespace Neuralife.VirtualHand.PlayTests
                 string root=legacy || priorOpening || reference?Path.Combine(Path.GetDirectoryName(destination),
                     legacy?"Legacy":"Reference","PicoGrip"):destination;
                 bool compareLanding=study=="Sector4" || study=="Sector2" || study=="Base12" || study=="Base16" || study=="Velocity12";
-                bool align=study=="Cadence" || compareLanding;
+                bool motion=study=="Step" || study=="Smooth" || study=="Sync";
+                bool align=study=="Cadence" || compareLanding || motion;
                 string arm=study=="Cadence"?"Firm":study;
                 string landing=compareLanding?(reference?"Stock":study):null;
-                string drive=compareLanding?"Normal":reference?(arm=="Firm"?"Normal":null):arm;
-                yield return Once(action,root,i,legacy,priorOpening,drive,align,landing);
+                string drive=compareLanding||motion?"Normal":reference?(arm=="Firm"?"Normal":null):arm;
+                yield return Once(action,root,i,legacy,priorOpening,drive,align,landing,motion?(reference?"Raw":study):null);
                 if(align && order==1)
                 {
                     var key=action+"-"+i;
@@ -793,6 +894,16 @@ namespace Neuralife.VirtualHand.PlayTests
             }
             Assert.IsEmpty(failures,string.Join("\n",failures));
         }
+
+        [UnityTest,Explicit("Matched physics study"),Timeout(900000)] public IEnumerator DriveStepTranslate()=>Run(Action.Translate,"Step");
+        [UnityTest,Explicit("Matched physics study"),Timeout(900000)] public IEnumerator DriveStepSlowTranslate()=>Run(Action.SlowTranslate,"Step");
+        [UnityTest,Explicit("Matched physics study"),Timeout(900000)] public IEnumerator DriveStepRotate()=>Run(Action.Rotate,"Step");
+        [UnityTest,Explicit("Matched physics study"),Timeout(900000)] public IEnumerator DriveSmoothTranslate()=>Run(Action.Translate,"Smooth");
+        [UnityTest,Explicit("Matched physics study"),Timeout(900000)] public IEnumerator DriveSmoothSlowTranslate()=>Run(Action.SlowTranslate,"Smooth");
+        [UnityTest,Explicit("Matched physics study"),Timeout(900000)] public IEnumerator DriveSmoothRotate()=>Run(Action.Rotate,"Smooth");
+        [UnityTest,Explicit("Matched physics study"),Timeout(900000)] public IEnumerator DriveSyncTranslate()=>Run(Action.Translate,"Sync");
+        [UnityTest,Explicit("Matched physics study"),Timeout(900000)] public IEnumerator DriveSyncSlowTranslate()=>Run(Action.SlowTranslate,"Sync");
+        [UnityTest,Explicit("Matched physics study"),Timeout(900000)] public IEnumerator DriveSyncRotate()=>Run(Action.Rotate,"Sync");
 
         [UnityTest,Explicit("Free landing comparison"),Timeout(900000)] public IEnumerator Base12RollOpen()=>Run(Action.RollOpen,"Base12");
         [UnityTest,Explicit("Free landing comparison"),Timeout(900000)] public IEnumerator Base12ReverseOpen()=>Run(Action.ReverseOpen,"Base12");
