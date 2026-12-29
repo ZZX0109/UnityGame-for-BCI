@@ -4,14 +4,15 @@
 
 ## 启动与版本
 
-唯一开发工程为 Dual，分支 feature/exo-okr-offline。北京时间 2026-12-29 09:01。统一版 dd37fb1d 未动。08:35 已推送 9 个提交，从 7f8c39fa 到 [4f592722](https://github.com/ZZX0109/UnityGame-for-BCI/commit/4f5927221f60ccb74f819f40d49795c87cc8b084)，远端回读见同级 DualEvidence-1229-0834/after.txt。后续开发在本地，最近代码 e57dbd7b，git log --oneline 4f592722..HEAD 可核对增量。新批次在该目录，尚未替换下述 12 月 28 日全量与 Windows 包。
+唯一开发工程为 Dual，分支 feature/exo-okr-offline。北京时间 2026-12-29 09:34:46。统一版 dd37fb1d 未动。08:35 已推送 9 个提交，从 7f8c39fa 到 [4f592722](https://github.com/ZZX0109/UnityGame-for-BCI/commit/4f5927221f60ccb74f819f40d49795c87cc8b084)，远端回读见同级 DualEvidence-1229-0834/after.txt。后续开发在本地，最近代码 f870c765，git log --oneline 4f592722..HEAD 可核对增量。新批次在该目录，尚未替换下述 12 月 28 日全量与 Windows 包。
 
 - 直接打开同级 DualEvidence-1228-1426/Windows-9b0f8f51/Neuralife.exe → 外骨骼与遥操作。EX03 康复抓杯、EX04 RH5 自由腕、EX05 七轴、EX06 同输入、EX07 故障。原生编辑器使用 Unity 2022.3.62f3c1 → Neuralife → 00. Project Dashboard。验证副本 9b0f8f51 与 805db4e3 及 4f592722 的 Assets、Packages、ProjectSettings 相同。Assets 树 fd40382a4a9369fe21cc69af6311f1401bf34203。
 - 同级证据目录下 Review/index.html、Review/assembly.html、Review/results.json 对应离线重算、装配和全分母。Python 3.12 配 R6 固定依赖，R5 使用 .NET 8，PyBullet 独立 Python 3.11。离线运行 python -B -m Tools.DualTrack --out ../Dual-New。原始人体记录、详细网格、逐人结果和整包仅存本地，勿上传。
 
 ## 12 月 29 日复验中
 
-- e673f772 增加捕获与绑定审计，python -B -m unittest discover -s Tools/DualTrack -t . -v 通过 51/51。e57dbd7b 在控制权测试保留未要求动作的手指原有展角。wall2 该组 4/4。Unity 试验在 DualWin，逐批 source.patch 基于 9b0f8f51。wall3 两个优先项均通过，wall4 扩展仍有捕获后失支撑。新修复待复测。
+- 15aa4cb4 保存网格快照后异步写盘。b4dddbf8 修正接触与圆柱滚动。priority1 两项新增失败均恢复。6d10b55f 校准掌内操作，meshH 换指、步进和握型通过。f870c765 保留历史录制布局，meshI 4/7。meshJ 1/3，连续移笔 37.40 mm、托盘未到达。
+- 0becb49a 批次审计。Dual2.log 53/53，R6 preflight1.log 通过。最后成功执行 python -B -m Tools.DualTrack.batch_review "$out" "$out/Hour1"。20 批 88 次执行，37 过、51 败、0 跳过，另 1 批编译失败。仅为迭代计数。09:31 见新分支 08c3dcdd，未合并。当前核对 meshK 和该分支重叠代码，待全量和新建包。
 
 ## 12 月 28 日基准
 
