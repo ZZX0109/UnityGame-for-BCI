@@ -12,14 +12,14 @@ OKR-B02,P01,共同验收,统一入口,两端七入口。B EX01–07 模式和版
 OKR-B03,S05,共用,设备能力,离线能力登记。B 独立观测模拟适配,外部独立反馈,伪造回读,独立反馈缺失标识,dual13.log + Review/challenges | 12-29 BRebuilt/B7events/index.csv,352801c1 | 312b0477,字段与回显拒绝,未试验,电子,实读协议
 OKR-B04,S02,共用,坐标与单位,26 点和关节通道表。B 掌腕与指尖正解,实物工装及安装公差,镜像错误,已知姿态变换复核,Review/envelope + Review/wearable | 12-29 BRebuilt/B1/sensitivity.csv,352801c1 | 312b0477,合成正负扰动,未试验,算法,实测坐标变换
 OKR-B05,S04,共用,时钟,36 kHz 整数时基。B 来源和接收分时,外部独立反馈,使用未来帧,比较显示频率组合,dual13.log + Review/challenges | 12-29 BRebuilt/B4b/timestep.csv,352801c1 | 312b0477,5/10/20 ms 对照,未试验,算法,异步时钟实测
-OKR-B06,S04,共用,命令仲裁,单会话写权限。B 停令、旧会话与重抓,外部独立反馈,旧包接管,同拍停止及顺序错乱,dual13.log + Review/challenges | 12-29 Test-f8665c4e/dual.log,352801c1 | f8665c4e,显式抓次映射,未试验,算法,A 接入实际持有事件
+OKR-B06,S04,共用,命令仲裁,单会话写权限。B 停令、旧会话与重抓,外部独立反馈,旧包接管,同拍停止及顺序错乱,dual13.log + Review/challenges | 12-29 Test-f8665c4e/dual.log + Test-60247428/dual.log,352801c1 | f8665c4e / 60247428,显式抓次映射，双轨 89 过 0 败 0 跳,未试验,算法,A 接入实际持有事件
 OKR-B07,S06,共用,接触反馈,物权和释放代次。B 空杯逐指支撑代理，详见 B_MANUAL,真实触觉标定,重握继承旧确认,验证重新持有证据,motor-fixed.log + interaction-fixed.log | 12-29 BRebuilt/B4b/original_windows.csv,4e1ec846 / c539c4c5 | 312b0477,有失撑，原生联接未验,未试验,质量,比对 A 的接触事实
 OKR-B08,S07,共用,回放与原生验证,JSON 和 CSV 逐帧归档。B EX01 采样，EX06 同源读回,人工体验,显示值被当实测,复核 Unity 与导出记录,Review/need/settings.json + dual13.log | 12-29 Release-a1d56b28/BEdit2/results.xml,352801c1 | a1d56b28,脚本验证,未试验,质量,人工重算与导出
 OKR-C01,R01,康复独立,双骨架,关节与导向叠加。B EX02 双骨架与部件对，详见 B_MANUAL,实物工装及安装公差,机构干涉,复核最坏帧与部件对,Review/assembly.html + Review/envelope/challenge.csv | 12-29 BRebuilt/B2b/static.csv,352801c1 | 312b0477,2106 条静态,未试验,机械,核实最差部件
 OKR-C02,R01,康复独立,个体标定,六个合成档案。B 左右三种手型标定隔离，详见 B_MANUAL,实物工装及安装公差,跨手侧污染,校准和新姿态回算,Review/assembly.html + Review/envelope/challenge.csv | 12-29 Release-a1d56b28/BEdit2/results.xml,352801c1 | a1d56b28,合成档案,未试验,康复,装配重开体验
 OKR-C03,R01,康复独立,安装变换,错轴和倾斜扰动。B 横移、倾角、交互分解,实物工装及安装公差,绑点偏移,复核装配误差条件,Review/assembly.html + Review/envelope/challenge.csv | 12-29 BRebuilt/B2b/effects.csv,352801c1 | 312b0477,倾角影响较大,未试验,机械,测量实际装偏
 OKR-C04,R04,康复独立,无辅助基线,肩肘同初态对照。B 相同实例保留 none,独立外部数据,跨工况比较,核查 82068 与 82070,Review/rehab/shoulder.csv | 12-29 BRebuilt/B4b/groups.csv,352801c1 | 312b0477,主组 60/90,未试验,算法,独立无助输入
-OKR-C05,R04,康复独立,辅助策略,七种肩肘策略。B 新增有效时长介入,独立外部数据,过早介入,复测高目标及保留种子,Review/rehab/shoulder.csv | 12-29 BRebuilt/B4b/paired.csv + Recheck-15cd7159/observed/paired.csv,352801c1 | 312b0477 / 15cd7159,90/90 对 70/90；另观察策略 90/90、28/30、50/50,未试验,算法,核对正常输入辅助量
+OKR-C05,R04,康复独立,辅助策略,七种肩肘策略。B 新增有效时长介入,独立外部数据,过早介入,复测高目标及保留种子,Review/rehab/shoulder.csv | 12-29 BRebuilt/B4b/paired.csv + Recheck-15cd7159/observed/paired.csv + Test-60247428/Timing/groups.csv,352801c1 | 312b0477 / 15cd7159 / 60247428,计时主组 90/90 对 70/90。观察组 90/90、28/30、50/50，变节奏另列,未试验,算法,核对正常输入辅助量
 OKR-C06,R05,康复独立,闭环被控对象,单轴和多轴采样。B 单肘与肩肘逐轴功,真实观察器校验,目标回填,监督超时与残余位移,Elbow/comparison.csv + Review/rehab/loops.csv | 12-29 BRebuilt/B7mj/comparison.csv,d9be25de / 352801c1 | 312b0477,19 工况，6840 步,未试验,电子,观察器独立标定
 OKR-C07,R06,康复独立,代偿拆分,伸臂平移和转身向量。B 躯干缺测拒绝推断,真实观察器校验,躯干参考失效,未知参考时不出分,Review/rehab/loops.csv + Review/rehab/compensation.json | 12-29 BRebuilt/B7seat/reach.csv,352801c1 | 312b0477,无真实躯干数据,未试验,康复,同步肩、腕和躯干
 OKR-C08,R06,康复独立,外部及跨引擎,过头指向同期对照和动作重建。B MuJoCo 同输入复算,同人同轴实测及跨引擎对齐,指向与抬升任务混淆,复查来源事件、坐标、任务和佩戴次序,AndyReview/summary.json + MotionCompare/metrics.csv | 12-29 BRebuilt/B7mj/summary.json,e6217cdc / 3d32dc9a | 312b0477,杯支撑事件 15 处差异,未试验,质量,独立接触和持有
@@ -55,12 +55,12 @@ OKR-F08,T06,遥操作独立,多模态对照,直接与有限辅助。B 同布局�
 OKR-G01,S08,共用,坐姿触达,高目标与三种尺寸。B 座位深度与横向偏移,独立外部数据,桌面遮挡,复核不可达点,Seated/targets.csv + Selection/selection.csv | 12-29 BRebuilt/B7seat/reach.csv,3d32dc9a / 0352683e | 312b0477,150 对，121 对 1,未试验,康复,补实际布局
 OKR-G02,R07,康复独立,开锁,保留 Unlock 和 X05。B 开锁缺测与人工截断,覆盖完整任务的连续实录,缺完整输入,补齐连续授权记录,recorded-retest.json + Review/challenges/windows.csv | 12-29 BRebuilt/B5b/synthetic.csv,00dca17a / 352801c1 | 312b0477,历史 0/5，合成另列,未试验,算法,延长单次来源
 OKR-G03,P02,共同验收,同输入配对,独立状态与顺序交换。B 11 对冻结与新增离合对照,原生跨任务迁移,共用可写状态,回读两路输入哈希,ReviewAudit/checked.csv + RepeatNeed/results.json | 12-29 Resume/results.csv,352801c1 | 2bba391b,13/24 含保护，原 22 条不变,未试验,质量,独立场景核对
-OKR-G04,P02,共同验收,同任务配对,相同几何与评分。B 同任务固定布局,原生跨任务迁移,选择性报告,保留基准与握距变体,Review/matrix.csv + Review/challenges/opposed.csv | 12-29 BRebuilt/B4b/paired.csv,352801c1 | 312b0477,按输入摘要配对,未试验,质量,物体与初态由 A 核对
+OKR-G04,P02,共同验收,同任务配对,相同几何与评分。B 同任务固定布局,原生跨任务迁移,选择性报告,保留基准与握距变体,Review/matrix.csv + Review/challenges/opposed.csv | 12-29 BRebuilt/B4b/paired.csv + Test-60247428/Timing/paired.csv,352801c1 | 312b0477 / 60247428,540 对独立节奏比较，输入变化分列，旧同源判分保留,未试验,质量,物体与初态由 A 核对
 OKR-G05,P03,共同验收,风险审查,故障表与恢复。B 空载和持物故障，EX07 核对采样后在副本锁止,外部独立反馈,漏报中途失握,逐项检查保护终态,dual13.log + Review/challenges | 12-29 Review/challenges/protection.csv,352801c1 | 31aeefa0,停止不等同保载,未试验,质量,实测支撑
-OKR-G06,S08,共用,生活动作,原 11–15 及单端限制。B 保留旧生活动作入口,人工体验,预设冒充人工验收,检查原任务逐项报告,edit3.xml + allPlay2.xml + smoke3.log | 12-29 Release-a1d56b28/BFullPlay/results.xml,9b0f8f51 | a1d56b28,独立核对全量失败,未试验,康复,A 排查共用驱动
+OKR-G06,S08,共用,生活动作,原 11–15 及单端限制。B 保留旧生活动作入口,人工体验,预设冒充人工验收,检查原任务逐项报告,edit3.xml + allPlay2.xml + smoke3.log | 12-29 Release-a1d56b28/BFullPlay/results.xml + Release-a1d56b28/Ledger/focus.csv + Diagnosis/first-failures.csv,9b0f8f51 | a1d56b28,413 过 8 败 9 跳，五杯 5/5，旧交接计数 7/7，全九项 8/9,未试验,康复,A 排查共用驱动
 OKR-G07,P01,共同验收,桌面复盘,同步时轴和导出。B EX06 逐帧与分歧定位，详见 B_MANUAL,人工体验,终态重复计分,重开并复读文件,edit3.xml + allPlay2.xml + smoke3.log | 12-29 B_MANUAL.md,9b0f8f51 | B 交接文档,脚本通过，待操作,未试验,软件,核对本机导出
 OKR-G08,P01,共同验收,XR 回放,原有 VR 入口保留。B 原 XR 分支不改,许可、独立记录或硬件,旧包错认新版,头显环境复验,smoke3.log + ACCEPTANCE.md | 12-29 B_MANUAL.md,9b0f8f51 | B 交接文档,头显未测,未试验,软件,获准设备与现场记录
-OKR-G09,P04,共同验收,驻车互锁,离线授权门前置条件。B 驻车、锁定和失效,外部独立反馈,未驻车误助力,拒绝未驻车和无标定,dual13.log + Review/challenges | 12-29 BRebuilt/B7seat/parking.csv,352801c1 | 312b0477,6/6 在 2250 ms 停止,未试验,质量,C 实际状态流与 A 授权
+OKR-G09,P04,共同验收,驻车互锁,离线授权门前置条件。B 驻车、锁定和失效,外部独立反馈,未驻车误助力,拒绝未驻车和无标定,dual13.log + Review/challenges | 12-29 BRebuilt/B7seat/parking.csv + Test-f0769859/station/station.csv,352801c1 | 312b0477 / f0769859,原六项 2250 ms 止。另有早餐正常 1 条、13 条保护，未接实景,未试验,质量,C 实际状态流与 A 授权
 OKR-H01,R02,康复独立,机械交付,可重建装配草图。B 可编辑图和零件表,评审假设,未定义公差,出加工与复装审查单,DESIGN.md | 12-29 B_PARTS.csv,未签审 | B 交接文档,草案，未锁定加工,待评审,机械,实测接口及质量
 OKR-H02,S05,共用,电气交付,接口与能力草案。B 能力与读回询问清单,评审假设,接线方向误用,供应商资料和接口审查,DESIGN.md | 12-29 B_MECHANICAL.md,未签审 | B 交接文档,无电气签发,待评审,电子,核读接口资料
 OKR-H03,P01,共同验收,软件交付,本地分支与独立 Windows 包。B 专项源与本地独立包，详见 B_MANUAL,人工体验,错包,检查构建标识和入口,edit3.xml + allPlay2.xml + smoke3.log | 12-29 Release-a1d56b28/BWindows/trees.txt,9b0f8f51 | a1d56b28,31 场景，启动零错误,未试验,软件,A 复核入口
