@@ -30,8 +30,15 @@ namespace Neuralife.VirtualHand.PlayTests
 
             var manual = h.Authorize(AuthorizedHandInputSource.Manual, "play.manual");
             var replay = h.Authorize(AuthorizedHandInputSource.Replay, "play.replay");
-            float[] manualIndex = Controls(4, 5, 6);
-            float[] replayMiddle = Controls(8, 9, 10);
+            // Zero is full adduction on the spread channels. Hold every
+            // non-commanded channel at the observed pose, including spread.
+            float[] manualIndex = (float[])h.Pair.leftHand.LastControls.Clone();
+            float[] replayMiddle = (float[])h.Pair.rightHand.LastControls.Clone();
+            for (int joint = 0; joint < 3; joint++)
+            {
+                manualIndex[4 + joint] = 1f;
+                replayMiddle[8 + joint] = 1f;
+            }
             h.Submit(manual, Frame(SeatedHandSide.Left,
                 AuthorizedHandInputSource.Manual, "play.manual", 1, 1, 1d,
                 manualIndex));
