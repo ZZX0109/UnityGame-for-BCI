@@ -554,7 +554,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             _manualDesk.SideGripApproach=true;
             foreach(var sampler in _manualDesk.Samplers)
+            {
                 sampler.handDriver.SideGripWrap=true;
+                // Use the native open-hand basis. Closing the index must not
+                // redefine the thumb opposition axis during a vessel wrap.
+                sampler.handDriver.useFixedThumbOppositionReference=true;
+            }
         }
         public int ManualStep => _scenarioFixedStep;
         public Transform ManualWrist(SeatedHandSide side) => _manualDesk?.Wrists[side==SeatedHandSide.Left?0:1];
