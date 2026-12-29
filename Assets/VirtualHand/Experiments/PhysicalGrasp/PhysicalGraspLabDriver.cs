@@ -550,7 +550,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     if(target.objectId==id && target.wallM>0)target.FingerStopOffsetM=.0004f;
             }
         }
-        internal void ConfigureSideGripApproach() => _manualDesk.SideGripApproach=true;
+        internal void ConfigureSideGripApproach()
+        {
+            _manualDesk.SideGripApproach=true;
+            foreach(var sampler in _manualDesk.Samplers)
+                sampler.handDriver.SideGripWrap=true;
+        }
         public int ManualStep => _scenarioFixedStep;
         public Transform ManualWrist(SeatedHandSide side) => _manualDesk?.Wrists[side==SeatedHandSide.Left?0:1];
         public ElenaSkinContactSampler ManualSampler(SeatedHandSide side) => _manualDesk?.Samplers[side==SeatedHandSide.Left?0:1];

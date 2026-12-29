@@ -531,6 +531,7 @@ namespace Neuralife.VirtualHand
         HandInputRouter _controlWriter;
         internal bool RetryBlockedPad { get; set; }
         internal bool FreeWrapJoints { get; set; }
+        internal bool SideGripWrap { get; set; }
         internal const float DesktopGraspPenetrationToleranceM = 0.00035f;
         internal ElenaSkinContactSampler GraspDeskSampler { get; set; }
         internal GraspGeometryTarget SlidingSurface { get; set; }
@@ -862,7 +863,10 @@ namespace Neuralife.VirtualHand
                 bool tripod = RetryBlockedPad && first < 12;
                 bool closingWrap = FreeWrapJoints && first >= 4 && first < 16 &&
                     requested[first] > _current[first];
-                if (safe < 1f && (tripod || closingWrap || (hasPadOffsets && SlidingSurface && !rolling)))
+                // On the formal pouring desk, the web can reach the rim before
+                // a distal pad. Let each unblocked channel use only the remaining
+                // requested excursion, subject to the same full-skin sweep.
+                if (safe < 1f && (SideGripWrap || tripod || closingWrap || (hasPadOffsets && SlidingSurface && !rolling)))
                     MoveAlongFreeJoints(first, requested, clearance);
                 else if (SlidingSurface && (safe < 1f || rolling))
                     SlideAtContact(first, requested, clearance, rolling);
