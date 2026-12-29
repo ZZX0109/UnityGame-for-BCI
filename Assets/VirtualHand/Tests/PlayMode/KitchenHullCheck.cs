@@ -174,7 +174,12 @@ namespace Neuralife.VirtualHand.PlayTests
         // Explicit diagnostic only. These alternate IK requests are not an
         // acceptance run. Use a fresh player action and the real arm guards.
         [UnityTest,Explicit("Compare candidate support wrist angles before committing a preset"),Timeout(900000)]
-        public IEnumerator CutApproachSurvey()
+        public IEnumerator CutApproachSurvey()=>CompareAngles(false);
+
+        [UnityTest,Explicit("Compare support across roll and yaw in isolation"),Timeout(900000)]
+        public IEnumerator CutRollSurvey()=>CompareAngles(true);
+
+        static IEnumerator CompareAngles(bool varyRoll)
         {
             yield return EditorSceneManager.LoadSceneInPlayMode("Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity",
                 new LoadSceneParameters(LoadSceneMode.Single));
@@ -188,12 +193,12 @@ namespace Neuralife.VirtualHand.PlayTests
             var motion=typeof(AdlPresetPlayer).GetField("motion",flags);
             Assert.NotNull(motion);
             int tried=0,held=0;
-            foreach(float tilt in new[]{0f,-4f,-8f,4f})
-            foreach(float yaw in new[]{-10f,-5f,0f,5f,10f})
+            foreach(float angle in varyRoll?new[]{0f,6f,12f,-6f}:new[]{0f,-4f,-8f,4f})
+            foreach(float yaw in varyRoll?new[]{-5f,-2f,0f,2f,4f}:new[]{-10f,-5f,0f,5f,10f})
             {
                 Assert.True(app.Play(),app.Message);
                 var instance=motion.GetValue(app);
-                instance.GetType().GetField("cutPivot",flags).SetValue(instance,Quaternion.Euler(tilt,yaw,0));
+                instance.GetType().GetField("cutPivot",flags).SetValue(instance,Quaternion.Euler(varyRoll?0:angle,yaw,varyRoll?angle:0));
                 try
                 {
                     int heldSteps=0,last=-1;
@@ -206,7 +211,7 @@ namespace Neuralife.VirtualHand.PlayTests
                             heldSteps++;
                     }
                     bool pair=d.executor.ActiveBindingCount==2 && app.Frame==280;
-                    Debug.Log($"[CutSurvey] tilt={tilt} yaw={yaw} frame={app.Frame} steps={heldSteps} pair={pair} {app.Message}");
+                    Debug.Log($"[CutSurvey] {(varyRoll?"roll":"tilt")}={angle} yaw={yaw} frame={app.Frame} steps={heldSteps} pair={pair} {app.Message}");
                     if(pair)held++;
                     tried++;
                 }
