@@ -17,6 +17,18 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void PinchTrimIsSymmetricBoundedAndIgnoresUnknownSamples()
+        {
+            float x=BilateralTaskMenu.CenterPinch(0,-.0001f,.001f);
+            Assert.That(x,Is.EqualTo(.00008f).Within(1e-8f));
+            Assert.AreEqual(-x,BilateralTaskMenu.CenterPinch(0,.001f,-.0001f));
+            Assert.AreEqual(x,BilateralTaskMenu.CenterPinch(x,float.NaN,.001f));
+            Assert.AreEqual(x,BilateralTaskMenu.CenterPinch(x,.0005f,.0005f));
+            for(int i=0;i<100;i++) x=BilateralTaskMenu.CenterPinch(x,.0002f,.001f);
+            Assert.That(x,Is.EqualTo(.0015f).Within(1e-8f));
+        }
+
+        [Test]
         public void CoupledDragOnlyForFlatBarrel()
         {
             bool Flat(float tilt)=>DeskRollingContact.FlatBarrel(

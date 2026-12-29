@@ -366,6 +366,33 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _stream.enabled=true;
         }
 
+        float _leftTrim, _rightTrim;
+
+        // Centre a narrow handle between opposed, measured support surfaces.
+        // The trim belongs to the compliant grip frame, never to the prop.
+        // An open finger or a contact on top of the handle cannot drive it.
+        internal static float CenterPinch(float previous,float back,float front)
+        {
+            if (!float.IsFinite(back) || !float.IsFinite(front)) return previous;
+            float error=(front-back)*.5f;
+            if(Mathf.Abs(error)<.00005f) return previous;
+            return Mathf.Clamp(previous+Mathf.Clamp(error*.22f,-.00008f,.00008f),-.0015f,.0015f);
+        }
+
+        float Trim(FingerContactHand hand,Vector3 forward,float previous)
+        {
+            if(!lab.contactDriver.TryGetManualGraspProximity(hand,_suite.Tray.Id,out var obs) ||
+                (obs.SupportMask&3)!=3) return previous;
+            var a=obs.Sample(0);
+            var b=obs.Sample(1);
+            if(!a.Valid || !b.Valid) return previous;
+            float u=Vector3.Dot(a.Surface.SurfaceNormalWorld,forward);
+            float v=Vector3.Dot(b.Surface.SurfaceNormalWorld,forward);
+            if(u*v>-.25f) return previous;
+            float x=a.Surface.SignedDistanceM, y=b.Surface.SignedDistanceM;
+            return u<0?CenterPinch(previous,x,y):CenterPinch(previous,y,x);
+        }
+
         internal void CombineTraySupport(FingerContactHand hand,ref Pose pose)
         {
             if(Selected!=BilateralTaskId.CarryTray) return;
@@ -404,6 +431,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             {
                 // Recheck both live supports on every sample. Keep a stable driver
                 // within the binding: changing the nearest skin vertex is not wrist motion.
+                _leftTrim=_rightTrim=0;
                 _localLeft=left.InverseTransformPoint(a);
                 _localRight=right.InverseTransformPoint(b);
                 _center=mid;
@@ -413,6 +441,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             a=left.TransformPoint(_localLeft);
             b=right.TransformPoint(_localRight);
+            if(!_suite.ServingTray)
+            {
+                Vector3 forward=_suite.Tray.Rotation*Vector3.forward;
+                _leftTrim=Trim(FingerContactHand.Left,forward,_leftTrim);
+                _rightTrim=Trim(FingerContactHand.Right,forward,_rightTrim);
+                a+=forward*_leftTrim;
+                b+=forward*_rightTrim;
+            }
             mid=(a+b)*.5f;
             var rotation=Quaternion.FromToRotation(_baseline,b-a);
             pose=new Pose(mid+rotation*(_owner.position-_center),rotation*_owner.rotation);
