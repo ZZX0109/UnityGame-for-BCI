@@ -95,6 +95,15 @@ namespace Neuralife.VirtualHand
 
         readonly FingerContactStateMachine _contacts = new FingerContactStateMachine();
 
+        /// <summary>Opt in only for ADL vessel practice, after clearing the previous trial.</summary>
+        public void ConfigureVesselContinuation(bool enabled)
+        {
+            if (_grasps.TryGetOwner(1, out _) || _grasps.TryGetOwner(2, out _))
+                throw new InvalidOperationException("Release both vessels before changing continuation policy.");
+            _grasps.ConfigureVesselContinuation(1, enabled);
+            _grasps.ConfigureVesselContinuation(2, enabled);
+        }
+
         // Convex Collider.ClosestPoint returns the input itself inside a solid.
         // This opt-in must be selected before routing the first observation.
         internal void UseColliderSurfaceContacts()

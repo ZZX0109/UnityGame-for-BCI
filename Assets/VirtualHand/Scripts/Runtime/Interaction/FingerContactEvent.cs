@@ -116,5 +116,7 @@ namespace Neuralife.VirtualHand.Interaction
         public FingerContactTruthSource TruthSource;
         /// <summary>Typed cancel reason; None for non-Cancel events.</summary>
         public FingerContactCancelReason CancelReason;
+        // A pending Up still emits Held, but cannot establish a new supporting pair.
+        internal bool ConfirmedInBand;
     }
 }

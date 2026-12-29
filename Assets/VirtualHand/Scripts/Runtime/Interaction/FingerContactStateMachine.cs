@@ -134,6 +134,8 @@ namespace Neuralife.VirtualHand.Interaction
                 Sequence = _sequence,
                 TruthSource = st.TruthSource,
                 CancelReason = reason,
+                ConfirmedInBand = st.Phase == Phase.Down &&
+                    (type == FingerContactEventType.Down || type == FingerContactEventType.Held),
             });
         }
 

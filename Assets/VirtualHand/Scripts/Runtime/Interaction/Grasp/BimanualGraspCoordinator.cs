@@ -9,7 +9,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
     public enum GraspMode
     {
         None = 0,
-        /// <summary>Thumb + Index.</summary>
+        /// <summary>Thumb + Index to acquire. Opt-in vessels may continue on another opposed digit.</summary>
         Pinch = 1,
         /// <summary>Thumb + Index + Middle.</summary>
         Tripod = 2,
@@ -227,6 +227,20 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
         bool _busy;
         IReadOnlyList<FingerContactEvent> _frame;
         int _frameIndex;
+        ulong _frameStartSequence;
+        int _vesselContinuationMask;
+
+        /// <summary>Configure an ADL cup or jug between trials. Never changes acquisition or receiver policy.</summary>
+        public void ConfigureVesselContinuation(int objectId, bool enabled)
+        {
+            if (objectId != 1 && objectId != 2) throw new ArgumentOutOfRangeException(nameof(objectId));
+            int bit = 1 << objectId;
+            if (((_vesselContinuationMask & bit) != 0) == enabled) return;
+            if (_busy || TryGetOwner(objectId, out _))
+                throw new InvalidOperationException("Release the vessel before changing continuation policy.");
+            if (enabled) _vesselContinuationMask |= bit;
+            else _vesselContinuationMask &= ~bit;
+        }
 
         public BimanualGraspCoordinator(GraspModePolicy[] policies = null)
         {
@@ -283,6 +297,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
             if (contacts == null) throw new ArgumentNullException(nameof(contacts));
             BeginBatch();
             _frame = contacts;
+            _frameStartSequence = _lastContactSequence;
             try
             {
                 for (_frameIndex = 0; _frameIndex < contacts.Count; _frameIndex++)
@@ -415,6 +430,9 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
             if (grasp?.ObjectId != objectId)
                 return;
             var remaining = MakeGrasp(state, objectId);
+            if (remaining == null && !cancelled && state.Receiver == null && _frame != null &&
+                (objectId == 1 || objectId == 2) && (_vesselContinuationMask & (1 << objectId)) != 0)
+                remaining = ContinueVessel(e.Hand, state, objectId);
             if (remaining != null)
             {
                 Maintain(e, state, remaining);
@@ -469,6 +487,41 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
             state.Receiver = null;
             state.AbortedObject = receiver.ObjectId;
             Emit(GraspTransitionType.HandoverAborted, owner, receiver, reason, e, true, Other(owner));
+        }
+
+        // Only an existing owner losing a finger through Up can reach this path.
+        // Inspect the complete authorized observation: an incoming Down may follow
+        // the outgoing Up in finger order. A stale contact or PendingUp is insufficient.
+        ActiveGrasp ContinueVessel(FingerContactHand hand, HandState state, int objectId)
+        {
+            if (!CurrentSupport(0, out var thumb)) return null;
+            int bits = 1;
+            for (int finger = 1; finger < 5; finger++)
+                if (CurrentSupport(finger, out var other) && UnityEngine.Vector3.Dot(thumb, other) < -.1f)
+                    bits |= 1 << finger;
+            return bits == 1 ? null : new ActiveGrasp(objectId, GraspMode.Pinch, bits);
+
+            bool CurrentSupport(int finger, out UnityEngine.Vector3 normal)
+            {
+                normal = default;
+                bool valid = false;
+                ulong seen = _frameStartSequence;
+                for (int i = 0; i < _frame.Count; i++)
+                {
+                    var evt = _frame[i];
+                    if (evt.Sequence <= seen || (uint)evt.Hand >= 2 || (uint)evt.Finger >= 5 ||
+                        double.IsNaN(evt.Time) || double.IsInfinity(evt.Time))
+                        continue;
+                    seen = evt.Sequence;
+                    if (evt.Hand != hand || (int)evt.Finger != finger || evt.Type == FingerContactEventType.Contact)
+                        continue;
+                    valid = evt.ObjectId == objectId && evt.ConfirmedInBand &&
+                        (state.Contacts[finger] == objectId ||
+                         (evt.Type == FingerContactEventType.Down && !state.Contacts[finger].HasValue));
+                    normal = evt.Normal;
+                }
+                return valid;
+            }
         }
 
         int WithdrawnInFrame(FingerContactHand receiver, int objectId)
