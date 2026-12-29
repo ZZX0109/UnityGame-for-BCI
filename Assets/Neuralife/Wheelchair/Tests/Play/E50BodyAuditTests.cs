@@ -167,6 +167,11 @@ namespace Neuralife.Wheelchair.Tests
                         }
                     }
                 }
+                if(room.Perspective==WheelchairIndoor.ViewMode.Driver && name!="empty")
+                {
+                    Assert.IsTrue(Inside(grip) && Inside(top));
+                    Assert.IsFalse(body.HasValue || capBody.HasValue,$"{name} {phase} blocked by rider at {body} / {capBody} m");
+                }
                 string Common(string side)=>System.FormattableString.Invariant(
                     $"{name},{phase},{room.Perspective},{side},simulated_mouse,{room.Authorized},{Inside(grip)},{body.HasValue},{hand.HasValue},{wall},{Inside(top)},{capBody.HasValue},{capHand.HasValue},{body:F6},{hand:F6},{capBody:F6},{capHand:F6},{camera.nearClipPlane:F6},{Vector3.Distance(eye,prev.position):F6},{Quaternion.Angle(camera.transform.rotation,prev.rotation):F5}");
                 if(name=="empty")rows.Add(Common("none")+new string(',',15)+"unobserved");
