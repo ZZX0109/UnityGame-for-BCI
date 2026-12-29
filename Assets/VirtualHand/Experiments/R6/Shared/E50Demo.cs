@@ -36,6 +36,9 @@ namespace Neuralife.Integration
         Vector3 parked;
         Vector2 cursor;
         bool visible, held;
+        internal bool CursorVisible=>visible;
+        internal bool CursorHeld=>held;
+        internal Vector2 Cursor=>cursor;
         int level, epoch;
         string session;
         double lastFixed;

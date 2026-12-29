@@ -15,6 +15,8 @@ namespace Neuralife.Integration
         string output, revision;
         StreamWriter trace;
         Texture2D pixels;
+        RenderTexture target;
+        Camera eye;
         E50Demo drive;
         AdlPresetPlayer slicer;
         int image, last, started, errors;
@@ -56,7 +58,7 @@ namespace Neuralife.Integration
         {
             Directory.CreateDirectory(output);
             trace=new StreamWriter(Path.Combine(output,"frames.tsv"),false,System.Text.Encoding.UTF8);
-            trace.WriteLine("image\tunityFrame\tfixedTime\tsourceFrame\tphase\tcaption");
+            trace.WriteLine("image\tunityFrame\tfixedTime\tsourceFrame\tphase\tcaption\tcursorX\tcursorY\theld");
             Application.runInBackground=true;
             Application.logMessageReceived+=Check;
             QualitySettings.vSyncCount=0;
@@ -83,6 +85,7 @@ namespace Neuralife.Integration
                 Finish(false,"cut startup failed "+shelf.Error);
                 yield break;
             }
+            eye=lab.experimentCamera;
             while(slicer && slicer.Running && !slicer.Completed)yield return null;
             passed=slicer && slicer.Completed && slicer.Scored && slicer.Frame==slicer.Total &&
                 lab.executor.ActiveBindingCount==0;
@@ -154,15 +157,38 @@ namespace Neuralife.Integration
                 if(!drive && !slicer)continue;
                 if(last!=0 && Time.frameCount!=last+1){Finish(false,"frame discontinuity");yield break;}
                 last=Time.frameCount;
-                if(!pixels)pixels=new Texture2D(Screen.width,Screen.height,TextureFormat.RGB24,false);
+                if(!eye)eye=Camera.main;
+                if(!eye || !eye.isActiveAndEnabled){Finish(false,"missing camera");yield break;}
+                if(!pixels)
+                {
+                    pixels=new Texture2D(Screen.width,Screen.height,TextureFormat.RGB24,false);
+                    target=new RenderTexture(pixels.width,pixels.height,24,RenderTextureFormat.ARGB32);
+                    target.Create();
+                    Debug.Log($"[A-Record] camera={eye.name} size={pixels.width}x{pixels.height} source=offscreen");
+                }
                 if(pixels.width!=Screen.width || pixels.height!=Screen.height)
                 {
                     Finish(false,"screen resized");yield break;
                 }
-                pixels.ReadPixels(new Rect(0,0,pixels.width,pixels.height),0,0,false);
+                // Hidden Windows swap chains have no readable back buffer.
+                // Capture the actual camera once per step, preserving the
+                // live pointer coordinates for the separate caption track.
+                var prev=RenderTexture.active;
+                var surface=eye.targetTexture;
+                try
+                {
+                    eye.targetTexture=target;
+                    eye.Render();
+                    RenderTexture.active=target;
+                    pixels.ReadPixels(new Rect(0,0,pixels.width,pixels.height),0,0,false);
+                }
+                finally { eye.targetTexture=surface; RenderTexture.active=prev; }
                 File.WriteAllBytes(Path.Combine(output,image.ToString("D6")+".jpg"),pixels.EncodeToJPG(92));
                 trace.WriteLine(string.Join("\t",image,last,Time.fixedTimeAsDouble.ToString("R",CultureInfo.InvariantCulture),
-                    cut?slicer.Frame:drive.Frame,phase,(caption??"").Replace('\n',' ').Replace('\r',' ').Replace('\t',' ')));
+                    cut?slicer.Frame:drive.Frame,phase,(caption??"").Replace('\n',' ').Replace('\r',' ').Replace('\t',' '),
+                    drive && drive.CursorVisible ? Mathf.RoundToInt(drive.Cursor.x) : -1,
+                    drive && drive.CursorVisible ? Screen.height-Mathf.RoundToInt(drive.Cursor.y) : -1,
+                    drive && drive.CursorHeld ? 1 : 0));
                 image++;
                 if(image%50==0)trace.Flush();
                 if(complete && ++tail>=50){Finish(passed,"done");yield break;}
@@ -185,6 +211,7 @@ namespace Neuralife.Integration
             Application.logMessageReceived-=Check;
             trace?.Dispose();
             if(pixels)Destroy(pixels);
+            if(target){target.Release();Destroy(target);}
         }
     }
 }
