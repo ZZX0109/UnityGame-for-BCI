@@ -310,7 +310,7 @@ namespace Neuralife.VirtualHand.PlayTests
             internal SkinnedMeshRenderer renderer;
             internal IReadOnlyList<int> digit;
             internal BoxCollider[] walls;
-            internal float table;
+            internal BoxCollider worktop;
             readonly Mesh baked=new Mesh();
             readonly List<Vector3> points=new List<Vector3>(), compare=new List<Vector3>();
             readonly Matrix4x4[] boxFromCup=new Matrix4x4[16];
@@ -365,6 +365,10 @@ namespace Neuralife.VirtualHand.PlayTests
                 }
                 row.vertices=points.Count;
                 var cup=body.worldToLocalMatrix;
+                var toTable=worktop.transform.worldToLocalMatrix;
+                var halfTable=worktop.size*.5f;
+                var tableCenter=worktop.center;
+                var tableScale=worktop.transform.lossyScale;
                 var world=renderer.transform.localToWorldMatrix;
                 for(int q=0;q<walls.Length;q++)
                 {
@@ -380,9 +384,14 @@ namespace Neuralife.VirtualHand.PlayTests
                     Vector3 p=world.MultiplyPoint3x4(points[i]);
                     if(checkScale)row.skinDeltaMm=Mathf.Max(row.skinDeltaMm,
                         Vector3.Distance(p,world.MultiplyPoint3x4(compare[i]))*1000);
-                    if((table-p.y)*1000>row.tableMm)
+                    // A vertex below the infinite plane may lie outside
+                    // the actual top. Measure overlap with the finite box.
+                    Vector3 q=toTable.MultiplyPoint3x4(p)-tableCenter;
+                    float tableDepth=1000*Mathf.Min((halfTable.x-Mathf.Abs(q.x))*tableScale.x,
+                        Mathf.Min((halfTable.y-Mathf.Abs(q.y))*tableScale.y,(halfTable.z-Mathf.Abs(q.z))*tableScale.z));
+                    if(tableDepth>row.tableMm)
                     {
-                        row.tableMm=(table-p.y)*1000;
+                        row.tableMm=tableDepth;
                         row.tableVertex=i;
                     }
                     Vector3 pos=cup.MultiplyPoint3x4(p);
@@ -664,7 +673,7 @@ namespace Neuralife.VirtualHand.PlayTests
                     foreach(var box in boxes)Assert.IsTrue(box.enabled && box.name=="Wall");
                     meshProbe=new SkinStudy{renderer=(SkinnedMeshRenderer)Get(sampler,"skinRenderer"),
                         digit=(IReadOnlyList<int>)Get(sampler,"DistalFingerByVertex"),
-                        body=bodies[1].transform,walls=boxes,table=table.bounds.max.y};
+                        body=bodies[1].transform,walls=boxes,worktop=(BoxCollider)table};
                     var surfaces=Get(world,"Surfaces");
                     surfaces.GetType().GetProperty(palmProbe?"TestPalmPadding":"TestVesselPadding",Fields).SetValue(surfaces,padding.Value);
                     Interaction.GetProperty("TestSkin",Fields).SetValue(interaction,(System.Action<long,bool>)meshProbe.Observe);
@@ -1042,12 +1051,12 @@ namespace Neuralife.VirtualHand.PlayTests
                     legacy?"Legacy":"Reference","PicoGrip"):destination;
                 bool compareLanding=study=="Sector4" || study=="Sector2" || study=="Base12" || study=="Base16" || study=="Velocity12";
                 bool motion=study=="Step" || study=="Smooth" || study=="Sync";
-                bool skinStudy=study=="Skin" || study=="Palm";
+                bool skinStudy=study=="Skin" || study=="Palm" || study=="Palm51";
                 bool align=study=="Cadence" || compareLanding || motion || skinStudy;
                 string arm=study=="Cadence"?"Firm":study;
                 string landing=compareLanding?(reference?"Stock":study):null;
                 string drive=compareLanding||motion||skinStudy?"Normal":reference?(arm=="Firm"?"Normal":null):arm;
-                yield return Once(action,root,i,legacy,priorOpening,drive,align,landing,motion?(reference?"Raw":study):null,skinStudy?(reference?0f:study=="Palm" ? .0042f : .0015f):(float?)null,study=="Palm");
+                yield return Once(action,root,i,legacy,priorOpening,drive,align,landing,motion?(reference?"Raw":study):null,skinStudy?(reference?0f:study=="Palm51" ? .0051f : study=="Palm" ? .0042f : .0015f):(float?)null,study=="Palm" || study=="Palm51");
                 if(align && order==1)
                 {
                     var key=action+"-"+i;
@@ -1070,6 +1079,10 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.IsEmpty(failures,string.Join("\n",failures));
         }
 
+        [UnityTest,Explicit("Metacarpal display envelope"),Timeout(900000)] public IEnumerator Palm51Lift()=>Run(Action.Lift,"Palm51");
+        [UnityTest,Explicit("Metacarpal display envelope"),Timeout(900000)] public IEnumerator Palm51Rotate()=>Run(Action.Rotate,"Palm51");
+        [UnityTest,Explicit("Metacarpal display envelope"),Timeout(900000)] public IEnumerator Palm51ReverseOpen()=>Run(Action.ReverseOpen,"Palm51");
+        [UnityTest,Explicit("Metacarpal display envelope"),Timeout(900000)] public IEnumerator Palm51TiltedRelease()=>Run(Action.TiltedRelease,"Palm51");
         [UnityTest,Explicit("Vessel web diagnostic"),Timeout(900000)] public IEnumerator PalmLift()=>Run(Action.Lift,"Palm");
         [UnityTest,Explicit("Vessel web diagnostic"),Timeout(900000)] public IEnumerator PalmRotate()=>Run(Action.Rotate,"Palm");
         [UnityTest,Explicit("Vessel web diagnostic"),Timeout(900000)] public IEnumerator PalmReverseOpen()=>Run(Action.ReverseOpen,"Palm");
