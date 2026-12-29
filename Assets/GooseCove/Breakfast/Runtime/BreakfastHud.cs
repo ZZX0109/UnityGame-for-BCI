@@ -112,7 +112,8 @@ namespace GooseCove.Breakfast
         {
             if(stationPointer)return false;
             var p = (new Vector2(mouse.x,Screen.height-mouse.y)-Corner)/Scale;
-            return p.y<119 || p.y>687 || (p.x>=855 && p.x<=1234 && p.y>=162 && p.y<=282);
+            return (level==5 && new Rect(916,294,260,47).Contains(p)) ||
+                p.y<119 || p.y>687 || (p.x>=855 && p.x<=1234 && p.y>=162 && p.y<=282);
         }
 
         string Guide()
