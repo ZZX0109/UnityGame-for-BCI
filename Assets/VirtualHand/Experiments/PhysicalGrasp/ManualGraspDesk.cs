@@ -92,10 +92,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         // Starting hints in the right wrist frame. They mirror for the left
         // hand and never change the current wrist or decide contact ownership.
         internal const int Block36Hint=-36;
-        // The upper index pad on the receiving hand needs a little
-        // more PIP travel to oppose the thumb on the long face. This is a
-        // finger request only. Skin limits and transfer evidence still apply.
-        static readonly float[] ReceiveLongBox=GripControls(1f,.734f,0f,.568f,.54f,.459f,.082f,.311f);
+        // Leave closure travel for either pad after the approach is rounded
+        // to desktop nudge increments. The per-digit skin sweep stops at
+        // the measured face and can follow it as the load shifts.
+        static readonly float[] ReceiveLongBox=GripControls(1f,.755f,0f,.568f,.54f,.475f,.082f,.311f);
         static readonly (int ObjectId, ManualGripPose Pose, Vector3 CenterInRightWristM, float[] Controls)[] GripReferences =
         {
             // Wrist-local material centres from the supported operator grips.
@@ -442,11 +442,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     float travel=Mathf.Min((side==SeatedHandSide.Right?.42f:.5f)*free,
                         Targets[target].DimensionsM.y*.1f);
                     wristOffset+=Vector3.down*travel;
-                    // The left receiving pinch is further off-centre along
-                    // the box normal. Split the measured thumb/index gap
-                    // imbalance at approach, before either digit is loaded.
-                    float depthBias=side==SeatedHandSide.Right?.00025f:.0009f;
-                    wristOffset-=Bodies[target].body.rotation*Vector3.forward*depthBias;
+                    // Half the smallest desktop nudge along the pinch axis.
+                    // The skin sweep, not this hint, determines the final grip.
+                    wristOffset-=Bodies[target].body.rotation*Vector3.forward*.00025f;
                 }
                 else if(side==SeatedHandSide.Right)
                     wristOffset+=new Vector3(0,.0005f,.0005f);
