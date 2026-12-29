@@ -364,17 +364,17 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             var anchor=Item(603);
             float worst=0;
 #endif
-            // The settled shoulder can obstruct the descending index. On
-            // actual contact skirt toward the uncut end, at most one tenth
-            // of the root radius. Keep the same grip target, timing and IK
-            // guards. Never move the workpiece to compensate for the wrist.
+            // Skirt the shoulder before the descending index reaches it.
+            // Subtract any motion of the loose workpiece away from the grasp
+            // target. Return to the original target for closure, on the same
+            // schedule. All intermediate commands still pass the arm guards.
             var away=Vector3.ProjectOnPlane(-menu.ActiveSuite.CutAxis,Vector3.up).normalized;
-            float retreat=0;
+            var shoulder=Item(603);
             for(int j=1;j<=56;j++)
             {
-                if(j<=42 && arms.IsCarryLimited(Side.Left))
-                    retreat=Mathf.Min(.0044f,retreat+.0006f);
-                if(j>46)retreat=Mathf.MoveTowards(retreat,0,.00044f);
+                float separation=Vector3.Dot(food-shoulder.position,away);
+                float offset=Mathf.Clamp(.0044f-separation,0f,.0044f);
+                float retreat=offset*Mathf.SmoothStep(0,1,Mathf.Min(j/16f,(56-j)/12f));
                 Aim(Side.Left,l+up*(1-Mathf.SmoothStep(0,1,j/46f))+away*retreat,ql);
                 Aim(Side.Right,r+up*(1-Mathf.SmoothStep(0,1,j/56f)),qr);
                 yield return Tick;
