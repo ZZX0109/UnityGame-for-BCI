@@ -128,6 +128,27 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Preview
             }
         }
 
+        // Called only with a verified terminal physical-drop record. The sink
+        // has already destroyed the joint. Consume the matching coordinator
+        // cancellation exactly once, without sending a second Release.
+        internal bool AcknowledgePhysicalDrop(GraspTransition transition,
+            GraspConstraintObservation observation, ulong lastCommand)
+        {
+            if (transition.Type != GraspTransitionType.GraspCancelled || transition.HasOwner ||
+                transition.TransitionSequence <= _lastTransitionSequence ||
+                ValidateTransitionShape(transition) != GraspPreviewRefusal.None ||
+                ValidateObservation(transition, observation) != GraspPreviewRefusal.None ||
+                ValidateObservationAge(observation.Identity) != GraspPreviewRefusal.None ||
+                !_bindings.TryGetValue(transition.ObjectId, out var state) ||
+                state.OwnerHand != transition.OwnerHand || state.LastCommandSequence != lastCommand ||
+                state.LastObservation.Epoch != observation.Identity.Epoch)
+                return false;
+            _lastTransitionSequence = transition.TransitionSequence;
+            _bindings.Remove(transition.ObjectId);
+            CommitObservation(observation.Identity);
+            return true;
+        }
+
         /// <summary>Read the mapper's current emitted-command binding state.</summary>
         public bool TryGetBinding(int objectId, out GraspPreviewBinding binding)
         {

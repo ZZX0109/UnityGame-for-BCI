@@ -1204,6 +1204,39 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
             _releasing = false;
         }
 
+        // ADL samples after the solver. Check the last committed physical target
+        // before a second render update can turn a real slip into a normal Up.
+        // Never advance a physics step or consume a pending target here.
+        internal bool CheckSettledBinding(int id)
+        {
+            if(!_bindings.TryGetValue(id,out var b))return false;
+            if(!ValidateLiveBinding(b,out _) || !IsFinite(b.DesiredPose) ||
+                !IsFinite(b.Profile.body.position) || !IsFinite(b.Profile.body.rotation) ||
+                !Finite(b.Profile.maxSlipM) || b.Profile.maxSlipM<=0)
+            {
+                DropBinding(b,PhysicalGraspTerminal.InvalidPhysicsDropped,
+                    PhysicalGraspRefusal.PhysicsStateInvalid,"invalid post-solver state");
+                return false;
+            }
+            float distance=Vector3.Distance(b.Profile.body.position,b.DesiredPose.position);
+            if(distance<=b.Profile.maxSlipM)return true;
+            b.SlipM=b.PositionErrorM=distance;
+            b.MaxObservedSlipM=Mathf.Max(b.MaxObservedSlipM,distance);
+            b.AngularErrorDeg=Quaternion.Angle(b.Profile.body.rotation,b.DesiredPose.rotation);
+            DropBinding(b,Finite(distance)?PhysicalGraspTerminal.SlipDropped:PhysicalGraspTerminal.InvalidPhysicsDropped,
+                Finite(distance)?PhysicalGraspRefusal.SlipExceeded:PhysicalGraspRefusal.PhysicsStateInvalid,
+                "post-solver body outside last committed target");
+            return false;
+        }
+
+        internal bool TryGetApprovedPalm(int id, FingerContactHand owner, out Pose pose)
+        {
+            pose=default;
+            if(!_bindings.TryGetValue(id,out var b) || b.OwnerHand!=owner)return false;
+            pose=b.PalmPose;
+            return IsFinite(pose);
+        }
+
         public bool TryGetBinding(int objectId, out PhysicalGraspBindingSnapshot snapshot)
         {
             if (!_bindings.TryGetValue(objectId, out Binding binding) || binding.Profile == null)
