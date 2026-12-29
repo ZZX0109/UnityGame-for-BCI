@@ -110,6 +110,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _error="";
             lab.ManualArms.ProtectCarriedVessels=!freeCup && id==BilateralTaskId.PourMilk;
             if(_suite.DirectCutDesk)_suite.ProtectBlade(lab);
+            if(_suite.DirectCutDesk || _suite.BottleDesk)
+            {
+                foreach (var side in new[] { SeatedHandSide.Left, SeatedHandSide.Right })
+                    lab.ManualSampler(side).GuardTaskRelease(lab.executor, lab.contactDriver.ManualIntent);
+            }
             if(_suite.ServingTray){
                 lab.ManualSampler(SeatedHandSide.Left).ExtraClearance=_suite.RailClearance;
                 lab.ManualSampler(SeatedHandSide.Right).ExtraClearance=_suite.RailClearance;

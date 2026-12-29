@@ -668,7 +668,8 @@ namespace Neuralife.VirtualHand
             if (_controlWriter == writer) { _controlWriter = null; ManualClosure = false; }
         }
 
-        internal bool ApplyRoutedControls(HandInputRouter writer, float[] controls, bool manualClosure = false)
+        internal bool ApplyRoutedControls(HandInputRouter writer, float[] controls, bool manualClosure = false,
+            GraspGeometryTarget opening = null)
         {
             if (!isActiveAndEnabled || !writer || _controlWriter != writer ||
                 !IsValidControlArray(controls))
@@ -682,8 +683,92 @@ namespace Neuralife.VirtualHand
             else if (!GraspDeskSampler)
                 ApplyInstantControls(controls);
             else
-                ApplyGraspConstrainedControls(controls);
+                ApplyGraspConstrainedControls(opening ? UnloadPads(opening, controls) : controls);
             return true;
+        }
+
+        // Project an opening command onto the unilateral contact normals of
+        // loaded pads. Only the normal component changes. The regular full
+        // skin sweep below still checks the table, tools and the opposite hand.
+        float[] UnloadPads(GraspGeometryTarget surface, float[] requested)
+        {
+            if (_nativeTransforms == null ||
+                !GraspDeskSampler.TryReadBakedSkin(out var points, out var labels))
+                return requested;
+            // The contact normal may switch from the top to the side of
+            // a rim as the finger opens. Re-evaluate the actual skinned pad
+            // after each projected step, not just the initial closest point.
+            float relief = GraspDeskSampler.OpeningClearanceM;
+            const float proximity = .004f;
+            Span<float> gap = stackalloc float[5];
+            Span<int> closest = stackalloc int[5];
+            Span<Vector3> normal = stackalloc Vector3[5];
+            var local = surface.transform.worldToLocalMatrix;
+            Array.Copy(requested, padTargets, 20);
+            try
+            {
+                for (int pass = 0; pass < 4; pass++)
+                {
+                    var pose = pass == 0 ? _current : padStep;
+                    if (pass > 0)
+                    {
+                        Array.Copy(padTargets, pose, 20);
+                        ApplyNative(pose);
+                        if (!GraspDeskSampler.TryReadBakedSkin(out points, out labels)) return requested;
+                    }
+                    gap.Fill(proximity);
+                    bool near = false;
+                    for (int i = 0; i < points.Count; i++)
+                    {
+                        int digit = labels[i];
+                        if (digit >= 0 && surface.TryProjectLocal(local.MultiplyPoint3x4(points[i]),
+                            out _, out var n, out float distance) && distance < gap[digit])
+                        {
+                            near = true;
+                            gap[digit] = distance;
+                            closest[digit] = i;
+                            normal[digit] = n;
+                        }
+                    }
+                    if (!near)
+                    {
+                        if (pass == 0) GraspDeskSampler.EndOpening();
+                        break;
+                    }
+                    bool adjusted = false;
+                    for (int digit = 0; digit < 5; digit++)
+                    {
+                        if (gap[digit] >= (pass == 0 ? proximity : relief - .00001f)) continue;
+                        if (!GraspDeskSampler.TryGetTipTransform(
+                            (Neuralife.VirtualHand.Interaction.FingerContactFinger)digit, out var tip, out _)) continue;
+                        ProbePadJacobian(digit, tip, points[closest[digit]], pose);
+                        Vector4 g = default, step = default;
+                        int first = 4 * digit;
+                        Vector3 direction = surface.transform.TransformDirection(normal[digit]);
+                        for (int j = 0; j < 4; j++)
+                        {
+                            g[j] = Vector3.Dot(columns[j], direction);
+                            step[j] = padTargets[first+j] - _current[first+j];
+                        }
+                        float remaining = relief - gap[digit];
+                        if (pass == 0) remaining -= Vector4.Dot(g, step);
+                        if (!(remaining > 0f && g.sqrMagnitude > 1e-9f)) continue;
+                        Vector4 change = g * (remaining / g.sqrMagnitude);
+                        // Bound total compliance, not just each iteration.
+                        const float limit = .024f;
+                        for (int j = 0; j < 4; j++)
+                        {
+                            float command = requested[first+j] - _current[first+j];
+                            float amount = Mathf.Clamp(step[j] + change[j], Mathf.Min(-limit,command), Mathf.Max(limit,command));
+                            padTargets[first+j] = Mathf.Clamp01(_current[first+j] + amount);
+                        }
+                        adjusted = true;
+                    }
+                    if (pass > 0 && !adjusted) break;
+                }
+                return padTargets;
+            }
+            finally { ApplyNative(_current); }
         }
 
         void ApplyGraspConstrainedControls(float[] requested)
@@ -1226,6 +1311,14 @@ namespace Neuralife.VirtualHand
             if(_nativeTransforms==null || !tip || !tip.IsChildOf(transform) || digit<0 || digit>=5 ||
                 result==null || result.Length!=20 || !(delta.sqrMagnitude>0 && delta.sqrMagnitude<=.000025f))
                 return false;
+            ProbePadJacobian(digit,tip,point,_current);
+            int first=digit*4;
+            Array.Copy(_current, first, result, first, 4);
+            return SolvePadMotion(first,delta,result,minSpread,maxSpread);
+        }
+
+        void ProbePadJacobian(int digit, Transform tip, Vector3 point, float[] pose)
+        {
             int first=digit*4;
             var anchor=tip.InverseTransformPoint(point);
             // A non-thumb point only depends on its ancestors, including
@@ -1240,21 +1333,24 @@ namespace Neuralife.VirtualHand
                     if (_nativeTransforms[i] && tip.IsChildOf(_nativeTransforms[i]))
                         probeChain[chainLength++] = i;
             }
-            Array.Copy(_current,probeControls,20);
+            Array.Copy(pose,probeControls,20);
             try
             {
                 for(int i=0;i<4;i++)
                 {
                     int k=first+i;
-                    float epsilon=_current[k]>.998f?-.002f:.002f;
+                    float epsilon=pose[k]>.998f?-.002f:.002f;
                     probeControls[k]+=epsilon;
                     ApplyNativeBones(probeControls, chainLength);
                     columns[i]=(tip.TransformPoint(anchor)-point)/epsilon;
-                    probeControls[k]=_current[k];
-                    result[k]=_current[k];
+                    probeControls[k]=pose[k];
                 }
             }
-            finally { ApplyNative(_current); }
+            finally { ApplyNative(pose); }
+        }
+
+        bool SolvePadMotion(int first, Vector3 delta, float[] result, float minSpread, float maxSpread)
+        {
             var error=delta;
             // Bounded coordinate descent on the damped local Jacobian. Saturating
             // one channel leaves the residual available to the remaining joints.

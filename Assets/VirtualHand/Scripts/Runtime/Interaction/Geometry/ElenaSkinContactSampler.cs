@@ -289,6 +289,45 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             return false;
         }
 
+        // Read ownership before the contact step retires the joint. Only an
+        // explicit open request from the actual owner can arm pad relief.
+        PhysicalGraspExecutor releaseExecutor;
+        IReadOnlyList<bool> gripIntent;
+        GraspGeometryTarget releasing;
+        internal float OpeningClearanceM { get; private set; }
+
+        internal void GuardTaskRelease(PhysicalGraspExecutor executor, IReadOnlyList<bool> intent)
+        {
+            releaseExecutor = executor;
+            gripIntent = intent;
+            releasing = null;
+        }
+
+        internal GraspGeometryTarget OpeningSurface(out bool first)
+        {
+            first = false;
+            if (!releaseExecutor || gripIntent[(int)hand])
+                return releasing = null;
+            if (releasing) return releasing;
+            foreach (var target in _deskTargets)
+                if (releaseExecutor.TryGetBinding(target.objectId, out var binding) &&
+                    binding.Valid && !binding.Separated && binding.OwnerHand == hand)
+                {
+                    // A compressed spring may rebound immediately after the
+                    // joint retires. Use this grip's measured anchor error, with
+                    // one existing skin tolerance for the integration interval.
+                    float slip = binding.MaxObservedSlipM;
+                    if (!float.IsFinite(slip)) return null;
+                    OpeningClearanceM = Mathf.Clamp(slip + HandRigDriver.DesktopGraspPenetrationToleranceM,
+                        .001f, .0015f);
+                    first = true;
+                    return releasing = target;
+                }
+            return null;
+        }
+
+        internal void EndOpening() => releasing = null;
+
         internal bool GuardCylinderRelease { get; private set; }
 
         internal void GuardAssessmentCylinder(PhysicalGraspExecutor executor)

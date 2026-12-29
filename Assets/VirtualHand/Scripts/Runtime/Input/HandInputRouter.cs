@@ -1061,6 +1061,12 @@ namespace Neuralife.VirtualHand
                 AddDrivableLane(intentCandidate, layers, state.IntentFinalControls);
             }
 
+            // A blocked virtual joint may lag far behind its input. On active
+            // release, start opening from the pose the user can actually see.
+            bool firstOpen = false;
+            var opening = route.Driver.GraspDeskSampler ?
+                route.Driver.GraspDeskSampler.OpeningSurface(out firstOpen) : null;
+            if (opening && firstOpen) ResetComposerFromDisplayed(route);
             JointCommandComposition composition = state.Composer.Compose(layers, dt);
             if (!composition.Valid || composition.Refusals.Count != 0)
             {
@@ -1080,10 +1086,10 @@ namespace Neuralife.VirtualHand
                 selectedControl.RoutedRevision != selectedControl.Revision;
             bool manualClosure = selectedControl.Source == AuthorizedHandInputSource.Manual &&
                                  !route.Driver.GraspDeskSampler;
-            bool controlsWritten = manualClosure != route.Driver.ManualClosure || !SameControls(composition.Controls,
+            bool controlsWritten = opening || manualClosure != route.Driver.ManualClosure || !SameControls(composition.Controls,
                                                  route.Driver.LastControls);
             if (controlsWritten &&
-                !route.Driver.ApplyRoutedControls(this, composition.Controls, manualClosure))
+                !route.Driver.ApplyRoutedControls(this, composition.Controls, manualClosure, opening))
             {
                 state.LastRefusal = AuthorizedHandInputRefusal.DriverUnavailable;
                 route.LastProductionWriteTick = updateTick;
