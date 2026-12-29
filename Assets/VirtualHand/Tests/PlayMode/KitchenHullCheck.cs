@@ -496,6 +496,26 @@ namespace Neuralife.VirtualHand.PlayTests
                 Assert.AreEqual(3,cuts);
                 if(rest) Assert.AreEqual(app.Total-opening+1,observed);
                 Sample("before-reset",cuts);
+                if(rest)
+                {
+                    // Probe a small downward displacement without moving any
+                    // body. Record which neighbours can support a stacked slice.
+                    foreach(var piece in piecesAtRest)
+                    {
+                        var c=piece.transform.parent.GetComponentInChildren<MeshCollider>();
+                        var supports=new System.Collections.Generic.List<string>();
+                        foreach(var other in Object.FindObjectsByType<Collider>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))
+                        {
+                            if(other.attachedRigidbody==c.attachedRigidbody || !other.enabled || other.isTrigger ||
+                               !other.bounds.Intersects(new Bounds(c.bounds.center,c.bounds.size+Vector3.one*.001f))) continue;
+                            if(UnityEngine.Physics.ComputePenetration(c,c.transform.position-Vector3.up*.0005f,c.transform.rotation,
+                                other,other.transform.position,other.transform.rotation,out var normal,out float depth) &&
+                                normal.y>0)
+                                supports.Add($"{other.name} nY={normal.y:F3} depthMm={depth*1000:F4}");
+                        }
+                        Debug.Log($"[SliceSupport] zEndMm={piece.sharedMesh.bounds.max.z*1000:F4} sleeping={c.attachedRigidbody.IsSleeping()} downwardProbeMm=0.5 contacts={string.Join(" / ",supports)}");
+                    }
+                }
                 R19.PhysicalGraspLabScenePlayModeTests.CaptureScene(menu.lab.experimentCamera,
                     System.Environment.GetEnvironmentVariable("NEURALIFE_FINE_PINCH_EVIDENCE_DIR"),
                     rays?"cut-ray-final.png":"cut-point-final.png");
