@@ -203,8 +203,13 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
                 bool havePrevious = left.HasPrevious && right.HasPrevious;
                 if (havePrevious)
                 {
-                    DesktopHandCollision.LimitMotion(left.Skin, right.Skin, left.PreviousOrigin,
-                        right.PreviousOrigin, ref leftTarget, ref rightTarget, piano: _layout == null);
+                    if (_layout == null)
+                        DesktopHandCollision.LimitPianoMotion(left.Skin, right.Skin, left.PreviousOrigin,
+                            right.PreviousOrigin, left.PreviousRawOrigin, right.PreviousRawOrigin,
+                            ref leftTarget, ref rightTarget);
+                    else
+                        DesktopHandCollision.LimitMotion(left.Skin, right.Skin, left.PreviousOrigin,
+                            right.PreviousOrigin, ref leftTarget, ref rightTarget);
                     ConstrainToKeyboard(0, ref leftTarget);
                     ConstrainToKeyboard(1, ref rightTarget);
                 }

@@ -84,6 +84,7 @@ namespace Neuralife.VirtualHand.PlayTests
                         Assert.False(DesktopHandCollision.Overlaps(shape,shape,end-left));
                         start = end;
                     }
+                    CheckPianoSharedStroke(shape, sign);
                     var vertical = new Vector3(0f,.05f,0f);
                     end = Vector3.zero;
                     DesktopHandCollision.LimitMotion(shape,shape,left,vertical,ref left,ref end,piano:true);
@@ -96,6 +97,52 @@ namespace Neuralife.VirtualHand.PlayTests
             {
                 Object.DestroyImmediate(root);
                 Object.DestroyImmediate(mesh);
+            }
+        }
+
+        private static void CheckPianoSharedStroke(DesktopHandCollision.SkinBounds shape, float sign)
+        {
+            var start = new Vector3(.025f, 0f, sign * .018f);
+            var priorRaw = start - Vector3.forward * (sign * 1.5f);
+            var press = Vector3.down * .01f;
+            var request = priorRaw + press - Vector3.forward * (sign * .008f);
+            Vector3 left = Vector3.zero, right = request;
+            DesktopHandCollision.LimitPianoMotion(shape, shape, Vector3.zero, start,
+                Vector3.zero, priorRaw, ref left, ref right);
+            Assert.AreEqual(Vector3.zero, left, "An idle partner must stay still.");
+            Assert.False(DesktopHandCollision.Overlaps(shape, shape, right - left));
+            right = start - Vector3.forward * (sign * .001f);
+            DesktopHandCollision.LimitPianoMotion(shape, shape, Vector3.zero, start,
+                Vector3.zero, priorRaw, ref left, ref right);
+            Assert.AreEqual(Vector3.zero, left);
+            Assert.AreEqual(start, right, "A blocked slider reset must not launch the wrist.");
+            right = start + Vector3.forward * (sign * .001f);
+            DesktopHandCollision.LimitPianoMotion(shape, shape, Vector3.zero, start,
+                Vector3.zero, priorRaw, ref left, ref right);
+            Assert.AreEqual(start.z + sign * .001f, right.z, 1e-6f, "A free reversal must work immediately.");
+            left = press;
+            right = request;
+            DesktopHandCollision.LimitPianoMotion(shape, shape, Vector3.zero, start,
+                Vector3.zero, priorRaw, ref left, ref right);
+            Assert.False(DesktopHandCollision.Overlaps(shape, shape, right - left));
+            Assert.AreEqual(.010f * sign, left.z + right.z, 1e-6f);
+            Assert.AreEqual(.025f, right.x, 1e-6f);
+            Assert.Less(left.z * sign, -.001f);
+            Assert.Greater(left.y, press.y, "Shared travel consumes some vertical motion.");
+            Assert.AreEqual(press.magnitude, left.magnitude, 1e-6f);
+            float settledLeft = left.z, settledRight = right.z;
+            for (int step = 0; step < 24; ++step)
+            {
+                Vector3 a = press, b = request;
+                DesktopHandCollision.LimitPianoMotion(shape, shape, left, right,
+                    press, request, ref a, ref b);
+                Assert.AreEqual(settledLeft, a.z, 1e-6f);
+                Assert.AreEqual(settledRight, b.z, 1e-6f);
+                Assert.AreEqual(press.y, a.y, 1e-6f);
+                Assert.AreEqual(press.y, b.y, 1e-6f);
+                Assert.False(DesktopHandCollision.Overlaps(shape, shape, b - a));
+                left = a;
+                right = b;
             }
         }
 
