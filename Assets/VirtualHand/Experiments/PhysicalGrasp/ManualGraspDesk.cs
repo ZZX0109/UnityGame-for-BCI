@@ -359,6 +359,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             return Arms.TrySetHandControls(side,shape);
         }
 
+#if UNITY_EDITOR
+        internal Pose LastWristRequest { get; private set; }
+#endif
         public bool TryNudgeWrist(SeatedHandSide side, Vector3 offset,float degrees=0,Vector3 axis=default)
         {
             int index = HandIndex(side);
@@ -414,9 +417,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 {
                     RefineWrist(ref Arms.ikOptions);
                     Arms.ikOptions.orientationWeightM=.025f;
-                    Arms.ikOptions.damping=.025f;
+                    // Translation has no rotation input. Start at the measured
+                    // wrist instead of accumulating residual from an old pose.
+                    command.rotation=Wrists[index].rotation;
                 }
             }
+#if UNITY_EDITOR
+            LastWristRequest=command;
+#endif
             bool accepted;
             UpperLimbIkResult result;
             try {

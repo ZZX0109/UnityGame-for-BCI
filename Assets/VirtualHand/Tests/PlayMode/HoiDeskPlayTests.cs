@@ -272,7 +272,13 @@ namespace Neuralife.VirtualHand.PlayTests
                     bool accepted;
                     try { accepted=lab.TryNudgeManualWrist(side,nudge); }
                     finally { if(row!=null)Application.logMessageReceived-=row.ObserveLog; }
-                    if(row!=null) { row.accepted=accepted;row.immediate=Observe(); }
+                    if(row!=null)
+                    {
+                        if(row.commandKnown)
+                            row.requested=(Pose)desk.GetType().GetProperty("LastWristRequest",flags).GetValue(desk);
+                        row.accepted=accepted;
+                        row.immediate=Observe();
+                    }
                     if(!accepted) break;
                     yield return new WaitForSeconds(.22f);
                     yield return SettleArm();
