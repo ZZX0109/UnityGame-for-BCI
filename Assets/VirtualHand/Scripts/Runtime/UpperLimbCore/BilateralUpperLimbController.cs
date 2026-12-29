@@ -70,7 +70,26 @@ namespace Neuralife.VirtualHand.UpperLimb
             public Quaternion LoadRotation;
             public bool TableLimited, CarryLimited;
             public bool Stopped;
+            public GraspGeometryTarget Rim;
         }
+
+        // A previous rejection may only guide another command in the very
+        // same free-hand pose and scene. Never reuse a loaded or stale limit.
+        internal bool TryGetStoppedRim(SeatedHandSide side,out GraspGeometryTarget rim)
+        {
+            rim=null;
+            int i=side==SeatedHandSide.Left ? 0 : 1;
+            if(!IsReady || _motionPaused || !_graspExecutor ||
+               !(_graspArmChecks[i] is GraspArmCheck stop) || !stop.Stopped || !stop.Rim ||
+               stop.TableLimited || stop.CarryLimited || stop.OwnedProps!=0 ||
+               !stop.Start.ApproximatelyEquals(i==0?_leftCurrent:_rightCurrent,.0001f) ||
+               _graspSkin==null || !_graspSkin[i] || !_graspSkin[i].UnloadedDeskHand() ||
+               _graspSkin[i].ReadDeskState()!=stop.Geometry ||
+               _graspExecutor.TryGetBinding(stop.Rim.objectId,out _))return false;
+            rim=stop.Rim;
+            return true;
+        }
+
 
         [Header("Existing rig and hand system")]
         public FullBodyPoseController bodyController;
@@ -587,9 +606,11 @@ namespace Neuralife.VirtualHand.UpperLimb
             int samples = Mathf.Max(1, Mathf.CeilToInt(maxAngle / 0.75f));
             bool firstToolProbe=true;
             bool loadBlocked = false;
+            GraspGeometryTarget stoppedRim=null;
             bool SafeStep(float amount)
             {
                 if (amount <= 0f) return true;
+                stoppedRim=null;
                 UpperLimbJointAngles probe = InterpolateGraspArmStep(start, requested, amount);
                 if (!UpperLimbKinematics.TryForward(geometry, probe, romProfile, out var pose, out _))
                     return false;
@@ -623,7 +644,12 @@ namespace Neuralife.VirtualHand.UpperLimb
                 {
                     float limit = _graspClearanceLimits[i];
                     if (_wristSweep.Prop(_graspProps[i], delta, Mathf.Max(0f,limit)) < limit)
+                    {
+                        var prop=_graspProps[i];
+                        stoppedRim=ownedProps==0 && sampler.handDriver && sampler.handDriver.SideGripWrap &&
+                            prop.wallM>0 && prop.shape==GraspGeometryTarget.SurfaceShape.Cylinder ? prop : null;
                         return false;
+                    }
                 }
                 return true;
             }
@@ -693,6 +719,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                     CarryLimited = _carryLimited[index],
                     TableLimited = _graspTableLimited[index],
                     Stopped = stopped,
+                    Rim = stopped ? stoppedRim : null,
                 };
             }
         }
@@ -1169,6 +1196,17 @@ namespace Neuralife.VirtualHand.UpperLimb
             UpperLimbInputProvenance provenance, string inputSourceId,
             out UpperLimbIkResult result)
         {
+            return TrySetWorldWristWithinTurn(side,targetWorldM,targetWorldRotation,provenance,
+                inputSourceId,out result,null,0f);
+        }
+
+        // Reject before committing either a wrist target or an input sample.
+        // Reuse the production solve, including the selected trunk frame.
+        internal bool TrySetWorldWristWithinTurn(
+            SeatedHandSide side, Vector3 targetWorldM, Quaternion targetWorldRotation,
+            UpperLimbInputProvenance provenance, string inputSourceId, out UpperLimbIkResult result,
+            Quaternion? origin,float maxTurnDeg)
+        {
             result = default;
             bool validProvenance = provenance == UpperLimbInputProvenance.SensorMeasured ||
                                    provenance == UpperLimbInputProvenance.DeviceEstimate ||
@@ -1198,6 +1236,15 @@ namespace Neuralife.VirtualHand.UpperLimb
                     out Vector3 targetCurrentBodyM, out Quaternion targetCurrentBodyRotation,
                     out result))
                 return false;
+            if(origin.HasValue)
+            {
+                if(!origin.Value.IsFinite() || !(maxTurnDeg>0f) ||
+                    !bodyController.TryGetUpperLimbGeometry(side,out var geometry))return false;
+                var accepted=romProfile.Clamp(result.jointAngles,out _);
+                if(!UpperLimbKinematics.TryForward(geometry,accepted,romProfile,out var fk,out _))return false;
+                var actual=UpperLimbCoordinateFrames.BodyToWorldRotation(bodySpace,fk.wristRotationBody);
+                if(!(Quaternion.Angle(origin.Value,actual)<=maxTurnDeg))return false;
+            }
             EndInputFrameStream(side, "A wrist-target IK command replaced the source-frame stream.");
             bool assistanceChanged = StoreWristTarget(side, targetReferenceM,
                 targetReferenceRotation.normalized, targetCurrentBodyM,

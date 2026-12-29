@@ -146,6 +146,54 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         int _passiveReceivers;
         readonly ManualGraspFeedback[] _feedback;
         readonly WristNudge?[] _lastNudge = new WristNudge?[2];
+        struct ApproachBudget
+        {
+            public GraspGeometryTarget rim;
+            public Quaternion origin;
+            public float spent;
+        }
+        readonly ApproachBudget[] _approachBudget=new ApproachBudget[2];
+        const float MaxApproachTurn=5f;
+
+        bool TryClearRim(SeatedHandSide side,int hand,float remaining,ref Pose command,out ApproachBudget trial)
+        {
+            trial=_approachBudget[hand];
+            if(!Arms.TryGetStoppedRim(side,out var prop) ||
+                !GripHints.TryGetValue(prop.objectId,out var hint) || hint!=PhysicalGraspLabDriver.NearCupHint ||
+                Host.TryGetGraspOwner(prop.objectId,out _))return false;
+            var wrist=Wrists[hand];
+            if(trial.rim!=prop)trial=new ApproachBudget{rim=prop,origin=wrist.rotation};
+            if(trial.spent>=MaxApproachTurn || !Samplers[hand].TryReadSweepSkin(out var points))return false;
+            var toLocal=prop.transform.worldToLocalMatrix;
+            float radius=prop.DimensionsM.x*.5f,top=prop.DimensionsM.y*.5f;
+            float best=prop.FingerStopOffsetM+prop.wallM;
+            Vector3 point=default;
+            bool found=false;
+            foreach(var vertex in points)
+            {
+                Vector3 p=toLocal.MultiplyPoint3x4(vertex);
+                if(Mathf.Abs(p.y-top)>best || Mathf.Abs(Mathf.Sqrt(p.x*p.x+p.z*p.z)-radius)>prop.wallM+best ||
+                    !prop.TryProjectLocal(p,out var projected,out _,out float distance) ||
+                    !float.IsFinite(distance) || distance>=best || projected.y<top-prop.wallM)continue;
+                found=true;
+                best=distance;
+                point=vertex;
+            }
+            if(!found)return false;
+            var up=prop.transform.up;
+            var radial=Vector3.ProjectOnPlane(point-prop.transform.position,up);
+            if(radial.sqrMagnitude<1e-8f || Vector3.Dot(up,Vector3.up)<.99f)return false;
+            var axis=Vector3.Cross(point-wrist.position,up+.5f*radial.normalized);
+            if(axis.sqrMagnitude<1e-8f)return false;
+            float step=Mathf.Min(.002f,remaining);
+            float degrees=Mathf.Min(2.5f*step/.002f,MaxApproachTurn-trial.spent);
+            if(degrees<.01f)return false;
+            var pose=new Pose(wrist.position+Vector3.down*step,Quaternion.AngleAxis(degrees,axis.normalized)*wrist.rotation);
+            if(!(Quaternion.Angle(trial.origin,pose.rotation)<=MaxApproachTurn))return false;
+            trial.spent+=degrees;
+            command=pose;
+            return true;
+        }
 
         // Reserve the final steps for the wrist after the original elbow-pole
         // solve. This does not change reach, ROM or pose tolerances.
@@ -366,6 +414,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             int index = HandIndex(side);
             Pose command = WristCommandPose(side);
+            ApproachBudget trial=default;
+            bool guided=false;
+            bool down=SideGripApproach && degrees==0 && offset.y<0 && offset.x==0 && offset.z==0;
+            if(!down && (degrees!=0 || offset.sqrMagnitude>0 || !SideGripApproach))_approachBudget[index]=default;
             command.position += offset;
             if(degrees!=0) command.rotation=Quaternion.AngleAxis(degrees,axis==default?Vector3.up:axis)*command.rotation;
             // Translate a loaded cup from the measured wrist orientation.
@@ -415,12 +467,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 // normal weight for loaded hands and deliberate wrist rotation.
                 if(!loaded)
                 {
-                    RefineWrist(ref Arms.ikOptions);
-                    Arms.ikOptions.orientationWeightM=.025f;
                     // Translation has no rotation input. Start at the measured
                     // wrist instead of accumulating residual from an old pose.
                     command.rotation=Wrists[index].rotation;
+                    if(down)guided=TryClearRim(side,index,-offset.y,ref command,out trial);
+                    RefineWrist(ref Arms.ikOptions);
+                    Arms.ikOptions.orientationWeightM=.025f;
                 }
+                else _approachBudget[index]=default;
             }
 #if UNITY_EDITOR
             LastWristRequest=command;
@@ -428,15 +482,21 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             bool accepted;
             UpperLimbIkResult result;
             try {
-                accepted=Arms.TrySetWristTargetWorld(side, command.position, command.rotation,
-                    UpperLimbInputProvenance.KinematicInference, "physical_grasp_lab_desktop", out result);
+                accepted=Arms.TrySetWorldWristWithinTurn(side,command.position,command.rotation,
+                    UpperLimbInputProvenance.KinematicInference,"physical_grasp_lab_desktop",out result,
+                    guided ? (Quaternion?)trial.origin : null,MaxApproachTurn);
             }
             finally { Arms.ikOptions=options; }
+#if UNITY_EDITOR
+            if(guided)
+                Debug.Log($"[RimApproach] side={side} cup={trial.rim.objectId} accepted={accepted} plannedDeg={trial.spent:F4} initialToCommandDeg={Quaternion.Angle(trial.origin,command.rotation):F5} residualMm={result.positionResidualM*1000:F5}");
+#endif
             if (!accepted)
             {
                 Debug.Log($"Wrist refusal {side} mm={result.positionResidualM*1000:F5} deg={result.orientationResidualDeg:F4} n={result.iterations} status={result.status} reach={result.analyticReach.ReachStatus}");
                 return false;
             }
+            if(guided)_approachBudget[index]=trial;
             _lastNudge[index] = new WristNudge { JointTarget = JointTarget(side), DesiredPose = command };
             return true;
         }
