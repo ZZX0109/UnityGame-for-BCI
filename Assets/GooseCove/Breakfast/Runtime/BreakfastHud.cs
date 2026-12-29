@@ -227,9 +227,15 @@ namespace GooseCove.Breakfast
             shapeCount=labelCount=order=0;
             if (station!=null)
             {
-                Card(343,692,754,82);
-                SmallItem(389,734,false);
-                Text(426,703,650,56,"E50  单杯订单   ·   "+Guide(),23,Mint);
+                Card(242,664,956,112);
+                Fill(261,681,7,76,Gold,3);
+                SmallItem(311,719,Game.Target==Food.Bread);
+                Text(352,680,154,35,level==3?"双件配单":level==2?"推开蓝盒":"单杯拿铁",23,Roast);
+                Text(352,717,154,37,Game.Count+" / "+Game.Goal+"   已送达",18,Mint);
+                Fill(523,684,2,70,0xe1bc83);
+                Text(550,679,609,34,"E50 驻车中     ·     鼠标练习     ·     Esc 中止",18,Roast,false,TextAnchor.MiddleLeft);
+                Text(550,715,624,44,Guide(),24,Now<feedbackUntil?Coral:Mint,true,TextAnchor.MiddleLeft);
+                HideUnused();
                 return;
             }
             pointer=(new Vector2(Input.mousePosition.x,Screen.height-Input.mousePosition.y)-Corner)/Scale;
@@ -280,6 +286,11 @@ namespace GooseCove.Breakfast
             if (Button(1268,713,120,51,hand==1?"右手":"左手",Mint,Cream,21) && !Game.Busy)
             { hand=1-hand; Restart(); }
             if (modal) { modal=false; Overlay(); }
+            HideUnused();
+        }
+
+        void HideUnused()
+        {
             for(int i=shapeCount;i<shapes.Count;i++) if(shapes[i].gameObject.activeSelf) shapes[i].gameObject.SetActive(false);
             for(int i=labelCount;i<labels.Count;i++) if(labels[i].gameObject.activeSelf) labels[i].gameObject.SetActive(false);
         }

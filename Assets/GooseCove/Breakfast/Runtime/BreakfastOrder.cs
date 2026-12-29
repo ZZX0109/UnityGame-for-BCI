@@ -71,7 +71,8 @@ namespace GooseCove.Breakfast
             Source input, BreakfastDock dock = null)
         {
             if (level < 0 || level > 5 || hand < 0 || hand > 1 || seed <= 0 || epoch <= 0 ||
-                layout < Layout.Clear || layout > Layout.Blocked || (level == 5) != (dock != null) ||
+                layout < Layout.Clear || layout > Layout.Blocked || (level == 5 && dock == null) ||
+                (dock != null && level != 5 && (dock.Simulated || (level != 2 && level != 3))) ||
                 (level == 2 && layout != Layout.Blocked))
                 throw new ArgumentException("Invalid breakfast configuration");
             Level = level; Hand = hand; Seed = seed; Layout = layout; Epoch = epoch;
@@ -278,7 +279,8 @@ namespace GooseCove.Breakfast
                 Emit("rest", now);
             }
             if (now - restSince < SettleMs) return true;
-            if (Dock != null && !Dock.Finish(now*.001, true, false, Layout.ToString(), Seed,
+            // A station ticket covers the entire order, including the gap between items.
+            if (Dock != null && Count+1 == Goal && !Dock.Finish(now*.001, true, false, Layout.ToString(), Seed,
                 Attempts, (int)Target, Ticket.ToString(), "placed")) { Abort("dock_lost", now); return false; }
             Emit("confirm", now);
             Count++;

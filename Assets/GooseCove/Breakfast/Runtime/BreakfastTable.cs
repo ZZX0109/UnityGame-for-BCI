@@ -65,12 +65,12 @@ namespace GooseCove.Breakfast
         // Separate from BindExternal: C provides the permit and camera, the pointer remains
         // a training proxy. External grasp frames and simulated permits stay disabled.
         internal void OpenStation(Camera eye,string id,string mappedSession,long mappedEpoch,
-            Func<long,DockFrame> current,bool synthetic)
+            Func<long,DockFrame> current,bool synthetic,int orderLevel)
         {
             BindExternal(eye,id,mappedSession,mappedEpoch);
             station=current ?? throw new ArgumentNullException(nameof(current));
             Synthetic=synthetic;
-            firstLevel=5;
+            firstLevel=orderLevel;
             Start();
             if (!CheckStation(Now)) throw new InvalidOperationException("Missing locked station");
         }
@@ -187,7 +187,8 @@ namespace GooseCove.Breakfast
                 epoch++;
             }
             seed=Max(1,seed);
-            var dock=level==5 ? new BreakfastDock(RunId,session,epoch,!sharedCamera) : null;
+            var dock=level==5 || station!=null ? new BreakfastDock(RunId,session,epoch,!sharedCamera,
+                level==3?"cup_toast":level==2?"blocked_cup":"cup") : null;
             bool fromOwner=sharedCamera && station==null;
             Game=new BreakfastOrder(level,hand,seed,layout,epoch,
                 fromOwner ? Source.External : Synthetic ? Source.Synthetic : Source.Mouse,dock);
@@ -301,12 +302,8 @@ namespace GooseCove.Breakfast
                 return;
             }
             if (external!=null) { if (!paused) Game.Tick(Now); return; }
-            if (station!=null)
-            {
-                if (!Synthetic) Pointer(Now,Input.mousePosition,Input.GetMouseButtonDown(0),
-                    Input.GetMouseButton(0),Input.GetMouseButtonUp(0),false);
-                return;
-            }
+            // The E50 host consumes the buffered pointer only after its fixed-step permit check.
+            if (station!=null) return;
             view.Fit();
             if (Synthetic) return;
             if (Input.GetKeyDown(KeyCode.R)) { Restart(); return; }
@@ -389,6 +386,7 @@ namespace GooseCove.Breakfast
                 clicked=mouse;
                 if (choice==Food.Box)
                 {
+                    if (!held || up) return;
                     pushing=true;
                     pushPointer=view.Pointer(mouse,.045f).x;
                     pushOrigin=Game.Box.X;
@@ -430,7 +428,7 @@ namespace GooseCove.Breakfast
         {
             public string version="breakfast/1", runId, source, platform, build, layout, action, reason, session;
             public string clock="monotonic-ms", assistance="none", permission;
-            public int seed, level, hand, slot, objectId, attempt, x,y,z, boxMm;
+            public int seed, level, hand, slot, objectId, attempt, x,y,z, boxMm, goal;
             public long epoch, ticket, seq, ms, activeMs;
             public Vector3 camera, table, cup, bread, box, tray, jam;
             public Quaternion rotation, tableRotation;
@@ -456,11 +454,12 @@ namespace GooseCove.Breakfast
         {
             if (log==null) return;
             var p=item==Food.Box?Game.Box:item==Food.Jam?Game.Jam:item==Food.Bread &&
-                Game.Target!=Food.Bread?Game.Bread:Game.Position;
+                Game.Target!=Food.Bread?Game.Bread:item==Food.Cup && Game.Target!=Food.Cup?
+                Game.Area(Food.Cup):Game.Position;
             var e=new Entry {
                 runId=RunId, session=session, epoch=epoch, source=Game.Input.ToString(), platform=Application.platform.ToString(),
                 build=Application.buildGUID, seq=++eventSeq, ms=now-start, activeMs=(paused?stopped:now)-start-pausedMs,
-                seed=Game.Seed, level=Game.Level, layout=Game.Layout.ToString(), hand=Game.Hand,
+                seed=Game.Seed, level=Game.Level, layout=Game.Layout.ToString(), hand=Game.Hand, goal=Game.Goal,
                 slot=Game.Count, objectId=(int)item, attempt=Game.Attempts, action=action, reason=reason??"",
                 x=p.X, y=p.Y, z=p.Z, ticket=Game.Ticket, boxMm=Game.Box.X-Game.StartBox.X,
                 camera=view.Eye ? view.Eye.transform.position : Vector3.zero,
