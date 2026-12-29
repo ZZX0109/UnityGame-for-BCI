@@ -20,6 +20,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
     // coordinator and executor. Never count a separating frame as a received step.
     public struct DeskTransferEvidence
     {
+        // Pinned to the existing desk lift criterion by HoiGeometryTests.
+        internal const float LiftedClearanceM = .005f;
         int lastStep, lastObject, consecutive;
         bool overlap, separating;
 
@@ -30,7 +32,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 this=default;
             lastStep=step;
             lastObject=id;
-            bool airborne=clearanceM>=ManualGraspDesk.LiftedClearanceM && !float.IsInfinity(clearanceM);
+            bool airborne=clearanceM>=LiftedClearanceM && !float.IsInfinity(clearanceM);
             if (airborne && originalOwner && !receiverOwner && receiverSupport &&
                 state==ManualGraspState.Lifted && giverSupport)
             {
@@ -597,6 +599,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             giver=-1;
             _manualDesk = new ManualGraspDesk(manualArmsPrefab, practiceTable, targets, executor,
                 manualCylinderHull, taskBodies,mirrorLayout,exchangeProp);
+            DeskRollingContact.ConfigureDesk(_manualDesk, practiceTable, taskBodies == null);
             _propNames = taskBodies == null ? DeskProps : _manualDesk.Labels;
             _manualTargetsByHand[0]=0;
             _manualTargetsByHand[1]=Math.Min(1, _propNames.Length-1);

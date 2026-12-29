@@ -8,9 +8,18 @@ namespace Neuralife.VirtualHand.Tests
     public class HoiGeometryTests
     {
         [Test]
+        public void TransferAndDeskUseTheSameLiftClearance()
+        {
+            var field = typeof(ManualGraspDesk).GetField("LiftedClearanceM",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Assert.IsNotNull(field);
+            Assert.AreEqual((float)field.GetRawConstantValue(), DeskTransferEvidence.LiftedClearanceM);
+        }
+
+        [Test]
         public void DeskRollNeedsLoadAndDoesNotBrakeYaw()
         {
-            Vector3 Impulse(Vector3 spin, float load) => DeskCylinderRollingResistance.RollingImpulse(
+            Vector3 Impulse(Vector3 spin, float load) => DeskRollingContact.RollingImpulse(
                 spin, Vector3.up, Quaternion.identity, Vector3.one * .00003f, load, .04f);
             Assert.AreEqual(Vector3.zero, Impulse(Vector3.right, 0f));
             Assert.AreEqual(Vector3.zero, Impulse(Vector3.up, 1f));
@@ -28,7 +37,7 @@ namespace Neuralife.VirtualHand.Tests
             Quaternion q = Quaternion.AngleAxis(tilt, Vector3.forward);
             Vector3 inertia = new Vector3(.00007f, .000028f, .00007f);
             Vector3 spin = new Vector3(.001f, 0, -.002f);
-            Vector3 impulse = DeskCylinderRollingResistance.RollingImpulse(spin, Vector3.up, q, inertia, .007f, .04f);
+            Vector3 impulse = DeskRollingContact.RollingImpulse(spin, Vector3.up, q, inertia, .007f, .04f);
             Assert.Less(Vector3.Dot(spin, impulse), 0f);
             Vector3 before = Quaternion.Inverse(q) * spin;
             Vector3 local = Quaternion.Inverse(q) * impulse;

@@ -475,20 +475,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // rotational drives so the tray does not pitch out of the second grip.
             if(target.gripSpacingM>0)
             {
-                if(name=="Bilateral Tray")
+                if(ServingTray && name=="Bilateral Tray")
                 {
-                    // Both handle layouts carry the same 70 g combined load.
-                    // Reserve the contact margin before loading the first grip
-                    // and keep vertical sag below 0.1 mm at rest.
+                    // 70 g with the cup: keep loaded sag below 0.1 mm at rest.
                     target.FingerStopOffsetM=HandRigDriver.DesktopGraspPenetrationToleranceM+.00035f;
-                    profile.linearSpring=ServingTray ? 8000f : 14000f;
+                    profile.linearSpring=8000f;
                     profile.linearDamper=2f*Mathf.Sqrt(.070f*profile.linearSpring);
                 }
-                // A single off-centre handle must resist the load until
-                // the second hand engages. Preserve the torque ceiling.
-                profile.angularSpring=ServingTray ? 7f : 56f;
-                profile.angularDamper=ServingTray ? .08f : 2f*Mathf.Sqrt(
-                    profile.angularSpring * profile.massKg * size.x * size.x / 12f);
+                profile.angularSpring=7f;
+                profile.angularDamper=.08f;
                 profile.maxTorqueNm=.35f;
             }
             else if (name=="Bilateral Cup" || name=="Bilateral MilkJug" || name=="圆柱")
@@ -512,13 +507,6 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 profile.angularSpring=.8f;
                 profile.angularDamper=.012f;
                 profile.maxTorqueNm=.08f;
-            }
-            // Use the same solver resolution for both orientations of
-            // the 1 mm shell, including the unsupported settling step.
-            if (name=="Bilateral Pen" || name=="Bilateral PenCap")
-            {
-                profile.solverIterations=24;
-                profile.solverVelocityIterations=8;
             }
             profile.maxSlipM=.012f;
             return new BilateralProp { Name=name,Root=root,Body=profile.body,Profile=profile,
@@ -924,11 +912,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         void TickCapPen()
         {
             var inv=Quaternion.Inverse(Cap.Rotation);
+            var tip=inv*(Pen.Position-Up(Pen)*(.5f*Pen.Size.y)-Top(Cap));
             var axis=inv*Up(Pen);
-            // Work in the cap frame to avoid subtracting rounded world
-            // endpoints when comparing the nib with the inner floor.
-            var tip=inv*(Pen.Position-Cap.Position)-axis*(.5f*Pen.Size.y)
-                -Vector3.up*(.5f*Cap.Size.y);
             float depth=-tip.y;
             float room=.5f*(Cap.Size.x-Pen.Size.x)-.001f;
             var entry=tip+axis*(Mathf.Max(depth,0)/Mathf.Max(.01f,axis.y));

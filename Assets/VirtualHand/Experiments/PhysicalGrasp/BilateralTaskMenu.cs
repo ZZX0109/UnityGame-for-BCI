@@ -111,6 +111,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
             _suite.BuildAll();
             _suite.SelectTask(freeCup?BilateralTaskId.PourMilk:id);
+            ConfigureLoadResponse(_suite, id);
             if(freeCup) _suite.Jug.Root.SetActive(false);
             var bodies=(configure?.Invoke(_suite)??_suite.ActiveProps).Where(p=>p.Root.activeSelf).Select(p=>p.Profile).ToArray();
             if(!lab.StartManualMode(bodies))
@@ -136,6 +137,29 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             lab.ManualStepCompleted+=Observe;
             lab.ManualStopping+=Clear;
             return true;
+        }
+
+        // Configure physical response before registration, independently of
+        // task scoring. Preserve collider shapes, mass and all force limits.
+        static void ConfigureLoadResponse(BilateralTaskSuite suite, BilateralTaskId id)
+        {
+            if (id == BilateralTaskId.CapPen)
+            {
+                suite.Pen.Profile.solverIterations = suite.Cap.Profile.solverIterations = 24;
+                suite.Pen.Profile.solverVelocityIterations = suite.Cap.Profile.solverVelocityIterations = 8;
+            }
+            if (id != BilateralTaskId.CarryTray || suite.ServingTray) return;
+            var tray = suite.Tray;
+            var profile = tray.Profile;
+            // The two short handles carry the 70 g tray and cup together.
+            // Limit static sag to 0.05 mm and damp pitch from a single grip.
+            tray.Root.GetComponent<GraspGeometryTarget>().FingerStopOffsetM =
+                HandRigDriver.DesktopGraspPenetrationToleranceM + .00035f;
+            profile.linearSpring = 14000f;
+            profile.linearDamper = 2f*Mathf.Sqrt(.070f * profile.linearSpring);
+            profile.angularSpring = 56f;
+            profile.angularDamper = 2f*Mathf.Sqrt(profile.angularSpring *
+                profile.massKg * tray.Size.x * tray.Size.x / 12f);
         }
 
         public void RestartTask()
