@@ -262,6 +262,51 @@ namespace Neuralife.VirtualHand.Tests
         }
 
         [Test]
+        public void WorkpieceInteriorDoesNotLoseDepthNearRayOrigin()
+        {
+            var go=GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                var surface=go.AddComponent<MeshCollider>();
+                surface.convex=true;
+                surface.sharedMesh=go.GetComponent<MeshFilter>().sharedMesh;
+                go.transform.localScale=new Vector3(.075f,.069f,.104f);
+                UnityEngine.Physics.SyncTransforms();
+                var sweep=new ElenaSkinContactSampler.SkinSweep();
+                sweep.Prepare(new[]{Vector3.zero});
+                float Depth(float z)=>sweep.ConvexClearance(surface,Vector3.zero,
+                    Matrix4x4.Translate(new Vector3(0,0,z)));
+                Assert.AreEqual(-.05198f,Depth(.00002f),.000001f);
+                Assert.AreEqual(-.051995f,Depth(.000005f),.000001f);
+                Assert.AreEqual(-.051995f,Depth(-.000005f),.000001f);
+                Assert.AreEqual(-.0345f,Depth(0f),.000001f);
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        [Test]
+        public void WorkpieceRejectsInvalidSurfaceAndRecoversOnFreshGeometry()
+        {
+            var go=GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                var surface=go.AddComponent<MeshCollider>();
+                surface.convex=true;
+                surface.sharedMesh=go.GetComponent<MeshFilter>().sharedMesh;
+                UnityEngine.Physics.SyncTransforms();
+                var sweep=new ElenaSkinContactSampler.SkinSweep();
+                sweep.Prepare(new[]{Vector3.right*.51f});
+                var pose=Matrix4x4.identity;
+                Assert.AreEqual(0f,sweep.ConvexClearance(surface,Vector3.zero,pose));
+                Assert.AreEqual(float.NegativeInfinity,sweep.ConvexClearance(surface,Vector3.right,pose));
+                Assert.AreEqual(float.NegativeInfinity,sweep.ConvexClearance(surface,Vector3.zero,pose,float.NaN));
+                Assert.AreEqual(float.NegativeInfinity,sweep.ConvexClearance(null,Vector3.zero,pose));
+                Assert.AreEqual(0f,sweep.ConvexClearance(surface,Vector3.zero,pose));
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        [Test]
         public void WorkpieceGuardMatchesConvexPointQueriesIncludingBoundsOnlyContact()
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
