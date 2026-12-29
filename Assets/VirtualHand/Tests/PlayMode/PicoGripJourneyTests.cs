@@ -29,6 +29,16 @@ namespace Neuralife.VirtualHand.PlayTests
             public Quaternion rotation;
         }
         readonly List<Hit> hits=new List<Hit>(256);
+        [Serializable] struct Detail
+        {
+            public int hit,index;
+            public float separationMm;
+            public Vector3 point,normal;
+            public bool disc;
+        }
+        readonly List<Detail> points=new List<Detail>(256);
+        internal bool ObserveManifold;
+        internal double LastImpulse { get; private set; }=double.NegativeInfinity;
         public Collider Table;
         public Rigidbody Body;
         void OnCollisionEnter(Collision collision)=>Capture(collision,true);
@@ -42,6 +52,9 @@ namespace Neuralife.VirtualHand.PlayTests
             for(int i=0;i<c.contactCount;i++)
             {
                 var point=c.GetContact(i);
+                if(ObserveManifold)
+                    points.Add(new Detail{hit=hits.Count,index=i,point=point.point,normal=point.normal,
+                        separationMm=point.separation*1000,disc=point.thisCollider is MeshCollider});
                 if(point.thisCollider is MeshCollider)hit.basePoints++;
                 if(point.thisCollider is BoxCollider)hit.wallPoints++;
                 if(i>0 && point.separation*1000>=hit.separationMm)continue;
@@ -49,12 +62,45 @@ namespace Neuralife.VirtualHand.PlayTests
                 hit.point=point.point;
                 hit.normal=point.normal;
             }
+            if(ObserveManifold && hit.basePoints>0 && Vector3.Dot(hit.impulse,Table.transform.up)>0)
+                LastImpulse=hit.fixedTime;
             hits.Add(hit);
         }
         public void Save(string file)
         {
             using var output=new StreamWriter(File.Open(file,FileMode.CreateNew));
             foreach(var hit in hits)output.WriteLine(JsonUtility.ToJson(hit));
+            if(!ObserveManifold)return;
+            using var detail=new StreamWriter(File.Open(Path.Combine(Path.GetDirectoryName(file),"manifold.ndjson"),FileMode.CreateNew));
+            foreach(var point in points)detail.WriteLine(JsonUtility.ToJson(point));
+        }
+    }
+
+    // Isolated editor experiment. No velocity or pose assignments. Apply at most
+    // one bounded resistive torque per actual cup-base impulse, after release.
+    public sealed class PicoRollingProbe : MonoBehaviour
+    {
+        public PicoTableContactProbe Contact;
+        public float Rate;
+        public bool Released;
+        public int Steps;
+        public float PeakAcceleration;
+        double consumed=double.NegativeInfinity;
+        void FixedUpdate()
+        {
+            if(!Released || !Contact || !Contact.Body || !Contact.Table)return;
+            double hit=Contact.LastImpulse;
+            if(hit<=consumed)return;
+            consumed=hit;
+            if(Math.Abs(Time.fixedTimeAsDouble-hit-Time.fixedDeltaTime)>1e-6)return;
+            Rigidbody rb=Contact.Body;
+            if(rb.isKinematic || !rb.useGravity || rb.IsSleeping() || rb.TryGetComponent<ConfigurableJoint>(out _))return;
+            Vector3 roll=Vector3.ProjectOnPlane(rb.angularVelocity,Contact.Table.transform.up);
+            if(roll.sqrMagnitude<=1e-8f || !(Rate>0 && Rate*Time.fixedDeltaTime<1))return;
+            Vector3 alpha=-Rate*roll;
+            rb.AddTorque(alpha,ForceMode.Acceleration);
+            Steps++;
+            PeakAcceleration=Mathf.Max(PeakAcceleration,alpha.magnitude);
         }
     }
 
@@ -204,7 +250,8 @@ namespace Neuralife.VirtualHand.PlayTests
             public int frame,mask,target,scoredSteps;
             public float tablePenetrationMm,bodyPenetrationMm,baseDepthMm,wallDepthMm,tableTopY;
             public float baseContactOffset;
-            public int velocityIterations,basePieces;
+            public int velocityIterations,basePieces,distalMask,rollingSteps;
+            public float rollingRate,peakAcceleration;
             public Vector3 velocity,spin;
             public Pose rendered;
             public bool hasJoint,releaseOption,palmOption;
@@ -588,7 +635,7 @@ namespace Neuralife.VirtualHand.PlayTests
             }
         }
 
-        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false,bool priorOpening=false,string study=null,bool align=false,string landing=null,string driveTrial=null,float? padding=null,bool palmProbe=false,bool? retire=null,bool palmEnabled=false,bool safety=false)
+        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false,bool priorOpening=false,string study=null,bool align=false,string landing=null,string driveTrial=null,float? padding=null,bool palmProbe=false,bool? retire=null,bool palmEnabled=false,bool safety=false,int capDigits=0,float rolling=-1)
         {
             var path=Path.Combine(dest,action+"-"+attempt);
             Directory.CreateDirectory(path);
@@ -628,6 +675,7 @@ namespace Neuralife.VirtualHand.PlayTests
             PhysicalGraspExecutor executor=null;
             var ticks=new List<Tick>(length);
             PicoTableContactProbe contactProbe=null;
+            PicoRollingProbe rollingProbe=null;
             SkinStudy meshProbe=null,rightProbe=null;
             DriveStudy probe=null;
             PropertyInfo driveHook=null,releaseHook=null;
@@ -736,6 +784,13 @@ namespace Neuralife.VirtualHand.PlayTests
                     contactProbe=bodies[1].gameObject.AddComponent<PicoTableContactProbe>();
                     contactProbe.Table=table;
                     contactProbe.Body=bodies[1];
+                    if(rolling>=0)
+                    {
+                        contactProbe.ObserveManifold=true;
+                        rollingProbe=bodies[1].gameObject.AddComponent<PicoRollingProbe>();
+                        rollingProbe.Contact=contactProbe;
+                        rollingProbe.Rate=rolling;
+                    }
                 }
                 var colliders=bodies[1].GetComponentsInChildren<Collider>();
                 if(padding.HasValue)
@@ -749,6 +804,8 @@ namespace Neuralife.VirtualHand.PlayTests
                         digit=(IReadOnlyList<int>)Get(sampler,"DistalFingerByVertex"),
                         body=bodies[1].transform,walls=boxes,worktop=(BoxCollider)table};
                     var surfaces=Get(world,"Surfaces");
+                    surfaces.GetType().GetProperty("TestDistalDigits",Fields).SetValue(surfaces,capDigits);
+                    Assert.AreEqual(capDigits,(int)Get(surfaces,"TestDistalDigits"));
                     surfaces.GetType().GetProperty(palmProbe?"TestPalmPadding":"TestVesselPadding",Fields).SetValue(surfaces,padding.Value);
                     if(action==Action.BottleReturn)
                     {
@@ -822,6 +879,16 @@ namespace Neuralife.VirtualHand.PlayTests
                     frame.fixedDelta=Time.fixedDeltaTime;
                     frame.releaseOption=releaseOption;
                     frame.palmOption=palmOption;
+                    frame.distalMask=capDigits;
+                    if(rollingProbe)
+                    {
+                        Assert.True(bodies[1].useGravity && bodies[1].detectCollisions);
+                        if(bound)Assert.Zero(rollingProbe.Steps,"Unexpected torque while bound");
+                        rollingProbe.Released=!bound && frame.released;
+                        frame.rollingRate=rollingProbe.Rate;
+                        frame.rollingSteps=rollingProbe.Steps;
+                        frame.peakAcceleration=rollingProbe.PeakAcceleration;
+                    }
                     if(align)
                     {
                         // Explicit diagnostics only. Isolate the free rigid body,
@@ -1001,6 +1068,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 if(executor)File.WriteAllText(Path.Combine(path,"executor.ndjson"),executor.BuildNdjson());
                 using(var stream=new StreamWriter(Path.Combine(path,"trace.ndjson")))
                     foreach(var t in ticks)stream.WriteLine(JsonUtility.ToJson(t));
+                if(rollingProbe)Object.DestroyImmediate(rollingProbe);
                 if(contactProbe)
                 {
                     contactProbe.Save(Path.Combine(path,"table.ndjson"));
@@ -1061,6 +1129,8 @@ namespace Neuralife.VirtualHand.PlayTests
                 var firstRow=JsonUtility.FromJson<SkinLine>(File.ReadAllLines(Path.Combine(path,"skin.ndjson"))[0]);
                 Assert.Less(firstRow.boneErrorMm,.02f,"Baked world vertices disagree with bone skinning");
             }
+            if(rolling>0 && (Roll(action)!=0 || action==Action.TiltedRelease))
+                Assert.Greater(ticks[ticks.Count-1].rollingSteps,0,"No post-release impulse received");
             if(retire.HasValue)
             {
                 Assert.AreEqual(4,retirement.Count,"Left cup must reach a real release");
@@ -1226,8 +1296,10 @@ namespace Neuralife.VirtualHand.PlayTests
                 bool compareLanding=study=="Sector4" || study=="Sector2" || study=="Base12" || study=="Base16" || study=="Velocity12";
                 bool motion=study=="Step" || study=="Smooth" || study=="Sync";
                 bool skinStudy=study=="Skin" || study=="Palm" || study=="Palm51" || study=="SamePalm";
-                bool retirement=study=="Retire";
-                bool palmPair=study=="V7Palm",safetyPair=study=="V7Safety";
+                bool rolling=study=="P8Roll";
+                bool cap=study=="P8Tip" || study=="P8Edge";
+                bool retirement=study=="Retire" || rolling;
+                bool palmPair=study=="V7Palm" || cap,safetyPair=study=="V7Safety";
                 skinStudy|=palmPair;
                 bool align=study=="Cadence" || compareLanding || motion || skinStudy || retirement || safetyPair;
                 string arm=study=="Cadence"?"Firm":study;
@@ -1238,7 +1310,8 @@ namespace Neuralife.VirtualHand.PlayTests
                     study=="Palm51" ? .0051f : study=="Palm" ? .0042f : .0015f;
                 yield return Once(action,root,i,legacy,priorOpening,drive,align,landing,
                     motion?(reference?"Raw":study):null,padding,study=="Palm" || study=="Palm51" || study=="SamePalm",
-                    retirement ? !reference : (bool?)null,palmPair && !reference,safetyPair && !reference);
+                    retirement ? (rolling || !reference) : (bool?)null,cap || (palmPair && !reference),safetyPair && !reference,
+                    cap && !reference ? (study=="P8Tip"?31:18) : 0,rolling ? (reference?0f:6f) : -1f);
                 if(align && order==1)
                 {
                     var key=action+"-"+i;
@@ -1284,6 +1357,23 @@ namespace Neuralife.VirtualHand.PlayTests
         [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator V7SafetyRollOpen()=>Run(Action.RollOpen,"V7Safety");
         [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator V7SafetyBottleReturn()=>Run(Action.BottleReturn,"V7Safety");
         [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator V7PalmLift()=>Run(Action.Lift,"V7Palm");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8TipLift()=>Run(Action.Lift,"P8Tip");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8TipRotate()=>Run(Action.Rotate,"P8Tip");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8TipReverseOpen()=>Run(Action.ReverseOpen,"P8Tip");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8TipTiltedRelease()=>Run(Action.TiltedRelease,"P8Tip");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8TipBottleReturn()=>Run(Action.BottleReturn,"P8Tip");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8EdgeLift()=>Run(Action.Lift,"P8Edge");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8EdgeRotate()=>Run(Action.Rotate,"P8Edge");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8EdgeReverseOpen()=>Run(Action.ReverseOpen,"P8Edge");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8EdgeTiltedRelease()=>Run(Action.TiltedRelease,"P8Edge");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8EdgeBottleReturn()=>Run(Action.BottleReturn,"P8Edge");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8RollRollOpen()=>Run(Action.RollOpen,"P8Roll");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8RollReverseOpen()=>Run(Action.ReverseOpen,"P8Roll");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8RollTiltedRelease()=>Run(Action.TiltedRelease,"P8Roll");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8RollTableRelease()=>Run(Action.TableRelease,"P8Roll");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8RollRotate()=>Run(Action.Rotate,"P8Roll");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8RollLift()=>Run(Action.Lift,"P8Roll");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8RollBottleReturn()=>Run(Action.BottleReturn,"P8Roll");
         [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator V7PalmRotate()=>Run(Action.Rotate,"V7Palm");
         [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator V7PalmReverseOpen()=>Run(Action.ReverseOpen,"V7Palm");
         [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator V7PalmTiltedRelease()=>Run(Action.TiltedRelease,"V7Palm");

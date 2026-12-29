@@ -153,8 +153,9 @@ namespace Neuralife.VirtualHand
 #if UNITY_EDITOR
         internal float TestVesselPadding { get; set; }
         internal float TestPalmPadding { get; set; }
+        internal int TestDistalDigits { get; set; }
 #endif
-        internal Vector3 Push(Vector3 p, float radius, Vector3 palm, bool metacarpal=false)
+        internal Vector3 Push(Vector3 p, float radius, Vector3 palm, bool metacarpal=false,int tip=-1)
         {
             Vector3 push = Vector3.zero;
             float depth = 0;
@@ -178,6 +179,12 @@ namespace Neuralife.VirtualHand
                 // Only the vessel-facing palm samples need extra allowance.
                 // Keep the table, wrist, fingertips and raw grip queries unchanged.
                 float reach=protectPalm && metacarpal && s.round ? radius+PalmAllowanceM : radius;
+#if UNITY_EDITOR
+                // Compare only the vessel-facing end cap on the disposable copy.
+                // Its radial scale follows the mesh binding rather than the palm scale.
+                if(protectPalm && s.round && tip>=0 && (TestDistalDigits&(1<<tip))!=0)
+                    reach*=.062f/.077f;
+#endif
                 float overlap = reach - s.Distance(p,out var n,side);
 #if UNITY_EDITOR
                 // Display only. The study never changes raw Grip or physics.

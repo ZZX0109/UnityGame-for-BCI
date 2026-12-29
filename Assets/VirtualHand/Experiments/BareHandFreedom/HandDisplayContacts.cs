@@ -282,8 +282,8 @@ namespace Neuralife.VirtualHand
             Vector3 palm = space.TransformPoint((segments[15].a+segments[18].b)*.5f);
             Vector3 axis = (elbow-wrist).normalized;
             Vector3 shift = Vector3.zero;
-            Vector3 Probe(Vector3 point, float radius,bool metacarpal=false) => space.InverseTransformVector(
-                surfaces.Push(space.TransformPoint(point),radius,palm,metacarpal));
+            Vector3 Probe(Vector3 point, float radius,bool metacarpal=false,int tip=-1) => space.InverseTransformVector(
+                surfaces.Push(space.TransformPoint(point),radius,palm,metacarpal,tip));
             void Check(ref Vector3 best, Vector3 candidate)
             {
                 if (candidate.sqrMagnitude > best.sqrMagnitude) best = candidate;
@@ -322,7 +322,7 @@ namespace Neuralife.VirtualHand
                         var s = segments[f*3+k];
                         Check(ref push,Probe(s.a+delta[f],s.r));
                         Check(ref push,Probe((s.a+s.b)*.5f+delta[f],s.r));
-                        Check(ref push,Probe(s.b+delta[f],s.r));
+                        Check(ref push,Probe(s.b+delta[f],s.r,false,k==2?f:-1));
                     }
                     if (push.sqrMagnitude < 1e-10f) break;
                     delta[f] = start + Vector3.ClampMagnitude(delta[f]-start+push,.022f);
