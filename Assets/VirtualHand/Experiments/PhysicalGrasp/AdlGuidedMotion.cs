@@ -314,7 +314,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         // One reference per motion. The editor can compare candidate wrist
         // frames without changing the next action or the default pose.
         Quaternion cutPivot=Quaternion.Euler(0,-5,0);
-        Vector4 indexFold=new Vector4(.25f,.82f,.96f,.02f);
+        Vector4 indexFold=new Vector4(.25f,.72f,.96f,.02f);
+        float cutSetbackM=.012f;
         IEnumerator Cut()
         {
             // Fold the distal joints before lowering the palm. The proximal
@@ -379,18 +380,17 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             var anchor=Item(603);
             float worst=0;
 #endif
-            // Skirt the shoulder before the descending index reaches it.
-            // Subtract any motion of the loose workpiece away from the grasp
-            // target. Return to the original target for closure, on the same
-            // schedule. All intermediate commands still pass the arm guards.
+            // Aim behind the shoulder, using its settled horizontal location.
+            // Only the wrist target changes. Release timing, contact checks,
+            // the free workpiece and the original blade path are unchanged.
             var away=Vector3.ProjectOnPlane(-menu.ActiveSuite.CutAxis,Vector3.up).normalized;
             var shoulder=Item(603);
             for(int j=1;j<=56;j++)
             {
-                float separation=Vector3.Dot(food-shoulder.position,away);
-                float offset=Mathf.Clamp(.0044f-separation,0f,.0044f);
-                float retreat=offset*Mathf.SmoothStep(0,1,Mathf.Min(j/16f,(56-j)/12f));
-                Aim(Side.Left,l+up*(1-Mathf.SmoothStep(0,1,j/46f))+away*retreat,ql);
+                float blend=Mathf.SmoothStep(0,1,j/16f);
+                float retreat=cutSetbackM*blend;
+                Vector3 drift=Vector3.ProjectOnPlane(shoulder.position-food,Vector3.up);
+                Aim(Side.Left,l+up*(1-Mathf.SmoothStep(0,1,j/46f))+away*retreat+drift*blend,ql);
                 Aim(Side.Right,r+up*(1-Mathf.SmoothStep(0,1,j/56f)),qr);
                 yield return Tick;
 #if UNITY_EDITOR

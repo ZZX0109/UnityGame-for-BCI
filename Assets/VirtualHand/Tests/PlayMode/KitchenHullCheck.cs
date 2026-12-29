@@ -185,7 +185,10 @@ namespace Neuralife.VirtualHand.PlayTests
         [UnityTest,Explicit("Compare distal contact directions with delayed middle finger"),Timeout(900000)]
         public IEnumerator CutFingertipSurvey()=>CompareAngles(false,true,true);
 
-        static IEnumerator CompareAngles(bool varyRoll,bool fold=false,bool tips=false)
+        [UnityTest,Explicit("Compare the supported approach depth behind the shoulder"),Timeout(900000)]
+        public IEnumerator CutSetbackSurvey()=>CompareAngles(false,true,true,true);
+
+        static IEnumerator CompareAngles(bool varyRoll,bool fold=false,bool tips=false,bool offset=false)
         {
             yield return EditorSceneManager.LoadSceneInPlayMode("Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity",
                 new LoadSceneParameters(LoadSceneMode.Single));
@@ -199,14 +202,19 @@ namespace Neuralife.VirtualHand.PlayTests
             var motion=typeof(AdlPresetPlayer).GetField("motion",flags);
             Assert.NotNull(motion);
             int tried=0,held=0;
-            foreach(float angle in tips?new[]{.72f,.82f,.92f}:fold?new[]{.12f,.25f,.36f}:varyRoll?new[]{0f,6f,12f,-6f}:new[]{0f,-4f,-8f,4f})
+            foreach(float angle in offset?new[]{8f,12f,16f}:tips?new[]{.72f,.82f,.92f}:fold?new[]{.12f,.25f,.36f}:varyRoll?new[]{0f,6f,12f,-6f}:new[]{0f,-4f,-8f,4f})
             foreach(float yaw in fold?new[]{-5f,0f}:varyRoll?new[]{-5f,-2f,0f,2f,4f}:new[]{-10f,-5f,0f,5f,10f})
-            foreach(float spread in tips?new[]{.02f,.45f}:fold?new[]{.02f,.98f}:new[]{.5f})
+            foreach(float spread in offset?new[]{.72f,.91f}:tips?new[]{.02f,.45f}:fold?new[]{.02f,.98f}:new[]{.5f})
             {
                 Assert.True(app.Play(),app.Message);
                 var instance=motion.GetValue(app);
                 instance.GetType().GetField("cutPivot",flags).SetValue(instance,Quaternion.Euler(varyRoll || fold?0:angle,yaw,varyRoll?angle:0));
-                if(fold)instance.GetType().GetField("indexFold",flags).SetValue(instance,tips?new Vector4(.25f,angle,.96f,spread):new Vector4(angle,.96f,.96f,spread));
+                if(offset)
+                {
+                    instance.GetType().GetField("cutSetbackM",flags).SetValue(instance,angle*.001f);
+                    instance.GetType().GetField("indexFold",flags).SetValue(instance,new Vector4(.25f,spread,.96f,.02f));
+                }
+                else if(fold)instance.GetType().GetField("indexFold",flags).SetValue(instance,tips?new Vector4(.25f,angle,.96f,spread):new Vector4(angle,.96f,.96f,spread));
                 try
                 {
                     int heldSteps=0,last=-1;
@@ -226,7 +234,7 @@ namespace Neuralife.VirtualHand.PlayTests
                             heldSteps++;
                     }
                     bool pair=d.executor.ActiveBindingCount==2 && app.Frame==280;
-                    Debug.Log($"[CutSurvey] {(tips?"pip":fold?"fold":varyRoll?"roll":"tilt")}={angle} yaw={yaw} spread={spread} frame={app.Frame} steps={heldSteps} pair={pair} {app.Message}");
+                    Debug.Log($"[CutSurvey] {(offset?"setback":tips?"pip":fold?"fold":varyRoll?"roll":"tilt")}={angle} yaw={yaw} {(offset?"pip":"spread")}={spread} frame={app.Frame} steps={heldSteps} pair={pair} {app.Message}");
                     if(pair)held++;
                     tried++;
                 }
