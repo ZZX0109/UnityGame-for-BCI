@@ -92,7 +92,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         // Starting hints in the right wrist frame. They mirror for the left
         // hand and never change the current wrist or decide contact ownership.
         internal const int Block36Hint=-36;
-        // The upper index pad on the receiving right hand needs a little
+        // The upper index pad on the receiving hand needs a little
         // more PIP travel to oppose the thumb on the long face. This is a
         // finger request only. Skin limits and transfer evidence still apply.
         static readonly float[] ReceiveLongBox=GripControls(1f,.734f,0f,.568f,.54f,.459f,.082f,.311f);
@@ -442,11 +442,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     float travel=Mathf.Min((side==SeatedHandSide.Right?.42f:.5f)*free,
                         Targets[target].DimensionsM.y*.1f);
                     wristOffset+=Vector3.down*travel;
-                    // On the right the index pad is farther from the +Z face
-                    // than the thumb is from the opposite face. Bias only the
-                    // displayed approach, before closure, to centre the pinch.
-                    if(side==SeatedHandSide.Right)
-                        wristOffset-=Bodies[target].body.rotation*Vector3.forward*.00025f;
+                    // The left receiving pinch is further off-centre along
+                    // the box normal. Split the measured thumb/index gap
+                    // imbalance at approach, before either digit is loaded.
+                    float depthBias=side==SeatedHandSide.Right?.00025f:.0009f;
+                    wristOffset-=Bodies[target].body.rotation*Vector3.forward*depthBias;
                 }
                 else if(side==SeatedHandSide.Right)
                     wristOffset+=new Vector3(0,.0005f,.0005f);
