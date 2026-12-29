@@ -24,10 +24,31 @@ namespace GooseCove.Station
         {
             if (scene.name!="WheelchairIndoor") return;
             var chair=FindObjectOfType<WheelchairIndoor>();
-            if (!chair || !chair.profile.IsE50 || chair.gameObject.scene!=scene) return;
+            bool check=Application.isBatchMode &&
+                Array.IndexOf(Environment.GetCommandLineArgs(),"--check-goose-entry")>=0;
+            if (!chair || !chair.profile.IsE50 || chair.gameObject.scene!=scene)
+            {
+                if (check) { Debug.LogError("Breakfast entry missing E50 room"); Application.Quit(2); }
+                return;
+            }
             var host=new GameObject("Breakfast station entry");
             SceneManager.MoveGameObjectToScene(host,scene);
-            host.AddComponent<BreakfastStationEntry>().room=chair;
+            var entry=host.AddComponent<BreakfastStationEntry>();
+            entry.room=chair;
+            if (check) entry.StartCoroutine(entry.VerifyStartup());
+        }
+
+        // Dedicated Windows batch check. Never start an order, grip a stick or advance the chair.
+        System.Collections.IEnumerator VerifyStartup()
+        {
+            enabled=false;
+            for (int i=0;i<8;i++) yield return null;
+            var eye=Camera.main;
+            bool ready=room && room.isActiveAndEnabled && room.profile.IsE50 && eye &&
+                eye.gameObject.scene==gameObject.scene && room.transform.Find("Table") &&
+                !room.Authorized && !room.AtTable && task==null;
+            Debug.Log("Breakfast entry check: "+(ready ? "PASS E50, camera, table, no drive authority, no order" : "FAIL"));
+            Application.Quit(ready ? 0 : 2);
         }
         void Update()
         {
