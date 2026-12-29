@@ -471,7 +471,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // Keep the scene defaults for the knife, workpiece and hands.
             body.solverIterations=Mathf.Max(body.solverIterations,16);
             body.solverVelocityIterations=Mathf.Max(body.solverVelocityIterations,8);
-            const float restSpeedMps=.015f;
+            // The peel dissipates rolling energy after impact. Use a
+            // per-slice angular damper, leaving translational inertia intact.
+            body.angularDrag=3f;
+            const float restSpeedMps=.03f;
             body.sleepThreshold=Mathf.Min(body.sleepThreshold,.5f*restSpeedMps*restSpeedMps);
             body.mass=Mathf.Clamp(InitialMass*Volume(mesh)/initialVolume,.0001f,food.Body.mass-.0001f);
             food.Profile.massKg=food.Body.mass=food.Body.mass-body.mass;
