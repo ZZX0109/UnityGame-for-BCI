@@ -518,6 +518,9 @@ namespace Neuralife.VirtualHand.PlayTests
         {
             string destination=Environment.GetEnvironmentVariable("NEURALIFE_DAILY_OUTPUT");
             if(string.IsNullOrWhiteSpace(destination))Assert.Ignore("Requires NEURALIFE_DAILY_OUTPUT for synthetic-only observations");
+            // Diagnostics can share the exact action with acceptance trials.
+            // Keep both arms below their own experiment directory.
+            if(study!=null)destination=Path.Combine(destination,"Probe"+study);
             destination=Path.Combine(destination,"PicoGrip");
             var failures=new List<string>();
             int runs=3;
