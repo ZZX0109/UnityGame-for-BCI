@@ -524,6 +524,12 @@ namespace Neuralife.VirtualHand.UpperLimb
 
             _wristSweep.Prepare(vertices);
             float extraLimit=sampler.ExtraClearance?.Invoke(_wristSweep,Matrix4x4.identity)??0f;
+            // A failed first query is not a penetration budget. In particular,
+            // comparing two negative infinities would permit arbitrary travel.
+            if(!float.IsFinite(extraLimit))
+            {
+                next=start; _carryLimited[index]=true; return;
+            }
             // The opposite hand is stationary during this single bounded search.
             if (vessel)
             {
@@ -588,7 +594,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 bool blocked=ownedProps!=0 && CarriedToolClear!=null && !CarriedToolClear(index,delta,firstToolProbe);
                 firstToolProbe=false;
                 if (blocked || (vessel && !_vesselSweep.VesselClear(vessel,anchorInverse*delta.inverse)) ||
-                    (sampler.ExtraClearance!=null && sampler.ExtraClearance(_wristSweep,delta)<extraLimit))
+                    (sampler.ExtraClearance!=null && !(sampler.ExtraClearance(_wristSweep,delta)>=extraLimit)))
                 {
                     _carryLimited[index] = true;
                     return false;

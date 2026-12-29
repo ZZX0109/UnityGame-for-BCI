@@ -509,7 +509,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             float floor;
             internal float Evaluate(float gap, float rejectBelow)
             {
-                if (float.IsNaN(gap)) return float.NegativeInfinity;
+                if (!float.IsFinite(gap)) return float.NegativeInfinity;
                 if (float.IsNegativeInfinity(rejectBelow))
                     floor = Mathf.Min(0f, gap);
                 else if (gap < floor)
@@ -651,7 +651,15 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
             // and travelling farther into a body on the next joint step.
             internal float ConvexClearance(MeshCollider hull, Vector3 insideLocal, Matrix4x4 delta, float marginM=0f)
             {
-                Bounds local=hull.sharedMesh.bounds;
+                // A missing or invalid surface cannot establish permission to
+                // advance. The same negative sentinel stops fingers and wrist.
+                if (!hull || !hull.enabled || !hull.convex || hull.isTrigger ||
+                    _blocks.Length==0 || !(marginM>=0f) || !float.IsFinite(marginM))
+                    return float.NegativeInfinity;
+                var mesh=hull.sharedMesh;
+                if (!mesh) return float.NegativeInfinity;
+                Bounds local=mesh.bounds;
+                if(!local.Contains(insideLocal)) return float.NegativeInfinity;
                 Vector3 half=local.extents;
                 var transform=hull.transform;
                 var toLocal=transform.worldToLocalMatrix*delta;
@@ -667,7 +675,9 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 toLocal.m13-=local.center.y;
                 toLocal.m23-=local.center.z;
                 var origin=transform.TransformPoint(insideLocal);
-                float length=hull.bounds.size.magnitude+.001f;
+                float span=hull.bounds.size.magnitude;
+                if(!(span>0f) || !float.IsFinite(span)) return float.NegativeInfinity;
+                float length=span+.001f;
                 float radius=Mathf.Max(half.x,half.z)+.0001f;
                 float minimum=0;
                 for(int b=0;b<_blocks.Length;b++)
@@ -681,13 +691,17 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                         if(Mathf.Abs(v.x)>half.x || Mathf.Abs(v.y)>half.y || Mathf.Abs(v.z)>half.z)continue;
                         var p=delta.MultiplyPoint3x4(point);
                         var radial=p-origin;
-                        var n=radial.sqrMagnitude>1e-12f?radial.normalized:Vector3.up;
-                        if(!hull.Raycast(new Ray(p+length*n,-n),out var hit,2f*length))
-                        {
-                            if((hull.ClosestPoint(p)-p).sqrMagnitude<=1e-12f)minimum=Mathf.Min(minimum,-.0001f);
-                            continue;
-                        }
-                        minimum=Mathf.Min(minimum,Vector3.Dot(p-hit.point,hit.normal)-marginM);
+                        // Vector3.normalized returns zero for a nonzero offset
+                        // under 10 microns, causing the ray to lose all depth.
+                        float distance=radial.magnitude;
+                        var n=distance>0f?radial/distance:Vector3.up;
+                        // A ray through a known interior point must hit. Do not
+                        // infer empty space from a failed closest-point query.
+                        if(!hull.Raycast(new Ray(p+length*n,-n),out var hit,2f*length) ||
+                           !(Vector3.Dot(n,hit.normal)>0f)) return float.NegativeInfinity;
+                        float gap=Vector3.Dot(p-hit.point,hit.normal)-marginM;
+                        if(!float.IsFinite(gap)) return float.NegativeInfinity;
+                        minimum=Mathf.Min(minimum,gap);
                     }
                 }
                 return minimum;
