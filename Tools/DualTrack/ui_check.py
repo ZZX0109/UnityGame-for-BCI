@@ -13,8 +13,8 @@ def check(path):
             page.on('pageerror',lambda exc:errors.append(str(exc)))
             page.route('http**/*',lambda route:route.abort())
             page.goto(path.as_uri())
-            assert page.locator('#case option').count()==11
-            for i in range(11):
+            assert page.locator('#case option').count()==12
+            for i in range(12):
                 page.select_option('#case',str(i))
                 if page.is_enabled('#diverge'):
                     page.click('#diverge')
@@ -33,12 +33,13 @@ def check(path):
                 page.click('#export')
             data=json.loads(event.value.path().read_text(encoding='utf8'))
             assert data['R']['summary']['input_hash']==data['T']['summary']['input_hash']
+            assert data['name']=='clutch_resume' and data['T']['summary']['completed']
             page.select_option('#case','4')
             page.locator('#seek').evaluate('(el)=>{el.value=250;el.dispatchEvent(new Event("input"))}')
             page.screenshot(path=str(path.parent/('layout-%d.png'%w)),full_page=True)
             page.close()
             assert not errors,errors
-            print(w,'11/11 cases, step, pause, export and readback')
+            print(w,'12/12 cases, step, pause, export and readback')
         browser.close()
 
 

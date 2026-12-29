@@ -13,7 +13,8 @@ PRESETS=(('reference','none',1.,''),('weak','none',.12,''),
             ('fixed','fixed',.55,''),('need','need',.55,''),('bounded','need_slew',.55,''),
             ('passive','passive',0.,''),('stream','need_slew',.55,'stream'),
             ('stop','need_slew',.55,'stop'),('clutch','need_slew',.55,'clutch'),
-            ('side','need_slew',.55,'side'),('early','need_slew',.55,'early'))
+            ('side','need_slew',.55,'side'),('early','need_slew',.55,'early'),
+            ('clutch_resume','need_slew',.55,'clutch_resume'))
 POLICIES=('none','fixed','need','need_slew','passive')
 
 
@@ -60,7 +61,9 @@ def pack(experiments,revision):
             frames=exp[mode]['frames']
             series=[]
             for i,f in enumerate(frames):
-                if i%5 and i!=len(frames)-1 and f['ms'] not in (case['first'],summary['first_ms']): continue
+                # Include both sides of a clutch transition in the compact trace.
+                edge=exp["name"] in ("clutch", "clutch_resume") and f["ms"] in (2040,2870,2880,2890)
+                if not edge and i%5 and i!=len(frames)-1 and f['ms'] not in (case['first'],summary['first_ms']): continue
                 vals=f['model']
                 series.append(dict(active=round(max(map(abs,f['active'] or [0.])),6),ms=f['ms'],p=[round(v,6) for v in vals],
                     target=[round(v,6) for v in (f['target'] or [])],

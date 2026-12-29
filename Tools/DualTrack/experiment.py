@@ -16,14 +16,27 @@ KNOTS=((0,-.07,.05,.03,0.),(600,0,0,0,0.),(925,0,0,0,.79),
        (4100,.096,0,0,.79),(4400,.096,0,0,0.),(4750,.096,0,0,0.),(5400,.16,.06,.02,0.))
 
 
+# Matched to the original clutch window and 5.5 s horizon. During the hold
+# the operator moves off-axis and re-grips with a 6 mm reference offset.
+# Translation to the destination is new input, issued only after release.
+# No queued or interpolated pre-clutch commands reach the follower.
+RESUME_KNOTS=KNOTS[:5]+(
+    (2050,0,.065,0,.79),(2450,0,.065,.018,.79),(2875,0,.065,.006,.79),
+    (3525,.096,.065,.006,.79),(3650,.096,.065,.006,.79),(4200,.096,0,.006,.79),
+    (4475,.096,0,.006,.79),(4775,.096,0,.006,0.),(4900,.096,0,.006,0.),
+    (5425,.16,.06,.026,0.))
+
+
 def script(side='right',fault='',seed=17,delay=0,loss=0.,stop_at=2250):
     rnd=random.Random(seed)
+    knots=RESUME_KNOTS if fault=="clutch_resume" else KNOTS
+    times=[p[0] for p in knots]
     seq=0
     for ms in range(0,5500,25):
         if fault=='stream' and ms>=stop_at or loss and rnd.random()<loss:
             continue
-        k=min(len(KNOTS)-1,bisect.bisect_right([p[0] for p in KNOTS],ms))
-        a,b=KNOTS[k-1:k+1]
+        k=min(len(knots)-1,bisect.bisect_right(times,ms))
+        a,b=knots[k-1:k+1]
         f=min(1.,(ms-a[0])/(b[0]-a[0]))
         f=f*f*(3-2*f)
         x,y,z,g=[u+(v-u)*f for u,v in zip(a[1:],b[1:])]
@@ -40,7 +53,7 @@ def script(side='right',fault='',seed=17,delay=0,loss=0.,stop_at=2250):
         yield Sample(seq,ms,ms+delay,(x,y,z),pose(g),event,True,
                      side=('left' if side=='right' else 'right') if wrong else side,
                      conflict=fault=='conflict',valid=not(fault=='invalid' and ms>=stop_at),
-                     clutch=fault=='clutch' and 2050<=ms<=2850)
+                     clutch=fault in ('clutch','clutch_resume') and 2050<=ms<=2850)
         seq+=1
 
 
@@ -84,6 +97,7 @@ class Follower:
         self.x=list(start)+[0.]*5
         self.offset=[0.]*3
         self.clutched=False
+        self.resume_seq=None
         self.goal=self.x.copy()
         self.takeovers=0
 
@@ -96,7 +110,10 @@ class Follower:
                 self.offset=[v-u for v,u in zip(self.x,f.wrist)]
                 self.clutched=False
                 self.goal=self.x.copy()
-            else:
+                self.resume_seq=f.seq
+            elif self.resume_seq is None or f.seq>self.resume_seq:
+                # A 40 Hz sample spans several 100 Hz ticks. The release
+                # sample is a new reference only, never an action on tick two.
                 self.goal=[limit(x+d,-.25,.25) for x,d in zip(f.wrist,self.offset)]+list(f.controls[::4])
         for i,(a,b) in enumerate(zip(self.goal,self.x)):
             speed=.35 if i<3 else 4.

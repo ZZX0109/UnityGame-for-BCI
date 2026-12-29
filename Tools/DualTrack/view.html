@@ -33,9 +33,9 @@ time{font:bold 23px Consolas,monospace}footer{margin:18px 0;line-height:1.8}#id{
 <footer>虚线表示输入参考，实线表示模拟响应。目标区在横向 96 mm 处。触点记录来自代理夹垫，支撑确认和释放判定分别计时。机械臂七轴与原生物理结果另列。没有实体测量，运动学辅助量不能换算成人体省力。</footer>
 <script>
 const data=/*DATA*/;
-const $=id=>document.getElementById(id),modes=['R','T'],names={reference:'无辅助参考',weak:'弱输入 · 无辅助',fixed:'固定辅助',need:'按需辅助 · 原候选',bounded:'按需辅助 · 限速候选',passive:'被动示教',stream:'输入断流',stop:'中途停止',clutch:'腕部离合',side:'手侧错误',early:'提前张开',replay:'文件重算'};
+const $=id=>document.getElementById(id),modes=['R','T'],names={reference:'无辅助参考',weak:'弱输入 · 无辅助',fixed:'固定辅助',need:'按需辅助 · 原候选',bounded:'按需辅助 · 限速候选',passive:'被动示教',stream:'输入断流',stop:'中途停止',clutch:'离合期间搬运 · 未补发',clutch_resume:'重新定中心 · 主动续行',side:'手侧错误',early:'提前张开',replay:'文件重算'};
 const labels={calibrated:'已标定',approach:'接近',preshape:'预形',contact:'触碰',stable:'稳定持有',lift:'抬起',carry:'搬运',support:'落桌支撑',release:'释放',withdraw:'撤回'};
-const reasons={timeout:'信号超时',lost_support:'失去支撑',side:'手侧不符',early_release:'悬空释放',STOP:'停止锁定',tracking:'失追'};
+const reasons={timeout:'信号超时',lost_support:'失去支撑',side:'手侧不符',early_release:'悬空释放',STOP:'停止锁定',tracking:'失追',incomplete_after_lift:'抬起后未搬运'};
 const mm=x=>(x*1000).toFixed(1)+' mm';
 let c,timer=0;
 $('rev').textContent='feature/exo-okr-offline  ·  '+data.revision.slice(0,10);
