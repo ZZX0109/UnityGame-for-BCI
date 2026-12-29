@@ -124,6 +124,7 @@ namespace Neuralife.VirtualHand.PlayTests
             yield return Ready();
             var rec=lab.GetComponent<HoiRecorder>();
             string path=System.IO.Path.GetFullPath("evidence/HOI/"+(menu.FreeCup?"free":"adl")+"-"+DateTime.UtcNow.ToString("HHmmss"));
+            if(System.IO.Directory.Exists(path))path+="-"+Guid.NewGuid().ToString("N");
             rec.Begin(path,"SyntheticDesktop");
             const SeatedHandSide side=SeatedHandSide.Left;
             var wrist=lab.ManualWrist(side);
@@ -140,7 +141,7 @@ namespace Neuralife.VirtualHand.PlayTests
             }
             lab.ManualStepCompleted+=FirstTouch;
             var controls=new float[20];
-            yield return ApproachCup(lab,rec,controls);
+            yield return ApproachCup(lab,rec,controls,wristTrace:path);
             Assert.True(lab.executor.TryGetBinding(601,out var grasp) && grasp.Valid);
             Debug.Log("HOI scale "+lab.ManualSampler(side).skinRenderer.transform.lossyScale.ToString("F5"));
             Debug.Log("HOI binding "+JsonUtility.ToJson(grasp));
@@ -170,7 +171,34 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.False(lab.executor.TryGetBinding(601,out _));
         }
 
-        internal static IEnumerator ApproachCup(PhysicalGraspLabDriver lab,HoiRecorder rec,float[] controls,SeatedHandSide side=SeatedHandSide.Left,bool originalNine=false)
+        [Serializable] struct CupWristSample
+        {
+            public int render,step,mask;
+            public double fixedTime;
+            public Pose wrist,cup;
+            public UpperLimbJointAngles joints,target;
+            public bool hasContact,bound;
+            public float[] gapsM;
+            public string contactReason;
+        }
+
+        [Serializable] sealed class CupWristRequest
+        {
+            public int ordinal,indexOnAxis;
+            public float errorOnAxisM;
+            public Vector3 axis,nudgeM,localOffsetM,goalWorldM;
+            public bool commandKnown,accepted,hasSettled;
+            public Pose commandBase,requested;
+            public CupWristSample before,immediate,settled;
+            public string ikRefusal;
+
+            public void ObserveLog(string message,string stack,LogType type)
+            {
+                if(message.StartsWith("Wrist refusal ",StringComparison.Ordinal)) ikRefusal=message;
+            }
+        }
+
+        internal static IEnumerator ApproachCup(PhysicalGraspLabDriver lab,HoiRecorder rec,float[] controls,SeatedHandSide side=SeatedHandSide.Left,bool originalNine=false,string wristTrace=null)
         {
             var wrist=lab.ManualWrist(side);
             var prop=lab.ManualTargets.Single(x=>x.objectId==601);
@@ -191,14 +219,64 @@ namespace Neuralife.VirtualHand.PlayTests
             }
             yield return SettleArm();
             var offset=new Vector3(side==SeatedHandSide.Left?-.076106f:.076106f,.104639f,.093561f);
+            // Only the paired 601 tests opt in. Read cached contacts without sampling or solving again.
+            var requests=wristTrace==null?null:new System.Collections.Generic.List<CupWristRequest>(68);
+            const System.Reflection.BindingFlags flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+            var desk=requests==null?null:typeof(PhysicalGraspLabDriver).GetField("_manualDesk",flags)?.GetValue(lab);
+            var command=desk?.GetType().GetMethod("WristCommandPose",flags);
+            CupWristSample Observe()
+            {
+                bool left=side==SeatedHandSide.Left;
+                var s=new CupWristSample {
+                    render=Time.frameCount,step=lab.ManualStep,fixedTime=Time.fixedTimeAsDouble,
+                    wrist=new Pose(wrist.position,wrist.rotation),
+                    cup=new Pose(prop.transform.position,prop.transform.rotation),
+                    joints=left?lab.ManualArms.LeftCurrent:lab.ManualArms.RightCurrent,
+                    target=left?lab.ManualArms.leftTarget:lab.ManualArms.rightTarget,
+                    bound=lab.executor.TryGetBinding(601,out var b) && b.Valid
+                };
+                s.hasContact=lab.contactDriver.TryGetManualGraspProximity(
+                    left?FingerContactHand.Left:FingerContactHand.Right,601,out var c);
+                if(s.hasContact)
+                {
+                    s.mask=c.SupportMask;
+                    s.contactReason=c.RejectionReason;
+                    s.gapsM=new float[5];
+                    for(int j=0;j<5;j++) s.gapsM[j]=c.DistanceM((FingerContactFinger)j);
+                }
+                return s;
+            }
             foreach(var axis in new[]{Vector3.right,Vector3.up,Vector3.forward,Vector3.up})
                 for(int i=0;i<17;i++)
                 {
                     float d=Vector3.Dot(prop.transform.position-(wrist.position+wrist.rotation*offset),axis);
                     if(Mathf.Abs(d)<.00025f) break;
-                    if(!lab.TryNudgeManualWrist(side,axis*Mathf.Clamp(d,-.02f,.02f))) break;
+                    var nudge=axis*Mathf.Clamp(d,-.02f,.02f);
+                    CupWristRequest row=null;
+                    if(requests!=null)
+                    {
+                        row=new CupWristRequest { ordinal=requests.Count+1,indexOnAxis=i,axis=axis,
+                            errorOnAxisM=d,nudgeM=nudge,localOffsetM=offset,before=Observe() };
+                        row.goalWorldM=row.before.cup.position-row.before.wrist.rotation*offset;
+                        // The unloaded controller may retain its previous sub-mm target.
+                        // Never claim to know a carried cup's post-correction command.
+                        if(!row.before.bound && command!=null && lab.ManualContactReady)
+                        {
+                            row.commandBase=(Pose)command.Invoke(desk,new object[]{side});
+                            row.requested=new Pose(row.commandBase.position+nudge,row.commandBase.rotation);
+                            row.commandKnown=true;
+                        }
+                        requests.Add(row);
+                        Application.logMessageReceived+=row.ObserveLog;
+                    }
+                    bool accepted;
+                    try { accepted=lab.TryNudgeManualWrist(side,nudge); }
+                    finally { if(row!=null)Application.logMessageReceived-=row.ObserveLog; }
+                    if(row!=null) { row.accepted=accepted;row.immediate=Observe(); }
+                    if(!accepted) break;
                     yield return new WaitForSeconds(.22f);
                     yield return SettleArm();
+                    if(row!=null) { row.settled=Observe();row.hasSettled=true; }
                 }
             var goal=new float[]{.742f,.42f,.871f,.25f,.55f,.468f,.659f,0,.6888f,.4936f,.346f,.187f,.779f,.699f,.515f,0,0,0,0,.5f};
             for(int i=0;i<4;i++)
@@ -233,6 +311,10 @@ namespace Neuralife.VirtualHand.PlayTests
                 Report();
 
             }
+            // Flush before the caller's original binding assertion, even on an unbound approach.
+            if(requests!=null)
+                System.IO.File.WriteAllLines(System.IO.Path.Combine(wristTrace,"approach-wrist.ndjson"),
+                    requests.Select(row=>JsonUtility.ToJson(row)));
         }
 
         [UnityTest] public IEnumerator RecordedCupReplayHasOneBindingAndTerminalRelease()
