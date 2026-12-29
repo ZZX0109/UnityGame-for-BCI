@@ -411,6 +411,50 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.False(menu.HasScored);
         }
 
+        // Keep the legacy fixed-height fixture intact. This trial explicitly
+        // checks which vessel the current desktop loads before testing reset.
+        [UnityTest] public IEnumerator FreeAndFormalCupHeightsSurviveTaskSwitches()
+        {
+            foreach(int k in new[]{-1,0,1,2,3,4,-1})
+            {
+                Assert.True(menu.BeginTask((BilateralTaskId)Math.Max(k,0),k<0));
+                var targets=lab.ManualTargets;
+                Assert.AreEqual(k<0?1:k==1?3:2,targets.Count);
+                Assert.False(lab.contactDriver.ManualIntent[0] || lab.contactDriver.ManualIntent[1]);
+                void CheckCup(float tolerance)
+                {
+                    if(k>0)return;
+                    var cup=lab.ManualTargets[0];
+                    Assert.AreEqual(601,cup.objectId);
+                    float expected=k<0?.05f:.094f;
+                    Assert.AreEqual(expected*2,cup.cylinderHeightM,.00001f);
+                    float gap=cup.transform.position.y-expected-menu.deskTable.bounds.max.y;
+                    Assert.Less(Mathf.Abs(gap),tolerance);
+                }
+                CheckCup(.00001f);
+                yield return Ready();
+                Assert.False(UnityEngine.Object.FindObjectsOfType<GraspGeometryTarget>().Any(t=>t.objectId==406));
+                CheckCup(.002f);
+                lab.contactDriver.ManualIntent[0]=true;
+                Assert.True(lab.ManualArms.TrySetHandControls(SeatedHandSide.Left,Enumerable.Repeat(.55f,20).ToArray()));
+                yield return new WaitForSeconds(.22f);
+                foreach(var item in targets)
+                {
+                    Assert.True(item.TryValidate(out string why),why);
+                    Assert.False(lab.executor.TryGetBinding(item.objectId,out _));
+                }
+                Assert.False(menu.HasAnyBinding || menu.HasScored);
+                menu.RestartTask();
+                yield return Ready();
+                Assert.False(lab.contactDriver.ManualIntent[0] || lab.contactDriver.ManualIntent[1]);
+                Assert.False(menu.HasAnyBinding || menu.HasScored);
+                CheckCup(.002f);
+            }
+            lab.UsePresetMode();
+            yield return null;
+            Assert.False(lab.ManualMode);
+        }
+
         [UnityTest] public IEnumerator EmptyCloseSwitchResetAndOpen()
         {
             foreach(int k in new[]{-1,0,1,2,3,4,-1})
