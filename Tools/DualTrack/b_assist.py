@@ -145,6 +145,93 @@ def study(old,out):
     print(len(rows),'including holdout and fade controls')
 
 
+def transport(frames):
+    """O08/11/14. Alternate fully synthetic x reference. Preserve noise and all other axes."""
+    require(len(frames)==220 and all(f.ms==25*i==f.received and f.origin=='script'
+            for i,f in enumerate(frames)), 'synthetic_grid')
+    def ramp(t,start,end):
+        q=min(1.,max(0.,(t-start)/(end-start)))
+        return .096*q*q*(3.-2.*q)
+    changed=[]
+    for f in frames:
+        if 2000<f.ms<2925:
+            x,y,z=f.wrist
+            offset=ramp(f.ms,2000,2925)-ramp(f.ms,2150,2800)
+            f=replace(f,wrist=(x+offset,y,z))
+        changed.append(f)
+    return tuple(changed)
+
+
+def transport_study(out):
+    """Independent paired input variant, never substituted for a controller improvement."""
+    require(not out.resolve().is_relative_to(ROOT),'external')
+    out.mkdir()
+    save(out/'protocol.json',dict(registration='dfe6930f',source='script',dt_ms=10,
+         model='desk-proxy/1',original_ms=[2150,2800],alternate_ms=[2000,2925],
+         displacement_m=.096,grip='opposed',score='desk/1',first_contact_bit='thumb'))
+    pairs=[];trials=[];windows_out=[]
+    for group,kinds,start,count in [('seen',['soft'],4211,10),('unseen',['soft'],8311,20),
+                                     ('right',['cup','block','cylinder'],8401,10)]:
+        left=group!='right'
+        for kind,strength,seed in itertools.product(kinds,(.35,.55,1.),range(start,start+count)):
+            orig=tuple(trial_input(kind,strength,seed,left))
+            revised=transport(orig)
+            key=f'{group}-{kind}-{strength}-{seed}'
+            expected=[freeze(f)['hash'] for f in (orig,revised)]
+            require(expected[0]!=expected[1],'unchanged_variant')
+            for policy in ('none','need_time','need_observed'):
+                comparison=[]
+                for i,frames in enumerate((orig,revised)):
+                    trial=run(frames,'R',policy,strength,kind,seed=seed,grip='opposed')
+                    row=metrics(trial,group,key,'S' if left else 'M')
+                    require(row['hash']==expected[i],'mismatched_input')
+                    trace=trial['frames']
+                    peak=max(trace,key=lambda r:r['slip_m'])
+                    row.update(variant=('original','extended')[i],peak_ms=peak['ms'],
+                               pads_at_peak=peak['pads'],released_ms=dict(trial['summary']['events']).get('release'),
+                               last_ms=trace[-1]['ms'],pads_end=trace[-1]['pads'])
+                    trials.append(row)
+                    comparison.append(row)
+                    if row['failure'] or (seed in (4213,4216) and strength==1.):
+                        save(out/f"{key}-{policy}-{row['variant']}.json",dict(input=freeze(frames),trial=trial))
+                        pivot=row['first_ms'] if row['failure'] else 2550
+                        for j,r in enumerate(trace):
+                            if abs(r['ms']-pivot)>500:continue
+                            prev=trace[max(0,j-1)]
+                            windows_out.append(dict(instance=key,policy=policy,variant=row['variant'],ms=r['ms'],
+                                seq=r['seq'],pads=r['pads'],lost=prev['pads']&~r['pads'],owner=r['owner'],
+                                wrist_mm=1000*math.dist(prev['model'][:3],r['model'][:3]),
+                                assist_m=.18*math.hypot(*r['assist'][:3]),source_ms=r['source_ms'],
+                                slip_mm=1000*r['slip_m'],fault=r['fault']))
+                a,b=comparison
+                pairs.append(dict(group=group,kind=kind,policy=policy,strength=strength,seed=seed,
+                      original=a['hash'],extended=b['hash'],lost=int(a['complete'] and not b['complete']),
+                      gained=int(b['complete'] and not a['complete']),both=a['complete'] and b['complete'],
+                      support_change=int(b['lost_support'])-int(a['lost_support']),
+                      new_reverse=int(b['opposes']>a['opposes']),new_obstruction=int(b['opposes_open']>a['opposes_open']),
+                      delta_aid_ms=b['assist_ms']-a['assist_ms'],delta_slip_mm=b['slip_mm']-a['slip_mm'],
+                      delta_ms=b['done_ms']-a['done_ms'] if a['complete'] and b['complete'] else None))
+    require(len(trials)==2*len(pairs)==1080,'denominator')
+    groups=[]
+    for (group,kind,policy,strength,variant),seq in itertools.groupby(
+            sorted(trials,key=_transport_key),key=_transport_key):
+        rows=list(seq)
+        require(len({r['hash'] for r in rows})==len(rows),'duplicate_seed')
+        groups.append(dict(group=group,kind=kind,policy=policy,strength=strength,variant=variant,n=len(rows),
+            completed=sum(r['complete'] for r in rows),lost_support=sum(r['lost_support'] for r in rows),
+            max_slip_mm=max(r['slip_mm'] for r in rows),assist_ms=sum(r['assist_ms'] for r in rows)))
+    table(out/'groups.csv',groups)
+    table(out/'paired.csv',pairs)
+    table(out/'trials.csv',trials)
+    table(out/'windows.csv',windows_out)
+    print(len(pairs),'matched synthetic transport variants')
+
+
+def _transport_key(row):
+    return tuple(row[k] for k in ('group','kind','policy','strength','variant'))
+
+
 if __name__=='__main__':
     import sys
-    study(Path(sys.argv[1]),Path(sys.argv[2]))
+    if sys.argv[1]=='--transport':transport_study(Path(sys.argv[2]))
+    else:study(Path(sys.argv[1]),Path(sys.argv[2]))

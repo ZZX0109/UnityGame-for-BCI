@@ -59,3 +59,27 @@ class StudyTests(unittest.TestCase):
             sample=model.step(f,dt)
         self.assertGreater(max(sample[3]),0.)
         self.assertEqual(model.step(replace(f,command='OPEN'),.01)[3],[0.]*8)
+
+    def test_transport_changes_only_synthetic_horizontal_command(self):
+        from .b_assist import transport
+        frames=tuple(trial_input('soft',1.,4213,True))
+        changed=transport(frames)
+        self.assertNotEqual(freeze(frames)['hash'],freeze(changed)['hash'])
+        for f,g in zip(frames,changed):
+            self.assertEqual(f,replace(g,wrist=(f.wrist[0],*g.wrist[1:])))
+            if f.ms<=2000 or f.ms>=2925:self.assertEqual(f,g)
+        self.assertGreater(changed[85].wrist[0],frames[85].wrist[0])
+        self.assertLess(changed[112].wrist[0],frames[112].wrist[0])
+        for bad in (frames[:-1],(replace(frames[0],origin='manual-replay'),*frames[1:])):
+            with self.assertRaises(ValueError):transport(bad)
+
+    def test_observed_slip_happened_without_assistance_or_missing_pads(self):
+        from .experiment import run
+        for seed in (4213,4216):
+            frames=tuple(trial_input('soft',1.,seed,True))
+            data=run(frames,'R','need_observed',1.,'soft',seed=seed,grip='opposed')
+            self.assertEqual(data['summary']['assist_ms'],0)
+            penultimate,last=data['frames'][-2:]
+            self.assertEqual((last['ms'],last['pads'],last['fault']),(2550,31,'lost_support'))
+            self.assertLess(penultimate['slip_m'],.004)
+            self.assertGreater(last['slip_m'],.004)
