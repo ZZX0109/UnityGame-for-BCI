@@ -314,7 +314,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         // One reference per motion. The editor can compare candidate wrist
         // frames without changing the next action or the default pose.
         Quaternion cutPivot=Quaternion.identity;
-        Vector4 indexFold=new Vector4(.21f,.59f,.88f,.015f);
+        Vector4 indexFold=new Vector4(.21f,.615f,.88f,.015f);
         float cutSetbackM=.018f;
         float thumbPlane=.36f;
         IEnumerator Cut()
