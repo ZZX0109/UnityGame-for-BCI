@@ -46,9 +46,12 @@ namespace Neuralife.VirtualHand.PlayTests
             Directory.CreateDirectory(dir);
             var tmp=trace??"Temp/"+id+".ndjson";
             if(trace==null)
-            using(var raw=File.OpenRead("evidence/HOI/"+id+"/events.ndjson.gz"))
-            using(var zip=new GZipStream(raw,CompressionMode.Decompress))
-            using(var file=File.Create(tmp)) zip.CopyTo(file);
+            {
+                using var raw=File.OpenRead("evidence/HOI/"+id+"/events.ndjson.gz");
+                using var zip=new GZipStream(raw,CompressionMode.Decompress);
+                using var file=File.Create(tmp);
+                zip.CopyTo(file);
+            }
             rec.Replay(tmp);
             const int w=960,h=600;
             var cam=new GameObject("HOI playback recorder").AddComponent<Camera>();

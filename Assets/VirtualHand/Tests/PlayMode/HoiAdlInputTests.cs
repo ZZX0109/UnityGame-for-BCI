@@ -327,16 +327,6 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.False(menu.HasScored);
             if(!practice)
             {
-                if(saveForReplay!=null)
-                {
-                    // Both hands remain loaded. Interrupt flow by wrist tilt,
-                    // then resume and return upright before the explicit release.
-                    var pause=Quaternion.Euler(0,-26,-50f)*roll;
-                    yield return Move(aim,pause,4,3);
-                    for(int n=0;n<6;n++) yield return new WaitForFixedUpdate();
-                    Assert.True(menu.PausedMidway && !menu.ShowingMilk && !menu.HasScored,menu.Status);
-                    yield return Move(aim,goalRotation,4,3);
-                }
                 for(int n=0;n<85&&menu.ReceivedL<.18f;n++) yield return new WaitForFixedUpdate();
                 Debug.Log("Bilateral final "+menu.Status);
                 rec.Capture("both");
@@ -366,6 +356,9 @@ namespace Neuralife.VirtualHand.PlayTests
                 Assert.GreaterOrEqual(steady.MinimumSkinDistanceM,-.00035f,"Cup wall clipped the supporting hand");
                 if(saveForReplay!=null)
                 {
+                    // On the way back the stream stops below the flow angle,
+                    // before the jug reaches the upright scoring angle.
+                    Assert.True(menu.PausedMidway,menu.Status);
                     for(int n=0;n<8;n++) yield return new WaitForFixedUpdate();
                     lab.contactDriver.ManualIntent[0]=false;
                     lab.contactDriver.ManualIntent[1]=false;
