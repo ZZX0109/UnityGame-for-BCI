@@ -315,6 +315,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         readonly PadTrack[] pads=new PadTrack[5];
         int padMask;
         bool padPending,unloading,returning,hasReturn,middleReturn;
+        float thumbReturnSeconds;
         // Least-squares fit of displacement = common translation + lever * angle.
         // A uniform pad offset cannot supply twist, even for an asymmetric grip.
         public struct PadAxisFit
@@ -427,8 +428,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // Once the middle has started its return, finish it under
             // thumb support. Do not alternate unloaded pads at a joint limit.
             if(!recruit || direction>0 || !returning || padMask!=obs.SupportMask)
+            {
                 middleReturn=false;
-            int reset=direction>0?1:thumbLimited && !middleReturn?0:2;
+                thumbReturnSeconds=0;
+            }
+            // Once unloaded, let the opposed thumb retreat past the hinge
+            // stop. Reserve part of each return for the middle finger.
+            bool unloadThumb=thumbLimited || (thumbReturnSeconds>0 && padPlan[2]<.18f);
+            int reset=direction>0?1:unloadThumb && !middleReturn && thumbReturnSeconds<.30f?0:2;
             // Retain thumb opposition near an edge. If the opposed patch
             // is already clear of the return band, seat it before rolling.
             if (recruit && Action==TrainingAction.DiceFlip &&
@@ -523,7 +530,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         // Yield more on the trailing side of a skewed pinch.
                         float skew = Vector3.Dot(surface - obs.Sample(1-j).HandSurfaceWorldM,
                             body.transform.up) * direction;
-                        stroke = .00002f + .00008f * Mathf.Clamp01(skew / activeGeometry.cylinderRadiusM);
+                        stroke = .00004f + .00008f * Mathf.Clamp01(skew / activeGeometry.cylinderRadiusM);
                     }
                     delta = correction - Vector3.ProjectOnPlane(body.transform.up, n) * (stroke * direction);
                     if (j == 1 && (obs.SupportMask & 4) != 0)
@@ -547,6 +554,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 padDriver.SlidingSurface=activeGeometry;
                 padDriver.RollingPads=recruit ? 0 : obs.SupportMask;
             }
+            if (recruit && rollingDie && reset==0) thumbReturnSeconds+=Time.fixedDeltaTime;
             if (recruit && rollingDie && reset==2) middleReturn=true;
             unloading=recruit;
             // Returning a digit must not drive the body through the free fit.

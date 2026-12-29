@@ -441,7 +441,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             a=left.TransformPoint(_localLeft);
             b=right.TransformPoint(_localRight);
-            if(!_suite.ServingTray)
+            // On the table the surface reaction fixes the grip height.
+            // Keep the original acquisition pose until the load is lifted.
+            if(!_suite.ServingTray && lab.TryGetManualGraspFeedback(_suite.Tray.Id,out var grip) &&
+               grip.State==ManualGraspState.Lifted)
             {
                 Vector3 forward=_suite.Tray.Rotation*Vector3.forward;
                 _leftTrim=Trim(FingerContactHand.Left,forward,_leftTrim);

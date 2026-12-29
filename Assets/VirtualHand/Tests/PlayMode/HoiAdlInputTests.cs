@@ -332,10 +332,10 @@ namespace Neuralife.VirtualHand.PlayTests
                     // Both hands remain loaded. Interrupt flow by wrist tilt,
                     // then resume and return upright before the explicit release.
                     var pause=Quaternion.Euler(0,-26,-50f)*roll;
-                    yield return Move(aim,pause,4);
+                    yield return Move(aim,pause,4,3);
                     for(int n=0;n<6;n++) yield return new WaitForFixedUpdate();
                     Assert.True(menu.PausedMidway && !menu.ShowingMilk && !menu.HasScored,menu.Status);
-                    yield return Move(aim,goalRotation,4);
+                    yield return Move(aim,goalRotation,4,3);
                 }
                 for(int n=0;n<85&&menu.ReceivedL<.18f;n++) yield return new WaitForFixedUpdate();
                 Debug.Log("Bilateral final "+menu.Status);
