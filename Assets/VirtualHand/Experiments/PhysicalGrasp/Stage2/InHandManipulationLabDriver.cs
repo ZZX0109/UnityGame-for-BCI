@@ -162,6 +162,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             public ulong target_commit_host_physics_step;
             public bool target_clamped;
             public string target_refusal;
+            public int contact_set_ready_frames;
+            public bool contact_set_stabilizing;
             public bool has_owner;
             public string owner_hand;
             public string grasp_mode;
@@ -589,6 +591,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 PrepareStage(stage);
             float u = stage.Repeats <= 1 ? 1f :
                 Mathf.Clamp01(_stageRepeat / (float)(stage.Repeats - 1));
+            if (FitReplayGrasp && stage.Action == StageAction.Acquire)
+                CalibratePreShape(stage, u);
             ApplyFingerCurls(FingerContactHand.Left, stage.StartCurls,
                 stage.EndCurls, u);
             ApplyFingerCurls(FingerContactHand.Right, OpenCurls, OpenCurls, 1f);
@@ -745,6 +749,23 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 _contactSetReadyFrames=0;
             }
             if(transfer)_transferGeneration=live?afterStep.BindingGeneration:0;
+            if (transfer && FitReplayGrasp && live && authorized && skinClear &&
+                !_transferSampleValid && _stageRepeat >= stage.Repeats &&
+                sampler.TrySampleAllClosestSurfaces(target, out var gaps))
+            {
+                // The other fingers have translated the object. The original
+                // neutral curl may now fall short of the actual surface.
+                for (int j=0; j<5; j++)
+                {
+                    if (!gaps[j].Valid || (stage.FingerMask & (1<<j)) == 0) continue;
+                    float gap = gaps[j].Surface.SignedDistanceM;
+                    if (!Finite(gap) || gap < .0007f) continue;
+                    float lag = _preShape[j] - sampler.handDriver.LastControls[4*j];
+                    if (lag > .012f) continue;
+                    _preShape[j] = Mathf.Min(.60f, _preShape[j] +
+                        Mathf.Min(.002f, 2f*(gap-SlideGapM)));
+                }
+            }
             Record(stage, target, body, hasObservation, identity, palmPose,
                 timestampS, anchorRefusal, executorOutcome,
                 targetRequestAccepted, targetRequestPreviewClamped);
@@ -1167,6 +1188,29 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             centroid /= count;
             UpdateAcquisitionSurfaceReadiness(target, samples, hasSkin,
                 contactMask);
+            // Residuals of a four/five-pad fit cannot in general be removed
+            // by a rigid wrist twist alone. Close the remaining millimetres
+            // through the same routed finger controls, before taking a grasp.
+            if (FitReplayGrasp && hasSkin && stageProgress >= .66f &&
+                _acquisitionSurfaceReadyFrames == 0 &&
+                (_plannedPads == 31 || shape == GraspGeometryTarget.SurfaceShape.Sphere))
+            {
+                float nearest = float.PositiveInfinity;
+                for (int j=0; j<5; ++j)
+                    if ((_plannedPads & (1<<j)) != 0 && samples[j].Valid)
+                        nearest = Mathf.Min(nearest, samples[j].Surface.SignedDistanceM);
+                if (nearest <= .001f)
+                {
+                    for (int j=0; j<5; ++j)
+                    {
+                        if ((_plannedPads & (1<<j)) == 0 || !samples[j].Valid) continue;
+                        float padGap = samples[j].Surface.SignedDistanceM;
+                        if (!Finite(padGap)) continue;
+                        float travel = Mathf.Clamp(.8f * (padGap-SlideGapM), -.001f, .001f);
+                        _preShape[j]=Mathf.Clamp(_preShape[j]+travel,.02f,.60f);
+                    }
+                }
+            }
             // Router/rig output trails replay input by at least one fixed step.
             // Applying the complete observed error again before that response
             // arrives winds the source pose up and makes acquisition diverge.
@@ -1527,10 +1571,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _lastActiveMask = (int)current.FingerMask;
             if(stage.Action==StageAction.ContactSetRebase){
                 _transferSampleValid=true;
-                _contactSetReadyFrames=Mathf.Min(2,_contactSetReadyFrames+1);
+                // Contact can match the new mask in flight, then break when
+                // the delayed curl reaches the rig. Wait until the transfer
+                // command has completed before counting consecutive samples.
+                _contactSetReadyFrames = _stageRepeat < stage.Repeats - 1
+                    ? 0 : Mathf.Min(2, _contactSetReadyFrames + 1);
                 if(_contactSetReadyFrames<2){
                     _lastTargetAccepted=_lastTargetClamped=false;
-                    _lastTargetRefusal="contact_set_stabilizing";
+                    // The requested stable set has not been established.
+                    // Keep the raw observed mask and first-frame state in the trace.
+                    _lastTargetRefusal="contact_set_mismatch";
                     return;
                 }
             }
@@ -2125,6 +2175,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     executorOutcome.CommitHostPhysicsStep,
                 target_clamped = _lastTargetClamped,
                 target_refusal = _lastTargetRefusal,
+                contact_set_ready_frames = _contactSetReadyFrames,
+                contact_set_stabilizing = stage.Action == StageAction.ContactSetRebase &&
+                    _transferSampleValid && _contactSetReadyFrames < 2,
                 has_owner = hasOwner,
                 owner_hand = hasOwner ? owner.ToString().ToLowerInvariant() : string.Empty,
                 grasp_mode = hasBinding ? binding.Mode.ToString() :
@@ -2319,6 +2372,78 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Export(Path.GetFullPath(Path.Combine(root, exportRelativePath)));
         }
 
+        // The recorded curl is not a metric pad displacement. Identify the
+        // neutral flexion of each pad above the real mesh before descending.
+        // Only change the replay source. Contact still needs the normal two
+        // samples, whole-skin clearance, collider check and executor.
+        bool FitReplayGrasp => GuardedApproach &&
+            SelectedScenario != InHandManipulationScenario.CylinderTranslation &&
+            SelectedScenario != InHandManipulationScenario.CylinderRotationY;
+        readonly float[] _preShape = new float[5];
+        readonly float[] _sourceRest = new float[5];
+        readonly float[] _padMin = new float[5];
+        int _plannedPads;
+        void CalibratePreShape(Stage stage, float u)
+        {
+            if (_stageRepeat == 0)
+            {
+                _plannedPads = stage.FingerMask;
+                if (stage.FingerMask == 15 && stage.Shape == GraspGeometryTarget.SurfaceShape.Box &&
+                    SelectedScenario != InHandManipulationScenario.BoxRotation) _plannedPads = 31;
+                if (stage.Shape == GraspGeometryTarget.SurfaceShape.Sphere) _plannedPads = 15;
+                for (int j=0; j<5; j++)
+                {
+                    _sourceRest[j] = stage.StartCurls[j];
+                    _preShape[j] = j == 4 ? .42f : .30f;
+                }
+                if (_plannedPads == 31) _sourceRest[4] =
+                    SelectedScenario == InHandManipulationScenario.FingerGaiting ? .13f : .18f;
+                if (stage.Shape == GraspGeometryTarget.SurfaceShape.Sphere)
+                    _sourceRest[2] = _sourceRest[3] = .12f;
+            }
+            if (u >= AcquisitionClearanceFraction || _stageRepeat < 17) return;
+            var hand = contactDriver.handSamplers[0];
+            if (!hand.TryReadBakedSkin(out var skin, out var labels)) return;
+            // Evaluate on a virtual tangent plane in palm space, even while
+            // the wrist is still turning above the desk.
+            var palm = hand.PalmReference;
+            Vector3 down = palm.rotation * PadDirection;
+            Vector3 centre = Vector3.zero;
+            int count = 0;
+            for(int j=0; j<5; j++) _padMin[j]=float.PositiveInfinity;
+            bool sphere = stage.Shape == GraspGeometryTarget.SurfaceShape.Sphere;
+            if (sphere)
+            {
+                for(int i=0;i<skin.Count;i++)
+                    if(labels[i]>=0 && (_plannedPads & (1<<labels[i]))!=0)
+                    { centre+=skin[i]-palm.position; count++; }
+                if(count==0)return;
+                centre=Vector3.ProjectOnPlane(centre/count,down);
+            }
+            float radius=sphere ? Target(stage.Shape).sphereRadiusM : 0f;
+            centre+=palm.position + down*(sphere ? radius+.052f : .073f);
+            for (int i=0;i<skin.Count;i++)
+            {
+                int j=labels[i];
+                if(j<0 || j>=5 || (_plannedPads & (1<<j))==0) continue;
+                float d=sphere ? Vector3.Distance(centre,skin[i])-radius : Vector3.Dot(centre-skin[i],down);
+                _padMin[j]=Mathf.Min(_padMin[j],d);
+            }
+            // Account for the router's filtered response. Integrating the
+            // same unconsumed travel on successive ticks excites the grasp.
+            var applied = hand.handDriver.LastControls;
+            for (int j=0; j<5; j++)
+            {
+                if (!Finite(_padMin[j])) continue;
+                float pending = _preShape[j] - applied[4*j];
+                // A full span or a curved surface couples the contact
+                // corrections across digits. Dampen these over-constrained fits.
+                float damping = (_plannedPads == 31 || sphere) ? .45f : 0f;
+                float change = 1.8f*_padMin[j] - damping*pending;
+                _preShape[j] = Mathf.Clamp(_preShape[j]+Mathf.Clamp(change,-.018f,.018f),.02f,.58f);
+            }
+        }
+
         void ApplyFingerCurls(FingerContactHand hand, float[] start,
             float[] end, float u)
         {
@@ -2326,8 +2451,30 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             {
                 float from = start != null && start.Length > finger ? start[finger] : 0f;
                 float to = end != null && end.Length > finger ? end[finger] : from;
-                contactDriver.SetReplayFingerCurl(hand, (FingerContactFinger)finger,
-                    Mathf.Lerp(from, to, u));
+                float value = Mathf.Lerp(from, to, u);
+                if (hand == FingerContactHand.Left && FitReplayGrasp && (_plannedPads & (1<<finger)) != 0)
+                {
+                    float neutral = _sourceRest[finger];
+                    float delta = value - neutral;
+                    var stage = _stages[_stageIndex];
+                    if (stage.Action == StageAction.Acquire) delta = 0;
+                    if (stage.Action == StageAction.Reference && (_plannedPads & ~stage.FingerMask) != 0)
+                        delta = 0; // Keep the upcoming support close until transfer begins.
+                    if (stage.Action == StageAction.ContactSetRebase)
+                    {
+                        // A transfer unloads one joint set without opening the
+                        // entire hand. Keep its next approach inside the finite
+                        // reach of the distal pad, and wait for actual contact.
+                        if ((stage.FingerMask & (1<<finger)) == 0)
+                            delta = Mathf.Max(delta, -.016f);
+                        else if (delta < 0f)
+                            // Do not keep unloading the newly requested pad
+                            // during router latency. Seek neutral support.
+                            delta = 0f;
+                    }
+                    value = Mathf.Clamp01(_preShape[finger] + delta);
+                }
+                contactDriver.SetReplayFingerCurl(hand, (FingerContactFinger)finger, value);
             }
         }
 
@@ -2452,7 +2599,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         // produces a palm-X-relative rotation in the routed
                         // 20-channel Elena pose (validated from actual tips).
                         C(0.10f, 0.175f, 0.10f, 0.08f, 0.08f),
-                        C(0.30f, 0.25f, 0.175f, 0.08f, 0.08f),
+                        // Share the roll across both long digits. The
+                        // whole-skin sweep consumes part of the curl as
+                        // opposition and limits normal travel at each pad.
+                        C(0.30f, 0.325f, 0.25f, 0.08f, 0.08f),
                         Mask(0, 1, 2));
                 case InHandManipulationScenario.CylinderRotationY:
                     return PositiveStages(GraspGeometryTarget.SurfaceShape.Cylinder,
@@ -2510,7 +2660,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     StageAction.ZeroMotionNegativeControl, 5, mask, start, start),
                 S(prefix + (rotation ? "_finger_rotation" : "_finger_translation"),
                     shape, rotation ? StageAction.ManipulateRotation :
-                        StageAction.ManipulateTranslation, rotation ? 60 : 20,
+                        StageAction.ManipulateTranslation,
+                    // Allow 120 source ticks to roll through the same
+                    // excursion, retaining the 15 mm/s translation budget.
+                    rotation ? 120 : 20,
                     mask, start, end),
                 S(prefix + "_settle", shape, StageAction.Settle,
                     60, mask,
