@@ -41,6 +41,30 @@ namespace Neuralife.Integration
         public static float Limit(int i)=>Range[(i<4?0:4)+i%4];
         public static Vector3 Grip=>new Vector3(0,.059f,-.04f);
         public static Quaternion Basis=>Quaternion.LookRotation(Vector3.right,Vector3.forward);
+        public static void Glove(float[] input,float[] output,int hypothesis,bool returning){
+            if(input==null||input.Length!=5||output==null||output.Length!=20||
+               hypothesis<0||hypothesis>2||Array.Exists(input,x=>!(x>=0&&x<=1)))
+                throw new ArgumentException("聚合输入缺测");
+            for(int j=0;j<5;j++){
+                for(int k=0;k<3;k++){
+                    int order=hypothesis==2&&returning?2-k:k;
+                    output[4*j+k]=hypothesis==0?input[j]:Mathf.Clamp01(3*input[j]-order);
+                }
+                output[4*j+3]=.5f;
+            }
+        }
+        public static void Gesture(int index,float[] q){
+            if(index<0||index>12)throw new ArgumentOutOfRangeException();
+            float x=index==1?.5f:index==2?1f:index==3?.69f:index>=8?.8f:0;
+            for(int j=0;j<5;j++){
+                q[4*j]=x;q[4*j+1]=.8f*x;q[4*j+2]=.76f*x;q[4*j+3]=j==0?.5f-.15f*x:.5f;
+            }
+            if(index>=8){Array.Clear(q,(index-8)*4,3);return;}
+            if(index<4)return;
+            if(index!=7){q[0]=.76f;q[1]=.52f;q[2]=.31f;}
+            if(index!=4){q[4]=.72f;q[5]=.59f;q[6]=.55f;}
+            q[3]=index==4?.93f:index==6?.65f:.5f;
+        }
         public static void Check(float[] c){
             if(c==null || c.Length!=20)throw new ArgumentException("通道数");
             foreach(float v in c)if(!(v>=0 && v<=1))throw new ArgumentException("输入范围");
