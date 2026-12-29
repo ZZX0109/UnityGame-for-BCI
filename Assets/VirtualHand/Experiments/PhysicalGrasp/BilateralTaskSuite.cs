@@ -315,6 +315,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 Potato.Profile.angularDamper=.06f;
                 Potato.Profile.maxTorqueNm=.15f;
                 Potato.Body.angularDrag=.5f;
+                // The fixed cutting board still participates in the contact
+                // solver. Use the volume of the desktop board and a nominal
+                // wood density, not the shared 35 g handheld prop default.
+                const float boardDensityKgM3=600f;
+                var size=Board.Size;
+                Board.Profile.massKg=Board.Body.mass=boardDensityKgM3*size.x*size.y*size.z;
                 Board.Body.constraints=RigidbodyConstraints.FreezeAll;
                 kitchen=new KitchenCut(Potato,Knife,Board);
             }
