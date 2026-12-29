@@ -2117,6 +2117,8 @@ namespace Neuralife.VirtualHand.PlayTests
             Log(0, leftKey, leftDigit);
             Log(1, rightKey, rightDigit);
             Debug.Log("[ConcurrentRouter] " + router.ExportDiagnostics());
+            if (router.Mode == DexterousInputLabMode.Piano)
+                R24KeyboardSurfacePlayModeTests.LogChordClearance(router,leftKey,leftDigit,rightKey,rightDigit);
         }
 
         private static IEnumerator MoveTwoFingerTipsToPoints(

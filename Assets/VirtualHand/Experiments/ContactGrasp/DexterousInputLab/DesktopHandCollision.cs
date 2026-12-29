@@ -138,13 +138,14 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
             rightTarget = right;
         }
 
-        // A key stroke is vertical. On a diagonal YZ separating plane, let the
-        // wrists slide along the length of the keys instead of pushing a tip up
-        // or sideways into another lane. dot(correction, normal) stays one.
+        // Keep a stroke in its lane. Both YZ and XZ support planes can absorb
+        // contact along the length of a key. A normal-only XZ correction would
+        // turn a blocked depth request into lateral motion across adjacent keys.
+        // Pure X and Y faces still stop the stroke. dot(correction, normal) is one.
         // Re-sweep the new path against all regions, including both forearms.
         internal static Vector3 SlideDirection(Vector3 normal, bool piano)
         {
-            if (piano && Mathf.Abs(normal.z) > 0.5f && Mathf.Abs(normal.y) > 0.5f)
+            if (piano && Mathf.Abs(normal.z) > 0.5f)
                 return Vector3.forward / normal.z;
             return normal;
         }

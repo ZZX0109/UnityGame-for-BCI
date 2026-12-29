@@ -70,6 +70,20 @@ namespace Neuralife.VirtualHand.PlayTests
                     Assert.AreEqual(.010f,end.y,1e-6f);
                     Assert.AreEqual(0f,end.x,1e-6f);
                     Assert.Greater(end.z*sign,.030f);
+                    // Keep pressure against an XZ slope. The next blocked
+                    // depth request must not progressively change the key lane.
+                    start = new Vector3(.025f,0f,sign*.018f);
+                    for (int step=0; step<24; ++step)
+                    {
+                        end = new Vector3(.025f,0f,sign*(.010f-step*.005f));
+                        DesktopHandCollision.LimitMotion(shape,shape,left,start,ref left,ref end,piano:true);
+                        Assert.AreEqual(Vector3.zero,left);
+                        Assert.AreEqual(.025f,end.x,1e-6f);
+                        Assert.AreEqual(0f,end.y,1e-6f);
+                        Assert.Greater(end.z*sign,.015f);
+                        Assert.False(DesktopHandCollision.Overlaps(shape,shape,end-left));
+                        start = end;
+                    }
                     var vertical = new Vector3(0f,.05f,0f);
                     end = Vector3.zero;
                     DesktopHandCollision.LimitMotion(shape,shape,left,vertical,ref left,ref end,piano:true);
@@ -270,6 +284,38 @@ namespace Neuralife.VirtualHand.PlayTests
             var shape = new DesktopHandCollision.SkinBounds(renderers);
             shape.Read(points, origin);
             return new DisplayedSkin(shape, bounds, palmBounds, origin);
+        }
+
+        // Called only after a failed piano observation window. Evaluate the
+        // captured skins at hypothetical offsets without moving either hand.
+        // This is a broad-phase feasibility check, never contact or score.
+        internal static void LogChordClearance(HostContactBatchRouter router,
+            GraspGeometryTarget leftKey, FingerContactFinger leftDigit,
+            GraspGeometryTarget rightKey, FingerContactFinger rightDigit)
+        {
+            var board = router.board;
+            var ls = router.handSamplers[0];
+            var rs = router.handSamplers[1];
+            if (!ls.TryGetTipTransform(leftDigit, out var lt, out _) ||
+                !rs.TryGetTipTransform(rightDigit, out var rt, out _)) return;
+            var l = ReadDisplayedSkin(ls.skinRenderer,board);
+            var r = ReadDisplayedSkin(rs.skinRenderer,board);
+            var desired = r.Origin - l.Origin + board.InverseTransformVector(
+                rightKey.transform.position-rt.position - (leftKey.transform.position-lt.position));
+            var along = board.InverseTransformVector(rightKey.transform.forward);
+            float halfDepth = rightKey.boxSizeM.z*.5f;
+            int span = Mathf.FloorToInt((halfDepth+leftKey.boxSizeM.z*.5f)*1000f);
+            int nearest=span+1, first=-1, last=-1, count=0;
+            for (int i=-span; i<=span; ++i)
+            {
+                if (DesktopHandCollision.Overlaps(l.Shape,r.Shape,desired+along*(i*.001f))) continue;
+                if (count == 0) first=i;
+                if (Mathf.Abs(i) < Mathf.Abs(nearest)) nearest=i;
+                last=i;
+                count++;
+            }
+            Debug.Log($"[ChordClearance] centerDeltaMm={desired*1000:F3} tested=±{span}mm " +
+                $"clearOffsets={count} firstMm={first} lastMm={last} closestMm={nearest} oneKeyHalfMm={halfDepth*1000:F2}");
         }
 
         private static IEnumerator Press(IntegratedDexterousInputLabDriver driver, char character,
