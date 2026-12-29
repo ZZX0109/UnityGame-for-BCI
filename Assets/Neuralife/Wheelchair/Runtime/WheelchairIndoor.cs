@@ -694,6 +694,11 @@ namespace Neuralife.Wheelchair
                 feedback.Display(DriveStatus,slow,Task,doorWidth,hint,VehicleHint);
                 return;
             }
+            // The Atlas collar crosses the desktop grip rays at 56–66 mm.
+            // Keep table picking, Orbit, external cameras and XR on their own near planes.
+            // Iris clears the original plane. Advancing it would cut through her shirt.
+            float near=profile.IsE50 && !rider.Female && Perspective==ViewMode.Driver && !TopView && !AtTable ? .075f : .035f;
+            if(view.nearClipPlane!=near)view.nearClipPlane=near;
             float fov=Perspective==ViewMode.Driver || TopView ? 88 : 61;
             if(view.fieldOfView!=fov) view.fieldOfView=fov;
             view.orthographic = TopView;
