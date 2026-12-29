@@ -78,6 +78,10 @@ namespace Neuralife.VirtualHand.Interaction
         /// </summary>
         public IReadOnlyList<FingerContactEvent> Events => _events;
 
+        internal bool CompletingExit(FingerContactHand hand,FingerContactFinger finger,int id) =>
+            _states.TryGetValue(hand,out var digits) && digits.TryGetValue(finger,out var state) &&
+            state.Phase==Phase.PendingUp && state.ObjectId==id && state.DebounceCount+1>=ExitDebounceSamples;
+
         /// <summary>Return accumulated events and clear the buffer.</summary>
         public FingerContactEvent[] DrainEvents()
         {

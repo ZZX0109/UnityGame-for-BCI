@@ -516,6 +516,9 @@ namespace Neuralife.VirtualHand
             return _grasps.TryGetOwner(objectId, out hand, out mode);
         }
 
+        internal bool CompletingThumbExit(FingerContactHand hand,int id) =>
+            _contacts.CompletingExit(hand,FingerContactFinger.Thumb,id);
+
         // Revoke only the owner whose current observation lost physical support.
         // The existing separation gate prevents immediate re-grasp on stale contacts.
         public void NotifyPhysicalSlip(int objectId, FingerContactHand hand, long epoch)

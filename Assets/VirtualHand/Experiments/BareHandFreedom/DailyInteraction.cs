@@ -101,7 +101,7 @@ namespace Neuralife.VirtualHand
                 bool visible = h.skin.skinRenderer.enabled && h.frame.IsTracked;
                 world.Tracking[i] = visible;
                 if (visible) foreach (var tip in h.tipBones) tips.Add(tip.position);
-                if (h.fresh && (!protection || Timely(h))) h.Observe(host, world, visible,protection?practiceMs:0,Clock(h));
+                if (h.fresh && (!protection || Timely(h))) h.Observe(host, world, visible,protection?practiceMs:0,Clock(h),protection && world.Vessels);
             }
             if (world.Tips.Length != tips.Count) world.Tips = new Vector3[tips.Count];
             tips.CopyTo(world.Tips);
@@ -296,6 +296,7 @@ namespace Neuralife.VirtualHand
             }
 
             internal bool withdrawing,maintained,openingGraceUsed;
+            int requireSeparation;
             internal readonly int[] confirmed=new int[5];
             internal int weakMask;
             internal readonly DailyGripGuard guard=new DailyGripGuard();
@@ -325,7 +326,39 @@ namespace Neuralife.VirtualHand
                 return use;
             }
 
-            internal void Observe(VirtualHandHost host, DailyWorld w, bool visible,int ms,double now)
+            // The same 32 vessel wall boxes used to scan every distal vertex
+            // twice. Keep vertex/shape order and the exact PhysX narrow phase.
+            readonly Vector3[] lower=new Vector3[5], upper=new Vector3[5];
+            void BoundDigits()
+            {
+                for(int j=0;j<5;j++)
+                {
+                    lower[j]=Vector3.positiveInfinity;
+                    upper[j]=Vector3.negativeInfinity;
+                }
+                for(int j=0;j<points.Count;j++)
+                {
+                    int i=fingers[j];
+                    lower[i]=Vector3.Min(lower[i],points[j]);
+                    upper[i]=Vector3.Max(upper[i],points[j]);
+                }
+            }
+
+            int IntersectingDigits(Bounds b,int pass)
+            {
+                var min=b.min-Vector3.one*.000001f;
+                var max=b.max+Vector3.one*.000001f;
+                int keep=0;
+                for(int i=pass;i<(pass==0?1:5);i++)
+                {
+                    var lo=lower[i];var hi=upper[i];
+                    if(hi.x<min.x || hi.y<min.y || hi.z<min.z || lo.x>max.x || lo.y>max.y || lo.z>max.z)continue;
+                    keep|=1<<i;
+                }
+                return keep;
+            }
+
+            internal void Observe(VirtualHandHost host, DailyWorld w, bool visible,int ms,double now,bool protectedVessel)
             {
                 ReadTrend();
                 bool valid = visible && skin.ReadDistalSkin(points, fingers);
@@ -339,6 +372,7 @@ namespace Neuralife.VirtualHand
                     // The thumb stays on the rail while the other digits roll
                     // underneath it. Moving the index must not drag the tray.
                     if (w.Tray) palm = new Pose(tipBones[0].position,Quaternion.identity);
+                    if(protectedVessel)BoundDigits();
                     // Evaluate the thumb first. Among equally close skin vertices
                     // prefer shallow, opposed surface contact in either mesh order.
                     for (int pass=0; pass<2; pass++)
@@ -346,13 +380,16 @@ namespace Neuralife.VirtualHand
                     {
                         var col = w.Grips[k];
                         int id = w.Ids[k];
+                        if(protectedVessel && pass==1 && best[0].ObjectId!=id)continue;
                         if (!col || !col.enabled || !col.gameObject.activeInHierarchy) continue;
                         Bounds bounds = col.bounds;
                         bounds.Expand(.012f);
+                        int relevant=protectedVessel?IntersectingDigits(bounds,pass):31;
+                        if(relevant==0)continue;
                         for (int j=0; j<points.Count; ++j)
                         {
                             int finger = fingers[j];
-                            if ((finger==0) != (pass==0)) continue;
+                            if ((finger==0) != (pass==0) || (relevant & (1<<finger))==0) continue;
                             if (w.Fine[id] && finger > 1) continue;
                             Vector3 p = points[j];
                             if (!bounds.Contains(p)) continue;
@@ -393,6 +430,33 @@ namespace Neuralife.VirtualHand
                             best[finger].Normal = n;
                             motion = "under-rail";
                         }
+                    }
+                }
+                if(protectedVessel)
+                {
+                    int id=best[0].ObjectId;
+                    bool measuredThumb=valid && (measured&1)!=0;
+                    // In strict mode we do not bridge the measured 4--5 mm gap.
+                    // A closed hand losing its thumb is not an intentional Up.
+                    // Reuse the original FSM debounce and require a real exit
+                    // before another acquisition can begin on this same vessel.
+                    if(requireSeparation!=0)
+                    {
+                        if(!valid || measuredThumb && id==requireSeparation && best[0].SignedDistance<.005f)
+                        {target=0;return;}
+                        requireSeparation=0;
+                    }
+                    if(ms==0 && measuredThumb && id>0 && confirmed[0]==id && trend!="opening" &&
+                        best[0].SignedDistance>=.004f && best[0].SignedDistance<.005f &&
+                        host.CompletingThumbExit(identity.Hand,id) &&
+                        w.Executor.TryGetBinding(id,out var held) && held.OwnerHand==identity.Hand &&
+                        held.SourceEpoch==identity.Epoch && host.TryGetGraspOwner(id,out var owner) && owner==identity.Hand)
+                    {
+                        requireSeparation=id;
+                        refusal="SupportLost";
+                        target=0;
+                        host.NotifyPhysicalSlip(id,identity.Hand,identity.Epoch);
+                        return;
                     }
                 }
                 weakMask=Retainable(w,best[0].ObjectId,ms,now);
