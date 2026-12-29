@@ -10,18 +10,26 @@
 
 | 订单 | 操作与预期 | 失败后怎么试 |
 |---|---|---|
-| B 单杯拿铁 | 将咖啡放到有杯形图案的圆垫，落稳计 1 件 | 在垫外松手或太早放手，计数不变，物品回原位再取 |
-| K 推开蓝盒 | 先按住蓝盒向右拖，松手，再取咖啡 | 先点露出的杯口应被拦截，推一点仍挡住时继续右拖 |
-| L 咖啡与吐司 | 先把咖啡放到圆垫，显示 1/2。再把黄油吐司放到方垫，确认 2/2 后结束 | 先拿吐司、重复交杯或放错垫都不加分。1/2 时按 Esc 只能中止 |
+| B 单杯拿铁 | 将咖啡放到有杯形图案的圆垫，落稳 240 毫秒计 1 件 | 快点或过早松手记 early，放到吐司垫记 wrong_area。计数不变，松手后再取。未落稳前中断不计分 |
+| K 推开蓝盒 | 按住蓝盒向右拖，移开至少 145 毫米，松手后再送咖啡 | 蓝盒挡住时取杯记 blocked。只推一点仍然被挡，继续右拖后再取杯 |
+| L 咖啡与吐司 | 先放稳咖啡显示 1/2，再将黄油吐司放到方垫，确认 2/2 后结束 | 先拿吐司记 wrong_item，重复交杯记 duplicate。两种情况都不加分，松手后按提示取正确物品 |
 
-未停稳时不能接单。进行中驾驶锁定。Esc、失焦、鼠标移出窗口、失去许可或超过 120 秒均会中止。松开按键，将指针移回窗口，空格重新驻车，等 DOCKED 后按对应键重试。独立版 D 模拟许可和 R 重开不适用于车旁订单。
+未停稳、仍握杆、鼠标按住或刚松开的当帧都不能接单。接单后驾驶锁定。独立版 D 模拟许可和 R 重开不适用于车旁订单。
+
+## 双件单中途休息与重开
+
+- 想保留进度时，等数字变为 **1/2**，松开左键，按 **P** 暂停。不要切出窗口。再次按 **P** 继续送吐司。暂停时无法拿取物品，操作时间停止累加，驻车检查及 120 秒整单时限仍生效。
+- 要从头再做时按 **Esc**。失焦、离窗、失去许可、整单超时或输入冲突也会中止。将指针移回窗口，松开所有按键，按空格重新驻车，等 DOCKED 后按 **L**。旧局留下 1/2 的中止记录，新局以 0/2 开始，前一局的松手不会提交新订单。
+- 右下提示显示扣除暂停后的用时和失误次数。每次拒绝或取消一次操作记 1 次，归位和整单中止不重复计数。持物时失去许可会取消该次操作，核对原因时请区分设备中断和选错物品。
 
 ## 复现与记录
 
 - Windows 启动参数为 `GooseStation.exe -nlScene WheelchairIndoor --e50 --goose-station`。保持整个程序目录。使用 `GooseCove.Station.StationBuild.Windows` 构建时传入 `-batchmode -quit -gooseOutput` 和全新目录中的绝对 exe 路径。唯一场景为 `Assets/Neuralife/Wheelchair/WheelchairIndoor.unity`。
-- Test Runner 的 EditMode 筛选 `Neuralife.Wheelchair.Tests`，PlayMode 筛选 `Neuralife.Wheelchair.Tests;BreakfastPlayTests`。仅复跑早餐联动可选 `BreakfastStationRoundTrip;BreakfastEntryKeys`。合成键鼠使用独立的 Synthetic 标识，无法替代真人操作和头显验收。
+- Test Runner 的 EditMode 筛选 `Neuralife.Wheelchair.Tests`，PlayMode 筛选 `Neuralife.Wheelchair.Tests;BreakfastPlayTests`。仅跑早餐可选 `Breakfast`。传入 `-stationEvidence` 和新的绝对 PNG 文件名，会同时在同名加 `-evidence` 的目录保存配对日志。合成键鼠使用独立的 Synthetic 标识，无法替代真人操作和头显验收。
 - 本机订单写入 `%USERPROFILE%\AppData\LocalLow\DefaultCompany\Game04-VirtualHand\GooseBreakfast\order-*.jsonl`。每局另有同名 `.result.json`。按 session 和 epoch 对照轮椅试次的 `station-index.ndjson`。源事件保留单调毫秒与扣暂停毫秒，位移为毫米，初始快照为米。对比时按来源、手侧、关卡、布局、种子和构建分组。编辑器构建号为零，需另记提交。
 - B、K、L 对应 level 5 / 2 / 3，layout 分别为 Clear / Blocked / Side。三者都要求 linked 许可。D 终态分别为 cup / blocked_cup / cup_toast。C 沿用 breakfast 作为任务总类，按布局区分。中途确认的单件保留在日志里，只有最后一个槽落稳才能结束整单。
+- 结果里 `durationMs` 为整单时间，`activeMs` 扣除主动暂停，`confirmed/goal` 为进度，`errorCount` 统计 reject 与 cancel。紧接同一会话中止单重试同一关时，`retryOf` 指向上一局 runId。详见[订单核对和时间线](StationAudit.md)。
+- [单杯虚拟手只读计分](HandShadow.md)单独读取 A 的记录。来源、抓持、明确释放、杯底支撑或落稳证据不足时输出未知。正式车旁计分仍使用鼠标练习。
 
 ## 版本边界
 
