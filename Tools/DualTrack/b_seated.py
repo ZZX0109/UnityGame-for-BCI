@@ -23,7 +23,7 @@ def linked(size,depth,offset,assist,problem='normal',strength=.35):
     wrist_from_grip=(.04*cfg['palm_m']/.086,0.,-.059*cfg['palm_m']/.086)
     radius=cfg['upper_m']+cfg['forearm_m']
     inputs=tuple(opposed('cup','right',17))
-    gate=Index('paired',EPOCHS)
+    gate=Index('paired',EPOCHS,bindings=[(7,n+100,n) for n in range(1,17)])
     prop=Prop('cup','R','opposed')
     model=TimedPatient(inputs[0].wrist,strength) if assist else Patient(inputs[0].wrist,'none',strength)
     j=0
@@ -69,7 +69,7 @@ def linked(size,depth,offset,assist,problem='normal',strength=.35):
     if gate.stopped:done=False;at,why=gate.stopped
     if done:
         ms=len(trace)*10
-        gate.step(ms,[synthetic(ms,'C'),synthetic(ms,'observer'),synthetic(ms,'D',holdId=prop.state.epoch)],
+        gate.step(ms,[synthetic(ms,'C'),synthetic(ms,'observer'),synthetic(ms,'D',holdId=100+prop.state.epoch)],
                   training=False)
         require(gate.result=='complete','unverified_end')
     intervention=[r['receivedMs'] for r in index if r['reason']=='progress']
