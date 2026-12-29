@@ -45,7 +45,14 @@ namespace Neuralife.VirtualHand
             foreach(var r in root.GetComponentsInChildren<MeshRenderer>())r.enabled=false;
             return f;
         }
+#if UNITY_EDITOR
+        internal static System.Action<MeshCollider,List<Object>> TestCupBase;
+#endif
         public void Pour(bool jug){
+#if UNITY_EDITOR
+            if(!jug && TestCupBase!=null)
+                TestCupBase(transform.Find("Base").GetComponent<MeshCollider>(),owned);
+#endif
             var navy=Finish(new Color(.055f,.14f,.23f));
             var teal=Finish(new Color(.10f,.46f,.49f));
             var cream=Finish(new Color(.99f,.97f,.89f));

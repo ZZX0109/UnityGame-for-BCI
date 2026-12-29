@@ -62,7 +62,9 @@ namespace Neuralife.VirtualHand.PlayTests
     /// Exercise the real ADL5 scene and tracked replay route. The only writes to
     /// the lab select its offline source, Pour and the chosen guard configuration.
     /// Only explicit diagnostic trials change a local profile or the step interval.
-    /// No change to gravity, colliders, the host, or the object's pose/ownership.
+    /// No change to gravity, the host, or the object's pose/ownership.
+    /// Explicit landing tests vary a solver setting or a collider's contact
+    /// envelope or partition the same closed base without changing its outline.
     /// Editor fault injection changes only the proposed anchor after contact.
     /// </summary>
     public sealed class PicoGripJourneyTests
@@ -202,7 +204,7 @@ namespace Neuralife.VirtualHand.PlayTests
             public int frame,mask,target,scoredSteps;
             public float tablePenetrationMm,bodyPenetrationMm,baseDepthMm,wallDepthMm,tableTopY;
             public float baseContactOffset;
-            public int velocityIterations;
+            public int velocityIterations,basePieces;
             public Vector3 velocity,spin;
             public string drive;
             public bool originalOpening;
@@ -225,6 +227,63 @@ namespace Neuralife.VirtualHand.PlayTests
             public Vector3 position,goal,secondPosition;
             public Quaternion rotation;
             public string fault;
+        }
+
+        // Partition the original convex cylinder into exact, closed sectors.
+        // The rendered profile, total volume and external ring are unchanged.
+        // Multiple contact manifolds can support opposite edges of a rocking cup.
+        static void SplitBase(MeshCollider disc,List<Object> owner,int count)
+        {
+            Assert.IsTrue(disc && disc.convex && disc.sharedMesh && disc.sharedMesh.isReadable);
+            Assert.AreEqual("Base",disc.name);
+            var mesh=disc.sharedMesh;
+            var ring=new List<Vector3>();
+            foreach(var point in mesh.vertices)
+            {
+                Vector3 flat=new Vector3(point.x,0,point.z);
+                if(flat.sqrMagnitude<1e-9f)continue;
+                Assert.AreEqual(.5f,flat.magnitude,1e-4f);
+                if(!ring.Exists(v=>(v-flat).sqrMagnitude<1e-10f))ring.Add(flat);
+            }
+            ring.Sort((a,b)=>Mathf.Atan2(a.z,a.x).CompareTo(Mathf.Atan2(b.z,b.x)));
+            Assert.GreaterOrEqual(ring.Count,12);
+            Assert.AreEqual(0,ring.Count%count);
+            int arc=ring.Count/count;
+            for(int sector=0;sector<count;sector++)
+            {
+                int edge=arc+2;
+                var verts=new Vector3[edge*2];
+                for(int i=0;i<edge;i++)
+                {
+                    var xz=i==0?Vector3.zero:ring[(sector*arc+i-1)%ring.Count];
+                    verts[i]=xz+Vector3.up*mesh.bounds.min.y;
+                    verts[i+edge]=xz+Vector3.up*mesh.bounds.max.y;
+                }
+                var faces=new List<int>();
+                for(int i=1;i<=arc;i++)
+                {
+                    faces.AddRange(new[]{0,i,i+1,edge,edge+i+1,edge+i});
+                }
+                for(int i=0;i<edge;i++)
+                {
+                    int next=(i+1)%edge;
+                    faces.AddRange(new[]{i,i+edge,next+edge,i,next+edge,next});
+                }
+                var piece=new Mesh{name="Vessel base sector "+sector};
+                owner.Add(piece);
+                piece.vertices=verts;piece.SetTriangles(faces,0);
+                MeshCollider col=disc;
+                if(sector!=0)
+                {
+                    var node=new GameObject(piece.name);
+                    node.layer=disc.gameObject.layer;
+                    node.transform.SetParent(disc.transform,false);
+                    col=node.AddComponent<MeshCollider>();
+                    col.convex=true;
+                    col.contactOffset=disc.contactOffset;
+                }
+                col.sharedMesh=piece;
+            }
         }
 
         static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false,bool priorOpening=false,string study=null,bool align=false,string landing=null)
@@ -265,6 +324,8 @@ namespace Neuralife.VirtualHand.PlayTests
             PhysicalGraspExecutor executor=null;
             var ticks=new List<Tick>(length);
             PicoTableContactProbe contactProbe=null;
+            FieldInfo sectorHook=null;
+            int pieces=landing=="Sector4"?4:landing=="Sector2"?2:1;
             try
             {
                 if(align)
@@ -280,6 +341,15 @@ namespace Neuralife.VirtualHand.PlayTests
                     Time.captureDeltaTime=(float)(oldStep+(phaseTarget-offset+oldStep)%oldStep);
                     yield return null;
                     Time.captureDeltaTime=1f/Rate;
+                }
+                if(pieces>1)
+                {
+                    var hook=Type.GetType("Neuralife.VirtualHand.DailyFinish"+Assembly,true)
+                        .GetField("TestCupBase",BindingFlags.NonPublic|BindingFlags.Static);
+                    Assert.NotNull(hook);
+                    Assert.IsNull(hook.GetValue(null));
+                    sectorHook=hook;
+                    hook.SetValue(null,(Action<MeshCollider,List<Object>>)((disc,owner)=>SplitBase(disc,owner,pieces)));
                 }
                 if(study=="Clock")Time.fixedDeltaTime=1f/Rate;
                 EditorSceneManager.LoadSceneInPlayMode(ScenePath,new LoadSceneParameters(LoadSceneMode.Single));
@@ -343,6 +413,12 @@ namespace Neuralife.VirtualHand.PlayTests
                 if(landing!=null)
                 {
                     Assert.NotNull(floorDisc);
+                    Assert.AreEqual(16+pieces,colliders.Length);
+                    foreach(var col in colliders)
+                    {
+                        Assert.IsTrue(col.enabled && !col.isTrigger && col.attachedRigidbody==bodies[1]);
+                        Assert.AreEqual(.0008f,col.contactOffset,1e-7f);
+                    }
                     Assert.AreEqual(.0008f,floorDisc.contactOffset,1e-7f);
                     Assert.AreEqual(6,bodies[1].solverVelocityIterations);
                     Assert.AreEqual(16,bodies[1].solverIterations);
@@ -394,8 +470,9 @@ namespace Neuralife.VirtualHand.PlayTests
                                 if(landing=="Base12")floorDisc.contactOffset=.0012f;
                                 else if(landing=="Base16")floorDisc.contactOffset=.0016f;
                                 else if(landing=="Velocity12")bodies[1].solverVelocityIterations=12;
-                                else Assert.AreEqual("Stock",landing);
+                                else if(pieces==1)Assert.AreEqual("Stock",landing);
                             }
+                            frame.basePieces=pieces;
                             frame.baseContactOffset=floorDisc.contactOffset;
                             frame.velocityIterations=bodies[1].solverVelocityIterations;
                         }
@@ -505,6 +582,7 @@ namespace Neuralife.VirtualHand.PlayTests
             }
             finally
             {
+                if(sectorHook!=null)sectorHook.SetValue(null,null);
                 if(Two(action)&&Hook!=null)Hook.SetValue(null,null);
                 SceneManager.sceneLoaded-=Configure;
                 if(executor)File.WriteAllText(Path.Combine(path,"executor.ndjson"),executor.BuildNdjson());
@@ -686,7 +764,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 bool reference=study!=null && (i+order)%2==1;
                 string root=legacy || priorOpening || reference?Path.Combine(Path.GetDirectoryName(destination),
                     legacy?"Legacy":"Reference","PicoGrip"):destination;
-                bool compareLanding=study=="Base12" || study=="Base16" || study=="Velocity12";
+                bool compareLanding=study=="Sector4" || study=="Sector2" || study=="Base12" || study=="Base16" || study=="Velocity12";
                 bool align=study=="Cadence" || compareLanding;
                 string arm=study=="Cadence"?"Firm":study;
                 string landing=compareLanding?(reference?"Stock":study):null;
@@ -723,6 +801,12 @@ namespace Neuralife.VirtualHand.PlayTests
         [UnityTest,Explicit("Free landing comparison"),Timeout(900000)] public IEnumerator Velocity12RollOpen()=>Run(Action.RollOpen,"Velocity12");
         [UnityTest,Explicit("Free landing comparison"),Timeout(900000)] public IEnumerator Velocity12ReverseOpen()=>Run(Action.ReverseOpen,"Velocity12");
         [UnityTest,Explicit("Free landing comparison"),Timeout(900000)] public IEnumerator Velocity12TiltedRelease()=>Run(Action.TiltedRelease,"Velocity12");
+        [UnityTest,Explicit("Cup base manifold comparison"),Timeout(900000)] public IEnumerator Sector4RollOpen()=>Run(Action.RollOpen,"Sector4");
+        [UnityTest,Explicit("Cup base manifold comparison"),Timeout(900000)] public IEnumerator Sector4ReverseOpen()=>Run(Action.ReverseOpen,"Sector4");
+        [UnityTest,Explicit("Cup base manifold comparison"),Timeout(900000)] public IEnumerator Sector4TiltedRelease()=>Run(Action.TiltedRelease,"Sector4");
+        [UnityTest,Explicit("Cup base manifold comparison"),Timeout(900000)] public IEnumerator Sector2RollOpen()=>Run(Action.RollOpen,"Sector2");
+        [UnityTest,Explicit("Cup base manifold comparison"),Timeout(900000)] public IEnumerator Sector2ReverseOpen()=>Run(Action.ReverseOpen,"Sector2");
+        [UnityTest,Explicit("Cup base manifold comparison"),Timeout(900000)] public IEnumerator Sector2TiltedRelease()=>Run(Action.TiltedRelease,"Sector2");
         [UnityTest,Explicit("Phase matched vessel practice"),Timeout(900000)] public IEnumerator PhaseForward()=>Run(Action.RollOpen,"Cadence");
         [UnityTest,Explicit("Phase matched vessel practice"),Timeout(900000)] public IEnumerator PhaseReverse()=>Run(Action.ReverseOpen,"Cadence");
         [UnityTest,Explicit("Phase matched vessel practice"),Timeout(900000)] public IEnumerator PhaseTilt()=>Run(Action.TiltedRelease,"Cadence");
