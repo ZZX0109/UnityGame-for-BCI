@@ -1,5 +1,7 @@
 # 鹅湾收纳社 · Unity 独立实验
 
+**早餐配单**　打开 `Assets/GooseCove/Generated/Breakfast.unity`，或选择 **Tools → Goose Cove → Create Breakfast Scene**，再按 Play。详见[操作卡、规则与构建](Breakfast.md)。经典场景仍可独立运行。
+
 基线为 `r3/b-wrist-1710` 的 `4b69a062`。目标 Unity 2022.3.62f3c1，沿用现有内置渲染管线、XR Hands 1.4.3、XR Management 4.4.1 和旧输入兼容模式。第二阶段从 `bf76770` 继续，主程序位于 `Assets/GooseCove`，分析在 `Tools/GooseCove`。BareHandFreedom 程序集增加独立球体适配器、EditMode 测试及几何专用构造函数。原训练场景、包清单、全局设置和持有逻辑保持原状。
 
 ## 本地开玩
