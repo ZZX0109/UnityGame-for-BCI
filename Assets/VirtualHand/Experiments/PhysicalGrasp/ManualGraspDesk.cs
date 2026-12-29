@@ -427,11 +427,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 if(receiving)
                 {
                     float dt=Time.fixedDeltaTime;
-                    // Aim halfway through the free step. A full step places
-                    // the proximal skin on the face before the fingertip arrives.
-                    float travel=Mathf.Min(.5f*Mathf.Max(0f,-Physics.gravity.y)*dt*dt,
-                        Targets[target].DimensionsM.y*.1f);
-                    wristOffset+=Vector3.down*(travel+(side==SeatedHandSide.Right?.0005f:0));
+                    // The right palm already reaches below the edge. Lowering
+                    // it further drives the thumb into the face. On the left
+                    // allow half a free step before the index rolls over the rim.
+                    float travel=side==SeatedHandSide.Right ? .0005f :
+                        Mathf.Min(.5f*Mathf.Max(0f,-Physics.gravity.y)*dt*dt,Targets[target].DimensionsM.y*.1f);
+                    wristOffset+=Vector3.down*travel;
                 }
                 else if(side==SeatedHandSide.Right)
                     wristOffset+=new Vector3(0,.0005f,.0005f);
