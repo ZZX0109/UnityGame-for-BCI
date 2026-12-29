@@ -437,7 +437,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     // than the thumb is from the opposite face. Bias only the
                     // displayed approach, before closure, to centre the pinch.
                     if(side==SeatedHandSide.Right)
-                        wristOffset-=Bodies[target].body.rotation*Vector3.forward*.0005f;
+                        wristOffset-=Bodies[target].body.rotation*Vector3.forward*.00025f;
                 }
                 else if(side==SeatedHandSide.Right)
                     wristOffset+=new Vector3(0,.0005f,.0005f);
