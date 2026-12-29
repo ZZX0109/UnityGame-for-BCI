@@ -8,7 +8,7 @@ namespace Neuralife.G2
         bool carryPanel;
         public void StartCarry(bool cylinder=false)
         {
-            setup=new Setup{movable=true,wrap=cylinder,fixture=cylinder?Fixture.Cylinder:Fixture.Foam,
+            setup=new Setup{movable=true,wrap=cylinder,freeReturn=cylinder,fixture=cylinder?Fixture.Cylinder:Fixture.Foam,
                 diameter=.038f,thickness=cylinder?.10f:.026f};
             knobs=new float[13];pinch=0;
             Switch(Feed.Manual);carryPanel=true;debug=calib=false;speed=1;
@@ -21,6 +21,7 @@ namespace Neuralife.G2
             if(!setup.movable||source!=Feed.Manual)return;
             setup.request=setup.wrap?"Wrap":two?"PinchIK":"Tripod";
             var center=ContactGeometry.Center(setup)+(shown?.motion?.Relative??Vector3.zero);
+            if(shown?.motion!=null)center=Quaternion.Inverse(shown.motion.Attitude)*center;
             knobs=setup.wrap?GraspPose.Wrap(model,setup,center):two?GraspPose.Pinch(model,setup,center):GraspPose.Tripod(model,setup,center);
         }
         public void OpenLoad()
@@ -69,7 +70,10 @@ namespace Neuralife.G2
             if (setup.wrap && setup.request=="Release")
             {
                 var check = WrapReturnCheck.Measure(shown);
-                T(23,676,check.Caption(),13,check.PalmClear ? teal : amber,274);
+                string info=Abs(shown.motion.pitchRad)>.001f
+                    ? $"自由腕避让 {shown.motion.pitchRad*Rad2Deg:F1}° · 固定腕受阻"
+                    : check.Caption();
+                T(23,676,info,13,check.PalmClear ? teal : amber,274);
             }
             else T(23,676,paused?"已暂停，改动将在下一帧生效":"换物体或重置会结束当前录制",13,muted);
         }

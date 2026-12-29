@@ -77,7 +77,7 @@ namespace Neuralife.G2
                 if(i>=8){phalanx++;thumb|=c.finger==0;}
                 Vector2 Project(Vector3 v)
                 {
-                    var p=cam.WorldToScreenPoint(stand.TransformPoint(FK.World(v+(config.movable?shown.motion.hand:Vector3.zero))));
+                    var p=cam.WorldToScreenPoint(stand.TransformPoint(FK.World(config.movable?shown.motion.hand+shown.motion.Attitude*v:v)));
                     return new Vector2((p.x-Screen.width*.5f)/scale+640,(Screen.height*.5f-p.y)/scale+360);
                 }
                 var origin=Project(c.center);var point=Project(c.point);

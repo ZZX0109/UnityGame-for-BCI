@@ -12,6 +12,9 @@ namespace Neuralife.G2
         public Vector3 hand,position,velocity,wristVelocity;
         public bool grip,supported,slipping,released,dropped;
         public float limitN,slip,normalN;
+        // Simulated free wrist only. Restoring translation may require a nonzero pitch.
+        public float pitchRad;
+        public Quaternion Attitude=>Quaternion.AngleAxis(pitchRad*Rad2Deg,Vector3.up);
         public int contacts,supportFrames;
         public string state;
         public Vector3 Relative=>position-hand;
@@ -19,11 +22,13 @@ namespace Neuralife.G2
         public static bool Legal(Setup s)=>s.movable&&!s.selfTest&&
             ((!s.wrap&&s.fixture==Fixture.Foam)||(s.wrap&&s.fixture==Fixture.Cylinder))&&
             s.mass>=.01f&&s.mass<=1f&&s.friction>=0&&s.friction<=1.5f&&
+            (!s.freeReturn||(s.wrap&&s.wrapYaw==0f&&!s.arm))&&
             Abs(s.handGoal.x)<=.08f&&Abs(s.handGoal.y)<=.18f&&s.handGoal.z>=0&&s.handGoal.z<=.16f&&
             s.thickness>0&&s.thickness<=.5f&&s.diameter>0&&s.diameter<=.5f&&float.IsFinite(s.eccentricity);
 
         public bool Valid(Feedback y,Target x,Setup s)=>
             Retarget.Finite(hand)&&Retarget.Finite(position)&&Retarget.Finite(velocity)&&position.z>=0&&
+            float.IsFinite(pitchRad)&&pitchRad>=-.401f&&pitchRad<=0f&&(pitchRad==0f||s.freeReturn)&&
             supported==y.supported&&supported==(position.z<=1e-6f)&&
             limitN>=0&&float.IsFinite(limitN)&&slip>=0&&float.IsFinite(slip)&&
             normalN>=0&&normalN<=5.0001f&&Abs(normalN*s.friction-limitN)<1e-5f&&
@@ -70,8 +75,47 @@ namespace Neuralife.G2
             hand=rest=Vector3.left*retreat;
         }
         public bool SameBody(Setup s)=>body.fixture==s.fixture&&body.thickness==s.thickness&&
-            body.diameter==s.diameter&&body.eccentricity==s.eccentricity;
-        public Vector3 Center=>ContactGeometry.Center(body)+position-hand;
+            body.diameter==s.diameter&&body.eccentricity==s.eccentricity&&body.freeReturn==s.freeReturn&&body.wrapYaw==s.wrapYaw;
+        float pitch;
+        Quaternion Attitude=>Quaternion.AngleAxis(pitch*Rad2Deg,Vector3.up);
+        // Pitch is about the cylinder axis. Signed distances, normals and pad
+        // centres stay in the moving hand frame. The released body never rotates.
+        public Vector3 Center=>Quaternion.Inverse(Attitude)*(ContactGeometry.Center(body)+position-hand);
+        float ReturnAngle(Setup s,Feedback f,Vector3 goal)
+        {
+            var c=ContactGeometry.Center(s)+position;
+            bool Clear(float angle)
+            {
+                var q=Quaternion.AngleAxis(angle*Rad2Deg,Vector3.up);
+                foreach(var pad in f.contacts)
+                {
+                    if(pad==null||!pad.valid||!Retarget.Finite(pad.center))return false;
+                    if(ContactGeometry.Distance(goal+q*pad.center,s,c,pad.radius,out _,out _)<.001f)return false;
+                }
+                return true;
+            }
+            // Choose the smallest clear pitch at the requested endpoint. If
+            // none fits, retain the surface stop instead of forcing a return.
+            for(int i=0;i<=20;i++)if(Clear(-.02f*i))return -.02f*i;
+            return pitch;
+        }
+        void TurnOpenWrist(Setup s,Feedback f,float target,float h)
+        {
+            float next=MoveTowards(pitch,target,1.2f*h);
+            if(next==pitch)return;
+            var c=ContactGeometry.Center(s)+position;
+            var now=Attitude;
+            var turn=Quaternion.AngleAxis(next*Rad2Deg,Vector3.up);
+            foreach(var pad in f.contacts)
+            {
+                if(pad==null||!pad.valid)return;
+                float after=ContactGeometry.Distance(hand+turn*pad.center,s,c,pad.radius,out _,out _);
+                if(after>=0)continue;
+                float before=ContactGeometry.Distance(hand+now*pad.center,s,c,pad.radius,out _,out _);
+                if(after<before)return;
+            }
+            pitch=next;
+        }
         public void Interrupt(){discontinuity=true;stable=0;}
 
         static bool Near(ContactSample c,Setup s,Vector3 c0,float margin)
@@ -135,7 +179,7 @@ namespace Neuralife.G2
                     // part of this tick's compression budget across substeps.
                     gap+=pad.remainingTravel*response;
                     if(gap>=-1e-7f)continue;
-                    hand-=gap*normal;
+                    hand-=gap*(Attitude*normal);
                     clear=false;
                 }
                 if(clear)break;
@@ -197,6 +241,11 @@ namespace Neuralife.G2
             var axis=s.wrap?(ContactGeometry.Center(s)-new Vector3(.026f,0,.111f)).normalized:ContactGeometry.Axis(s);
             int sub=Max(1,CeilToInt(dt/.0025f-.00001f));
             float h=dt/sub;
+            bool canTurn=online&&body.freeReturn&&s.freeReturn&&s.wrap&&s.wrapYaw==0f&&
+                !held&&terminal=="Released"&&s.request=="Release"&&position.z<=1e-6f&&
+                velocity.sqrMagnitude<=1e-12f&&Array.TrueForAll(drive,a=>Abs(a)<.001f)&&
+                Array.TrueForAll(actual,a=>Abs(a)<.005f);
+            float desiredPitch=canTurn?ReturnAngle(s,f,goal):pitch;
             for(int i=0;i<sub;i++)
             {
                 Vector3 free=velocity-Vector3.forward*(Gravity*h);
@@ -219,6 +268,7 @@ namespace Neuralife.G2
                     }
                 }
                 else velocity=free;
+                if(canTurn)TurnOpenWrist(s,f,desiredPitch,h);
                 var relative=position-hand;
                 hand+=handVelocity*h;
                 position+=velocity*h;
@@ -242,7 +292,7 @@ namespace Neuralife.G2
                 if(delta>1e-7f){slip+=delta;result.slipping=true;}
                 if(slip>=MaxSlip||!Patch(f,s,out count))Detach(true);
             }
-            result.wristVelocity=(hand-startHand)/dt;result.hand=hand;result.position=position;result.velocity=velocity;
+            result.pitchRad=pitch;result.wristVelocity=(hand-startHand)/dt;result.hand=hand;result.position=position;result.velocity=velocity;
             result.slip=slip;result.grip=held;result.contacts=count;
             result.supported=position.z<=1e-6f;
             result.state=result.dropped?"Dropped":result.released?"Released":held?

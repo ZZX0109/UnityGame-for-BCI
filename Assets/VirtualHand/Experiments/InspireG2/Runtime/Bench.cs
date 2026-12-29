@@ -12,7 +12,7 @@ namespace Neuralife.G2
         public float launch,spin;
         public float thickness=.026f,rate=4,delay=.06f,baseline=.03f;
         public float diameter=.038f,eccentricity;
-        public bool stall,offline,wrap,selfTest,movable;
+        public bool stall,offline,wrap,selfTest,movable,freeReturn;
         public float mass=.06f,friction=.85f;
         public Vector3 handGoal,spawn;
         public Quaternion attitude=Quaternion.identity;

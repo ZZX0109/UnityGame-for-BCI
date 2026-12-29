@@ -141,7 +141,7 @@ namespace Neuralife.G2
             bool showHand=!arena||DexterityWorld.HandScene(setup.arena);
             bool activeBody=setup.movable&&motion!=null;
             Vector3 hand=activeBody?motion.hand:solid?.wrist??Vector3.zero;
-            var attitude=solid?.wristQ??Quaternion.identity;
+            var attitude=activeBody?motion.Attitude:(solid?.wristQ??Quaternion.identity);
             stageFocus=Vector3.zero;
             table.gameObject.SetActive(activeBody);shadow.gameObject.SetActive(activeBody);landing.gameObject.SetActive(activeBody);
             if(activeBody)
@@ -176,7 +176,7 @@ namespace Neuralife.G2
                 var zone=f?.zones[i];
                 var mat=f==null||!f.valid||zone==null||!zone.valid?missing:zone.level>0?active:idle;
                 dots[i].gameObject.SetActive(showHand&&!arena);
-                dots[i].localPosition=World(hand+fk.pad[i]+fk.normal[i]*FK.Radius);
+                dots[i].localPosition=World(hand+attitude*(fk.pad[i]+fk.normal[i]*FK.Radius));
                 dots[i].GetComponent<Renderer>().sharedMaterial=mat;
                 if(detailed&&i<5)actual[fk.sensors[i]].GetComponent<Renderer>().sharedMaterial=mat;
             }
