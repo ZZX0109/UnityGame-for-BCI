@@ -39,7 +39,12 @@ namespace Neuralife.VirtualHand
             try
             {
                 var world=new DailyWorld(root.transform);
-                if(pour)new PourTask().Build(world);
+                if(pour)
+                {
+                    world.Table=world.Part(root.transform,PrimitiveType.Cube,"Work surface",Vector3.down*.022f,
+                        new Vector3(.86f,.044f,.52f),new Color(.28f,.35f,.40f)).GetComponent<Collider>();
+                    new PourTask().Build(world);
+                }
                 else new BottleCapTask().Build(world);
                 world.BindPhysics(guarded,false,window,release,palm);
                 Assert.AreEqual(expectedRelease,world.PreserveReleasePose);
@@ -53,6 +58,20 @@ namespace Neuralife.VirtualHand
                 var padded=world.Surfaces.Push(point,.013f,point,true);
                 Assert.AreEqual(Vector3.zero,regular);
                 Assert.AreEqual(expectedPalm ? .0041f : 0f,padded.z,.00001f);
+                Assert.AreEqual(expectedPalm ? 18 : 0,world.Surfaces.VesselTipMask);
+                // Centre 5 mm outside the 45 mm wall. The fingertip probe
+                // must still move outward, never relax table or raw contact.
+                point=world.Bodies[1].position+new Vector3(0,.095f,.050f);
+                for(int i=0;i<5;i++)
+                {
+                    var push=world.Surfaces.Push(point,.008f,point,false,i);
+                    bool edge=expectedPalm && (i==1||i==4);
+                    Assert.AreEqual(.008f*(edge?62f/77f:1f)-.005f,push.z,1e-5f);
+                    Assert.Greater(push.z,0f);
+                    Assert.AreEqual(.003f,world.Surfaces.Push(point,.008f,point).z,1e-5f);
+                }
+                point=new Vector3(world.Table.bounds.center.x,world.Table.bounds.max.y+.005f,world.Table.bounds.center.z);
+                Assert.AreEqual(.003f,world.Surfaces.Push(point,.008f,point,false,1).y,1e-5f);
             }
             finally{UnityEngine.Object.DestroyImmediate(root);}
         }

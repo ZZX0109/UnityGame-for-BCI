@@ -66,10 +66,15 @@ namespace Neuralife.VirtualHand
         Surface deck, table;
         const float PalmAllowanceM=.0051f;
         bool protectPalm;
+        // Only the outer fingers use the radial fit of the bound mesh. The
+        // inner chains need their existing display clearance at the vessel.
+        const int EdgeDigits=(1<<1)|(1<<4);
+        internal int VesselTipMask { get; private set; }
         internal void Build(DailyWorld world)
         {
             solids.Clear(); grips.Clear();
             protectPalm=world.Vessels && world.ProtectPalm;
+            VesselTipMask=protectPalm?EdgeDigits:0;
             deck = table = null;
             if (world.Vessels)
                 for (int id=1;id<=2;id++)
@@ -153,7 +158,7 @@ namespace Neuralife.VirtualHand
 #if UNITY_EDITOR
         internal float TestVesselPadding { get; set; }
         internal float TestPalmPadding { get; set; }
-        internal int TestDistalDigits { get; set; }
+        internal int TestDistalDigits { set => VesselTipMask=protectPalm?value:0; }
 #endif
         internal Vector3 Push(Vector3 p, float radius, Vector3 palm, bool metacarpal=false,int tip=-1)
         {
@@ -179,12 +184,11 @@ namespace Neuralife.VirtualHand
                 // Only the vessel-facing palm samples need extra allowance.
                 // Keep the table, wrist, fingertips and raw grip queries unchanged.
                 float reach=protectPalm && metacarpal && s.round ? radius+PalmAllowanceM : radius;
-#if UNITY_EDITOR
-                // Compare only the vessel-facing end cap on the disposable copy.
-                // Its radial scale follows the mesh binding rather than the palm scale.
-                if(protectPalm && s.round && tip>=0 && (TestDistalDigits&(1<<tip))!=0)
+                // Only change the last capsule sample. TrackedPalmBinding maps
+                // the skin using a 77 mm reference, while display capsules use
+                // 62 mm. Keep both ends of the real finger and all raw queries.
+                if(s.round && tip>=0 && (VesselTipMask&(1<<tip))!=0)
                     reach*=.062f/.077f;
-#endif
                 float overlap = reach - s.Distance(p,out var n,side);
 #if UNITY_EDITOR
                 // Display only. The study never changes raw Grip or physics.

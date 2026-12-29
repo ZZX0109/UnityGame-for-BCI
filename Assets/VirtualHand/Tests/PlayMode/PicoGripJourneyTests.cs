@@ -487,6 +487,9 @@ namespace Neuralife.VirtualHand.PlayTests
                 history.Add(row);
             }
 
+            public bool HasDisplayOverlap => !history.Exists(x=>x.display) ||
+                history.Exists(x=>x.display && (x.wallMm>0 || x.tableMm>0));
+
             public void Write(string path,string filename="skin.ndjson")
             {
                 using var f=new StreamWriter(Path.Combine(path,filename));
@@ -635,7 +638,7 @@ namespace Neuralife.VirtualHand.PlayTests
             }
         }
 
-        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false,bool priorOpening=false,string study=null,bool align=false,string landing=null,string driveTrial=null,float? padding=null,bool palmProbe=false,bool? retire=null,bool palmEnabled=false,bool safety=false,int capDigits=0,float rolling=-1)
+        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false,bool priorOpening=false,string study=null,bool align=false,string landing=null,string driveTrial=null,float? padding=null,bool palmProbe=false,bool? retire=null,bool palmEnabled=false,bool safety=false,int capDigits=-1,float rolling=-1)
         {
             var path=Path.Combine(dest,action+"-"+attempt);
             Directory.CreateDirectory(path);
@@ -793,6 +796,9 @@ namespace Neuralife.VirtualHand.PlayTests
                     }
                 }
                 var colliders=bodies[1].GetComponentsInChildren<Collider>();
+                var surfaces=Get(world,"Surfaces");
+                int actualDigits=(int)Get(surfaces,"VesselTipMask");
+                Assert.AreEqual(palmOption ? 18 : 0,actualDigits);
                 if(padding.HasValue)
                 {
                     var sampler=Get(leftState,"skin");
@@ -803,9 +809,12 @@ namespace Neuralife.VirtualHand.PlayTests
                     meshProbe=new SkinStudy{renderer=(SkinnedMeshRenderer)Get(sampler,"skinRenderer"),
                         digit=(IReadOnlyList<int>)Get(sampler,"DistalFingerByVertex"),
                         body=bodies[1].transform,walls=boxes,worktop=(BoxCollider)table};
-                    var surfaces=Get(world,"Surfaces");
-                    surfaces.GetType().GetProperty("TestDistalDigits",Fields).SetValue(surfaces,capDigits);
-                    Assert.AreEqual(capDigits,(int)Get(surfaces,"TestDistalDigits"));
+                    if(capDigits>=0)
+                    {
+                        surfaces.GetType().GetProperty("TestDistalDigits",Fields).SetValue(surfaces,capDigits);
+                        actualDigits=(int)Get(surfaces,"VesselTipMask");
+                        Assert.AreEqual(capDigits,actualDigits);
+                    }
                     surfaces.GetType().GetProperty(palmProbe?"TestPalmPadding":"TestVesselPadding",Fields).SetValue(surfaces,padding.Value);
                     if(action==Action.BottleReturn)
                     {
@@ -879,7 +888,7 @@ namespace Neuralife.VirtualHand.PlayTests
                     frame.fixedDelta=Time.fixedDeltaTime;
                     frame.releaseOption=releaseOption;
                     frame.palmOption=palmOption;
-                    frame.distalMask=capDigits;
+                    frame.distalMask=actualDigits;
                     if(rollingProbe)
                     {
                         Assert.True(bodies[1].useGravity && bodies[1].detectCollisions);
@@ -1160,6 +1169,9 @@ namespace Neuralife.VirtualHand.PlayTests
             }
             var state=ticks.Find(t=>t.frame==Start-1)??last;
             var check=new List<string>();
+            if(palmEnabled && (meshProbe==null || meshProbe.HasDisplayOverlap ||
+                action==Action.BottleReturn && (rightProbe==null || rightProbe.HasDisplayOverlap)))
+                check.Add("missing-or-intersecting-display");
             if(first==null||first.frame>Begin(action)||first.owner!="Left")check.Add("no-acquisition");
             if(ticks.Exists(t=>t.success))check.Add("wrong-task-score");
             if(ticks.Exists(t=>t.protection==legacy))check.Add("wrong-mode");
@@ -1311,7 +1323,8 @@ namespace Neuralife.VirtualHand.PlayTests
                 yield return Once(action,root,i,legacy,priorOpening,drive,align,landing,
                     motion?(reference?"Raw":study):null,padding,study=="Palm" || study=="Palm51" || study=="SamePalm",
                     retirement ? (rolling || !reference) : (bool?)null,cap || (palmPair && !reference),safetyPair && !reference,
-                    cap && !reference ? (study=="P8Tip"?31:18) : 0,rolling ? (reference?0f:6f) : -1f);
+                    study=="P8Tip" && !reference ? 31 : (study=="V7Palm" || cap && reference ? 0 : -1),
+                    rolling ? (reference?0f:6f) : -1f);
                 if(align && order==1)
                 {
                     var key=action+"-"+i;
