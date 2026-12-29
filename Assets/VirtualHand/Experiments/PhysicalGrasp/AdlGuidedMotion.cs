@@ -313,10 +313,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         }
         // One reference per motion. The editor can compare candidate wrist
         // frames without changing the next action or the default pose.
-        Quaternion cutPivot=Quaternion.Euler(0,-5,0);
+        Quaternion cutPivot=Quaternion.identity;
         Vector4 indexFold=new Vector4(.21f,.59f,.88f,.015f);
         float cutSetbackM=.018f;
-        float thumbPlane=.12f;
+        float thumbPlane=.36f;
         IEnumerator Cut()
         {
             // Fold the distal joints before lowering the palm. The proximal
@@ -327,9 +327,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             var right=Digits(.71f,.41f,.46f,.34f,.528f,.868f,.588f,.5f,.564f,.904f,.614f,.5f,.612f,.942f,.662f,.5f,.629f,.889f,.569f,.5f);
             var home=Item(605).position;
             var food=Item(603).position;
-            // Approach from the uncut end, keeping the index finger clear of the cutting hull.
-            // Approach across the short axis, leaving the middle finger
-            // on the round end and the extended index away from the blade.
+            // Approach the round end with the index pad opposite the thumb.
+            // Keep the other fingers off the long axis until the descent ends.
             var pivot=cutPivot;
             var l=food+pivot*V(-58.15f,55.7f,-115f);
             var r=home+V(-62.95979f,56.81898f,-92.26412f);
