@@ -386,15 +386,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             var stretch=new Vector3(100f,100f,slice?600f:100f);
             var points=hull.vertices;
             var center=visible.bounds.center;
+            bool tapered=slice || visible.bounds.max.z>.11999f;
             float floor=Mathf.Max(-.044f,visible.bounds.min.y-.00004f);
             for(int i=0;i<points.Length;i++)
             {
                 var v=points[i];
                 var outward=new Vector3(v.x-center.x,v.y-center.y,0);
-                // The long body already interpolates support across the
-                // rounded shoulder. Padding it radially can merge short flats
-                // during cooking. Only the narrow free sections need padding.
-                if(slice)v+=outward.normalized*.0002f;
+                // Retain the full shoulder support until the first cut. The
+                // exposed flat-ended body already has support on its rim.
+                if(tapered)v+=outward.normalized*.0002f;
                 v.y=Mathf.Max(floor,v.y);
                 // Give the degenerate tip a finite support margin. Keep
                 // matching cut planes coincident, even on adjacent slices.
@@ -419,10 +419,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         void Rebuild()
         {
             Shape(main,-44,end*1000);
-            if(!tail){tail=new Mesh{name="Cuttable end"};assets.Add(tail);}
-            workpiece.sharedMesh=null;
+            // Cook a new section before replacing the live collider. Mutating
+            // the previously bound mesh can cook its unconditioned vertices
+            // as soon as the index buffer changes, even after unbinding it.
+            var old=tail;
+            tail=new Mesh{name="Cuttable end"};
+            assets.Add(tail);
             CookShape(tail,main,16,end*1000);
             BindHull(workpiece,tail,main,false);
+            if(old){assets.Remove(old);Object.Destroy(old);}
             food.Body.ResetCenterOfMass();
             food.Body.ResetInertiaTensor();
             food.Profile.linearDamper=2*Mathf.Sqrt(food.Profile.linearSpring*food.Body.mass);

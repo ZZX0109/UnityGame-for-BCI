@@ -192,6 +192,8 @@ namespace Neuralife.VirtualHand.PlayTests
             {
                 string stage=$"{phase} frame={app.Frame} slices={expected}";
                 var main=Skin();
+                var surface=main.transform.parent.GetComponentInChildren<MeshCollider>();
+                Debug.Log($"[SectionPose] {stage} endMm={main.sharedMesh.bounds.max.z*1000:F7} scale={surface.transform.lossyScale:F6} extent={surface.sharedMesh.bounds.size:F5}");
                 rootOutside+=Scan(stage,main,Item(603).GetComponentInChildren<SphereCollider>(true),Region.Root);
                 outside+=Scan(stage,main,main.transform.parent.GetComponentInChildren<MeshCollider>(),Region.Tail,rays:rays);
                 var pieces=Object.FindObjectsByType<MeshFilter>(FindObjectsInactive.Include,FindObjectsSortMode.None)
