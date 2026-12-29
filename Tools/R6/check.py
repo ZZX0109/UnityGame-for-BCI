@@ -22,12 +22,28 @@ def git(*args):
     return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
 
 
-def preflight(unified=False):
+UNIFIED = "integration/neuralife-unified-20261228"
+DUAL = "feature/exo-okr-offline"
+CANDIDATE = "optimization/hands-unified-1228"
+OPT_BASE = "124675aca33d347b528a9bea15e7c6fc8dc71f4b"
+VERIFIED = "dd37fb1dfa4c0840642c12521e3835feb44036b8"
+
+
+def verify_branch(unified):
+    branch = git("branch", "--show-current")
     if unified:
-        require(git("branch", "--show-current") == "integration/neuralife-unified-20261228", "integration branch")
+        require(branch in (UNIFIED, DUAL, CANDIDATE), "integration branch")
+        if branch == CANDIDATE:
+            git("merge-base", "--is-ancestor", OPT_BASE, "HEAD")
+        if branch in (DUAL, CANDIDATE):
+            git("merge-base", "--is-ancestor", VERIFIED, "HEAD")
         git("merge-base", "--is-ancestor", "b7ca171d8aab6c891db053ed36ee9f601c17c6dd", "HEAD")
     else:
-        require(git("branch", "--show-current") == "r6/six-modules", "branch")
+        require(branch == "r6/six-modules", "branch")
+
+
+def preflight(unified=False):
+    verify_branch(unified)
     for spec in [[], ["--cached"], [BASE, "HEAD"], [BASE]]:
         git("diff", "--check", *spec, *(["--", "Assets/VirtualHand/Experiments/R6*", "Tools/R6", "Docs/R6"] if unified else []))
     paths = set(
