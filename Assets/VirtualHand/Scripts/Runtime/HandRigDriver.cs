@@ -183,6 +183,7 @@ namespace Neuralife.VirtualHand
         int _nativeOppositionControl = -1;
         Quaternion _nativeThumbOppositionReference = Quaternion.identity;
         bool _hasNativeThumbOppositionReference;
+        Vector3 _openIndexInThumbBasis;
         Transform _nativeThumbEndpoint;
         Transform _thumbProximalEnd;
         internal bool PenOpposition { get; set; }
@@ -1443,7 +1444,11 @@ namespace Neuralife.VirtualHand
             var basis = thumbBase.parent;
             Vector3 pivot = thumbBase.localPosition;
             Vector3 thumbVector = basis.InverseTransformPoint(_nativeThumbEndpoint.position) - pivot;
-            Vector3 indexVector = basis.InverseTransformPoint(_nativeIndexEndpoint.position) - pivot;
+            // In a cylindrical wrap the index moves independently around the
+            // object. Keep the index reference stable while still evaluating
+            // the live thumb chain, including its CMC/MCP/IP controls.
+            Vector3 indexVector = (SideGripWrap && _hasNativeThumbOppositionReference
+                ? _openIndexInThumbBasis : basis.InverseTransformPoint(_nativeIndexEndpoint.position)) - pivot;
             if (thumbVector.sqrMagnitude < 1e-8f || indexVector.sqrMagnitude < 1e-8f) return;
 
             // Rotate the native thumb chain toward the currently posed index endpoint.
@@ -1470,6 +1475,7 @@ namespace Neuralife.VirtualHand
             if (thumbVector.sqrMagnitude < 1e-8f || indexVector.sqrMagnitude < 1e-8f)
                 return;
 
+            _openIndexInThumbBasis = indexVector + pivot;
             _nativeThumbOppositionReference = Quaternion.FromToRotation(thumbVector, indexVector);
             _hasNativeThumbOppositionReference =
                 Quaternion.Dot(_nativeThumbOppositionReference, _nativeThumbOppositionReference) > 1e-10f;
