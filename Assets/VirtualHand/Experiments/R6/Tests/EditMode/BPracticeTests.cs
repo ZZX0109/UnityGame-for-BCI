@@ -101,4 +101,50 @@ public sealed class BPracticeTests
         }
         Assert.Throws<ArgumentException>(()=>BHandRig.Glove(new float[4],c,0,false));
     }
+    [Test] public void VerifySourceBeforeLoadingResults(){
+        var raw=Bytes(Fixture());
+        var saved=BCup.Compare(raw,new BFit(),.55f,"runtime",true);
+        var check=JsonUtility.FromJson<BCup.Comparison>(JsonUtility.ToJson(saved));
+        check.need[0].complete=true;
+        var fresh=BCup.ReadVerified(check,raw);
+        Assert.IsFalse(fresh.need[0].complete);
+        Assert.AreEqual("none / need_observed",fresh.policies);
+        Assert.AreEqual(saved.need.Count,fresh.need.Count);
+        Assert.AreEqual(saved.first,fresh.first);
+        Assert.Throws<InvalidDataException>(()=>BCup.ReadVerified(check,new byte[]{1,2,3}));
+        check.sourceSession="wrong";
+        Assert.Throws<InvalidDataException>(()=>BCup.ReadVerified(check,raw));
+    }
+    [TestCase(0)][TestCase(1)][TestCase(2)][TestCase(3)]
+    public void FaultCopiesCannotIssueOrScore(int mode){
+        var raw=Bytes(Fixture());
+        var original=BCup.Compare(raw,new BFit(),.55f,"runtime");
+        var copy=BCup.ReadVerified(original,raw);
+        int n=copy.need.FindIndex(t=>t.held&&t.item.y>.025f)+1;
+        Assert.Greater(n,1);
+        Assert.Throws<InvalidDataException>(()=>BCup.Interrupt(copy,0,mode));
+        BCup.Interrupt(copy,n,mode);
+        Assert.AreEqual(10*n,copy.failure);
+        Assert.IsTrue(original.need.Last().complete);
+        Assert.AreEqual("",original.need[n].fault);
+        foreach(var trace in new[]{copy.need,copy.none}){
+            Assert.IsTrue(trace.Skip(n).All(t=>!t.complete&&t.request.Length==0&&
+                t.assist.All(v=>v==0)&&t.aid==Vector3.zero&&t.fault!=""));
+        }
+        if(mode==3){
+            Assert.AreEqual(n+50,copy.need.Count);
+            Assert.IsTrue(copy.need.Last().table);
+            Assert.IsFalse(copy.need.Last().released);
+        }
+    }
+    [Test] public void BrokenTimeStopsCaptureAndGuardRejectsBadConfiguration(){
+        var panel=new DualPanel(0,"test");
+        panel.BeginCapture();panel.Advance(float.NaN);panel.Seal();
+        Assert.IsTrue(panel.State.stopped);
+        Assert.IsFalse(panel.State.sealedPath);
+        var m=new BFit();var q=Pose(.5f);
+        Assert.Throws<ArgumentException>(()=>BPractice.Configuration("invalid",m,q));
+        BPractice.Configuration("right-L-link-open-+0--0.04",m,q);
+        Assert.AreEqual(2,m.size);
+    }
 }
