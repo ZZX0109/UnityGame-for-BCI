@@ -455,6 +455,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             col.convex=true;BindHull(col,hull,mesh,true);col.contactOffset=.0003f;
             // Separating impulse from the blade wedge. Pieces settle on the board.
             var body=piece.AddComponent<Rigidbody>();
+            // Thin sections can settle against another slice and the board
+            // simultaneously. Resolve the coupled contacts before sleeping.
+            // Keep the scene defaults for the knife, workpiece and hands.
+            body.solverIterations=Mathf.Max(body.solverIterations,16);
+            body.solverVelocityIterations=Mathf.Max(body.solverVelocityIterations,8);
+            const float restSpeedMps=.003f;
+            body.sleepThreshold=Mathf.Min(body.sleepThreshold,.5f*restSpeedMps*restSpeedMps);
             body.mass=Mathf.Clamp(InitialMass*Volume(mesh)/initialVolume,.0001f,food.Body.mass-.0001f);
             food.Profile.massKg=food.Body.mass=food.Body.mass-body.mass;
             body.velocity=food.Body.GetPointVelocity(body.worldCenterOfMass);
