@@ -57,10 +57,15 @@ namespace GooseCove.Breakfast
 #endif
         bool stationPointer;
         // Reuse the standalone mouse exercise. Only C supplies the parking permit.
-        public void BindStationPointer(Camera eye,string id,string stationSession,long stationEpoch)
+        public void BindStationPointer(Camera eye,string id,string stationSession,long stationEpoch,
+            int orderLevel=5, Layout orderLayout=Layout.Blocked)
         {
+            if (!(orderLevel==5 && (orderLayout==Layout.Clear || orderLayout==Layout.Blocked) ||
+                  orderLevel==2 && orderLayout==Layout.Blocked || orderLevel==3 && orderLayout==Layout.Side))
+                throw new ArgumentException("Unsupported linked breakfast");
             BindExternal(eye,id,stationSession,stationEpoch);
-            firstLevel=5;
+            firstLevel=orderLevel;
+            layout=orderLayout;
             stationPointer=true;
             Start();
         }
@@ -87,7 +92,7 @@ namespace GooseCove.Breakfast
 
         public bool RequestEnd()
         {
-            if (Game == null || Game.Busy) return false;
+            if (Game == null || Game.Busy || Game.AwaitingClear) return false;
             Game.Abort("exit",Now);
             return true;
         }
@@ -109,7 +114,7 @@ namespace GooseCove.Breakfast
                 error = Effect(225,.095f);
             }
             level=firstLevel;
-            layout = stationPointer || level==2 ? Layout.Blocked : level==3 ? Layout.Side : Layout.Clear;
+            if(!stationPointer)layout = level==2 ? Layout.Blocked : level==3 ? Layout.Side : Layout.Clear;
             Restart();
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
             if (Array.IndexOf(Environment.GetCommandLineArgs(),"-goosePreview")>=0)
@@ -156,7 +161,8 @@ namespace GooseCove.Breakfast
                 epoch++;
             }
             seed=Max(1,seed);
-            var dock=level==5 ? new BreakfastDock(RunId,session,epoch,!sharedCamera) : null;
+            var dock=level==5 || stationPointer ? new BreakfastDock(RunId,session,epoch,!sharedCamera,
+                level==3?"cup_toast":level==2?"blocked_cup":"cup") : null;
             Game=new BreakfastOrder(level,hand,seed,layout,epoch,
                 sharedCamera && !stationPointer ? Source.External : Synthetic ? Source.Synthetic : Source.Mouse,dock);
             if (sharedCamera && !stationPointer) external=new BreakfastFacts(Game,RunId,session);
@@ -344,6 +350,7 @@ namespace GooseCove.Breakfast
                 clicked=mouse;
                 if (choice==Food.Box)
                 {
+                    if (!held || up) return;
                     pushing=true;
                     pushPointer=view.Pointer(mouse,.045f).x;
                     pushOrigin=Game.Box.X;
@@ -384,8 +391,8 @@ namespace GooseCove.Breakfast
         sealed class Entry
         {
             public string version="breakfast/1", runId, source, platform, build, layout, action, reason, session;
-            public string clock="monotonic-ms", assistance="none";
-            public int seed, level, hand, slot, objectId, attempt, x,y,z, boxMm;
+            public string clock="monotonic-ms", assistance="none", permission;
+            public int seed, level, hand, slot, objectId, attempt, x,y,z, boxMm, goal;
             public long epoch, ticket, seq, ms, activeMs;
             public Vector3 camera, table, cup, bread, box, tray, jam;
             public Quaternion rotation, tableRotation;
@@ -411,18 +418,21 @@ namespace GooseCove.Breakfast
         {
             if (log==null) return;
             var p=item==Food.Box?Game.Box:item==Food.Jam?Game.Jam:item==Food.Bread &&
-                Game.Target!=Food.Bread?Game.Bread:Game.Position;
+                Game.Target!=Food.Bread?Game.Bread:item==Food.Cup && Game.Target!=Food.Cup?
+                Game.Area(Food.Cup):Game.Position;
             var e=new Entry {
                 runId=RunId, session=session, epoch=epoch, source=Game.Input.ToString(), platform=Application.platform.ToString(),
                 build=Application.buildGUID, seq=++eventSeq, ms=now-start, activeMs=(paused?stopped:now)-start-pausedMs,
-                seed=Game.Seed, level=Game.Level, layout=Game.Layout.ToString(), hand=Game.Hand,
+                seed=Game.Seed, level=Game.Level, layout=Game.Layout.ToString(), hand=Game.Hand, goal=Game.Goal,
                 slot=Game.Count, objectId=(int)item, attempt=Game.Attempts, action=action, reason=reason??"",
                 x=p.X, y=p.Y, z=p.Z, ticket=Game.Ticket, boxMm=Game.Box.X-Game.StartBox.X,
-                camera=view.Eye.transform.position, rotation=view.Eye.transform.rotation,
+                camera=view.Eye ? view.Eye.transform.position : Vector3.zero,
+                rotation=view.Eye ? view.Eye.transform.rotation : Quaternion.identity,
                 table=transform.position, tableRotation=transform.rotation,
                 cup=BreakfastView.V(Game.Cup), bread=BreakfastView.V(Game.Bread),
                 box=BreakfastView.V(Game.StartBox), tray=BreakfastView.V(Game.Tray), jam=BreakfastView.V(Game.Jam),
-                assistance=external==null?"mouse_lift":"none"
+                assistance=external==null?"mouse_lift":"none",
+                permission=Game.Dock==null?"standalone":Game.Dock.Simulated?"simulated":"linked"
             };
             try { log.WriteLine(JsonUtility.ToJson(e)); }
             catch(Exception ex) { Debug.LogWarning(ex.Message); CloseLog(); }

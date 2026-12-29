@@ -74,7 +74,7 @@ namespace GooseCove.Breakfast
                 int c = i == 0 ? 0x126b69 : i == 1 ? 0x348b78 : 0x79ad81;
                 foreach (int d in new[]{-1,1})
                     arrow.Cap(new[]{new Vector3(x,0,17*d), new Vector3(x+11,0,17*d),
-                        new Vector3(x+28,0,0), new Vector3(x+17,0,0)}, c,0,d>0);
+                        new Vector3(x+28,0,0), new Vector3(x+17,0,0)}, c,0,d<0);
             }
             guide = Shape("Push direction",arrow);
         }

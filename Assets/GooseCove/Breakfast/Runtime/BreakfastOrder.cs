@@ -49,6 +49,8 @@ namespace GooseCove.Breakfast
         public long Ticket { get; private set; }
         public Step State { get; private set; }
         public bool Busy => State == Step.Holding || State == Step.Settling;
+        // A local timeout cancels scoring. Only the external owner can attest to an empty hand.
+        public bool AwaitingClear { get; private set; }
         public bool Terminal => State == Step.Aborted || State == Step.Complete;
         public bool Blocked => Box.X - Cup.X < 145 && Layout == Layout.Blocked;
         public Food Target => Count >= 1 && Level == 3 ? Food.Bread : Food.Cup;
@@ -69,7 +71,8 @@ namespace GooseCove.Breakfast
             Source input, BreakfastDock dock = null)
         {
             if (level < 0 || level > 5 || hand < 0 || hand > 1 || seed <= 0 || epoch <= 0 ||
-                layout < Layout.Clear || layout > Layout.Blocked || (level == 5) != (dock != null) ||
+                layout < Layout.Clear || layout > Layout.Blocked || (level == 5 && dock == null) ||
+                (dock != null && level != 5 && (dock.Simulated || (level != 2 && level != 3))) ||
                 (level == 2 && layout != Layout.Blocked))
                 throw new ArgumentException("Invalid breakfast configuration");
             Level = level; Hand = hand; Seed = seed; Layout = layout; Epoch = epoch;
@@ -104,7 +107,7 @@ namespace GooseCove.Breakfast
         public void Abort(string reason, long now)
         {
             if (Terminal) return;
-            bool pending = Busy && Input == Source.External;
+            bool pending = AwaitingClear || Busy && Input == Source.External;
             if (Busy) Cancel(reason, now);
             Reason = reason;
             State = Step.Aborted;
@@ -149,8 +152,9 @@ namespace GooseCove.Breakfast
             if (!s.pos.InRange) return Cancel("bounds", now);
             if (State == Step.Waiting)
             {
-                if (s.motion == Motion.Open && s.open)
+                if (s.motion == Motion.Open && s.open && !s.supported)
                 {
+                    AwaitingClear = false;
                     Ready = true;
                     Emit("open", now);
                     return true;
@@ -159,6 +163,7 @@ namespace GooseCove.Breakfast
                 if (s.motion != Motion.Begin || s.ticket <= Ticket) return false;
                 Ticket = s.ticket;
                 Attempts++;
+                if (Input == Source.External && s.supported && !s.open) AwaitingClear = true;
                 if (s.item != Target) return Reject(s.item == Food.Cup && Count > 0 ?
                     "duplicate" : "wrong_item", now, s.item);
                 if (Blocked) return Reject("blocked", now, s.item);
@@ -185,6 +190,7 @@ namespace GooseCove.Breakfast
             if (s.motion == Motion.Release)
             {
                 Emit("release", now);
+                if (s.open && !s.supported) AwaitingClear = false;
                 if (!s.open || !Stable || !Lifted) return Cancel("early", now);
                 if (!Inside || !InArea(s.pos) || !s.pos.Near(Position, 18) ||
                     Math.Abs(s.pos.Y - Position.Y) > 20) return Cancel("wrong_area", now);
@@ -273,7 +279,8 @@ namespace GooseCove.Breakfast
                 Emit("rest", now);
             }
             if (now - restSince < SettleMs) return true;
-            if (Dock != null && !Dock.Finish(now*.001, true, false, Layout.ToString(), Seed,
+            // A station ticket covers the entire order, including the gap between items.
+            if (Dock != null && Count+1 == Goal && !Dock.Finish(now*.001, true, false, Layout.ToString(), Seed,
                 Attempts, (int)Target, Ticket.ToString(), "placed")) { Abort("dock_lost", now); return false; }
             Emit("confirm", now);
             Count++;

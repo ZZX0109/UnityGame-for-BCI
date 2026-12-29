@@ -108,7 +108,7 @@ namespace GooseCove.Breakfast
             Fill(x+142,y-10,87,20,0xffd365,2,223);
         }
 
-        bool OverHud(Vector2 mouse)
+        internal bool OverHud(Vector2 mouse)
         {
             if(stationPointer)return false;
             var p = (new Vector2(mouse.x,Screen.height-mouse.y)-Corner)/Scale;

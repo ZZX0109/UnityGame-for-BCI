@@ -114,6 +114,22 @@ namespace GooseCove.Breakfast.Tests
         }
 
         [UnityTest]
+        public IEnumerator SimulatedParkingControlDoesNotCaptureTheDropTarget()
+        {
+            yield return Setup(5);
+            var scale=Mathf.Min(eye.pixelWidth/1440f,eye.pixelHeight/810f);
+            Vector2 ScreenPoint(float x,float y) => new Vector2(eye.pixelWidth*.5f+(x-720)*scale,
+                Screen.height-eye.pixelHeight*.5f+(405-y)*scale);
+            Assert.IsTrue(table.OverHud(ScreenPoint(917,295)));
+            Assert.IsTrue(table.OverHud(ScreenPoint(1175,340)));
+            Assert.IsFalse(table.OverHud(At(G.Area(Food.Cup))));
+            Assert.IsFalse(table.OverHud(At(G.Cup.Up(72))));
+            yield return Clear();
+            yield return Setup(1);
+            Assert.IsFalse(table.OverHud(ScreenPoint(1046,318)));
+        }
+
+        [UnityTest]
         public IEnumerator PointerExitOnReleaseDoesNotScore()
         {
             yield return Setup(1);

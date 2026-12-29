@@ -33,19 +33,21 @@ namespace GooseCove.Breakfast
         public BreakfastResult Result { get; private set; }
 
         readonly string runId, session;
+        readonly string task;
         readonly long epoch;
         long seq;
         double previous = -1, received = -1, sourceTime = -1;
         string clock, unit;
         bool permitted;
 
-        public BreakfastDock(string runId, string session, long epoch, bool simulated)
+        public BreakfastDock(string runId, string session, long epoch, bool simulated, string task="cup")
         {
             if (string.IsNullOrWhiteSpace(runId) || string.IsNullOrWhiteSpace(session) || epoch < 0)
                 throw new ArgumentException("Missing mapped order identity");
             this.runId = runId;
             this.session = session;
             this.epoch = epoch;
+            this.task = task;
             Simulated = simulated;
         }
 
@@ -126,7 +128,7 @@ namespace GooseCove.Breakfast
                 runId = runId, session = session, epoch = epoch, seq = 1,
                 sourceTime = now, sourceUnit = "s", receivedTime = now, clock = "monotonic",
                 source = "D", version = "1.0", kind = "result",
-                task = "cup", layout = layout, seed = seed, attempt = attempt,
+                task = task, layout = layout, seed = seed, attempt = attempt,
                 status = abort ? "aborted" : "ended", reason = reason, objectId = objectId,
                 holdId = holdId, handsFree = handsFree, pending = pending,
                 mode = Simulated ? "standalone" : "linked", simulated = Simulated
