@@ -147,6 +147,8 @@ def main():
             index[name]=func(folder)
         from .envelope import scan_all
         index['envelope']=scan_all(out/'envelope')
+        from .guide_fit import study as guide_study
+        index['guides']=guide_study(out/'guides',revision)
         from .challenges import suite
         index['challenges']=suite(out/'challenges',revision)
         matrix=[]

@@ -168,7 +168,7 @@ def fit(m,q,mechanism,returning=False):
                 sensor_mm=1000*abs(m.sensor))
 
 
-def drawings(out,m,mechanism,solver=assembly,suffix=''):
+def drawings(out,m,mechanism,solver=assembly,suffix='',skin_radius_mm=5):
     # OpenSCAD uses mm. Differentiate axes, synthetic hand, drive and quick-release envelope.
     lines=['// Synthetic review only. mm. Wrist origin, +Y distal, +Z dorsal.',
            '$fn=24;', 'module bar(a,b,r){hull(){translate(a)sphere(r);translate(b)sphere(r);}}']
@@ -180,7 +180,7 @@ def drawings(out,m,mechanism,solver=assembly,suffix=''):
         bar(h[1],h[i],6,'wheat')
         bar(d[1],d[i],2,'grey')
         for j in range(i,i+3):
-            bar(h[j],h[j+1],5,'wheat')
+            bar(h[j],h[j+1],skin_radius_mm,'wheat')
             bar(d[j],d[j+1],1 if mechanism=='tendon' else 2,'teal')
             bar(c[j],d[j],1.5,'orange')
     bar(d[0],d[1],3,'grey')
