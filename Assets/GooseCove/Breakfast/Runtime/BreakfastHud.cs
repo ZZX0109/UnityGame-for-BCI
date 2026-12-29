@@ -176,10 +176,12 @@ namespace GooseCove.Breakfast
             Fill(x+142,y-10,87,20,0xffd365,2,223);
         }
 
-        bool OverHud(Vector2 mouse)
+        const int ParkX=916, ParkY=294, ParkWidth=260, ParkHeight=47;
+        internal bool OverHud(Vector2 mouse)
         {
             var p = (new Vector2(mouse.x,Screen.height-mouse.y)-Corner)/Scale;
-            return p.y<119 || p.y>687 || (p.x>=855 && p.x<=1234 && p.y>=162 && p.y<=282);
+            return p.y<119 || p.y>687 || (p.x>=855 && p.x<=1234 && p.y>=162 && p.y<=282)
+                || (level==5 && new Rect(ParkX,ParkY,ParkWidth,ParkHeight).Contains(p));
         }
 
         string Guide()
@@ -252,7 +254,7 @@ namespace GooseCove.Breakfast
             Ticket();
             if (level==5)
             {
-                if (Button(916,294,260,47,docked?"模拟锁定中 · D 撤销":"D  模拟驻车",docked?Mint:Coral))
+                if (Button(ParkX,ParkY,ParkWidth,ParkHeight,docked?"模拟锁定中 · D 撤销":"D  模拟驻车",docked?Mint:Coral))
                     docked=!docked;
             }
             bool showClassic=Application.CanStreamedLevelBeLoaded("GooseClassic");
