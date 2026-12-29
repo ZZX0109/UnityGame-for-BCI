@@ -416,7 +416,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // Pen support can migrate to a different vertex than the one
             // limiting the sweep, even when the reported gap is positive.
             bool rollingDie=Action==TrainingAction.DiceFlip;
-            var closest=(!rollingDie || obs.MinimumSkinDistanceM<0) &&
+            var closest=
                 contactDriver.TryGetLatestAuthorizedPalm(hand,out var sampleKey,out _,out _) &&
                 sampler.TrySampleAllClosestSurfaces(activeGeometry,sampleKey.Epoch,sampleKey.Revision,out var skin)
                 ? skin : null;
@@ -442,7 +442,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 var pad=obs.Sample(j);
                 if(!pad.Valid || !sampler.TryGetTipTransform((FingerContactFinger)j,out var tip,out _)) continue;
                 if(closest!=null && closest[j].Valid &&
-                    closest[j].Surface.SignedDistanceM < (roll ? 0f : pad.Surface.SignedDistanceM))
+                    closest[j].Surface.SignedDistanceM < pad.Surface.SignedDistanceM)
                     pad=closest[j];
                 if (recruit && !roll && j!=2)
                 {
@@ -469,7 +469,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 var surface=pad.HandSurfaceWorldM;
                 // Avoid pinning the two passive supports at the sweep floor
                 // during an axial stroke. Their normal load remains measured.
-                float gap = !roll && j!=2 && (obs.SupportMask&4)!=0 ? PadGap+.0002f : PadGap;
+                float gap = PadGap;
+                if(!roll && !recruit && (obs.SupportMask&4)!=0)
+                {
+                    // The proximal web also moves with the middle MCP.
+                    // Preserve clearance on the driving pad as well as the pinch.
+                    gap += j==2 ? .0002f : .00035f;
+                }
                 var correction=-n*Mathf.Clamp(pad.Surface.SignedDistanceM-gap,-.0006f,recruit?.0012f:.0006f);
                 Vector3 delta;
                 if(recruit && roll)
@@ -517,7 +523,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         // Yield more on the trailing side of a skewed pinch.
                         float skew = Vector3.Dot(surface - obs.Sample(1-j).HandSurfaceWorldM,
                             body.transform.up) * direction;
-                        stroke = .00009f + .00012f * Mathf.Clamp01(skew / activeGeometry.cylinderRadiusM);
+                        stroke = .00002f + .00008f * Mathf.Clamp01(skew / activeGeometry.cylinderRadiusM);
                     }
                     delta = correction - Vector3.ProjectOnPlane(body.transform.up, n) * (stroke * direction);
                     if (j == 1 && (obs.SupportMask & 4) != 0)
@@ -533,6 +539,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 planned|=sampler.handDriver.TryPlanPadMotion(j,tip,surface,delta,padPlan);
             }
             if(!planned || !physicalLab.ManualArms.TrySetHandControls(side,padPlan)) return false;
+            // Resolve loaded roll commands in the contact tangent. During
+            // a return the unloaded digit must be free to lift off the face.
+            if (rollingDie)
+            {
+                padDriver=sampler.handDriver;
+                padDriver.SlidingSurface=activeGeometry;
+                padDriver.RollingPads=recruit ? 0 : obs.SupportMask;
+            }
             if (recruit && rollingDie && reset==2) middleReturn=true;
             unloading=recruit;
             // Returning a digit must not drive the body through the free fit.
