@@ -480,7 +480,16 @@ namespace Neuralife.VirtualHand.PlayTests
                         {
                             float gap=BoardGap(piecesAtRest[j],restSkins[j],board);
                             Assert.True(float.IsFinite(gap));
-                            if(gap < -NoiseM && firstNegative<0) firstNegative=app.Frame;
+                            if(gap < -NoiseM)
+                            {
+                                if(firstNegative<0) firstNegative=app.Frame;
+                                if(gap<smallest)
+                                {
+                                    var rb=piecesAtRest[j].GetComponentInParent<Rigidbody>();
+                                    var z=piecesAtRest[j].sharedMesh.bounds.max.z;
+                                    Debug.Log($"[SliceInside] frame={app.Frame} step={lastStep} endMm={z*1000:F3} gapMm={gap*1000:F5} speedMm={rb.velocity*1000:F3} spin={rb.angularVelocity:F3} sleep={rb.IsSleeping()}");
+                                }
+                            }
                             smallest=Mathf.Min(smallest,gap);
                         }
                     }
