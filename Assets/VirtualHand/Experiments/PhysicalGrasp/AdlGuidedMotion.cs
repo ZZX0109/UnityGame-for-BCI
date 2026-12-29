@@ -314,7 +314,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         // One reference per motion. The editor can compare candidate wrist
         // frames without changing the next action or the default pose.
         Quaternion cutPivot=Quaternion.Euler(0,-5,0);
-        Vector4 indexFold=new Vector4(.27f,.96f,.96f,.5f);
+        Vector4 indexFold=new Vector4(.25f,.82f,.96f,.02f);
         IEnumerator Cut()
         {
             // Fold the distal joints before lowering the palm. The proximal
@@ -369,6 +369,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Phase="左手扣稳土豆 · 右手包握刀柄";
             var pre=HalfClose(Digits(.77f,.49f,.53f,.34f,0,0,0,.5f,.36f,.68f,.63f,.5f,.47f,.73f,.58f,.5f,.65f,.72f,.60f,.5f),.87f);
             for(int i=0;i<4;i++)pre[4+i]=fold[i];
+            // Leave the middle finger raised until the thumb and the folded
+            // index have reached the short end. Close it with the other pads.
+            pre[8]=.09f; pre[9]=.25f; pre[10]=.22f;
             Pose(Side.Left,pre);Pose(Side.Right,HalfClose(right,.70f));
             yield return HoldTicks(24);
 #if UNITY_EDITOR
