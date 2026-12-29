@@ -989,12 +989,26 @@ namespace Neuralife.VirtualHand.PlayTests
             }
             if(align)
             {
-                // Require an identical input-to-physics schedule, even after release.
-                Assert.AreEqual(length,ticks.Count);
+                // Compare every input slot and physics step including revoked
+                // input. A tracking sample may legitimately have no new identity.
+                bool focusStop=action==Action.Focus;
+                bool missing=action==Action.Little || action==Action.Thumb || action==Action.Wrist || action==Action.Whole;
+                Assert.AreEqual(focusStop ? 90 : length,ticks.Count);
                 var cadence=new StringBuilder(length);
                 for(int i=0;i<ticks.Count;i++)
                 {
-                    Assert.AreEqual(i+1,ticks[i].frame);
+                    bool revoked=(missing || focusStop) && i>=89 && i<=91;
+                    Assert.AreEqual(revoked ? 89 : i+1,ticks[i].frame);
+                    if(missing || focusStop)
+                    {
+                        Assert.AreEqual(revoked ? 89 : i>=92 ? i-2 : i+1,ticks[i].revision);
+                        if(revoked)
+                        {
+                            Assert.False(ticks[i].bound || ticks[i].released);
+                            Assert.LessOrEqual(ticks[i].scoredRevision,89);
+                            if(missing)Assert.AreEqual(0,ticks[i].mask);
+                        }
+                    }
                     Assert.AreEqual(oldStep,ticks[i].fixedDelta);
                     if(i==0)continue;
                     double dt=ticks[i].fixedTime-ticks[i-1].fixedTime;
@@ -1228,6 +1242,12 @@ namespace Neuralife.VirtualHand.PlayTests
         [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator V7SafetySlowTranslate()=>Run(Action.SlowTranslate,"V7Safety");
         [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator V7SafetyStationary()=>Run(Action.Stationary,"V7Safety");
         [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator V7SafetyImmediateLift()=>Run(Action.ImmediateLift,"V7Safety");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator V7SafetyLift()=>Run(Action.Lift,"V7Safety");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator V7SafetyRotate()=>Run(Action.Rotate,"V7Safety");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator V7SafetyTiltedRelease()=>Run(Action.TiltedRelease,"V7Safety");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator V7SafetyReverseOpen()=>Run(Action.ReverseOpen,"V7Safety");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator V7SafetyRollOpen()=>Run(Action.RollOpen,"V7Safety");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator V7SafetyBottleReturn()=>Run(Action.BottleReturn,"V7Safety");
         [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator V7PalmLift()=>Run(Action.Lift,"V7Palm");
         [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator V7PalmRotate()=>Run(Action.Rotate,"V7Palm");
         [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator V7PalmReverseOpen()=>Run(Action.ReverseOpen,"V7Palm");

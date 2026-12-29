@@ -31,6 +31,9 @@ namespace Neuralife.VirtualHand
             public bool focused, running, visible, wristValid, fresh, bound, validBinding, eligible, proposed, accepted;
             public string phase, task, source, action, reason, refusal, physical, signal, body, mode, opening;
             public Pose wrist, palm, anchor, candidate, actual;
+            // Only a positive releasedId has a measured vessel release pair.
+            public int releasedId;
+            public Pose releaseBefore,releaseDisplay,releaseAfter;
             public float maxSlipM, actualErrorM, rotationErrorDeg, candidateErrorM, thumbSpreadM, curl;
             public Surface thumb, index, middle, ring, little;
         }
@@ -154,6 +157,13 @@ namespace Neuralife.VirtualHand
                 ring=Finger(h,3,sample),little=Finger(h,4,sample),previousId=h.traceOwner,
                 id=sample?h.eventId:0,opening=sample?h.trend:null,curl=h.curl,thumbSpreadM=h.spread
             };
+            if(phase=="sample" && h.releasedId!=0 && h.eventId==h.releasedId)
+            {
+                r.releasedId=h.releasedId;
+                r.releaseBefore=h.releaseBefore;
+                r.releaseDisplay=h.releaseDisplay;
+                r.releaseAfter=h.releaseAfter;
+            }
             r.wristValid=f.TryGetJoint(XRHandJointID.Wrist,out r.wrist);
             r.validDigits=DigitMask(r.bits);
             r.observation=!focused?"FocusLost":!running?"SessionLost":r.count==0?"TrackingLost":

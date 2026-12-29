@@ -24,6 +24,7 @@ namespace Neuralife.VirtualHand
         }
 
         [TestCase(false,false,50,true,true,false,false)]
+        [TestCase(false,true,50,true,true,false,false)]
         [TestCase(true,true,0,true,true,false,false)]
         [TestCase(true,true,49,true,true,false,false)]
         [TestCase(true,false,50,true,true,false,false)]

@@ -61,7 +61,7 @@ namespace Neuralife.VirtualHand
                 h.maintained=false;
                 h.motion = "idle";
                 h.action=h.refusal=h.cause=null;
-                h.down=h.up=h.cancel=h.eventId=h.measured=0;
+                h.down=h.up=h.cancel=h.eventId=h.measured=h.releasedId=0;
                 h.proposed=h.accepted=false;
             }
             if(protection && bound.Count!=0)
@@ -235,7 +235,8 @@ namespace Neuralife.VirtualHand
                     { Stop("Missing approved palm",t.ObjectId,(int)t.OwnerHand); return; }
                     h.maintained=true;
                 }
-                var obs = new GraspConstraintObservation(h.identity, new Pose(body.position, body.rotation), palm);
+                var measuredPose=new Pose(body.position,body.rotation);
+                var obs = new GraspConstraintObservation(h.identity,measuredPose,palm);
                 if(t.ObjectId==droppedId)
                 {
                     if(!mapper.AcknowledgePhysicalDrop(t,obs,droppedCommand))
@@ -243,8 +244,17 @@ namespace Neuralife.VirtualHand
                 }
                 else
                 {
+                    bool releasingVessel=world.Vessels && t.Type==GraspTransitionType.GraspReleased;
+                    var rendered=releasingVessel ? new Pose(body.transform.position,body.transform.rotation) : default;
                     var result = mapper.Submit(t, obs);
                     if (!result.Accepted) { Stop(result.Refusal.ToString(),t.ObjectId,(int)t.OwnerHand); return; }
+                    if(releasingVessel)
+                    {
+                        h.releasedId=t.ObjectId;
+                        h.releaseBefore=measuredPose;
+                        h.releaseDisplay=rendered;
+                        h.releaseAfter=new Pose(body.position,body.rotation);
+                    }
                 }
                 world.ReleasedNormally[t.ObjectId] = t.Type == GraspTransitionType.GraspReleased &&
                     world.Tracking[(int)t.OwnerHand];
@@ -286,6 +296,8 @@ namespace Neuralife.VirtualHand
             internal bool openingVessel;
             double trendTime;
             internal Pose before, attempt;
+            internal int releasedId;
+            internal Pose releaseBefore,releaseDisplay,releaseAfter;
             long lastEpoch;
             internal void ReadTrend()
             {

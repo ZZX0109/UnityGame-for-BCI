@@ -1539,7 +1539,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
             // no pose, so falling back to command.ObjectPose would fabricate
             // an identity pose as terminal evidence.
             _pendingReleaseEvidence = binding;
-            DisableAndDestroyConstraint(binding,terminal==PhysicalGraspTerminal.Released);
+            DisableAndDestroyConstraint(binding,command.Reason==GraspTransitionReason.OwnerReleased);
             _bindings.Remove(command.ObjectId);
             refusal = PhysicalGraspRefusal.None;
 
