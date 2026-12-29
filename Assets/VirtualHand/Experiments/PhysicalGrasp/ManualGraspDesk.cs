@@ -302,9 +302,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             int reference = FindGripReference(objectId, pose.Value);
             if (reference >= 0 && GripReferences[reference].Controls != null)
             {
-                bool receiving=side==SeatedHandSide.Right && _acrossBox && objectId==406 &&
+                bool receiving=_acrossBox && objectId==406 &&
                     pose==ManualGripPose.Pinch && Host.TryGetGraspOwner(objectId,out var owner) &&
-                    owner==FingerContactHand.Left;
+                    owner!=(side==SeatedHandSide.Left?FingerContactHand.Left:FingerContactHand.Right);
                 var target=receiving?ReceiveLongBox:GripReferences[reference].Controls;
                 return Arms.TrySetHandControls(side, prepare
                     ? PoseLibrary.Lerp(PoseLibrary.OpenPose(hand),target,.67f):target);
