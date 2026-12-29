@@ -546,9 +546,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     }
                     if (prop.sceneCollider.contactOffset != margin) prop.sceneCollider.contactOffset = margin;
                 }
-                // A long face amplifies the impulse of a newly created passive
-                // mesh. Establish real receiver contacts while both hands still
-                // support the box, before the giver's drive switches off.
+                // A one-sided contact at the end of a long box torques it
+                // into the opposite palm. Introduce both skin surfaces at
+                // the same physics step, while the giver still owns the box.
                 if (!_passiveSupport && _acrossBox && _feedback[index].State == ManualGraspState.Lifted &&
                     Targets[index].shape == GraspGeometryTarget.SurfaceShape.Box &&
                     _feedback[index].Owner is FingerContactHand owner)
@@ -557,7 +557,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     if (contacts.TryGetManualGraspProximity(other, Targets[index].objectId, out var pad) &&
                         string.IsNullOrEmpty(pad.RejectionReason) && pad.ValidSkinClearance &&
                         (pad.SupportMask & (pad.SupportMask - 1)) != 0)
-                        _passiveReceivers |= 1 << (int)other;
+                        _passiveReceivers |= (1 << (int)owner) | (1 << (int)other);
                 }
                 if((_looseProps || Samplers[0].GuardCylinderRelease) && _hasHeld[index] &&
                    (!_feedback[index].Owner.HasValue ||
