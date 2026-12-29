@@ -549,8 +549,13 @@ namespace Neuralife.VirtualHand.UpperLimb
                 // while permitting retreat from any existing penetration.
                 float tolerance = !held ? HandRigDriver.DesktopGraspPenetrationToleranceM :
                     prop == vessel ? .00015f : HeldPropTrackingToleranceM;
-                float initialClearance = _wristSweep.Prop(prop, Matrix4x4.identity);
-                _graspClearanceLimits[i] = Mathf.Min(initialClearance, -tolerance);
+                // Keep the same margin when an empty hand approaches a thin
+                // rim as when its fingers close. Existing overlap can only recede.
+                float floor = ownedProps==0 && sampler.handDriver.SideGripWrap &&
+                    prop.shape==GraspGeometryTarget.SurfaceShape.Cylinder && prop.wallM>0f
+                    ? Mathf.Max(0f,prop.FingerStopOffsetM) : -tolerance;
+                float initialClearance = _wristSweep.Prop(prop, Matrix4x4.identity, Mathf.Max(0f,floor));
+                _graspClearanceLimits[i] = Mathf.Min(initialClearance, floor);
             }
             Transform wrist = index == 0 ? bodyController.leftWrist : bodyController.rightWrist;
             Matrix4x4 fromWorld = Matrix4x4.TRS(wrist.position, wrist.rotation, Vector3.one).inverse;
@@ -616,8 +621,8 @@ namespace Neuralife.VirtualHand.UpperLimb
                 }
                 for (int i = 0; i < _graspProps.Length; i++)
                 {
-                    if (_wristSweep.Prop(_graspProps[i], delta) <
-                        _graspClearanceLimits[i])
+                    float limit = _graspClearanceLimits[i];
+                    if (_wristSweep.Prop(_graspProps[i], delta, Mathf.Max(0f,limit)) < limit)
                         return false;
                 }
                 return true;
