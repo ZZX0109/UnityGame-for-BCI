@@ -50,13 +50,27 @@ namespace Neuralife.VirtualHand
 
         internal void Sample(BareHandDualArmRig rig, Pose? head)
         {
+            Feedback=null;
+            BlockScore=false;
             for (int i=0; i<2; ++i)
             {
                 var h = hands[i];
+                h.weakMask=0;
+                h.maintained=false;
                 h.motion = "idle";
                 h.action=h.refusal=h.cause=null;
                 h.down=h.up=h.cancel=h.eventId=h.measured=0;
                 h.proposed=h.accepted=false;
+            }
+            if(protection && bound.Count!=0)
+            {
+                bool lost=false;
+                foreach(int id in bound) if(!world.Executor.CheckSettledBinding(id)) lost=true;
+                if(lost && !ResolveDrops()) { Fault??="Constraint lost"; return; }
+            }
+            for (int i=0; i<2; ++i)
+            {
+                var h=hands[i];
                 h.fresh = host.TryGetContactFrame(i == 0 ? SeatedHandSide.Left : SeatedHandSide.Right,
                     out var frame, out long epoch, out long revision);
                 if (h.fresh)
@@ -73,6 +87,7 @@ namespace Neuralife.VirtualHand
                 {
                     h.frame.Clear();
                     h.mask = h.target = 0;
+                    Array.Clear(h.confirmed,0,5);
                     h.reference = default;
                 }
             }
@@ -86,50 +101,52 @@ namespace Neuralife.VirtualHand
                 bool visible = h.skin.skinRenderer.enabled && h.frame.IsTracked;
                 world.Tracking[i] = visible;
                 if (visible) foreach (var tip in h.tipBones) tips.Add(tip.position);
-                if (h.fresh) h.Observe(host, world, visible);
+                if (h.fresh && (!protection || Timely(h))) h.Observe(host, world, visible,protection?practiceMs:0,Clock(h));
             }
             if (world.Tips.Length != tips.Count) world.Tips = new Vector3[tips.Count];
             tips.CopyTo(world.Tips);
-            foreach (var edge in host.DrainFingerContactEvents())
+            Drain();
+            if (Fault!=null) return;
+            for(int id=1;id<=2;id++)
             {
-                var h = hands[(int)edge.Hand];
-                int bit = 1 << (int)edge.Finger;
-                if (edge.Type == FingerContactEventType.Down) { h.down|=bit; h.mask |= bit; }
-                if (edge.Type == FingerContactEventType.Up) h.up|=bit;
-                if (edge.Type == FingerContactEventType.Cancel) { h.cancel|=bit; h.cause=edge.CancelReason.ToString(); }
-                if (edge.Type == FingerContactEventType.Up || edge.Type == FingerContactEventType.Cancel)
-                    h.mask &= ~bit;
-            }
-            foreach (var t in host.DrainGraspTransitions())
-            {
-                if (t.Type == GraspTransitionType.HandoverPending || t.Type == GraspTransitionType.HandoverAborted)
-                    continue;
-                Hand h = hands[(int)t.OwnerHand];
-                h.action=t.Type.ToString();
-                h.eventId=t.ObjectId;
-                h.cause=t.Reason.ToString();
-                var body = world.Bodies[t.ObjectId];
-                var obs = new GraspConstraintObservation(h.identity, new Pose(body.position, body.rotation), h.palm);
-                var result = mapper.Submit(t, obs);
-                if (!result.Accepted) { Fault = result.Refusal.ToString(); return; }
-                world.ReleasedNormally[t.ObjectId] = t.Type == GraspTransitionType.GraspReleased &&
-                    world.Tracking[(int)t.OwnerHand];
-                if (t.HasOwner) bound.Add(t.ObjectId);
-                else bound.Remove(t.ObjectId);
-                h.reference = default;
-            }
-            foreach (int id in bound)
-            {
+                if(!bound.Contains(id)) continue;
                 if (!world.Executor.TryGetBinding(id, out var binding))
                 {
                     Fault = "Binding lost";
                     return;
                 }
                 var h = hands[(int)binding.OwnerHand];
-                if (!h.fresh || !world.Tracking[(int)binding.OwnerHand]) continue;
+                h.bindingGeneration=binding.BindingGeneration;
+                bool strong=protection?h.Confirmed(id,world):h.Supported(id,world);
+                // Stop withholding out-of-band samples as soon as opening or
+                // separation starts. Keep the original deadline during Up debounce.
+                if(h.guard.Pending!=DailyGripGuard.Kind.None && Timely(h) && !strong && h.weakMask==0)
+                    h.withdrawing=true;
+                bool expired=protection && h.guard.Expired(Clock(h));
+                bool allowUp=expired && h.withdrawing && Timely(h) && !strong &&
+                    h.trend=="opening" && !h.openingGraceUsed;
+                if(allowUp)h.openingGraceUsed=true;
+                if(expired && !allowUp)
+                {
+                    // A natural Up or Cancel already drained above takes priority.
+                    if(world.Tray) {Stop("Recovery timeout",id,(int)binding.OwnerHand);return;}
+                    h.refusal="RecoveryTimeout";
+                    OwnerLost(id,h,binding.SourceEpoch);
+                    if(Fault!=null)return;
+                    continue;
+                }
+                if (!h.fresh || !world.Tracking[(int)binding.OwnerHand] || protection && !Timely(h)) continue;
                 // During the Up debounce, keep the last accepted anchor instead
                 // of pulling a released pen/cap along with the departing wrist.
-                if (!h.Supported(id,world)) { h.reference = default; continue; }
+                if (!strong)
+                {
+                    h.reference=default;
+                    BlockScore=true;
+                    Feedback="抓握不稳";
+                    // Missing contact never restarts a pending guard.
+                    continue;
+                }
+                h.withdrawing=h.openingGraceUsed=false;
                 Pose proposal=h.palm;
 #if UNITY_EDITOR
                 if (TestAnchor!=null) proposal=TestAnchor(id,proposal);
@@ -139,15 +156,91 @@ namespace Neuralife.VirtualHand
                     proposal.rotation*binding.PalmRelativeRotationXyzw);
                 h.before=new Pose(binding.DesiredWorldPositionM,binding.DesiredWorldRotationXyzw);
                 h.accepted=world.Executor.UpdateAuthorizedAnchor(h.identity, proposal, h.stamp, out var refusal);
-                if (!h.accepted)
-                {
-                    h.refusal=refusal.ToString();
-                    Fault = h.refusal;
-                    return;
-                }
+                if (!h.accepted) h.refusal=refusal.ToString();
+                GuardedAnchor(h,id,binding,proposal);
+                if (Fault!=null) return;
+                if (!h.accepted) continue;
                 if (!world.Tray && !(world.Knife && id == 2)) h.DriveFingers(world, binding);
             }
+            if(Feedback==null)
+            {
+                if(bound.Count>0)
+                    Feedback=hands[0].guard.Pending!=DailyGripGuard.Kind.None ||
+                        hands[1].guard.Pending!=DailyGripGuard.Kind.None?"抓握不稳":"已抓稳";
+                else if(hands[0].mask!=0 || hands[1].mask!=0 || hands[0].target!=0 || hands[1].target!=0)
+                    Feedback="接触中";
+            }
             rig.DisplayContacts(world);
+        }
+
+        void Drain(int droppedId=0,ulong droppedCommand=0)
+        {
+            foreach (var edge in host.DrainFingerContactEvents())
+            {
+                var h = hands[(int)edge.Hand];
+                int bit = 1 << (int)edge.Finger;
+                if (edge.Type == FingerContactEventType.Down) { h.down|=bit; h.mask |= bit; h.confirmed[(int)edge.Finger]=edge.ObjectId; }
+                if (edge.Type == FingerContactEventType.Up) h.up|=bit;
+                if (edge.Type == FingerContactEventType.Cancel) { h.cancel|=bit; h.cause=edge.CancelReason.ToString(); }
+                if (edge.Type == FingerContactEventType.Up || edge.Type == FingerContactEventType.Cancel)
+                {
+                    h.mask &= ~bit;
+                    h.confirmed[(int)edge.Finger]=0;
+                }
+            }
+            var transitions=host.DrainGraspTransitions();
+            for(int i=0;i<transitions.Length;i++)
+            {
+                var t=transitions[i];
+                if (t.Type == GraspTransitionType.HandoverPending || t.Type == GraspTransitionType.HandoverAborted)
+                    continue;
+                Hand h = hands[(int)t.OwnerHand];
+                h.action=t.Type.ToString();
+                h.eventId=t.ObjectId;
+                h.cause=t.Reason.ToString();
+                // Power to cage can appear within CancelHand. Such an
+                // intermediate composition cannot update a destroyed joint.
+                if(t.ObjectId==droppedId && t.Type==GraspTransitionType.GraspMaintained &&
+                    i+1<transitions.Length && transitions[i+1].ObjectId==droppedId &&
+                    transitions[i+1].OwnerHand==t.OwnerHand &&
+                    transitions[i+1].Type==GraspTransitionType.GraspCancelled &&
+                    transitions[i+1].TransitionSequence>t.TransitionSequence)continue;
+                var body = world.Bodies[t.ObjectId];
+                var palm=h.palm;
+                if(protection && t.Type==GraspTransitionType.GraspMaintained && t.ObjectId!=droppedId)
+                {
+                    if(!world.Executor.TryGetApprovedPalm(t.ObjectId,t.OwnerHand,out palm))
+                    { Stop("Missing approved palm",t.ObjectId,(int)t.OwnerHand); return; }
+                    h.maintained=true;
+                }
+                var obs = new GraspConstraintObservation(h.identity, new Pose(body.position, body.rotation), palm);
+                if(t.ObjectId==droppedId)
+                {
+                    if(!mapper.AcknowledgePhysicalDrop(t,obs,droppedCommand))
+                    { Stop("Unmatched physical drop",t.ObjectId,(int)t.OwnerHand); return; }
+                }
+                else
+                {
+                    var result = mapper.Submit(t, obs);
+                    if (!result.Accepted) { Stop(result.Refusal.ToString(),t.ObjectId,(int)t.OwnerHand); return; }
+                }
+                world.ReleasedNormally[t.ObjectId] = t.Type == GraspTransitionType.GraspReleased &&
+                    world.Tracking[(int)t.OwnerHand];
+                if(!t.HasOwner && t.Type!=GraspTransitionType.GraspReleased)
+                {
+                    BlockScore=true;
+                    if(world.Tray && protection) { Stop("Tray support lost",t.ObjectId,(int)t.OwnerHand); return; }
+                }
+                if (t.HasOwner) bound.Add(t.ObjectId);
+                else bound.Remove(t.ObjectId);
+                if(t.Type!=GraspTransitionType.GraspMaintained)
+                {
+                    foreach(var side in hands)
+                        if(side.guard.ObjectId==t.ObjectId) {side.guard.Reset();side.withdrawing=false;}
+                    h.withdrawing=h.openingGraceUsed=false;
+                }
+                h.reference = default;
+            }
         }
 
         internal bool LostBinding()
@@ -202,7 +295,37 @@ namespace Neuralife.VirtualHand
                         throw new InvalidOperationException(skin.ResolveError);
             }
 
-            internal void Observe(VirtualHandHost host, DailyWorld w, bool visible)
+            internal bool withdrawing,maintained,openingGraceUsed;
+            internal readonly int[] confirmed=new int[5];
+            internal int weakMask;
+            internal readonly DailyGripGuard guard=new DailyGripGuard();
+            internal long scoredRevision,scoredEpoch;
+            internal ulong bindingGeneration;
+
+            // Only already-confirmed digits on a continuously owned vessel are
+            // eligible. Never feed a synthetic distance, a new Down or a foreign item.
+            int Retainable(DailyWorld world, int id, int ms, double now)
+            {
+                if(ms==0 || withdrawing || !world.Vessels || world.Tray || id<1 || id>2 || world.Fine[id] ||
+                   (mask&1)==0 || (measured&1)==0 || trend=="opening" ||
+                   !world.Executor.TryGetBinding(id,out var b) || !b.Valid || b.OwnerHand!=identity.Hand ||
+                   b.SourceEpoch!=identity.Epoch || identity.Revision<=b.SourceRevision ||
+                   b.AnchorTimestampS>=stamp || guard.Pending==DailyGripGuard.Kind.Anchor) return 0;
+                int use=0;
+                for(int i=0;i<5;i++)
+                {
+                    if(confirmed[i]!=id || (mask&measured&(1<<i))==0 || !best[i].Valid || best[i].ObjectId!=id ||
+                       !(best[i].SignedDistance<.005f) ||
+                       i!=0 && !Opposed(best[0].Normal,best[i].Normal)) continue;
+                    use|=1<<i;
+                }
+                if((use&1)==0 || use==1 || Confirmed(id,world))return 0;
+                if(guard.Read(DailyGripGuard.Kind.Support,ms,now,id,b.SourceEpoch,b.BindingGeneration,
+                    identity.Revision,true)!=DailyGripGuard.Outcome.Hold)return 0;
+                return use;
+            }
+
+            internal void Observe(VirtualHandHost host, DailyWorld w, bool visible,int ms,double now)
             {
                 ReadTrend();
                 bool valid = visible && skin.ReadDistalSkin(points, fingers);
@@ -235,8 +358,14 @@ namespace Neuralife.VirtualHand
                             if (!bounds.Contains(p)) continue;
                             ref var candidate = ref best[finger];
                             if (!w.Surfaces.Grip(col,p,out float gap,out var q,out var normal)) continue;
-                            if (finger!=0 && !(w.Knife && id==1) && (best[0].ObjectId!=id ||
-                                best[0].SignedDistance >= .004f || !Opposed(best[0].Normal,normal))) continue;
+                            if (finger!=0 && !(w.Knife && id==1))
+                            {
+                                if(best[0].ObjectId!=id || !Opposed(best[0].Normal,normal)) continue;
+                                if(best[0].SignedDistance>=.004f && !(ms>0 && w.Vessels && !w.Fine[id] &&
+                                    best[0].SignedDistance<.005f && confirmed[0]==id && confirmed[finger]==id &&
+                                    w.Executor.TryGetBinding(id,out var vessel) && vessel.OwnerHand==identity.Hand &&
+                                    vessel.SourceEpoch==identity.Epoch))continue;
+                            }
                             float depth = (p-q).sqrMagnitude;
                             if (gap > candidate.SignedDistance || (gap == candidate.SignedDistance && depth >= depths[finger])) continue;
                             depths[finger] = depth;
@@ -266,18 +395,32 @@ namespace Neuralife.VirtualHand
                         }
                     }
                 }
+                weakMask=Retainable(w,best[0].ObjectId,ms,now);
                 // A departing finger keeps its previous object ID for Up debounce.
                 // A switch to another object produces Cancel, never a fake release.
                 for (int i=0; i<5; ++i)
                 {
                     if (best[i].ObjectId == 0) best[i].ObjectId = previous[i];
                     else previous[i] = best[i].ObjectId;
-                    host.SubmitFingerContact(best[i], identity.Epoch, identity.Revision);
+                    if((weakMask&(1<<i))==0 || best[i].SignedDistance<.004f)
+                        host.SubmitFingerContact(best[i], identity.Epoch, identity.Revision);
                 }
                 target = best[0].SignedDistance < .004f ? best[0].ObjectId : 0;
             }
 
             readonly int[] previous = new int[5];
+
+            internal bool Confirmed(int id, DailyWorld w)
+            {
+                if(!Supported(id,w))return false;
+                if(!w.Vessels)return true;
+                if(confirmed[0]!=id || (measured&1)==0)return false;
+                for(int i=1;i<5;i++)
+                    if(confirmed[i]==id && (measured&(1<<i))!=0 && best[i].Valid &&
+                        best[i].ObjectId==id && best[i].SignedDistance<.004f &&
+                        Opposed(best[0].Normal,best[i].Normal))return true;
+                return false;
+            }
 
             internal bool Supported(int id, DailyWorld w)
             {

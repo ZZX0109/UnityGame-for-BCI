@@ -23,6 +23,9 @@ namespace Neuralife.VirtualHand
         {
             public double now, received, ageMs, stamp, anchorTime;
             public long dyn, sourceEpoch, epoch, revision, interrupts;
+            public int recoveryMs, weakMask, causeSide, causeObject;
+            public bool protection, collateral;
+            public string recovery, observation;
             public ulong physics, generation, record;
             public int side, count, bits, validDigits, mask, support, down, up, cancel, id, previousId;
             public bool focused, running, visible, wristValid, fresh, bound, validBinding, eligible, proposed, accepted;
@@ -37,8 +40,11 @@ namespace Neuralife.VirtualHand
             // Dynamic + physical samples, two sides. Keep pre-roll even after a window ends.
             readonly Snapshot[] rows = new Snapshot[2048];
             readonly string prefix;
-            int next, count, sequence;
-            double start = -1;
+            // Freeze completed windows in bounded memory. Avoid disk IO and
+            // serializing the executor while the user is moving a held body.
+            readonly Snapshot[] saved = new Snapshot[2048];
+            int next, count, sequence, stored, clipped;
+            double start = -1, latest = -1;
             bool off;
             internal Trace(string path) { prefix=path; }
             internal void Add(Snapshot row)
@@ -47,11 +53,26 @@ namespace Neuralife.VirtualHand
                 rows[next]=row;
                 next=(next+1)%rows.Length;
                 count=Math.Min(count+1,rows.Length);
-                if (row.signal!=null && start<0) start=row.now;
+                if (!string.IsNullOrEmpty(row.signal))
+                {
+                    if (start<0) start=row.now;
+                    latest=row.now;
+                }
             }
-            internal void Poll(double now, PhysicalGraspExecutor executor)
+
+            internal void Poll(double now, PhysicalGraspExecutor executor, bool held)
             {
-                if (start>=0 && now-start>=.5) Write(now,executor,"window");
+                if (off || start<0 || now-latest<.5) return;
+                if (!held) { Write(now,executor,"window"); return; }
+                // Preserve a full first-cause window even in a long static hold.
+                for(int j=0;j<count;j++)
+                {
+                    var r=rows[(next+rows.Length-count+j)%rows.Length];
+                    if(r.now<start-.5)continue;
+                    if(stored<saved.Length) saved[stored++]=r;
+                    else clipped++;
+                }
+                start=latest=-1;
             }
             internal void Write(double now, PhysicalGraspExecutor executor, string end)
             {
@@ -62,6 +83,7 @@ namespace Neuralife.VirtualHand
                 {
                     using (var file=new StreamWriter(path+".jsonl",false))
                     {
+                        for (int j=0;j<stored;j++) file.WriteLine(JsonUtility.ToJson(saved[j]));
                         for (int j=0;j<count;j++)
                         {
                             var r=rows[(next+rows.Length-count+j)%rows.Length];
@@ -70,14 +92,15 @@ namespace Neuralife.VirtualHand
                     }
                     if (executor && executor.Records.Count!=0)
                         File.WriteAllText(path+".executor.ndjson",executor.BuildNdjson());
-                    Debug.Log("[DailyGrip] "+path+".jsonl end="+end+" postMs="+(now-mark)*1000);
+                    Debug.Log("[DailyGrip] "+path+".jsonl end="+end+" clipped="+clipped+" postMs="+(now-(latest>=0?latest:mark))*1000);
                 }
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
                 {
                     off=true;
                     Debug.LogWarning("[DailyGrip] recording disabled: "+e.Message);
                 }
-                start=-1;
+                start=latest=-1;
+                stored=clipped=0;
                 if (end!="window") count=next=0;
             }
         }
@@ -115,6 +138,10 @@ namespace Neuralife.VirtualHand
             Hand h=hands[side];
             bool sample=phase=="sample" && h.fresh;
             var r=new Snapshot {
+                protection=protection,recoveryMs=practiceMs,weakMask=sample?h.weakMask:0,
+                recovery=h.guard.Pending==DailyGripGuard.Kind.None?null:
+                    h.guard.Pending==DailyGripGuard.Kind.Anchor?"anchor":"support",
+                causeSide=FaultSide,causeObject=FaultObject,
                 now=now,phase=phase,source=offline?"REPLAY":"LIVE",task=task,side=side,focused=focused,
                 running=running,visible=world.Tracking[side],dyn=dyn,sourceEpoch=sourceEpoch,epoch=h.identity.Epoch,
                 revision=h.identity.Revision,stamp=h.stamp,physics=world.Executor.LastPhysicsStepSequence,
@@ -128,6 +155,8 @@ namespace Neuralife.VirtualHand
             };
             r.wristValid=f.TryGetJoint(XRHandJointID.Wrist,out r.wrist);
             r.validDigits=DigitMask(r.bits);
+            r.observation=!focused?"FocusLost":!running?"SessionLost":r.count==0?"TrackingLost":
+                r.count<26?"Partial":sample?"Fresh":phase=="sample"?"NoNewFrame":"Snapshot";
             r.received=f.ReceivedFrame<0?-1:f.UpdatedAt;
             r.ageMs=r.received<0 || offline?-1:(now-r.received)*1000;
             var records=world.Executor.Records;
@@ -135,7 +164,7 @@ namespace Neuralife.VirtualHand
             {
                 var last=records[records.Count-1];
                 r.record=last.record_sequence;
-                r.physical=last.terminal;
+                if (last.hand==(side==0?"Left":"Right")) r.physical=last.terminal;
             }
             for(int id=1;id<=2;id++)
             {
@@ -159,6 +188,14 @@ namespace Neuralife.VirtualHand
                 break;
             }
             if (r.id==0) r.id=h.traceOwner>0?h.traceOwner:h.target;
+            r.collateral=phase=="before-clear" && r.bound && FaultObject>0 && FaultObject!=r.id;
+            if(phase=="physics" && r.previousId>0 && !r.bound)
+                r.signal="ConstraintLost";
+            if(!r.bound && phase=="sample" && h.proposed)
+            {
+                r.candidate=h.attempt;
+                r.anchor=h.before;
+            }
             if (r.id>0 && world.Bodies.TryGetValue(r.id,out var rb))
             {
                 r.actual=new Pose(rb.position,rb.rotation);

@@ -79,14 +79,17 @@ namespace Neuralife.VirtualHand
                    body.velocity.sqrMagnitude<.001f && body.angularVelocity.sqrMagnitude<.04f;
         }
 
-        public TaskResult Tick(DailyWorld w, float dt)
+        public TaskResult Tick(DailyWorld w, float dt) => Advance(w,dt,true);
+        internal void UnscoredStep(DailyWorld w,float dt) => Advance(w,dt,false);
+
+        TaskResult Advance(DailyWorld w, float dt, bool score)
         {
             var mouth = bottle.position+bottle.transform.up*Spout+Vector3.ProjectOnPlane(Vector3.down,bottle.transform.up).normalized*.042f;
             var center = cup.position+cup.transform.up*Rim;
             float angle = Vector3.Angle(Vector3.up,bottle.transform.up);
             float tilt = Vector3.Angle(Vector3.up,cup.transform.up);
             bool hit = Receiver(mouth,center,cup.transform.up,out float distance,out float miss);
-            float flow = done ? 0 : Transfer(angle,dt,hit,w.BothHeld,tilt);
+            float flow = done ? 0 : Transfer(angle,dt,hit,score && w.BothHeld,tilt);
             jet.gameObject.SetActive(flow>0);
             if (flow>0)
             {
@@ -103,7 +106,8 @@ namespace Neuralife.VirtualHand
             milk.localPosition = Vector3.up*(.004f+h*.5f);
             milk.localScale = new Vector3(.083f,Mathf.Max(.00001f,h*.5f),.083f);
             if (Controlled<Goal || angle>70) returned = false;
-            else if (w.BothHeld && angle<15 && tilt<15) returned = true;
+            else if (score && w.BothHeld && angle<15 && tilt<15) returned = true;
+            if (!score) return default;
             bool resting = returned && !w.Held(1) && !w.Held(2) && angle<15 && tilt<15 &&
                            w.Released(1) && w.Released(2) && OnTable(w,bottle) && OnTable(w,cup);
             restTime = resting ? restTime+dt : 0;

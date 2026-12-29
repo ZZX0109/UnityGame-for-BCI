@@ -65,6 +65,7 @@ namespace Neuralife.VirtualHand
             float previous, releasedFor;
             Vector3 previousLidDirection;
             bool continuing;
+            internal void BreakContinuity() { continuing=false;releasedFor=0; }
             Pose reference;
 
             internal string Step(Pose body, Pose lid, bool both, bool lidHeld, bool released,
@@ -129,6 +130,8 @@ namespace Neuralife.VirtualHand
                 return "turn";
             }
         }
+
+        internal void BreakContinuity() => thread.BreakContinuity();
 
         public TaskResult Tick(DailyWorld w, float dt)
         {

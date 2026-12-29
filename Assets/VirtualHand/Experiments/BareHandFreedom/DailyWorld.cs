@@ -101,7 +101,7 @@ namespace Neuralife.VirtualHand
             Ids.Add(id);
         }
 
-        internal void BindPhysics()
+        internal void BindPhysics(bool guardVesselBase=false)
         {
             Surfaces.Build(this);
             var profiles = new PhysicalGraspBody[2];
@@ -114,6 +114,9 @@ namespace Neuralife.VirtualHand
                 p.body = rb;
                 p.massKg = rb.mass;
                 p.colliders = rb.GetComponentsInChildren<Collider>();
+                // The thin convex mesh base can cross the tabletop in one
+                // physics step. Preserve its speculative contacts after release.
+                p.UseSpeculativeCcd = guardVesselBase && Vessels;
                 p.solverIterations = rb.solverIterations;
                 p.solverVelocityIterations = rb.solverVelocityIterations;
                 // The handles are welded to a single deck. Opposing wrist rolls

@@ -11,6 +11,8 @@ namespace Neuralife.VirtualHand
         readonly Image progress;
         readonly Font font;
         int hovered = -1;
+        int lastStatus=-1;
+        string lastFeedback;
         float dwell;
         static readonly Color Ink = new Color(.05f,.11f,.17f,.96f);
         static readonly Color Active = new Color(.01f,.44f,.43f);
@@ -82,20 +84,25 @@ namespace Neuralife.VirtualHand
             return before<1.3f && dwell>=1.3f ? idx : -1;
         }
 
-        public void Show(DailyTaskLab.Activity activity,TaskResult result,DailyWorld world,bool offline,string error)
+        public void Show(DailyTaskLab.Activity activity,TaskResult result,DailyWorld world,bool offline,string error,string feedback=null,bool practice=false)
         {
             for (int i=0; i<6; i++)
                 tabs[i].color = i==hovered ? new Color(.14f,.37f,.6f) :
                     i==(int)activity ? Active : new Color(.12f,.21f,.30f);
             hint.text = error ?? result.hint;
             hint.color = result.success ? Color.cyan : Color.white;
+            int status=(offline?1:0)|(world.Tracked(true)?2:0)|(world.Tracked(false)?4:0)|
+                (world.Held(1)?8:0)|(world.Held(2)?16:0)|(world.Tray?32:0)|(practice?64:0);
+            if(status==lastStatus && lastFeedback==feedback)return;
+            lastStatus=status;
+            lastFeedback=feedback;
             string grip = world.Tray ? (world.Held(1) ? "左边已抓取" : "左边未抓取") +
                 (world.Held(2) ? "    右边已抓取" : "    右边未抓取") :
                 world.BothHeld ? "双手已抓取" : world.Held(1)||world.Held(2) ? "单手已抓取" : "未抓取";
             state.text = (offline ? "回放" : "实时") +
                 (world.Tracked(true) ? "    左手已跟踪" : "    等待左手") +
                 (world.Tracked(false) ? "    右手已跟踪" : "    等待右手") +
-                "    " + grip +
+                "    " + (feedback??grip) + (practice?"  Practice":"  Strict") +
                 (offline ? "" : "    对准按钮停留切换");
         }
     }

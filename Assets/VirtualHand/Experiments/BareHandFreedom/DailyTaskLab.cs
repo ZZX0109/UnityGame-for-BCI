@@ -22,6 +22,11 @@ namespace Neuralife.VirtualHand
         [Tooltip("Blank for OpenXR. For offline playback select an unmodified paired JSONL hand recording.")]
         public string replayPath;
         public bool recordMetrics;
+        [Tooltip("Guard isolated candidate rejection. Disable only for original behavior comparisons.")]
+        public bool guardGrip=true;
+        [Tooltip("Practice-only vessel support recovery in milliseconds (0, 30, 50, 65).")]
+        public int practiceRecoveryMs;
+        internal bool Practice => guardGrip && DailyGripGuard.Window(practiceRecoveryMs)>0;
 
         internal DailyWorld World { get; private set; }
         internal DailyInteraction Interaction { get; private set; }
@@ -55,7 +60,7 @@ namespace Neuralife.VirtualHand
                     Offline,terminal);
             }
             if (phase=="reset" || phase=="pause" || phase=="stop") trace.Write(now,World.Executor,phase);
-            else trace.Poll(now,World.Executor);
+            else trace.Poll(now,World.Executor,World.Held(1)||World.Held(2));
         }
 
         int variant, steps;
@@ -74,6 +79,8 @@ namespace Neuralife.VirtualHand
                 initialTask = (Activity)Mathf.Clamp(intent.Call<int>("getIntExtra", "dailyTask", (int)initialTask),0,4);
                 if (intent.Call<bool>("getBooleanExtra","dailyReplay",false))
                     replayPath = Path.Combine(Application.persistentDataPath,"hand-contact.jsonl");
+                guardGrip=intent.Call<bool>("getBooleanExtra","dailyGripGuard",guardGrip);
+                practiceRecoveryMs=DailyGripGuard.Window(intent.Call<int>("getIntExtra","dailyPracticeMs",practiceRecoveryMs));
                 traceEnabled = intent.Call<bool>("getBooleanExtra","dailyGripTrace",false);
                 recordMetrics = intent.Call<bool>("getBooleanExtra","dailyMetrics",recordMetrics);
             }
@@ -180,11 +187,14 @@ namespace Neuralife.VirtualHand
             World.Table = World.Part(table,PrimitiveType.Cube,"Work surface",Vector3.down*.022f,
                 new Vector3(.86f,.044f,.52f),new Color(.28f,.35f,.40f)).GetComponent<Collider>();
             task.Build(World);
-            World.BindPhysics();
-            Interaction = new DailyInteraction(Host,World,leftSkin,rightSkin);
+            World.BindPhysics(guardGrip);
+            Host.ConfigureVesselContinuation(Practice && World.Vessels);
+            Interaction = new DailyInteraction(Host,World,leftSkin,rightSkin) {
+                protection=guardGrip,practiceMs=Practice?practiceRecoveryMs:0,replay=Offline
+            };
             Result = task.Tick(World,0f);
             panel = new DailyPanel(table,view,font);
-            panel.Show(Current,Result,World,Offline,Error);
+            panel.Show(Current,Result,World,Offline,Error,Interaction.Feedback,Practice && World.Vessels);
         }
 
         void Update()
@@ -222,6 +232,7 @@ namespace Neuralife.VirtualHand
             }
             input.IsRunning = Offline ? !Finished : !paused && Application.isFocused &&
                 source.HandSubsystemRunning && OpenXRUtility.IsSessionFocused;
+            if(!Offline && !input.IsRunning && guardGrip) SuspendSession();
             if (!positioned && (input.IsRunning || Finished || Application.isEditor))
             {
                 positioned = true;
@@ -256,22 +267,57 @@ namespace Neuralife.VirtualHand
             {
                 try
                 {
+#if UNITY_EDITOR
+                    long gc=GC.GetAllocatedBytesForCurrentThread();
+                    long start=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
                     Interaction.Sample(arms,head);
+#if UNITY_EDITOR
+                    sampleUs=ElapsedUs(start);
+                    sampleBytes=GC.GetAllocatedBytesForCurrentThread()-gc;
+#endif
                     Capture("sample");
                     if (Interaction.Fault != null) Fail(Interaction.Fault);
                 }
                 catch (InvalidOperationException e) { Fail(e.Message); }
             }
             if (Error!=null) Capture("after-failure");
-            panel.Show(Current,Result,World,Offline,Error);
+            panel.Show(Current,Result,World,Offline,Error,Interaction.Feedback,Practice && World.Vessels);
         }
+
+#if UNITY_EDITOR
+        // Editor profiling for the paired software replay only. Exclude the
+        // test harness and trace export. Report host work separately from PhysX.
+        internal double sampleUs,executorUs;
+        internal long sampleBytes,executorBytes;
+        static double ElapsedUs(long start) =>
+            (System.Diagnostics.Stopwatch.GetTimestamp()-start)*(1000000d/System.Diagnostics.Stopwatch.Frequency);
+#endif
 
         void FixedUpdate()
         {
             if (World == null || Error != null || Finished || !input.IsRunning) return;
+#if UNITY_EDITOR
+            long gc=GC.GetAllocatedBytesForCurrentThread();
+            long start=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
             World.Executor.PhysicsStep(Time.fixedDeltaTime);
+#if UNITY_EDITOR
+            executorUs=ElapsedUs(start);
+            executorBytes=GC.GetAllocatedBytesForCurrentThread()-gc;
+#endif
             Capture("physics");
-            if (Interaction.LostBinding()) { Fail("Constraint lost"); return; }
+            try
+            {
+                if (!Interaction.ResolveDrops()) { Fail(Interaction.Fault??"Constraint lost"); return; }
+            }
+            catch(InvalidOperationException e) { Fail(e.Message);return; }
+            if(!Interaction.AllowScore())
+            {
+                if(task is PourTask pour)pour.UnscoredStep(World,Time.fixedDeltaTime);
+                if(task is BottleCapTask cap && Interaction.BlockScore)cap.BreakContinuity();
+                return;
+            }
             Result = task.Tick(World,Time.fixedDeltaTime);
             steps++;
             if (writer == null) return;
@@ -344,14 +390,31 @@ namespace Neuralife.VirtualHand
         {
             Capture("before-clear",reason);
             World.Executor.ReleaseAll();
-            Error = "接触中断，请重置";
+            Error = Interaction.Failure(reason)+"，请重置";
             Debug.LogWarning("[Daily] " + reason);
             writer?.Flush();
+        }
+
+        // Focus callbacks can arrive between the last Update and a suspended
+        // application. Do not let an old binding cross the session boundary.
+        void SuspendSession()
+        {
+            if (!guardGrip || World==null || Error!=null || Finished || !(World.Held(1)||World.Held(2))) return;
+            input.IsRunning=false;
+            Host.IsEnabled=false;
+            try { Fail("SessionLost"); }
+            finally { Host.IsEnabled=true; }
+        }
+
+        void OnApplicationFocus(bool focused)
+        {
+            if(!focused && !Offline) SuspendSession();
         }
 
         void OnApplicationPause(bool value)
         {
             paused = value;
+            if (value && !Offline) SuspendSession();
             if (value) { Capture("pause","SessionPaused"); writer?.Flush(); }
         }
 
