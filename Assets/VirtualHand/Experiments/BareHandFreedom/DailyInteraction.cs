@@ -12,8 +12,11 @@ namespace Neuralife.VirtualHand
 {
     // The display solver never supplies contact authority. Only routed samples can
     // enter the Host. Physics consumes the newest approved target at its own step.
-    internal sealed class DailyInteraction
+    internal sealed partial class DailyInteraction
     {
+#if UNITY_EDITOR
+        internal static Func<int,Pose,Pose> TestAnchor;
+#endif
         readonly VirtualHandHost host;
         readonly DailyWorld world;
         readonly GraspConstraintCommandMapper mapper;
@@ -51,6 +54,9 @@ namespace Neuralife.VirtualHand
             {
                 var h = hands[i];
                 h.motion = "idle";
+                h.action=h.refusal=h.cause=null;
+                h.down=h.up=h.cancel=h.eventId=h.measured=0;
+                h.proposed=h.accepted=false;
                 h.fresh = host.TryGetContactFrame(i == 0 ? SeatedHandSide.Left : SeatedHandSide.Right,
                     out var frame, out long epoch, out long revision);
                 if (h.fresh)
@@ -88,7 +94,9 @@ namespace Neuralife.VirtualHand
             {
                 var h = hands[(int)edge.Hand];
                 int bit = 1 << (int)edge.Finger;
-                if (edge.Type == FingerContactEventType.Down) h.mask |= bit;
+                if (edge.Type == FingerContactEventType.Down) { h.down|=bit; h.mask |= bit; }
+                if (edge.Type == FingerContactEventType.Up) h.up|=bit;
+                if (edge.Type == FingerContactEventType.Cancel) { h.cancel|=bit; h.cause=edge.CancelReason.ToString(); }
                 if (edge.Type == FingerContactEventType.Up || edge.Type == FingerContactEventType.Cancel)
                     h.mask &= ~bit;
             }
@@ -97,6 +105,9 @@ namespace Neuralife.VirtualHand
                 if (t.Type == GraspTransitionType.HandoverPending || t.Type == GraspTransitionType.HandoverAborted)
                     continue;
                 Hand h = hands[(int)t.OwnerHand];
+                h.action=t.Type.ToString();
+                h.eventId=t.ObjectId;
+                h.cause=t.Reason.ToString();
                 var body = world.Bodies[t.ObjectId];
                 var obs = new GraspConstraintObservation(h.identity, new Pose(body.position, body.rotation), h.palm);
                 var result = mapper.Submit(t, obs);
@@ -119,9 +130,19 @@ namespace Neuralife.VirtualHand
                 // During the Up debounce, keep the last accepted anchor instead
                 // of pulling a released pen/cap along with the departing wrist.
                 if (!h.Supported(id,world)) { h.reference = default; continue; }
-                if (!world.Executor.UpdateAuthorizedAnchor(h.identity, h.palm, h.stamp, out var refusal))
+                Pose proposal=h.palm;
+#if UNITY_EDITOR
+                if (TestAnchor!=null) proposal=TestAnchor(id,proposal);
+#endif
+                h.proposed=true;
+                h.attempt=new Pose(proposal.position+proposal.rotation*binding.PalmRelativePositionM,
+                    proposal.rotation*binding.PalmRelativeRotationXyzw);
+                h.before=new Pose(binding.DesiredWorldPositionM,binding.DesiredWorldRotationXyzw);
+                h.accepted=world.Executor.UpdateAuthorizedAnchor(h.identity, proposal, h.stamp, out var refusal);
+                if (!h.accepted)
                 {
-                    Fault = refusal.ToString();
+                    h.refusal=refusal.ToString();
+                    Fault = h.refusal;
                     return;
                 }
                 if (!world.Tray && !(world.Knife && id == 2)) h.DriveFingers(world, binding);
@@ -143,7 +164,23 @@ namespace Neuralife.VirtualHand
             internal readonly BareHandJointFrame frame = new BareHandJointFrame();
             internal readonly ElenaSkinContactSampler skin;
             internal readonly Transform[] tipBones = new Transform[5];
-            internal bool fresh;
+            internal bool fresh, proposed, accepted, traceWeak;
+            internal int down, up, cancel, measured, eventId, traceOwner;
+            internal string action, cause, refusal, trend;
+            internal float spread, curl;
+            internal Pose before, attempt;
+            long lastEpoch;
+            internal void ReadTrend()
+            {
+                float c=0f;
+                for (int j=1;j<5;j++) {var a=frame.GetFingerAngles(j);c+=a.Middle+a.Distal;}
+                float distance=frame.PinchDistanceM;
+                trend=lastEpoch!=identity.Epoch?"unknown":c<curl && distance>spread?"opening":
+                    c>curl && distance<spread?"closing":"mixed";
+                lastEpoch=identity.Epoch;
+                curl=c;
+                spread=distance;
+            }
             internal int mask, target;
             internal string motion;
             internal Pose palm;
@@ -167,6 +204,7 @@ namespace Neuralife.VirtualHand
 
             internal void Observe(VirtualHandHost host, DailyWorld w, bool visible)
             {
+                ReadTrend();
                 bool valid = visible && skin.ReadDistalSkin(points, fingers);
                 if (valid) palm = new Pose(skin.PalmReference.position, skin.PalmReference.rotation);
                 for (int i=0; i<5; ++i)
@@ -206,6 +244,7 @@ namespace Neuralife.VirtualHand
                             candidate.Point = q;
                             candidate.Normal = normal;
                             candidate.ObjectId = id;
+                            measured |= 1<<finger;
                         }
                     }
                     int rail = best[0].ObjectId;
@@ -219,6 +258,7 @@ namespace Neuralife.VirtualHand
                             if (!w.Surfaces.UnderRail(rail,points[j],out var gap,out var q,out var n) ||
                                 gap>=best[finger].SignedDistance || !Opposed(best[0].Normal,n)) continue;
                             best[finger].ObjectId = rail;
+                            measured |= 1<<finger;
                             best[finger].SignedDistance = gap;
                             best[finger].Point = q;
                             best[finger].Normal = n;

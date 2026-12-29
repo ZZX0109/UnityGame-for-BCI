@@ -39,6 +39,25 @@ namespace Neuralife.VirtualHand
         StreamReader reader;
         StreamWriter writer;
         Pose? head;
+        DailyInteraction.Trace trace;
+        bool traceEnabled;
+        string traceTask;
+        void Capture(string phase,string terminal=null)
+        {
+            if (trace==null || Interaction==null || World==null || !World.Executor) return;
+            double now=Offline?Time.unscaledTimeAsDouble:Time.realtimeSinceStartupAsDouble;
+            for(int i=0;i<2;i++)
+            {
+                var f=Offline?(i==0?left:right):(i==0?source.Left:source.Right);
+                Interaction.ObserveTrace(trace,i,f,traceTask,phase,now,Offline?f.ReceivedFrame:source.DynamicSequence,
+                    input.GetSourceEpoch(i==0?SeatedHandSide.Left:SeatedHandSide.Right),
+                    input.IsRunning,Offline||(!paused && Application.isFocused && OpenXRUtility.IsSessionFocused),
+                    Offline,terminal);
+            }
+            if (phase=="reset" || phase=="pause" || phase=="stop") trace.Write(now,World.Executor,phase);
+            else trace.Poll(now,World.Executor);
+        }
+
         int variant, steps;
         float originalDelta;
         double previousTime = double.NaN;
@@ -55,6 +74,7 @@ namespace Neuralife.VirtualHand
                 initialTask = (Activity)Mathf.Clamp(intent.Call<int>("getIntExtra", "dailyTask", (int)initialTask),0,4);
                 if (intent.Call<bool>("getBooleanExtra","dailyReplay",false))
                     replayPath = Path.Combine(Application.persistentDataPath,"hand-contact.jsonl");
+                traceEnabled = intent.Call<bool>("getBooleanExtra","dailyGripTrace",false);
                 recordMetrics = intent.Call<bool>("getBooleanExtra","dailyMetrics",recordMetrics);
             }
 #endif
@@ -73,6 +93,22 @@ namespace Neuralife.VirtualHand
                 source.enabled = false;
                 var driver = view.GetComponent<UnityEngine.InputSystem.XR.TrackedPoseDriver>();
                 if (driver) driver.enabled = false;
+            }
+            string traceDirectory=Application.persistentDataPath;
+#if UNITY_EDITOR
+            string root=Environment.GetEnvironmentVariable("NEURALIFE_PICO_GRIP_TRACE");
+            if(Offline && !string.IsNullOrEmpty(root))
+            {
+                traceEnabled=true;
+                traceDirectory=Directory.CreateDirectory(root).FullName;
+            }
+#endif
+            if (traceEnabled || recordMetrics)
+            {
+                string target=Path.Combine(traceDirectory,
+                    "grip-"+(Offline?"replay-":"live-")+DateTime.UtcNow.Ticks);
+                trace=new DailyInteraction.Trace(target);
+                Debug.Log("[DailyGrip] prefix="+target);
             }
             if (recordMetrics)
             {
@@ -113,6 +149,7 @@ namespace Neuralife.VirtualHand
         {
             if (World != null)
             {
+                Capture("reset","TaskReset");
                 Host.IsEnabled = false;
                 Host.DrainGraspTransitions();
                 Host.DrainFingerContactEvents();
@@ -123,6 +160,7 @@ namespace Neuralife.VirtualHand
             }
             if (!Finished) Error = null;
             Current = activity;
+            traceTask=activity.ToString();
             task = activity switch
             {
                 Activity.PenCap => new PenCapTask(variant++),
@@ -203,6 +241,7 @@ namespace Neuralife.VirtualHand
             {
                 if (!playbackStopped)
                 {
+                    Capture("stop","ReplayEnd");
                     playbackStopped = true;
                     Time.captureDeltaTime = originalDelta;
                     World.Executor.ReleaseAll();
@@ -218,10 +257,12 @@ namespace Neuralife.VirtualHand
                 try
                 {
                     Interaction.Sample(arms,head);
+                    Capture("sample");
                     if (Interaction.Fault != null) Fail(Interaction.Fault);
                 }
                 catch (InvalidOperationException e) { Fail(e.Message); }
             }
+            if (Error!=null) Capture("after-failure");
             panel.Show(Current,Result,World,Offline,Error);
         }
 
@@ -229,6 +270,7 @@ namespace Neuralife.VirtualHand
         {
             if (World == null || Error != null || Finished || !input.IsRunning) return;
             World.Executor.PhysicsStep(Time.fixedDeltaTime);
+            Capture("physics");
             if (Interaction.LostBinding()) { Fail("Constraint lost"); return; }
             Result = task.Tick(World,Time.fixedDeltaTime);
             steps++;
@@ -300,6 +342,7 @@ namespace Neuralife.VirtualHand
 
         void Fail(string reason)
         {
+            Capture("before-clear",reason);
             World.Executor.ReleaseAll();
             Error = "接触中断，请重置";
             Debug.LogWarning("[Daily] " + reason);
@@ -309,11 +352,12 @@ namespace Neuralife.VirtualHand
         void OnApplicationPause(bool value)
         {
             paused = value;
-            if (value) writer?.Flush();
+            if (value) { Capture("pause","SessionPaused"); writer?.Flush(); }
         }
 
         void OnDestroy()
         {
+            Capture("stop","SessionEnd");
             if (World != null && World.Executor) World.Executor.ReleaseAll();
             if (leftSkin && leftSkin.handDriver) leftSkin.handDriver.UsesTrackedJointSkin = false;
             if (rightSkin && rightSkin.handDriver) rightSkin.handDriver.UsesTrackedJointSkin = false;
