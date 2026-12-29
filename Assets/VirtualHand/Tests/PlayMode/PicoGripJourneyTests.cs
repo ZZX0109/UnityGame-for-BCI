@@ -228,9 +228,9 @@ namespace Neuralife.VirtualHand.PlayTests
                     // The same slot is used by both arms, including reversed order.
                     Assert.AreEqual(.02f,oldStep);
                     Assert.AreEqual(1f,Time.timeScale);
-                    double target=((attempt-1)*13%36+.5)*oldStep/36;
+                    double phaseTarget=((attempt-1*13%36+.5)*oldStep/36;
                     double offset=Time.timeAsDouble-Time.fixedTimeAsDouble;
-                    Time.captureDeltaTime=(float)(oldStep+(target-offset+oldStep)%oldStep);
+                    Time.captureDeltaTime=(float)(oldStep+(phaseTarget-offset+oldStep)%oldStep);
                     yield return null;
                     Time.captureDeltaTime=1f/Rate;
                 }
