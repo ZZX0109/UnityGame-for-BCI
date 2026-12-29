@@ -141,6 +141,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         readonly PhysicalGraspExecutor _executor;
         readonly bool[] _hasHeld;
         readonly bool _looseProps;
+        internal bool SideGripApproach { get; set; }
         bool _passiveSupport;
         int _passiveReceivers;
         readonly ManualGraspFeedback[] _feedback;
@@ -148,7 +149,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
 
         // Reserve the final steps for the wrist after the original elbow-pole
         // solve. This does not change reach, ROM or pose tolerances.
-        internal static void RefineWrist(ref UpperLimbIkOptions options)
+        static void RefineWrist(ref UpperLimbIkOptions options)
         {
             int extra = Mathf.Max(0,8-options.wristRefinementIterations);
             options.wristRefinementIterations += extra;
@@ -396,6 +397,24 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     command.rotation=Quaternion.RotateTowards(Quaternion.identity,upright,1.5f)*command.rotation;
                 }
                 Arms.ikOptions.orientationWeightM=.025f;
+            }
+            if(SideGripApproach && degrees==0f && offset.sqrMagnitude>0f)
+            {
+                bool loaded=false;
+                foreach(var item in Bodies)
+                    if(Host.TryGetGraspOwner(item.ObjectId,out var holder) && (int)holder==index)
+                    {
+                        loaded=true;
+                        break;
+                    }
+                // During an empty translating approach the rotation is a secondary
+                // objective. Preserve reach, ROM, both final pose tests and the
+                // normal weight for loaded hands and deliberate wrist rotation.
+                if(!loaded)
+                {
+                    RefineWrist(ref Arms.ikOptions);
+                    Arms.ikOptions.orientationWeightM=.025f;
+                }
             }
             bool accepted;
             UpperLimbIkResult result;
