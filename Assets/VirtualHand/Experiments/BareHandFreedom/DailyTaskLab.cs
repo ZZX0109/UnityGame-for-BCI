@@ -26,6 +26,8 @@ namespace Neuralife.VirtualHand
         public bool guardGrip=true;
         [Tooltip("Practice-only vessel support recovery in milliseconds (0, 30, 50, 65).")]
         public int practiceRecoveryMs;
+        [Tooltip("Use the firmer paired-cylinder profile only during guarded pouring practice.")]
+        public bool firmVessels;
         internal bool Practice => guardGrip && DailyGripGuard.Window(practiceRecoveryMs)>0;
 
         internal DailyWorld World { get; private set; }
@@ -81,6 +83,7 @@ namespace Neuralife.VirtualHand
                     replayPath = Path.Combine(Application.persistentDataPath,"hand-contact.jsonl");
                 guardGrip=intent.Call<bool>("getBooleanExtra","dailyGripGuard",guardGrip);
                 practiceRecoveryMs=DailyGripGuard.Window(intent.Call<int>("getIntExtra","dailyPracticeMs",practiceRecoveryMs));
+                firmVessels=intent.Call<bool>("getBooleanExtra","dailyFirmVessels",firmVessels);
                 traceEnabled = intent.Call<bool>("getBooleanExtra","dailyGripTrace",false);
                 recordMetrics = intent.Call<bool>("getBooleanExtra","dailyMetrics",recordMetrics);
             }
@@ -187,7 +190,7 @@ namespace Neuralife.VirtualHand
             World.Table = World.Part(table,PrimitiveType.Cube,"Work surface",Vector3.down*.022f,
                 new Vector3(.86f,.044f,.52f),new Color(.28f,.35f,.40f)).GetComponent<Collider>();
             task.Build(World);
-            World.BindPhysics(guardGrip);
+            World.BindPhysics(guardGrip,firmVessels,practiceRecoveryMs);
             Host.ConfigureVesselContinuation(Practice && World.Vessels);
             Interaction = new DailyInteraction(Host,World,leftSkin,rightSkin) {
                 protection=guardGrip,practiceMs=Practice?practiceRecoveryMs:0,replay=Offline

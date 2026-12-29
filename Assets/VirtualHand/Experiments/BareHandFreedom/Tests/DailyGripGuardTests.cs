@@ -10,6 +10,19 @@ namespace Neuralife.VirtualHand
 {
     public sealed class DailyGripGuardTests
     {
+        [TestCase(true,true,true,0,false)]
+        [TestCase(true,true,true,49,false)]
+        [TestCase(false,true,true,50,false)]
+        [TestCase(true,false,true,50,false)]
+        [TestCase(true,true,false,50,false)]
+        [TestCase(true,true,true,30,true)]
+        [TestCase(true,true,true,50,true)]
+        [TestCase(true,true,true,65,true)]
+        public void FirmerVesselsRequireExplicitGuardedPractice(bool vessels,bool guard,bool requested,int window,bool firm)
+        {
+            Assert.AreEqual(firm,DailyWorld.UseFirmDrive(vessels,guard,requested,window));
+        }
+
         [TestCase(60)]
         [TestCase(72)]
         [TestCase(90)]

@@ -101,8 +101,14 @@ namespace Neuralife.VirtualHand
             Ids.Add(id);
         }
 
-        internal void BindPhysics(bool guardVesselBase=false)
+        internal bool FirmVessels { get; private set; }
+        internal const float CylinderSpring=14000f;
+        internal static bool UseFirmDrive(bool vessels,bool guarded,bool requested,int practiceMs) =>
+            vessels && guarded && requested && DailyGripGuard.Window(practiceMs)>0;
+
+        internal void BindPhysics(bool guardVesselBase=false,bool firmRequested=false,int practiceMs=0)
         {
+            FirmVessels=UseFirmDrive(Vessels,guardVesselBase,firmRequested,practiceMs);
             Surfaces.Build(this);
             var profiles = new PhysicalGraspBody[2];
             for (int id = 1; id <= 2; ++id)
@@ -117,6 +123,9 @@ namespace Neuralife.VirtualHand
                 // The thin convex mesh base can cross the tabletop in one
                 // physics step. Preserve its speculative contacts after release.
                 p.UseSpeculativeCcd = guardVesselBase && Vessels;
+                // Match the bilateral cylinder's compliance for an opt-in practice
+                // comparison. Retain gravity, wrist targets, force caps and slip limits.
+                if(FirmVessels)p.linearSpring=CylinderSpring;
                 p.solverIterations = rb.solverIterations;
                 p.solverVelocityIterations = rb.solverVelocityIterations;
                 // The handles are welded to a single deck. Opposing wrist rolls

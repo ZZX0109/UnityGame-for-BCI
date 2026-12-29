@@ -203,6 +203,11 @@ namespace Neuralife.VirtualHand.PlayTests
                 Lab.GetField("replayPath").SetValue(lab,source);
                 if(legacy)Lab.GetField("guardGrip").SetValue(lab,false);
                 if(action==Action.SwitchFinger || action==Action.BandProbe)Lab.GetField("practiceRecoveryMs").SetValue(lab,50);
+                if(study=="Firm"||study=="Normal")
+                {
+                    Lab.GetField("practiceRecoveryMs").SetValue(lab,50);
+                    Lab.GetField("firmVessels").SetValue(lab,study=="Firm");
+                }
                 if(IsBand(action))Lab.GetField("practiceRecoveryMs").SetValue(lab,int.Parse(action.ToString().Substring(4)));
                 if(Environment.GetEnvironmentVariable("NEURALIFE_GRIP_METRICS")=="1")
                     Lab.GetField("recordMetrics").SetValue(lab,true);
@@ -223,6 +228,20 @@ namespace Neuralife.VirtualHand.PlayTests
                 var world=Get(lab,"World");
                 var bodies=(Dictionary<int,Rigidbody>)Get(world,"Bodies");
                 var cup=bodies[1].GetComponent<PhysicalGraspBody>();
+                if(study=="Firm"||study=="Normal")
+                {
+                    bool active=study=="Firm" && action!=Action.Band0;
+                    Assert.AreEqual(active,(bool)Get(world,"FirmVessels"));
+                    foreach(int id in new[]{1,2})
+                    {
+                        var profile=bodies[id].GetComponent<PhysicalGraspBody>();
+                        Assert.AreEqual(active?14000f:1200f,profile.linearSpring);
+                        Assert.AreEqual(2*Mathf.Sqrt(profile.linearSpring*profile.massKg),profile.linearDamper,1e-4f);
+                        Assert.True(bodies[id].useGravity);
+                        Assert.AreEqual(80f,profile.maxForceN);
+                        Assert.AreEqual(.08f,profile.maxSlipM);
+                    }
+                }
                 if(study=="Spring")
                 {
                     // Isolated stiffness probe, never shipped or used for normal acceptance.
@@ -520,6 +539,11 @@ namespace Neuralife.VirtualHand.PlayTests
             if(string.IsNullOrWhiteSpace(destination))Assert.Ignore("Requires NEURALIFE_DAILY_OUTPUT for synthetic-only observations");
             // Diagnostics can share the exact action with acceptance trials.
             // Keep both arms below their own experiment directory.
+            if(Environment.GetEnvironmentVariable("NEURALIFE_GRIP_COMPARE_FIRM")=="1")
+            {
+                Assert.IsNull(study,"Compare only one drive setting at a time");
+                study="Firm";
+            }
             if(study!=null)destination=Path.Combine(destination,"Probe"+study);
             destination=Path.Combine(destination,"PicoGrip");
             var failures=new List<string>();
@@ -542,7 +566,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 bool reference=study!=null && (i+order)%2==1;
                 string root=legacy || priorOpening || reference?Path.Combine(Path.GetDirectoryName(destination),
                     legacy?"Legacy":"Reference","PicoGrip"):destination;
-                yield return Once(action,root,i,legacy,priorOpening,reference?null:study);
+                yield return Once(action,root,i,legacy,priorOpening,reference?(study=="Firm"?"Normal":null):study);
                 string result=File.ReadAllText(Path.Combine(root,action+"-"+i,"result.txt"));
                 bool success=result.EndsWith("result=ok",StringComparison.Ordinal);
                 if(legacy && (action==Action.Spike || action==Action.Sustained))
@@ -561,6 +585,9 @@ namespace Neuralife.VirtualHand.PlayTests
         [UnityTest,Timeout(900000)] public IEnumerator MotionBothReturn()=>Run(Action.BottleReturn);
         [UnityTest,Explicit("Editor stiffness comparison"),Timeout(900000)] public IEnumerator ProbeSpring()=>Run(Action.Lift,"Spring");
         [UnityTest,Explicit("Existing cylinder stiffness on both vessels"),Timeout(900000)] public IEnumerator ProbeCylinder()=>Run(Action.BottleReturn,"Cylinder");
+        [UnityTest,Explicit("Editor timestep during forward release"),Timeout(900000)] public IEnumerator ProbeLandingPositive()=>Run(Action.RollOpen,"Clock");
+        [UnityTest,Explicit("Editor timestep during reverse release"),Timeout(900000)] public IEnumerator ProbeLandingNegative()=>Run(Action.ReverseOpen,"Clock");
+        [UnityTest,Explicit("Editor timestep during tilted release"),Timeout(900000)] public IEnumerator ProbeLandingTilt()=>Run(Action.TiltedRelease,"Clock");
         [UnityTest,Explicit("Editor timestep comparison"),Timeout(900000)] public IEnumerator ProbeClock()=>Run(Action.Rotate,"Clock");
         [UnityTest,Explicit("Fixture calibration, includes intentional no-acquisition samples"),Timeout(900000)] public IEnumerator CalibrateGripPositions()=>Run(Action.Calibration);
         [UnityTest,Timeout(900000)] public IEnumerator CheckBothAndOneSpike()=>Run(Action.Spike);

@@ -24,7 +24,7 @@ namespace Neuralife.VirtualHand
             public double now, received, ageMs, stamp, anchorTime;
             public long dyn, sourceEpoch, epoch, revision, interrupts;
             public int recoveryMs, weakMask, causeSide, causeObject;
-            public bool protection, collateral;
+            public bool protection, collateral, firmVessels;
             public string recovery, observation;
             public ulong physics, generation, record;
             public int side, count, bits, validDigits, mask, support, down, up, cancel, id, previousId;
@@ -138,7 +138,7 @@ namespace Neuralife.VirtualHand
             Hand h=hands[side];
             bool sample=phase=="sample" && h.fresh;
             var r=new Snapshot {
-                protection=protection,recoveryMs=practiceMs,weakMask=sample?h.weakMask:0,
+                protection=protection,firmVessels=world.FirmVessels,recoveryMs=practiceMs,weakMask=sample?h.weakMask:0,
                 recovery=h.guard.Pending==DailyGripGuard.Kind.None?null:
                     h.guard.Pending==DailyGripGuard.Kind.Anchor?"anchor":"support",
                 causeSide=FaultSide,causeObject=FaultObject,
