@@ -91,8 +91,8 @@ namespace Neuralife.Integration
                 camera.backgroundColor=new Color(.058f,.096f,.15f);
                 camera.nearClipPlane=.01f;camera.farClipPlane=2;
                 camera.stereoTargetEye=StereoTargetEyeMask.None;
-                key=Lamp("B · 主光",1.05f,new Color(1,.95f,.87f));
-                fill=Lamp("B · 轮廓",.76f,new Color(.64f,.84f,1));
+                key=Lamp("B · 主光",.77f,new Color(1,.95f,.87f));
+                fill=Lamp("B · 轮廓",.61f,new Color(.64f,.84f,1));
                 Image=new RenderTexture(960,520,24,RenderTextureFormat.ARGB32){antiAliasing=4};
                 camera.targetTexture=Image;
                 root.SetActive(true);
@@ -131,8 +131,8 @@ namespace Neuralife.Integration
             Brace.Follow();
             if(!draw)return;
             Vector3 focus=restOrigin+frame*Vector3.forward*.032f;
-            var gaze=seated?new Vector3(-.27f,.9f,-.88f):new Vector3(1,.48f,.035f);
-            camera.transform.position=focus+frame*gaze.normalized*(seated?.485f:.493f);
+            var gaze=seated?new Vector3(-.48f,1,-.67f):new Vector3(-1,.52f,.035f);
+            camera.transform.position=focus+frame*gaze.normalized*(seated?.525f:.51f);
             camera.transform.rotation=Quaternion.LookRotation(focus-camera.transform.position,
                 frame*(seated?Vector3.forward:Vector3.up));
             camera.fieldOfView=seated?35:31;
