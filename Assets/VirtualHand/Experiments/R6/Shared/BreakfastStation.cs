@@ -17,12 +17,17 @@ namespace Neuralife.Integration
         long nextSequence;
         double seconds;
         Vector2 cursor;
-        bool down,up,held;
+        bool down,up,held,queued;
+        long sampledAt,consumedAt;
+        string pointerFault;
+        int level;
+        Layout layout;
+        Camera eye;
         string notice="";
         public BreakfastTable Order {get;private set;}
         public StationResult Result=>report;
-        public bool HandsFree=>Order && !Order.Game.Busy && !held;
-        public bool Pending=>!Order || !Order.Game.Terminal || Order.Game.Busy;
+        public bool HandsFree=>!Order || (!Order.Game.Busy && !Order.Game.AwaitingClear && !held);
+        public bool Pending=>Order && (!Order.Game.Terminal || Order.Game.AwaitingClear);
 #if UNITY_EDITOR
         public long TestClockMs {get;set;}
 #endif
@@ -34,14 +39,25 @@ namespace Neuralife.Integration
             return true;
         }
         void Awake()=>room=GetComponent<WheelchairIndoor>();
-        public bool TryStart()
+        // Preserve the existing blocked level-5 recording for direct callers.
+        public bool TryStart()=>TryStart(5,Layout.Blocked);
+        public bool TryStart(int orderLevel)=>TryStart(orderLevel,
+            orderLevel==2?Layout.Blocked:orderLevel==3?Layout.Side:Layout.Clear);
+
+        bool TryStart(int orderLevel,Layout requested)
         {
-            if(!room || !room.isActiveAndEnabled || root || room.AtTable || room.Authorized ||
-                !room.profile.IsE50 || !Camera.main)return false;
+            if((orderLevel!=2 && orderLevel!=3 && orderLevel!=5) || !isActiveAndEnabled ||
+                !room || !room.isActiveAndEnabled || root || room.AtTable || room.Authorized ||
+                !room.profile.IsE50)return false;
             var state=room.Current;
-            if(!state.fresh || !state.docked || string.IsNullOrEmpty(state.session))return false;
+            if(!state.fresh || !state.docked || state.phase!="docked" || string.IsNullOrEmpty(state.session))return false;
+            eye=Camera.main;
+            if(!eye || eye.gameObject.scene!=room.gameObject.scene)return false;
+            level=orderLevel;
+            layout=requested;
             root=new GameObject("Linked breakfast");
             root.SetActive(false);
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root,room.gameObject.scene);
             if(room.TryEnterTask(this,root,state.session))return true;
             if(root)Destroy(root);
             root=null;
@@ -49,15 +65,19 @@ namespace Neuralife.Integration
         }
         public void Begin(StationState grant)
         {
-            if(!grant.fresh || !grant.driveLocked || !grant.docked || grant.vehicleId!="E50")
+            if(grant.phase!="table" || !grant.fresh || !grant.driveLocked || !grant.docked || grant.vehicleId!="E50")
                 throw new InvalidOperationException("Station grant invalid");
             ticket=grant;
             seconds=0;nextSequence=0;report=default;
-            down=up=held=false;
+            Pause();
+            sampledAt=consumedAt=-1;
             var surface=room.transform.Find("Table");
             var anchor=surface.position;
             anchor.y=room.profile.tableHeight;
-            root.transform.SetPositionAndRotation(anchor,surface.rotation*Quaternion.Euler(0,90,0));
+            var rotation=surface.rotation*Quaternion.Euler(0,90,0);
+            // The two-item tray has an additional near-side bread slot.
+            if(level==3)anchor-=rotation*Vector3.forward*.056f;
+            root.transform.SetPositionAndRotation(anchor,rotation);
             // These two visual references belong to the separate C cup exercise.
             // Only suppress their rendering for this order. Preserve all physics.
             foreach(var label in new[]{"Cup reference","Placement pad"}){
@@ -71,7 +91,7 @@ namespace Neuralife.Integration
 #if UNITY_EDITOR
             if(TestClockMs>0)Order.MarkSyntheticStation();
 #endif
-            Order.BindStationPointer(Camera.main,grant.session,grant.session,grant.epoch);
+            Order.BindStationPointer(eye,grant.session,grant.session,grant.epoch,level,layout);
             notice="";
         }
         void Finish(BreakfastResult result)
@@ -86,7 +106,7 @@ namespace Neuralife.Integration
         }
         public void ObserveStation(StationState state,float dt)
         {
-            if(!Order || !room.isActiveAndEnabled || state.session!=ticket.session ||
+            if(!Order || !isActiveAndEnabled || !room.isActiveAndEnabled || state.phase!="table" || state.session!=ticket.session ||
                 state.epoch!=ticket.epoch || state.vehicleId!="E50" || !state.driveLocked ||
                 !state.fresh || !state.docked || !(dt>0 && dt<float.PositiveInfinity))
             {
@@ -94,22 +114,31 @@ namespace Neuralife.Integration
                 return;
             }
             if(Order.Game.Terminal)return;
-            long now=BreakfastTable.Now;
-#if UNITY_EDITOR
-            if(TestClockMs>0)now=TestClockMs;
-#endif
+            if(!eye || !eye.isActiveAndEnabled){Cancel("camera_lost");return;}
+            if(pointerFault!=null){Cancel(pointerFault);return;}
+            long now=Clock;
+            if(queued && (now<sampledAt || now-sampledAt>=BreakfastOrder.ContactAge))
+            { Cancel("stale");return; }
             seconds+=dt;
             var frame=new DockFrame{runId=state.session,session=state.session,epoch=state.epoch,
                 seq=++nextSequence,sourceTime=seconds,receivedTime=now*.001,clock="station-fixed",
                 source="C",sourceUnit="s",version="1.0",kind="dock",vehicleId=state.vehicleId,
                 phase="docked",docked=state.docked,driveLocked=state.driveLocked,fresh=state.fresh};
             if(!Order.ReceiveDock(frame,now)){Cancel("dock_rejected");return;}
-            Order.StationPointer(now,cursor,down,held,up);
-            down=up=false;
+            if(!queued || now<=consumedAt)return;
+            bool press=down,release=up;
+            queued=down=up=false;
+            consumedAt=now;
+            // A single physics observation cannot prove a click-and-release hold.
+            if(press && release && !Order.Game.Busy)return;
+            Order.StationPointer(now,cursor,press,held,release);
         }
-        public void Pause(){down=up=held=false;}
+        public void Pause(){queued=down=up=held=false;pointerFault=null;}
         public void Cancel(string reason)
         {
+            // C closes an already-aborted order with a second generic Cancel.
+            // Preserve the original cause and the single D result.
+            if(report.status=="aborted")return;
             if(Order){
 #if UNITY_EDITOR
                 if(TestClockMs>0)Order.Game.Abort(reason,TestClockMs);
@@ -134,9 +163,36 @@ namespace Neuralife.Integration
             if(root)Destroy(root);
             root=null;
         }
+        long Clock
+        {
+            get
+            {
+#if UNITY_EDITOR
+                if(TestClockMs>0)return TestClockMs;
+#endif
+                return BreakfastTable.Now;
+            }
+        }
+#if UNITY_EDITOR
         public void SamplePointer(Vector2 point,bool pressed,bool holding,bool released)
         {
-            cursor=point;held=holding;down|=pressed;up|=released;
+            if(TestClockMs>0)Buffer(point,pressed,holding,released);
+        }
+#endif
+        void Buffer(Vector2 point,bool pressed,bool holding,bool released)
+        {
+            if(!Order || Order.Game.Terminal || pointerFault!=null)return;
+            if(!eye || !eye.pixelRect.Contains(point)){pointerFault="tracking_lost";return;}
+            long now=Clock;
+            if(now<sampledAt){pointerFault="stale";return;}
+            if(up && pressed){pointerFault="ambiguous_edges";return;}
+            if(!queued || (!down && !up) || released)
+            {
+                cursor=point;
+                sampledAt=now;
+            }
+            held=holding;down|=pressed;up|=released;
+            queued=true;
         }
         void Update()
         {
@@ -147,20 +203,26 @@ namespace Neuralife.Integration
 #endif
             if(!room)return;
             if(!Order){
-                if(Input.GetKeyDown(KeyCode.B))
-                    notice=TryStart()?"":"Park and release drive before ordering";
+                if(Input.GetKey(KeyCode.Escape) || Input.GetKeyDown(KeyCode.C))return;
+                int selected=Input.GetKeyDown(KeyCode.B)?5:Input.GetKeyDown(KeyCode.K)?2:
+                    Input.GetKeyDown(KeyCode.L)?3:0;
+                if(selected!=0)notice=TryStart(selected)?"":"Park and release drive before ordering";
                 return;
             }
-            SamplePointer(Input.mousePosition,Input.GetMouseButtonDown(0),
+            if(!Input.mousePresent){pointerFault="tracking_lost";return;}
+            Buffer(Input.mousePosition,Input.GetMouseButtonDown(0),
                 Input.GetMouseButton(0),Input.GetMouseButtonUp(0));
         }
         void OnGUI()
         {
             if(!room || !room.profile.IsE50 || (room.AtTable && !Order))return;
-            string text=Order ? (Order.Game.Blocked?"Push the blue box right":"Hold cup, lift, move to mat and release")
+            string text=Order ? (Order.Game.Blocked?"Push the blue box right":
+                Order.Game.Target==Food.Bread?"1/2  Toast to square mat":
+                level==3?"0/2  Cup to round mat":"Cup to round mat")
                 +"   |   Mouse practice   |   Esc exits"
-                : room.Task.Docked?"B   Breakfast order   |   C   Cup exercise":notice;
-            if(text.Length>0)GUI.Box(new Rect((Screen.width-500)/2,Screen.height-46,500,32),text);
+                : room.Task.Docked?"B  Cup   |   K  Push box   |   L  Cup + toast   |   C  Cup exercise":notice;
+            float width=Mathf.Min(560,Screen.width);
+            if(text.Length>0)GUI.Box(new Rect((Screen.width-width)/2,Screen.height-46,width,32),text);
         }
     }
 }

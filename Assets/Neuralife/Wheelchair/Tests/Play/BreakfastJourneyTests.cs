@@ -13,6 +13,157 @@ namespace Neuralife.Wheelchair.Tests
         [UnityTest] public IEnumerator LinkedBreakfastNormal()=>LinkedBreakfast(false);
         [UnityTest] public IEnumerator LinkedBreakfastFocusLoss()=>LinkedBreakfast(true);
 
+        [UnityTest] public IEnumerator LinkedBreakfastCup()=>StationOrder(5);
+        [UnityTest] public IEnumerator LinkedBreakfastPush()=>StationOrder(2);
+        [UnityTest] public IEnumerator LinkedBreakfastPair()=>StationOrder(3);
+        [UnityTest] public IEnumerator LinkedBreakfastPairDisconnect()=>StationOrder(3,"disconnect");
+        [UnityTest] public IEnumerator LinkedBreakfastStalePointer()=>StationOrder(5,"stale");
+        [UnityTest] public IEnumerator LinkedBreakfastPointerExit()=>StationOrder(5,"tracking_lost");
+        [UnityTest] public IEnumerator LinkedBreakfastRepeatedPress()=>StationOrder(5,"ambiguous_edges");
+
+        IEnumerator StationOrder(int level,string fault=null)
+        {
+            yield return LoadE50();
+            Assert.True(BreakfastStation.Install(room.gameObject));
+            var adapter=room.GetComponent<BreakfastStation>();
+            Assert.False(adapter.TryStart(level));
+            var original=Physics.simulationMode;
+            try
+            {
+                Physics.simulationMode=SimulationMode.Script;
+                WithMouse(step=>{
+                    DriveToTable(step,out var parked,false);
+                    step(Vector2.zero,false);
+                    room.enabled=true;
+                    adapter.TestClockMs=BreakfastTable.Now+1;
+                    Assert.False(adapter.TryStart(4));
+                    Assert.True(adapter.TryStart(level));
+                    Assert.False(adapter.TryStart(level));
+                    var order=adapter.Order;
+                    var game=order.Game;
+                    Assert.AreEqual(level,game.Level);
+                    Assert.AreEqual(Source.Synthetic,game.Input);
+                    Assert.AreEqual(room.Current.session,order.RunId);
+                    Assert.AreEqual(level==3?2:1,game.Goal);
+                    Assert.AreEqual(level==5?Layout.Clear:level==3?Layout.Side:Layout.Blocked,game.Layout);
+                    var eye=Camera.main;
+                    adapter.TestClockMs=BreakfastTable.Now+1;
+                    step(Vector2.zero,false);
+                    Vector2 Project(Point p)
+                    {
+                        var pixel=eye.WorldToScreenPoint(order.transform.TransformPoint(
+                            new Vector3(p.X,p.Y,p.Z)*.001f));
+                        Assert.True(pixel.z>0 && eye.pixelRect.Contains(pixel),$"Offscreen {pixel}");
+                        return pixel;
+                    }
+                    void Tick()
+                    {
+                        step(Vector2.zero,false);
+                        if(room.AtTable)order.SendMessage("LateUpdate");
+                        Assert.AreEqual(parked,axle.position);
+                        Assert.False(room.Authorized);
+                    }
+                    void Send(Point p,bool down=false,bool held=true,bool up=false)
+                    {
+                        Assert.True(room.AtTable && room.Current.driveLocked,adapter.Result.reason);
+                        adapter.TestClockMs+=20;
+                        adapter.SamplePointer(Project(p),down,held,up);
+                        Tick();
+                    }
+                    void Reject(Point p,string reason,int count)
+                    {
+                        Send(p,true);
+                        Assert.AreEqual(reason,game.Reason);
+                        Assert.AreEqual(count,game.Count);
+                        Assert.AreEqual(Step.Waiting,game.State);
+                        Send(p,false,false,true);
+                    }
+                    void Lift(Point p)
+                    {
+                        Send(p,true);
+                        for(int i=0;i<16;i++)Send(p);
+                        Assert.True(game.Stable && game.Lifted && !adapter.HandsFree,game.Reason);
+                    }
+                    void Place(Food item,int count)
+                    {
+                        var target=game.Area(item);
+                        Send(target);
+                        Assert.True(game.Inside,game.Reason);
+                        Send(target,false,false,true);
+                        Assert.AreEqual(Step.Settling,game.State,game.Reason);
+                        Assert.AreEqual(count,game.Count);
+                        Assert.True(adapter.Pending);
+                        for(int i=0;i<32 && game.Count==count;i++)Send(target,false,false);
+                        Assert.AreEqual(count+1,game.Count,game.Reason);
+                    }
+                    var cup=game.Cup.Up(85);
+                    var bread=game.Bread.Up(22);
+                    if(level==2)
+                    {
+                        Reject(cup,"blocked",0);
+                        var box=game.Box.Up(45);
+                        Send(box,true);
+                        for(int i=1;i<=16;i++)Send(box.Right(i*12));
+                        Send(box.Right(192),false,false,true);
+                        Assert.False(game.Blocked);
+                    }
+                    if(level==3)Reject(bread,"wrong_item",0);
+                    Lift(cup);
+                    if(fault!=null && fault!="disconnect")
+                    {
+                        adapter.TestClockMs+=20;
+                        if(fault=="tracking_lost")adapter.SamplePointer(new Vector2(-1,-1),false,true,false);
+                        else if(fault=="stale")
+                        {
+                            adapter.SamplePointer(Project(cup),false,true,false);
+                            adapter.TestClockMs+=BreakfastOrder.ContactAge;
+                        }
+                        else
+                        {
+                            adapter.SamplePointer(Project(cup),false,false,true);
+                            adapter.SamplePointer(Project(cup),true,true,false);
+                        }
+                        Tick();
+                        Assert.AreEqual(fault,adapter.Result.reason);
+                        Assert.AreEqual(0,game.Count);
+                    }
+                    else
+                    {
+                        Place(Food.Cup,0);
+                        if(level==3)
+                        {
+                            Assert.AreEqual(Food.Bread,game.Target);
+                            Assert.IsNull(game.Dock.Result,"First slot cannot terminate the station");
+                            Assert.True(room.AtTable && room.Current.driveLocked && adapter.Pending);
+                            if(fault=="disconnect")
+                            {
+                                room.Advance(new DriveSample{Valid=false},"Desktop","BuildOutput/Wheelchair");
+                                Assert.AreEqual(1,game.Count);
+                            }
+                            else
+                            {
+                                Reject(game.Area(Food.Cup).Up(92),"duplicate",1);
+                                Lift(bread);
+                                Place(Food.Bread,1);
+                            }
+                        }
+                    }
+                    Assert.False(room.AtTable || room.Authorized);
+                    Assert.AreEqual(parked,axle.position);
+                    Assert.NotNull(game.Dock.Result);
+                    Assert.AreEqual(level==5?"cup":level==2?"blocked_cup":"cup_toast",game.Dock.Result.task);
+                    Assert.AreEqual(fault==null?"ended":"aborted",game.Dock.Result.status);
+                    Assert.AreEqual(fault==null?"completed":"aborted",adapter.Result.status);
+                    Assert.AreEqual("Synthetic",game.Dock.Result.input);
+                    Assert.AreEqual("C.station",game.Dock.Result.permit);
+                    Assert.False(room.transform.Find("Cup reference").GetComponent<Renderer>().forceRenderingOff);
+                    Assert.AreSame(eye,Camera.main);
+                    Debug.Log($"[BreakfastStation] level={level} fault={fault} {adapter.Result.status} {room.TrialFolder} {order.LogPath}");
+                },true);
+            }
+            finally{Physics.simulationMode=original;}
+        }
+
         IEnumerator LinkedBreakfast(bool fault)
         {
             yield return LoadE50();

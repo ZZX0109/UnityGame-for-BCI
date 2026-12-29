@@ -303,7 +303,7 @@ namespace Neuralife.Integration
             GUILayout.Label("     "+branch+"    "+revision+"      F1 返回目录     F5 重开当前场景     切换前请先保存试次");
             GUILayout.Space(16);
             GUILayout.BeginHorizontal();
-            if(GUILayout.Button("E50 轮椅预览 · 未标定",GUILayout.Height(34)))OpenChair(true);
+            if(GUILayout.Button("E50 轮椅预览 · 未标定 · 驻车后 B/K/L 早餐",GUILayout.Height(34)))OpenChair(true);
             if(GUILayout.Button("鹅湾经典 · 鼠标",GUILayout.Height(34)))OpenNamed(Classic);
             if(GUILayout.Button("早餐订单 · 独立鼠标练习",GUILayout.Height(34)))OpenNamed(Breakfast);
             GUILayout.EndHorizontal();

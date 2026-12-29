@@ -149,7 +149,7 @@ namespace Neuralife.R6.Editor
                                 break;
                             }
                         }
-                        if(GUILayout.Button("E50 轮椅预览   /   桌面模拟 · 未标定",GUILayout.Height(30)) &&
+                        if(GUILayout.Button("E50 轮椅预览 · 未标定 · 驻车后 B/K/L 早餐",GUILayout.Height(30)) &&
                             EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()){
                             EditorSceneManager.OpenScene(UnifiedDesk.ChairPath);
                             SessionState.SetBool("Neuralife.E50Once",true);
