@@ -12,7 +12,7 @@ LO,HI=map(np.array,(G2['lo'],G2['hi']))
 ORIGINS=[Rotation.from_euler('xyz',n['rpy']).as_matrix() for n in G2['nodes']]
 
 
-def fk(x):
+def fk(x,chain=None):
     require(np.shape(x)==(13,) and np.all((x>=LO)&(x<=HI)),'joint_limit')
     links=[]; tips={}; followers=[]
     for node,offset in zip(G2['nodes'],ORIGINS):
@@ -30,6 +30,7 @@ def fk(x):
             # Same contact centre and local normal as Mechanism.cs / FK.Set.
             pad=v+r@np.array([0.,.001,-.005])
             tips[node['link']]=[*pad,*r[:,2]]
+    if chain is not None:chain.extend(links)
     return np.array([tips['right_'+name+'_force_sensor']
                      for name in ('thumb','index','middle','ring','pinky')]),np.array(followers)
 
