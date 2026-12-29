@@ -17,7 +17,7 @@ namespace Neuralife.VirtualHand.PlayTests
         const float NoiseM = .000001f;
         enum Region { Root, Tail, Slice }
 
-        static int Scan(string stage, MeshFilter skin, Collider hull, Region region,float topY=0)
+        static int Scan(string stage, MeshFilter skin, Collider hull, Region region,float topY=0,bool rays=false)
         {
             Assert.True(skin && skin.sharedMesh && skin.gameObject.activeInHierarchy && skin.GetComponent<Renderer>().enabled, stage);
             Assert.True(hull && hull.enabled && hull.gameObject.activeInHierarchy && !hull.isTrigger, stage);
@@ -38,6 +38,20 @@ namespace Neuralife.VirtualHand.PlayTests
             var toPotato = Matrix4x4.TRS(skin.transform.localPosition, skin.transform.localRotation, skin.transform.localScale);
             var vertices = skin.sharedMesh.vertices;
             int count=0, misses=0, first=-1;
+            int behind=0, lost=0;
+            float rayMax=0;
+            Vector3 center=Vector3.zero;
+            if(region!=Region.Root)
+            {
+                int n=0;
+                foreach(var v in vertices)
+                {
+                    if(region==Region.Tail && toPotato.MultiplyPoint3x4(v).z<.016f)continue;
+                    center+=pose.MultiplyPoint3x4(v);n++;
+                }
+                Assert.Positive(n);
+                center/=n;
+            }
             float max=0, firstGap=0, bottom=float.PositiveInfinity;
             for (int i=0; i<vertices.Length; i++)
             {
@@ -47,6 +61,21 @@ namespace Neuralife.VirtualHand.PlayTests
                 bottom=Mathf.Min(bottom,p.y);
                 float gap=Vector3.Distance(p,hull.ClosestPoint(p));
                 if (!float.IsFinite(gap)) Assert.Fail(stage+" invalid vertex "+i);
+                if(region!=Region.Root)
+                {
+                    var normal=(p-center).normalized;
+                    // A ray from outside the convex must meet its outward plane
+                    // before it can reach a vertex belonging to the enclosed mesh.
+                    if(normal.sqrMagnitude<.99f || !hull.Raycast(new Ray(p+.25f*normal,-normal),out var hit,.5f))
+                        lost++;
+                    else
+                    {
+                        float d=Vector3.Dot(p-hit.point,hit.normal);
+                        if(!float.IsFinite(d) || Vector3.Dot(normal,hit.normal)<=0f)lost++;
+                        if(d>NoiseM)behind++;
+                        rayMax=Mathf.Max(rayMax,d);
+                    }
+                }
                 count++;
                 max=Mathf.Max(max,gap);
                 if (gap <= NoiseM) continue;
@@ -65,7 +94,9 @@ namespace Neuralife.VirtualHand.PlayTests
                 float lower=col.sharedMesh.vertices.Min(v=>world.MultiplyPoint3x4(v).y);
                 Debug.Log($"[SliceFloor] {stage} renderBoardMm={(bottom-topY)*1000:F5} hullBoardMm={(lower-topY)*1000:F5} expansionMm={(bottom-lower)*1000:F5} speedMm={rb.velocity.magnitude*1000:F4} spin={rb.angularVelocity.magnitude:F5}");
             }
-            return misses;
+            if(region!=Region.Root)
+                Debug.Log($"[CookRay] {stage} region={region} rays={count} lost={lost} behind={behind} maxMm={rayMax*1000:F6}");
+            return rays && region!=Region.Root ? lost+behind : misses;
         }
 
         // Compare local cooking scales at identical world-space geometry. A ray
@@ -139,7 +170,12 @@ namespace Neuralife.VirtualHand.PlayTests
         }
 
         [UnityTest,Timeout(900000)]
-        public IEnumerator C_CutRenderedHullCoverage()
+        public IEnumerator C_CutRenderedHullCoverage()=>Run(false);
+
+        [UnityTest,Timeout(900000)]
+        public IEnumerator C_CutRenderedRayCoverage()=>Run(true);
+
+        static IEnumerator Run(bool rays)
         {
             yield return EditorSceneManager.LoadSceneInPlayMode("Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity",
                 new LoadSceneParameters(LoadSceneMode.Single));
@@ -156,13 +192,13 @@ namespace Neuralife.VirtualHand.PlayTests
                 string stage=$"{phase} frame={app.Frame} slices={expected}";
                 var main=Skin();
                 rootOutside+=Scan(stage,main,Item(603).GetComponentInChildren<SphereCollider>(true),Region.Root);
-                outside+=Scan(stage,main,main.transform.parent.GetComponent<MeshCollider>(),Region.Tail);
+                outside+=Scan(stage,main,main.transform.parent.GetComponentInChildren<MeshCollider>(),Region.Tail,rays:rays);
                 var pieces=Object.FindObjectsByType<MeshFilter>(FindObjectsInactive.Include,FindObjectsSortMode.None)
                     .Where(f=>f.name=="Slice" && f.transform.parent && f.transform.parent.name=="Potato slice")
                     .OrderByDescending(f=>f.sharedMesh.bounds.max.z).ToArray();
                 Assert.AreEqual(expected,pieces.Length,stage);
                 for(int i=0;i<pieces.Length;i++)
-                    outside+=Scan(stage+" piece="+(i+1),pieces[i],pieces[i].transform.parent.GetComponent<MeshCollider>(),Region.Slice,Item(604).position.y+.006f);
+                    outside+=Scan(stage+" piece="+(i+1),pieces[i],pieces[i].transform.parent.GetComponentInChildren<MeshCollider>(),Region.Slice,Item(604).position.y+.006f,rays);
             }
 
             Assert.True(app.Play(),app.Message);
@@ -203,7 +239,7 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.True(menu.lab.ManualMode && !menu.HasAnyBinding && !app.Running);
             Assert.AreEqual(.120f,Skin().sharedMesh.bounds.max.z,NoiseM);
             Sample("after-reset",0);
-            Debug.Log($"[KitchenHull] rootSphereOutside={rootOutside} convexOutside={outside}");
+            Debug.Log($"[KitchenHull] rootSphereOutside={rootOutside} convexOutside={outside} rayMode={rays}");
             Assert.Zero(outside,"Exposed tail or detached slice vertices. See [KitchenHull] for root sphere diagnostics.");
         }
     }
