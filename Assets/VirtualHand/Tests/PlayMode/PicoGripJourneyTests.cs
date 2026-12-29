@@ -9,6 +9,7 @@ using Neuralife.VirtualHand.Interaction.Grasp.Physics;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using Unity.Profiling;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
@@ -38,7 +39,7 @@ namespace Neuralife.VirtualHand.PlayTests
             return t.GetField(name,Fields).GetValue(o);
         }
 
-        enum Action { Calibration, Spike, Sustained, Lift, Stationary, Translate, Rotate, Release, TableRelease, SlowTranslate, ImmediateLift, SwitchFinger, ModerateImpact, Little, Thumb, Wrist, Whole, Focus, Impact }
+        enum Action { Calibration, Spike, Sustained, Lift, Stationary, Translate, Rotate, Release, TableRelease, SlowTranslate, ImmediateLift, SwitchFinger, BandProbe, Band0, Band30, Band50, Band65, ModerateImpact, Little, Thumb, Wrist, Whole, Focus, Impact }
         [Serializable] sealed class Input
         {
             public string side;
@@ -72,6 +73,8 @@ namespace Neuralife.VirtualHand.PlayTests
                 default:return new Vector3(6-36*open,y,49+30*open-(finger==0||finger==3?press*(1-open):0));
             }
         }
+        const float BandDisplacement=6.4f;
+        static bool IsBand(Action a)=>a==Action.Band0 || a==Action.Band30 || a==Action.Band50 || a==Action.Band65;
         static bool Interruption(Action action)=>(int)action>=(int)Action.Little;
         static bool Two(Action action)=>Interruption(action)||action==Action.ModerateImpact||action==Action.Spike||action==Action.Sustained||action==Action.Calibration;
         static float Transit(int i,int start,int ticks)=>Mathf.InverseLerp(start,start+ticks,i);
@@ -81,6 +84,7 @@ namespace Neuralife.VirtualHand.PlayTests
             int at=Begin(action)+84;
             switch(action)
             {
+                case Action.BandProbe:return at+280;
                 case Action.Stationary:return at+Rate*10;
                 case Action.SlowTranslate:return at+2*Rate+20;
                 case Action.Translate:return at+Rate+20;
@@ -112,6 +116,13 @@ namespace Neuralife.VirtualHand.PlayTests
                 float roll=action==Action.SwitchFinger&&!right&&j>=6&&j<=10?
                     Transit(i,70,12)-Transit(i,122,12):0;
                 var raw=Local(j,Mathf.Max(open,roll));
+                if(!right && j>=2 && j<=5)
+                {
+                    // Input jitter only, never modify any contact, body or decision.
+                    if(action==Action.BandProbe && i>=80 && i<400 && (i-80)%16==0)
+                        raw.z-=1+(i-80)/16;
+                    if(IsBand(action) && i>=90 && i<93)raw.z-=BandDisplacement;
+                }
                 raw.x*=sign;
                 sample.tracked[j].position=origin+wrist+q*(raw*.001f-wrist);
                 sample.valid[j]=true;
@@ -141,9 +152,9 @@ namespace Neuralife.VirtualHand.PlayTests
             public float tablePenetrationMm,bodyPenetrationMm;
             public string ccd;
             public bool success,protection;
-            public long revision;
+            public long revision,scoredRevision;
             public double fixedTime,sampleUs,executorUs;
-            public long sampleBytes,executorBytes;
+            public long sampleBytes,executorBytes,editorFrameBytes;
             public ulong physicsStep;
             public bool bound,other,released;
             public ulong generation,secondGeneration;
@@ -174,7 +185,8 @@ namespace Neuralife.VirtualHand.PlayTests
                 lab=(Component)Object.FindObjectOfType(Lab);
                 Lab.GetField("replayPath").SetValue(lab,source);
                 if(legacy)Lab.GetField("guardGrip").SetValue(lab,false);
-                if(action==Action.SwitchFinger)Lab.GetField("practiceRecoveryMs").SetValue(lab,50);
+                if(action==Action.SwitchFinger || action==Action.BandProbe)Lab.GetField("practiceRecoveryMs").SetValue(lab,50);
+                if(IsBand(action))Lab.GetField("practiceRecoveryMs").SetValue(lab,int.Parse(action.ToString().Substring(4)));
                 if(Environment.GetEnvironmentVariable("NEURALIFE_GRIP_METRICS")=="1")
                     Lab.GetField("recordMetrics").SetValue(lab,true);
                 var field=Lab.GetField("initialTask");
@@ -194,6 +206,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 var bodies=(Dictionary<int,Rigidbody>)Get(world,"Bodies");
                 executor=(PhysicalGraspExecutor)Get(world,"Executor");
                 var interaction=Get(lab,"Interaction");
+                var leftState=((Array)Get(interaction,"hands")).GetValue(0);
                 var stamp=Interaction.GetMethod("Timestamp",Fields);
                 var gap=Interaction.GetMethod("SkinGap",Fields);
                 var revision=Interaction.GetMethod("Revision",Fields);
@@ -216,6 +229,7 @@ namespace Neuralife.VirtualHand.PlayTests
                         return pose;
                     }));
                 }
+                using var gc=ProfilerRecorder.StartNew(ProfilerCategory.Memory,"GC Allocated In Frame");
                 for(int n=0;n<length+5;n++)
                 {
                     yield return null;
@@ -234,6 +248,7 @@ namespace Neuralife.VirtualHand.PlayTests
                         thumbMm=Gap(0),indexMm=Gap(1),middleMm=Gap(2),ringMm=Gap(3),littleMm=Gap(4),
                         position=bodies[1].position,secondPosition=bodies[2].position,rotation=bodies[1].rotation,
                         goal=b.DesiredWorldPositionM,fault=(string)Get(lab,"Error")};
+                    frame.editorFrameBytes=gc.Valid&&gc.Count>0?gc.LastValue:-1;
                     frame.sampleUs=(double)Get(lab,"sampleUs");
                     frame.executorUs=(double)Get(lab,"executorUs");
                     frame.sampleBytes=(long)Get(lab,"sampleBytes");
@@ -242,6 +257,7 @@ namespace Neuralife.VirtualHand.PlayTests
                     frame.protection=(bool)Get(lab,"guardGrip");
                     frame.success=(bool)Get(Get(lab,"Result"),"success");
                     frame.scoredSteps=(int)Get(lab,"steps");
+                    frame.scoredRevision=(long)Get(leftState,"scoredRevision");
                     frame.ccd=bodies[1].collisionDetectionMode.ToString();
                     var correction=frame.rotation*Quaternion.Inverse(bodies[1].transform.rotation);
                     foreach(var col in colliders)
@@ -379,6 +395,15 @@ namespace Neuralife.VirtualHand.PlayTests
             }
             if(action==Action.SwitchFinger && !ticks.Exists(t=>t.frame>=82 && t.frame<=122 &&
                 t.bound && (t.mask&2)==0 && (t.mask&1)!=0 && (t.mask&28)!=0))check.Add("no-finger-switch");
+            if(IsBand(action))
+            {
+                var band=ticks.Find(t=>t.frame==90);
+                if(band==null||band.thumbMm<4f||band.thumbMm>=5f)check.Add("wrong-band");
+                // 93 is the first restored input. Depending on the render
+                // phase it can already have scored. Check the consumed identity.
+                if(band==null||ticks.Exists(t=>t.bound && t.scoredRevision>=90 && t.scoredRevision<=92))
+                    check.Add("weak-score");
+            }
             if(rebound!=null)check.Add("reattached");
             var status=check.Count==0?"ok":string.Join(",",check);
             string result=FormattableString.Invariant($"[PicoGrip] source=SYNTHETIC_REPLAY task=Pour item=1 side=Left case={action} run={attempt} pressMm={press:F1} acquired={first?.frame} last={last?.frame} open={open} drop={drop?.frame} normal={drop?.released} strike={firstStrike} count={strikes} liftMm={lift*1000:F3} shiftMm={shift*1000:F3} rotDeg={rot:F3} maxErrorMm={err:F3} maxAngleDeg={ang:F3} mask={state?.mask} gaps={state?.thumbMm:F2}/{state?.indexMm:F2}/{state?.middleMm:F2}/{state?.ringMm:F2}/{state?.littleMm:F2} result={status}");
@@ -431,6 +456,11 @@ namespace Neuralife.VirtualHand.PlayTests
         [UnityTest,Timeout(900000)] public IEnumerator CheckWristRotation()=>Run(Action.Rotate);
         [UnityTest,Timeout(900000)] public IEnumerator CheckRelease()=>Run(Action.Release);
         [UnityTest,Timeout(900000)] public IEnumerator CheckTableRelease()=>Run(Action.TableRelease);
+        [UnityTest,Explicit("Identical weak support challenge with no recovery window")] public IEnumerator BandControl()=>Run(Action.Band0);
+        [UnityTest,Explicit("41.67 ms weak support exceeds 30 ms")] public IEnumerator BandShort()=>Run(Action.Band30);
+        [UnityTest,Timeout(900000)] public IEnumerator BandMedium()=>Run(Action.Band50);
+        [UnityTest,Timeout(900000)] public IEnumerator BandLong()=>Run(Action.Band65);
+        [UnityTest,Explicit("Geometry observation only")] public IEnumerator MeasureBand()=>Run(Action.BandProbe);
         [UnityTest,Timeout(900000)] public IEnumerator PracticeOpposedFinger()=>Run(Action.SwitchFinger);
         [UnityTest,Timeout(900000)] public IEnumerator LossLittleTip()=>Run(Action.Little);
         [UnityTest,Timeout(900000)] public IEnumerator LossThumbTip()=>Run(Action.Thumb);
