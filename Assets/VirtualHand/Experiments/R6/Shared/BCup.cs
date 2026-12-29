@@ -49,25 +49,61 @@ namespace Neuralife.Integration
             hand=new Vector3(-.07f,.05f,.03f);
             for(int j=3;j<20;j+=4)q[j]=.5f;
         }
+        // Explicit opt-in for an independent simulation. The manual and saved
+        // joint-cup/1 replay constructors keep their original response functions.
+        BProgressAid progress;
+        bool experiment,pausedEffort,locked;
+        internal static BCup Study(BFit profile,float s,int policy,int dwellMs)
+        {
+            if(policy<0||policy>2)throw new ArgumentOutOfRangeException(nameof(policy));
+            return new BCup(profile,s,policy!=0){experiment=true,
+                progress=policy==2?new BProgressAid(dwellMs):null};
+        }
+
+        Tick lastObservation;
+        internal Tick ReplayStep(DualPanel.InputRow input,int ms,bool stalled,bool tracked)
+        {
+            if(!experiment||locked)throw new InvalidOperationException("试次已锁止");
+            string invalid=!tracked?"tracking_lost":input==null||ms-input.ms>250?"timeout":
+                input.side!=fit.side?"side":input.command=="STOP"?"STOP":null;
+            if(invalid!=null)
+            {
+                locked=true;
+                if(lastObservation==null)throw new InvalidDataException(invalid);
+                var stop=JsonUtility.FromJson<Tick>(JsonUtility.ToJson(lastObservation));
+                stop.ms=ms;stop.reason="锁止，无新请求";stop.fault=invalid;
+                stop.aid=stop.active=Vector3.zero;stop.complete=false;
+                stop.assist=new float[20];stop.request=Array.Empty<float>();
+                return stop;
+            }
+            pausedEffort=stalled;
+            try{return lastObservation=Step(input,ms);}
+            catch{locked=true;throw;}
+        }
         float Response(int j,float actual,float goal,bool withdraw,out float active,out float aid){
             float error=goal-actual,limit=j<3?.001f:.008f;
-            active=error*strength;
+            active=pausedEffort?0:error*strength;
             bool reverse=(goal-priorGoal[j])*error<0;
             bool slow=Mathf.Abs(error)>limit && (actual-prior[j])*Mathf.Sign(error)<Mathf.Abs(error)*.12f;
             float before=priorGoal[j]-prior[j];
             if(observe&&last>0&&gain[j]==0&&before*error>0&&Mathf.Abs(before)>1e-9f &&
                (actual-prior[j])/(.01f*before)>=8.5f)slow=false;
             bool allow=enabled && !withdraw && strength>0 && !reverse;
-            stalled[j]=allow && slow?stalled[j]+.01f:0;
-            bool request=stalled[j]>=.05f || (gain[j]>0 && slow);
-            gain[j]=allow?Mathf.MoveTowards(gain[j],request?.55f:0,request?.055f:.09f):0;
+            if(progress!=null)gain[j]=progress.Gain(j,error,before,actual-prior[j],allow);
+            else
+            {
+                stalled[j]=allow && slow?stalled[j]+.01f:0;
+                bool request=stalled[j]>=.05f || (gain[j]>0 && slow);
+                gain[j]=allow?Mathf.MoveTowards(gain[j],request?.55f:0,request?.055f:.09f):0;
+            }
             aid=error*gain[j];
             if(j<3)aid=Mathf.Sign(aid)*Mathf.Min(Mathf.Abs(aid),Mathf.Max(0,.16f/18-Mathf.Abs(active)));
+            progress?.Delivered(j,aid*.18f);
             prior[j]=actual;priorGoal[j]=goal;
             return actual+Mathf.Clamp((active+aid)*.18f,-Mathf.Abs(error),Mathf.Abs(error));
         }
         public Tick Step(DualPanel.InputRow f,int ms){
-            if(fault!=""||ms!=last+10||f.ms>ms||ms-f.ms>250||f.side!=fit.side ||
+            if(locked||f==null||fault!=""||ms!=last+10||f.ms>ms||ms-f.ms>250||f.side!=fit.side ||
                (f.command!="CLOSE" && f.command!="OPEN" && f.command!="HOLD"))
                 throw new InvalidDataException("输入已失效");
             Validate(f);
@@ -76,6 +112,7 @@ namespace Neuralife.Integration
             var rot=f.rotation==null||f.rotation.Length==0?Quaternion.identity:
                 new Quaternion(f.rotation[0],f.rotation[1],f.rotation[2],f.rotation[3]);
             bool open=f.command=="OPEN",withdraw=held&&open;
+            progress?.Begin(phase,pads,held,open,released);
             var a=Vector3.zero;var b=Vector3.zero;
             for(int k=0;k<3;k++){
                 hand[k]=Response(k,hand[k],goal[k],withdraw||released,out float active,out float aid);

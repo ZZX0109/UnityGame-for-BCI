@@ -1,0 +1,52 @@
+using System;
+using UnityEngine;
+
+namespace Neuralife.Integration
+{
+    // One controller per simulated trial. Progress is estimated from the previous
+    // movement after subtracting the delivered assist, not from future targets.
+    public sealed class BProgressAid
+    {
+        readonly int delay;
+        readonly float[] motion=new float[23], previousAid=new float[23], level=new float[23];
+        readonly int[] behind=new int[23];
+        readonly bool[] engaged=new bool[23];
+        bool permitted;
+        public BProgressAid(int dwellMs)
+        {
+            if(dwellMs<20||dwellMs>500||dwellMs%10!=0)throw new ArgumentOutOfRangeException(nameof(dwellMs));
+            delay=dwellMs/10;
+        }
+        public void Begin(int phase,int pads,bool held,bool open,bool released)
+        {
+            int fingers=0;
+            for(int i=1;i<5;i++)fingers+=(pads>>i)&1;
+            bool support=held&&(pads&1)!=0&&fingers>=3;
+            permitted=!open&&!released&&phase>=2&&phase<=7&&(phase<5||support);
+        }
+        public float Gain(int i,float error,float lastError,float moved,bool allow)
+        {
+            if(!permitted||!allow||lastError*error<0)
+            {
+                behind[i]=0;level[i]=motion[i]=previousAid[i]=0;engaged[i]=false;
+                return 0;
+            }
+            float enter=i<3?.0018f:.017f;
+            float exit=i<3?.0007f:.006f;
+            float distance=Mathf.Abs(error);
+            if(Mathf.Abs(lastError)>exit)
+            {
+                float progress=Mathf.Clamp((moved-previousAid[i])/lastError,-.2f,.25f);
+                motion[i]=Mathf.Lerp(motion[i],progress,.45f);
+            }
+            else motion[i]=0;
+            bool lag=distance>enter&&motion[i]<.052f;
+            behind[i]=lag?behind[i]+1:0;
+            if(behind[i]>=delay)engaged[i]=true;
+            if(distance<exit||motion[i]>.082f)engaged[i]=false;
+            level[i]=Mathf.MoveTowards(level[i],engaged[i]?.55f:0f,engaged[i]?.055f:.09f);
+            return level[i];
+        }
+        public void Delivered(int i,float amount){previousAid[i]=amount;}
+    }
+}

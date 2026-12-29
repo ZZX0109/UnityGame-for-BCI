@@ -1,0 +1,92 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Globalization;
+using System.Collections.Generic;
+using Neuralife.Integration;
+using UnityEngine;
+using NUnit.Framework;
+
+public class BStudyTests
+{
+    static string Output=>Environment.GetEnvironmentVariable("B_WEAR_OUT");
+    static void Write(string file,string text)
+    {
+        if(!string.IsNullOrEmpty(Output))File.WriteAllText(Path.Combine(Output,file),text);
+    }
+    [Test] public void FourCasesWithTwoAdditionalInterruptions()
+    {
+        var rows=new List<string>{"case,session,input_sha256,fit_sha256,side,stepMs,strength,dwellMs,method,firstChange,enter,exit,assistMs,peakWristMm,peakJoint,lostFrames,lastFrame,complete,outcome"};
+        for(int i=0;i<BStudy.Examples.Length;i++)
+        {
+            var run=BStudy.Example(i);
+            if(i==0||i==2)Write("case"+i+".input.json",System.Text.Encoding.UTF8.GetString(run.Input));
+            for(int k=0;k<3;k++)
+            {
+                var m=run.measures[k];var path=run.paths[k];
+                int first=BStudy.First(run.paths[0],path);
+                rows.Add(FormattableString.Invariant($"{i},{run.Session},{run.Hash},{run.FitHash},R,10,{run.Strength},{run.Dwell},{k},{first},{m.enter},{m.exit},{m.totalMs},{m.peakMm:F4},{m.peakChannel:F5},{m.losses},{path.Last().ms/10},{m.complete},{m.outcome}"));
+                Write($"case{i}-policy{k}.ndjson",string.Join("\n",path.Select(t=>JsonUtility.ToJson(t))));
+            }
+        }
+        Write("metrics.csv",string.Join("\n",rows)+"\n");
+    }
+    [Test] public void OldPoliciesReproduceExactlyAndNeverReadBackAssistance()
+    {
+        var study=BStudy.Example(0);
+        var pair=BCup.Compare(study.Input,study.Profile,study.Strength,"control");
+        string Dump(List<BCup.Tick> trace)=>string.Join("\n",trace.Select(t=>JsonUtility.ToJson(t)));
+        Assert.AreEqual(Dump(pair.none),Dump(study.paths[0]));
+        Assert.AreEqual(Dump(pair.need),Dump(study.paths[1]));
+        string frozen=JsonUtility.ToJson(pair);
+        var manual=BStudy.FromVerified(pair,study.Input,60);
+        Assert.AreEqual(frozen,JsonUtility.ToJson(pair));
+        Assert.AreEqual(Dump(study.paths[2]),Dump(manual.paths[2]));
+        Assert.Throws<InvalidDataException>(()=>BStudy.FromVerified(pair,new byte[]{1},60));
+        Assert.IsTrue(study.measures[2].complete);
+        Assert.LessOrEqual(study.measures[2].totalMs,study.measures[1].totalMs);
+    }
+    [TestCase(2,"early_release")][TestCase(3,"timeout")][TestCase(4,"tracking_lost")][TestCase(5,"side")]
+    public void RejectInvalidBeforeNextCommand(int sample,string reason)
+    {
+        var study=BStudy.Example(sample);
+        var trace=study.paths[2];var terminal=trace.Last();
+        Assert.AreEqual(reason,terminal.fault);Assert.False(terminal.complete);
+        Assert.Zero(terminal.aid.sqrMagnitude);Assert.True(terminal.assist.All(v=>v==0));
+        if(sample==2){Assert.IsTrue(terminal.open);return;}
+        Assert.AreEqual(sample==3?2330:2340,terminal.ms);
+        Assert.AreEqual(0,terminal.request.Length);
+        Assert.AreEqual(trace[trace.Count-2].item,terminal.item);
+        Assert.AreEqual(trace[trace.Count-2].hand,terminal.hand);
+    }
+    [Test] public void LagNeedsDwellAndSelfRecoveryReducesAssistance()
+    {
+        var study=BStudy.Example(1);
+        var m=study.measures[2];
+        Assert.GreaterOrEqual(m.enter,BStudy.StallFrom/10+study.Dwell/10-1);
+        Assert.GreaterOrEqual(m.exit,BStudy.StallTo/10);
+        Assert.Less(m.exit,BStudy.StallTo/10+15);
+        Assert.Less(m.peakMm,study.measures[0].peakMm);
+        var later=BStudy.Example(1,120);
+        Assert.Greater(later.measures[2].enter,m.enter);
+        foreach(var t in study.paths[2])
+        {
+            for(int j=0;j<3;j++)Assert.LessOrEqual(Mathf.Abs(t.aid[j]),Mathf.Max(0,.16f/18-Mathf.Abs(t.active[j]))+1e-7f);
+            if(t.open){Assert.Zero(t.aid.sqrMagnitude);Assert.IsTrue(t.assist.All(a=>a==0));}
+        }
+    }
+    [Test] public void SupportAndVoluntaryOpenOverrideAnActiveRamp()
+    {
+        var c=new BProgressAid(60);
+        c.Begin(6,15,true,false,false);
+        for(int i=0;i<5;i++)Assert.Zero(c.Gain(0,.02f,.02f,0,true));
+        Assert.AreEqual(.055f,c.Gain(0,.02f,.02f,0,true),1e-6);
+        c.Begin(6,7,true,false,false);
+        Assert.Zero(c.Gain(0,.02f,.02f,0,true));
+        c.Begin(6,15,true,false,false);
+        for(int i=0;i<10;i++)c.Gain(0,.02f,.02f,0,true);
+        c.Begin(6,15,true,true,false);
+        Assert.Zero(c.Gain(0,.02f,.02f,0,true));
+        Assert.Throws<ArgumentOutOfRangeException>(()=>new BProgressAid(15));
+    }
+}
