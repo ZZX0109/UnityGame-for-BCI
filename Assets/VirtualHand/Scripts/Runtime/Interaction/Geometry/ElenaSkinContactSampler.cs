@@ -499,6 +499,23 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
 
         // The tabletop is a fixed, world-aligned box. Keep the guard separate from
         // the targets that can generate finger contact and grasp ownership.
+#if UNITY_EDITOR
+        // Set on the active sampler only by the explicit ADL PlayMode probe.
+        internal sealed class FingerWitness
+        {
+            internal string stage;
+            internal GraspGeometryTarget prop;
+            internal int vertex;
+            internal Vector3 local, surface, normal;
+            internal float signed;
+            internal void Reset()
+            {
+                stage = "opposite"; prop = null; vertex = -1;
+                local = surface = normal = default; signed = 0f;
+            }
+        }
+        internal FingerWitness FingerTrace { get => _fingerSweep.trace; set => _fingerSweep.trace = value; }
+#endif
         readonly SkinSweep _fingerSweep = new SkinSweep();
         // A yielding contact at a grasp root must not grant the fingertip
         // permission to enter a different surface (e.g. the blade or tail).
@@ -520,14 +537,30 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         ExtraSurfaceLimit _extraSurface;
         internal float FingerLimit(float rejectBelow=float.NegativeInfinity)
         {
+#if UNITY_EDITOR
+            var trace = FingerTrace;
+            trace?.Reset();
+#endif
             // Reject the opposite hand before baking, once per trial pose.
             float other=OppositeClearance(Matrix4x4.identity)-HandRigDriver.DesktopGraspPenetrationToleranceM;
             if(other<rejectBelow) return other;
+#if UNITY_EDITOR
+            if (trace != null) trace.stage = "skin_unavailable";
+#endif
             if(!TryReadBakedSkin(out var vertices,out _)) return float.NegativeInfinity;
+#if UNITY_EDITOR
+            if (trace != null) trace.stage = "table";
+#endif
             _fingerSweep.Prepare(vertices);
             float actual = Mathf.Min(other, _fingerSweep.FingerLimit(_deskTargets, _deskTable, rejectBelow, ExtraClearance != null));
+#if UNITY_EDITOR
+            if (trace != null && actual >= rejectBelow) trace.stage = "extra_surface";
+#endif
             if(ExtraClearance!=null && actual>=rejectBelow)
                 actual=Mathf.Min(actual,_extraSurface.Evaluate(ExtraClearance(_fingerSweep,Matrix4x4.identity),rejectBelow));
+#if UNITY_EDITOR
+            if (trace != null && actual >= rejectBelow) trace.stage = "pinch_or_anchor";
+#endif
             if (!DeskLoadExecutor || actual < rejectBelow) return actual;
             // A lagging joint can leave a temporary opening. Keep its own
             // depth budget independent of the instantaneous skin clearance.
@@ -565,6 +598,9 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
         // remain available to all contact, scoring and recording paths.
         internal sealed class SkinSweep
         {
+#if UNITY_EDITOR
+            internal FingerWitness trace;
+#endif
             const int Block = 32;
             Bounds[] _blocks = Array.Empty<Bounds>();
             IReadOnlyList<Vector3> _points;
@@ -605,6 +641,12 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                 for(int i=0;i<props.Count && limit>=rejectBelow;i++)
                 {
                     var prop=props[i];
+#if UNITY_EDITOR
+                    if (trace != null)
+                    {
+                        trace.stage = "prop"; trace.prop = prop; trace.vertex = -1;
+                    }
+#endif
                     limit=Mathf.Min(limit,FingerGap(prop, Matrix4x4.identity, compound));
                 }
                 return limit;
@@ -847,8 +889,20 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
                         if (fullGrip && TableClearance(v, half) > minimum + .00001f) continue;
                         if (table) minimum = Mathf.Min(minimum, TableClearance(v - center, half));
                         else if (sphere) nearestSquared = Mathf.Min(nearestSquared, v.sqrMagnitude);
+#if UNITY_EDITOR
+                        else if (v.sqrMagnitude <= reachSquared && prop.TryProjectLocal(v, out var projected, out var normal, out float d))
+                        {
+                            if (trace != null && trace.stage == "prop" && trace.prop == prop && d < minimum)
+                            {
+                                trace.vertex = i; trace.local = v; trace.surface = projected;
+                                trace.normal = normal; trace.signed = d;
+                            }
+                            minimum = Mathf.Min(minimum, d);
+                        }
+#else
                         else if (v.sqrMagnitude <= reachSquared && prop.TryProjectLocal(v, out _, out _, out float d))
                             minimum = Mathf.Min(minimum, d);
+#endif
                     }
                 }
                 return sphere ? Mathf.Min(minimum, Mathf.Sqrt(nearestSquared) - prop.sphereRadiusM) : minimum;

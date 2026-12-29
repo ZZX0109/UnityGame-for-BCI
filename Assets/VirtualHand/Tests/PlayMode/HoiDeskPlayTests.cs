@@ -116,6 +116,106 @@ namespace Neuralife.VirtualHand.PlayTests
             yield return null;
         }
 
+        // Only CupInputOnlyAdl can opt in. Do not sample again, apply another pose, or write during a probe.
+        sealed class CupFingerTrace
+        {
+            [Serializable] sealed class Row
+            {
+                public int step=-1, priorStep, render, digit, firstChannel, singleChannel, objectId, vertex=-1, distal=-1;
+                public string hand, reason, joint, measuredStatus, shape, weightedBones;
+                public double fixedTime;
+                public float fraction, floorM, measuredM, signedM, reserveM, radiusM, heightM, wallM;
+                public bool freeWrapJoints;
+                public Vector2 archStartAndTrial;
+                public Vector4 before, request, attempted;
+                public Vector3 localM, closestM, normal;
+            }
+            readonly PhysicalGraspLabDriver lab;
+            readonly string path;
+            readonly System.Collections.Generic.List<Row> rows=new System.Collections.Generic.List<Row>(30);
+            readonly bool[] isolated=new bool[20];
+            readonly float[] firstFraction=new float[5];
+            readonly bool[] second=new bool[5];
+            ElenaSkinContactSampler sampler;
+            HandRigDriver hand;
+            BoneWeight[] weights;
+            Transform[] bones;
+            public CupFingerTrace(PhysicalGraspLabDriver driver,string folder)
+            {
+                lab=driver; path=System.IO.Path.Combine(folder,"finger-refusal.ndjson");
+            }
+
+            public void Start()
+            {
+                sampler=lab.ManualSampler(SeatedHandSide.Left);
+                weights=sampler.skinRenderer.sharedMesh.boneWeights;
+                bones=sampler.skinRenderer.bones;
+                hand=sampler.handDriver;
+                sampler.FingerTrace=new ElenaSkinContactSampler.FingerWitness();
+                hand.FingerRefused+=Observe;
+                lab.ManualStepCompleted+=Completed;
+            }
+
+            void Completed(PhysicalGraspLabDriver driver)
+            {
+                // A cancelled step stays -1. Never infer it from the last successful revision.
+                for(int i=rows.Count-1;i>=0 && rows[i].step<0;i--)
+                    if(rows[i].fixedTime==Time.fixedTimeAsDouble) rows[i].step=driver.ManualStep;
+            }
+
+            void Observe(int first,int k,float amount,float floor,float measured,Vector4 prior,Vector4 request,Vector4 candidate)
+            {
+                int digit=first/4;
+                if(k>=0)
+                {
+                    if(isolated[k]) return;
+                    isolated[k]=true;
+                }
+                else if(firstFraction[digit]==0f) firstFraction[digit]=amount;
+                else if(!second[digit] && amount<firstFraction[digit]) second[digit]=true;
+                else return;
+                var witness=sampler.FingerTrace;
+                var prop=witness.stage=="prop" ? witness.prop : null;
+                string[] channels=digit==0 ? new[]{"CMC","MCP","IP","opposition"} : new[]{"MCP","PIP","DIP","spread"};
+                var row=new Row {
+                    fixedTime=Time.fixedTimeAsDouble,priorStep=lab.ManualStep,render=Time.frameCount,
+                    hand=sampler.hand.ToString(),digit=digit,firstChannel=first,singleChannel=k,
+                    joint=k<0 ? string.Join("+",channels) : channels[k-first],reason=witness.stage,
+                    fraction=amount,before=prior,request=request,attempted=candidate,floorM=floor,
+                    archStartAndTrial=hand.ProbeArch,freeWrapJoints=hand.FreeWrapJoints,
+                    measuredStatus=float.IsFinite(measured)?"finite":measured.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    measuredM=float.IsFinite(measured)?measured:0f
+                };
+                if(prop)
+                {
+                    row.objectId=prop.objectId; row.shape=prop.shape.ToString();
+                    row.radiusM=prop.cylinderRadiusM; row.heightM=prop.cylinderHeightM;
+                    row.wallM=prop.wallM; row.reserveM=prop.FingerStopOffsetM;
+                    int v=row.vertex=witness.vertex;
+                    if(v>=0)
+                    {
+                        row.signedM=witness.signed; row.localM=witness.local;
+                        row.closestM=witness.surface; row.normal=witness.normal;
+                        row.distal=sampler.DistalFingerByVertex[v];
+                        var w=weights[v];
+                        string Bone(int i,float weight) => weight>0f && i<bones.Length && bones[i]
+                            ? bones[i].name+"="+weight.ToString("R",System.Globalization.CultureInfo.InvariantCulture)+" " : "";
+                        row.weightedBones=(Bone(w.boneIndex0,w.weight0)+Bone(w.boneIndex1,w.weight1)+
+                            Bone(w.boneIndex2,w.weight2)+Bone(w.boneIndex3,w.weight3)).Trim();
+                    }
+                }
+                rows.Add(row);
+            }
+
+            public void Stop()
+            {
+                if(lab) lab.ManualStepCompleted-=Completed;
+                if(hand) hand.FingerRefused-=Observe;
+                if(sampler) sampler.FingerTrace=null;
+                System.IO.File.WriteAllLines(path,rows.Select(r=>JsonUtility.ToJson(r)));
+            }
+        }
+
         [UnityTest] public IEnumerator CupInputOnlyFree() => CupInputOnly(true);
         [UnityTest] public IEnumerator CupInputOnlyAdl() => CupInputOnly(false);
         IEnumerator CupInputOnly(bool free)
@@ -141,7 +241,10 @@ namespace Neuralife.VirtualHand.PlayTests
             }
             lab.ManualStepCompleted+=FirstTouch;
             var controls=new float[20];
-            yield return ApproachCup(lab,rec,controls,wristTrace:path);
+            var trace=!free && Environment.GetEnvironmentVariable("NEURALIFE_HOI_FINGER_TRACE")=="1"
+                ? new CupFingerTrace(lab,path) : null;
+            try { yield return ApproachCup(lab,rec,controls,wristTrace:path,beforeClose:trace==null ? null : (Action)trace.Start); }
+            finally { trace?.Stop(); }
             Assert.True(lab.executor.TryGetBinding(601,out var grasp) && grasp.Valid);
             Debug.Log("HOI scale "+lab.ManualSampler(side).skinRenderer.transform.lossyScale.ToString("F5"));
             Debug.Log("HOI binding "+JsonUtility.ToJson(grasp));
@@ -198,7 +301,7 @@ namespace Neuralife.VirtualHand.PlayTests
             }
         }
 
-        internal static IEnumerator ApproachCup(PhysicalGraspLabDriver lab,HoiRecorder rec,float[] controls,SeatedHandSide side=SeatedHandSide.Left,bool originalNine=false,string wristTrace=null)
+        internal static IEnumerator ApproachCup(PhysicalGraspLabDriver lab,HoiRecorder rec,float[] controls,SeatedHandSide side=SeatedHandSide.Left,bool originalNine=false,string wristTrace=null,Action beforeClose=null)
         {
             var wrist=lab.ManualWrist(side);
             var prop=lab.ManualTargets.Single(x=>x.objectId==601);
@@ -284,6 +387,7 @@ namespace Neuralife.VirtualHand.PlayTests
                     yield return SettleArm();
                     if(row!=null) { row.settled=Observe();row.hasSettled=true; }
                 }
+            beforeClose?.Invoke();
             var goal=new float[]{.742f,.42f,.871f,.25f,.55f,.468f,.659f,0,.6888f,.4936f,.346f,.187f,.779f,.699f,.515f,0,0,0,0,.5f};
             for(int i=0;i<4;i++)
             {

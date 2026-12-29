@@ -906,7 +906,19 @@ namespace Neuralife.VirtualHand
                     float previous = _target[k];
                     _target[k] = Mathf.Lerp(start, requested[k], (float)i/count);
                     ApplyPose(_target);
+#if UNITY_EDITOR
+                    float measured = GraspDeskSampler.FingerLimit(clearance);
+                    if (measured >= clearance) continue;
+                    if (FingerRefused != null)
+                    {
+                        var prior = FingerSlice(_target,first);
+                        prior[k-first] = previous;
+                        FingerRefused(first,k,(float)i/count,clearance,measured,prior,
+                            FingerSlice(requested,first),FingerSlice(_target,first));
+                    }
+#else
                     if (GraspDeskSampler.FingerLimit(clearance) >= clearance) continue;
+#endif
                     _target[k] = previous;
                     break;
                 }
@@ -1048,12 +1060,27 @@ namespace Neuralife.VirtualHand
             for (int i = 0; i < 4; i++) _target[first+i] = rolling ? basePose[i] : safePose[i];
         }
 
+#if UNITY_EDITOR
+        // Values only. The observer receives no control buffers and cannot return a decision.
+        internal Action<int,int,float,float,float,Vector4,Vector4,Vector4> FingerRefused;
+        internal Vector2 ProbeArch => new Vector2(loadedArch ?? MeanArch(_current), loadedArch ?? MeanArch(_target));
+        static Vector4 FingerSlice(float[] v, int f) => new Vector4(v[f],v[f+1],v[f+2],v[f+3]);
+#endif
         bool TestGraspFinger(int first, float[] requested, float amount, float minimumClearance)
         {
             for (int channel = first; channel < first + 4; channel++)
                 _target[channel] = Mathf.Lerp(_current[channel], requested[channel], amount);
             ApplyPose(_target);
+#if UNITY_EDITOR
+            float measured = GraspDeskSampler.FingerLimit(minimumClearance);
+            bool accepted = measured >= minimumClearance;
+            if (!accepted)
+                FingerRefused?.Invoke(first, -1, amount, minimumClearance, measured, FingerSlice(_current,first),
+                    FingerSlice(requested,first), FingerSlice(_target,first));
+            return accepted;
+#else
             return GraspDeskSampler.FingerLimit(minimumClearance) >= minimumClearance;
+#endif
         }
 
         internal bool SmoothRoutedControls(HandInputRouter writer, float[] controls, float smooth, float dt)
