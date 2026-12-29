@@ -38,6 +38,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         readonly Dictionary<(int,int,int),Previous> history=new Dictionary<(int,int,int),Previous>();
         PhysicalGraspLabDriver lab;
         StreamWriter output;
+        internal DeskGraspIndex Index {get;private set;}
+        void OnApplicationFocus(bool focus){if(!focus)Index?.Cancel("focus_lost");}
         Unity.Profiling.ProfilerRecorder frameGc;
         int firstFrame;
         int lastDraw=-1;
@@ -72,6 +74,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             source=inputSource;
             output=new StreamWriter(Path.Combine(path,"events.ndjson"),false);
             output.AutoFlush=false;
+            Index=new DeskGraspIndex(Path.Combine(path,"index.ndjson"),inputSource);
             lastDraw=lastPaint=-1;
             firstFrame=Time.frameCount;
             frameGc=Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Memory,
@@ -132,6 +135,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         {
             if(frameGc.Valid) frameGc.Dispose();
             frameGc=default;
+            Index?.Dispose();
+            Index=null;
             output?.Dispose();
             output=null;
             playback?.Dispose();

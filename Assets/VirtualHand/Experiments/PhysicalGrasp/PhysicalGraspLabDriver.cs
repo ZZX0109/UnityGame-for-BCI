@@ -657,8 +657,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if(bilateral) bilateral.DriveRight(this);
             var previous=bilateral?.ActiveSuite;
             int pair=previous!=null && previous.TrayCarriedByBothHands ? previous.Tray.Id : 0;
+            int firstRecord=executor.Records.Count;
             if (!contactDriver.StepManualGrasp(_scenarioFixedStep + 1,pair))
+            {
+                _recorder.Index?.Cancel("sample_unavailable");
                 return;
+            }
             RefreshAuthorizedAnchors();
             ManualAnchorsReady?.Invoke(this);
             _manualDesk.CheckLoosePropSupport(contactDriver);
@@ -670,6 +674,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             _manualDesk.Arms.maximumJointAccelerationDegPerSecondSquared = holding ? 125f : 720f;
             _manualDesk.ObserveGrasps(contactDriver);
             RecordBodies(null);
+            _recorder.Index?.Sample(this,_manualDesk.Bodies,firstRecord);
             LastManualBytes=GC.GetAllocatedBytesForCurrentThread()-allocated;
             LastManualMs=(System.Diagnostics.Stopwatch.GetTimestamp()-startTicks)*1000.0/System.Diagnostics.Stopwatch.Frequency;
             if(giver>=0)
