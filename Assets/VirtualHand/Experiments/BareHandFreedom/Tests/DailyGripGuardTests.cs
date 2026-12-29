@@ -70,6 +70,10 @@ namespace Neuralife.VirtualHand
                     Assert.Greater(push.z,0f);
                     Assert.AreEqual(.003f,world.Surfaces.Push(point,.008f,point).z,1e-5f);
                 }
+                // EditMode has not advanced physics since the primitive was scaled.
+                // Verify the same 5 mm probe height against the synchronized desk.
+                Physics.SyncTransforms();
+                Assert.AreEqual(0f,world.Table.bounds.max.y,1e-5f);
                 point=new Vector3(world.Table.bounds.center.x,world.Table.bounds.max.y+.005f,world.Table.bounds.center.z);
                 Assert.AreEqual(.003f,world.Surfaces.Push(point,.008f,point,false,1).y,1e-5f);
             }
