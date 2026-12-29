@@ -91,7 +91,7 @@ namespace Neuralife.Integration
                 {
                     b.HeightMm=BView.Slider("指背孔偏置 mm",b.HeightMm,12,24,"F1");
                     b.CuffOffsetMm=BView.Slider("腕托轴向 mm",b.CuffOffsetMm,-12,8,"F1");
-                    if(GUILayout.Button("恢复预览零位")){b.HeightMm=18;b.CuffOffsetMm=0;}
+                    if(GUILayout.Button("恢复预览零位")){b.HeightMm=23;b.CuffOffsetMm=0;}
                 }
             }
         }

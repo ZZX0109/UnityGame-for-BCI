@@ -21,7 +21,7 @@ namespace Neuralife.Integration
         public const int StallFrom=2170,StallTo=2480,FaultFrame=234;
         public sealed class Stats
         {
-            public int enter=-1,exit=-1,totalMs,losses;
+            public int enter=-1,exit=-1,totalMs,losses,limitMs,interventionMs;
             public float peakMm,peakChannel;
             public string outcome;
             public bool complete;
@@ -34,6 +34,8 @@ namespace Neuralife.Integration
                     if(enter<0&&on)enter=t.ms/10;
                     if(exit<0&&previous&&!on)exit=t.ms/10;
                     if(on)totalMs+=10;
+                    if(t.reason=="recovery_limit")limitMs+=10;
+                    if(on||t.reason=="recovery_limit")interventionMs+=10;
                     if(t.lost!=0)losses++;
                     if(t.request.Length==20)
                     {

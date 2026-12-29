@@ -26,7 +26,7 @@ namespace Neuralife.Integration
         public Vector3 EndPin{get;private set;}
         public Vector3 DistalPin{get;private set;}
         readonly Vector3 mountLocal;
-        public float HeightMm=18;
+        public float HeightMm=23;
         public float CuffOffsetMm=0;
         static Material Finish(Color c,float metallic,float gloss)
         {
@@ -176,7 +176,12 @@ namespace Neuralife.Integration
             var n=Vector3.Cross(b-a,x).normalized;
             var n2=Vector3.Cross(c-b,y).normalized;
             float h=.001f*HeightMm;
-            IndexPin=a+h*n;EndPin=b+h*n;
+            IndexPin=a+h*n;
+            // A sliding guide seats the PIP hole on the outer angular bisector.
+            // Limit travel before the two segment normals approach opposition.
+            var bisector=(n+n2).normalized;
+            float travel=h/Mathf.Max(.8f,Vector3.Dot(n,bisector));
+            EndPin=b+bisector*travel;
             var anchor=cover-right*.024f+fwd*.018f+up*.006f;
             Bar("P09 · 浮动导杆",anchor,IndexPin,up,.012f,.006f,ink);
             Bar("P10 · 食指近节",IndexPin,EndPin,n,.012f,.005f,teal);

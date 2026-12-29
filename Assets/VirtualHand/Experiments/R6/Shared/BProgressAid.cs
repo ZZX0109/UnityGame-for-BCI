@@ -11,7 +11,8 @@ namespace Neuralife.Integration
         readonly float[] motion=new float[23], previousAid=new float[23], level=new float[23];
         readonly int[] behind=new int[23];
         readonly bool[] engaged=new bool[23];
-        bool permitted;
+        readonly bool[] recovery=new bool[3];
+        bool permitted,carrying;
         public BProgressAid(int dwellMs)
         {
             if(dwellMs<20||dwellMs>500||dwellMs%10!=0)throw new ArgumentOutOfRangeException(nameof(dwellMs));
@@ -22,12 +23,14 @@ namespace Neuralife.Integration
             int fingers=0;
             for(int i=1;i<5;i++)fingers+=(pads>>i)&1;
             bool support=held&&(pads&1)!=0&&fingers>=3;
+            carrying=phase>=5&&phase<=7&&support;
             permitted=!open&&!released&&phase>=2&&phase<=7&&(phase<5||support);
         }
         public float Gain(int i,float error,float lastError,float moved,bool allow)
         {
             if(!permitted||!allow||lastError*error<0)
             {
+                if(i<3)recovery[i]=false;
                 behind[i]=0;level[i]=motion[i]=previousAid[i]=0;engaged[i]=false;
                 return 0;
             }
@@ -40,12 +43,22 @@ namespace Neuralife.Integration
                 motion[i]=Mathf.Lerp(motion[i],progress,.45f);
             }
             else motion[i]=0;
-            bool lag=distance>enter&&motion[i]<.052f;
+            bool lag=distance>enter&&motion[i]<.078f;
             behind[i]=lag?behind[i]+1:0;
             if(behind[i]>=delay)engaged[i]=true;
-            if(distance<exit||motion[i]>.082f)engaged[i]=false;
+            if(distance<exit||motion[i]>.09f)engaged[i]=false;
             level[i]=Mathf.MoveTowards(level[i],engaged[i]?.55f:0f,engaged[i]?.055f:.09f);
+            if(i<3&&carrying&&engaged[i])recovery[i]=true;
             return level[i];
+        }
+        // Keep the simulated wrist inside the existing per-axis slew budget during
+        // catch-up. Only after sustained lag while carrying, never during withdrawal.
+        public bool LimitRecovery(int i,float active)
+        {
+            if(i>=3||!carrying||!permitted||!recovery[i])return false;
+            if(Mathf.Abs(active)>.16f/18)return true;
+            if(!engaged[i]&&level[i]<=0&&Mathf.Abs(active)<.08f/18)recovery[i]=false;
+            return false;
         }
         public void Delivered(int i,float amount){previousAid[i]=amount;}
     }

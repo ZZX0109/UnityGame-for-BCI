@@ -16,7 +16,7 @@ public class BStudyTests
     }
     [Test] public void FourCasesWithTwoAdditionalInterruptions()
     {
-        var rows=new List<string>{"case,session,input_sha256,fit_sha256,side,stepMs,strength,dwellMs,method,firstChange,enter,exit,assistMs,peakWristMm,peakJoint,lostFrames,lossOutsideOpen,lastFrame,complete,outcome"};
+        var rows=new List<string>{"case,session,input_sha256,fit_sha256,side,stepMs,strength,dwellMs,method,firstChange,enter,exit,assistMs,limitMs,interventionMs,peakWristMm,peakJoint,lostFrames,lossOutsideOpen,lastFrame,complete,outcome"};
         for(int i=0;i<BStudy.Examples.Length;i++)
         {
             var run=BStudy.Example(i);
@@ -25,7 +25,7 @@ public class BStudyTests
             {
                 var m=run.measures[k];var path=run.paths[k];
                 int first=BStudy.First(run.paths[0],path);
-                rows.Add(FormattableString.Invariant($"{i},{run.Session},{run.Hash},{run.FitHash},R,10,{run.Strength},{run.Dwell},{k},{first},{m.enter},{m.exit},{m.totalMs},{m.peakMm:F4},{m.peakChannel:F5},{m.losses},{path.Count(t=>t.lost!=0&&!t.open)},{path.Last().ms/10},{m.complete},{m.outcome}"));
+                rows.Add(FormattableString.Invariant($"{i},{run.Session},{run.Hash},{run.FitHash},R,10,{run.Strength},{run.Dwell},{k},{first},{m.enter},{m.exit},{m.totalMs},{m.limitMs},{m.interventionMs},{m.peakMm:F4},{m.peakChannel:F5},{m.losses},{path.Count(t=>t.lost!=0&&!t.open)},{path.Last().ms/10},{m.complete},{m.outcome}"));
                 Write($"case{i}-policy{k}.ndjson",string.Join("\n",path.Select(t=>JsonUtility.ToJson(t))));
             }
         }
@@ -61,7 +61,7 @@ public class BStudyTests
     }
     [Test] public void SensitivityOverDistinctStrengthsAndDelays()
     {
-        var rows=new List<string>{"strength,dwellMs,scenario,method,enter,exit,totalMs,maxErrorMm,padLossOutsideOpen,complete,result"};
+        var rows=new List<string>{"strength,dwellMs,scenario,method,enter,exit,totalMs,limitMs,interventionMs,maxErrorMm,padLossOutsideOpen,complete,result"};
         foreach(float s in new[]{.15f,.25f,.40f,.55f,.70f,.85f})
         foreach(int delay in new[]{30,40,60,90,120})
         for(int i=0;i<2;i++)
@@ -70,7 +70,7 @@ public class BStudyTests
             for(int k=0;k<3;k++)
             {
                 var m=d.measures[k];int loss=d.paths[k].Count(t=>t.lost!=0&&!t.open);
-                rows.Add(FormattableString.Invariant($"{s},{delay},{i},{k},{m.enter},{m.exit},{m.totalMs},{m.peakMm:F4},{loss},{m.complete},{m.outcome}"));
+                rows.Add(FormattableString.Invariant($"{s},{delay},{i},{k},{m.enter},{m.exit},{m.totalMs},{m.limitMs},{m.interventionMs},{m.peakMm:F4},{loss},{m.complete},{m.outcome}"));
                 if(k==2)Assert.IsTrue(d.paths[k].All(t=>!t.open||(t.aid==Vector3.zero&&t.assist.All(v=>v==0))));
             }
         }

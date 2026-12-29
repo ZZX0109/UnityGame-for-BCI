@@ -52,7 +52,7 @@ namespace Neuralife.Integration
         // Explicit opt-in for an independent simulation. The manual and saved
         // joint-cup/1 replay constructors keep their original response functions.
         BProgressAid progress;
-        bool experiment,pausedEffort,locked;
+        bool experiment,pausedEffort,locked,limited;
         internal static BCup Study(BFit profile,float s,int policy,int dwellMs)
         {
             if(policy<0||policy>2)throw new ArgumentOutOfRangeException(nameof(policy));
@@ -96,6 +96,11 @@ namespace Neuralife.Integration
                 bool request=stalled[j]>=.05f || (gain[j]>0 && slow);
                 gain[j]=allow?Mathf.MoveTowards(gain[j],request?.55f:0,request?.055f:.09f):0;
             }
+            if(progress!=null&&progress.LimitRecovery(j,active))
+            {
+                limited=true;
+                active=Mathf.Clamp(active,-.16f/18,.16f/18);
+            }
             aid=error*gain[j];
             if(j<3)aid=Mathf.Sign(aid)*Mathf.Min(Mathf.Abs(aid),Mathf.Max(0,.16f/18-Mathf.Abs(active)));
             progress?.Delivered(j,aid*.18f);
@@ -112,6 +117,7 @@ namespace Neuralife.Integration
             var rot=f.rotation==null||f.rotation.Length==0?Quaternion.identity:
                 new Quaternion(f.rotation[0],f.rotation[1],f.rotation[2],f.rotation[3]);
             bool open=f.command=="OPEN",withdraw=held&&open;
+            limited=false;
             progress?.Begin(phase,pads,held,open,released);
             var a=Vector3.zero;var b=Vector3.zero;
             for(int k=0;k<3;k++){
@@ -169,7 +175,7 @@ namespace Neuralife.Integration
                 request=(float[])f.controls.Clone(),hand=hand,goal=goal,item=position,pads=pads,
                 lost=priorOwner?previous&~pads:0,held=held,table=table,holdId=holdId,phase=phase,
                 open=open,released=released,settled=settled,slip=slip,fault=fault,active=a,aid=b,
-                reason=open?"open":(b.sqrMagnitude>0||Array.Exists(extra,x=>x!=0))?"progress":"none",
+                reason=limited?"recovery_limit":open?"open":(b.sqrMagnitude>0||Array.Exists(extra,x=>x!=0))?"progress":"none",
                 complete=phase==10&&settled>=400&&placed&&released&&fault==""};
         }
         public static void Validate(DualPanel.InputRow f){

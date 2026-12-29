@@ -49,11 +49,11 @@ namespace Neuralife.Integration
             }
             if(study==null)return;
             GUILayout.Label($"{study.Sample}   ·   已计算 {study.Dwell} ms   ·   标定 {study.FitHash.Substring(0,12)}   ·   右侧为选择的策略");
-            GUILayout.Label("策略          首入 / 首退帧       累计辅助       腕位峰差       丢指帧数（含张手）       结果");
+            GUILayout.Label("策略          首入 / 首退帧       助力 / 限速 ms    腕位峰差       丢指帧数（含张手）       结果");
             for(int k=0;k<3;k++)
             {
                 var a=study.measures[k];
-                GUILayout.Label($"{BStudy.Methods[k]}      {a.enter} / {a.exit}           {a.totalMs} ms          {a.peakMm:F2} mm            {a.losses}             {a.outcome}");
+                GUILayout.Label($"{BStudy.Methods[k]}      {a.enter} / {a.exit}           {a.totalMs} / {a.limitMs}          {a.peakMm:F2} mm            {a.losses}             {a.outcome}");
             }
             int next=1+GUILayout.Toolbar(method-1,new[]{"无助力  /  原计时","无助力  /  进展按需"});
             if(next!=method){method=next;pair=study.View(method);Seek(cursor);}
