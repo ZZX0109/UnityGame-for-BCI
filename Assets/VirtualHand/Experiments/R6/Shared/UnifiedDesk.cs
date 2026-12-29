@@ -93,13 +93,31 @@ namespace Neuralife.Integration
                 while(loading&&Time.realtimeSinceStartup<limit)yield return null;
                 yield return null;yield return null;
                 if(n==4){
-                    if(current!=ArmIndex||!FindObjectOfType<Neuralife.G2.InspireLab>())Debug.LogError("arm page");
+                    // Opening the G2 scene alone also shows a bare hand. Check
+                    // that the requested EX05 constrained-arm mode has started.
+                    var lab=FindObjectOfType<Neuralife.G2.InspireLab>();
+                    if(current!=ArmIndex || !lab || !armRequested || Panel!=null || Camera.allCamerasCount==0 ||
+                       lab.source!=Neuralife.G2.Feed.Manual || lab.setup==null ||
+                       lab.setup.arena!=Neuralife.G2.Arena.Adaptive || !lab.setup.arm ||
+                       !lab.setup.planSweep || lab.setup.armQ?.Length!=7 ||
+                       !Array.TrueForAll(lab.setup.armQ,float.IsFinite))
+                        Debug.LogError("[Dual] EX05 arm mode missing");
+                    else {
+                        Debug.Log("[Dual] EX05 manual, planned sweep, seven finite axes");
+                        CaptureCamera(Path.Combine(output,"EX05.png"));
+                    }
                 }else{
+                    if(Panel==null || Panel.Page!=n || Panel.State.page!=n || armRequested){
+                        Debug.LogError("[Dual] wrong page "+n);
+                        ReturnHome();
+                        yield break;
+                    }
                     var id=Panel.State.session;
                     Panel.Seek(250);Panel.Stop();Panel.Seek(450);
                     if(Panel.State.ms!=250||!Panel.State.stopped)Debug.LogError("stop");
                     Panel.Export(output);OpenDual(n);
-                    if(Panel.State.session==id||Panel.State.stopped)Debug.LogError("restart");
+                    if(Panel.Page!=n || Panel.State.session==id || Panel.State.stopped || Panel.State.ms!=0)
+                        Debug.LogError("restart");
                 }
                 ReturnHome();
                 while(loading&&Time.realtimeSinceStartup<limit)yield return null;
@@ -137,6 +155,9 @@ namespace Neuralife.Integration
         }
         System.Collections.IEnumerator Start(){
             string[] args=Environment.GetCommandLineArgs();
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            if(DemoCapture.Begin(this,shelf,args,font))yield break;
+#endif
             // InspireLab consumes the existing -g2-arm option after its scene is loaded.
             if(Array.IndexOf(args,"-g2-arm")>=0){
                 yield return null;
@@ -182,7 +203,10 @@ namespace Neuralife.Integration
                 while(loading && Time.realtimeSinceStartup<until)yield return null;
                 yield return new WaitForSecondsRealtime(.8f);
                 var room=FindObjectOfType<WheelchairIndoor>();
-                if(!room || room.profile.IsE50!=e50 || room.Authorized || room.AtTable || room.Task.Docked)
+                var stations=FindObjectsOfType<BreakfastStation>(true);
+                if(!room || room.profile.IsE50!=e50 || room.Authorized || room.AtTable || room.Task.Docked ||
+                   stations.Length!=(e50?1:0) || (e50 && (!stations[0].isActiveAndEnabled ||
+                   stations[0].gameObject!=room.gameObject || stations[0].Pending || !stations[0].HandsFree)))
                     Debug.LogError("[Unified] chair startup "+e50);
                 else{
                     Debug.Log("[Unified] confirmed "+(e50?"E50":"Orbit")+" locked");
@@ -199,6 +223,8 @@ namespace Neuralife.Integration
                 bool classic=FindObjectOfType<GooseCove.Sorting.GooseTable>();
                 var order=FindObjectOfType<GooseCove.Breakfast.BreakfastTable>();
                 if(loading || SceneManager.GetActiveScene().name!=name || classic!=(name==Classic) ||
+                   FindObjectsOfType<BreakfastStation>(true).Length!=0 ||
+                   (order && order.Game!=null && (order.Game.Count!=0 || order.Game.Busy)) ||
                    (order!=null)!=(name==Breakfast) || (order && order.Game==null) || Camera.allCamerasCount==0)
                     Debug.LogError("[Unified] game handoff "+name);
                 else Debug.Log("[Unified] reopened "+name+" cameras="+Camera.allCamerasCount);
