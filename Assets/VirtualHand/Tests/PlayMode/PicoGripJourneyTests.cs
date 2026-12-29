@@ -294,7 +294,7 @@ namespace Neuralife.VirtualHand.PlayTests
             public bool display;
             public Vector3 rendererScale;
             public int vertices,inside,cavity,deepest=-1,nearest=-1;
-            public float wallMm,tableMm,minEnvelopeMm=100,skinDeltaMm;
+            public float wallMm,tableMm,minEnvelopeMm=100,skinDeltaMm,boneErrorMm,alternateErrorMm;
             public int[] inWall=new int[6];
             public float[] minimumMm={100,100,100,100,100,100};
             public Vector3 atDepth,atMinimum;
@@ -319,13 +319,34 @@ namespace Neuralife.VirtualHand.PlayTests
             {
                 if(revision<25 || !renderer.enabled)return;
                 var row=new SkinLine{revision=revision,display=display,rendererScale=renderer.transform.lossyScale};
-                renderer.BakeMesh(baked,false);
+                // Match ElenaSkinContactSampler and independently verify
+                // against world bone matrices on the mirrored import.
+                renderer.BakeMesh(baked,true);
                 baked.GetVertices(points);
                 bool checkScale=history.Count<2 || revision==154;
                 if(checkScale)
                 {
-                    renderer.BakeMesh(baked,true);
+                    renderer.BakeMesh(baked,false);
                     baked.GetVertices(compare);
+                    var mesh=renderer.sharedMesh;
+                    var v=mesh.vertices;
+                    var w=mesh.boneWeights;
+                    var bind=mesh.bindposes;
+                    var bones=renderer.bones;
+                    for(int k=0;k<bind.Length;k++)
+                        if(bones[k])bind[k]=bones[k].localToWorldMatrix*bind[k];
+                    for(int k=0;k<v.Length;k++)
+                    {
+                        var weights=w[k];
+                        Vector3 q=bind[weights.boneIndex0].MultiplyPoint3x4(v[k])*weights.weight0
+                            +bind[weights.boneIndex1].MultiplyPoint3x4(v[k])*weights.weight1
+                            +bind[weights.boneIndex2].MultiplyPoint3x4(v[k])*weights.weight2
+                            +bind[weights.boneIndex3].MultiplyPoint3x4(v[k])*weights.weight3;
+                        row.boneErrorMm=Mathf.Max(row.boneErrorMm,
+                            Vector3.Distance(q,renderer.transform.TransformPoint(points[k]))*1000);
+                        row.alternateErrorMm=Mathf.Max(row.alternateErrorMm,
+                            Vector3.Distance(q,renderer.transform.TransformPoint(compare[k]))*1000);
+                    }
                 }
                 row.vertices=points.Count;
                 var cup=body.worldToLocalMatrix;
@@ -855,6 +876,11 @@ namespace Neuralife.VirtualHand.PlayTests
                 rot=Mathf.Max(rot,Quaternion.Angle(t.rotation,first.rotation));
                 err=Mathf.Max(err,t.slipMm);
                 ang=Mathf.Max(ang,t.angleError);
+            }
+            if(padding.HasValue)
+            {
+                var firstRow=JsonUtility.FromJson<SkinLine>(File.ReadAllLines(Path.Combine(path,"skin.ndjson"))[0]);
+                Assert.Less(firstRow.boneErrorMm,.02f,"Baked world vertices disagree with bone skinning");
             }
             var state=ticks.Find(t=>t.frame==Start-1)??last;
             var check=new List<string>();
