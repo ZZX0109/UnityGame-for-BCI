@@ -549,12 +549,11 @@ namespace Neuralife.VirtualHand.UpperLimb
                 // while permitting retreat from any existing penetration.
                 float tolerance = !held ? HandRigDriver.DesktopGraspPenetrationToleranceM :
                     prop == vessel ? .00015f : HeldPropTrackingToleranceM;
-                // Keep a wall thickness clear while the unloaded palm sweeps
-                // over a thin rim. Finger articulation keeps its original
-                // margin. Never push out an already overlapping hand.
+                // Keep the same margin when an empty hand approaches a thin
+                // rim as when its fingers close. Existing overlap can only recede.
                 float floor = ownedProps==0 && sampler.handDriver && sampler.handDriver.SideGripWrap &&
                     prop.shape==GraspGeometryTarget.SurfaceShape.Cylinder && prop.wallM>0f
-                    ? Mathf.Max(prop.wallM,prop.FingerStopOffsetM) : -tolerance;
+                    ? Mathf.Max(0f,prop.FingerStopOffsetM) : -tolerance;
                 float initialClearance = _wristSweep.Prop(prop, Matrix4x4.identity, Mathf.Max(0f,floor));
                 _graspClearanceLimits[i] = Mathf.Min(initialClearance, floor);
             }
