@@ -16,7 +16,7 @@ namespace Neuralife.Wheelchair
         public float CapHeight => .103f+(stickHeight-.083f);
         // E50 eyeHeight is the eye datum at the preview seat setting.
         public float EffectiveEyeHeight => IsE50 ? eyeHeight+(seatHeight-.49f) : eyeHeight;
-        public const string GeometryRevision="axle-preview-1", ResponseRevision="five-gear-preview-1", VisualRevision="e50-v2";
+        public const string GeometryRevision="axle-preview-1", ResponseRevision="five-gear-preview-1", VisualRevision="e50-v2.1";
         public Vector3 controllerOrigin, soleRight;
         public string controllerMount = "right", xrStick = "left";
         public bool IsE50 => modelId == "E50";
