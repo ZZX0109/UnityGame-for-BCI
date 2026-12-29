@@ -146,6 +146,11 @@ namespace Neuralife.G2
                 }
                 chain.FK(trial);
             }
+            if(s.planSweep && initialExcess<=0 && PlanStart(s,trial,init=="",out var planned))
+            {
+                trial=planned;init="";
+                chain.FK(trial);
+            }
             if(init=="")
             {
                 var margin=new ArmState();
@@ -155,6 +160,73 @@ namespace Neuralife.G2
             }
             chain.FK(actual);
         }
+        // Optional offline multi-start. Rank complete approach, transfer, the
+        // three original rotations and retreat before setting an initial posture.
+        // Tick still checks the live mesh samples, rates, locks and actual support.
+        bool PlanStart(Setup s,float[] original,bool valid,out float[] winner)
+        {
+            var pick=AdaptiveGrip.Position(s);
+            var place=pick+new Vector3(pick.x>0?-.036f:.036f,pick.y>0?-.089f:.089f,0);
+            var up=Vector3.forward*.082f;
+            var start=AdaptiveGrip.Park(s);
+            var basis=AdaptiveGrip.Yaw(s.heading)*AdaptiveGrip.Basis;
+            var path=new[]{start,pick+.55f*up,pick,pick+up,new Vector3(place.x,pick.y,pick.z)+up,
+                place+up,place+up,place+up,place+up,place+up,place-Vector3.forward*.0014f,place+up};
+            Quaternion Rot(int i)=>i>=6&&i<=8?Quaternion.AngleAxis(26,
+                i==6?Vector3.right:i==7?Vector3.up:Vector3.forward)*basis:basis;
+            var rng=new System.Random(92013);
+            winner=null;
+            float best=-1;
+            for(int n=-1;n<192;n++)
+            {
+                if(n<0&&!valid)continue;
+                var q=(float[])original.Clone();
+                if(n>=0)
+                {
+                    for(int j=0;j<7;j++)
+                    {
+                        var bounds=chain.model.joints[j];
+                        q[j]=Lerp(bounds.lo,bounds.hi,(float)rng.NextDouble());
+                    }
+                    if(!chain.Solve(new UFrame(start-basis*offset,basis),q))continue;
+                }
+                chain.FK(q);
+                var probe=new ArmState();
+                ArmClearance.Check(chain,s,probe,null);
+                if(probe.distance<=0)continue;
+                var initial=(float[])q.Clone();
+                float margin=1;
+                int progress=0;
+                for(int k=1;k<path.Length;k++)
+                {
+                    bool feasible=true;
+                    for(int i=1;i<=5;i++)
+                    {
+                        float t=i*.2f;
+                        var rot=Quaternion.Slerp(Rot(k-1),Rot(k),t);
+                        var frame=new UFrame(Vector3.Lerp(path[k-1],path[k],t)-rot*offset,rot);
+                        var next=(float[])q.Clone();
+                        if(!chain.Solve(frame,next)){feasible=false;break;}
+                        ArmClearance.Check(chain,s,probe,null);
+                        if(probe.distance<=0){feasible=false;break;}
+                        for(int j=0;j<7;j++)
+                        {
+                            var b=chain.model.joints[j];
+                            margin=Min(margin,Min(next[j]-b.lo,b.hi-next[j]));
+                            if(Abs(next[j]-q[j])>Limit(j)*.2f)feasible=false;
+                        }
+                        if(!feasible)break;
+                        q=next;progress++;
+                    }
+                    if(!feasible)break;
+                }
+                var score=progress+Min(.99f,margin);
+                if(score>best){winner=initial;best=score;}
+                if(n==-1&&progress==55)break;
+            }
+            return winner!=null;
+        }
+
         public static float Limit(int i)=>Min(ArmModel.Config.joints[i].speed,2.8f);
         public void Halt(){speed=Vector3.zero;spin=0;Array.Clear(velocity,0,7);}
         public ArmState Tick(Setup s,float dt,bool online,Vector3[] localHand,bool tracking=false)

@@ -20,9 +20,10 @@ namespace Neuralife.G2.Play
 #endif
             yield return null;lab=Object.FindObjectOfType<InspireLab>();
         }
-        [SetUp] public void EnsureOutput()=>Directory.CreateDirectory(D);
-        static string D => (System.Environment.GetEnvironmentVariable("NL_ARM_TRIALS") ?? "Results/InspireG2")
-            + Path.DirectorySeparatorChar;
+        static readonly string D=Directory.CreateDirectory(Path.Combine(
+            System.Environment.GetEnvironmentVariable("NL_ARM_EVIDENCE") ??
+            Path.Combine(Path.GetTempPath(),"NeuralifeArm"),System.Guid.NewGuid().ToString("N"))).FullName+
+            Path.DirectorySeparatorChar;
         [UnityTest] public IEnumerator Transfer()
         {
             yield return Load();
@@ -47,15 +48,20 @@ namespace Neuralife.G2.Play
                 Assert.True(rows.Skip(rows.Count-20).All(x=>x.solid.ground&&x.solid.mask==0));
             }
         }
-        [UnityTest] public IEnumerator Matched()
+        [UnityTest] public IEnumerator Matched()=>Compare(false);
+        [UnityTest] public IEnumerator SweepCandidate()=>Compare(true);
+        [UnityTest] public IEnumerator AlternateFeed()=>Compare(true,true);
+        IEnumerator Compare(bool candidate,bool alternate=false)
         {
             yield return Load();
+            string prefix=alternate?"alternate":candidate?"sweep":"arm";
             var lines=new List<string>{"index,mode,size,angle,solved,completed,frames,five,peakPenMm,peakLiftMm,drop,errorMm,stage,stop"};
             for(int i=0;i<5;i++)foreach(bool arm in new[]{false,true})
             {
                 float size=new[]{.034f,.048f,.039f,.042f,.049f}[i];
                 float angle=new[]{-36f,61f,-57f,37f,71f}[i];
-                lab.StartAdaptive(i,size,angle,false,arm);lab.paused=true;
+                if(alternate)angle=0; // An explicitly different initial feed, not a matched recovery.
+                lab.StartAdaptive(i,size,angle,false,arm,candidate);lab.paused=true;
                 var rows=new List<Row>();
                 void Step(){lab.Advance();rows.Add(lab.shown);}
                 for(int k=0;k<18;k++)Step();
@@ -70,12 +76,12 @@ namespace Neuralife.G2.Play
                 var max=rows.Max(x=>x.solid.item.p.z-p.z);
                 var landed=rows.Any(x=>x.solid.ground&&new[]{"carry","rotate","restore"}.Contains(x.setup.request));
                 lines.Add(System.FormattableString.Invariant($"{i},{(arm?"arm":"free")},{size},{angle},{started&&reason==null},{lab.CompletedTransfer},{rows.Count},{rows.Count(x=>x.solid.padMask==31&&!x.solid.ground)},{rows.Max(x=>x.solid.pen)*1000},{max*1000},{landed},{Vector3.Distance(goal,f.item.p)*1000},{rows.Last().setup.request},{reason??lab.notice}"));
-                if(arm)ArmRecord.Csv(D+"arm-pair"+i+".csv",rows.ToArray());
-                if(arm)File.WriteAllLines(D+"arm-pair"+i+".jsonl",rows.Select(x=>JsonUtility.ToJson(x)));
+                if(arm)ArmRecord.Csv(D+prefix+"-pair"+i+".csv",rows.ToArray());
+                if(arm)File.WriteAllLines(D+prefix+"-pair"+i+".jsonl",rows.Select(x=>JsonUtility.ToJson(x)));
                 if(!arm||i==0)Assert.True(lab.CompletedTransfer);
                 if(arm&&!lab.CompletedTransfer)Assert.IsNotEmpty(reason??lab.notice);
             }
-            File.WriteAllLines(D+"arm-matched.csv",lines);
+            File.WriteAllLines(D+prefix+"-matched.csv",lines);
         }
     }
 }

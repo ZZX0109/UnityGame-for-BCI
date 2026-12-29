@@ -16,10 +16,10 @@ namespace Neuralife.G2
         public bool AutoActive=>stage>0;
         public bool CompletedTransfer {get;private set;}
         public bool HasFive=>shown?.solid?.padMask==31;
-        public void StartAdaptive(int profile,float diameter,float heading,bool barrier,bool arm=false)
+        public void StartAdaptive(int profile,float diameter,float heading,bool barrier,bool arm=false,bool planSweep=false)
         {
             setup=AdaptiveGrip.Config(profile,diameter,new Vector3(-.016f,-.042f,0),heading);
-            setup.arm=arm;if(arm)setup.armQ=DexArm.Seed();
+            setup.planSweep=arm&&planSweep;setup.arm=arm;if(arm)setup.armQ=DexArm.Seed();
             setup.barrier=barrier;carryPanel=debug=calib=false;speed=1;
             Switch(Feed.Manual);AdaptiveCamera(false);if(arm)ArmCamera(0);
         }

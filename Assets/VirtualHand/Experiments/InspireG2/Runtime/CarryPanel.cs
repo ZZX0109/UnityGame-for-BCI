@@ -66,7 +66,12 @@ namespace Neuralife.G2
             {
                 setup=new Setup();SetPinch(.2f);Switch(Feed.Manual);speed=1;carryPanel=debug=calib=false;ResetView(24,false);
             }
-            T(23,676,paused?"已暂停，改动将在下一帧生效":"换物体或重置会结束当前录制",13,muted);
+            if (setup.wrap && setup.request=="Release")
+            {
+                var check = WrapReturnCheck.Measure(shown);
+                T(23,676,check.Caption(),13,check.PalmClear ? teal : amber,274);
+            }
+            else T(23,676,paused?"已暂停，改动将在下一帧生效":"换物体或重置会结束当前录制",13,muted);
         }
         static string Status(MotionFrame m)
         {

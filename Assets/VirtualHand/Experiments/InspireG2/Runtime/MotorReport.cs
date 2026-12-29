@@ -179,6 +179,9 @@ namespace Neuralife.G2
                     priorGrip=lane.grip.Value;
                     if (!priorGrip) inheritedGrip=false;
                 }
+                // A grip bit can coexist with loss or invalid geometry. Time
+                // the first supported frame independently of round validity.
+                bool supported=lane.grip==true && !inheritedGrip && lane.geometry==true && lane.dropped==false;
                 // These are one-shot outputs even if the caller reuses its lane buffer.
                 lane.responseMs=lane.completeMs=null;
                 if (onset.HasValue && row.command!="STOP")
@@ -192,8 +195,8 @@ namespace Neuralife.G2
                         lane.responseMs=row.ms-onset;
                         responded=true;
                     }
-                    bool done=closing ? !inheritedGrip && (lane.grip ?? (!wrap && lane.closure>=.9))
-                                      : lane.closure<=.1;
+                    bool done=!closing ? lane.closure<=.1 :
+                              wrap ? supported : !inheritedGrip && (lane.grip ?? lane.closure>=.9);
                     if (!complete && done && responded)
                     {
                         lane.completeMs=row.ms-onset;
@@ -214,8 +217,11 @@ namespace Neuralife.G2
                     s.peakPenetrationMm[i]=Math.Max(s.peakPenetrationMm[i]??0,lane.penetrationMm.Value);
                 if (!lane.grip.HasValue || !attempt) return;
                 invalid |= wasDropped || lane.geometry!=true;
-                held |= lane.grip==true && !inheritedGrip && !releasing;
-                if (releasing && !lane.grip.Value && lane.released==true) released=true;
+                held |= supported && !releasing;
+                // Support can return before the opening finishes. A release
+                // confirmed before that grip cannot certify its separation.
+                if (lane.grip.Value) released=false;
+                else if (releasing && lane.released==true) released=true;
                 if (released && !lane.grip.Value && lane.closure<=.1)
                 {
                     if (held && !invalid) s.successes[i]++;
