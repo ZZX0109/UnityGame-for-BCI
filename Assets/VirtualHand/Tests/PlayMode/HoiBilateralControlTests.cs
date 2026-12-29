@@ -307,12 +307,12 @@ namespace Neuralife.VirtualHand.PlayTests
             yield return OperatorInput(true);
         }
 
-        static readonly int[] modes={7,8,9,10,11,12};
-        [UnityTest] public IEnumerator RollSurfaceSurvey([ValueSource(nameof(modes))] int mode)
+        static readonly int[] modes={1,2,3,4};
+        [UnityTest] public IEnumerator YieldSurvey([ValueSource(nameof(modes))] int mode)
         {
             var op=Object.FindObjectOfType<InHandOperatorRuntime>(true);
             op.rollMode=mode;
-            Debug.Log($"TRIAL surface {mode}");
+            Debug.Log($"TRIAL rim {mode}");
             yield return OperatorInput(false,true);
         }
 

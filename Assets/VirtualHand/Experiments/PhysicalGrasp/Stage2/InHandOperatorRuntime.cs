@@ -540,12 +540,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     // the tangential stroke independent of the measured angle.
                     float liftScale = Mathf.InverseLerp(.02f, .01f, -RelativeSlide);
                     var step=Vector3.Cross(Vector3.left,surface-body.position)*(.009f*direction);
-                    if(rollMode==7 || rollMode==8 && j!=0 || rollMode==9 && j==0)
-                        step=Vector3.ProjectOnPlane(step,n);
-                    if(rollMode==10 || rollMode==11)
-                        step-=n*Mathf.Min(0,Vector3.Dot(step,n));
-                    if(rollMode==12)
-                        step-=.5f*Vector3.Project(step,n);
+                    if(rollMode>=3)step*=1.3f;
                     delta=correction+step+Vector3.up*(.000085f*direction*liftScale);
                 }
                 else
@@ -577,7 +572,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 }
                 if(roll && !recruit)
                 {
-                    if((rollMode==11 || rollMode==12) && j!=0)
+                    if(rollMode%2==0 && j!=0)
                         tangential&=~(1<<j);
                 }
                 planned|=sampler.handDriver.TryPlanPadMotion(j,tip,surface,delta,padPlan);
@@ -652,6 +647,48 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             padPending=unloading=returning=hasReturn=middleReturn=false;
             middleReturnRemaining=0;
             padMask=0;
+        }
+
+        // Project only the translation of a measured roll. The contact
+        // point may switch from a face to a corner in this increment.
+        // Resolve the worst constraint at each iteration. A new goal must
+        // still pass both complete skin sweeps and Host admission.
+        bool YieldAtRim(PhysicalGraspLabDriver lab,Pose palm,Vector3 pivot,float travel,ref Pose desired)
+        {
+            float budget=Mathf.Min(.0004f,Mathf.Abs(travel)*.026f);
+            var origin=palm.position+palm.rotation*pivot;
+            var goal=new Pose(palm.position+palm.rotation*desired.position,palm.rotation*desired.rotation);
+            var inverse=Quaternion.Inverse(goal.rotation);
+            float range=activeGeometry.DimensionsM.magnitude*.5f+.002f;
+            for(int pass=0;pass<4;pass++)
+            {
+                float worst=.0001f;
+                Vector3 away=default;
+                for(int i=0;i<2;i++)
+                {
+                    var hand=lab.ManualSampler(i==0?SeatedHandSide.Left:SeatedHandSide.Right);
+                    if(!hand || !contactDriver.TryGetLatestAuthorizedPalm((FingerContactHand)i,out var key,out _,out _) ||
+                       !hand.TryReadAcceptedSkin(key.Epoch,key.Revision,out var skin))return false;
+                    for(int k=0;k<skin.Count;k++)
+                    {
+                        var offset=skin[k]-goal.position;
+                        if(offset.sqrMagnitude>range*range)continue;
+                        if(!activeGeometry.TryProjectLocal(inverse*offset,out _,out var n,out float gap))
+                            return false;
+                        if(gap>=worst)continue;
+                        worst=gap;
+                        away=-(goal.rotation*n);
+                    }
+                }
+                if(away==Vector3.zero)break;
+                goal.position=origin+Vector3.ClampMagnitude(goal.position-origin+away*(.0001f-worst),budget);
+                if(!HandsClear(lab,goal,true))continue;
+                var next=Quaternion.Inverse(palm.rotation)*(goal.position-palm.position);
+                if((next-pivot).sqrMagnitude<1e-10f && Mathf.Abs(travel)*Mathf.Rad2Deg<.05f)return false;
+                desired.position=next;
+                return true;
+            }
+            return false;
         }
 
         void Drive(PhysicalGraspLabDriver lab)
@@ -777,7 +814,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 bool clear=false;
                 if(rotate && measured && Mathf.Abs(travel)>1e-5f)
                 {
-                    for(int pass=0;pass<3;pass++)
+                    clear=YieldAtRim(lab,palm,binding.PalmRelativePositionM,travel,ref desired);
+                    for(int pass=0;!clear && pass<3;pass++)
                     {
                         desired.position=Vector3.Lerp(binding.PalmRelativePositionM,desired.position,.5f);
                         desired.rotation=Quaternion.Slerp(binding.PalmRelativeRotationXyzw,desired.rotation,.5f);
