@@ -22,6 +22,7 @@ namespace Neuralife.Integration
         }
         [Serializable] public class Comparison
         {
+            public string inputName="";
             public string schema="joint-cup/1",sourceSession,revision,sha256,source;
             public string policies="none / need_time",clock="simulation_ms",feedback="analytical proxy";
             public int first=-1,failure=-1;
@@ -33,7 +34,7 @@ namespace Neuralife.Integration
             "离桌","搬运","落桌支撑","主动释放","撤手"};
         readonly BFit fit;
         readonly float strength;
-        readonly bool enabled;
+        readonly bool enabled,observe;
         readonly Vector3[] joints=new Vector3[26];
         readonly float[] q=new float[20],prior=new float[23],priorGoal=new float[23],
             gain=new float[23],stalled=new float[23];
@@ -41,10 +42,10 @@ namespace Neuralife.Integration
         Vector3 hand,position,velocity,offset;
         bool held,released,lift;
         string fault="";
-        public BCup(BFit profile,float s,bool assist){
+        public BCup(BFit profile,float s,bool assist,bool observePrevious=false){
             profile.Check();
             if(!(s>=0&&s<=1))throw new ArgumentException("强度范围");
-            fit=profile;strength=s;enabled=assist;
+            fit=profile;strength=s;enabled=assist;observe=observePrevious;
             hand=new Vector3(-.07f,.05f,.03f);
             for(int j=3;j<20;j+=4)q[j]=.5f;
         }
@@ -53,6 +54,9 @@ namespace Neuralife.Integration
             active=error*strength;
             bool reverse=(goal-priorGoal[j])*error<0;
             bool slow=Mathf.Abs(error)>limit && (actual-prior[j])*Mathf.Sign(error)<Mathf.Abs(error)*.12f;
+            float before=priorGoal[j]-prior[j];
+            if(observe&&last>0&&gain[j]==0&&before*error>0&&Mathf.Abs(before)>1e-9f &&
+               (actual-prior[j])/(.01f*before)>=8.5f)slow=false;
             bool allow=enabled && !withdraw && strength>0 && !reverse;
             stalled[j]=allow && slow?stalled[j]+.01f:0;
             bool request=stalled[j]>=.05f || (gain[j]>0 && slow);
@@ -132,6 +136,7 @@ namespace Neuralife.Integration
                 complete=phase==10&&settled>=400&&placed&&released&&fault==""};
         }
         public static void Validate(DualPanel.InputRow f){
+            if(f==null)throw new InvalidDataException("缺少输入帧");
             BHandRig.Check(f.controls);
             if(f.wrist==null||f.wrist.Length!=3||Array.Exists(f.wrist,x=>!(Mathf.Abs(x)<=1))||
                f.ms<0 ||f.ms>60000 || f.seq<0 || f.side<0||f.side>1)
@@ -144,7 +149,51 @@ namespace Neuralife.Integration
         public static string Digest(byte[] raw){
             using(var hash=SHA256.Create())return BitConverter.ToString(hash.ComputeHash(raw)).Replace("-","").ToLowerInvariant();
         }
-        public static Comparison Compare(byte[] raw,BFit m,float strength,string revision){
+        // A replay trusts only verified input. Ignore stored render ticks and scores.
+        public static Comparison ReadVerified(Comparison record,byte[] input){
+            if(record==null||record.schema!="joint-cup/1"||input==null||Digest(input)!=record.sha256||
+               record.fit==null||string.IsNullOrEmpty(record.revision)||
+               (record.policies!="none / need_time"&&record.policies!="none / need_observed"))
+                throw new InvalidDataException("采样摘要或策略与对照不符");
+            var data=Compare(input,record.fit,record.strength,record.revision,record.policies=="none / need_observed");
+            if(data.sourceSession!=record.sourceSession||data.source!=record.source)
+                throw new InvalidDataException("采样会话或版本不符");
+            data.inputName=record.inputName;
+            return data;
+        }
+        // The selected tick is the first rejected command, not another hand sample.
+        public static void Interrupt(Comparison copy,int index,int mode){
+            if(copy==null||mode<0||mode>3||index<1||index>=Math.Min(copy.none.Count,copy.need.Count)
+                ||(copy.failure>=0&&index*10>=copy.failure))
+                throw new InvalidDataException("请选择两路都有效的第二帧至首次异常之前");
+            string cause=new[]{"timeout","side","STOP","power_loss"}[mode];
+            foreach(var trace in new[]{copy.none,copy.need}){
+                trace.RemoveRange(index,trace.Count-index);
+                var before=trace[index-1];
+                var v=index<2?Vector3.zero:(before.item-trace[index-2].item)/.01f;
+                var item=before.item;
+                // Under loss of power remove support. For other stops report only
+                // the last observation, without continuing the recorded command.
+                int ticks=mode==3?50:1;
+                for(int j=0;j<ticks;j++){
+                    var t=JsonUtility.FromJson<Tick>(JsonUtility.ToJson(before));
+                    t.ms=(index+j)*10;t.fault=cause;t.reason="锁止，无新请求";
+                    t.complete=false;t.active=t.aid=Vector3.zero;
+                    t.request=Array.Empty<float>();t.assist=new float[20];
+                    if(mode==3){
+                        v.y-=.0981f;item+=v*.01f;
+                        if(item.y<=0){item.y=0;v=Vector3.zero;}
+                        t.item=item;t.lost=j==0?before.pads:0;t.pads=0;
+                        t.table=item.y<=0;t.held=t.released=false;t.settled=0;
+                        t.reason="断能 · 无支撑自由落体估计";
+                    }
+                    trace.Add(t);
+                }
+            }
+            copy.failure=index*10;
+            if(copy.first>=copy.failure)copy.first=-1;
+        }
+        public static Comparison Compare(byte[] raw,BFit m,float strength,string revision,bool observe=false){
             var doc=JsonUtility.FromJson<DualPanel.Snapshot>(System.Text.Encoding.UTF8.GetString(raw));
             if(doc==null||doc.schema!="dual-hand/1"||doc.page!=0||doc.stopped||doc.missing||!doc.sealedPath||
                doc.side!=m.side||string.IsNullOrEmpty(doc.session)||string.IsNullOrEmpty(doc.revision)||
@@ -160,7 +209,8 @@ namespace Neuralife.Integration
             }
             var result=new Comparison{sourceSession=doc.session,sha256=Digest(raw),revision=revision,
                 strength=strength,source=doc.revision,fit=JsonUtility.FromJson<BFit>(JsonUtility.ToJson(m))};
-            var a=new BCup(m,strength,false);var b=new BCup(m,strength,true);
+            if(observe)result.policies="none / need_observed";
+            var a=new BCup(m,strength,false);var b=new BCup(m,strength,true,observe);
             int i=0;
             for(int t=0;t<=rows[rows.Count-1].ms;t+=10){
                 while(i+1<rows.Count && rows[i+1].ms<=t)i++;

@@ -14,7 +14,10 @@ namespace Neuralife.Integration
         DualPanel.Snapshot record;
         BCup a,b;
         BCup.Tick x,y;
-        bool active,play,need=true;
+        bool active,play,need=true,observe;
+        string inputPath="";
+        BCup.Comparison verified;
+        int faultMode;
         int cursor,simMs,frame,priorSize=1;
         float strength=.55f,speed=1;
         double clock;
@@ -36,10 +39,10 @@ namespace Neuralife.Integration
             if(list.Length==0)throw new IOException("暂无 "+suffix);
             return list[list.Length-1];
         }
-        public static string SaveCapture(DualPanel.Snapshot doc){
+        public static string SaveCapture(DualPanel.Snapshot doc,byte[] original=null){
             if(!doc.sealedPath||doc.stopped||doc.missing||doc.page!=0)return "";
             string path=NewFile(".capture.json");
-            File.WriteAllText(path,JsonUtility.ToJson(doc));
+            File.WriteAllBytes(path,original??System.Text.Encoding.UTF8.GetBytes(JsonUtility.ToJson(doc)));
             return path;
         }
         public BPractice(DualPanel parent){p=parent;}
@@ -54,6 +57,7 @@ namespace Neuralife.Integration
         }
         public void Advance(float seconds){
             if(!Visible||p.State.stopped)return;
+            if(!(seconds>=0&&seconds<=float.MaxValue)){p.Stop();return;}
             if(p.Page==1&&glove&&!drop){
                 float k=1-Mathf.Exp(-Mathf.Max(0,seconds)/Mathf.Max(.01f,latency));
                 for(int j=0;j<5;j++){
@@ -97,7 +101,7 @@ namespace Neuralife.Integration
             record=new DualPanel.Snapshot{session=Guid.NewGuid().ToString("N"),page=0,
                 revision=p.State.revision,source="EX03.manual",side=fit.side};
             record.recorded.Add(Input(0));
-            a=new BCup(fit,strength,false);b=new BCup(fit,strength,true);x=y=null;
+            a=new BCup(fit,strength,false);b=new BCup(fit,strength,true,observe);x=y=null;
         }
         void Finish(){
             active=false;
@@ -108,7 +112,8 @@ namespace Neuralife.Integration
         }
         void Recompute(string path){
             if(!Valid)throw new InvalidDataException("请先核对手侧并标定");
-            var data=BCup.Compare(File.ReadAllBytes(path),fit,strength,p.State.revision);
+            var data=BCup.Compare(File.ReadAllBytes(path),fit,strength,p.State.revision,observe);
+            data.inputName=Path.GetFileName(path);
             var target=NewFile(".pair.json");
             File.WriteAllText(target,JsonUtility.ToJson(data));
             Load(target);
@@ -116,10 +121,34 @@ namespace Neuralife.Integration
         }
         void Load(string path){
             var data=JsonUtility.FromJson<BCup.Comparison>(File.ReadAllText(path));
-            if(data==null||data.schema!="joint-cup/1"||data.need.Count==0||data.none.Count==0||
-                data.sha256.Length!=64)throw new IOException("无效对照");
-            data.fit.Check();
-            pair=data;view.Reset();Seek(0);message=path;
+            if(data==null||data.schema!="joint-cup/1"||string.IsNullOrEmpty(data.sha256))
+                throw new IOException("无效对照");
+            string capture=null;
+            if(!string.IsNullOrEmpty(data.inputName)){
+                if(Path.GetFileName(data.inputName)!=data.inputName ||
+                    !data.inputName.EndsWith(".capture.json",StringComparison.Ordinal))
+                    throw new InvalidDataException("无效输入文件名");
+                capture=Path.Combine(Folder,data.inputName);
+            }else{
+                foreach(var candidate in Directory.GetFiles(Folder,"*.capture.json"))
+                    if(BCup.Digest(File.ReadAllBytes(candidate))==data.sha256){capture=candidate;break;}
+            }
+            if(capture==null)throw new IOException("缺少匹配的原始采样，未载入");
+            var replay=BCup.ReadVerified(data,File.ReadAllBytes(capture));
+            inputPath=capture;
+            verified=pair=replay;view.Reset();Seek(0);
+            message="已核对原始输入并独立重算 · "+path;
+        }
+        void FaultPanel(){
+            if(verified==null)return;
+            faultMode=GUILayout.Toolbar(faultMode,new[]{"断流超时","错侧","主动停止","失去动力"});
+            if(GUILayout.Button("在当前帧注入 · 独立副本")){
+                var copy=BCup.ReadVerified(verified,File.ReadAllBytes(inputPath));
+                BCup.Interrupt(copy,cursor,faultMode);
+                pair=copy;Seek(cursor);
+                message="故障副本 · 停后新请求 0 · 不计完成 · 停后物体轨迹仅掉电时作自由落体估计";
+            }
+            if(GUILayout.Button("恢复原始对照")){pair=verified;Seek(0);message="已恢复已核对输入";}
         }
         int End=>Math.Max(pair.none.Count,pair.need.Count)-1;
         void Seek(int n){play=false;cursor=Mathf.Clamp(n,0,End);clock=cursor*10;}
@@ -138,43 +167,51 @@ namespace Neuralife.Integration
             m.shift=int.Parse(Part(5))*.001f;
             m.tilt=float.Parse(Part(6),System.Globalization.CultureInfo.InvariantCulture);
             m.height=m.mechanism==1?.016f:.012f;m.plateY=0;m.thumb=.024f;
-            m.strap=.58f;m.brace=.025f;m.returning=false;m.follow=true;
+            m.sensor=0;m.strap=.58f;m.brace=.025f;m.returning=false;m.follow=true;
             return n;
         }
         void Extra(){
-            GUILayout.BeginHorizontal();
+            using(new GUILayout.HorizontalScope()){
             config=GUILayout.TextField(config,GUILayout.MinWidth(250));
             if(GUILayout.Button("载入 static.csv 配置编号")){
                 frame=Configuration(config,fit,p.State.controls);
+                Array.Clear(fingers,0,5);Array.Clear(lagged,0,5);
                 glove=false;priorSize=fit.size;p.State.side=fit.side;calibrated="";view.Reset();
             }
-            GUILayout.EndHorizontal();
+            }
             glove=GUILayout.Toggle(glove,"ZRH300 虚拟五指 · 无设备读写 · 节段为推断");
             if(!glove)return;
             hypothesis=GUILayout.Toolbar(hypothesis,new[]{"等弯曲","近端先行","不同回程"});
-            GUILayout.BeginHorizontal();
+            using(new GUILayout.HorizontalScope()){
             reverse=GUILayout.Toggle(reverse,"回程");drop=GUILayout.Toggle(drop,"单指缺测");
-            mirror=GUILayout.Toggle(mirror,"镜像示范");GUILayout.EndHorizontal();
+            mirror=GUILayout.Toggle(mirror,"镜像示范");}
             if(drop){GUILayout.Label("缺测 · 暂停估计 · 不作为张开");return;}
             latency=BView.Slider("滞后时间 s",latency,.01f,.5f);
             cross=BView.Slider("邻指串扰",cross,0,.3f);
             for(int j=0;j<5;j++)fingers[j]=BView.Slider("拇食中环小"[j]+"  目标 / "+lagged[j].ToString("F2"),fingers[j],0,1);
         }
+        void ClearGlove(){
+            Array.Clear(fingers,0,5);Array.Clear(lagged,0,5);
+            p.Template(0);glove=false;drop=false;
+        }
         void Profile(bool details){
             int old=fit.side;
             fit.side=GUILayout.Toolbar(fit.side,new[]{"右手","左手"});
             int size=GUILayout.Toolbar(fit.size,new[]{"S","M","L"});
-            if(size!=priorSize||old!=fit.side){fit.Resize(size);priorSize=size;calibrated="";view.Reset();}
+            if(size!=priorSize||old!=fit.side){ClearGlove();fit.Resize(size);priorSize=size;calibrated="";view.Reset();}
             p.State.side=fit.side;
             if(details){
                 fit.mechanism=GUILayout.Toolbar(fit.mechanism,new[]{"连杆","腱索","纯采集"});
-                GUILayout.BeginHorizontal();
+                using(new GUILayout.HorizontalScope()){
                 fit.follow=GUILayout.Toggle(fit.follow,"随动导向");
                 fit.returning=GUILayout.Toggle(fit.returning,"回程差");
                 if(GUILayout.Button("清除首碰"))view.Reset();
-                GUILayout.EndHorizontal();
+                }
                 Extra();
                 float Mm(string label,float v,float low,float high)=>.001f*BView.Slider(label,v*1000,low,high);
+                if(GUILayout.Button("装配对照 · 背板 −7 mm / 导向 20 mm（需另行校准）")){
+                    fit.plateY=-.007f;fit.height=.020f;fit.follow=true;calibrated="";view.Reset();
+                }
                 fit.shift=Mm("横移 mm",fit.shift,-35,35);
                 fit.tilt=BView.Slider("倾角 rad",fit.tilt,-.45f,.45f,"F3");
                 fit.height=Mm("导向 mm",fit.height,0,40);
@@ -187,17 +224,17 @@ namespace Neuralife.Integration
                 fit.brace=Mm("腕托 mm",fit.brace,10,40);
                 fit.sensor=Mm("传感偏置 mm",fit.sensor,-50,50);
             }
-            GUILayout.BeginHorizontal();
-            if(GUILayout.Button("新使用者")){fit.subject=Guid.NewGuid().ToString("N");calibrated="";}
+            using(new GUILayout.HorizontalScope()){
+            if(GUILayout.Button("新使用者")){ClearGlove();fit.subject=Guid.NewGuid().ToString("N");calibrated="";}
             if(GUILayout.Button("保存装配")){
                 fit.Check();message=NewFile(".fit.json");File.WriteAllText(message,JsonUtility.ToJson(fit));
             }
             if(GUILayout.Button("读回装配")){
                 var next=JsonUtility.FromJson<BFit>(File.ReadAllText(Latest(".fit.json")));
-                next.Check();fit=next;p.State.side=fit.side;priorSize=fit.size;calibrated="";view.Reset();
+                next.Check();ClearGlove();fit=next;p.State.side=fit.side;priorSize=fit.size;calibrated="";view.Reset();
             }
             if(GUILayout.Button(Valid?"已标定":"确认本次标定")){fit.Check();calibrated=JsonUtility.ToJson(fit);}
-            GUILayout.EndHorizontal();
+            }
         }
         void Show(BCup.Tick t,string title){
             if(t==null)return;
@@ -205,64 +242,71 @@ namespace Neuralife.Integration
                 string s="";for(int j=0;j<5;j++)if((mask&(1<<j))!=0)s+="拇食中环小"[j];
                 return s.Length>0?s:"无";
             }
-            GUILayout.BeginVertical(GUI.skin.box,GUILayout.Width(381));
+            using(new GUILayout.VerticalScope(GUI.skin.box,GUILayout.Width(381))){
             GUILayout.Label($"{title}    {t.ms} ms    {BCup.Stages[t.phase]}    {(t.complete?"代理完成":t.fault)}");
             GUILayout.Label($"支撑 {Mask(t.pads)}    丢失 {Mask(t.lost)}    抓次 {t.holdId}    主动张手 {(t.open?"是":"否")}");
             GUILayout.Label($"离桌 {t.item.y*1000:F1} mm    滑移 {1000*t.slip:F1} mm    稳定 {t.settled} ms    {t.reason}");
-            GUILayout.EndVertical();
+            }
         }
         void Replay(){
-            GUILayout.Label($"只读 · {pair.revision} · {pair.sourceSession} · {pair.strength:F2}");
+            GUILayout.Label($"只读 · {pair.revision} · {pair.sourceSession} · {pair.strength:F2} · {pair.policies}");
             GUILayout.Label($"SHA-256  {pair.sha256}    首差 {pair.first} ms    首错 {pair.failure} ms");
-            GUILayout.BeginHorizontal();
+            using(new GUILayout.HorizontalScope()){
             if(GUILayout.Button(play?"暂停":"播放"))play=!play;
             if(GUILayout.Button("前一帧"))Seek(cursor-1);
             if(GUILayout.Button("后一帧"))Seek(cursor+1);
             if(GUILayout.Button("速度 "+speed+"×"))speed=speed==1?.25f:1;
             if(GUILayout.Button("首差")&&pair.first>=0)Seek(pair.first/10);
             if(GUILayout.Button("首错")&&pair.failure>=0)Seek(pair.failure/10);
-            GUILayout.EndHorizontal();
+            }
             int next=Mathf.RoundToInt(BView.Slider("仿真步 10 ms",cursor,0,End,"F0"));
             if(next!=cursor)Seek(next);
             x=pair.none[Math.Min(cursor,pair.none.Count-1)];
             y=pair.need[Math.Min(cursor,pair.need.Count-1)];
         }
         public bool Draw(){
-            if(p.Page!=1&&p.Page!=2&&p.Page!=5)return false;
-            if(GUILayout.Button(Visible?"返回原入口 · 保留旧例":"专项  /  "+(p.Page==1?"三维装配与逐关节":p.Page==2?"手动仿真与重算":"载入本机同源对照"))){
+            if(p.Page!=1&&p.Page!=2&&p.Page!=5&&p.Page!=6)return false;
+            if(GUILayout.Button(Visible?"返回原入口 · 保留旧例":"专项  /  "+(p.Page==1?"三维装配与逐关节":p.Page==2?"手动仿真与重算":p.Page==6?"故障副本":"载入本机同源对照"))){
                 Stop();Visible=!Visible;
                 if(p.Playing)p.Toggle();
             }
             if(!Visible)return false;
             GUILayout.Label("joint-cup/1   ·   逐关节   ·   解析接触代理   ·   原生抓取未测   ·   无实体输出");
             try{
-                if(p.Page==5){
+                if(p.Page>=5){
                     if(GUILayout.Button("载入最近一次重算 · 只读"))Load(Latest(".pair.json"));
+                    if(p.Page==6)FaultPanel();
                 }else if(!active){
                     Profile(p.Page==1);
                     if(p.Page==2){
                         strength=BView.Slider("合成强度",strength,0,1);
-                        GUILayout.BeginHorizontal();
+                        observe=GUILayout.Toggle(observe,"附加对照 · 根据上一拍无辅助进展退让（仿真）");
+                        using(new GUILayout.HorizontalScope()){
                         if(GUILayout.Button("开始手动仿真"))Begin();
                         if(GUILayout.Button("重算最近 EX01 / EX03 输入"))Recompute(Latest(".capture.json"));
-                        GUILayout.EndHorizontal();
+                        }
                     }
                 }else if(GUILayout.Button("结束记录 · 重算本次输入"))Finish();
                 GUILayout.Label(message);
-                if(pair!=null&&!active)Replay();
+                if(pair!=null&&!active){
+                    Replay();
+                    if(p.Page==2&&GUILayout.Button("结束复盘 · 新建试次")){
+                        pair=verified=null;x=y=null;play=false;view.Reset();
+                    }
+                }
                 if(active||pair!=null){
-                    GUILayout.BeginHorizontal();Show(x,"无助力");Show(y,"按需");GUILayout.EndHorizontal();
+                    using(new GUILayout.HorizontalScope()){Show(x,"无助力");Show(y,"按需");}
                     need=GUILayout.Toolbar(need?1:0,new[]{"显示无助力","显示按需"})==1;
                 }
                 var t=need?y:x;
                 if(t!=null)view.Inspect(pair!=null?pair.fit:fit,t.q,t.hand,t.wrist,t.item,t.ms/10);
-                else if(p.Page!=5 && !(glove&&drop)){
+                else if(p.Page<5 && !(glove&&drop)){
                     var preview=fit;
                     if(glove&&mirror){preview=JsonUtility.FromJson<BFit>(JsonUtility.ToJson(fit));preview.side=1-fit.side;}
                     view.Inspect(preview,p.State.controls,new Vector3(p.Wrist[0],p.Wrist[1],p.Wrist[2]),
                         Quaternion.Euler(view.Euler),Vector3.zero,frame);
                 }
-                if(p.Page!=5&&pair==null&&!glove){
+                if(p.Page<5&&pair==null&&!glove){
                     if(p.Page==1){
                         int n=Mathf.RoundToInt(BView.Slider("开合帧",frame,0,40,"F0"));
                         if(n!=frame){frame=n;p.Template(1-Math.Abs(20-frame)/20f);fit.returning=frame>20;}

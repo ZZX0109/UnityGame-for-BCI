@@ -88,6 +88,7 @@ namespace Neuralife.Integration
         }
         void AdvanceCapture(float seconds){
             if(!Recording)return;
+            if(!(seconds>=0&&seconds<=.25f)){Stop();message="采样时基无效";return;}
             elapsed+=seconds;
             int ms=(int)Math.Round(1000*elapsed);
             int gap=ms-State.recorded[State.recorded.Count-1].ms;
@@ -168,7 +169,7 @@ namespace Neuralife.Integration
             var check=JsonUtility.FromJson<Snapshot>(File.ReadAllText(path));
             if(check.session!=State.session||check.pair.R.hash!=Current.R.hash||check.ms!=State.ms)
                 throw new InvalidDataException("导出回读失败");
-            if(root==Application.persistentDataPath)BPractice.SaveCapture(check);
+            if(root==Application.persistentDataPath)BPractice.SaveCapture(check,File.ReadAllBytes(path));
             return path;
         }
         static void Bar(float value,float max,Color color){
@@ -299,7 +300,7 @@ namespace Neuralife.Integration
             GUILayout.Label("外骨骼与遥操作    /    "+Titles[Page]+"    •    F1 返回    F5 重开    请先导出");
             bool replay=Page==2||Page>=5;
             GUILayout.Label(State.revision+"    "+State.session.Substring(0,8));
-            GUILayout.Label((practice.Visible?(Page==5?"离线重算 · 只读":"手动仿真 · 逐关节"):replay?"样例回放 · 右手 · 五指聚合 · desk-proxy/1 · "+Data.revision.Substring(0,8)+" · "+Current.R.policy:"手动 · 模拟反馈 · 辅助关")+"   仅限本地模拟");
+            GUILayout.Label((practice.Visible?(Page==5?"离线重算 · 只读":Page==6?"离线重算 · 故障副本":"手动仿真 · 逐关节"):replay?"样例回放 · 右手 · 五指聚合 · desk-proxy/1 · "+Data.revision.Substring(0,8)+" · "+Current.R.policy:"手动 · 模拟反馈 · 辅助关")+"   仅限本地模拟");
             GUILayout.BeginHorizontal();
             if(GUILayout.Button("停止并锁定"))Stop();
             if(GUILayout.Button("导出并回读")){
