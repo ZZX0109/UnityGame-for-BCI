@@ -323,7 +323,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // Approach from the uncut end, keeping the index finger clear of the cutting hull.
             // Approach across the short axis, leaving the middle finger
             // on the round end and the extended index away from the blade.
-            var pivot=Quaternion.AngleAxis(-5,Vector3.up);
+            var pivot=Quaternion.Euler(-10,-10,0);
             var l=food+pivot*V(-58.15f,55.7f,-115f);
             var r=home+V(-62.95979f,56.81898f,-92.26412f);
             var ql=pivot*new Quaternion(.647047f,.441828f,.05317f,.619105f);
@@ -401,6 +401,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             Pose(Side.Left,left);
             lab.contactDriver.ManualIntent[0]=true;
             yield return HoldTicks(10);
+#if UNITY_EDITOR
+            if(audit && lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,603,out var grasp))
+            {
+                var gaps=string.Join(" ",Enumerable.Range(0,5).Select(i=>(grasp.DistanceM((FingerContactFinger)i)*1000).ToString("F4")));
+                Debug.Log($"[CutSeat] step={lab.ManualStep} bound={Bound(603)} gapMm={gaps} mask={grasp.SupportMask} reason={grasp.RejectionReason}");
+            }
+#endif
             Require(Bound(603),"左手未稳住土豆");
             Pose(Side.Right,right);
             lab.contactDriver.ManualIntent[1]=true;
