@@ -807,9 +807,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     3f * radius * radius + sizeM.y * sizeM.y) / 12f;
                 const float tiltFrequencyRadPerSecond = 38f;
                 profile.angularSpring = inertia * tiltFrequencyRadPerSecond * tiltFrequencyRadPerSecond;
-                profile.angularDamper = 2f * inertia * tiltFrequencyRadPerSecond;
+                profile.angularDamper = (bar?2.6f:2f)*inertia*tiltFrequencyRadPerSecond;
             }
-            profile.maxTorqueNm = 0.015f;
+            // A newly opposed pad can perturb the far end of a long bar.
+            // Bound the damping moment by the same pinch force acting over
+            // one tenth of the short dimension. No drive on a released body.
+            profile.maxTorqueNm=bar?Mathf.Min(.03f,profile.maxForceN*.1f*Mathf.Min(sizeM.y,sizeM.z)):.015f;
             profile.maxSlipM = 0.012f;
             return profile;
         }
