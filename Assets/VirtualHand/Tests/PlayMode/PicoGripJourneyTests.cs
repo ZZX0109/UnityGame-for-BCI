@@ -18,7 +18,8 @@ namespace Neuralife.VirtualHand.PlayTests
 {
     /// <summary>
     /// Exercise the real ADL5 scene and tracked replay route. The only writes to
-    /// the lab select its existing offline source and the normal Pour activity.
+    /// the lab select its offline source, Pour and the chosen guard configuration.
+    /// Only explicit diagnostic trials change a local profile or the step interval.
     /// No change to gravity, colliders, the host, or the object's pose/ownership.
     /// Editor fault injection changes only the proposed anchor after contact.
     /// </summary>
@@ -39,7 +40,7 @@ namespace Neuralife.VirtualHand.PlayTests
             return t.GetField(name,Fields).GetValue(o);
         }
 
-        enum Action { Calibration, Spike, Sustained, Lift, Stationary, Translate, Rotate, Release, TableRelease, SlowTranslate, ImmediateLift, TiltedRelease, SwitchFinger, BandProbe, Band0, Band30, Band50, Band65, ModerateImpact, Little, Thumb, Wrist, Whole, Focus, Impact }
+        enum Action { Calibration, Spike, Sustained, Lift, Stationary, Translate, Rotate, Release, TableRelease, SlowTranslate, ImmediateLift, TiltedRelease, SwitchFinger, RollOpen, ReverseOpen, BottleReturn, BandProbe, Band0, Band30, Band50, Band65, ModerateImpact, Little, Thumb, Wrist, Whole, Focus, Impact }
         [Serializable] sealed class Input
         {
             public string side;
@@ -78,6 +79,7 @@ namespace Neuralife.VirtualHand.PlayTests
         static bool Interruption(Action action)=>(int)action>=(int)Action.Little;
         static bool Two(Action action)=>Interruption(action)||action==Action.ModerateImpact||action==Action.Spike||action==Action.Sustained||action==Action.Calibration;
         static float Transit(int i,int start,int ticks)=>Mathf.InverseLerp(start,start+ticks,i);
+        static int Roll(Action a)=>a==Action.RollOpen?1:a==Action.ReverseOpen?-1:0;
         static int Begin(Action action)=>action==Action.ImmediateLift?35:Start;
         static int OpenAt(Action action)
         {
@@ -89,6 +91,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 case Action.SlowTranslate:return at+2*Rate+20;
                 case Action.Translate:return at+Rate+20;
                 case Action.Rotate:return at+2*Rate+20;
+                case Action.BottleReturn:
                 case Action.TableRelease:return at+Rate+20;
                 default:return at;
             }
@@ -101,17 +104,21 @@ namespace Neuralife.VirtualHand.PlayTests
             float h=.10f*Transit(i,Begin(action),Rate);
             int move=Begin(action)+84;
             float dx=0,angle=0;
-            if(action==Action.TableRelease)h-=.10f*Transit(i,move,Rate);
+            if(action==Action.TableRelease||action==Action.BottleReturn)h-=.10f*Transit(i,move,Rate);
             if(action==Action.Translate||action==Action.SlowTranslate)
                 dx=-.20f*Transit(i,move,action==Action.SlowTranslate?2*Rate:Rate);
             if(action==Action.Rotate)
                 angle=45*(Transit(i,move,Rate)-Transit(i,move+Rate,Rate));
-            if(right&&!Two(action)){h=dx=angle=0;open=1;}
+            if(right&&!Two(action)&&action!=Action.BottleReturn){h=dx=angle=0;open=1;}
             var origin=new Vector3(-sign*.103f+dx,-.355f+h,.395f);
-            if(right&&!Two(action))origin+=new Vector3(.10f,.05f,-.04f);
+            if(right&&!Two(action)&&action!=Action.BottleReturn)origin+=new Vector3(.10f,.05f,-.04f);
             var q=Quaternion.AngleAxis(angle,Vector3.up);
             if(!right && action==Action.TiltedRelease)
                 q=Quaternion.AngleAxis(6*Transit(i,90,52),Vector3.forward);
+            // Open during, rather than after, signed wrist rotation. Keep
+            // the original wrist pivot, aperture ramp and approach unchanged.
+            if(!right && Roll(action)!=0)
+                q=Quaternion.AngleAxis(Roll(action)*6*Transit(i,OpenAt(action)-8,16),Vector3.forward);
             var wrist=Vector3.Scale(Local(0,0),new Vector3(sign,1,1))*.001f;
             for(int j=0;j<26;j++)
             {
@@ -155,6 +162,11 @@ namespace Neuralife.VirtualHand.PlayTests
             public string drive;
             public bool originalOpening;
             public float cupTiltDeg;
+            public Quaternion desiredRotation,secondRotation;
+            public string secondDrive;
+            public bool secondReleased;
+            public float secondDepthMm,fixedDelta,linearSpring;
+            public Vector3 secondGoal;
             public string ccd;
             public bool success,protection;
             public long revision,scoredRevision;
@@ -170,7 +182,7 @@ namespace Neuralife.VirtualHand.PlayTests
             public string fault;
         }
 
-        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false,bool priorOpening=false)
+        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false,bool priorOpening=false,string study=null)
         {
             var path=Path.Combine(dest,action+"-"+attempt);
             Directory.CreateDirectory(path);
@@ -198,21 +210,42 @@ namespace Neuralife.VirtualHand.PlayTests
                 field.SetValue(lab,Enum.Parse(field.FieldType,"Pour"));
             }
             SceneManager.sceneLoaded+=Configure;
-            float oldDelta=Time.captureDeltaTime;
+            float oldDelta=Time.captureDeltaTime, oldStep=Time.fixedDeltaTime;
             int strikes=0,firstStrike=0;
             PhysicalGraspExecutor executor=null;
             var ticks=new List<Tick>(length);
             try
             {
+                if(study=="Clock")Time.fixedDeltaTime=1f/Rate;
                 EditorSceneManager.LoadSceneInPlayMode(ScenePath,new LoadSceneParameters(LoadSceneMode.Single));
                 for(int wait=0;wait<12&&(!lab||Get(lab,"World")==null);wait++)yield return null;
                 Assert.IsTrue(lab&& (bool)Get(lab,"Offline"));
                 var world=Get(lab,"World");
                 var bodies=(Dictionary<int,Rigidbody>)Get(world,"Bodies");
+                var cup=bodies[1].GetComponent<PhysicalGraspBody>();
+                if(study=="Spring")
+                {
+                    // Isolated stiffness probe, never shipped or used for normal acceptance.
+                    Assert.AreEqual(1200f,cup.linearSpring);
+                    cup.linearSpring=2400f;
+                    cup.linearDamper=2*Mathf.Sqrt(cup.linearSpring*cup.massKg);
+                }
+                if(study=="Cylinder")
+                {
+                    foreach(int id in new[]{1,2})
+                    {
+                        var profile=bodies[id].GetComponent<PhysicalGraspBody>();
+                        Assert.AreEqual(1200f,profile.linearSpring);
+                        // Compare the existing bilateral cylinder stiffness with the ADL baseline.
+                        profile.linearSpring=14000f;
+                        profile.linearDamper=2*Mathf.Sqrt(profile.linearSpring*profile.massKg);
+                    }
+                }
                 executor=(PhysicalGraspExecutor)Get(world,"Executor");
                 var interaction=Get(lab,"Interaction");
                 Interaction.GetProperty("TestOriginalOpening",Fields).SetValue(interaction,priorOpening);
                 var leftState=((Array)Get(interaction,"hands")).GetValue(0);
+                var rightState=((Array)Get(interaction,"hands")).GetValue(1);
                 var stamp=Interaction.GetMethod("Timestamp",Fields);
                 var gap=Interaction.GetMethod("SkinGap",Fields);
                 var revision=Interaction.GetMethod("Revision",Fields);
@@ -221,6 +254,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 var released=world.GetType().GetMethod("Released",Fields);
                 var table=(Collider)Get(world,"Table");
                 var colliders=bodies[1].GetComponentsInChildren<Collider>();
+                var bottle=action==Action.BottleReturn?bodies[2].GetComponentsInChildren<Collider>():null;
                 if(Two(action)&&!Interruption(action)&&action!=Action.ModerateImpact)
                 {
                     Assert.NotNull(Hook,"The editor-only TestAnchor hook must be present in both snapshots");
@@ -254,6 +288,26 @@ namespace Neuralife.VirtualHand.PlayTests
                         thumbMm=Gap(0),indexMm=Gap(1),middleMm=Gap(2),ringMm=Gap(3),littleMm=Gap(4),
                         position=bodies[1].position,secondPosition=bodies[2].position,rotation=bodies[1].rotation,
                         goal=b.DesiredWorldPositionM,fault=(string)Get(lab,"Error")};
+                    frame.fixedDelta=Time.fixedDeltaTime;
+                    frame.linearSpring=cup.linearSpring;
+                    frame.desiredRotation=b.DesiredWorldRotationXyzw;
+                    if(bottle!=null)
+                    {
+                        var body=bodies[2];
+                        frame.secondGoal=rb.DesiredWorldPositionM;
+                        frame.secondRotation=body.rotation;
+                        frame.secondDrive=(string)Get(rightState,"motion");
+                        frame.secondReleased=(bool)released.Invoke(world,new object[]{2});
+                        var adjust=body.rotation*Quaternion.Inverse(body.transform.rotation);
+                        foreach(var col in bottle)
+                        {
+                            if(!col.enabled||col.isTrigger)continue;
+                            var pos=body.position+adjust*(col.transform.position-body.transform.position);
+                            if(Physics.ComputePenetration(col,pos,adjust*col.transform.rotation,
+                                table,table.transform.position,table.transform.rotation,out _,out float depth))
+                                frame.secondDepthMm=Mathf.Max(frame.secondDepthMm,depth*1000);
+                        }
+                    }
                     frame.editorFrameBytes=gc.Valid&&gc.Count>0?gc.LastValue:-1;
                     frame.sampleUs=(double)Get(lab,"sampleUs");
                     frame.executorUs=(double)Get(lab,"executorUs");
@@ -283,7 +337,7 @@ namespace Neuralife.VirtualHand.PlayTests
                     }
                     ticks.Add(frame);
                     if(Environment.GetEnvironmentVariable("NEURALIFE_GRIP_IMAGES")=="1" &&
-                        attempt==1 && (k==69 || k==90 || k==111 || k==open+30))
+                        attempt==1 && (k==69 || k==90 || k==111 || k==open+30 || ((Roll(action)!=0||bottle!=null) && k==open+2)))
                     {
                         var cam=(Camera)Get(lab,"view");
                         var previous=cam.targetTexture;var active=RenderTexture.active;
@@ -339,6 +393,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 using(var stream=new StreamWriter(Path.Combine(path,"trace.ndjson")))
                     foreach(var t in ticks)stream.WriteLine(JsonUtility.ToJson(t));
                 if(lab)Object.DestroyImmediate(lab);
+                if(study=="Clock")Time.fixedDeltaTime=oldStep;
                 Time.captureDeltaTime=oldDelta;
             }
             var first=ticks.Find(t=>t.bound);
@@ -421,6 +476,37 @@ namespace Neuralife.VirtualHand.PlayTests
                 if(!ticks.Exists(t=>t.bound && t.drive=="opening"))check.Add("no-opening-detected");
                 if(ticks.Exists(t=>t.bodyPenetrationMm>=.1f))check.Add("base-penetration");
             }
+            if(Roll(action)!=0 && !priorOpening && !legacy)
+            {
+                var at=ticks.Find(t=>t.frame==open);
+                var moving=ticks.FindLast(t=>t.frame>open && t.bound && t.drive=="opening");
+                if(at==null||moving==null||moving.frame<=open+1)check.Add("no-concurrent-opening");
+                else
+                {
+                    float Signed(Quaternion from,Quaternion to)=>
+                        Roll(action)*Vector3.SignedAngle(from*Vector3.up,to*Vector3.up,Vector3.forward);
+                    if(Signed(at.desiredRotation,moving.desiredRotation)<=0)check.Add("stale-wrist-goal");
+                    if(Signed(at.rotation,moving.rotation)<=0)check.Add("wrist-not-followed");
+                }
+            }
+            if(action==Action.BottleReturn)
+            {
+                var start=ticks.Find(t=>t.other);
+                var stop=ticks.Find(t=>start!=null && t.frame>start.frame && !t.other);
+                if(start==null || start.frame>Begin(action) || start.secondOwner!="Right" ||
+                    ticks.Exists(t=>t.frame>=start.frame&&t.frame<=open&&(!t.other||t.secondGeneration!=start.secondGeneration)))
+                    check.Add("right-binding");
+                if(start==null || !ticks.Exists(t=>t.other&&t.secondPosition.y-start.secondPosition.y>=.09f))check.Add("right-lift");
+                if(stop==null || stop.frame<=open || !stop.secondReleased || ticks.Exists(t=>t.frame>stop.frame&&t.other))check.Add("right-release");
+                if(!legacy&&!priorOpening)
+                {
+                    if(!ticks.Exists(t=>t.frame>open&&t.other&&t.secondDrive=="opening"))check.Add("right-no-opening");
+                    if(ticks.Exists(t=>t.secondDepthMm>=.1f || t.bodyPenetrationMm>=.1f))check.Add("bilateral-depth");
+                }
+            }
+            if(action==Action.SwitchFinger&&!priorOpening&&!legacy&&
+                (!ticks.Exists(t=>t.frame>=71&&t.frame<=82&&t.drive=="opening")||
+                 !ticks.Exists(t=>t.frame>open&&t.bound&&t.drive=="opening")))check.Add("missing-distinct-openings");
             if(rebound!=null)check.Add("reattached");
             var status=check.Count==0?"ok":string.Join(",",check);
             string result=FormattableString.Invariant($"[PicoGrip] source=SYNTHETIC_REPLAY task=Pour item=1 side=Left case={action} run={attempt} pressMm={press:F1} acquired={first?.frame} last={last?.frame} open={open} drop={drop?.frame} normal={drop?.released} strike={firstStrike} count={strikes} liftMm={lift*1000:F3} shiftMm={shift*1000:F3} rotDeg={rot:F3} maxErrorMm={err:F3} maxAngleDeg={ang:F3} mask={state?.mask} gaps={state?.thumbMm:F2}/{state?.indexMm:F2}/{state?.middleMm:F2}/{state?.ringMm:F2}/{state?.littleMm:F2} result={status}");
@@ -428,7 +514,7 @@ namespace Neuralife.VirtualHand.PlayTests
             Debug.Log(result);
         }
 
-        IEnumerator Run(Action action)
+        IEnumerator Run(Action action,string study=null)
         {
             string destination=Environment.GetEnvironmentVariable("NEURALIFE_DAILY_OUTPUT");
             if(string.IsNullOrWhiteSpace(destination))Assert.Ignore("Requires NEURALIFE_DAILY_OUTPUT for synthetic-only observations");
@@ -444,15 +530,16 @@ namespace Neuralife.VirtualHand.PlayTests
             bool paired=Environment.GetEnvironmentVariable("NEURALIFE_GRIP_PAIRED")=="1" &&
                 !Interruption(action)&&action!=Action.Calibration;
             bool compareOpening=Environment.GetEnvironmentVariable("NEURALIFE_GRIP_COMPARE_OPEN")=="1";
-            Assert.False(paired && compareOpening,"Compare one change at a time");
+            Assert.LessOrEqual((paired?1:0)+(compareOpening?1:0)+(study==null?0:1),1,"Compare one change at a time");
             for(int i=1;i<=runs;i++)
-            for(int order=0;order<(paired||compareOpening?2:1);order++)
+            for(int order=0;order<(paired||compareOpening||study!=null?2:1);order++)
             {
                 bool legacy=paired && (i+order)%2==1;
                 bool priorOpening=compareOpening && (i+order)%2==1;
-                string root=legacy || priorOpening?Path.Combine(Path.GetDirectoryName(destination),
+                bool reference=study!=null && (i+order)%2==1;
+                string root=legacy || priorOpening || reference?Path.Combine(Path.GetDirectoryName(destination),
                     legacy?"Legacy":"Reference","PicoGrip"):destination;
-                yield return Once(action,root,i,legacy,priorOpening);
+                yield return Once(action,root,i,legacy,priorOpening,reference?null:study);
                 string result=File.ReadAllText(Path.Combine(root,action+"-"+i,"result.txt"));
                 bool success=result.EndsWith("result=ok",StringComparison.Ordinal);
                 if(legacy && (action==Action.Spike || action==Action.Sustained))
@@ -466,6 +553,12 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.IsEmpty(failures,string.Join("\n",failures));
         }
 
+        [UnityTest,Timeout(900000)] public IEnumerator MotionForwardOpening()=>Run(Action.RollOpen);
+        [UnityTest,Timeout(900000)] public IEnumerator MotionReverseOpening()=>Run(Action.ReverseOpen);
+        [UnityTest,Timeout(900000)] public IEnumerator MotionBothReturn()=>Run(Action.BottleReturn);
+        [UnityTest,Explicit("Editor stiffness comparison"),Timeout(900000)] public IEnumerator ProbeSpring()=>Run(Action.Lift,"Spring");
+        [UnityTest,Explicit("Existing cylinder stiffness on both vessels"),Timeout(900000)] public IEnumerator ProbeCylinder()=>Run(Action.BottleReturn,"Cylinder");
+        [UnityTest,Explicit("Editor timestep comparison"),Timeout(900000)] public IEnumerator ProbeClock()=>Run(Action.Rotate,"Clock");
         [UnityTest,Explicit("Fixture calibration, includes intentional no-acquisition samples"),Timeout(900000)] public IEnumerator CalibrateGripPositions()=>Run(Action.Calibration);
         [UnityTest,Timeout(900000)] public IEnumerator CheckBothAndOneSpike()=>Run(Action.Spike);
         [UnityTest,Timeout(900000)] public IEnumerator CheckSustainedSpike()=>Run(Action.Sustained);
