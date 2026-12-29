@@ -18,6 +18,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             public int physicsStep, objectId, supportMask;
             public double sourceTime, receivedTime;
             public bool tracked, supported, explicitOpen;
+            [NonSerialized] internal float[] requestedOpen;
             public float[] pose=new float[7];
         }
 
@@ -73,7 +74,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if(current){f.sourceTime=time; f.sourceSeq=revision;}
             f.supportMask=current?mask&31:0;
             f.supported=(f.supportMask & (f.supportMask-1))!=0;
-            f.explicitOpen=current && open;
+            f.explicitOpen=current && open && !first;
             f.pose[0]=p.x; f.pose[1]=p.y; f.pose[2]=p.z;
             f.pose[3]=q.x; f.pose[4]=q.y; f.pose[5]=q.z; f.pose[6]=q.w;
             if(bound && current){
@@ -83,6 +84,39 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             bool release=!bound && f.explicitOpen && released;
             Write(f,release?"release":"cancel",release?"explicit_open":current?"binding_ended":"tracking_or_sequence");
             active.Remove(id);
+        }
+
+        // The free desk leaves ManualIntent enabled during a finger-pose
+        // release. Scope this separate, admitted request to the current hold.
+        // A new hold, a new target or a new grip must not inherit the edge.
+        internal void PoseAccepted(int id,SeatedHandSide side,bool open,HandRigDriver driver=null)
+        {
+            string hand=side==SeatedHandSide.Left?"left":"right";
+            foreach(var f in active.Values)
+                if(f.hand==hand) f.requestedOpen=open && f.objectId==id && f.tracked ? PoseLibrary.OpenPose(driver) : null;
+        }
+
+        internal bool RequestedOpen(int id,FingerContactHand hand)
+        {
+            return active.TryGetValue(id,out var f) && f.requestedOpen!=null &&
+                f.hand==(hand==FingerContactHand.Left?"left":"right");
+        }
+
+        internal bool OwnsGeneration(int id,ulong generation) =>
+            generation!=0 && active.TryGetValue(id,out var f) && (ulong)f.generation==generation;
+
+        bool StillOpen(PhysicalGraspLabDriver lab,int id,FingerContactHand hand)
+        {
+            if(!RequestedOpen(id,hand))return false;
+            var side=hand==FingerContactHand.Left?SeatedHandSide.Left:SeatedHandSide.Right;
+            var rest=active[id].requestedOpen;
+            if(rest!=null && rest.Length==20){
+                int i=0;
+                while(i<20 && lab.ManualArms.GetHandControlValue(side,i)==rest[i])i++;
+                if(i==20)return true;
+            }
+            active[id].requestedOpen=null;
+            return false;
         }
 
         internal void Sample(PhysicalGraspLabDriver lab,PhysicalGraspBody[] bodies,int firstRecord)
@@ -104,12 +138,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                         var r=records[i];
                         if(r.object_id!=id || !r.accepted || r.command_type!="Release")continue;
                         released=r.terminal=="Released" && r.hand==side.ToString() && r.source_epoch==key.Epoch &&
-                            r.source_revision==key.Revision;
+                            r.source_revision==key.Revision && OwnsGeneration(id,r.binding_generation);
                         break;
                     }
                 }
                 Observe(id,lab.ManualStep,live?(long)b.BindingGeneration:0,side==FingerContactHand.Left?"left":"right",
-                    key.Epoch,key.Revision,stamp,tracked,mask,!route.ManualIntent[(int)side],released,obj.body.position,obj.body.rotation);
+                    key.Epoch,key.Revision,stamp,tracked,mask,
+                    !route.ManualIntent[(int)side] || StillOpen(lab,id,side),released,obj.body.position,obj.body.rotation);
             }
         }
 

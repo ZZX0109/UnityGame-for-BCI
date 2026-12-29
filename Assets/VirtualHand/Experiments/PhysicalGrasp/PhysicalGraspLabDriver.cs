@@ -700,9 +700,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public bool TryNudgeManualWrist(SeatedHandSide side, Vector3 offset) =>
             ManualContactReady && IsDeskHand(side) && _manualDesk.TryNudgeWrist(side, offset);
 
-        public bool TrySetManualGripPose(SeatedHandSide side, int objectId, ManualGripPose? pose, bool prepare=false) =>
-            !(side == SeatedHandSide.Right && EegOwnsRightFingers) &&
-            ManualContactReady && IsDeskHand(side) && _manualDesk.SetFingerShape(side, objectId, pose,prepare);
+        public bool TrySetManualGripPose(SeatedHandSide side, int objectId, ManualGripPose? pose, bool prepare=false)
+        {
+            if ((side == SeatedHandSide.Right && EegOwnsRightFingers) || !ManualContactReady ||
+                !IsDeskHand(side) || !_manualDesk.SetFingerShape(side, objectId, pose,prepare))
+                return false;
+            if (_recorder) _recorder.Index?.PoseAccepted(objectId,side,!pose.HasValue,ManualSampler(side).handDriver);
+            return true;
+        }
 
         public bool TryNarrowPinch(SeatedHandSide side) =>
             ManualContactReady && IsDeskHand(side) && !(side==SeatedHandSide.Right && EegOwnsRightFingers) &&

@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
+using Neuralife.VirtualHand.Interaction;
 using UnityEngine;
 using Neuralife.VirtualHand.Experiments.PhysicalGrasp;
 
@@ -46,6 +47,45 @@ namespace Neuralife.VirtualHand.Tests
         {
             var rows=Run(i=>{Sample(i,1);Sample(i,2,0,owner,epoch,tracked,open,accepted,seq);});
             Assert.AreEqual("cancel",rows.Last().phase);
+        }
+
+        [Test] public void SameHandRebindCannotInheritOpenRequest()
+        {
+            var rows=Run(i=>{
+                Sample(i,1);
+                i.PoseAccepted(407,SeatedHandSide.Left,true);
+                Sample(i,2,2,open:i.RequestedOpen(407,FingerContactHand.Left));
+                Assert.False(i.RequestedOpen(407,FingerContactHand.Left));
+            });
+            Assert.False(rows.Single(r=>r.generation==2 && r.phase=="start").explicitOpen);
+        }
+
+        [Test] public void PoseRequestCannotSurviveRecloseRetargetOrTransfer()
+        {
+            var rows=Run(i=>{
+                i.PoseAccepted(407,SeatedHandSide.Left,true);
+                Sample(i,1);
+                Assert.False(i.RequestedOpen(407,FingerContactHand.Left));
+                i.PoseAccepted(407,SeatedHandSide.Right,true);
+                Assert.False(i.RequestedOpen(407,FingerContactHand.Left));
+                i.PoseAccepted(407,SeatedHandSide.Left,true);
+                Assert.True(i.RequestedOpen(407,FingerContactHand.Left),"Authored fallback open without profile");
+                Assert.True(i.OwnsGeneration(407,1));
+                Assert.False(i.OwnsGeneration(407,0));
+                i.PoseAccepted(407,SeatedHandSide.Left,false);
+                Assert.False(i.RequestedOpen(407,FingerContactHand.Left));
+                i.PoseAccepted(407,SeatedHandSide.Left,true);
+                i.PoseAccepted(406,SeatedHandSide.Left,true);
+                Assert.False(i.RequestedOpen(407,FingerContactHand.Left));
+                i.PoseAccepted(407,SeatedHandSide.Left,true);
+                Sample(i,2,2,"right",8);
+                Assert.False(i.RequestedOpen(407,FingerContactHand.Right));
+                Assert.False(i.OwnsGeneration(407,1),"Old release after rebind");
+                Assert.True(i.OwnsGeneration(407,2));
+                i.PoseAccepted(407,SeatedHandSide.Right,true);
+                Sample(i,3,0,"right",8,open:i.RequestedOpen(407,FingerContactHand.Right),accepted:true);
+            });
+            CollectionAssert.AreEqual(new[]{"start","cancel","start","release"},rows.Select(x=>x.phase));
         }
 
         [Test] public void TransferClosesBeforeNewGenerationAndFocusCancels()
