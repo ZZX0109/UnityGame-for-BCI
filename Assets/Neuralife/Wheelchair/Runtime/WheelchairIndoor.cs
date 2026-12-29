@@ -689,9 +689,16 @@ namespace Neuralife.Wheelchair
                     $"Cup {Cup.Status}   Trigger hold   Y up / X down\nX+A continuous   Y+A pair   A cups   B exit\n{Cup.SelectionHint ?? "Y reset (empty)"}";
                 if (AtTable && Cup.Batch) hint = Cup.Progress+"\n"+hint+(!choice.Active && !Cup.CanExit ? "   Y+B abort" : "");
                 if(External) hint="Table task  |  Drive locked";
+                else if(AtTable && Cup.Status=="out_of_reach")
+                    hint=Cup.Batch?"Out of reach   Y+B abort   Dock closer":"Out of reach   B exit   Dock closer";
                 feedback.Display(DriveStatus,slow,Task,doorWidth,hint,VehicleHint);
                 return;
             }
+            // The Atlas collar crosses the desktop grip rays at 56–66 mm.
+            // Keep table picking, Orbit, external cameras and XR on their own near planes.
+            // Iris clears the original plane. Advancing it would cut through her shirt.
+            float near=profile.IsE50 && !rider.Female && Perspective==ViewMode.Driver && !TopView && !AtTable ? .075f : .035f;
+            if(view.nearClipPlane!=near)view.nearClipPlane=near;
             float fov=Perspective==ViewMode.Driver || TopView ? 88 : 61;
             if(view.fieldOfView!=fov) view.fieldOfView=fov;
             view.orthographic = TopView;
@@ -774,6 +781,7 @@ namespace Neuralife.Wheelchair
             if (replayState != null) throw new System.InvalidOperationException("Replay owns this trial");
             if (AtTable)
             {
+                if(profile.IsE50)sample.Valid &= Mathf.Abs(sample.Axis.x)<=1 && Mathf.Abs(sample.Axis.y)<=1;
                 sample.Axis = Vector2.zero;
                 sample.Confirm = false;
             }

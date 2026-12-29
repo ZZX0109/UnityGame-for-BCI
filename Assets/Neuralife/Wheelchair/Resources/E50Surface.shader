@@ -81,7 +81,15 @@ Shader "Neuralife/E50Surface" {
     half3 diffuse=baseCol*(1-.72h*metal);
     half3 result=ambient*ao*diffuse+ao*bounce;
     result+=(diffuse+spec)*_LightColor0.rgb*(sh*nl)*lerp(ao,1,.42h);
-    result+=cloth*edge*.015h*ao+baseCol*.48h*led;
+    // Broad, low contrast highlights on dark parts. Keep these in linear
+    // space and use the per-eye view, with no screen-space edge filter.
+    half grazing=(1-nv)*(1-nv);
+    half sky=saturate(.50h+.50h*N.y);
+    half sheen=cloth*(.009h+.041h*grazing)*(.28h+.72h*sky);
+    half tyre=rubber*(.003h+.014h*grazing+.013h*soft)*(.45h+.55h*sky);
+    half polymer=(1-metal)*(1-rubber)*(1-cloth)*(1-isPaint)*(1-led);
+    half trim=polymer*(.003h+.013h*soft+.018h*edge);
+    result+=ao*(sheen+tyre+trim)*half3(.92h,.965h,1.0h)+baseCol*.48h*led;
     #ifdef UNITY_COLORSPACE_GAMMA
     result=LinearToGammaSpace(result);
     #endif

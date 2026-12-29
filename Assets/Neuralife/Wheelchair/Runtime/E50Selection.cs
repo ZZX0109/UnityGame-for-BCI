@@ -119,7 +119,7 @@ namespace Neuralife.Wheelchair
             if(AtTable)
             {
                 if(!previousTable)summary.table_entries++;
-                summary.last_cup=Cup.Status;
+                if(!External)summary.last_cup=Cup.Status;
             }
             if(previousTable && !AtTable)afterTable=true;
             previousTable=AtTable;
