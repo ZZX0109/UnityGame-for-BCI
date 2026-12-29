@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading.Tasks;
 using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
@@ -140,6 +141,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             history.Clear();
             if(paused) Time.timeScale=previousSpeed;
             paused=one=false;
+            // End is the durability boundary. Wait for every captured frame
+            // and surface write failures before the caller reopens the files.
+            if (meshWrites.Count != 0)
+            {
+                try { Task.WaitAll(meshWrites.ToArray()); }
+                finally { meshWrites.Clear(); }
+            }
         }
 
         public bool Replaying => playback!=null;
@@ -483,24 +491,30 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             var dir=Path.Combine(folder,"captures");
             Directory.CreateDirectory(dir);
             string path=Path.Combine(dir,key);
-            foreach(var item in lab.ManualTargets)
+            // Reading the rig and transforming vertices must happen on this
+            // frame. String formatting and disk writes do not need Unity.
+            var files = new Dictionary<string, List<SnapshotPart>>();
+            foreach (var item in lab.ManualTargets)
             {
-                using(var file=new StreamWriter(path+"-"+item.objectId+".obj"))
-                {
-                    int offset=1;
-                    foreach(var filter in item.GetComponentsInChildren<MeshFilter>())
-                        Export(file,filter.sharedMesh,filter.transform,ref offset);
-                }
+                var parts = new List<SnapshotPart>();
+                foreach (var filter in item.GetComponentsInChildren<MeshFilter>())
+                    parts.Add(new SnapshotPart(filter.sharedMesh, filter.transform));
+                files.Add(path+"-"+item.objectId+".obj", parts);
             }
-            foreach(var side in new[]{SeatedHandSide.Left,SeatedHandSide.Right})
+            foreach (var side in new[]{SeatedHandSide.Left,SeatedHandSide.Right})
             {
                 var skin=lab.ManualSampler(side).skinRenderer;
                 var mesh=new Mesh();
-                skin.BakeMesh(mesh,true);
-                int offset=1;
-                using(var file=new StreamWriter(path+"-"+side+".obj")) Export(file,mesh,skin.transform,ref offset);
-                Destroy(mesh);
+                try
+                {
+                    skin.BakeMesh(mesh,true);
+                    files.Add(path+"-"+side+".obj", new List<SnapshotPart> {
+                        new SnapshotPart(mesh,skin.transform)
+                    });
+                }
+                finally { Destroy(mesh); }
             }
+            meshWrites.Add(Task.Run(() => WriteMeshes(files)));
             cost.key=key;
             cost.meshMs=1000*(Time.realtimeSinceStartupAsDouble-cost.begin);
             var backup=RenderTexture.active;
@@ -566,17 +580,38 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             cost.end=Time.realtimeSinceStartupAsDouble;
             output.WriteLine(JsonUtility.ToJson(cost));
         }
-        static void Export(StreamWriter f,Mesh mesh,Transform transform,ref int first)
+        readonly List<Task> meshWrites = new List<Task>();
+
+        readonly struct SnapshotPart
         {
-            var v=mesh.vertices;
-            foreach(var x in v)
+            public readonly Vector3[] Vertices;
+            public readonly int[] Indices;
+
+            public SnapshotPart(Mesh mesh, Transform source)
             {
-                Vector3 w=transform.TransformPoint(x);
-                f.WriteLine(FormattableString.Invariant($"v {w.x:R} {w.y:R} {w.z:R}"));
+                Vertices=mesh.vertices;
+                Indices=mesh.triangles;
+                for (int i=0; i<Vertices.Length; i++)
+                    Vertices[i]=source.TransformPoint(Vertices[i]);
             }
-            var index=mesh.triangles;
-            for(int i=0;i<index.Length;i+=3) f.WriteLine($"f {first+index[i]} {first+index[i+1]} {first+index[i+2]}");
-            first+=v.Length;
+        }
+
+        static void WriteMeshes(Dictionary<string,List<SnapshotPart>> files)
+        {
+            foreach (var entry in files)
+            {
+                using var file=new StreamWriter(entry.Key);
+                int first=1;
+                foreach (var part in entry.Value)
+                {
+                    foreach(var w in part.Vertices)
+                        file.WriteLine(FormattableString.Invariant($"v {w.x:R} {w.y:R} {w.z:R}"));
+                    var index=part.Indices;
+                    for(int i=0;i<index.Length;i+=3)
+                        file.WriteLine($"f {first+index[i]} {first+index[i+1]} {first+index[i+2]}");
+                    first+=part.Vertices.Length;
+                }
+            }
         }
     }
 }
