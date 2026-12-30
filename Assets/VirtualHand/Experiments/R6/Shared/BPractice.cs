@@ -17,7 +17,11 @@ namespace Neuralife.Integration
             if(GUILayout.Button(wearable?"关闭三维穿戴预览":"打开三维穿戴预览  ·  Elena  /  Hand39",GUILayout.Height(30)))
             {
                 if(wearable){wearable.Close();wearable=null;}
-                else wearable=BWearPanel.Open(p);
+                else
+                {
+                    try{wearable=BWearPanel.Open(p);}
+                    catch(Exception ex){message="穿戴资源不可用 · "+ex.Message;}
+                }
             }
         }
         void Demo()

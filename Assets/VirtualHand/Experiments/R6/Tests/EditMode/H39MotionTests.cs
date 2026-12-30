@@ -10,7 +10,7 @@ public class H39MotionTests
         using var p=new BWearPreview();
         var q=new float[20];var a=new float[20];var b=new float[20];
         float[] range=new float[4];float travel=0;
-        var stats=new System.Text.StringBuilder("frame,pose,digit,angleDeg,residualDeg,holeMm,lengthErrorMm,strokeMm,converged,cable0mm,cable1mm,cable2mm,triangles,batches\n");
+        var stats=new System.Text.StringBuilder("frame,pose,digit,angleDeg,residualDeg,holeMm,lengthErrorMm,strokeMm,converged,cable0mm,cable1mm,cable2mm,triangles,renderers\n");
         for(int i=0;i<16*12;i++)
         {
             int pose=H39Motion.Cycle(i/12f,q,a,b,out var wrist);

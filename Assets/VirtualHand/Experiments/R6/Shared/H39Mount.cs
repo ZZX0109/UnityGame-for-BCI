@@ -168,6 +168,14 @@ namespace Neuralife.Integration
             var seat=b+normal*spacer+S*lateral*(Frame*Vector3.right);
             var origin=seat-basisNow*H39Chain.Point(chain.Solved[8]);
             Vector3 PinAt(int j)=>origin+basisNow*H39Chain.Point(chain.Solved[j]);
+            var original=Frame*Quaternion.AngleAxis(-S*chain.Yaw,Vector3.up);
+            Vector3 BaseAt(int j)=>Centre+original*(H39Chain.Point(chain.Rest[j])+Vector3.right*(S*chain.Lateral));
+            chain.Stroke=1000*Mathf.Max((BaseAt(0)-PinAt(0)).magnitude,(BaseAt(1)-PinAt(1)).magnitude);
+            if(!(chain.Stroke<=55))
+            {
+                chain.Valid=false;chain.Fault="stroke";Fault="超出适配范围 · 滑座 "+(index+1);
+                return;
+            }
             int[] ids=chain.Ids;
             for(int k=0;k<7;k++)
             {
@@ -181,16 +189,13 @@ namespace Neuralife.Integration
             var tipNormal=Vector3.Cross((c-b).normalized,axis).normalized;
             var under=Vector3.Lerp(b,c,.45f)+tipNormal*.007f;
             Box(tag+"distal liner",under,Vector3.Lerp(PinAt(8),PinAt(9),.64f),.0115f,.012f,(c-b).normalized,pad);
-            var original=Frame*Quaternion.AngleAxis(-S*chain.Yaw,Vector3.up);
-            chain.Stroke=0;
             for(int j=0;j<2;j++)
             {
-                var a=Centre+original*(H39Chain.Point(chain.Rest[j])+Vector3.right*(S*chain.Lateral));
+                var a=BaseAt(j);
                 var p=PinAt(j);
                 var mid=Vector3.Lerp(a,p,.58f);
                 Rod(tag+"socket"+j,a,mid,.0065f,ink);
                 Rod(tag+"slide"+j,mid,p,.004f,steel);
-                chain.Stroke=Mathf.Max(chain.Stroke,1000*(a-p).magnitude);
                 Pin(tag+"base"+j,a,original*Vector3.right,.012f,.0028f);
             }
             Anchors[index]=PinAt(0);
@@ -203,7 +208,6 @@ namespace Neuralife.Integration
             chain.Residual=Vector3.Angle(c-b,basisNow*Quaternion.AngleAxis(chain.TurnDegrees(0),Vector3.right)*Vector3.forward);
             chain.AnatomyError=1000*Vector3.Distance(b,PinAt(8));
             chain.Gap=float.NaN;
-            if(chain.Stroke>55)Fault="超出适配范围 · 滑座 "+(index+1);
         }
         public void Dispose()
         {

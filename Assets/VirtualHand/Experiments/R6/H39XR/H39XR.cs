@@ -144,7 +144,7 @@ namespace Neuralife.VirtualHand
                 var c=clocks[i];var m=mounts[i];bool before=c.Visible;
                 bool valid=(side&(1<<i))!=0&&hands[i].enabled&&hands[i].gameObject.activeInHierarchy&&H39Observation.Current(s,i==1);
                 if(c.Read(epoch,seq,valid))m.Update(5,inspect,true);
-                if(!c.Visible)m.Clear();
+                if(!c.Visible&&before)m.Clear();
                 if(before!=c.Visible)Debug.Log($"[B39] side={i} tracking={c.Visible} epoch={epoch} seq={seq}");
             }
             ghost?.Draw();

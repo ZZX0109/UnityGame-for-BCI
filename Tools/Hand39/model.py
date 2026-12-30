@@ -7,7 +7,7 @@ from cad import parts,np
 root=Path(__file__).resolve().parents[2]
 art=root/'Assets/VirtualHand/Experiments/R6/Resources'
 folder=Path(sys.argv[-1]).resolve()
-out=folder/'M0'
+out=folder/'Fit' if (folder/'Fit/chains.json').exists() else folder/'M0'
 scene=bpy.context.scene
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
