@@ -145,12 +145,38 @@ namespace Neuralife.Integration
                 yield return end;
                 Expect(!shelf.Loading&&shelf.Current=="PourMilk"&&desk&&desk.ManualMode&&desk.ManualContactReady,"task idle "+shelf.Current);
                 Capture("06-task-idle",true);
+                for(int j=0;j<10;j++)
+                {
+                    marks=true;yield return null;yield return end;
+                    Expect(observed&&observed==desk,"observer attach "+j);
+                    marks=false;yield return null;yield return end;
+                    Expect(!observed&&touch.Count==0,"observer release "+j);
+                }
                 mode=0;yield return null;yield return end;Capture("07-task-bare",false);
             }
             else Expect(false,"task shelf");
             yield return SceneManager.LoadSceneAsync(0,LoadSceneMode.Single);
             for(int i=0;i<5;i++)yield return null;
             Expect(!GameObject.Find("B39 Left")&&!GameObject.Find("B39 Right")&&!lens&&!fill&&mounts.All(x=>x==null),"menu cleanup");
+            for(int j=0;j<10;j++)
+            {
+                yield return SceneManager.LoadSceneAsync(UnifiedDesk.Paths[1],LoadSceneMode.Single);
+                for(int i=0;i<6;i++)yield return null;
+                var replay=Player;
+                bool ready=replay&&replay.TryLoadJsonl(sample,out _)&&replay.Play();
+                Expect(ready,"re-enter replay "+j);
+                mode=2;fineHand=true;yield return null;yield return end;
+                Expect(Count(0)>0&&Count(1)>0&&surfaces.All(s=>s!=null&&s.CameraReady),"rebind "+j);
+                if(replay)replay.Stop();
+                mode=0;fineHand=false;yield return null;yield return end;
+                Expect(Count(0)+Count(1)==0&&skins.All(s=>s&&!s.forceRenderingOff),"cancel "+j);
+                yield return SceneManager.LoadSceneAsync(0,LoadSceneMode.Single);
+                for(int i=0;i<5;i++)yield return null;
+                Expect(!lens&&!fill&&!detail&&surfaces.All(s=>s==null)&&mounts.All(m=>m==null)&&
+                    !GameObject.Find("B39 Left")&&!GameObject.Find("B39 Right")&&
+                    !GameObject.Find("B · 精细掌指显示")&&FindObjectsOfType<Arm7ReplayWear>().Length==1,
+                    "return "+j+" native reserved bytes "+UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong());
+            }
             Debug.Log("[BReplay] complete "+ok);Application.Quit(ok?0:1);
         }
     }

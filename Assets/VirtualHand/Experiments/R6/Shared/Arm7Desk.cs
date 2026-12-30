@@ -10,7 +10,7 @@ namespace Neuralife.Integration
     public sealed class Arm7Desk : MonoBehaviour
     {
         public int tab,index,axis,metric,quality,fit=1,side,view,gesture=11,mode=3,policy=2;
-        public bool playing,groups=true,skin=true,inspect,explode,labels,bare,zoom,experimental;
+        public bool playing,groups=true,skin=true,inspect,explode,labels,bare,zoom,experimental,padMarks;
         public Arm7Run run;
         public ArmTrials trial;
         public BWearPreview preview,partner;
@@ -323,7 +323,8 @@ namespace Neuralife.Integration
                         if(B(1144,60,105,"首个超限"))Seek(Array.FindIndex(bare?run.Bare:run.Rows,f=>!f.balanced));
                     }else T(480,61,side==2?"双侧合成姿态 · 独立骨架":"M 为原始角色   /   S 与 L 为合成比例，独立滑座",16,Dim);
                 }else{
-                    T(28,62,"EX06   /   10 ms   ·   仅运动代理",15,Aqua);
+                    T(28,62,"EX06  /  10 ms",15,Aqua);
+                    if(B(145,60,128,"仿真触点",padMarks))padMarks=!padMarks;
                     if(kind!="verified"){
                         if(B(285,60,145,"画像   "+new[]{"关闭","固定","可适应"}[(int)learning])){
                             learning=(LearningMode)(((int)learning+1)%3);
@@ -344,6 +345,20 @@ namespace Neuralife.Integration
                 var region=new Rect(28,106,724,392);
                 if(quality!=2&&preview!=null){
                     if(capture==null)GUI.DrawTexture(region,preview.Image);else capture.Fill(region,Color.white,preview.Image);
+                    if(tab==2&&padMarks)
+                    {
+                        int mask=trial.paths[policy][index].pads;
+                        for(int f=0;f<5;f++)
+                        {
+                            if((mask&(1<<f))==0)continue;
+                            var v=preview.Lens.WorldToViewportPoint(preview.Linkage.Fingers[(f+4)%5,3].position);
+                            if(v.z<=0||v.x<=.01f||v.x>=.99f||v.y<=.02f||v.y>=.98f)continue;
+                            float x=region.x+v.x*region.width,y=region.y+(1-v.y)*region.height;
+                            Box(new Rect(x-6,y-6,12,12),Ink);
+                            Box(new Rect(x-4,y-4,8,8),Gold);
+                        }
+                        T(48,134,"金色方块   /   杯体近接代理 · 非力传感",14,Gold);
+                    }
                     if(labels&&tab==1&&mode>=2&&side!=2){
                         int label=0;
                         foreach(var item in preview.Linkage.Items.OrderBy(pair=>pair.Key)){
@@ -476,6 +491,11 @@ namespace Neuralife.Integration
             for(int k=0;k<4;k++){policy=k;Seek(Math.Min(235,Count-1));yield return Shot("policy-"+k);}
             policy=3;
             for(int i=0;i<56;i++){Seek(i*10);yield return Shot($"flow-{i:D3}");}
+            int contact=trial.paths[policy].FindIndex(p=>p.pads!=0);
+            if(contact>=0){
+                Seek(contact);padMarks=false;yield return Shot("pads-off");
+                padMarks=true;yield return Shot("pads-on");padMarks=false;
+            }
             Seek(225);yield return Shot("v2");Debug.Log("[Arm7] trial export "+Export());
             Debug.Log("[Arm7] film complete");Application.Quit(0);
         }

@@ -100,7 +100,7 @@ namespace Neuralife.Integration
         }
         void ReleaseAll()
         {
-            Release(0);Release(1);
+            Observe(null);Release(0);Release(1);
             if(fill){fill.enabled=false;Destroy(fill.gameObject);fill=null;}
             if(lens){lens.targetTexture=null;Destroy(lens.gameObject);}
             if(detail){detail.Release();Destroy(detail);}
@@ -165,6 +165,8 @@ namespace Neuralife.Integration
             hasDetail=false;
             if(!replayScene&&!taskScene)return;
             if(taskScene&&!desk&&Time.frameCount%12==0)desk=FindObjectOfType<PhysicalGraspLabDriver>();
+            Observe(marks&&taskScene&&desk&&desk.ManualMode&&desk.ManualContactReady?desk:null);
+            if(Time.unscaledTime-touchAt>.15f)touch.Reset();
             for(int i=0;i<2;i++)
             {
                 var wrist=Wrist(i);
@@ -213,11 +215,49 @@ namespace Neuralife.Integration
             lens.Render();hasDetail=true;
         }
 
+        readonly Arm7Touch touch=new Arm7Touch();
+        PhysicalGraspLabDriver observed;
+        bool marks,paused,lostFocus;
+        float touchAt;
+        void Observe(PhysicalGraspLabDriver next)
+        {
+            if(ReferenceEquals(observed,next))return;
+            if(observed)observed.ManualStepCompleted-=CopyTouch;
+            observed=next;touch.Reset();
+            if(observed)observed.ManualStepCompleted+=CopyTouch;
+        }
+        void CopyTouch(PhysicalGraspLabDriver data)
+        {
+            if(!marks||paused||lostFocus||!data.ManualContactReady||!data.contactDriver){touch.Reset();return;}
+            touch.Read(data.contactDriver.LastContactEvents);
+            touchAt=Time.unscaledTime;
+        }
+        void OnApplicationFocus(bool focused){lostFocus=!focused;touch.Reset();}
+        void OnApplicationPause(bool pause){paused=pause;touch.Reset();}
+        static readonly string[] labels={"左拇","左食","左中","左环","左小","右拇","右食","右中","右环","右小"};
+        void DrawMarkers()
+        {
+            var cam=Camera.main;
+            if(!cam||!marks||lostFocus||paused||!taskScene||Event.current.type!=EventType.Repaint)return;
+            var tint=GUI.color;
+            for(int i=0;i<10;i++)
+            {
+                if(!touch.TryRead(i,out var e))continue;
+                var pos=cam.WorldToScreenPoint(e.Point);
+                if(pos.z<cam.nearClipPlane||!cam.pixelRect.Contains(pos))continue;
+                float x=pos.x,y=Screen.height-pos.y;
+                bool inferred=e.TruthSource==Neuralife.VirtualHand.Interaction.FingerContactTruthSource.InferredContact;
+                GUI.color=inferred?Color.yellow:Color.cyan;
+                GUI.DrawTexture(new Rect(x-4,y-4,8,8),Texture2D.whiteTexture);
+                GUI.Label(new Rect(x+6,y-10,164,25),labels[i]+"  "+e.ObjectId+(inferred?" 推断":"  "+e.TruthSource));
+            }
+            GUI.color=tint;
+        }
         void OnGUI()
         {
             if(!panel&&(!desk||!desk.ManualMode||!desk.ManualContactReady))return;
             var old=GUI.skin.font;var tint=GUI.backgroundColor;int depth=GUI.depth;
-            GUI.skin.font=font;GUI.depth=-5;
+            GUI.skin.font=font;GUI.depth=-5;DrawMarkers();
             float width=Mathf.Clamp(Screen.width*.26f,274,382);
             float y=replayScene?12:84;
             float x=Screen.width-width-12;
@@ -226,13 +266,15 @@ namespace Neuralife.Integration
             GUI.backgroundColor=tint;
             if(expanded)
             {
-                GUILayout.BeginArea(new Rect(x,y+32,width,replayScene?176:94),GUI.skin.box);
+                GUILayout.BeginArea(new Rect(x,y+32,width,replayScene?176:130),GUI.skin.box);
                 mode=GUILayout.Toolbar(mode,modes,GUILayout.Height(26));
                 side=GUILayout.Toolbar(side,sides,GUILayout.Height(26));
                 GUILayout.BeginHorizontal();
                 if(GUILayout.Button(fineHand?"精细手":"原手",GUILayout.Width(70)))fineHand=!fineHand;
                 GUILayout.Label("左 "+states[0]+"   右 "+states[1]);
                 GUILayout.EndHorizontal();
+                if(taskScene&&GUILayout.Button(marks?"任务触点    "+touch.Count+" 指    ·    点击关闭":"显示任务触点",GUILayout.Height(26)))
+                {marks=!marks;touch.Reset();}
                 if(Player)
                 {
                     GUILayout.BeginHorizontal();

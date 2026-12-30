@@ -1,6 +1,6 @@
 {
   "name": "Neuralife.R6.EditMode",
-  "references": ["Neuralife.R6", "Neuralife.InspireG2", "Neuralife.H39XR", "Neuralife.VirtualHand.BareHandFreedom", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+  "references": ["Neuralife.VirtualHand.Runtime", "Neuralife.R6", "Neuralife.InspireG2", "Neuralife.H39XR", "Neuralife.VirtualHand.BareHandFreedom", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
   "includePlatforms": ["Editor"],
   "overrideReferences": true,
   "precompiledReferences": ["nunit.framework.dll"],
