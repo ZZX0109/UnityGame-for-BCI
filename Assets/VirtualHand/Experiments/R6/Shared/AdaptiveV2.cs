@@ -30,6 +30,9 @@ namespace Neuralife.Integration
         int phase,nearPlane;
         bool settle;
         float descentRate,noiseEnvelope;
+        int observed;
+        bool approach;
+        float quietLo,quietHi;
         float elevation;
         public void Halt(string reason){foreach(var a in axes)a.Reset(reason);Limited=allow=false;}
         public static Vector3 Project(Vector3 active,Vector3 separation,float slip,bool recovery)
@@ -65,11 +68,17 @@ namespace Neuralife.Integration
             bool low=Stage>=4&&owner&&(pads&1)!=0&&fingers>=3&&!opening&&(state==7||state==8)
                 &&Mathf.Abs(goal.y)<=.00035f&&Mathf.Abs(anchorY)<.012f;
             nearPlane=low?nearPlane+1:0;
-            // Bound the simulated spring compression by the observed jitter in
-            // the resting wrist command. Only the hand can move, never the item.
-            // Reset on departure, active release, or loss of support.
-            noiseEnvelope=low?Mathf.Max(noiseEnvelope,Mathf.Abs(goal.y)):0;
-            float uncertainty=noiseEnvelope>.00004f?Mathf.Min(.0005f,2*noiseEnvelope):0;
+            // Estimate uncertainty from measured quiet samples on approach, not
+            // the moving descent. No identification of trials or known release times.
+            approach=allow&&!owner&&state>=2&&state<5&&Mathf.Abs(goal.y)<.00035f;
+            if(approach){
+                if(observed++==0)quietLo=quietHi=goal.y;
+                quietLo=Mathf.Min(quietLo,goal.y);quietHi=Mathf.Max(quietHi,goal.y);
+            }
+            if(opening){observed=0;quietHi=quietLo=0;}
+            // The cup and ownership are never written by this controller.
+            noiseEnvelope=observed>=6?Mathf.Min(.00035f,quietHi-quietLo):0;
+            float uncertainty=noiseEnvelope>.00004f?noiseEnvelope:0;
             elevation=anchorY+uncertainty;
             settle=nearPlane>=6;
         }
@@ -85,8 +94,20 @@ namespace Neuralife.Integration
             // Estimate voluntary descent from the actual unassisted signal. Use the
             // predicted residual to avoid continuous intervention for fast, quiet trials.
             if(j==1&&Mathf.Abs(error)>.0007f)descentRate=raw/error;
+            // Brake only an approaching downward sample which would consume the
+            // observed noise margin at the table. Clipping cannot add velocity.
+            if(Stage>=4&&approach&&j==1&&noiseEnvelope>.00004f&&permitted&&raw<0&&error*previous>=0){
+                float floor=noiseEnvelope;
+                float capDown=Mathf.Min(0,(floor-actual)/.18f);
+                if(raw<capDown){
+                    active=capDown;
+                    a.Reset("approach brake");a.raw=raw;a.removed=(raw-active)*.18f;
+                    Limited=true;
+                    return actual+active*.18f;
+                }
+            }
             bool needsContact=descentRate<.56f || noiseEnvelope>.00004f;
-            if(settle&&j==1&&permitted&&error*previous>=0&&needsContact&&elevation>.00004f){
+            if(settle&&j==1&&permitted&&error*previous>=0&&needsContact&&elevation>.00006f){
                 // Damped vertical correction, bounded by both remaining travel and
                 // the ordinary velocity budget. User reversal and release always win.
                 a.own=moved-a.delivered;a.raw=raw;a.removed=0;
