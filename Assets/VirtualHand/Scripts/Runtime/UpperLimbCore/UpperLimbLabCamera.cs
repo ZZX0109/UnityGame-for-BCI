@@ -55,12 +55,14 @@ namespace Neuralife.VirtualHand.UpperLimb
 
         bool _hasArmCenter;
         Vector3 _armCenter;
+        float orbitFov;
 
         public bool IsFirstPerson { get; private set; }
 
         void Start()
         {
             if (!controlledCamera) controlledCamera = GetComponent<Camera>();
+            if (controlledCamera) orbitFov = controlledCamera.fieldOfView;
             IsFirstPerson = startInFirstPerson && firstPersonAnchor;
             ApplyView();
         }
@@ -117,13 +119,25 @@ namespace Neuralife.VirtualHand.UpperLimb
             Transform cameraTransform = controlledCamera.transform;
             if (IsFirstPerson && firstPersonAnchor)
             {
-                cameraTransform.SetPositionAndRotation(firstPersonAnchor.position, firstPersonAnchor.rotation);
+                var rotation = firstPersonAnchor.rotation;
+                if (bodyTemplate && orbitArmFocus && orbitArmFocus.leftWrist && orbitArmFocus.rightWrist)
+                {
+                    Vector3 target = .5f * (orbitArmFocus.leftWrist.position + orbitArmFocus.rightWrist.position);
+                    Vector3 gaze = target - firstPersonAnchor.position;
+                    if (gaze.sqrMagnitude > .01f && Vector3.Cross(gaze, Vector3.up).sqrMagnitude > .0001f)
+                        rotation = Quaternion.LookRotation(gaze, Vector3.up);
+                    controlledCamera.fieldOfView = 64f;
+                }
+                cameraTransform.SetPositionAndRotation(firstPersonAnchor.position, rotation);
                 return;
             }
+            if (bodyTemplate && orbitFov > 0f && controlledCamera.fieldOfView != orbitFov)
+                controlledCamera.fieldOfView = orbitFov;
             if (!orbitTarget)
                 return;
 
             Vector3 lookAt = _hasArmCenter ? _armCenter : orbitTarget.position + Vector3.up * 0.85f;
+            if (heads != null) lookAt += Vector3.up * .10f;
             Quaternion orbit = Quaternion.Euler(pitchDegrees, yawDegrees, 0f);
             Vector3 offset = orbit * (Vector3.back * Mathf.Max(1f, distanceMeters));
             cameraTransform.position = lookAt + offset;

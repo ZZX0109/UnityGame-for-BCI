@@ -700,7 +700,17 @@ namespace Neuralife.VirtualHand.PlayTests
                     Assert.IsTrue(item && item.enabled && item.sharedMesh, name);
                 }
                 Assert.IsTrue(skin.enabled && roll.IsBound);
-                if (first) CaptureFist("observer-first.png");
+                if (first)
+                {
+                    CaptureFist("observer-first.png");
+                    foreach (var wrist in new[] {roll.controller.bodyController.leftWrist, roll.controller.bodyController.rightWrist})
+                    {
+                        var point = view.controlledCamera.WorldToViewportPoint(wrist.position);
+                        Assert.Greater(point.z, view.controlledCamera.nearClipPlane);
+                        Assert.That(point.x, Is.InRange(.04f, .96f));
+                        Assert.That(point.y, Is.InRange(.04f, .96f));
+                    }
+                }
             }
             CaptureFist("observer-orbit.png");
         }
@@ -828,6 +838,14 @@ namespace Neuralife.VirtualHand.PlayTests
                 image.ReadPixels(new Rect(0,0,1280,720),0,0);
                 image.Apply();
                 File.WriteAllBytes(Path.Combine(dir, filename),image.EncodeToPNG());
+                if (filename.StartsWith("observer-", StringComparison.Ordinal))
+                {
+                    var colors = image.GetPixels32();
+                    int count = 0;
+                    foreach (var c in colors)
+                        if (c.r > 64 && c.r > c.b) count++;
+                    Assert.Greater(count, 4000, filename + " lacks the clothed body or the hands");
+                }
             }
             finally
             {
