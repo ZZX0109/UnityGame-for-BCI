@@ -100,7 +100,7 @@ public class Arm7ContactTests
                         }
                         p.ShapeByPose(1,areas,true,q,0);
                         m.Update(5);if(m.Fault!="")faults++;
-                        if(Environment.GetEnvironmentVariable("ARM7_VERIFY_CABLES")=="1"&&i%5==0&&i<=80){
+                        if(Environment.GetEnvironmentVariable("ARM7_VERIFY_CABLES")=="1"&&i<=80&&(i%5==0||(id==8&&i>=50))){
                             Directory.CreateDirectory(Path.Combine(home,"Pinch"));
                             H39DeliveryTests.Geometry(p,$"Pinch/{tag}-{id:D2}-{i:D3}");
                             m.Update(5);

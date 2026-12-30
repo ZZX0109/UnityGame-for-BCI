@@ -58,12 +58,14 @@ def verify(root):
     poses = list(read(root / "poses.csv"))
     require(len(poses) == 78 and all(x["count"] == "101" and x["failedFrames"] == "0" for x in poses), "six fits")
     pairs = {}
-    for folder, count in ((root,162), (root / "Pinch",408)):
+    for folder, count in ((root,162), (root / "Pinch",552)):
         seen = {x["pose"] for x in read(folder / "distances.csv")}
         require(len(seen) == count, "mesh sample count")
         hits = Counter()
         for x in read(folder / "hits.csv"):
             require(x["pose"] in seen, "mismatched pose")
+            require(not (x["a"].startswith("H39_") and x["b"].startswith("H39_")),
+                    f"source CAD clash {x['pose']} {x['a']} {x['b']}")
             k = x["kind"]
             hits[k] += 1
             pair = k, x["a"], x["b"]

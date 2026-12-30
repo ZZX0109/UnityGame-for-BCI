@@ -55,8 +55,11 @@ namespace Neuralife.Integration
             if(draw)
             {
                 // Reuse both half shells as spaced dorsal saddles. Keep the grasp side open.
-                Cad(35,teal,socket-q*Vector3.forward*.006f,q*Quaternion.AngleAxis(180,Vector3.forward),.82f);
-                Cad(39,steel,socket+q*Vector3.forward*.006f,q,.82f);
+                // M uses a lower seat under the raised guide. Keep the two
+                // shells rigidly spaced while #32 folds past #39.
+                var seat=socket-q*Vector3.up*(!ShortSocket&&!LongSocket?.003f*roll:0);
+                Cad(35,teal,seat-q*Vector3.forward*.006f,q*Quaternion.AngleAxis(180,Vector3.forward),.82f);
+                Cad(39,steel,seat+q*Vector3.forward*.006f,q,.82f);
                 Cad(32,shell,cap,r,.83f);
                 Box("Thumb liner",cap-r*Vector3.up*.012f,cap+r*Vector3.up*.002f,.014f,.015f,r*Vector3.forward,pad);
             }
