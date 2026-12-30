@@ -36,7 +36,7 @@ namespace Neuralife.VirtualHand
                 var hand=H39Mount.Find(lower,left?"ElenaHand_L":"ElenaHand_R");
                 hands[i]=hand.GetComponentInChildren<SkinnedMeshRenderer>(true);
                 if(!hands[i])throw new System.InvalidOperationException("Elena skin");
-                mounts[i]=new H39Mount(upper,lower,hand,left,1,hands[i].gameObject.layer);
+                mounts[i]=new H39Mount(upper,lower,hand,left,1,hands[i].gameObject.layer){Detail=true};
             }
             var canvas=new GameObject("B39 gaze board",typeof(RectTransform),typeof(Canvas)).GetComponent<Canvas>();
             canvas.renderMode=RenderMode.WorldSpace;canvas.worldCamera=eye;
@@ -60,6 +60,7 @@ namespace Neuralife.VirtualHand
                 label.rectTransform.sizeDelta=new Vector2(129,60);
                 label.text=keys[j];
             }
+            Debug.Log($"[Arm7] {Application.version} / {SystemInfo.deviceModel} / {SystemInfo.operatingSystem} / XR={XRSettings.loadedDeviceName} / {Screen.currentResolution.refreshRate} Hz / shoulder and elbow estimated / no EMG");
             menu.text="";started=true;Seat();
         }
         void Start()
@@ -153,9 +154,9 @@ namespace Neuralife.VirtualHand
                 refresh=Time.unscaledTime+.10f;
                 if(origins.Count==0)Subscribe();
                 string aim=selected<0?"Look at a label for 1.25 s":keys[selected]+" "+Mathf.Min(100,(int)(80*dwell))+"%";
-                string trial=ghost==null?"":"  /  SIMULATED ASSIST";
+                string trial=ghost==null?"  /  ARM EST.":$"  /  SIM V2  /  L3 SYNTH {ghost.Current.required_nm[3]:F2} Nm  {(ghost.Current.balanced?"OK":"RESIDUAL")}";
                 string flag=clocks[0].Visible&&!string.IsNullOrEmpty(mounts[0].Fault)||clocks[1].Visible&&!string.IsNullOrEmpty(mounts[1].Fault)?" / FIT LIMIT":"";
-                status.text=$"HAND39    {keys[side]}    R {(clocks[0].Visible?"+":"-")}    L {(clocks[1].Visible?"+":"-")}    {aim}{trial}{flag}";
+                status.text=$"B ARM7    {keys[side]}    R {(clocks[0].Visible?"+":"-")}    L {(clocks[1].Visible?"+":"-")}    {aim}{trial}{flag}";
             }
         }
         void OnApplicationPause(bool pause){paused=pause;Invalidate("pause="+pause);}
