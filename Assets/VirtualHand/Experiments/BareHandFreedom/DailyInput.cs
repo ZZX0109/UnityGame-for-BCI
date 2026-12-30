@@ -12,6 +12,9 @@ namespace Neuralife.VirtualHand
     internal sealed class DailyInput : ITrackedJointEpochSource
     {
         public double Timestamp { get; private set; }
+        // Offline pairs share a validated timestamp even when joint routing
+        // rejects one hand. This is a UI clock, never a new contact sample.
+        internal double PairTime => frames[0].UpdatedAt;
         public bool IsRunning { get; set; }
         public string TrackingOriginId => "Game04/TrackingSpace";
         public string InputSource { get; }

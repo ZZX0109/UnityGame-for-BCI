@@ -1226,7 +1226,7 @@ namespace Neuralife.VirtualHand.PlayTests
                     frame.scoredSteps=(int)Get(lab,"steps");
                     frame.scoredRevision=(long)Get(leftState,"scoredRevision");
                     frame.originalOpening=(bool)Get(interaction,"TestOriginalOpening");
-                    if(fullScan.HasValue && (k==95 || k==length-1))
+                    if(fullScan.HasValue && (k==95 || k==165 || k==length-1))
                     {
                         var panel=Get(lab,"panel");
                         frame.panelHint=(string)Get(Get(panel,"hint"),"text");
@@ -1504,6 +1504,10 @@ namespace Neuralife.VirtualHand.PlayTests
                 if(shown==null || shown.panelHint!="左手杯子已脱手 · "+reason ||
                     shown.panelState==null || !shown.panelState.Contains("右手持壶") ||
                     shown.panelState.Contains("已抓稳"))check.Add("wrong-interruption-notice");
+                var peerOpen=ticks.Find(t=>t.frame==165);
+                if(peerOpen==null || peerOpen.other || peerOpen.panelHint!="左手杯子已脱手 · "+reason ||
+                    peerOpen.panelState==null || !peerOpen.panelState.Contains("未持物"))
+                    check.Add("notice-lost-on-peer-release");
                 var later=ticks.Find(t=>t.frame==length-1);
                 if(later==null || string.IsNullOrEmpty(later.panelHint) ||
                     later.panelHint.Contains("已脱手"))check.Add("stale-interruption-notice");

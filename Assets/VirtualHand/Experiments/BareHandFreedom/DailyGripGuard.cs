@@ -96,7 +96,9 @@ namespace Neuralife.VirtualHand
         internal string Feedback { get; private set; }
         internal DailyInput noticeInput;
         VesselLossNotice loss;
-        internal string VesselNotice => loss.Read(Time.unscaledTimeAsDouble);
+        double NoticeTime => replay && noticeInput!=null
+            ? noticeInput.PairTime : Time.unscaledTimeAsDouble;
+        internal string VesselNotice => loss.Read(NoticeTime);
 
         void NoteVesselTransition(int id,int side,bool owned,bool released,string refusal)
         {
@@ -107,7 +109,7 @@ namespace Neuralife.VirtualHand
                 return;
             }
             if(!bound.Contains(id) || (id!=1 && id!=2))return;
-            loss.Set(id,side,refusal,noticeInput?.TrackingIssue(side),Time.unscaledTimeAsDouble);
+            loss.Set(id,side,refusal,noticeInput?.TrackingIssue(side),NoticeTime);
         }
 
         internal string PanelFeedback()
