@@ -51,6 +51,7 @@ namespace Neuralife.Integration
         }
         // Explicit opt-in for an independent simulation. The manual and saved
         // joint-cup/1 replay constructors keep their original response functions.
+        internal AdaptiveV2 adaptive;
         BProgressAid progress;
         bool experiment,pausedEffort,locked,limited;
         internal static BCup Study(BFit profile,float s,int policy,int dwellMs)
@@ -68,6 +69,7 @@ namespace Neuralife.Integration
                 input.side!=fit.side?"side":input.command=="STOP"?"STOP":null;
             if(invalid!=null)
             {
+                adaptive?.Halt(invalid);
                 locked=true;
                 if(lastObservation==null)throw new InvalidDataException(invalid);
                 var stop=JsonUtility.FromJson<Tick>(JsonUtility.ToJson(lastObservation));
@@ -89,6 +91,11 @@ namespace Neuralife.Integration
             if(observe&&last>0&&gain[j]==0&&before*error>0&&Mathf.Abs(before)>1e-9f &&
                (actual-prior[j])/(.01f*before)>=8.5f)slow=false;
             bool allow=enabled && !withdraw && strength>0 && !reverse;
+            if(adaptive!=null){
+                float result=adaptive.Next(j,actual,goal,before,actual-prior[j],active,allow,out active,out aid);
+                prior[j]=actual;priorGoal[j]=goal;limited|=adaptive.Limited;
+                return result;
+            }
             if(progress!=null)gain[j]=progress.Gain(j,error,before,actual-prior[j],allow);
             else
             {
@@ -118,6 +125,8 @@ namespace Neuralife.Integration
                 new Quaternion(f.rotation[0],f.rotation[1],f.rotation[2],f.rotation[3]);
             bool open=f.command=="OPEN",withdraw=held&&open;
             limited=false;
+            adaptive?.Begin(ms,phase,pads,held,open,released,lastObservation?.slip??0,hand+offset-position,
+                (goal-hand)*(pausedEffort?0:strength),goal,hand);
             progress?.Begin(phase,pads,held,open,released,lastObservation?.slip??0,hand+offset-position);
             var a=Vector3.zero;var b=Vector3.zero;
             for(int k=0;k<3;k++){
