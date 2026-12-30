@@ -94,6 +94,7 @@ namespace Neuralife.VirtualHand
                 firmVessels=intent.Call<bool>("getBooleanExtra","dailyFirmVessels",firmVessels);
                 preserveReleasePose=intent.Call<bool>("getBooleanExtra","dailyPreserveReleasePose",preserveReleasePose);
                 protectVesselPalm=intent.Call<bool>("getBooleanExtra","dailyProtectVesselPalm",protectVesselPalm);
+                arms.ShortWrist=intent.Call<bool>("getBooleanExtra","dailyShortWrist",arms.ShortWrist);
                 arms.CompactWrist=intent.Call<bool>("getBooleanExtra","dailyCompactWrist",arms.CompactWrist);
                 arms.TaperWrist=intent.Call<bool>("getBooleanExtra","dailyTaperWrist",arms.TaperWrist);
                 traceEnabled = intent.Call<bool>("getBooleanExtra","dailyGripTrace",false);

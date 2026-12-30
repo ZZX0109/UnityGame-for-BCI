@@ -406,7 +406,7 @@ namespace Neuralife.VirtualHand.PlayTests
             string[] labels;
             internal bool includeApproach;
             internal string exportPrefix;
-            internal SkinnedMeshRenderer cuff;
+            internal SkinnedMeshRenderer cuff,proximal;
             // Save the two actual skinned surfaces and the unmodified colliders
             // in the same world frame for independent face/box clipping.
             void ExportSkin(long revision)
@@ -438,6 +438,28 @@ namespace Neuralife.VirtualHand.PlayTests
                 cuff.BakeMesh(baked,true);
                 baked.GetVertices(compare);
                 Geometry(cuff,compare);
+                if(proximal)
+                {
+                    Assert.True(proximal.enabled && !proximal.forceRenderingOff);
+                    // Keep the original hand + wrist evidence format intact. Export
+                    // the additional proximal mesh separately for weld/table checks.
+                    using var armFile=new BinaryWriter(File.Open(exportPrefix+"-"+revision+".armbin",FileMode.CreateNew));
+                    proximal.BakeMesh(baked,true);
+                    baked.GetVertices(compare);
+                    var localToWorld=proximal.transform.localToWorldMatrix;
+                    armFile.Write((int)revision);
+                    armFile.Write(compare.Count);
+                    foreach(var v in compare)
+                    {
+                        var pos=localToWorld.MultiplyPoint3x4(v);
+                        armFile.Write(pos.x);armFile.Write(pos.y);armFile.Write(pos.z);
+                    }
+                    var indices=proximal.sharedMesh.triangles;
+                    armFile.Write(indices.Length);
+                    foreach(var index in indices)armFile.Write(index);
+                    cuff.BakeMesh(baked,true);
+                    baked.GetVertices(compare);
+                }
                 if(revision!=33 && revision!=111 && revision!=226)return;
                 var tags=cuff.sharedMesh.uv3;
                 var active=new List<Vector3>();
@@ -914,7 +936,7 @@ namespace Neuralife.VirtualHand.PlayTests
             }
         }
 
-        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false,bool priorOpening=false,string study=null,bool align=false,string landing=null,string driveTrial=null,float? padding=null,bool palmProbe=false,bool? retire=null,bool palmEnabled=false,bool safety=false,int capDigits=-1,float rolling=-1,bool pulse=false,bool? fullScan=null,bool stallHost=false,bool? skinFit=null,bool? tapered=null)
+        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false,bool priorOpening=false,string study=null,bool align=false,string landing=null,string driveTrial=null,float? padding=null,bool palmProbe=false,bool? retire=null,bool palmEnabled=false,bool safety=false,int capDigits=-1,float rolling=-1,bool pulse=false,bool? fullScan=null,bool stallHost=false,bool? skinFit=null,bool? tapered=null,bool fullArm=false)
         {
             var path=Path.Combine(dest,action+"-"+attempt);
             Directory.CreateDirectory(path);
@@ -941,6 +963,8 @@ namespace Neuralife.VirtualHand.PlayTests
                 if(skinFit.HasValue)
                 {
                     var arms=Get(lab,"arms");
+                    if(!fullArm)arms.GetType().GetField("ShortWrist",Fields).SetValue(arms,true);
+                    Assert.AreEqual(!fullArm,(bool)Get(arms,"ShortWrist"));
                     if(!skinFit.Value)arms.GetType().GetField("CompactWrist",Fields).SetValue(arms,false);
                     Assert.AreEqual(skinFit.Value,(bool)Get(arms,"CompactWrist"));
                     if(tapered==false)arms.GetType().GetField("TaperWrist",Fields).SetValue(arms,false);
@@ -1164,11 +1188,30 @@ namespace Neuralife.VirtualHand.PlayTests
                             var axis=-(Vector3)Get(bend,"bindAxis");
                             var vertices=s.cuff.sharedMesh.vertices;
                             var tags=s.cuff.sharedMesh.uv3;
+                            var arm=Get(Get(lab,"arms"),"_"+side);
+                            var upper=(SkinnedMeshRenderer)Get(arm,"_upperSkin");
+                            Assert.AreEqual(!fullArm,upper.forceRenderingOff);
+                            if(fullArm)
+                            {
+                                Assert.True(upper.enabled && upper.gameObject.activeInHierarchy,"Hidden proximal arm");
+                                var palm=(SkinnedMeshRenderer)Get(arm,"_palmSkin");
+                                void CheckPublished(string key, Mesh mesh)
+                                {
+                                    var original=(Mesh)Get(Get(bend,key),"Original");
+                                    CollectionAssert.AreEqual(original.vertices,mesh.vertices,key+" contour");
+                                    CollectionAssert.AreEqual(original.normals,mesh.normals,key+" normals");
+                                    CollectionAssert.AreEqual(original.triangles,mesh.triangles,key+" topology");
+                                }
+                                CheckPublished("palm",palm.sharedMesh);
+                                CheckPublished("graft",s.cuff.sharedMesh);
+                                s.proximal=upper;
+                            }
                             int endCount=0;
                             for(int k=0;k<vertices.Length;k++)
                             {
                                 if(tags[k]!=Vector2.right)continue;
                                 ++endCount;
+                                if(fullArm)continue; // Native donor rim has uneven axial coordinates.
                                 Assert.AreEqual(!skinFit.Value ? .071f : tapered==false ? .051f : .046f,
                                     Vector3.Dot(vertices[k]-origin,axis),.00001f,
                                     "Unexpected cuff end. Check for a local W02 profile.");
@@ -1740,7 +1783,8 @@ namespace Neuralife.VirtualHand.PlayTests
                     legacy?"Legacy":"Reference","PicoGrip"):destination;
                 bool compareLanding=study=="Sector4" || study=="Sector2" || study=="Base12" || study=="Base16" || study=="Velocity12";
                 bool motion=study=="Step" || study=="Smooth" || study=="Sync" || study=="Turn" || study=="Preload";
-                bool contour=study=="Contour";
+                bool full=study=="FullArm";
+                bool contour=study=="Contour" || full;
                 bool shape=study=="Shape" || contour;
                 bool skinStudy=study=="Skin" || study=="Palm" || study=="Palm51" || study=="SamePalm";
                 bool rolling=study=="P8Roll" || study=="P8Pulse";
@@ -1760,7 +1804,7 @@ namespace Neuralife.VirtualHand.PlayTests
                     retirement ? (rolling || !reference) : (bool?)null,cap || contour || ((palmPair || shape) && !reference),safetyPair && !reference,
                     study=="P8Tip" && !reference ? 31 : (study=="V7Palm" || cap && reference ? 0 : -1),
                     rolling ? (reference?0f:6f) : -1f,study=="P8Pulse",study=="Surface"?reference:(bool?)null,stallHost,shape?(contour || !reference):(bool?)null,
-                    contour?!reference:(bool?)null);
+                    contour?(full || !reference):(bool?)null,full && !reference);
                 if(align && order==1)
                 {
                     var key=action+"-"+i;
@@ -1796,6 +1840,11 @@ namespace Neuralife.VirtualHand.PlayTests
         [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceSwitchFinger()=>Run(Action.SwitchFinger,"Surface");
         [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceSpike()=>Run(Action.Spike,"Surface");
         [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceSustained()=>Run(Action.Sustained,"Surface");
+        [UnityTest,Explicit("Match the released Elena forearms in ADL"),Timeout(900000)] public IEnumerator FullArmBottleReturn()=>Run(Action.BottleReturn,"FullArm");
+        [UnityTest,Explicit("Match the released Elena forearms in ADL"),Timeout(900000)] public IEnumerator FullArmLift()=>Run(Action.Lift,"FullArm");
+        [UnityTest,Explicit("Match the released Elena forearms in ADL"),Timeout(900000)] public IEnumerator FullArmRotate()=>Run(Action.Rotate,"FullArm");
+        [UnityTest,Explicit("Match the released Elena forearms in ADL"),Timeout(900000)] public IEnumerator FullArmReverseOpen()=>Run(Action.ReverseOpen,"FullArm");
+        [UnityTest,Explicit("Match the released Elena forearms in ADL"),Timeout(900000)] public IEnumerator FullArmTiltedRelease()=>Run(Action.TiltedRelease,"FullArm");
         [UnityTest,Explicit("Compare only the ADL wrist contour"),Timeout(900000)] public IEnumerator ContourBottleReturn()=>Run(Action.BottleReturn,"Contour");
         [UnityTest,Explicit("Compare only the ADL wrist contour"),Timeout(900000)] public IEnumerator ContourRotate()=>Run(Action.Rotate,"Contour");
         [UnityTest,Explicit("Compare only the ADL wrist contour"),Timeout(900000)] public IEnumerator ContourLift()=>Run(Action.Lift,"Contour");

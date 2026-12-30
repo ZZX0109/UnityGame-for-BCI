@@ -276,8 +276,8 @@ namespace Neuralife.VirtualHand.Editor
             try
             {
                 if (daily) {
-                    PlayerSettings.Android.bundleVersionCode = 12;
-                    PlayerSettings.bundleVersion = "1.0.11";
+                    PlayerSettings.Android.bundleVersionCode = 13;
+                    PlayerSettings.bundleVersion = "1.0.12";
                 }
                 PlayerSettings.productName = productName;
                 PlayerSettings.SetApplicationIdentifier(android, packageName);

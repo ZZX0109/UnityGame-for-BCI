@@ -14,6 +14,54 @@ namespace Neuralife.VirtualHand.Tests
 {
     public class Wrist02Tests
     {
+        [Test]
+        public void DailySharesBothReleasedElenaArmsWithTheDualArmLab()
+        {
+            const string folder="Assets/VirtualHand/Experiments/BareHandFreedom/";
+            Scene Load(string name,out bool opened)
+            {
+                string path=folder+name+".unity";
+                var scene=SceneManager.GetSceneByPath(path);
+                opened=!scene.isLoaded;
+                return opened ? EditorSceneManager.OpenScene(path,OpenSceneMode.Additive) : scene;
+            }
+            var source=Load("BareHandDualArmsLab",out bool closeSource);
+            try
+            {
+                var daily=Load("DailyTaskLab",out bool closeDaily);
+                try
+                {
+                    BareHandDualArmRig Find(Scene scene)=>scene.GetRootGameObjects()
+                        .SelectMany(g=>g.GetComponentsInChildren<BareHandDualArmRig>(true)).Single();
+                    void SameSkin(SkinnedMeshRenderer expected,SkinnedMeshRenderer actual)
+                    {
+                        Assert.NotNull(expected.sharedMesh);
+                        Assert.AreSame(expected.sharedMesh,actual.sharedMesh);
+                        CollectionAssert.AreEqual(expected.sharedMaterials,actual.sharedMaterials);
+                        Assert.AreEqual(expected.quality,actual.quality);
+                        CollectionAssert.AreEqual(expected.bones.Select(b=>b?b.name:null),
+                                                  actual.bones.Select(b=>b?b.name:null));
+                    }
+                    var a=Find(source);
+                    var b=Find(daily);
+                    Assert.False(b.ShortWrist);
+                    var original=a.GetComponentInChildren<UpperLimbForearmSkinTwist>(true);
+                    var current=b.GetComponentInChildren<UpperLimbForearmSkinTwist>(true);
+                    SameSkin(original.proximalSkin,current.proximalSkin);
+                    SameSkin(original.leftForearmSkin,current.leftForearmSkin);
+                    SameSkin(original.rightForearmSkin,current.rightForearmSkin);
+                    var body=a.GetComponent<FullBodyPoseController>();
+                    var other=b.GetComponent<FullBodyPoseController>();
+                    SkinnedMeshRenderer Palm(Transform wrist)=>wrist.GetComponentInChildren<HandRigDriver>(true)
+                        .GetComponentInChildren<SkinnedMeshRenderer>(true);
+                    SameSkin(Palm(body.leftWrist),Palm(other.leftWrist));
+                    SameSkin(Palm(body.rightWrist),Palm(other.rightWrist));
+                }
+                finally { if(closeDaily)EditorSceneManager.CloseScene(daily,true); }
+            }
+            finally { if(closeSource)EditorSceneManager.CloseScene(source,true); }
+        }
+
         [Test] public void SectionNeedsTwoVerifiedMeasurements()
         {
             var s=new WristCalibration.Side();

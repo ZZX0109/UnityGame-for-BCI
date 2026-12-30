@@ -31,6 +31,9 @@ namespace Neuralife.VirtualHand
             forearmTwist = twist;
         }
 
+        // ADL and Dual Arms share the complete published Elena rig. Keep
+        // the detached cuff available only for explicit legacy comparisons.
+        internal bool ShortWrist = false;
         internal bool CompactWrist = true;
         internal bool TaperWrist = true;
         internal float MappingMs { get; private set; }
@@ -171,9 +174,9 @@ namespace Neuralife.VirtualHand
                 throw new InvalidOperationException("The release mesh must contain both arms.");
 
             _left = new Arm(transform, trackingSpace, forearmTwist, body.leftUpperArm, body.leftElbow,
-                            body.leftWrist, AddArmRenderer(proximal, _leftProximal, "Left upper arm skin"), true, CompactWrist, TaperWrist);
+                            body.leftWrist, AddArmRenderer(proximal, _leftProximal, "Left upper arm skin"), true, ShortWrist, CompactWrist, TaperWrist);
             _right = new Arm(transform, trackingSpace, forearmTwist, body.rightUpperArm, body.rightElbow,
-                             body.rightWrist, AddArmRenderer(proximal, _rightProximal, "Right upper arm skin"), false, CompactWrist, TaperWrist);
+                             body.rightWrist, AddArmRenderer(proximal, _rightProximal, "Right upper arm skin"), false, ShortWrist, CompactWrist, TaperWrist);
             Debug.Log("[Game04 Dual Arms] Released bilateral skin bound to the tracking rig.");
         }
 
@@ -220,7 +223,7 @@ namespace Neuralife.VirtualHand
             bool _reported;
 
             internal Arm(Transform rig, Transform space, UpperLimbForearmSkinTwist twist, Transform shoulder,
-                         Transform elbow, Transform wrist, SkinnedMeshRenderer upperSkin, bool left, bool compactWrist, bool taperWrist)
+                         Transform elbow, Transform wrist, SkinnedMeshRenderer upperSkin, bool left, bool detached, bool compactWrist, bool taperWrist)
             {
                 _rig = rig;
                 _space = space;
@@ -237,9 +240,7 @@ namespace Neuralife.VirtualHand
 
                 var hand = wrist.GetComponentInChildren<HandRigDriver>();
                 _palmSkin = hand.GetComponentInChildren<SkinnedMeshRenderer>();
-                // Daily tasks use only the Elena wrist/hand surface. Keep arm skinning,
-                // IK and the forearm wrist binding alive for contact tracking.
-                bool shortWrist = rig.gameObject.scene.name == "DailyTaskLab";
+                bool shortWrist = detached && rig.gameObject.scene.name == "DailyTaskLab";
                 if (shortWrist)
                 {
                     _upperSkin.forceRenderingOff = true;
