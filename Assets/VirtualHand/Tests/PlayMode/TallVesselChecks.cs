@@ -38,6 +38,34 @@ namespace Neuralife.VirtualHand.PlayTests
             Assert.False(menu.HasAnyBinding);
         }
 
+        [UnityTest] public IEnumerator EditedThumbMustRecenterOnlyItsOwnHand()
+        {
+            yield return Load();
+            var menu=Object.FindObjectOfType<BilateralTaskMenu>();
+            Assert.True(menu.BeginTask(BilateralTaskId.PourMilk));
+            yield return new WaitForSeconds(1.2f);
+            var left=SeatedHandSide.Left;
+            var right=SeatedHandSide.Right;
+            var arms=menu.lab.ManualArms;
+            var step=new WaitForFixedUpdate();
+            Assert.True(menu.TrySideCue(left,Cue.Oppose));
+            for(int k=0;k<45;k++)yield return step;
+            float prior=arms.GetHandControlValue(left,3);
+            Assert.False(menu.TrySideCue(left,Cue.Upright));
+            Assert.AreEqual(prior,arms.GetHandControlValue(left,3));
+            Assert.True(menu.TrySideCue(right,Cue.Upright));
+            float peer=arms.GetHandControlValue(right,3);
+            Assert.False(menu.TrySideCue(right,Cue.Recenter));
+            Assert.True(menu.TrySideCue(left,Cue.Recenter));
+            Assert.AreEqual(.5f,arms.GetHandControlValue(left,3));
+            Assert.AreEqual(peer,arms.GetHandControlValue(right,3));
+            Assert.False(menu.TrySideCue(left,Cue.Upright),"Target changed before the hand moved");
+            for(int k=0;k<45;k++)yield return step;
+            Assert.True(menu.TrySideCue(left,Cue.Upright));
+            Assert.AreEqual(peer,arms.GetHandControlValue(right,3));
+            Assert.False(menu.HasAnyBinding || menu.HasScored);
+        }
+
         [UnityTest] public IEnumerator LeftCupFirst()=>Pair(0);
         [UnityTest] public IEnumerator RightJugFirst()=>Pair(1);
 

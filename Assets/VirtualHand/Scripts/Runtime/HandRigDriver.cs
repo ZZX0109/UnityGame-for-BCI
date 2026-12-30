@@ -539,16 +539,21 @@ namespace Neuralife.VirtualHand
         bool calibratedSideGrip;
         bool FreeSideWrap => SideGripWrap && !calibratedSideGrip;
 
-        internal void BeginCalibratedSideGrip()
+        // A change of reference must not displace a loaded pad. Check the
+        // actual controls before accepting a new target, including after edits.
+        internal bool CanStartCalibratedGrip => SideGripWrap && (calibratedSideGrip ||
+            (!SlidingSurface && !loadedArch.HasValue && _nativeOppositionControl >= 0 &&
+             _current[_nativeOppositionControl] == .5f &&
+             (!wrapArch.HasValue || wrapArch.Value == MeanArch(_current))));
+
+        internal bool BeginCalibratedSideGrip()
         {
-            // Changing the opposition frame under load would move a pad without
-            // a sweep. Enter only from the unloaded neutral pose of this desk.
-            if (!SideGripWrap || calibratedSideGrip || SlidingSurface || loadedArch.HasValue ||
-                _nativeOppositionControl < 0 || _current[_nativeOppositionControl] != .5f ||
-                (wrapArch.HasValue && wrapArch.Value != MeanArch(_current))) return;
+            if (!CanStartCalibratedGrip) return false;
+            if (calibratedSideGrip) return true;
             calibratedSideGrip = true;
             wrapArch = null;
             _blockedFingerGeometry = null;
+            return true;
         }
         internal const float DesktopGraspPenetrationToleranceM = 0.00035f;
         internal ElenaSkinContactSampler GraspDeskSampler { get; set; }

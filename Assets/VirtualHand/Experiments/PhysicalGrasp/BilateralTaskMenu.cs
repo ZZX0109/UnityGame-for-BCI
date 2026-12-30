@@ -422,7 +422,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         static readonly string[] Guides={"左手持续持杯，右手持壶倾倒后回正","左手扣稳土豆左端，右手握刀柄，从右端切三片","左手扶瓶身，右手逆时针旋盖三圈，上提 40 mm","对准开口再插入 24 mm，保持手指避让","双手捏住左右盘沿，平稳提起并移至目标区"};
         // Discrete pose references for the fixed formal 94 mm layout. The operator
         // advances each target. Never feed a trajectory, a prop pose or a grip request.
-        public enum SideCue { Upright, Outside, Approach, Wrap, Oppose }
+        public enum SideCue { Upright, Outside, Approach, Wrap, Oppose, Recenter }
         static readonly string[] CueNames={"立掌","绕外侧","靠近","围指","对掌"};
         static readonly float[] OpenSide={.25f,.22f,.18f,.06f,.06f,.17f,.12f,.5f,.06f,.17f,.12f,.5f,.06f,.17f,.12f,.5f,.06f,.17f,.12f,.5f};
         static readonly float[] WrapSide={.7f,.45f,.45f,.16f,.18f,.68f,.38f,.5f,.24f,.65f,.37f,.5f,.25f,.75f,.33f,.5f,.32f,.68f,.3f,.5f};
@@ -450,6 +450,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             var arms=lab.ManualArms;
             if(cue==SideCue.Wrap || cue==SideCue.Oppose)
                 return arms.TrySetHandControls(side,cue==SideCue.Wrap?WrapSide:OpposeSide);
+            var sampler=lab.ManualSampler(side);
+            var driver=sampler ? sampler.handDriver : null;
+            if(cue==SideCue.Recenter)
+                return driver && driver.SideGripWrap && !driver.CanStartCalibratedGrip &&
+                    arms.TrySetHandControls(side,BilateralUpperLimbController.CreateNeutralHandControls20());
+            if(cue==SideCue.Upright && (!driver || !driver.CanStartCalibratedGrip))return false;
             var a=side==SeatedHandSide.Left?arms.LeftCurrent:arms.RightCurrent;
             // Symmetric joint-space landmarks calibrated on the synthetic side grasp.
             // Submit through the same ROM, rate and collision limits as the sliders.
@@ -473,9 +479,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             if(!arms.TrySetHandControls(side,OpenSide))return false;
             // Choose the calibrated mapping only after both commands are
             // admitted. Subsequent wrist updates must retain it through release.
-            var sampler=lab.ManualSampler(side);
-            if(sampler && sampler.handDriver) sampler.handDriver.BeginCalibratedSideGrip();
-            return true;
+            return driver.BeginCalibratedSideGrip();
         }
 
         void DrawCues(SeatedHandSide side)
@@ -484,7 +488,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             GUILayout.BeginHorizontal();
             GUILayout.Label(side==SeatedHandSide.Left?"左杯":"右壶");
             GUI.enabled=wasEnabled && CanCue(side);
-            for(int i=0;i<CueNames.Length;i++)
+            var sampler=GUI.enabled ? lab.ManualSampler(side) : null;
+            bool center=sampler && sampler.handDriver && sampler.handDriver.SideGripWrap &&
+                !sampler.handDriver.CanStartCalibratedGrip;
+            if(GUILayout.Button(center?"先回正":CueNames[0]))
+                TrySideCue(side,center?SideCue.Recenter:SideCue.Upright);
+            for(int i=1;i<CueNames.Length;i++)
                 if(GUILayout.Button(CueNames[i]))TrySideCue(side,(SideCue)i);
             GUI.enabled=wasEnabled;
             GUILayout.EndHorizontal();

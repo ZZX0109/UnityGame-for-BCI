@@ -2848,7 +2848,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             return true;
         }
 
-        static float[] CreateNeutralHandControls20()
+        internal static float[] CreateNeutralHandControls20()
         {
             var controls = new float[20];
             controls[3] = controls[7] = controls[11] = controls[15] = controls[19] = 0.5f;
