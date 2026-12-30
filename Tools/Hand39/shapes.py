@@ -24,7 +24,7 @@ bpy.ops.wm.save_as_mainfile(filepath=str(out/'Correctives.blend'))
 
 # Pass the actual FBX through the importer before packing the sparse shape keys.
 with (out/'H39Fit.bytes').open('wb') as file:
-    file.write(struct.pack('<i',3902))
+    file.write(struct.pack('<i',3903))
     for side in 'RL':
         for i in range(3):
             bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -41,4 +41,5 @@ with (out/'H39Fit.bytes').open('wb') as file:
             assert error<1e-5 and np.allclose(a.reshape(n,3),p,atol=1e-5)
             use=np.flatnonzero(np.max(abs(result),axis=1)>1e-7)
             file.write(struct.pack('<ii',n,len(use)))
+            file.write(p[::137].tobytes())
             for j in use:file.write(struct.pack('<i3f',j,*result[j]))

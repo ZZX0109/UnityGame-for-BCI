@@ -64,17 +64,20 @@ namespace Neuralife.Integration
             if(!transport)throw new InvalidDataException("缺失 FBX 修形数据");
             using(var reader=new BinaryReader(new MemoryStream(transport.bytes)))
             {
-                if(reader.ReadInt32()!=3902)throw new InvalidDataException("修形版本不符");
+                if(reader.ReadInt32()!=3903)throw new InvalidDataException("修形版本不符");
                 int slot=region+(left?3:0);
                 for(int j=0;j<=slot;j++)
                 {
                     int count=reader.ReadInt32(),n=reader.ReadInt32();
-                    if(j!=slot){reader.BaseStream.Seek(n*16,SeekOrigin.Current);continue;}
+                    if(j!=slot){reader.BaseStream.Seek(n*16+((count+136)/137)*12,SeekOrigin.Current);continue;}
                     if(count!=verts.Length)throw new InvalidDataException("修形拓扑不符");
+                    // The driver can initialize the hand's rest pose differently in Play Mode.
+                    // Verify the mesh in local space, independently of live joint angles.
+                    for(int k=0;k<count;k+=137)
+                        if((new Vector3(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle())-verts[k]).magnitude>1e-5f)
+                            throw new InvalidDataException("修形网格与绑定不一致 "+region);
                     var actual=new Vector3[count];
                     for(int k=0;k<n;k++)actual[reader.ReadInt32()]=new Vector3(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
-                    for(int k=0;k<count;k++)if((actual[k]-delta[k]).magnitude>1e-5f)
-                        throw new InvalidDataException("修形与原始绑定不一致 "+region);
                     delta=actual;
                 }
             }

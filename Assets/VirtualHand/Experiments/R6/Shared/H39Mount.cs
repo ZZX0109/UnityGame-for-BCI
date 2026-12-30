@@ -112,7 +112,7 @@ namespace Neuralife.Integration
         {
             if(!sections.TryGetValue(name,out var m))
             {
-                m=name=="pin"?RoundSection():BBrace.Section(name=="cuff"?2:0);
+                m=name=="pin"?RoundSection():BBrace.Section(name=="cuff"?2:0,Level==0?40:Level==1?16:9,Level==0?4:1);
                 sections.Add(name,m);
             }
             return m;

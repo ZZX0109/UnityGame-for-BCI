@@ -39,15 +39,15 @@ namespace Neuralife.Integration
         }
 
         // Sweep a chamfered rectangle, a round axle or a split annular band along Z.
-        internal static Mesh Section(int shape)
+        internal static Mesh Section(int shape,int segments=40,int bevel=4)
         {
             var loop=new List<Vector2>();
             if(shape==0)
             {
                 for(int corner=0;corner<4;corner++)
-                for(int j=0;j<=4;j++)
+                for(int j=0;j<=bevel;j++)
                 {
-                    float t=(corner+j/4f)*Mathf.PI*.5f;
+                    float t=(corner+j/(float)bevel)*Mathf.PI*.5f;
                     var center=new Vector2(corner==0||corner==3?.38f:-.38f,corner<2?.38f:-.38f);
                     loop.Add(center+new Vector2(Mathf.Cos(t),Mathf.Sin(t))*.12f);
                 }
@@ -61,11 +61,11 @@ namespace Neuralife.Integration
             }
             else
             {
-                for(int j=0;j<=40;j++)
+                for(int j=0;j<=segments;j++)
                 {
-                    float t=(-55+290*j/40f)*Mathf.Deg2Rad;loop.Add(new Vector2(Mathf.Cos(t),Mathf.Sin(t))*.5f);
+                    float t=(-55+290*j/(float)segments)*Mathf.Deg2Rad;loop.Add(new Vector2(Mathf.Cos(t),Mathf.Sin(t))*.5f);
                 }
-                for(int j=40;j>=0;j--)loop.Add(loop[j]*.875f);
+                for(int j=segments;j>=0;j--)loop.Add(loop[j]*.875f);
             }
             var v=new List<Vector3>();var triangles=new List<int>();
             void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d)
@@ -82,13 +82,13 @@ namespace Neuralife.Integration
             for(int side=-1;side<=1;side+=2)
             {
                 float z=side*.5f;
-                int n=shape==2?40:loop.Count;
+                int n=shape==2?segments:loop.Count;
                 for(int i=0;i<n;i++)
                 {
                     int j=(i+1)%loop.Count;
                     Vector3 a=P(i,z),b=P(j,z);
-                    Vector3 c=shape==2?P(81-j,z):Vector3.forward*z;
-                    Vector3 d=shape==2?P(81-i,z):c;
+                    Vector3 c=shape==2?P(2*segments+1-j,z):Vector3.forward*z;
+                    Vector3 d=shape==2?P(2*segments+1-i,z):c;
                     if(side==1)Quad(a,b,c,d);else Quad(d,c,b,a);
                 }
             }
