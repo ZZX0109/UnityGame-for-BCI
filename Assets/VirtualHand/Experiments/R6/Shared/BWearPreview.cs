@@ -149,14 +149,14 @@ namespace Neuralife.Integration
                 if(size<0||size>2)throw new ArgumentOutOfRangeException(nameof(size));
                 // Synthetic hand proportions are selected once at binding, never adjusted to close a linkage.
                 Copy(hand).localScale*=new BFit{size=size}.Scale;
-                Linkage=new H39Mount(upper,forearm,Copy(hand),left,lod);
+                Linkage=new H39Mount(upper,forearm,Copy(hand),left,lod){LongSocket=size==2};
                 upperRest=upper.localRotation;lowerRest=forearm.localRotation;
                 var body=Bone(source,"Body").GetComponent<SkinnedMeshRenderer>();
                 armBody=Skin(body);
                 Visuals[0]=new H39Visual(armBody,upper,forearm,0,left);
                 Visuals[1]=new H39Visual((SkinnedMeshRenderer)skin[0],forearm,wrist,1,left);
                 Visuals[2]=new H39Visual((SkinnedMeshRenderer)skin[1],elena,Linkage.Fingers[1,0],2,left);
-                tracked=nodes.Where(p=>p.Key.IsChildOf(upper)).Select(p=>p.Value).ToArray();
+                tracked=nodes.Where(p=>p.Value.IsChildOf(upper)).Select(p=>p.Value).ToArray();
                 var index=Find("index_01.R_017");
                 var forward=Find("middle_01.R_025").position-elena.position;
                 var dorsal=Vector3.Cross((left?-1:1)*(index.position-Find("pinky_01.R_041").position),forward);

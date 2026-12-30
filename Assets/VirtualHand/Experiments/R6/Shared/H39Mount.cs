@@ -146,6 +146,7 @@ namespace Neuralife.Integration
             Extras(count,arm);
         }
         partial void Extras(int count,bool arm);
+        public bool LongSocket;
         void Fit(int index)
         {
             var chain=Chains[index];var m=Fingers[index,0].position;
@@ -170,8 +171,11 @@ namespace Neuralife.Integration
             Vector3 PinAt(int j)=>origin+basisNow*H39Chain.Point(chain.Solved[j]);
             var original=Frame*Quaternion.AngleAxis(-S*chain.Yaw,Vector3.up);
             Vector3 BaseAt(int j)=>Centre+original*(H39Chain.Point(chain.Rest[j])+Vector3.right*(S*chain.Lateral));
-            chain.Stroke=1000*Mathf.Max((BaseAt(0)-PinAt(0)).magnitude,(BaseAt(1)-PinAt(1)).magnitude);
-            if(!(chain.Stroke<=55))
+            // L has an extra rigid 20 mm barrel on each rotating shoe, ahead of the same 55 mm slide.
+            float barrel=LongSocket?.020f:0;
+            float d0=Vector3.Distance(BaseAt(0),PinAt(0)),d1=Vector3.Distance(BaseAt(1),PinAt(1));
+            chain.Stroke=1000*(Mathf.Max(d0,d1)-barrel);
+            if(!(chain.Stroke<=55&&Mathf.Min(d0,d1)>=barrel))
             {
                 chain.Valid=false;chain.Fault="stroke";Fault="超出适配范围 · 滑座 "+(index+1);
                 return;
@@ -193,8 +197,13 @@ namespace Neuralife.Integration
             {
                 var a=BaseAt(j);
                 var p=PinAt(j);
-                var mid=Vector3.Lerp(a,p,.58f);
-                Rod(tag+"socket"+j,a,mid,.0065f,ink);
+                var end=a+barrel*(p-a).normalized;
+                if(LongSocket){
+                    Rod(tag+"extension"+j,a,end,.0072f,teal);
+                    Rod(tag+"ferrule"+j,end-.002f*(p-a).normalized,end,.0078f,steel);
+                }
+                var mid=Vector3.Lerp(end,p,.58f);
+                Rod(tag+"socket"+j,end,mid,.0065f,ink);
                 Rod(tag+"slide"+j,mid,p,.004f,steel);
                 Pin(tag+"base"+j,a,original*Vector3.right,.012f,.0028f);
             }

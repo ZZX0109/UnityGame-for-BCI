@@ -72,7 +72,7 @@ public class Arm7FitTests
         var mesh=new Mesh();
         try{
             foreach(var t in path){
-                p.Pose(t.q,t.wrist);var before=p.BoneState();
+                p.Pose(t.q,t.wrist);var before=p.BoneState();Assert.Greater(before.Length,20);
                 float Error()=>p.BoneState().Zip(before,(a,b)=>1000*Vector3.Distance(a.GetColumn(3),b.GetColumn(3))).Max();
                 p.Render(1,false,false);float old=Error();var gap=p.BoxGapMm(mesh);
                 p.Linkage.Update(5);float next=Error();
