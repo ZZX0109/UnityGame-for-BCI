@@ -702,7 +702,12 @@ namespace Neuralife.VirtualHand.PlayTests
                 Assert.IsTrue(skin.enabled && roll.IsBound);
                 if (first)
                 {
+                    var anchor = view.firstPersonAnchor;
+                    var eye = view.controlledCamera.transform.position;
+                    var body = roll.controller.bodyController;
+                    Debug.Log($"[Observer] {anchor.parent.name} head={anchor.parent.position:F3} scale={anchor.parent.lossyScale:F2} anchor={anchor.position:F3} eye={eye:F3} hands={body.leftWrist.position:F3}/{body.rightWrist.position:F3}");
                     CaptureFist("observer-first.png");
+                    Assert.That(Vector3.Distance(eye, anchor.parent.position), Is.EqualTo(anchor.localPosition.magnitude).Within(.0001f));
                     foreach (var wrist in new[] {roll.controller.bodyController.leftWrist, roll.controller.bodyController.rightWrist})
                     {
                         var point = view.controlledCamera.WorldToViewportPoint(wrist.position);

@@ -120,15 +120,20 @@ namespace Neuralife.VirtualHand.UpperLimb
             if (IsFirstPerson && firstPersonAnchor)
             {
                 var rotation = firstPersonAnchor.rotation;
+                var eye = firstPersonAnchor.position;
                 if (bodyTemplate && orbitArmFocus && orbitArmFocus.leftWrist && orbitArmFocus.rightWrist)
                 {
                     Vector3 target = .5f * (orbitArmFocus.leftWrist.position + orbitArmFocus.rightWrist.position);
-                    Vector3 gaze = target - firstPersonAnchor.position;
+                    // The imported head bone is scaled. The lab anchor stores
+                    // a metric eye offset; never multiply it by FBX unit scale.
+                    var head = firstPersonAnchor.parent;
+                    if (head) eye = head.position + head.TransformDirection(firstPersonAnchor.localPosition);
+                    Vector3 gaze = target - eye;
                     if (gaze.sqrMagnitude > .01f && Vector3.Cross(gaze, Vector3.up).sqrMagnitude > .0001f)
                         rotation = Quaternion.LookRotation(gaze, Vector3.up);
                     controlledCamera.fieldOfView = 64f;
                 }
-                cameraTransform.SetPositionAndRotation(firstPersonAnchor.position, rotation);
+                cameraTransform.SetPositionAndRotation(eye, rotation);
                 return;
             }
             if (bodyTemplate && orbitFov > 0f && controlledCamera.fieldOfView != orbitFov)
