@@ -6,7 +6,7 @@ namespace Neuralife.Integration
     {
         public float[] CableMm=new float[3];
         public float[] CableTravelMm=new float[3];
-        public float ThumbSpread,ThumbFlex;
+        public float ThumbSpread,ThumbFlex,ThumbMcp;
         readonly float[] neutralCable=new float[3];
         public bool ShowRuler;
         Mesh RoundSection()
@@ -36,6 +36,7 @@ namespace Neuralife.Integration
             var r=Quaternion.LookRotation(tip-c,outward);
             ThumbSpread=Vector3.SignedAngle(Frame*Vector3.forward,b-a,above)*S;
             ThumbFlex=Vector3.Angle(c-b,tip-c);
+            ThumbMcp=Vector3.Angle(b-a,c-b);
             var socket=(b+c)/2+q*Vector3.up*.008f;
             var cap=c+(tip-c)*.49f+r*new Vector3(-.001f*S,.0195f,-.0085f);
             var axle=Frame*Vector3.right;
@@ -58,7 +59,7 @@ namespace Neuralife.Integration
                 if(!draw){neutralCable[k]=length;continue;}
                 CableMm[k]=length;CableTravelMm[k]=length-neutralCable[k];
                 string id="Cable"+k;
-                Cad(pulleys[k],k==1?ink:amber,drum,Frame*Quaternion.AngleAxis(S*CableTravelMm[k]/6.1f*Mathf.Rad2Deg,Vector3.right),.34f);
+                Cad(pulleys[k],k==1?ink:amber,drum,Frame,.34f);
                 Pin(id+" hub",drum,axle,.006f,.0016f);
                 Rod(id+" riser",drum,drum-above*.009f,.003f,ink);
                 Rod(id+" route",feed,eye,.00125f,amber);
@@ -70,6 +71,22 @@ namespace Neuralife.Integration
             }
         }
         // Synthetic hand-relative targets. No ownership state or physics.
+        // No measured winding direction. The three drums are stationary guides.
+        public void Inspect(bool exploded,bool stockOnly)
+        {
+            foreach(var item in Items){
+                if(!item.Value.enabled)continue;
+                if(!item.Key.StartsWith("H39_")){
+                    if(stockOnly)item.Value.enabled=false;
+                    continue;
+                }
+                if(!exploded)continue;
+                var part=item.Value.transform;
+                int id=int.Parse(item.Key.Substring(4));
+                var delta=item.Value.bounds.center-Centre;
+                part.position+=.52f*delta+Frame*new Vector3(0,.019f*(id%4+1),.009f*((id%3)-1));
+            }
+        }
         public void DrawReference(int kind)
         {
             var x=Frame*Vector3.right;

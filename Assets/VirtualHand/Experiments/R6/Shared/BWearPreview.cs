@@ -102,7 +102,7 @@ namespace Neuralife.Integration
             r.gameObject.layer=Layer;r.enabled=false;
             return r;
         }
-        public BWearPreview(bool left=false,int lod=0)
+        public BWearPreview(bool left=false,int lod=0,int size=1)
         {
             var data=Resources.Load<BWearRig>("BWearRig");
             if(!data||!data.avatar)throw new InvalidOperationException("缺少 Elena 右臂资源");
@@ -146,6 +146,9 @@ namespace Neuralife.Integration
                 restOrigin=wrist.position;
                 Transform Find(string id)=>Copy(Bone(hand,id));
                 var upper=Copy(Bone(source,"upperarm_"+side));
+                if(size<0||size>2)throw new ArgumentOutOfRangeException(nameof(size));
+                // Synthetic hand proportions are selected once at binding, never adjusted to close a linkage.
+                Copy(hand).localScale*=new BFit{size=size}.Scale;
                 Linkage=new H39Mount(upper,forearm,Copy(hand),left,lod);
                 upperRest=upper.localRotation;lowerRest=forearm.localRotation;
                 var body=Bone(source,"Body").GetComponent<SkinnedMeshRenderer>();
@@ -170,6 +173,21 @@ namespace Neuralife.Integration
             var rotation=frame*turn*Quaternion.Inverse(frame);
             wrist.localRotation=Quaternion.Inverse(wrist.parent.rotation)*rotation*wrist.parent.rotation*rest;
             driver.SetControls(controls);
+        }
+        public bool Exploded,HideSkin,OnlyStock;
+        public void ReplayArm(Arm7.Frame sample,float[] controls)
+        {
+            Arm7.Require(Left==(sample.side==1),"mismatched side");
+            var basis=Arm7Export.FK(sample);
+            var u=Linkage.Upper;
+            u.localRotation=upperRest;forearm.localRotation=lowerRest;
+            Pose(controls,Quaternion.identity);
+            Quaternion Align(int i,Vector3 dir,Transform segment)=>
+                basis[i]*Quaternion.FromToRotation(dir,Vector3.down)*segment.rotation;
+            var shoulder=Align(0,forearm.position-u.position,u);
+            var elbow=Align(1,wrist.position-forearm.position,forearm);
+            var hand=Align(2,Linkage.Frame*Vector3.forward,wrist);
+            u.rotation=shoulder;forearm.rotation=elbow;wrist.rotation=hand;
         }
         public void Sample(int n)
         {
@@ -238,6 +256,14 @@ namespace Neuralife.Integration
                     camera.fieldOfView=72;
                 }
             }
+            if(Station==8||Station==9)
+            {
+                var centre=Linkage.Centre+Linkage.Frame*Vector3.forward*.031f;
+                var dir=Station==8?Vector3.forward:new Vector3(Left?-.64f:.64f,.95f,.47f);
+                camera.transform.position=centre+Linkage.Frame*dir.normalized*.51f;
+                camera.transform.rotation=Quaternion.LookRotation(centre-camera.transform.position,Linkage.Frame*Vector3.up);
+                camera.fieldOfView=38;
+            }
             if(Station==7)
             {
                 var z=elena.position+Linkage.Frame*Vector3.forward*.103f;
@@ -254,11 +280,12 @@ namespace Neuralife.Integration
             }
             try
             {
-                foreach(var r in skin)r.enabled=mode!=2;
-                armBody.enabled=wide;
+                foreach(var r in skin)r.enabled=!HideSkin&&mode!=2;
+                armBody.enabled=!HideSkin&&wide;
                 Brace.Visible(mode==1||mode==2,mode==2);
                 if(mode>=3)Linkage.Update(mode>=5?5:1,mode==4||mode==6||mode==8,mode>=7);
                 if(Prop!=0)Linkage.DrawReference(Prop);
+                if(OnlyStock||Exploded)Linkage.Inspect(Exploded,OnlyStock);
                 camera.Render();
             }
             finally

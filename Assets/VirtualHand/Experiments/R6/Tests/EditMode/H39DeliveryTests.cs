@@ -43,7 +43,7 @@ public class H39DeliveryTests
                 for(int i=0;i<3;i++)
                 {
                     var target=p.Visuals[i].Target;
-                    target.BakeMesh(skin,true);
+                    target.BakeMesh(skin,false);
                     MeshOut("skin"+i,skin,target.transform.localToWorldMatrix);
                 }
             }
