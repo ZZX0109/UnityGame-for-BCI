@@ -1,0 +1,292 @@
+diff --git a/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs b/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
+--- a/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
+@@ -499,6 +499,23 @@
+ 
+         // The tabletop is a fixed, world-aligned box. Keep the guard separate from
+         // the targets that can generate finger contact and grasp ownership.
++#if UNITY_EDITOR
++        // Set on the active sampler only by the explicit ADL PlayMode probe.
++        internal sealed class FingerWitness
++        {
++            internal string stage;
++            internal GraspGeometryTarget prop;
++            internal int vertex;
++            internal Vector3 local, surface, normal;
++            internal float signed;
++            internal void Reset()
++            {
++                stage = "opposite"; prop = null; vertex = -1;
++                local = surface = normal = default; signed = 0f;
++            }
++        }
++        internal FingerWitness FingerTrace { get => _fingerSweep.trace; set => _fingerSweep.trace = value; }
++#endif
+         readonly SkinSweep _fingerSweep = new SkinSweep();
+         // A yielding contact at a grasp root must not grant the fingertip
+         // permission to enter a different surface (e.g. the blade or tail).
+@@ -520,14 +537,30 @@
+         ExtraSurfaceLimit _extraSurface;
+         internal float FingerLimit(float rejectBelow=float.NegativeInfinity)
+         {
++#if UNITY_EDITOR
++            var trace = FingerTrace;
++            trace?.Reset();
++#endif
+             // Reject the opposite hand before baking, once per trial pose.
+             float other=OppositeClearance(Matrix4x4.identity)-HandRigDriver.DesktopGraspPenetrationToleranceM;
+             if(other<rejectBelow) return other;
++#if UNITY_EDITOR
++            if (trace != null) trace.stage = "skin_unavailable";
++#endif
+             if(!TryReadBakedSkin(out var vertices,out _)) return float.NegativeInfinity;
++#if UNITY_EDITOR
++            if (trace != null) trace.stage = "table";
++#endif
+             _fingerSweep.Prepare(vertices);
+             float actual = Mathf.Min(other, _fingerSweep.FingerLimit(_deskTargets, _deskTable, rejectBelow, ExtraClearance != null));
++#if UNITY_EDITOR
++            if (trace != null && actual >= rejectBelow) trace.stage = "extra_surface";
++#endif
+             if(ExtraClearance!=null && actual>=rejectBelow)
+                 actual=Mathf.Min(actual,_extraSurface.Evaluate(ExtraClearance(_fingerSweep,Matrix4x4.identity),rejectBelow));
++#if UNITY_EDITOR
++            if (trace != null && actual >= rejectBelow) trace.stage = "pinch_or_anchor";
++#endif
+             if (!DeskLoadExecutor || actual < rejectBelow) return actual;
+             // A lagging joint can leave a temporary opening. Keep its own
+             // depth budget independent of the instantaneous skin clearance.
+@@ -565,6 +598,9 @@
+         // remain available to all contact, scoring and recording paths.
+         internal sealed class SkinSweep
+         {
++#if UNITY_EDITOR
++            internal FingerWitness trace;
++#endif
+             const int Block = 32;
+             Bounds[] _blocks = Array.Empty<Bounds>();
+             IReadOnlyList<Vector3> _points;
+@@ -605,6 +641,12 @@
+                 for(int i=0;i<props.Count && limit>=rejectBelow;i++)
+                 {
+                     var prop=props[i];
++#if UNITY_EDITOR
++                    if (trace != null)
++                    {
++                        trace.stage = "prop"; trace.prop = prop; trace.vertex = -1;
++                    }
++#endif
+                     limit=Mathf.Min(limit,FingerGap(prop, Matrix4x4.identity, compound));
+                 }
+                 return limit;
+@@ -847,8 +889,20 @@
+                         if (fullGrip && TableClearance(v, half) > minimum + .00001f) continue;
+                         if (table) minimum = Mathf.Min(minimum, TableClearance(v - center, half));
+                         else if (sphere) nearestSquared = Mathf.Min(nearestSquared, v.sqrMagnitude);
++#if UNITY_EDITOR
++                        else if (v.sqrMagnitude <= reachSquared && prop.TryProjectLocal(v, out var projected, out var normal, out float d))
++                        {
++                            if (trace != null && trace.stage == "prop" && trace.prop == prop && d < minimum)
++                            {
++                                trace.vertex = i; trace.local = v; trace.surface = projected;
++                                trace.normal = normal; trace.signed = d;
++                            }
++                            minimum = Mathf.Min(minimum, d);
++                        }
++#else
+                         else if (v.sqrMagnitude <= reachSquared && prop.TryProjectLocal(v, out _, out _, out float d))
+                             minimum = Mathf.Min(minimum, d);
++#endif
+                     }
+                 }
+                 return sphere ? Mathf.Min(minimum, Mathf.Sqrt(nearestSquared) - prop.sphereRadiusM) : minimum;
+diff --git a/Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs b/Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs
+--- a/Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs
+@@ -906,7 +906,19 @@
+                     float previous = _target[k];
+                     _target[k] = Mathf.Lerp(start, requested[k], (float)i/count);
+                     ApplyPose(_target);
++#if UNITY_EDITOR
++                    float measured = GraspDeskSampler.FingerLimit(clearance);
++                    if (measured >= clearance) continue;
++                    if (FingerRefused != null)
++                    {
++                        var prior = FingerSlice(_target,first);
++                        prior[k-first] = previous;
++                        FingerRefused(first,k,(float)i/count,clearance,measured,prior,
++                            FingerSlice(requested,first),FingerSlice(_target,first));
++                    }
++#else
+                     if (GraspDeskSampler.FingerLimit(clearance) >= clearance) continue;
++#endif
+                     _target[k] = previous;
+                     break;
+                 }
+@@ -1048,12 +1060,27 @@
+             for (int i = 0; i < 4; i++) _target[first+i] = rolling ? basePose[i] : safePose[i];
+         }
+ 
++#if UNITY_EDITOR
++        // Values only. The observer receives no control buffers and cannot return a decision.
++        internal Action<int,int,float,float,float,Vector4,Vector4,Vector4> FingerRefused;
++        internal Vector2 ProbeArch => new Vector2(loadedArch ?? MeanArch(_current), loadedArch ?? MeanArch(_target));
++        static Vector4 FingerSlice(float[] v, int f) => new Vector4(v[f],v[f+1],v[f+2],v[f+3]);
++#endif
+         bool TestGraspFinger(int first, float[] requested, float amount, float minimumClearance)
+         {
+             for (int channel = first; channel < first + 4; channel++)
+                 _target[channel] = Mathf.Lerp(_current[channel], requested[channel], amount);
+             ApplyPose(_target);
++#if UNITY_EDITOR
++            float measured = GraspDeskSampler.FingerLimit(minimumClearance);
++            bool accepted = measured >= minimumClearance;
++            if (!accepted)
++                FingerRefused?.Invoke(first, -1, amount, minimumClearance, measured, FingerSlice(_current,first),
++                    FingerSlice(requested,first), FingerSlice(_target,first));
++            return accepted;
++#else
+             return GraspDeskSampler.FingerLimit(minimumClearance) >= minimumClearance;
++#endif
+         }
+ 
+         internal bool SmoothRoutedControls(HandInputRouter writer, float[] controls, float smooth, float dt)
+diff --git a/Assets/VirtualHand/Tests/PlayMode/HoiDeskPlayTests.cs b/Assets/VirtualHand/Tests/PlayMode/HoiDeskPlayTests.cs
+--- a/Assets/VirtualHand/Tests/PlayMode/HoiDeskPlayTests.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/HoiDeskPlayTests.cs
+@@ -116,6 +116,106 @@
+             yield return null;
+         }
+ 
++        // Only CupInputOnlyAdl can opt in. Do not sample again, apply another pose, or write during a probe.
++        sealed class CupFingerTrace
++        {
++            [Serializable] sealed class Row
++            {
++                public int step=-1, priorStep, render, digit, firstChannel, singleChannel, objectId, vertex=-1, distal=-1;
++                public string hand, reason, joint, measuredStatus, shape, weightedBones;
++                public double fixedTime;
++                public float fraction, floorM, measuredM, signedM, reserveM, radiusM, heightM, wallM;
++                public bool freeWrapJoints;
++                public Vector2 archStartAndTrial;
++                public Vector4 before, request, attempted;
++                public Vector3 localM, closestM, normal;
++            }
++            readonly PhysicalGraspLabDriver lab;
++            readonly string path;
++            readonly System.Collections.Generic.List<Row> rows=new System.Collections.Generic.List<Row>(30);
++            readonly bool[] isolated=new bool[20];
++            readonly float[] firstFraction=new float[5];
++            readonly bool[] second=new bool[5];
++            ElenaSkinContactSampler sampler;
++            HandRigDriver hand;
++            BoneWeight[] weights;
++            Transform[] bones;
++            public CupFingerTrace(PhysicalGraspLabDriver driver,string folder)
++            {
++                lab=driver; path=System.IO.Path.Combine(folder,"finger-refusal.ndjson");
++            }
++
++            public void Start()
++            {
++                sampler=lab.ManualSampler(SeatedHandSide.Left);
++                weights=sampler.skinRenderer.sharedMesh.boneWeights;
++                bones=sampler.skinRenderer.bones;
++                hand=sampler.handDriver;
++                sampler.FingerTrace=new ElenaSkinContactSampler.FingerWitness();
++                hand.FingerRefused+=Observe;
++                lab.ManualStepCompleted+=Completed;
++            }
++
++            void Completed(PhysicalGraspLabDriver driver)
++            {
++                // A cancelled step stays -1. Never infer it from the last successful revision.
++                for(int i=rows.Count-1;i>=0 && rows[i].step<0;i--)
++                    if(rows[i].fixedTime==Time.fixedTimeAsDouble) rows[i].step=driver.ManualStep;
++            }
++
++            void Observe(int first,int k,float amount,float floor,float measured,Vector4 prior,Vector4 request,Vector4 candidate)
++            {
++                int digit=first/4;
++                if(k>=0)
++                {
++                    if(isolated[k]) return;
++                    isolated[k]=true;
++                }
++                else if(firstFraction[digit]==0f) firstFraction[digit]=amount;
++                else if(!second[digit] && amount<firstFraction[digit]) second[digit]=true;
++                else return;
++                var witness=sampler.FingerTrace;
++                var prop=witness.stage=="prop" ? witness.prop : null;
++                string[] channels=digit==0 ? new[]{"CMC","MCP","IP","opposition"} : new[]{"MCP","PIP","DIP","spread"};
++                var row=new Row {
++                    fixedTime=Time.fixedTimeAsDouble,priorStep=lab.ManualStep,render=Time.frameCount,
++                    hand=sampler.hand.ToString(),digit=digit,firstChannel=first,singleChannel=k,
++                    joint=k<0 ? string.Join("+",channels) : channels[k-first],reason=witness.stage,
++                    fraction=amount,before=prior,request=request,attempted=candidate,floorM=floor,
++                    archStartAndTrial=hand.ProbeArch,freeWrapJoints=hand.FreeWrapJoints,
++                    measuredStatus=float.IsFinite(measured)?"finite":measured.ToString(System.Globalization.CultureInfo.InvariantCulture),
++                    measuredM=float.IsFinite(measured)?measured:0f
++                };
++                if(prop)
++                {
++                    row.objectId=prop.objectId; row.shape=prop.shape.ToString();
++                    row.radiusM=prop.cylinderRadiusM; row.heightM=prop.cylinderHeightM;
++                    row.wallM=prop.wallM; row.reserveM=prop.FingerStopOffsetM;
++                    int v=row.vertex=witness.vertex;
++                    if(v>=0)
++                    {
++                        row.signedM=witness.signed; row.localM=witness.local;
++                        row.closestM=witness.surface; row.normal=witness.normal;
++                        row.distal=sampler.DistalFingerByVertex[v];
++                        var w=weights[v];
++                        string Bone(int i,float weight) => weight>0f && i<bones.Length && bones[i]
++                            ? bones[i].name+"="+weight.ToString("R",System.Globalization.CultureInfo.InvariantCulture)+" " : "";
++                        row.weightedBones=(Bone(w.boneIndex0,w.weight0)+Bone(w.boneIndex1,w.weight1)+
++                            Bone(w.boneIndex2,w.weight2)+Bone(w.boneIndex3,w.weight3)).Trim();
++                    }
++                }
++                rows.Add(row);
++            }
++
++            public void Stop()
++            {
++                if(lab) lab.ManualStepCompleted-=Completed;
++                if(hand) hand.FingerRefused-=Observe;
++                if(sampler) sampler.FingerTrace=null;
++                System.IO.File.WriteAllLines(path,rows.Select(r=>JsonUtility.ToJson(r)));
++            }
++        }
++
+         [UnityTest] public IEnumerator CupInputOnlyFree() => CupInputOnly(true);
+         [UnityTest] public IEnumerator CupInputOnlyAdl() => CupInputOnly(false);
+         IEnumerator CupInputOnly(bool free)
+@@ -141,7 +241,10 @@
+             }
+             lab.ManualStepCompleted+=FirstTouch;
+             var controls=new float[20];
+-            yield return ApproachCup(lab,rec,controls,wristTrace:path);
++            var trace=!free && Environment.GetEnvironmentVariable("NEURALIFE_HOI_FINGER_TRACE")=="1"
++                ? new CupFingerTrace(lab,path) : null;
++            try { yield return ApproachCup(lab,rec,controls,wristTrace:path,beforeClose:trace==null ? null : (Action)trace.Start); }
++            finally { trace?.Stop(); }
+             Assert.True(lab.executor.TryGetBinding(601,out var grasp) && grasp.Valid);
+             Debug.Log("HOI scale "+lab.ManualSampler(side).skinRenderer.transform.lossyScale.ToString("F5"));
+             Debug.Log("HOI binding "+JsonUtility.ToJson(grasp));
+@@ -198,7 +301,7 @@
+             }
+         }
+ 
+-        internal static IEnumerator ApproachCup(PhysicalGraspLabDriver lab,HoiRecorder rec,float[] controls,SeatedHandSide side=SeatedHandSide.Left,bool originalNine=false,string wristTrace=null)
++        internal static IEnumerator ApproachCup(PhysicalGraspLabDriver lab,HoiRecorder rec,float[] controls,SeatedHandSide side=SeatedHandSide.Left,bool originalNine=false,string wristTrace=null,Action beforeClose=null)
+         {
+             var wrist=lab.ManualWrist(side);
+             var prop=lab.ManualTargets.Single(x=>x.objectId==601);
+@@ -284,6 +387,7 @@
+                     yield return SettleArm();
+                     if(row!=null) { row.settled=Observe();row.hasSettled=true; }
+                 }
++            beforeClose?.Invoke();
+             var goal=new float[]{.742f,.42f,.871f,.25f,.55f,.468f,.659f,0,.6888f,.4936f,.346f,.187f,.779f,.699f,.515f,0,0,0,0,.5f};
+             for(int i=0;i<4;i++)
+             {

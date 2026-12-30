@@ -1,0 +1,51 @@
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/AdlGuidedMotion.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/AdlGuidedMotion.cs
+@@ -313,10 +313,10 @@
+         }
+         // One reference per motion. The editor can compare candidate wrist
+         // frames without changing the next action or the default pose.
+-        Quaternion cutPivot=Quaternion.Euler(0,-5,0);
++        Quaternion cutPivot=Quaternion.identity;
+         Vector4 indexFold=new Vector4(.21f,.59f,.88f,.015f);
+         float cutSetbackM=.018f;
+-        float thumbPlane=.12f;
++        float thumbPlane=.36f;
+         IEnumerator Cut()
+         {
+             // Fold the distal joints before lowering the palm. The proximal
+@@ -327,9 +327,8 @@
+             var right=Digits(.71f,.41f,.46f,.34f,.528f,.868f,.588f,.5f,.564f,.904f,.614f,.5f,.612f,.942f,.662f,.5f,.629f,.889f,.569f,.5f);
+             var home=Item(605).position;
+             var food=Item(603).position;
+-            // Approach from the uncut end, keeping the index finger clear of the cutting hull.
+-            // Approach across the short axis, leaving the middle finger
+-            // on the round end and the extended index away from the blade.
++            // Approach the round end with the index pad opposite the thumb.
++            // Keep the other fingers off the long axis until the descent ends.
+             var pivot=cutPivot;
+             var l=food+pivot*V(-58.15f,55.7f,-115f);
+             var r=home+V(-62.95979f,56.81898f,-92.26412f);
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs
+@@ -546,9 +546,9 @@
+                     }
+                     if (prop.sceneCollider.contactOffset != margin) prop.sceneCollider.contactOffset = margin;
+                 }
+-                // A long face amplifies the impulse of a newly created passive
+-                // mesh. Establish real receiver contacts while both hands still
+-                // support the box, before the giver's drive switches off.
++                // A one-sided contact at the end of a long box torques it
++                // into the opposite palm. Introduce both skin surfaces at
++                // the same physics step, while the giver still owns the box.
+                 if (!_passiveSupport && _acrossBox && _feedback[index].State == ManualGraspState.Lifted &&
+                     Targets[index].shape == GraspGeometryTarget.SurfaceShape.Box &&
+                     _feedback[index].Owner is FingerContactHand owner)
+@@ -557,7 +557,7 @@
+                     if (contacts.TryGetManualGraspProximity(other, Targets[index].objectId, out var pad) &&
+                         string.IsNullOrEmpty(pad.RejectionReason) && pad.ValidSkinClearance &&
+                         (pad.SupportMask & (pad.SupportMask - 1)) != 0)
+-                        _passiveReceivers |= 1 << (int)other;
++                        _passiveReceivers |= (1 << (int)owner) | (1 << (int)other);
+                 }
+                 if((_looseProps || Samplers[0].GuardCylinderRelease) && _hasHeld[index] &&
+                    (!_feedback[index].Owner.HasValue ||

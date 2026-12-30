@@ -1,0 +1,74 @@
+diff --git a/Tools/DualTrack/experiment.py b/Tools/DualTrack/experiment.py
+index 5dcd3fa8..166f1bfc 100644
+--- a/Tools/DualTrack/experiment.py
++++ b/Tools/DualTrack/experiment.py
+@@ -92,6 +92,49 @@ class Patient:
+         return desired,self.x.copy(),active,aid
+ 
+ 
++class TimedPatient(Patient):
++    """R only. Active intent is an input, not a label obtained from the object or scorer."""
++    def __init__(self,start,strength):
++        super().__init__(start,'none',strength)
++        self.gain=[0.]*8
++        self.elapsed=[0.]*8
++        self.goal=self.x.copy()
++        self.closed=False
++        self.holding=False
++
++    def step(self,f,dt):
++        require(.001<=dt<=.05,'step')
++        wanted=[*f.wrist,*f.controls[::4]]
++        active=[];aid=[]
++        withdrawing=self.closed and f.command=='OPEN'
++        permitted=f.valid and f.decision and f.confirmed and f.confidence>=.5 and not f.conflict
++        if f.command=='CLOSE':
++            self.closed=True
++        for i,(target,value) in enumerate(zip(wanted,self.x)):
++            err=target-value
++            effort=err*self.strength
++            progress=(value-self.last[i])*math.copysign(1.,err)/dt
++            slow=progress<abs(err)*12.
++            reverse=(target-self.goal[i])*err<0.
++            opening=i>=3 and (target<value or f.command=='OPEN')
++            valid=permitted and not (withdrawing or reverse or opening) and self.strength>0
++            threshold=.001 if i<3 else .008
++            if self.gain[i]>0:threshold*=.6
++            eligible=abs(err)>threshold and slow
++            self.elapsed[i]=self.elapsed[i]+dt if eligible and valid else 0.
++            limit_gain=.55 if not self.holding else .36
++            ramp=limit_gain if self.elapsed[i]>=.05-1e-10 or (self.gain[i]>0 and eligible) else 0.
++            self.gain[i]=(self.gain[i]+limit(ramp-self.gain[i],-9*dt,5.5*dt)) if valid else 0.
++            extra=err*self.gain[i]
++            if i<3:
++                extra=math.copysign(min(abs(extra),max(0.,.16/18-abs(effort))),extra)
++            self.last[i]=value
++            self.x[i]+=limit((effort+extra)*18*dt,-abs(err),abs(err))
++            active.append(effort);aid.append(extra)
++        self.goal=wanted
++        return wanted,self.x.copy(),active,aid
++
++
+ class Follower:
+     def __init__(self,start):
+         self.x=list(start)+[0.]*5
+@@ -203,7 +246,10 @@ def run(frames,mode,policy='none',strength=1.,kind='cup',fault='',goal=.096,seed
+     domain.align(frames[0].side,frames[0].calibration)
+     key=domain.arm()
+     world=Prop(kind,mode,grip)
+-    model=Patient(KNOTS[0][1:4],policy,strength) if mode=='R' else Follower(KNOTS[0][1:4])
++    if mode=='R' and policy in ('need_time','need_time_fade'):
++        model=TimedPatient(KNOTS[0][1:4],strength)
++    else:
++        model=Patient(KNOTS[0][1:4],policy,strength) if mode=='R' else Follower(KNOTS[0][1:4])
+     timeline=sorted(frames,key=lambda s:s.received)
+     rows=[]
+     idx=0
+@@ -220,6 +266,7 @@ def run(frames,mode,policy='none',strength=1.,kind='cup',fault='',goal=.096,seed
+         if domain.last is None and t>TIMEOUT:
+             domain.stop(t,'no_input',held)
+         if f:
++            if mode=="R" and policy=="need_time_fade":model.holding=bool(held)
+             target,state,active,extra=model.step(f,.01)
+         else:
+             target,state,active,extra=None,model.x.copy(),None,None

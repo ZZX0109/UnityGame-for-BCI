@@ -1,0 +1,82 @@
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/HoiRecorder.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/HoiRecorder.cs
+index 1ee66db4..56bbd335 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/HoiRecorder.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/HoiRecorder.cs
+@@ -254,6 +254,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 manualMs=(beforeObservers-start)*ms,observerMs=(end-beforeObservers)*ms}));
+         }
+ 
++        // JsonUtility materializes the complete string before the next sample.
++        // Buffers are local to this recorder and never enter the history.
++        readonly Point pointBuffer=new Point();
++        readonly View renderBuffer=new View();
++
+         void Observe(PhysicalGraspLabDriver driver)
+         {
+             if(one) { Time.timeScale=0; one=false; }
+@@ -285,6 +290,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 bool bound=lab.executor.TryGetBinding(id,out var b) && b.Valid;
+                 var body=item.GetComponent<Rigidbody>();
+                 lab.TryGetManualGraspFeedback(id,out var feedback);
++                string state=feedback.State.ToString();
+                 for(int h=0;h<2;h++)
+                 {
+                     var hand=(FingerContactHand)h;
+@@ -296,13 +302,34 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                         var projection=sample.Surface;
+                         var key=(id,h,d);
+                         bool held=bound && b.OwnerHand==hand;
+-                        var r=new Point{step=step,id=id,hand=h,digit=d,render=Time.frameCount,source=source,
+-                            stamp=time,epoch=identity.Epoch,revision=identity.Revision,vertex=sample.SourceVertexIndex,
+-                            mask=contact.SupportMask,valid=sample.Valid,refusal=contact.RejectionReason,minimumFullSkinM=contact.MinimumSkinDistanceM,
+-                            held=held,generation=held?b.BindingGeneration:0,state=feedback.State.ToString(),
+-                            gap=projection.SignedDistanceM,normal=projection.SurfaceNormalWorld,
+-                            finger=sample.HandSurfaceWorldM,surface=projection.SurfaceWorldM,
+-                            slipM=b.SlipM,errorM=b.PositionErrorM,angularErrorDeg=b.AngularErrorDeg};
++                        var r=pointBuffer;
++                        r.step=step;
++                        r.id=id;
++                        r.hand=h;
++                        r.digit=d;
++                        r.render=Time.frameCount;
++                        r.source=source;
++                        r.stamp=time;
++                        r.epoch=identity.Epoch;
++                        r.revision=identity.Revision;
++                        r.vertex=sample.SourceVertexIndex;
++                        r.mask=contact.SupportMask;
++                        r.valid=sample.Valid;
++                        r.refusal=contact.RejectionReason;
++                        r.minimumFullSkinM=contact.MinimumSkinDistanceM;
++                        r.held=held;
++                        r.generation=held?b.BindingGeneration:0;
++                        r.state=state;
++                        r.gap=projection.SignedDistanceM;
++                        r.normal=projection.SurfaceNormalWorld;
++                        r.finger=sample.HandSurfaceWorldM;
++                        r.surface=projection.SurfaceWorldM;
++                        r.slipM=b.SlipM;
++                        r.errorM=b.PositionErrorM;
++                        r.angularErrorDeg=b.AngularErrorDeg;
++                        // Velocity is defined only for a consecutive valid pair.
++                        r.tangentMps=0;
++                        r.velocityValid=false;
+                         if(held && r.valid && (r.mask&(1<<d))!=0 && r.gap>=-.002f && r.gap<=.004f)
+                         {
+                             if(history.TryGetValue(key,out var last) && last.generation==r.generation &&
+@@ -458,8 +485,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             public long previousFrameGcBytes=-1; }
+         void LateUpdate()
+         {
+-            if(output!=null) output.WriteLine(JsonUtility.ToJson(new View{frame=Time.frameCount,step=lab.ManualStep,t=Time.realtimeSinceStartupAsDouble,
+-                previousFrameGcBytes=Time.frameCount>firstFrame && frameGc.Valid && frameGc.Count>0 ? frameGc.LastValue : -1}));
++            if(output==null) return;
++            renderBuffer.frame=Time.frameCount;
++            renderBuffer.step=lab.ManualStep;
++            renderBuffer.t=Time.realtimeSinceStartupAsDouble;
++            renderBuffer.previousFrameGcBytes=Time.frameCount>firstFrame && frameGc.Valid && frameGc.Count>0
++                ? frameGc.LastValue : -1;
++            output.WriteLine(JsonUtility.ToJson(renderBuffer));
+         }
+ 
+ #if UNITY_EDITOR

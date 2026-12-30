@@ -1,0 +1,69 @@
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+index c9ec4034..1a28a900 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+@@ -427,10 +427,6 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 !StableSupport(obs.SupportMask,false) || obs.RejectionReason.Length!=0) return false;
+             var body=_held.body;
+             bool planned=false;
+-            // A qualifying support point may be on the opposite side of a
+-            // corner from the minimum. Back away from the deepest vertex.
+-            var closest=Action==TrainingAction.DiceFlip && obs.MinimumSkinDistanceM<0 &&
+-                sampler.TrySampleAllClosestSurfaces(activeGeometry,out var skin)?skin:null;
+             for(int i=0;i<20;i++) padPlan[i]=physicalLab.ManualArms.GetHandControlValue(side,i);
+             // Choose once from the observed input. TryPlanPadMotion changes
+             // padPlan in place, so a second choice could unload two digits.
+@@ -446,10 +442,21 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 if(recruit && !roll ? j!=2 && !clearIndex : (obs.SupportMask&(1<<j))==0) continue;
+                 var pad=obs.Sample(j);
+                 if(!pad.Valid || !sampler.TryGetTipTransform((FingerContactFinger)j,out var tip,out _)) continue;
+-                if(closest!=null && closest[j].Valid && closest[j].Surface.SignedDistanceM<0)
+-                    pad=closest[j];
+-                var n=pad.Surface.SurfaceNormalWorld;
+                 var surface=pad.HandSurfaceWorldM;
++                if (roll && pad.DeeperDistalVertex is int vertex)
++                {
++                    // Correct penetration at the actual minimum without
++                    // rebaking or invalidating the accepted contact snapshot.
++                    if (!contactDriver.TryGetLatestAuthorizedPalm(hand,out var key,out _,out _) ||
++                        !sampler.TryReadSnapshotVertex(key.Epoch,key.Revision,vertex,j,out var deepest) ||
++                        !activeGeometry.TryProject(deepest, out var projection)) return false;
++                    if (projection.SignedDistanceM < 0f || (recruit && j==reset))
++                    {
++                        surface=deepest;
++                        pad.Surface=projection;
++                    }
++                }
++                var n=pad.Surface.SurfaceNormalWorld;
+                 var correction=-n*Mathf.Clamp(pad.Surface.SignedDistanceM-PadGap,-.0006f,recruit?.0012f:.0006f);
+                 Vector3 delta;
+                 if(recruit && roll)
+diff --git a/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs b/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
+index a33bfb9f..838e64ba 100644
+--- a/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
+@@ -112,6 +112,9 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
+             public Vector3 HandSurfaceWorldM;
+             public Vector3 HandSurfaceNormalWorld;
+             public int SourceVertexIndex;
++            // The opposed contact may be on a different face from the
++            // deepest vertex. Keep the latter from this same accepted pose.
++            internal int? DeeperDistalVertex;
+             public GraspGeometryTarget.Projection Surface;
+         }
+ 
+@@ -928,7 +931,14 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
+                     _graspSupports[finger].Add(new SurfaceSupport(i, distance, normal));
+             }
+             if (findSupports)
++            {
++                System.Span<int> nearest = stackalloc int[5];
++                closest.AsSpan().CopyTo(nearest);
+                 supportMask = SelectOpposingSupports(oppositionLimit, closest);
++                for (int i=0; i<5; i++)
++                    if (nearest[i]>=0 && nearest[i]!=closest[i])
++                        samples[i].DeeperDistalVertex = nearest[i];
++            }
+             bool complete = IsFinite(minimumHandDistanceM) && IsFinite(minimumOtherSkinDistanceM);
+             for (int finger = 0; finger < closest.Length; finger++)
+             {

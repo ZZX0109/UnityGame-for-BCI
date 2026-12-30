@@ -1,0 +1,89 @@
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs
+index 76eacd47..ba15c5a0 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs
+@@ -134,7 +134,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             wristIk.positionToleranceM = 0.0003f;
+             wristIk.orientationToleranceDeg = 5f;
+             wristIk.elbowPoleWeight = 0.12f;
+-            if (taskBodies == null)
++            // Reserve two thirds of a thin wall's 0.15 mm contact margin for the
++            // loaded joint and skin. A normal 0.3 mm IK stop can consume it all.
++            bool vessels = taskBodies != null && taskBodies.Length > 1 && taskBodies.All(body =>
++                body && body.TryGetComponent<GraspGeometryTarget>(out var target) && target.wallM > 0f);
++            if (vessels) wristIk.positionToleranceM = .00005f;
++            if (taskBodies == null || vessels)
+             {
+                 wristIk.wristRefinementIterations = 8;
+                 wristIk.maxIterations += wristIk.wristRefinementIterations;
+diff --git a/Assets/VirtualHand/Tests/PlayMode/HoiAdlInputTests.cs b/Assets/VirtualHand/Tests/PlayMode/HoiAdlInputTests.cs
+index 72681103..c7cd15ab 100644
+--- a/Assets/VirtualHand/Tests/PlayMode/HoiAdlInputTests.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/HoiAdlInputTests.cs
+@@ -14,6 +14,14 @@ namespace Neuralife.VirtualHand.PlayTests
+ {
+     public class HoiAdlInputTests
+     {
++        float prevStepProbe;
++        [SetUp] public void StableStepProbe()
++        {
++            prevStepProbe=Time.captureDeltaTime;
++            Time.captureDeltaTime=Time.fixedDeltaTime;
++        }
++        [TearDown] public void UndoStepProbe() { Time.captureDeltaTime=prevStepProbe; }
++
+         // Offline reachability survey for synthetic inputs. No target or scoring access.
+         [UnityTest, Explicit("Local calibration only")]
+         public IEnumerator SurveyReachablePads()
+@@ -172,6 +180,7 @@ namespace Neuralife.VirtualHand.PlayTests
+                 yield return new WaitForSeconds(.2f);
+                 lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Right,602,out var contact);
+                 var gaps=Enumerable.Range(0,5).Select(j=>contact.DistanceM((FingerContactFinger)j)*1000).ToArray();
++                Debug.Log("D29 actual "+string.Join(" ",wrist.GetComponentInChildren<HandRigDriver>().LastControls.Take(12).Select(x=>x.ToString("F4"))));
+                 Debug.Log("HOI jug "+string.Join(" ",gaps.Select(x=>x.ToString("F2")))+" "+contact.SupportMask+" "+contact.RejectionReason);
+                 for(int j=0;j<3;j++) for(int n=0;n<3;n++)
+                     command[j*4+n]=Mathf.Clamp01(command[j*4+n]+(gaps[j]>.65f?.005f:gaps[j]<-.1f?-.002f:0));
+@@ -213,6 +222,12 @@ namespace Neuralife.VirtualHand.PlayTests
+                     {
+                         yield return new WaitForFixedUpdate();
+                         if(lab.ManualArms.CarryLimited) blockedSteps++;
++                        if(i<4 || i>=steps-1 || !menu.HasAnyBinding)
++                        {
++                            lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Right,602,out var dd);
++                            lab.TryGetManualGraspFeedback(602,out var ff);
++                            Debug.Log($"D29 {lab.ManualStep} {i}/{steps} {k} {ff.State} {dd.SupportMask} gap={dd.MinimumSkinDistanceM:F6} rejection={dd.RejectionReason} count={lab.executor.ActiveBindingCount} pos={jug.position:F6}");
++                        }
+                         if(!practice && !crossing && !excess && !obstructed)
+                         {
+                             // 0.15 mm carry budget plus 10 microns for sampling precision.
+diff --git a/Assets/VirtualHand/Tests/PlayMode/R19/PhysicalGraspLabScenePlayModeTests.cs b/Assets/VirtualHand/Tests/PlayMode/R19/PhysicalGraspLabScenePlayModeTests.cs
+index f8808083..4b342e4e 100644
+--- a/Assets/VirtualHand/Tests/PlayMode/R19/PhysicalGraspLabScenePlayModeTests.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/R19/PhysicalGraspLabScenePlayModeTests.cs
+@@ -20,6 +20,14 @@ namespace Neuralife.VirtualHand.PlayTests.R19
+ {
+     public sealed class PhysicalGraspLabScenePlayModeTests
+     {
++        float prevStepProbe;
++        [SetUp] public void StableStepProbe()
++        {
++            prevStepProbe=Time.captureDeltaTime;
++            Time.captureDeltaTime=Time.fixedDeltaTime;
++        }
++        [TearDown] public void UndoStepProbe() { Time.captureDeltaTime=prevStepProbe; }
++
+         const string ScenePath =
+             "Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity";
+         const string TraceRelativePath =
+@@ -987,9 +995,9 @@ namespace Neuralife.VirtualHand.PlayTests.R19
+                             worstTick=k;
+                         }
+                     }
+-                    if(id==407 && k<=18)
++                    if(id==407)
+                     {
+-                        Debug.Log($"Free cylinder {giver} tick={k} y={releasedBody.position.y*1000:F3} vy={releasedBody.velocity.y:F4} spin={releasedBody.angularVelocity.magnitude:F3} worst={worst*1000:F3} ccd={releasedBody.collisionDetectionMode}");
++                        Debug.Log($"Free cylinder {giver} tick={k} y={releasedBody.position.y*1000:F3} vy={releasedBody.velocity.y:F4} spin={releasedBody.angularVelocity.magnitude:F3} worst={worst*1000:F3} ccd={releasedBody.collisionDetectionMode} p={releasedBody.position:F5} v={releasedBody.velocity:F4} w={releasedBody.angularVelocity:F4} up={releasedBody.transform.up:F4}");
+                         if(k==8 || (worstTick==k && worst<-.0005f)) rec.Capture("fall-"+k);
+                     }
+                     if(k==withdrawTick && id==407)

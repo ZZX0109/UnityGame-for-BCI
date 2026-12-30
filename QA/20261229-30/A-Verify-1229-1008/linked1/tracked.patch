@@ -1,0 +1,179 @@
+diff --git a/Assets/GooseCove/Breakfast/Runtime/BreakfastHud.cs b/Assets/GooseCove/Breakfast/Runtime/BreakfastHud.cs
+index 0d05b571..86992630 100644
+--- a/Assets/GooseCove/Breakfast/Runtime/BreakfastHud.cs
++++ b/Assets/GooseCove/Breakfast/Runtime/BreakfastHud.cs
+@@ -110,6 +110,7 @@ namespace GooseCove.Breakfast
+ 
+         bool OverHud(Vector2 mouse)
+         {
++            if(stationPointer)return false;
+             var p = (new Vector2(mouse.x,Screen.height-mouse.y)-Corner)/Scale;
+             return p.y<119 || p.y>687 || (p.x>=855 && p.x<=1234 && p.y>=162 && p.y<=282);
+         }
+@@ -150,7 +151,7 @@ namespace GooseCove.Breakfast
+ 
+         void OnGUI()
+         {
+-            if (view==null || external!=null || Scale<=0) return;
++            if (view==null || stationPointer || external!=null || Scale<=0) return;
+             if (type==null)
+             {
+                 font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei UI","Microsoft YaHei","SimHei","Arial"},26);
+diff --git a/Assets/GooseCove/Breakfast/Runtime/BreakfastTable.cs b/Assets/GooseCove/Breakfast/Runtime/BreakfastTable.cs
+index 78840a59..b6aeeb55 100644
+--- a/Assets/GooseCove/Breakfast/Runtime/BreakfastTable.cs
++++ b/Assets/GooseCove/Breakfast/Runtime/BreakfastTable.cs
+@@ -52,9 +52,28 @@ namespace GooseCove.Breakfast
+             epoch=mappedEpoch;
+         }
+ 
++#if UNITY_EDITOR
++        public void MarkSyntheticStation(){if(!props)Synthetic=true;}
++#endif
++        bool stationPointer;
++        // Reuse the standalone mouse exercise. Only C supplies the parking permit.
++        public void BindStationPointer(Camera eye,string id,string stationSession,long stationEpoch)
++        {
++            BindExternal(eye,id,stationSession,stationEpoch);
++            firstLevel=5;
++            stationPointer=true;
++            Start();
++        }
++
++        public void StationPointer(long now,Vector2 position,bool down,bool held,bool up)
++        {
++            if(!stationPointer || Game.Terminal || !Game.Tick(now))return;
++            Pointer(now,position,down,held,up,false);
++        }
++
+         public bool ReceiveDock(DockFrame frame, long now)
+         {
+-            if (!isActiveAndEnabled || external == null || Game.Dock == null || Game.Terminal) return false;
++            if (!isActiveAndEnabled || (!stationPointer && external == null) || Game==null || Game.Dock == null || Game.Terminal) return false;
+             bool ok = Game.Dock.Receive(frame,now*.001);
+             Game.Tick(now);
+             return ok;
+@@ -77,6 +96,7 @@ namespace GooseCove.Breakfast
+ 
+         void Start()
+         {
++            if(view!=null)return;
+             props = new GameObject("Breakfast props").transform;
+             props.SetParent(transform,false);
+             view = new BreakfastView(props,sharedCamera);
+@@ -89,7 +109,7 @@ namespace GooseCove.Breakfast
+                 error = Effect(225,.095f);
+             }
+             level=firstLevel;
+-            layout = level==2 ? Layout.Blocked : level==3 ? Layout.Side : Layout.Clear;
++            layout = stationPointer || level==2 ? Layout.Blocked : level==3 ? Layout.Side : Layout.Clear;
+             Restart();
+ #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+             if (Array.IndexOf(Environment.GetCommandLineArgs(),"-goosePreview")>=0)
+@@ -138,8 +158,8 @@ namespace GooseCove.Breakfast
+             seed=Max(1,seed);
+             var dock=level==5 ? new BreakfastDock(RunId,session,epoch,!sharedCamera) : null;
+             Game=new BreakfastOrder(level,hand,seed,layout,epoch,
+-                sharedCamera ? Source.External : Synthetic ? Source.Synthetic : Source.Mouse,dock);
+-            if (sharedCamera) external=new BreakfastFacts(Game,RunId,session);
++                sharedCamera && !stationPointer ? Source.External : Synthetic ? Source.Synthetic : Source.Mouse,dock);
++            if (sharedCamera && !stationPointer) external=new BreakfastFacts(Game,RunId,session);
+             Game.Changed+=OnEvent;
+             paused=menu=pushing=docked=braced=false;
+             start=lastFrame=now;
+@@ -164,7 +184,7 @@ namespace GooseCove.Breakfast
+             long now=Now;
+             if (value)
+             {
+-                if (docked || external != null)
++                if (docked || external != null || stationPointer)
+                 {
+                     Game.Abort(reason,now);
+                     return;
+@@ -195,7 +215,7 @@ namespace GooseCove.Breakfast
+ 
+         void OnEnable()
+         {
+-            if (props && external==null)
++            if (props && external==null && !stationPointer)
+             {
+                 props.gameObject.SetActive(true);
+                 Restart();
+@@ -241,6 +261,7 @@ namespace GooseCove.Breakfast
+ 
+         void Update()
+         {
++            if(stationPointer)return;
+             if (external!=null) { if (!paused) Game.Tick(Now); return; }
+             view.Fit();
+             if (Synthetic) return;
+diff --git a/Assets/Neuralife/Wheelchair/Runtime/E50Station.cs b/Assets/Neuralife/Wheelchair/Runtime/E50Station.cs
+index 3742fd63..5891e5cc 100644
+--- a/Assets/Neuralife/Wheelchair/Runtime/E50Station.cs
++++ b/Assets/Neuralife/Wheelchair/Runtime/E50Station.cs
+@@ -39,6 +39,11 @@ namespace Neuralife.Wheelchair
+         StationResult Result { get; }
+     }
+ 
++    public interface IStationStep
++    {
++        void ObserveStation(StationState state, float dt);
++    }
++
+     [Serializable] internal sealed class StationEvent
+     {
+         public string runId,session,vehicleId,phase,kind,reason,device,input,version,platform,build;
+@@ -192,6 +197,9 @@ namespace Neuralife.Wheelchair
+             { CloseStation(taskRemaining<=0?"timeout":"invalid");return; }
+             try
+             {
++                // Process the current safety sample before the task can confirm a result.
++                if(station is IStationStep observer)observer.ObserveStation(Current,dt);
++                if(station==null)return;
+                 var report=station.Result;
+                 if(report.session!=log.SessionId || report.epoch!=stationEpoch)return;
+                 if(report.status=="aborted" || report.status=="failed")
+diff --git a/Assets/Neuralife/Wheelchair/Tests/Play/WheelchairPlay.asmdef b/Assets/Neuralife/Wheelchair/Tests/Play/WheelchairPlay.asmdef
+index f7a3be62..f95b9838 100644
+--- a/Assets/Neuralife/Wheelchair/Tests/Play/WheelchairPlay.asmdef
++++ b/Assets/Neuralife/Wheelchair/Tests/Play/WheelchairPlay.asmdef
+@@ -1 +1 @@
+-{"name":"Neuralife.Wheelchair.PlayTests","references":["Neuralife.Wheelchair","Unity.InputSystem","Unity.InputSystem.TestFramework"],"optionalUnityReferences":["TestAssemblies"]}
++{"name":"Neuralife.Wheelchair.PlayTests","references":["Neuralife.Wheelchair","Unity.InputSystem","Unity.InputSystem.TestFramework","Neuralife.R6","Neuralife.GooseCove.Breakfast"],"optionalUnityReferences":["TestAssemblies"]}
+diff --git a/Assets/VirtualHand/Experiments/R6/Editor/ProjectDashboard.cs b/Assets/VirtualHand/Experiments/R6/Editor/ProjectDashboard.cs
+index 115ca4c8..6b0c697b 100644
+--- a/Assets/VirtualHand/Experiments/R6/Editor/ProjectDashboard.cs
++++ b/Assets/VirtualHand/Experiments/R6/Editor/ProjectDashboard.cs
+@@ -66,6 +66,12 @@ namespace Neuralife.R6.Editor
+             if(action.Length==0)return;
+             EditorApplication.delayCall+=()=>{
+                 if(!EditorApplication.isPlaying)return;
++                if(action=="E50"){
++                    var root=UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects();
++                    foreach(var go in root)if(BreakfastStation.Install(go))return;
++                    Debug.LogError("E50 未加载");
++                    return;
++                }
+                 if(action.StartsWith("Dual/")){
+                     int id=int.Parse(action.Substring(5));
+                     if(id==4){
+@@ -147,6 +153,7 @@ namespace Neuralife.R6.Editor
+                             EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()){
+                             EditorSceneManager.OpenScene(UnifiedDesk.ChairPath);
+                             SessionState.SetBool("Neuralife.E50Once",true);
++                            SessionState.SetString(Pending,"E50");
+                             EditorApplication.isPlaying=true;
+                         }
+                         scene=EditorGUILayout.Popup("虚拟模块",scene,UnifiedDesk.Names);
+diff --git a/Assets/VirtualHand/Experiments/R6/Shared/UnifiedDesk.cs b/Assets/VirtualHand/Experiments/R6/Shared/UnifiedDesk.cs
+index 7d61ec09..e637f5fd 100644
+--- a/Assets/VirtualHand/Experiments/R6/Shared/UnifiedDesk.cs
++++ b/Assets/VirtualHand/Experiments/R6/Shared/UnifiedDesk.cs
+@@ -265,6 +265,7 @@ namespace Neuralife.Integration
+             if(current==ChairIndex){
+                 var room=FindObjectOfType<WheelchairIndoor>();
+                 chairE50=room && room.profile.IsE50;
++                if(chairE50)BreakfastStation.Install(room.gameObject);
+                 Debug.Log("[Unified] vehicle "+(chairE50?"E50 preview":"Orbit"));
+             }
+             if(current==ArmIndex&&armRequested)StartCoroutine(Arm());

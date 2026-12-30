@@ -1,0 +1,77 @@
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/AdlGuidedMotion.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/AdlGuidedMotion.cs
+@@ -314,15 +314,16 @@
+         // One reference per motion. The editor can compare candidate wrist
+         // frames without changing the next action or the default pose.
+         Quaternion cutPivot=Quaternion.Euler(0,-5,0);
+-        Vector4 indexFold=new Vector4(.25f,.72f,.96f,.02f);
+-        float cutSetbackM=.012f;
++        Vector4 indexFold=new Vector4(.21f,.59f,.88f,.015f);
++        float cutSetbackM=.018f;
++        float thumbPlane=.12f;
+         IEnumerator Cut()
+         {
+             // Fold the distal joints before lowering the palm. The proximal
+             // joint remains above the shoulder. Contact still requires real
+             // opposing pads on the uncut end.
+             Vector4 fold=indexFold;
+-            var left=Digits(.82f,.51f,.55f,.35f,fold.x+.08f,fold.y,fold.z,fold.w,.49f,.76f,.71f,.5f,.56f,.79f,.66f,.5f,.69f,.78f,.66f,.5f);
++            var left=Digits(.94f,.70f,.62f,thumbPlane,fold.x+.08f,fold.y,fold.z,fold.w,.49f,.76f,.71f,.5f,.56f,.79f,.66f,.5f,.69f,.78f,.66f,.5f);
+             var right=Digits(.71f,.41f,.46f,.34f,.528f,.868f,.588f,.5f,.564f,.904f,.614f,.5f,.612f,.942f,.662f,.5f,.629f,.889f,.569f,.5f);
+             var home=Item(605).position;
+             var food=Item(603).position;
+@@ -368,7 +369,7 @@
+             yield return ReachPair(lp,rp,qr0,46);
+             yield return ReachPair(l+up,r+up,qr,78);
+             Phase="左手扣稳土豆 · 右手包握刀柄";
+-            var pre=HalfClose(Digits(.77f,.49f,.53f,.34f,0,0,0,.5f,.36f,.68f,.63f,.5f,.47f,.73f,.58f,.5f,.65f,.72f,.60f,.5f),.87f);
++            var pre=HalfClose(Digits(.74f,.38f,.40f,thumbPlane,0,0,0,.5f,.36f,.68f,.63f,.5f,.47f,.73f,.58f,.5f,.65f,.72f,.60f,.5f),.87f);
+             for(int i=0;i<4;i++)pre[4+i]=fold[i];
+             // Leave the middle finger raised until the thumb and the folded
+             // index have reached the short end. Close it with the other pads.
+--- a/Assets/VirtualHand/Tests/PlayMode/KitchenHullCheck.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/KitchenHullCheck.cs
+@@ -188,7 +188,10 @@
+         [UnityTest,Explicit("Compare the supported approach depth behind the shoulder"),Timeout(900000)]
+         public IEnumerator CutSetbackSurvey()=>CompareAngles(false,true,true,true);
+ 
+-        static IEnumerator CompareAngles(bool varyRoll,bool fold=false,bool tips=false,bool offset=false)
++        [UnityTest,Explicit("Inspect the opposing thumb plane"),Timeout(900000)]
++        public IEnumerator CutThumbSurvey()=>CompareAngles(false,true,true,true,true);
++
++        static IEnumerator CompareAngles(bool varyRoll,bool fold=false,bool tips=false,bool offset=false,bool thumb=false)
+         {
+             yield return EditorSceneManager.LoadSceneInPlayMode("Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity",
+                 new LoadSceneParameters(LoadSceneMode.Single));
+@@ -202,14 +205,19 @@
+             var motion=typeof(AdlPresetPlayer).GetField("motion",flags);
+             Assert.NotNull(motion);
+             int tried=0,held=0;
+-            foreach(float angle in offset?new[]{8f,12f,16f}:tips?new[]{.72f,.82f,.92f}:fold?new[]{.12f,.25f,.36f}:varyRoll?new[]{0f,6f,12f,-6f}:new[]{0f,-4f,-8f,4f})
++            foreach(float angle in thumb?new[]{.03f,.36f,.83f}:offset?new[]{8f,12f,16f}:tips?new[]{.72f,.82f,.92f}:fold?new[]{.12f,.25f,.36f}:varyRoll?new[]{0f,6f,12f,-6f}:new[]{0f,-4f,-8f,4f})
+             foreach(float yaw in fold?new[]{-5f,0f}:varyRoll?new[]{-5f,-2f,0f,2f,4f}:new[]{-10f,-5f,0f,5f,10f})
+-            foreach(float spread in offset?new[]{.72f,.91f}:tips?new[]{.02f,.45f}:fold?new[]{.02f,.98f}:new[]{.5f})
++            foreach(float spread in thumb?new[]{.59f,.71f}:offset?new[]{.72f,.91f}:tips?new[]{.02f,.45f}:fold?new[]{.02f,.98f}:new[]{.5f})
+             {
+                 Assert.True(app.Play(),app.Message);
+                 var instance=motion.GetValue(app);
+                 instance.GetType().GetField("cutPivot",flags).SetValue(instance,Quaternion.Euler(varyRoll || fold?0:angle,yaw,varyRoll?angle:0));
+-                if(offset)
++                if(thumb)
++                {
++                    instance.GetType().GetField("thumbPlane",flags).SetValue(instance,angle);
++                    instance.GetType().GetField("indexFold",flags).SetValue(instance,new Vector4(.21f,spread,.88f,.015f));
++                }
++                else if(offset)
+                 {
+                     instance.GetType().GetField("cutSetbackM",flags).SetValue(instance,angle*.001f);
+                     instance.GetType().GetField("indexFold",flags).SetValue(instance,new Vector4(.25f,spread,.96f,.02f));
+@@ -234,7 +242,7 @@
+                             heldSteps++;
+                     }
+                     bool pair=d.executor.ActiveBindingCount==2 && app.Frame==280;
+-                    Debug.Log($"[CutSurvey] {(offset?"setback":tips?"pip":fold?"fold":varyRoll?"roll":"tilt")}={angle} yaw={yaw} {(offset?"pip":"spread")}={spread} frame={app.Frame} steps={heldSteps} pair={pair} {app.Message}");
++                    Debug.Log($"[CutSurvey] {(thumb?"thumb":offset?"setback":tips?"pip":fold?"fold":varyRoll?"roll":"tilt")}={angle} yaw={yaw} {(offset?"pip":"spread")}={spread} frame={app.Frame} steps={heldSteps} pair={pair} {app.Message}");
+                     if(pair)held++;
+                     tried++;
+                 }

@@ -1,0 +1,79 @@
+--- a/Assets/VirtualHand/Tests/PlayMode/KitchenHullCheck.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/KitchenHullCheck.cs
+@@ -191,6 +191,11 @@
+             int last=-1,through=0,queries=0,opening=0,approach=0;
+             float depth=0;
+             MeshCollider[] surfaces=null;
++            int[,,] hits=new int[2,2,3];
++            float[,,] maxima=new float[2,2,3];
++            int[,,] near=new int[2,2,3];
++            var potato=lab.ManualTargets.Single(t=>t.objectId==603).transform;
++            string output=System.Environment.GetEnvironmentVariable("NEURALIFE_FINE_PINCH_EVIDENCE_DIR");
+             try
+             {
+                 while(app.Running && !app.Completed)
+@@ -211,6 +216,9 @@
+                     }
+                     bool before=app.Frame>=170 && app.Frame<=248;
+                     if(!before && remaining[0]+remaining[1]==0)continue;
++                    bool inspect=app.Frame==225 || app.Frame==245 || remaining[0]==12 || remaining[1]==12;
++                    if(inspect && !string.IsNullOrEmpty(output))
++                        R19.PhysicalGraspLabScenePlayModeTests.CaptureScene(lab.experimentCamera,output,$"cut-skin-{app.Frame}.png");
+                     if(surfaces==null)surfaces=Object.FindObjectsByType<MeshCollider>(FindObjectsInactive.Exclude,FindObjectsSortMode.None)
+                         .Where(m=>m.name=="Tail hull" || m.name=="Slice hull" || m.name=="Chef knife").ToArray();
+                     Assert.AreEqual(before?2:5,surfaces.Length);
+@@ -227,6 +235,30 @@
+                             var vertices=surface.sharedMesh.vertices;
+                             foreach(var p in vertices)center+=p;
+                             center=surface.transform.TransformPoint(center/vertices.Length);
++                            int phase=before?0:1;
++                            int part=surface.name=="Tail hull"?0:surface.name=="Chef knife"?1:2;
++                            if(inspect && h==0 && part==0)
++                            {
++                                // Rigid counterfactual about the original sphere centre.
++                                // Do not write the hand, collider or trial score.
++                                Vector3 pivot=potato.position;
++                                for(int yaw=-100;yaw<=120;yaw+=5)
++                                {
++                                    Quaternion turn=Quaternion.AngleAxis(yaw,Vector3.up);
++                                    int overlap=0;
++                                    float widest=0;
++                                    for(int k=0;k<skin.Count;k++)
++                                    {
++                                        var v=pivot+turn*(skin[k]-pivot);
++                                        if(!bounds.Contains(v))continue;
++                                        var n=(v-center).normalized;
++                                        if(!surface.Raycast(new Ray(v+.4f*n,-n),out var hit,.8f))continue;
++                                        float m=Vector3.Dot(hit.point-v,hit.normal);
++                                        if(m>NoiseM){overlap++;widest=Mathf.Max(m,widest);}
++                                    }
++                                    Debug.Log($"[CutYaw] frame={app.Frame} yaw={yaw} inside={overlap} mm={1000*widest:F4}");
++                                }
++                            }
+                             for(int k=0;k<skin.Count;k++)
+                             {
+                                 var p=skin[k];
+@@ -239,8 +271,11 @@
+                                 if(!float.IsFinite(d))Assert.Fail("Invalid convex surface distance");
+                                 if(d<=NoiseM)continue;
+                                 if(before)approach++;else opening++;
++                                hits[phase,h,part]++;
++                                if((surface.ClosestPoint(p)-p).sqrMagnitude<=NoiseM*NoiseM)near[phase,h,part]++;
++                                maxima[phase,h,part]=Mathf.Max(maxima[phase,h,part],d);
+                                 if(through++==0 || d>depth+.0001f)
+-                                    Debug.Log($"[FreeSurface] frame={app.Frame} step={last} hand={h} surface={surface.name} vertex={k} depthMm={1000*d:F5}");
++                                    Debug.Log($"[FreeSurface] frame={app.Frame} step={last} hand={h} surface={surface.name} vertex={k} depthMm={1000*d:F5} localMm={surface.transform.parent.InverseTransformPoint(p)*1000:F3} deltaMm={(surface.ClosestPoint(p)-p).magnitude*1000:F5}");
+                                 depth=Mathf.Max(depth,d);
+                             }
+                         }
+@@ -249,6 +284,10 @@
+                 }
+                 Assert.True(app.Completed && app.Scored && !menu.HasAnyBinding,app.Message);
+                 Debug.Log($"[FreeSurface] releaseSteps={count[0]}/{count[1]} rays={queries} entry={approach} open={opening} maxMm={1000*depth:F5}");
++                for(int phase=0;phase<2;phase++)
++                for(int h=0;h<2;h++)
++                for(int part=0;part<3;part++)
++                    Debug.Log($"[FreePart] release={phase} hand={h} part={part} inside={hits[phase,h,part]} confirmed={near[phase,h,part]} maxMm={1000*maxima[phase,h,part]:F5}");
+                 Assert.AreEqual(12,count[0]);
+                 Assert.AreEqual(12,count[1]);
+                 Assert.Positive(queries);

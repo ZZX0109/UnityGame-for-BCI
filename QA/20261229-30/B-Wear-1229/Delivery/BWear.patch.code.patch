@@ -1,0 +1,1485 @@
+diff --git a/Assets/VirtualHand/Experiments/R6/Shared/BBrace.cs b/Assets/VirtualHand/Experiments/R6/Shared/BBrace.cs
+new file mode 100644
+index 00000000..37682f29
+--- /dev/null
++++ b/Assets/VirtualHand/Experiments/R6/Shared/BBrace.cs
+@@ -0,0 +1,239 @@
++using System;
++using System.Collections.Generic;
++using UnityEngine;
++
++namespace Neuralife.Integration
++{
++    // All dimensions below are for visual proxies in metres. Pins are generated about
++    // the calibrated joint axes, not about the mesh bounds. No writes to source bones.
++    public sealed class BBrace : IDisposable
++    {
++        readonly Transform fore,wrist,mcp,pip,dip;
++        readonly Quaternion wristBasis,armBasis;
++        readonly Vector3 axis0,axis1;
++        readonly List<Transform> parts=new List<Transform>();
++        readonly List<MeshRenderer> renderers=new List<MeshRenderer>();
++        readonly List<bool> marks=new List<bool>();
++        readonly Transform root;
++        readonly List<Transform> bars=new List<Transform>();
++        readonly List<Vector3> vertices=new List<Vector3>();
++        readonly Material steel,teal,ink,gold,signal;
++        readonly Mesh plate,pin,cuff;
++        int next;
++        public float GapMm{get;private set;}
++        public float Angle{get;private set;}
++        public float DriftMm{get;private set;}
++        public Vector3 Hub{get;private set;}
++        public Vector3 IndexPin{get;private set;}
++        public Vector3 EndPin{get;private set;}
++        public Vector3 DistalPin{get;private set;}
++        readonly Vector3 mountLocal;
++        public float HeightMm=23;
++        public float CuffOffsetMm=0;
++        static Material Finish(Color c,float metallic,float gloss)
++        {
++            var material=new Material(Resources.Load<Shader>("BWearStudio")){color=c};
++            material.SetFloat("_Metallic",metallic);
++            material.SetFloat("_Glossiness",gloss);
++            return material;
++        }
++
++        // Sweep a chamfered rectangle, a round axle or a split annular band along Z.
++        static Mesh Section(int shape)
++        {
++            var loop=new List<Vector2>();
++            if(shape==0)
++            {
++                for(int corner=0;corner<4;corner++)
++                for(int j=0;j<=4;j++)
++                {
++                    float t=(corner+j/4f)*Mathf.PI*.5f;
++                    var center=new Vector2(corner==0||corner==3?.38f:-.38f,corner<2?.38f:-.38f);
++                    loop.Add(center+new Vector2(Mathf.Cos(t),Mathf.Sin(t))*.12f);
++                }
++            }
++            else if(shape==1)
++            {
++                for(int j=0;j<40;j++)
++                {
++                    float t=j*Mathf.PI/20;loop.Add(new Vector2(Mathf.Cos(t),Mathf.Sin(t))*.5f);
++                }
++            }
++            else
++            {
++                for(int j=0;j<=40;j++)
++                {
++                    float t=(-55+290*j/40f)*Mathf.Deg2Rad;loop.Add(new Vector2(Mathf.Cos(t),Mathf.Sin(t))*.5f);
++                }
++                for(int j=40;j>=0;j--)loop.Add(loop[j]*.875f);
++            }
++            var v=new List<Vector3>();var triangles=new List<int>();
++            void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d)
++            {
++                int i=v.Count;v.Add(a);v.Add(b);v.Add(c);v.Add(d);
++                triangles.AddRange(new[]{i,i+1,i+2,i,i+2,i+3});
++            }
++            Vector3 P(int i,float z)=>new Vector3(loop[i].x,loop[i].y,z);
++            for(int i=0;i<loop.Count;i++)
++            {
++                int j=(i+1)%loop.Count;
++                Quad(P(i,-.5f),P(j,-.5f),P(j,.5f),P(i,.5f));
++            }
++            for(int side=-1;side<=1;side+=2)
++            {
++                float z=side*.5f;
++                int n=shape==2?40:loop.Count;
++                for(int i=0;i<n;i++)
++                {
++                    int j=(i+1)%loop.Count;
++                    Vector3 a=P(i,z),b=P(j,z);
++                    Vector3 c=shape==2?P(81-j,z):Vector3.forward*z;
++                    Vector3 d=shape==2?P(81-i,z):c;
++                    if(side==1)Quad(a,b,c,d);else Quad(d,c,b,a);
++                }
++            }
++            var mesh=new Mesh{name="B · 代理件截面"};
++            mesh.SetVertices(v);mesh.SetTriangles(triangles,0);mesh.RecalculateNormals();mesh.RecalculateBounds();
++            return mesh;
++        }
++        public BBrace(Transform parent,Transform forearm,Transform palm,Transform index,
++            Transform middle,Transform distal,Quaternion zero)
++        {
++            root=parent;fore=forearm;wrist=palm;mcp=index;pip=middle;dip=distal;
++            mountLocal=fore.InverseTransformPoint(wrist.position);
++            wristBasis=Quaternion.Inverse(wrist.rotation)*zero;
++            armBasis=Quaternion.Inverse(fore.rotation)*Quaternion.LookRotation(wrist.position-fore.position,zero*Vector3.up);
++            axis0=mcp.InverseTransformDirection(zero*Vector3.right);
++            axis1=pip.InverseTransformDirection(zero*Vector3.right);
++            steel=Finish(new Color(.78f,.85f,.9f),.36f,.54f);
++            teal=Finish(new Color(.025f,.53f,.57f),.28f,.58f);
++            ink=Finish(new Color(.087f,.135f,.19f),.18f,.36f);
++            gold=Finish(new Color(1,.59f,.11f),.35f,.48f);
++            signal=Finish(new Color(1,.2f,.08f),0,.4f);
++            plate=Section(0);pin=Section(1);cuff=Section(2);
++        }
++        Transform Part(string label,Mesh mesh,Material mat,Vector3 pos,Quaternion rot,Vector3 size,bool inspect=false)
++        {
++            if(next==parts.Count)
++            {
++                var go=new GameObject(label){layer=BWearPreview.Layer};
++                go.transform.SetParent(root,false);
++                go.AddComponent<MeshFilter>().sharedMesh=mesh;
++                var rend=go.AddComponent<MeshRenderer>();rend.sharedMaterial=mat;rend.enabled=false;
++                if(label=="P09 · 浮动导杆"||label=="P10 · 食指近节"||label=="中节随动")bars.Add(go.transform);
++                parts.Add(go.transform);renderers.Add(rend);marks.Add(inspect);
++            }
++            var t=parts[next++];t.SetPositionAndRotation(pos,rot);t.localScale=size;
++            return t;
++        }
++        void Bar(string id,Vector3 a,Vector3 b,Vector3 up,float width,float thick,Material mat)
++        {
++            Part(id,plate,mat,(a+b)*.5f,Quaternion.LookRotation(b-a,up),new Vector3(width,thick,(b-a).magnitude));
++        }
++        void Axle(string id,Vector3 center,Vector3 axis,float radius,float depth)
++        {
++            var q=Quaternion.FromToRotation(Vector3.forward,axis);
++            Part(id,pin,ink,center,q,new Vector3(radius,radius,depth));
++            for(int i=-1;i<=1;i+=2)
++            {
++                var face=center+axis*i*depth*.5f;
++                Part("垫圈",pin,gold,face,q,new Vector3(.78f*radius,.78f*radius,.0015f));
++                Part("轴心",pin,steel,face+axis*i*.0009f,q,new Vector3(.42f*radius,.42f*radius,.001f));
++            }
++            Part("检查 · 铰轴",pin,signal,center,q,new Vector3(.0016f,.0016f,depth+.024f),true);
++        }
++        public void Visible(bool visible,bool inspect)
++        {
++            for(int j=0;j<renderers.Count;j++)renderers[j].enabled=visible&&(!marks[j]||inspect);
++        }
++        public void Follow()
++        {
++            next=0;
++            var arm=fore.rotation*armBasis;
++            var hand=wrist.rotation*wristBasis;
++            var w=wrist.position;
++            var along=arm*Vector3.forward;var top=arm*Vector3.up;
++            var up=hand*Vector3.up;var right=hand*Vector3.right;var fwd=hand*Vector3.forward;
++            var shift=along*(CuffOffsetMm*.001f);
++            var mount=fore.TransformPoint(mountLocal);
++            var band=mount+shift-along*.09f;
++            var socket=mount+shift-along*.023f;
++            Part("P01 · 前臂固定环",cuff,ink,band,arm,new Vector3(.091f,.083f,.046f));
++            Part("P02 · 前臂锁带",cuff,teal,band,arm,new Vector3(.094f,.085f,.024f));
++            var support=Part("P03 · 腕托",cuff,steel,socket,arm,new Vector3(.077f,.067f,.027f));
++            Part("腕托衬垫",cuff,ink,socket,arm,new Vector3(.071f,.061f,.032f));
++            Bar("P04 · 近端脊架",band+top*.045f,socket+top*.036f,top,.033f,.009f,steel);
++            Bar("近端嵌条",band+top*.050f,socket+top*.041f,top,.011f,.002f,teal);
++            Hub=mount+top*.035f;
++            Bar("P05 · 腕铰座",socket+top*.036f,Hub,top,.022f,.009f,ink);
++            Axle("P06 · 腕铰",Hub,arm*Vector3.right,.017f,.033f);
++            var basePin=w+up*.032f+fwd*.03f;
++            Bar("P07 · 腕桥",Hub,basePin,up,.021f,.008f,teal);
++            var cover=w+up*.027f+fwd*.05f;
++            Part("P08 · 掌背板",plate,steel,cover,hand,new Vector3(.067f,.007f,.058f));
++            Part("背板嵌件",plate,teal,cover+up*.004f,hand,new Vector3(.041f,.003f,.047f));
++            for(int j=0;j<3;j++)
++                Part("散热槽",plate,ink,cover+up*.0057f+fwd*(j-1)*.008f,hand,new Vector3(.022f,.001f,.003f));
++            var a=mcp.position;var b=pip.position;var c=dip.position;
++            var x=mcp.TransformDirection(axis0);var y=pip.TransformDirection(axis1);
++            var n=Vector3.Cross(b-a,x).normalized;
++            var n2=Vector3.Cross(c-b,y).normalized;
++            float h=.001f*HeightMm;
++            IndexPin=a+h*n;
++            // A sliding guide seats the PIP hole on the outer angular bisector.
++            // Limit travel before the two segment normals approach opposition.
++            var bisector=(n+n2).normalized;
++            float travel=h/Mathf.Max(.8f,Vector3.Dot(n,bisector));
++            EndPin=b+bisector*travel;
++            var anchor=cover-right*.024f+fwd*.018f+up*.006f;
++            Bar("P09 · 浮动导杆",anchor,IndexPin,up,.012f,.006f,ink);
++            Bar("P10 · 食指近节",IndexPin,EndPin,n,.012f,.005f,teal);
++            Bar("指背刻线",IndexPin+.003f*n,EndPin+.003f*n,n,.003f,.001f,steel);
++            Axle("MCP 孔",IndexPin,x,.013f,.015f);
++            Axle("PIP 孔",EndPin,y,.012f,.014f);
++            var distal=DistalPin=Vector3.Lerp(b,c,.68f)+n2*h;
++            Bar("中节随动",EndPin,distal,n2,.009f,.004f,steel);
++            Part("指套",cuff,teal,distal-n2*h,Quaternion.LookRotation(c-b,n2),new Vector3(.025f,.024f,.011f));
++            Bar("指套座",distal,distal-n2*(h-.011f),c-b,.008f,.007f,ink);
++            float Gap(Vector3 u,Vector3 v,Vector3 p,Vector3 q)=>
++                BHandRig.Distance(u,v,p,q,out _,out _)-.009f-.003f;
++            GapMm=1000*Mathf.Min(Mathf.Min(Gap(IndexPin,EndPin,a,b),Gap(IndexPin,EndPin,b,c)),
++                Mathf.Min(Gap(EndPin,distal,a,b),Gap(EndPin,distal,b,c)));
++            Angle=Vector3.SignedAngle(b-a,c-b,x);
++            DriftMm=1000*Vector3.Distance(support.position-shift+along*.023f,w);
++        }
++        // Distances from baked skin vertices to oriented boxes enclosing the three
++        // index bars. A negative sample is retained. Unmeasured joints and surfaces
++        // are not inferred to be clear from this diagnostic.
++        public float SkinBoxGap(Mesh mesh,Matrix4x4 skinToWorld)
++        {
++            mesh.GetVertices(vertices);
++            float min=float.PositiveInfinity;
++            foreach(var bar in bars)
++            {
++                Matrix4x4 map=bar.worldToLocalMatrix*skinToWorld;
++                var scale=bar.lossyScale;
++                foreach(var point in vertices)
++                {
++                    var p=map.MultiplyPoint3x4(point);
++                    float x=(Mathf.Abs(p.x)-.5f)*scale.x;
++                    float y=(Mathf.Abs(p.y)-.5f)*scale.y;
++                    float z=(Mathf.Abs(p.z)-.5f)*scale.z;
++                    float max=Mathf.Max(x,Mathf.Max(y,z));
++                    if(max>=min)continue;
++                    if(max<=0)min=max;
++                    else
++                    {
++                        var v=new Vector3(Mathf.Max(x,0),Mathf.Max(y,0),Mathf.Max(z,0));
++                        min=Mathf.Min(min,v.magnitude);
++                    }
++                }
++            }
++            return 1000*min;
++        }
++        public void Dispose()
++        {
++            foreach(var o in new UnityEngine.Object[]{plate,pin,cuff,steel,ink,gold,teal,signal})BWearPreview.Release(o);
++        }
++    }
++}
+diff --git a/Assets/VirtualHand/Experiments/R6/Shared/BCup.cs b/Assets/VirtualHand/Experiments/R6/Shared/BCup.cs
+index 3e83636c..0ae97dcd 100644
+--- a/Assets/VirtualHand/Experiments/R6/Shared/BCup.cs
++++ b/Assets/VirtualHand/Experiments/R6/Shared/BCup.cs
+@@ -49,25 +49,66 @@ namespace Neuralife.Integration
+             hand=new Vector3(-.07f,.05f,.03f);
+             for(int j=3;j<20;j+=4)q[j]=.5f;
+         }
++        // Explicit opt-in for an independent simulation. The manual and saved
++        // joint-cup/1 replay constructors keep their original response functions.
++        BProgressAid progress;
++        bool experiment,pausedEffort,locked,limited;
++        internal static BCup Study(BFit profile,float s,int policy,int dwellMs)
++        {
++            if(policy<0||policy>2)throw new ArgumentOutOfRangeException(nameof(policy));
++            return new BCup(profile,s,policy!=0){experiment=true,
++                progress=policy==2?new BProgressAid(dwellMs):null};
++        }
++
++        Tick lastObservation;
++        internal Tick ReplayStep(DualPanel.InputRow input,int ms,bool stalled,bool tracked)
++        {
++            if(!experiment||locked)throw new InvalidOperationException("试次已锁止");
++            string invalid=!tracked?"tracking_lost":input==null||ms-input.ms>250?"timeout":
++                input.side!=fit.side?"side":input.command=="STOP"?"STOP":null;
++            if(invalid!=null)
++            {
++                locked=true;
++                if(lastObservation==null)throw new InvalidDataException(invalid);
++                var stop=JsonUtility.FromJson<Tick>(JsonUtility.ToJson(lastObservation));
++                stop.ms=ms;stop.reason="锁止，无新请求";stop.fault=invalid;
++                stop.aid=stop.active=Vector3.zero;stop.complete=false;
++                stop.assist=new float[20];stop.request=Array.Empty<float>();
++                return stop;
++            }
++            pausedEffort=stalled;
++            try{return lastObservation=Step(input,ms);}
++            catch{locked=true;throw;}
++        }
+         float Response(int j,float actual,float goal,bool withdraw,out float active,out float aid){
+             float error=goal-actual,limit=j<3?.001f:.008f;
+-            active=error*strength;
++            active=pausedEffort?0:error*strength;
+             bool reverse=(goal-priorGoal[j])*error<0;
+             bool slow=Mathf.Abs(error)>limit && (actual-prior[j])*Mathf.Sign(error)<Mathf.Abs(error)*.12f;
+             float before=priorGoal[j]-prior[j];
+             if(observe&&last>0&&gain[j]==0&&before*error>0&&Mathf.Abs(before)>1e-9f &&
+                (actual-prior[j])/(.01f*before)>=8.5f)slow=false;
+             bool allow=enabled && !withdraw && strength>0 && !reverse;
+-            stalled[j]=allow && slow?stalled[j]+.01f:0;
+-            bool request=stalled[j]>=.05f || (gain[j]>0 && slow);
+-            gain[j]=allow?Mathf.MoveTowards(gain[j],request?.55f:0,request?.055f:.09f):0;
++            if(progress!=null)gain[j]=progress.Gain(j,error,before,actual-prior[j],allow);
++            else
++            {
++                stalled[j]=allow && slow?stalled[j]+.01f:0;
++                bool request=stalled[j]>=.05f || (gain[j]>0 && slow);
++                gain[j]=allow?Mathf.MoveTowards(gain[j],request?.55f:0,request?.055f:.09f):0;
++            }
++            if(progress!=null&&progress.LimitRecovery(j,active))
++            {
++                limited=true;
++                active=Mathf.Clamp(active,-.16f/18,.16f/18);
++            }
+             aid=error*gain[j];
+             if(j<3)aid=Mathf.Sign(aid)*Mathf.Min(Mathf.Abs(aid),Mathf.Max(0,.16f/18-Mathf.Abs(active)));
++            progress?.Delivered(j,aid*.18f);
+             prior[j]=actual;priorGoal[j]=goal;
+             return actual+Mathf.Clamp((active+aid)*.18f,-Mathf.Abs(error),Mathf.Abs(error));
+         }
+         public Tick Step(DualPanel.InputRow f,int ms){
+-            if(fault!=""||ms!=last+10||f.ms>ms||ms-f.ms>250||f.side!=fit.side ||
++            if(locked||f==null||fault!=""||ms!=last+10||f.ms>ms||ms-f.ms>250||f.side!=fit.side ||
+                (f.command!="CLOSE" && f.command!="OPEN" && f.command!="HOLD"))
+                 throw new InvalidDataException("输入已失效");
+             Validate(f);
+@@ -76,6 +117,8 @@ namespace Neuralife.Integration
+             var rot=f.rotation==null||f.rotation.Length==0?Quaternion.identity:
+                 new Quaternion(f.rotation[0],f.rotation[1],f.rotation[2],f.rotation[3]);
+             bool open=f.command=="OPEN",withdraw=held&&open;
++            limited=false;
++            progress?.Begin(phase,pads,held,open,released);
+             var a=Vector3.zero;var b=Vector3.zero;
+             for(int k=0;k<3;k++){
+                 hand[k]=Response(k,hand[k],goal[k],withdraw||released,out float active,out float aid);
+@@ -132,7 +175,7 @@ namespace Neuralife.Integration
+                 request=(float[])f.controls.Clone(),hand=hand,goal=goal,item=position,pads=pads,
+                 lost=priorOwner?previous&~pads:0,held=held,table=table,holdId=holdId,phase=phase,
+                 open=open,released=released,settled=settled,slip=slip,fault=fault,active=a,aid=b,
+-                reason=open?"open":(b.sqrMagnitude>0||Array.Exists(extra,x=>x!=0))?"progress":"none",
++                reason=limited?"recovery_limit":open?"open":(b.sqrMagnitude>0||Array.Exists(extra,x=>x!=0))?"progress":"none",
+                 complete=phase==10&&settled>=400&&placed&&released&&fault==""};
+         }
+         public static void Validate(DualPanel.InputRow f){
+diff --git a/Assets/VirtualHand/Experiments/R6/Shared/BPractice.cs b/Assets/VirtualHand/Experiments/R6/Shared/BPractice.cs
+index d5dfcef8..eacaddc3 100644
+--- a/Assets/VirtualHand/Experiments/R6/Shared/BPractice.cs
++++ b/Assets/VirtualHand/Experiments/R6/Shared/BPractice.cs
+@@ -7,6 +7,62 @@ namespace Neuralife.Integration
+     // All writes below are local evidence. EX06 reads a finished comparison only.
+     public sealed class BPractice
+     {
++        BWearPanel wearable;
++        BStudy study;
++        int example=1,method=2,dwell=60;
++        bool experiments;
++        byte[] synthetic;
++        void WearButton()
++        {
++            if(GUILayout.Button(wearable?"关闭三维穿戴预览":"打开三维穿戴预览  ·  Elena 右臂  /  代理件",GUILayout.Height(30)))
++            {
++                if(wearable){wearable.Close();wearable=null;}
++                else wearable=BWearPanel.Open(p);
++            }
++        }
++        void Demo()
++        {
++            var raw=BWearSample.Capture();
++            var original=BCup.Compare(raw,new BFit{subject="B.demo.M"},.55f,"EX03 合成示例");
++            verified=pair=BCup.ReadVerified(original,raw);
++            synthetic=raw;inputPath="";study=null;view.Reset();Seek(0);
++            message="内置合成抓杯 · 只读副本，未覆盖本机记录";
++        }
++        void Experiments()
++        {
++            experiments=GUILayout.Toggle(experiments,"助力策略实验  /  独立副本  ·  10 ms 每帧");
++            if(!experiments)
++            {
++                if(study!=null)
++                {
++                    pair=verified;study=null;play=false;x=y=null;clock=0;cursor=0;
++                    if(pair==null&&wearable){wearable.Close();wearable=null;}
++                    message=pair==null?"已关闭实验":"已恢复原始对照";
++                }
++                return;
++            }
++            example=GUILayout.Toolbar(example,BStudy.Examples);
++            dwell=10*Mathf.RoundToInt(BView.Slider("持续落后 ms",dwell,20,300,"F0")/10);
++            using(new GUILayout.HorizontalScope())
++            {
++                if(GUILayout.Button("重算所选合成场景"))
++                {study=BStudy.Example(example,dwell);pair=study.View(method);Seek(0);message="只读实验 · 合成输入";}
++                GUI.enabled=verified!=null&&synthetic==null&&!p.State.stopped;
++                if(GUILayout.Button("重算已核对的本机输入"))
++                {study=BStudy.FromVerified(verified,File.ReadAllBytes(inputPath),dwell);pair=study.View(method);Seek(0);message="只读实验 · 本机输入";}
++                GUI.enabled=!p.State.stopped;
++            }
++            if(study==null)return;
++            GUILayout.Label($"{study.Sample}   ·   已计算 {study.Dwell} ms   ·   标定 {study.FitHash.Substring(0,12)}   ·   右侧为选择的策略");
++            GUILayout.Label("策略          首入 / 首退帧       助力 / 限速 ms    腕位峰差       丢指帧数（含张手）       结果");
++            for(int k=0;k<3;k++)
++            {
++                var a=study.measures[k];
++                GUILayout.Label($"{BStudy.Methods[k]}      {a.enter} / {a.exit}           {a.totalMs} / {a.limitMs}          {a.peakMm:F2} mm            {a.losses}             {a.outcome}");
++            }
++            int next=1+GUILayout.Toolbar(method-1,new[]{"无助力  /  原计时","无助力  /  进展按需"});
++            if(next!=method){method=next;pair=study.View(method);Seek(cursor);}
++        }
+         readonly DualPanel p;
+         readonly BView view=new BView();
+         BFit fit=new BFit();
+@@ -46,7 +102,10 @@ namespace Neuralife.Integration
+             return path;
+         }
+         public BPractice(DualPanel parent){p=parent;}
+-        public void Stop(){active=play=false;record=null;}
++        public void Stop(){
++            active=play=false;record=null;
++            if(wearable){wearable.Close();wearable=null;}
++        }
+         public void WristRotation(){
+             view.Euler.x=BView.Slider("腕 X °",view.Euler.x,-90,90);
+             view.Euler.y=BView.Slider("腕 Y °",view.Euler.y,-90,90);
+@@ -135,7 +194,7 @@ namespace Neuralife.Integration
+             }
+             if(capture==null)throw new IOException("缺少匹配的原始采样，未载入");
+             var replay=BCup.ReadVerified(data,File.ReadAllBytes(capture));
+-            inputPath=capture;
++            inputPath=capture;synthetic=null;study=null;
+             verified=pair=replay;view.Reset();Seek(0);
+             message="已核对原始输入并独立重算 · "+path;
+         }
+@@ -143,7 +202,7 @@ namespace Neuralife.Integration
+             if(verified==null)return;
+             faultMode=GUILayout.Toolbar(faultMode,new[]{"断流超时","错侧","主动停止","失去动力"});
+             if(GUILayout.Button("在当前帧注入 · 独立副本")){
+-                var copy=BCup.ReadVerified(verified,File.ReadAllBytes(inputPath));
++                var copy=BCup.ReadVerified(verified,synthetic??File.ReadAllBytes(inputPath));
+                 BCup.Interrupt(copy,cursor,faultMode);
+                 pair=copy;Seek(cursor);
+                 message="故障副本 · 停后新请求 0 · 不计完成 · 停后物体轨迹仅掉电时作自由落体估计";
+@@ -271,12 +330,25 @@ namespace Neuralife.Integration
+                 if(p.Playing)p.Toggle();
+             }
+             if(!Visible)return false;
+-            GUILayout.Label("joint-cup/1   ·   逐关节   ·   解析接触代理   ·   原生抓取未测   ·   无实体输出");
++            GUILayout.Label((study!=null?"B-study/1":"joint-cup/1")+"   ·   逐关节   ·   解析接触代理   ·   原生抓取未测   ·   无实体输出");
+             try{
+                 if(p.Page>=5){
++                    using(new GUILayout.HorizontalScope()){
+                     if(GUILayout.Button("载入最近一次重算 · 只读"))Load(Latest(".pair.json"));
++                    if(GUILayout.Button("内置合成抓杯 · 不覆盖记录"))Demo();
++                    }
++                    if(p.Page==5)Experiments();
++                    if(p.Page==6&&verified!=null&&GUILayout.Button("跳到双路离桌")){
++                        int n=verified.none.FindIndex(t=>t.held&&!t.table&&t.item.y>.025f&&
++                            t.ms/10<verified.need.Count&&verified.need[t.ms/10].held&&!verified.need[t.ms/10].table);
++                        if(n>=0){pair=verified;Seek(n);}else message="未找到双路有效持杯离桌帧";
++                    }
+                     if(p.Page==6)FaultPanel();
+                 }else if(!active){
++                    if(p.Page==1){
++                        WearButton();
++                        if(wearable)wearable.Draw(p.State.controls,Quaternion.Euler(view.Euler),fit.side,false);
++                    }
+                     Profile(p.Page==1);
+                     if(p.Page==2){
+                         strength=BView.Slider("合成强度",strength,0,1);
+@@ -295,10 +367,19 @@ namespace Neuralife.Integration
+                     }
+                 }
+                 if(active||pair!=null){
+-                    using(new GUILayout.HorizontalScope()){Show(x,"无助力");Show(y,"按需");}
++                    using(new GUILayout.HorizontalScope()){Show(x,"无助力");Show(y,study!=null?BStudy.Methods[method]:"按需");}
+                     need=GUILayout.Toolbar(need?1:0,new[]{"显示无助力","显示按需"})==1;
+                 }
+                 var t=need?y:x;
++                if(p.Page>=5&&t!=null&&pair!=null){
++                    WearButton();
++                    if(wearable)
++                    {
++                        if(t.fault=="timeout"||t.fault=="tracking_lost"||t.fault=="side"||t.fault=="STOP")
++                            GUILayout.Label("输入失效 · 已停止显示，回到有效帧后可查看");
++                        else wearable.Draw(t.q,t.wrist,pair.fit.side,true);
++                    }
++                }
+                 if(t!=null)view.Inspect(pair!=null?pair.fit:fit,t.q,t.hand,t.wrist,t.item,t.ms/10);
+                 else if(p.Page<5 && !(glove&&drop)){
+                     var preview=fit;
+diff --git a/Assets/VirtualHand/Experiments/R6/Shared/BProgressAid.cs b/Assets/VirtualHand/Experiments/R6/Shared/BProgressAid.cs
+new file mode 100644
+index 00000000..b7c556e6
+--- /dev/null
++++ b/Assets/VirtualHand/Experiments/R6/Shared/BProgressAid.cs
+@@ -0,0 +1,68 @@
++using System;
++using UnityEngine;
++
++namespace Neuralife.Integration
++{
++    // One controller per simulated trial. Progress is estimated from the previous
++    // movement after subtracting the delivered assist, not from future targets.
++    public sealed class BProgressAid
++    {
++        readonly int delay;
++        readonly float[] motion=new float[23], previousAid=new float[23], level=new float[23];
++        readonly int[] behind=new int[23];
++        readonly bool[] engaged=new bool[23];
++        readonly bool[] recovery=new bool[3];
++        bool permitted,carrying;
++        public BProgressAid(int dwellMs)
++        {
++            if(dwellMs<20||dwellMs>500||dwellMs%10!=0)throw new ArgumentOutOfRangeException(nameof(dwellMs));
++            delay=dwellMs/10;
++        }
++        public void Begin(int phase,int pads,bool held,bool open,bool released)
++        {
++            int fingers=0;
++            for(int i=1;i<5;i++)fingers+=(pads>>i)&1;
++            bool support=held&&(pads&1)!=0&&fingers>=3;
++            carrying=phase>=5&&phase<=7&&support;
++            permitted=!open&&!released&&phase>=2&&phase<=7&&(phase<5||support);
++        }
++        public float Gain(int i,float error,float lastError,float moved,bool allow)
++        {
++            if(!permitted||!allow||lastError*error<0)
++            {
++                if(i<3)recovery[i]=false;
++                behind[i]=0;level[i]=motion[i]=previousAid[i]=0;engaged[i]=false;
++                return 0;
++            }
++            float enter=i<3?.0018f:.017f;
++            float exit=i<3?.0007f:.006f;
++            float distance=Mathf.Abs(error);
++            if(Mathf.Abs(lastError)>exit)
++            {
++                float progress=Mathf.Clamp((moved-previousAid[i])/lastError,-.2f,.25f);
++                motion[i]=Mathf.Lerp(motion[i],progress,.45f);
++            }
++            else motion[i]=0;
++            // A descending wrist with confirmed support has less time to settle than
++            // unconstrained reaching. Never delay or override a release command.
++            bool lowering=carrying&&i==1&&error<0;
++            bool lag=distance>enter&&motion[i]<(lowering?.090f:.078f);
++            behind[i]=lag?behind[i]+1:0;
++            if(behind[i]>=delay)engaged[i]=true;
++            if(distance<exit||motion[i]>(lowering?.097f:.09f))engaged[i]=false;
++            level[i]=Mathf.MoveTowards(level[i],engaged[i]?.55f:0f,engaged[i]?.055f:.09f);
++            if(i<3&&carrying&&engaged[i])recovery[i]=true;
++            return level[i];
++        }
++        // Keep the simulated wrist inside the existing per-axis slew budget during
++        // catch-up. Only after sustained lag while carrying, never during withdrawal.
++        public bool LimitRecovery(int i,float active)
++        {
++            if(i>=3||!carrying||!permitted||!recovery[i])return false;
++            if(Mathf.Abs(active)>.16f/18)return true;
++            if(!engaged[i]&&level[i]<=0&&Mathf.Abs(active)<.08f/18)recovery[i]=false;
++            return false;
++        }
++        public void Delivered(int i,float amount){previousAid[i]=amount;}
++    }
++}
+diff --git a/Assets/VirtualHand/Experiments/R6/Shared/BStudy.cs b/Assets/VirtualHand/Experiments/R6/Shared/BStudy.cs
+new file mode 100644
+index 00000000..2d04f59a
+--- /dev/null
++++ b/Assets/VirtualHand/Experiments/R6/Shared/BStudy.cs
+@@ -0,0 +1,115 @@
++using System;
++using System.Linq;
++using System.Collections.Generic;
++using System.Text;
++using UnityEngine;
++
++namespace Neuralife.Integration
++{
++    // Work only on copies. No trial in this class can issue a real device command.
++    public sealed class BStudy
++    {
++        public static readonly string[] Examples={"正常","动作停滞","提前张手","断流","失追","错侧"};
++        public static readonly string[] Methods={"无助力","原计时","进展按需"};
++        public readonly List<BCup.Tick>[] paths=new[]{new List<BCup.Tick>(),new List<BCup.Tick>(),new List<BCup.Tick>()};
++        public readonly Stats[] measures=new Stats[3];
++        public readonly string Sample,Hash,FitHash,Session;
++        public readonly int Dwell,FirstDifference;
++        public readonly float Strength;
++        public readonly BFit Profile;
++        public readonly byte[] Input;
++        public const int StallFrom=2170,StallTo=2480,FaultFrame=234;
++        public sealed class Stats
++        {
++            public int enter=-1,exit=-1,totalMs,losses,limitMs,interventionMs;
++            public float peakMm,peakChannel;
++            public string outcome;
++            public bool complete;
++            public Stats(List<BCup.Tick> trace)
++            {
++                bool previous=false;
++                foreach(var t in trace)
++                {
++                    bool on=t.aid.sqrMagnitude>1e-16f||Array.Exists(t.assist,a=>Mathf.Abs(a)>1e-8f);
++                    if(enter<0&&on)enter=t.ms/10;
++                    if(exit<0&&previous&&!on)exit=t.ms/10;
++                    if(on)totalMs+=10;
++                    if(t.reason=="recovery_limit")limitMs+=10;
++                    if(on||t.reason=="recovery_limit")interventionMs+=10;
++                    if(t.lost!=0)losses++;
++                    if(t.request.Length==20)
++                    {
++                        peakMm=Mathf.Max(peakMm,1000*Vector3.Distance(t.hand,t.goal));
++                        for(int j=0;j<20;j++)peakChannel=Mathf.Max(peakChannel,Mathf.Abs(t.q[j]-t.request[j]));
++                    }
++                    previous=on;
++                }
++                var end=trace.Last();complete=end.complete;
++                outcome=complete?"complete":!string.IsNullOrEmpty(end.fault)?end.fault:"unfinished_stage_"+end.phase;
++            }
++        }
++
++        public static BStudy Example(int index,int dwell=60,float strength=.55f,int sampleMs=25)
++        {
++            if(index<0||index>=Examples.Length)throw new ArgumentOutOfRangeException(nameof(index));
++            return new BStudy(BWearSample.Capture(index==2,sampleMs),new BFit{subject="B.demo.M"},strength,index,dwell);
++        }
++        public static BStudy FromVerified(BCup.Comparison original,byte[] raw,int dwell)
++        {
++            var verified=BCup.ReadVerified(original,raw);
++            return new BStudy(raw,verified.fit,verified.strength,-1,dwell);
++        }
++        BStudy(byte[] raw,BFit m,float strength,int sample,int dwell)
++        {
++            Input=(byte[])raw.Clone();
++            Hash=BCup.Digest(Input);Strength=strength;Dwell=dwell;
++            string fitJson=JsonUtility.ToJson(m);
++            Profile=JsonUtility.FromJson<BFit>(fitJson);
++            FitHash=BCup.Digest(Encoding.UTF8.GetBytes(fitJson));
++            var doc=JsonUtility.FromJson<DualPanel.Snapshot>(Encoding.UTF8.GetString(Input));
++            Sample=sample<0?"本机已核对记录":"合成 · "+Examples[sample];Session=doc.session;
++            var rows=doc.recorded;
++            for(int k=0;k<paths.Length;k++)
++            {
++                var solver=BCup.Study(Profile,strength,k,dwell);
++                var path=paths[k];int i=0;
++                for(int t=0;t<=rows.Last().ms;t+=10)
++                {
++                    while(i+1<rows.Count&&rows[i+1].ms<=t)i++;
++                    bool loss=sample==3&&t>=FaultFrame*10-250;
++                    // Stop receiving new frames. Last valid sample at 2075 ms expires at 2330 ms.
++                    var input=loss?rows.Last(r=>r.ms<FaultFrame*10-250):rows[i];
++                    if(sample==5&&t==FaultFrame*10)
++                    {
++                        input=JsonUtility.FromJson<DualPanel.InputRow>(JsonUtility.ToJson(input));
++                        input.side=1-input.side;
++                    }
++                    var tick=solver.ReplayStep(input,t,sample==1&&t>=StallFrom&&t<StallTo,
++                        !(sample==4&&t==FaultFrame*10));
++                    path.Add(tick);
++                    if(tick.fault!="")break;
++                }
++                measures[k]=new Stats(path);
++            }
++            FirstDifference=First(paths[0],paths[2]);
++        }
++        public static int First(List<BCup.Tick> a,List<BCup.Tick> b)
++        {
++            int n=Math.Min(a.Count,b.Count);
++            for(int i=0;i<n;i++)
++                if(a[i].hand!=b[i].hand||!a[i].q.SequenceEqual(b[i].q)||a[i].phase!=b[i].phase||
++                   a[i].pads!=b[i].pads||a[i].fault!=b[i].fault)return i;
++            return a.Count==b.Count?-1:n;
++        }
++        public BCup.Comparison View(int policy)
++        {
++            if(policy<1||policy>2)throw new ArgumentOutOfRangeException(nameof(policy));
++            var baseline=paths[0];var candidate=paths[policy];
++            int failed=baseline.Concat(candidate).Where(t=>t.fault!="").Select(t=>t.ms).DefaultIfEmpty(-1).Min();
++            int f=First(baseline,candidate);
++            return new BCup.Comparison{schema="B-study/1",sourceSession=Session,sha256=Hash,fit=Profile,
++                strength=Strength,revision=Sample,policies="无助力 / "+Methods[policy],
++                none=baseline,need=candidate,first=f<0?-1:f*10,failure=failed};
++        }
++    }
++}
+diff --git a/Assets/VirtualHand/Experiments/R6/Shared/BWearPanel.cs b/Assets/VirtualHand/Experiments/R6/Shared/BWearPanel.cs
+new file mode 100644
+index 00000000..5c44c79e
+--- /dev/null
++++ b/Assets/VirtualHand/Experiments/R6/Shared/BWearPanel.cs
+@@ -0,0 +1,99 @@
++using UnityEngine;
++
++namespace Neuralife.Integration
++{
++    // The desk replaces DualPanel on F1/F5. Dispose this independent render target
++    // on the following frame even if the old panel never receives another callback.
++    public sealed class BWearPanel : MonoBehaviour
++    {
++        BWearPreview preview;
++        UnifiedDesk desk;
++        DualPanel owner;
++        int seen,mode=1,cam,pose;
++        float seconds;
++        bool autoPlay=true,tracking=true,manual;
++        readonly float[] controls=new float[20];
++        readonly float[] from=new float[20],to=new float[20];
++        public static BWearPanel Open(DualPanel owner)
++        {
++            var panel=new GameObject("B · 穿戴预览").AddComponent<BWearPanel>();
++            panel.owner=owner;
++            foreach(var host in FindObjectsOfType<UnifiedDesk>())
++                if(host.Panel==owner){panel.desk=host;break;}
++            try{panel.preview=new BWearPreview();panel.seen=Time.frameCount;return panel;}
++            catch{BWearPreview.Release(panel.gameObject);throw;}
++        }
++        public void Close()
++        {
++            if(preview==null)return;
++            preview.Dispose();preview=null;
++            BWearPreview.Release(gameObject);
++        }
++        void OnDestroy(){preview?.Dispose();preview=null;}
++        void LateUpdate()
++        {
++            if(owner.State.stopped||(desk?desk.Panel!=owner:Time.frameCount>seen+1))Close();
++        }
++        public void Draw(float[] input,Quaternion wrist,int side,bool replay)
++        {
++            seen=Time.frameCount;
++            if(preview==null)return;
++            using(new GUILayout.VerticalScope(GUI.skin.box))
++            {
++                GUILayout.Label(BWearPreview.Label+"    |    原手骨架与计分只读    ·    无设备连接");
++                using(new GUILayout.HorizontalScope())
++                {
++                    mode=GUILayout.Toolbar(mode,BWearPreview.Modes);
++                    cam=GUILayout.Toolbar(cam,new[]{"侧面","坐姿第一人称"});
++                }
++                if(side!=0){GUILayout.Label("缺少左侧支具映射。请选择右手，左手仍可使用原装配面板。");return;}
++                if(!replay)
++                {
++                    int choice=GUILayout.Toolbar(manual?2:autoPlay?1:0,new[]{"定格","循环 20 s","跟随下方手动通道"});
++                    manual=choice==2;autoPlay=choice==1;
++                    if(!manual)
++                    {
++                        int pick=GUILayout.Toolbar(pose,BWearPreview.Gestures);
++                        if(pick!=pose){autoPlay=false;pose=pick;seconds=pose*4;}
++                    }
++                }
++                using(new GUILayout.HorizontalScope())
++                {
++                    if(GUILayout.Button(tracking?"模拟失追":"恢复预览",GUILayout.Width(115)))tracking=!tracking;
++                    GUILayout.Label("坐姿视角仅供桌面预览。失追暂停显示，原始记录保持只读。");
++                }
++                if(!tracking){GUILayout.Label("已失追 · 停止显示旧姿态");return;}
++                var r=GUILayoutUtility.GetRect(160,920,170,Mathf.Min(484,Screen.height*.50f),GUILayout.ExpandWidth(true));
++                if(Event.current.type==EventType.Repaint)
++                {
++                    if(replay||manual)preview.Pose(input,wrist);
++                    else if(autoPlay)
++                    {
++                        seconds=(seconds+Mathf.Min(Time.unscaledDeltaTime,.1f))%20;
++                        pose=(int)(seconds/4);
++                        int previous=(pose+4)%5;
++                        int Gesture(int n)=>n==2?7:n==3?3:0;
++                        BHandRig.Gesture(Gesture(previous),from);BHandRig.Gesture(Gesture(pose),to);
++                        float t=Mathf.SmoothStep(0,1,Mathf.Clamp01((seconds-pose*4)/1.8f));
++                        for(int i=0;i<20;i++)controls[i]=Mathf.Lerp(from[i],to[i],t);
++                        float tilt=Mathf.Lerp(previous==1?1:0,pose==1?1:0,t);
++                        preview.Pose(controls,Quaternion.Euler(-25*tilt,0,15*tilt));
++                    }
++                    else preview.Sample(pose);
++                    preview.Render(mode,cam==1);
++                    GUI.DrawTexture(r,preview.Image,ScaleMode.ScaleToFit);
++                    GUI.Label(new Rect(r.x+12,r.y+8,r.width-24,26),
++                        "ELENA   /   右手   ·   代理件    "+(replay?"同源复盘":manual?"手动通道":BWearPreview.Gestures[pose]));
++                }
++                var b=preview.Brace;
++                GUILayout.Label($"食指近端指间角 {b.Angle:F1}°     连杆代理净空 {b.GapMm:F2} mm     腕托定位误差 {b.DriftMm:F3} mm     皮肤精确净空未知");
++                if(mode==2)
++                {
++                    b.HeightMm=BView.Slider("指背孔偏置 mm",b.HeightMm,12,24,"F1");
++                    b.CuffOffsetMm=BView.Slider("腕托轴向 mm",b.CuffOffsetMm,-12,8,"F1");
++                    if(GUILayout.Button("恢复预览零位")){b.HeightMm=23;b.CuffOffsetMm=0;}
++                }
++            }
++        }
++    }
++}
+diff --git a/Assets/VirtualHand/Experiments/R6/Shared/BWearPreview.cs b/Assets/VirtualHand/Experiments/R6/Shared/BWearPreview.cs
+new file mode 100644
+index 00000000..35cf6233
+--- /dev/null
++++ b/Assets/VirtualHand/Experiments/R6/Shared/BWearPreview.cs
+@@ -0,0 +1,187 @@
++using System;
++using System.Linq;
++using System.Collections.Generic;
++using Neuralife.VirtualHand;
++using UnityEngine;
++using Object=UnityEngine.Object;
++
++namespace Neuralife.Integration
++{
++    // Private right-arm replica with only the resting transforms, two skins and the
++    // project's finger profile. No host, animator, input provider, colliders or IK.
++    public sealed class BWearPreview : IDisposable
++    {
++        readonly Dictionary<Transform,Transform> nodes=new Dictionary<Transform,Transform>();
++        readonly GameObject root;
++        readonly Camera camera;
++        readonly List<Material> skinMaterials=new List<Material>();
++        readonly Renderer[] skin;
++        readonly Transform forearm,wrist,elena;
++        readonly HandRigDriver driver;
++        readonly Quaternion rest,frame;
++        readonly Vector3 restOrigin;
++        readonly Transform[] tracked;
++        readonly Transform source;
++        public readonly BBrace Brace;
++        public readonly RenderTexture Image;
++        public const int Layer=31;
++        public const string Label="Elena FF   /   右臂   ·   代理件   ·   仅仿真";
++        public static readonly string[] Gestures={"张手","转腕","食指弯曲","柱握","松开"};
++        public static readonly string[] Modes={"裸手","支具","机构检查"};
++
++        Transform Copy(Transform t)
++        {
++            if(!t)return null;
++            if(nodes.TryGetValue(t,out var found))return found;
++            if(!t.IsChildOf(source))throw new InvalidOperationException("骨架越界 "+t.name);
++            Transform parent=t==source?root.transform:Copy(t.parent);
++            var x=new GameObject(t.name).transform;
++            x.SetParent(parent,false);
++            x.localPosition=t.localPosition;x.localRotation=t.localRotation;x.localScale=t.localScale;
++            nodes.Add(t,x);
++            return x;
++        }
++        SkinnedMeshRenderer Skin(SkinnedMeshRenderer src)
++        {
++            var r=Copy(src.transform).gameObject.AddComponent<SkinnedMeshRenderer>();
++            r.bones=src.bones.Select(Copy).ToArray();
++            r.rootBone=Copy(src.rootBone);r.sharedMesh=src.sharedMesh;var original=src.sharedMaterial;
++            var mat=new Material(Resources.Load<Shader>("BWearStudio"));
++            skinMaterials.Add(mat);
++            bool fore=original.HasProperty("_ElenaColor");
++            mat.SetTexture("_Skin",original.GetTexture(fore?"_ElenaColor":"baseColorTexture"));
++            if(fore){mat.SetTexture("_Arm",original.GetTexture("_DonorColor"));mat.SetFloat("_Forearm",1);}
++            r.sharedMaterial=mat;
++            r.localBounds=src.localBounds;r.updateWhenOffscreen=true;r.quality=SkinQuality.Bone4;
++            r.gameObject.layer=Layer;r.enabled=false;
++            return r;
++        }
++        public BWearPreview()
++        {
++            var data=Resources.Load<BWearRig>("BWearRig");
++            if(!data||!data.avatar)throw new InvalidOperationException("缺少 Elena 右臂资源");
++            source=data.avatar.transform;
++            var all=source.GetComponentsInChildren<Transform>(true);
++            Transform Bone(Transform anchor,string id)=>all.FirstOrDefault(t=>t.IsChildOf(anchor)&&t.name==id)
++                ??throw new InvalidOperationException("缺少右臂骨骼 "+id);
++            var fore=Bone(source,"lowerarm_r");
++            var hand=Bone(fore,"ElenaHand_R");
++            var palm=Bone(hand,"hand.R_02");
++            var src=hand.GetComponent<HandRigDriver>();
++            var armSkin=Bone(source,"Bare forearm skin R").GetComponent<SkinnedMeshRenderer>();
++            var handSkin=hand.GetComponentInChildren<SkinnedMeshRenderer>(true);
++            if(!armSkin||!handSkin||!src||!src.nativeProfile)throw new InvalidOperationException("右臂蒙皮或关节标定缺失");
++            root=new GameObject("B · 右臂仿真副本");
++            root.SetActive(false);
++            try
++            {
++                forearm=Copy(fore);wrist=Copy(Bone(fore,"hand_r"));elena=Copy(palm);
++                foreach(var t in hand.GetComponentsInChildren<Transform>(true))Copy(t);
++                skin=new Renderer[]{Skin(armSkin),Skin(handSkin)};
++                driver=Copy(hand).gameObject.AddComponent<HandRigDriver>();
++                driver.nativeProfile=src.nativeProfile;driver.detectSelfIntersection=false;
++                driver.nativeOppositionStrength=src.nativeOppositionStrength;
++                tracked=nodes.Where(p=>p.Key.IsChildOf(fore)).Select(p=>p.Value).ToArray();
++                camera=new GameObject("B · 检查相机").AddComponent<Camera>();
++                camera.transform.SetParent(root.transform,false);
++                camera.enabled=false;camera.cullingMask=1<<Layer;
++                camera.clearFlags=CameraClearFlags.SolidColor;
++                camera.backgroundColor=new Color(.058f,.096f,.15f);
++                camera.nearClipPlane=.01f;camera.farClipPlane=2;
++                camera.stereoTargetEye=StereoTargetEyeMask.None;
++                Image=new RenderTexture(960,520,24,RenderTextureFormat.ARGB32){antiAliasing=4};
++                camera.targetTexture=Image;
++                root.SetActive(true);
++                if(!driver.HasNativeProfileBindings&&!driver.CacheBones())throw new InvalidOperationException("右手通道未绑定");
++                var q=new float[20];BHandRig.Gesture(0,q);driver.SetControls(q);
++                rest=wrist.localRotation;
++                restOrigin=wrist.position;
++                Transform Find(string id)=>Copy(Bone(hand,id));
++                var index=Find("index_01.R_017");
++                var forward=Find("middle_01.R_025").position-elena.position;
++                var dorsal=Vector3.Cross(index.position-Find("pinky_01.R_041").position,forward);
++                frame=Quaternion.LookRotation(forward,dorsal);
++                Brace=new BBrace(root.transform,forearm,elena,index,Find("index_02.R_018"),
++                    Find("index_03.R_019"),frame);
++            }
++            catch{Dispose();throw;}
++        }
++        // Only the independent hand controls are driven here. The hardware reads the settled transforms.
++        public void Pose(float[] controls,Quaternion turn)
++        {
++            BHandRig.Check(controls);
++            var rotation=frame*turn*Quaternion.Inverse(frame);
++            wrist.localRotation=Quaternion.Inverse(wrist.parent.rotation)*rotation*wrist.parent.rotation*rest;
++            driver.SetControls(controls);
++        }
++        public void Sample(int n)
++        {
++            var q=new float[20];
++            BHandRig.Gesture(n==2?7:n==3?3:0,q);
++            Pose(q,Quaternion.Euler(n==1?-25:0,0,n==1?15:0));
++        }
++        public Matrix4x4[] BoneState()=>tracked.Select(t=>t.localToWorldMatrix).ToArray();
++
++        public void Render(int mode,bool seated,bool draw=true)
++        {
++            Brace.Follow();
++            if(!draw)return;
++            Vector3 focus=restOrigin+frame*Vector3.forward*(seated?.052f:.032f);
++            var gaze=seated?new Vector3(-.48f,1,-.67f):new Vector3(-1,.52f,.035f);
++            camera.transform.position=focus+frame*gaze.normalized*(seated?.612f:.51f);
++            camera.transform.rotation=Quaternion.LookRotation(focus-camera.transform.position,
++                frame*(seated?Vector3.forward:Vector3.up));
++            camera.fieldOfView=seated?35:31;
++            try
++            {
++                foreach(var r in skin)r.enabled=mode!=2;
++                Brace.Visible(mode>0,mode==2);
++                camera.Render();
++            }
++            finally
++            {
++                foreach(var r in skin)r.enabled=false;
++                Brace.Visible(false,false);
++            }
++        }
++        public float BoxGapMm(Mesh baked)
++        {
++            var r=(SkinnedMeshRenderer)skin[1];
++            r.BakeMesh(baked,true);
++            return Brace.SkinBoxGap(baked,r.transform.localToWorldMatrix);
++        }
++        // Optional diagnostic only. Vertex samples do not certify triangle clearance.
++        public float VertexGapMm(Mesh baked)
++        {
++            var r=(SkinnedMeshRenderer)skin[1];
++            r.BakeMesh(baked,true);
++            Vector3 a=Brace.IndexPin,b=Brace.EndPin,c=Brace.DistalPin;
++            float min=float.PositiveInfinity;
++            foreach(var point in baked.vertices)
++            {
++                var p=r.transform.TransformPoint(point);
++                float Gap(Vector3 u,Vector3 v)
++                {
++                    var axis=v-u;
++                    float t=Mathf.Clamp01(Vector3.Dot(axis,p-u)/Mathf.Max(axis.sqrMagnitude,1e-10f));
++                    return (p-u-t*axis).sqrMagnitude;
++                }
++                min=Mathf.Min(min,Mathf.Min(Gap(a,b),Gap(b,c)));
++            }
++            return 1000*Mathf.Sqrt(min)-3;
++        }
++        public static void Release(Object obj)
++        {
++            if(!obj)return;
++            if(Application.isPlaying)Object.Destroy(obj);else Object.DestroyImmediate(obj);
++        }
++        public void Dispose()
++        {
++            if(root)root.SetActive(false);
++            if(camera)camera.targetTexture=null;
++            if(Image){Image.Release();Release(Image);}
++            foreach(var mat in skinMaterials)Release(mat);
++            Brace?.Dispose();Release(root);
++        }
++    }
++}
+diff --git a/Assets/VirtualHand/Experiments/R6/Shared/BWearRig.cs b/Assets/VirtualHand/Experiments/R6/Shared/BWearRig.cs
+new file mode 100644
+index 00000000..3d5a8aab
+--- /dev/null
++++ b/Assets/VirtualHand/Experiments/R6/Shared/BWearRig.cs
+@@ -0,0 +1,9 @@
++using UnityEngine;
++namespace Neuralife.Integration
++{
++    // A reference into the existing attributed project asset. No FBX or skin duplication on disk.
++    public sealed class BWearRig : ScriptableObject
++    {
++        public GameObject avatar;
++    }
++}
+diff --git a/Assets/VirtualHand/Experiments/R6/Shared/BWearSample.cs b/Assets/VirtualHand/Experiments/R6/Shared/BWearSample.cs
+new file mode 100644
+index 00000000..0a50e31b
+--- /dev/null
++++ b/Assets/VirtualHand/Experiments/R6/Shared/BWearSample.cs
+@@ -0,0 +1,35 @@
++using UnityEngine;
++using System.Text;
++
++namespace Neuralife.Integration
++{
++    // Independent synthetic EX03 input. None of the output state is recorded as a command.
++    public static class BWearSample
++    {
++        public static byte[] Capture(bool earlyOpen=false,int sampleMs=25)
++        {
++            if(sampleMs!=20&&sampleMs!=25)throw new System.ArgumentOutOfRangeException(nameof(sampleMs));
++            var doc=new DualPanel.Snapshot{session=earlyOpen?"B.synthetic.early":"B.synthetic.carry",
++                revision="B.synthetic/1",source="synthetic",sealedPath=true,size=1,strap=.58f};
++            float Ramp(int t,int a,int b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
++            for(int t=0;t<=5500;t+=sampleMs)
++            {
++                float reach=1-Ramp(t,0,600),back=Ramp(t,4750,5400);
++                float x=-.07f*reach+.096f*Ramp(t,2150,2800)+.064f*back;
++                float y=.05f*reach+.065f*(Ramp(t,1400,1900)-Ramp(t,3100,3650))+.06f*back;
++                int release=earlyOpen?2000:4100;
++                float curl=.79f*(Ramp(t,600,925)-Ramp(t,release,release+300));
++                var q=new float[20];
++                for(int j=0;j<20;j+=4)
++                {
++                    q[j]=curl;q[j+1]=.8f*curl;q[j+2]=.76f*curl;
++                    q[j+3]=j==0?.5f-.15f*curl:.5f;
++                }
++                doc.recorded.Add(new DualPanel.InputRow{seq=t/sampleMs,ms=t,side=0,
++                    wrist=new[]{x,y,.03f*reach+.02f*back},controls=q,
++                    command=t<=600||t>=release?"OPEN":"CLOSE"});
++            }
++            return Encoding.UTF8.GetBytes(JsonUtility.ToJson(doc));
++        }
++    }
++}
+diff --git a/Assets/VirtualHand/Experiments/R6/Tests/EditMode/BStudyTests.cs b/Assets/VirtualHand/Experiments/R6/Tests/EditMode/BStudyTests.cs
+new file mode 100644
+index 00000000..96b04a1b
+--- /dev/null
++++ b/Assets/VirtualHand/Experiments/R6/Tests/EditMode/BStudyTests.cs
+@@ -0,0 +1,169 @@
++using System;
++using System.IO;
++using System.Linq;
++using System.Globalization;
++using System.Collections.Generic;
++using Neuralife.Integration;
++using UnityEngine;
++using NUnit.Framework;
++
++public class BStudyTests
++{
++    static string Output=>Environment.GetEnvironmentVariable("B_WEAR_OUT");
++    static void Write(string file,string text)
++    {
++        if(!string.IsNullOrEmpty(Output))File.WriteAllText(Path.Combine(Output,file),text);
++    }
++    [Test] public void FourCasesWithTwoAdditionalInterruptions()
++    {
++        var rows=new List<string>{"case,session,input_sha256,fit_sha256,side,stepMs,strength,dwellMs,method,firstChange,enter,exit,assistMs,limitMs,interventionMs,peakWristMm,peakJoint,lostFrames,lossOutsideOpen,lastFrame,complete,outcome"};
++        for(int i=0;i<BStudy.Examples.Length;i++)
++        {
++            var run=BStudy.Example(i);
++            if(i==0||i==2)Write("case"+i+".input.json",System.Text.Encoding.UTF8.GetString(run.Input));
++            for(int k=0;k<3;k++)
++            {
++                var m=run.measures[k];var path=run.paths[k];
++                int first=BStudy.First(run.paths[0],path);
++                rows.Add(FormattableString.Invariant($"{i},{run.Session},{run.Hash},{run.FitHash},R,10,{run.Strength},{run.Dwell},{k},{first},{m.enter},{m.exit},{m.totalMs},{m.limitMs},{m.interventionMs},{m.peakMm:F4},{m.peakChannel:F5},{m.losses},{path.Count(t=>t.lost!=0&&!t.open)},{path.Last().ms/10},{m.complete},{m.outcome}"));
++                Write($"case{i}-policy{k}.ndjson",string.Join("\n",path.Select(t=>JsonUtility.ToJson(t))));
++            }
++        }
++        Write("metrics.csv",string.Join("\n",rows)+"\n");
++    }
++    [Test] public void OldPoliciesReproduceExactlyAndNeverReadBackAssistance()
++    {
++        var study=BStudy.Example(0);
++        var pair=BCup.Compare(study.Input,study.Profile,study.Strength,"control");
++        string Dump(List<BCup.Tick> trace)=>string.Join("\n",trace.Select(t=>JsonUtility.ToJson(t)));
++        Assert.AreEqual(Dump(pair.none),Dump(study.paths[0]));
++        Assert.AreEqual(Dump(pair.need),Dump(study.paths[1]));
++        string frozen=JsonUtility.ToJson(pair);
++        var manual=BStudy.FromVerified(pair,study.Input,60);
++        Assert.AreEqual(frozen,JsonUtility.ToJson(pair));
++        Assert.AreEqual(Dump(study.paths[2]),Dump(manual.paths[2]));
++        Assert.Throws<InvalidDataException>(()=>BStudy.FromVerified(pair,new byte[]{1},60));
++        Assert.IsTrue(study.measures[2].complete);
++        Assert.LessOrEqual(study.measures[2].totalMs,study.measures[1].totalMs);
++    }
++    [TestCase(2,"early_release")][TestCase(3,"timeout")][TestCase(4,"tracking_lost")][TestCase(5,"side")]
++    public void RejectInvalidBeforeNextCommand(int sample,string reason)
++    {
++        var study=BStudy.Example(sample);
++        var trace=study.paths[2];var terminal=trace.Last();
++        Assert.AreEqual(reason,terminal.fault);Assert.False(terminal.complete);
++        Assert.Zero(terminal.aid.sqrMagnitude);Assert.True(terminal.assist.All(v=>v==0));
++        if(sample==2){Assert.IsTrue(terminal.open);return;}
++        Assert.AreEqual(sample==3?2330:2340,terminal.ms);
++        Assert.AreEqual(0,terminal.request.Length);
++        Assert.AreEqual(trace[trace.Count-2].item,terminal.item);
++        Assert.AreEqual(trace[trace.Count-2].hand,terminal.hand);
++    }
++    [Test] public void SensitivityOverDistinctStrengthsAndDelays()
++    {
++        var rows=new List<string>{"strength,dwellMs,scenario,method,enter,exit,totalMs,limitMs,interventionMs,maxErrorMm,padLossOutsideOpen,complete,result"};
++        foreach(float s in new[]{.15f,.25f,.40f,.55f,.70f,.85f})
++        foreach(int delay in new[]{30,40,60,90,120})
++        for(int i=0;i<2;i++)
++        {
++            var d=BStudy.Example(i,delay,s);
++            for(int k=0;k<3;k++)
++            {
++                var m=d.measures[k];int loss=d.paths[k].Count(t=>t.lost!=0&&!t.open);
++                rows.Add(FormattableString.Invariant($"{s},{delay},{i},{k},{m.enter},{m.exit},{m.totalMs},{m.limitMs},{m.interventionMs},{m.peakMm:F4},{loss},{m.complete},{m.outcome}"));
++                if(k==2)Assert.IsTrue(d.paths[k].All(t=>!t.open||(t.aid==Vector3.zero&&t.assist.All(v=>v==0))));
++            }
++        }
++        Write("sensitivity.csv",string.Join("\n",rows)+"\n");
++    }
++    [Test] public void FrozenValidationSetAndBoundedRecovery()
++    {
++        var rows=new List<string>{"strength,scenario,method,enter,exit,assistMs,limitMs,interventionMs,maxErrorMm,padLossOutsideOpen,complete,result"};
++        foreach(float s in new[]{.22f,.32f,.48f,.62f,.78f,.95f})
++        for(int i=0;i<2;i++)
++        {
++            var d=BStudy.Example(i,60,s);
++            for(int k=0;k<3;k++)
++            {
++                var m=d.measures[k];int loss=d.paths[k].Count(t=>t.lost!=0&&!t.open);
++                rows.Add(FormattableString.Invariant($"{s},{i},{k},{m.enter},{m.exit},{m.totalMs},{m.limitMs},{m.interventionMs},{m.peakMm:F4},{loss},{m.complete},{m.outcome}"));
++                foreach(var t in d.paths[k].Where(t=>t.reason=="recovery_limit"))
++                {
++                    Assert.AreEqual(2,k);Assert.IsFalse(t.open);
++                    for(int axis=0;axis<3;axis++)
++                        if(Mathf.Abs(t.active[axis])<=.16f/18+1e-7f)
++                            Assert.LessOrEqual(Mathf.Abs(t.active[axis]+t.aid[axis]),.16f/18+1e-7f);
++                }
++            }
++        }
++        Write("validation.csv",string.Join("\n",rows)+"\n");
++    }
++    [Test] public void NoForcedOutcomeWhenStrengthOrTrackingIsMissing()
++    {
++        var run=BStudy.Example(0,60,0);
++        Assert.IsFalse(run.measures[2].complete);
++        Assert.Zero(run.measures[2].interventionMs);
++        var weak=BStudy.Example(4,60,.15f);
++        Assert.Greater(weak.measures[2].interventionMs,0);
++        Assert.AreEqual("tracking_lost",weak.paths[2].Last().fault);
++        Assert.AreEqual(0,weak.paths[2].Last().request.Length);
++        Assert.IsFalse(weak.measures[2].complete);
++    }
++    [Test] public void AlternateSamplingIntervalAndHeldOutStrengths()
++    {
++        var rows=new List<string>{"strength,scenario,method,inputSha256,intervalMs,enter,exit,assistMs,limitMs,interventionMs,maxErrorMm,padLossOutsideOpen,complete,result"};
++        for(int n=18;n<=98;n+=5)
++        for(int i=0;i<2;i++)
++        {
++            float strength=n/100f;
++            var d=BStudy.Example(i,60,strength,20);
++            Assert.IsTrue(d.paths.All(p=>p.Count>0&&p.Count<=551));
++            for(int k=0;k<3;k++)
++            {
++                var m=d.measures[k];int loss=d.paths[k].Count(t=>t.lost!=0&&!t.open);
++                rows.Add(FormattableString.Invariant($"{strength},{i},{k},{d.Hash},20,{m.enter},{m.exit},{m.totalMs},{m.limitMs},{m.interventionMs},{m.peakMm:F4},{loss},{m.complete},{m.outcome}"));
++                Assert.IsTrue(d.paths[k].All(t=>t.sourceMs<=t.ms&&t.ms-t.sourceMs<20));
++            }
++        }
++        Write("heldout20.csv",string.Join("\n",rows)+"\n");
++    }
++    [TestCase(0)][TestCase(1)]
++    public void DescentDoesNotOverrideVoluntaryRelease(int scenario)
++    {
++        var d=BStudy.Example(scenario,60,.48f);
++        var candidate=d.paths[2];
++        Assert.True(d.measures[2].complete);
++        Assert.True(candidate.Any(t=>t.phase==7&&t.aid.y<0));
++        Assert.IsTrue(candidate.Where(t=>t.open).All(t=>t.aid==Vector3.zero&&t.assist.All(a=>a==0)));
++    }
++    [Test] public void LagNeedsDwellAndSelfRecoveryReducesAssistance()
++    {
++        var study=BStudy.Example(1);
++        var m=study.measures[2];
++        Assert.GreaterOrEqual(m.enter,BStudy.StallFrom/10+study.Dwell/10-1);
++        Assert.GreaterOrEqual(m.exit,BStudy.StallTo/10);
++        Assert.Less(m.exit,BStudy.StallTo/10+15);
++        Assert.Less(m.peakMm,study.measures[0].peakMm);
++        var later=BStudy.Example(1,120);
++        Assert.Greater(later.measures[2].enter,m.enter);
++        foreach(var t in study.paths[2])
++        {
++            for(int j=0;j<3;j++)Assert.LessOrEqual(Mathf.Abs(t.aid[j]),Mathf.Max(0,.16f/18-Mathf.Abs(t.active[j]))+1e-7f);
++            if(t.open){Assert.Zero(t.aid.sqrMagnitude);Assert.IsTrue(t.assist.All(a=>a==0));}
++        }
++    }
++    [Test] public void SupportAndVoluntaryOpenOverrideAnActiveRamp()
++    {
++        var c=new BProgressAid(60);
++        c.Begin(6,15,true,false,false);
++        for(int i=0;i<5;i++)Assert.Zero(c.Gain(0,.02f,.02f,0,true));
++        Assert.AreEqual(.055f,c.Gain(0,.02f,.02f,0,true),1e-6);
++        c.Begin(6,7,true,false,false);
++        Assert.Zero(c.Gain(0,.02f,.02f,0,true));
++        c.Begin(6,15,true,false,false);
++        for(int i=0;i<10;i++)c.Gain(0,.02f,.02f,0,true);
++        c.Begin(6,15,true,true,false);
++        Assert.Zero(c.Gain(0,.02f,.02f,0,true));
++        Assert.Throws<ArgumentOutOfRangeException>(()=>new BProgressAid(15));
++    }
++}
+diff --git a/Assets/VirtualHand/Experiments/R6/Tests/EditMode/BWearBaselineTests.cs b/Assets/VirtualHand/Experiments/R6/Tests/EditMode/BWearBaselineTests.cs
+new file mode 100644
+index 00000000..41e77d3f
+--- /dev/null
++++ b/Assets/VirtualHand/Experiments/R6/Tests/EditMode/BWearBaselineTests.cs
+@@ -0,0 +1,58 @@
++using System;
++using System.IO;
++using System.Linq;
++using Neuralife.Integration;
++using NUnit.Framework;
++using UnityEngine;
++using UnityEditor;
++
++public class BWearBaselineTests
++{
++    static void Save(string file,string text)
++    {
++        var dir=Environment.GetEnvironmentVariable("B_WEAR_OUT");
++        if(!string.IsNullOrEmpty(dir))File.WriteAllText(Path.Combine(dir,file),text);
++    }
++    [Test] public void FitAndFrozenInput()
++    {
++        var m=new BFit{subject="B.demo.M"};
++        var rig=new BHandRig();
++        var q=new float[20];
++        string report="";
++        foreach(var id in new[]{"right-M-link-open-+0-+0.00","right-L-link-open-+0--0.04"})
++        {
++            BPractice.Configuration(id,m,q);
++            rig.Update(m,q,Vector3.zero,Quaternion.identity);
++            report+=$"{id} {rig.pair} gapMm={rig.clearance*1000:F5} a={rig.closest.ToString("F6")} b={rig.other.ToString("F6")}\n";
++        }
++        Save("fit.txt",report);
++        Assert.AreEqual(-4.81f,1000*rig.clearance,.05f);
++        m=new BFit{subject="B.demo.M"};
++        var raw=BWearSample.Capture();
++        var pair=BCup.Compare(raw,m,.55f,"baseline");
++        var replay=BCup.ReadVerified(pair,raw);
++        Assert.AreEqual(JsonUtility.ToJson(pair),JsonUtility.ToJson(replay));
++        int airborne=pair.none.FindIndex(t=>t.held&&!t.table&&t.item.y>.025f&&
++            pair.need[t.ms/10].held&&!pair.need[t.ms/10].table);
++        Assert.Greater(airborne,0);
++        Assert.IsTrue(pair.none.Last().complete&&pair.need.Last().complete);
++        Assert.Greater(pair.first,0);
++        BCup.Interrupt(replay,airborne,0);
++        Assert.AreEqual("timeout",replay.need.Last().fault);
++        Assert.AreEqual("",pair.none[airborne].fault);
++        Save("synthetic.capture.json",System.Text.Encoding.UTF8.GetString(raw));
++        Save("original.pair.json",JsonUtility.ToJson(pair));
++        Save("timeout.pair.json",JsonUtility.ToJson(replay));
++        Save("control.txt",$"{pair.sha256} firstMs={pair.first} stopMs={replay.failure} phase={pair.none[airborne].phase} fault={replay.need.Last().fault}");
++    }
++
++    [Test] public void RightArmInventory()
++    {
++        var rig=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VirtualHand/Experiments/UpperLimbCore/UpperLimbBareArmLabRig.prefab");
++        Assert.NotNull(rig);
++        var bones=rig.GetComponentsInChildren<Transform>(true);
++        Save("arm.txt",string.Join("\n",bones.Select(t=>$"{t.name} parent={t.parent?.name} {t.position.ToString("F5")} {t.lossyScale.ToString("F3")}"))+"\n"+
++            string.Join("\n",rig.GetComponentsInChildren<SkinnedMeshRenderer>(true).Select(t=>$"skin {t.name} {t.rootBone?.name} {string.Join(",",t.bones.Take(7).Select(b=>b?.name))}")));
++        Assert.IsTrue(bones.Any(t=>t.name=="ElenaHand_R"));
++    }
++}
+diff --git a/Assets/VirtualHand/Experiments/R6/Tests/EditMode/BWearPreviewTests.cs b/Assets/VirtualHand/Experiments/R6/Tests/EditMode/BWearPreviewTests.cs
+new file mode 100644
+index 00000000..262eb432
+--- /dev/null
++++ b/Assets/VirtualHand/Experiments/R6/Tests/EditMode/BWearPreviewTests.cs
+@@ -0,0 +1,90 @@
++using System;
++using System.IO;
++using System.Linq;
++using System.Globalization;
++using NUnit.Framework;
++using UnityEngine;
++using Neuralife.Integration;
++
++public class BWearPreviewTests
++{
++    static string Output=>Environment.GetEnvironmentVariable("B_WEAR_OUT");
++    static void Capture(RenderTexture texture,string id)
++    {
++        if(string.IsNullOrEmpty(Output))return;
++        var saved=RenderTexture.active;
++        var img=new Texture2D(texture.width,texture.height,TextureFormat.RGB24,false);
++        try
++        {
++            RenderTexture.active=texture;
++            img.ReadPixels(new Rect(0,0,img.width,img.height),0,0);img.Apply();
++            File.WriteAllBytes(Path.Combine(Output,id+".png"),img.EncodeToPNG());
++            var colors=img.GetPixels32();
++            Assert.Greater(colors.Count(c=>c.r>90||c.g>95),3000,id);
++        }
++        finally{RenderTexture.active=saved;BWearPreview.Release(img);}
++    }
++
++    [Test] public void BothCamerasAndFivePoses()
++    {
++        using var p=new BWearPreview();
++        string stats="pose,angle,proxyGapMm,skinVertexGapMm,barBoxGapMm,driftMm,wristX,wristY,wristZ,indexX,indexY,indexZ,endX,endY,endZ\n";
++        for(int n=0;n<5;n++)
++        {
++            p.Sample(n);
++            var initial=p.BoneState();
++            for(int side=0;side<2;side++)
++            for(int mode=0;mode<3;mode++)
++            {
++                p.Render(mode,side==1);
++                CollectionAssert.AreEqual(initial,p.BoneState());
++                Capture(p.Image,$"pose{n}-cam{side}-view{mode}");
++            }
++            var b=p.Brace;
++            var mesh=new Mesh();
++            float sample,box;
++            try{sample=p.VertexGapMm(mesh);box=p.BoxGapMm(mesh);}finally{BWearPreview.Release(mesh);}
++            string Coords(Vector3 v)=>FormattableString.Invariant($"{v.x:F6},{v.y:F6},{v.z:F6}");
++            stats+=FormattableString.Invariant($"{n},{b.Angle:F3},{b.GapMm:F4},{sample:F4},{box:F4},{b.DriftMm:F5},{Coords(b.Hub)},{Coords(b.IndexPin)},{Coords(b.EndPin)}\n");
++            Assert.Less(b.DriftMm,.01f);
++            Assert.That(sample,Is.InRange(-10f,25f),"Unexpected skin scale");
++        }
++        if(!string.IsNullOrEmpty(Output))File.WriteAllText(Path.Combine(Output,"joints.csv"),stats);
++    }
++
++    [Test] public void OffAndOnUseIdenticalInput()
++    {
++        var raw=BWearSample.Capture();var fit=new BFit{subject="B.demo.M"};
++        var original=BCup.Compare(raw,fit,.55f,"baseline");
++        var copy=BCup.ReadVerified(original,raw);
++        using var p=new BWearPreview();
++        float min=1000;int step=-1;
++        float boxMin=float.PositiveInfinity;
++        float minAngle=180,maxAngle=-180,maxDrift=0;
++        var samples=new System.Text.StringBuilder("frame,phase,pads,complete,angle,proxyGapMm,driftMm,barBoxGapMm,cupX,cupY,cupZ,bonesEqual\n");
++        var surface=new Mesh();
++        try
++        {
++        foreach(var t in copy.need)
++        {
++            p.Pose(t.q,t.wrist);p.Render(0,false,false);
++            var before=p.BoneState();p.Render(1,false,false);
++            CollectionAssert.AreEqual(before,p.BoneState());
++            var b=p.Brace;
++            float gap=p.BoxGapMm(surface);
++            boxMin=Mathf.Min(boxMin,gap);
++            minAngle=Mathf.Min(minAngle,b.Angle);maxAngle=Mathf.Max(maxAngle,b.Angle);maxDrift=Mathf.Max(maxDrift,b.DriftMm);
++            samples.AppendLine(FormattableString.Invariant($"{t.ms/10},{t.phase},{t.pads},{t.complete},{b.Angle:F4},{b.GapMm:F4},{b.DriftMm:F5},{gap:F4},{t.item.x:F6},{t.item.y:F6},{t.item.z:F6},True"));
++            if(p.Brace.GapMm<min){min=p.Brace.GapMm;step=t.ms/10;}
++        }
++        }
++        finally{BWearPreview.Release(surface);}
++        Assert.AreEqual(JsonUtility.ToJson(original),JsonUtility.ToJson(copy));
++        Assert.That(boxMin,Is.InRange(.1f,15f));
++        Assert.Greater(min,0);Assert.Less(maxDrift,.01f);
++        Assert.Greater(minAngle,-1);Assert.Less(maxAngle,110);
++        if(!string.IsNullOrEmpty(Output))File.WriteAllText(Path.Combine(Output,"frames.csv"),samples.ToString());
++        if(!string.IsNullOrEmpty(Output))File.WriteAllText(Path.Combine(Output,"overlay.txt"),
++            $"{copy.sha256} ticks={copy.need.Count} minMm={min:F4} frame={step} complete={copy.need.Last().complete}");
++    }
++}
+diff --git a/Assets/VirtualHand/Experiments/R6/Tests/EditMode/BWearReturnTests.cs b/Assets/VirtualHand/Experiments/R6/Tests/EditMode/BWearReturnTests.cs
+new file mode 100644
+index 00000000..c875f308
+--- /dev/null
++++ b/Assets/VirtualHand/Experiments/R6/Tests/EditMode/BWearReturnTests.cs
+@@ -0,0 +1,61 @@
++using System;
++using System.IO;
++using NUnit.Framework;
++using Neuralife.G2;
++using UnityEngine;
++
++// Read-only replay of the existing fixed-wrist counterexample. No solver or scene edits.
++public class BWearReturnTests
++{
++    [Test] public void MeasureFirstFixedWristObstruction()
++    {
++        var model=Mechanism.Load();
++        var run=new Session(model);
++        var cfg=new Setup{movable=true,freeReturn=false,fixture=Fixture.Cylinder,wrap=true,
++            thickness=.100f,diameter=.038f,mass=.060f,friction=.85f};
++        int frame=0;Row row=null;
++        var open=new float[13];
++        void Move(float[] input,int count)
++        {
++            for(int j=0;j<count;j++)
++            {
++                double time=frame*.025;
++                row=run.Run(new Sample{source="MANUAL",time=time,frame=frame++,manual=input},time,false,cfg);
++            }
++        }
++        Move(open,32);
++        var rest=row.motion.hand;
++        var hold=GraspPose.Wrap(model,cfg);
++        cfg.request="Wrap";Move(hold,75);
++        cfg.handGoal=new Vector3(-.023f,.073f,.059f);Move(hold,106);
++        Assert.True(row.motion.grip&&!row.motion.supported);
++        cfg.handGoal=new Vector3(-.023f,.073f,0);Move(hold,84);
++        cfg.request="Release";Move(open,46);
++        var check=WrapReturnCheck.Measure(row);
++        Assert.True(check.Blocked);Assert.AreEqual(5,check.Pad);
++        var placed=row.motion.position;
++        cfg.handGoal=Vector3.zero;
++        var nominal=row.motion.hand;
++        var speed=Vector3.zero;
++        int first=-1;
++        string csv="frame,returnStep,ms,pad,endpointGapMm,nominalErrorMm,observedErrorMm,pathDifferenceMm,pitchRad\n";
++        // Compare with the unconstrained slew model from Transport.Advance.
++        for(int j=0;j<116;j++)
++        {
++            var want=Vector3.ClampMagnitude((rest-nominal)*12,.16f);
++            speed=Vector3.MoveTowards(speed,want,2.2f*.025f);
++            if(Vector3.Dot(want,speed)>0&&(rest-nominal).magnitude<speed.magnitude*.025f)speed=(rest-nominal)/.025f;
++            nominal+=.025f*speed;
++            Move(open,1);
++            float delta=Vector3.Distance(row.motion.hand,nominal)*1000;
++            if(first<0&&delta>.01f)first=frame-1;
++            csv+=FormattableString.Invariant($"{frame-1},{j},{(frame-1)*25},{check.Pad},{check.GapM*1000:F4},{nominal.magnitude*1000:F5},{row.motion.hand.magnitude*1000:F5},{delta:F6},{row.motion.pitchRad:F6}\n");
++            Assert.Zero(row.motion.pitchRad);
++        }
++        var dir=Environment.GetEnvironmentVariable("B_WEAR_OUT");
++        if(!string.IsNullOrEmpty(dir))File.WriteAllText(Path.Combine(dir,"fixed73.csv"),csv);
++        Assert.GreaterOrEqual(first,343);
++        Assert.Less(Vector3.Distance(placed,row.motion.position),.0002f);
++        Assert.Greater(row.motion.hand.magnitude,.01f);
++    }
++}
+diff --git a/Assets/VirtualHand/Experiments/R6/Tests/PlayMode/BWearDeskTests.cs b/Assets/VirtualHand/Experiments/R6/Tests/PlayMode/BWearDeskTests.cs
+new file mode 100644
+index 00000000..9ba7d187
+--- /dev/null
++++ b/Assets/VirtualHand/Experiments/R6/Tests/PlayMode/BWearDeskTests.cs
+@@ -0,0 +1,44 @@
++using System.Collections;
++using System.Reflection;
++using Neuralife.Integration;
++using NUnit.Framework;
++using UnityEngine;
++using UnityEngine.TestTools;
++
++public class BWearDeskTests
++{
++    [UnityTest] public IEnumerator SwitchingAndReopeningDoNotRetainPreview()
++    {
++        var flags=BindingFlags.Instance|BindingFlags.NonPublic;
++        var go=new GameObject("B · 独立入口验证");
++        var desk=go.AddComponent<UnifiedDesk>();
++        try
++        {
++            foreach(int page in new[]{1,5,6,1})
++            {
++                desk.OpenDual(page);
++                var practice=(BPractice)typeof(DualPanel).GetField("practice",flags).GetValue(desk.Panel);
++                typeof(BPractice).GetProperty("Visible").SetValue(practice,true);
++                if(page>=5)typeof(BPractice).GetMethod("Demo",flags).Invoke(practice,null);
++                var ui=BWearPanel.Open(desk.Panel);
++                typeof(BPractice).GetField("wearable",flags).SetValue(practice,ui);
++                if(page==5)
++                {
++                    var study=BStudy.Example(1);
++                    typeof(BPractice).GetField("study",flags).SetValue(practice,study);
++                    typeof(BPractice).GetField("experiments",flags).SetValue(practice,true);
++                    typeof(BPractice).GetField("pair",flags).SetValue(practice,study.View(2));
++                }
++                yield return null;yield return null;yield return null;
++                Assert.True(ui,"preview prematurely closed on EX0"+(page+1));
++                Assert.True(desk!=null&&desk.Panel!=null);
++                Assert.AreEqual(0,ui.GetComponentsInChildren<Collider>(true).Length);
++                if(page==6)desk.Panel.Stop();
++                desk.ReturnHome();
++                yield return null;yield return null;yield return null;
++                Assert.False(ui);
++            }
++        }
++        finally{Object.Destroy(go);}
++    }
++}

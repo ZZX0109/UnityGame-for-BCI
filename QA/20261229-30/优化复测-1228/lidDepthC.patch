@@ -1,0 +1,14 @@
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskSuite.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskSuite.cs
+index 8dc28925..64b89115 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskSuite.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskSuite.cs
+@@ -354,6 +354,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             {
+                 bottle=new WaterBottleView(Jar,Lid);
+                 Jar.Root.GetComponent<GraspGeometryTarget>().FingerStopOffsetM=.0005f;
++                // Leave the same closure reserve at the threaded cap as at
++                // the bottle. The collar can move as the hand unloads.
++                Lid.Root.GetComponent<GraspGeometryTarget>().FingerStopOffsetM=.0005f;
+                 Jar.Body.angularDrag=.35f;
+             }
+             else

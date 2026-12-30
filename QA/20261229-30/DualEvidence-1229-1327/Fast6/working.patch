@@ -1,0 +1,100 @@
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+index b9235442..583c92b9 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+@@ -315,7 +315,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+         readonly PadTrack[] pads=new PadTrack[5];
+         int padMask;
+         bool padPending,unloading,returning,hasReturn,middleReturn;
+-        float thumbReturnSeconds;
++        // Temporary offline gain survey. All input, contact and score gates
++        // are identical to the unchanged ContinuousDieRoll control.
++        public float dieLiftM=.000085f, rollStepRad=.009f, returnStepM=.0005f;
++        public float penYieldM=.00004f;
+         // Least-squares fit of displacement = common translation + lever * angle.
+         // A uniform pad offset cannot supply twist, even for an asymmetric grip.
+         public struct PadAxisFit
+@@ -428,14 +431,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             // Once the middle has started its return, finish it under
+             // thumb support. Do not alternate unloaded pads at a joint limit.
+             if(!recruit || direction>0 || !returning || padMask!=obs.SupportMask)
+-            {
+                 middleReturn=false;
+-                thumbReturnSeconds=0;
+-            }
+-            // Once unloaded, let the opposed thumb retreat past the hinge
+-            // stop. Reserve part of each return for the middle finger.
+-            bool unloadThumb=thumbLimited || (thumbReturnSeconds>0 && padPlan[2]<.18f);
+-            int reset=direction>0?1:unloadThumb && !middleReturn && thumbReturnSeconds<.30f?0:2;
++            int reset=direction>0?1:thumbLimited && !middleReturn?0:2;
+             // Retain thumb opposition near an edge. If the opposed patch
+             // is already clear of the return band, seat it before rolling.
+             if (recruit && Action==TrainingAction.DiceFlip &&
+@@ -499,7 +496,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                         float lift = Mathf.Clamp(2.5f * PadGap - distance, -.0005f, .0005f);
+                         delta = n * lift;
+                         if (distance > 2f * PadGap)
+-                            delta += back.normalized * (.0005f * Mathf.InverseLerp(5f*PadGap,4f*PadGap,distance));
++                            delta += back.normalized * (returnStepM * Mathf.InverseLerp(5f*PadGap,4f*PadGap,distance));
+                     }
+                     else delta = correction;
+                 }
+@@ -516,8 +513,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                     // Reduce lift as the die travels up the fingers. Keep
+                     // the tangential stroke independent of the measured angle.
+                     float liftScale = Mathf.InverseLerp(.02f, .01f, -RelativeSlide);
+-                    delta = correction + Vector3.Cross(Vector3.left, surface-body.position)*(.009f*direction)
+-                        + Vector3.up*(.000085f*direction*liftScale);
++                    delta = correction + Vector3.Cross(Vector3.left, surface-body.position)*(rollStepRad*direction)
++                        + Vector3.up*(dieLiftM*direction*liftScale);
+                 }
+                 else
+                 {
+@@ -530,7 +527,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                         // Yield more on the trailing side of a skewed pinch.
+                         float skew = Vector3.Dot(surface - obs.Sample(1-j).HandSurfaceWorldM,
+                             body.transform.up) * direction;
+-                        stroke = .00004f + .00008f * Mathf.Clamp01(skew / activeGeometry.cylinderRadiusM);
++                        stroke = penYieldM + .00008f * Mathf.Clamp01(skew / activeGeometry.cylinderRadiusM);
+                     }
+                     delta = correction - Vector3.ProjectOnPlane(body.transform.up, n) * (stroke * direction);
+                     if (j == 1 && (obs.SupportMask & 4) != 0)
+@@ -554,7 +551,6 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 padDriver.SlidingSurface=activeGeometry;
+                 padDriver.RollingPads=recruit ? 0 : obs.SupportMask;
+             }
+-            if (recruit && rollingDie && reset==0) thumbReturnSeconds+=Time.fixedDeltaTime;
+             if (recruit && rollingDie && reset==2) middleReturn=true;
+             unloading=recruit;
+             // Returning a digit must not drive the body through the free fit.
+diff --git a/Assets/VirtualHand/Tests/PlayMode/HoiBilateralControlTests.cs b/Assets/VirtualHand/Tests/PlayMode/HoiBilateralControlTests.cs
+index 587b83b1..fe371104 100644
+--- a/Assets/VirtualHand/Tests/PlayMode/HoiBilateralControlTests.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/HoiBilateralControlTests.cs
+@@ -307,6 +307,26 @@ namespace Neuralife.VirtualHand.PlayTests
+             yield return OperatorInput(true);
+         }
+ 
++        static readonly int[] penGains={0,55,70,90,110};
++        [UnityTest] public IEnumerator PenGainSurvey([ValueSource(nameof(penGains))] int gain)
++        {
++            var op=Object.FindObjectOfType<InHandOperatorRuntime>(true);
++            op.penYieldM=gain*1e-6f;
++            Debug.Log($"TRIAL pen {gain}");
++            yield return OperatorInput(true,true);
++        }
++
++        static readonly int[] dieGains={40,65,100,120,150,180};
++        [UnityTest] public IEnumerator DieGainSurvey([ValueSource(nameof(dieGains))] int gain)
++        {
++            var op=Object.FindObjectOfType<InHandOperatorRuntime>(true);
++            op.dieLiftM=(gain>=150?85:gain)*1e-6f;
++            if(gain==150)op.rollStepRad=.012f;
++            if(gain==180)op.returnStepM=.00075f;
++            Debug.Log($"TRIAL die {gain}");
++            yield return OperatorInput(false,true);
++        }
++
+         [UnityTest] public IEnumerator ContinuousDieRoll() => OperatorInput(false,true);
+         [UnityTest] public IEnumerator ContinuousPenWalk() => OperatorInput(true,true);
+ 

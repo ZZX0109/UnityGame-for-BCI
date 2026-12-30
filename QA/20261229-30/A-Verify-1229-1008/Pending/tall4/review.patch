@@ -1,0 +1,79 @@
+--- a/Assets/VirtualHand/Tests/PlayMode/TallVesselChecks.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/TallVesselChecks.cs
+@@ -36,6 +36,76 @@
+             yield return new WaitForSeconds(1.2f);
+             Assert.False(menu.TrySideCue(left,Cue.Wrap));
+             Assert.False(menu.HasAnyBinding);
++        }
++
++        [UnityTest] public IEnumerator LeftCupFirst()=>Pair(0);
++        [UnityTest] public IEnumerator RightJugFirst()=>Pair(1);
++
++        static IEnumerator Pair(int first)
++        {
++            yield return Load();
++            var menu=Object.FindObjectOfType<BilateralTaskMenu>();
++            Assert.True(menu.BeginTask(BilateralTaskId.PourMilk));
++            yield return new WaitForSeconds(1.2f);
++            var d=menu.lab;
++            var sides=new[]{SeatedHandSide.Left,SeatedHandSide.Right};
++            var hands=new[]{FingerContactHand.Left,FingerContactHand.Right};
++            var bodies=new[]{601,602}.Select(id=>d.ManualTargets.Single(t=>t.objectId==id).GetComponent<Rigidbody>()).ToArray();
++            var start=bodies.Select(b=>b.position.y).ToArray();
++            foreach(float y in start)Assert.AreEqual(.094f,y-menu.deskTable.bounds.max.y,.001f);
++            var tick=new WaitForFixedUpdate();
++            foreach(var cue in new[]{Cue.Upright,Cue.Outside,Cue.Approach,Cue.Wrap,Cue.Oppose})
++            {
++                foreach(var side in sides)Assert.True(menu.TrySideCue(side,cue),side+" "+cue);
++                for(int k=0;k<45;k++)
++                {
++                    yield return tick;
++                    Assert.False(menu.HasAnyBinding || d.contactDriver.ManualIntent[0] || d.contactDriver.ManualIntent[1]);
++                }
++            }
++            var intent=d.contactDriver.ManualIntent;
++            intent[first]=true;
++            for(int k=0;k<6;k++)yield return tick;
++            Assert.AreEqual(1,d.executor.ActiveBindingCount);
++            Assert.True(d.executor.TryGetBinding(601+first,out var one) && one.Valid && one.OwnerHand==hands[first]);
++            intent[1-first]=true;
++            for(int k=0;k<18;k++)yield return tick;
++            Assert.True(d.executor.TryGetBinding(602-first,out var two) && two.Valid && two.OwnerHand==hands[1-first]);
++            void CheckPair()
++            {
++                Assert.AreEqual(2,d.executor.ActiveBindingCount);
++                for(int h=0;h<2;h++)
++                {
++                    Assert.True(d.executor.TryGetBinding(601+h,out var b) && b.Valid && b.OwnerHand==hands[h] &&
++                        b.BindingGeneration==(h==first?one:two).BindingGeneration);
++                    Assert.True(bodies[h].useGravity && !bodies[h].isKinematic && bodies[h].detectCollisions);
++                }
++            }
++            CheckPair();
++            for(int k=0;k<4;k++)
++            {
++                foreach(var side in sides)Assert.True(d.TryNudgeManualWrist(side,Vector3.up*.005f));
++                for(int j=0;j<15;j++){ yield return tick;CheckPair(); }
++            }
++            for(int h=0;h<2;h++)
++            {
++                Assert.True(d.TryGetManualGraspFeedback(601+h,out var f) && f.State==ManualGraspState.Lifted);
++                Debug.Log($"[PairLift] first={601+first} object={601+h} step={d.ManualStep} riseMm={(bodies[h].position.y-start[h])*1000:F3}");
++            }
++            R19.PhysicalGraspLabScenePlayModeTests.CaptureScene(d.experimentCamera,
++                System.Environment.GetEnvironmentVariable("NEURALIFE_FINE_PINCH_EVIDENCE_DIR"),$"pair-{601+first}.png");
++            foreach(var side in new[]{first,1-first})
++            {
++                Assert.True(d.TrySetManualGripPose(sides[side],601+side,null));
++                intent[side]=false;
++                for(int k=0;k<50;k++)yield return tick;
++                Assert.AreEqual(side==first?1:0,d.executor.ActiveBindingCount);
++                if(side==first)Assert.True(d.executor.TryGetBinding(602-first,out var last) && last.Valid &&
++                    last.OwnerHand==hands[1-first] && last.BindingGeneration==two.BindingGeneration);
++                Assert.AreEqual(start[side],bodies[side].position.y,.001f,"Released vessel must return to desk height");
++                Assert.True(bodies[side].useGravity && !bodies[side].isKinematic && bodies[side].detectCollisions);
++            }
++            Assert.False(menu.HasScored || menu.HasAnyBinding);
+         }
+ 
+         static IEnumerator Load()

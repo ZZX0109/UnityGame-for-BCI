@@ -1,0 +1,203 @@
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+index 82eecc0e..2877a4f4 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+@@ -324,11 +324,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 if(!(controls[i]>=.95f && controls[i]<=1))return false;
+             return true;
+         }
+-        // Temporary offline gain survey. All input, contact and score gates
+-        // are identical to the unchanged ContinuousDieRoll control.
+-        const float restSeconds=.56f;
+-        const float returnStepM=.00075f;
+-        public int rollMode;
++        const float RegripSeconds=.56f, ReturnStepM=.00075f;
++
++        // Project only the inward part of an axial roll. Let the face lift
++        // away. The gap controller below is the only normal preload.
++        internal static Vector3 RollStroke(Vector3 step,Vector3 normal) =>
++            step-normal*Mathf.Min(0,Vector3.Dot(step,normal));
+         // Least-squares fit of displacement = common translation + lever * angle.
+         // A uniform pad offset cannot supply twist, even for an asymmetric grip.
+         public struct PadAxisFit
+@@ -430,7 +431,6 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             // Pen support can migrate to a different vertex than the one
+             // limiting the sweep, even when the reported gap is positive.
+             bool rollingDie=Action==TrainingAction.DiceFlip;
+-            int tangential=obs.SupportMask;
+             var closest=
+                 contactDriver.TryGetLatestAuthorizedPalm(hand,out var sampleKey,out _,out _) &&
+                 sampler.TrySampleAllClosestSurfaces(activeGeometry,sampleKey.Epoch,sampleKey.Revision,out var skin)
+@@ -444,7 +444,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             else
+             {
+                 if(middleReturnRemaining<=0 && NeedMiddleReturn(padPlan))
+-                    middleReturnRemaining=restSeconds;
++                    middleReturnRemaining=RegripSeconds;
+                 if(middleReturnRemaining>0)
+                 {
+                     recruit=freeMiddle=true;
+@@ -522,7 +522,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                         float lift = Mathf.Clamp(2.5f * PadGap - distance, -.0005f, .0005f);
+                         delta = n * lift;
+                         if (distance > 2f * PadGap)
+-                            delta += back.normalized * (returnStepM * Mathf.InverseLerp(5f*PadGap,4f*PadGap,distance));
++                            delta += back.normalized * (ReturnStepM * Mathf.InverseLerp(5f*PadGap,4f*PadGap,distance));
+                     }
+                     else delta = correction;
+                 }
+@@ -540,7 +540,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                     // the tangential stroke independent of the measured angle.
+                     float liftScale = Mathf.InverseLerp(.02f, .01f, -RelativeSlide);
+                     var step=Vector3.Cross(Vector3.left,surface-body.position)*(.009f*direction);
+-                    if(rollMode>=3)step*=1.3f;
++                    step=RollStroke(step,n);
+                     delta=correction+step+Vector3.up*(.000085f*direction*liftScale);
+                 }
+                 else
+@@ -570,11 +570,6 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                         delta += tangent * (.00036f * pressure * Mathf.Clamp01(1f - separation / .018f));
+                     }
+                 }
+-                if(roll && !recruit)
+-                {
+-                    if(rollMode%2==0 && j!=0)
+-                        tangential&=~(1<<j);
+-                }
+                 planned|=sampler.handDriver.TryPlanPadMotion(j,tip,surface,delta,padPlan);
+             }
+             if(!planned || !physicalLab.ManualArms.TrySetHandControls(side,padPlan)) return false;
+@@ -584,7 +579,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             {
+                 padDriver=sampler.handDriver;
+                 padDriver.SlidingSurface=activeGeometry;
+-                padDriver.RollingPads=recruit ? 0 : tangential;
++                // Keep opposition at the thumb. Active fingers must be able
++                // to lift off a moving corner before the next tangential step.
++                padDriver.RollingPads=recruit ? 0 : obs.SupportMask&1;
+             }
+             if (recruit && rollingDie && reset==2) middleReturn=true;
+             unloading=recruit;
+@@ -649,48 +646,6 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             padMask=0;
+         }
+ 
+-        // Project only the translation of a measured roll. The contact
+-        // point may switch from a face to a corner in this increment.
+-        // Resolve the worst constraint at each iteration. A new goal must
+-        // still pass both complete skin sweeps and Host admission.
+-        bool YieldAtRim(PhysicalGraspLabDriver lab,Pose palm,Vector3 pivot,float travel,ref Pose desired)
+-        {
+-            float budget=Mathf.Min(.0004f,Mathf.Abs(travel)*.026f);
+-            var origin=palm.position+palm.rotation*pivot;
+-            var goal=new Pose(palm.position+palm.rotation*desired.position,palm.rotation*desired.rotation);
+-            var inverse=Quaternion.Inverse(goal.rotation);
+-            float range=activeGeometry.DimensionsM.magnitude*.5f+.002f;
+-            for(int pass=0;pass<4;pass++)
+-            {
+-                float worst=.0001f;
+-                Vector3 away=default;
+-                for(int i=0;i<2;i++)
+-                {
+-                    var hand=lab.ManualSampler(i==0?SeatedHandSide.Left:SeatedHandSide.Right);
+-                    if(!hand || !contactDriver.TryGetLatestAuthorizedPalm((FingerContactHand)i,out var key,out _,out _) ||
+-                       !hand.TryReadAcceptedSkin(key.Epoch,key.Revision,out var skin))return false;
+-                    for(int k=0;k<skin.Count;k++)
+-                    {
+-                        var offset=skin[k]-goal.position;
+-                        if(offset.sqrMagnitude>range*range)continue;
+-                        if(!activeGeometry.TryProjectLocal(inverse*offset,out _,out var n,out float gap))
+-                            return false;
+-                        if(gap>=worst)continue;
+-                        worst=gap;
+-                        away=-(goal.rotation*n);
+-                    }
+-                }
+-                if(away==Vector3.zero)break;
+-                goal.position=origin+Vector3.ClampMagnitude(goal.position-origin+away*(.0001f-worst),budget);
+-                if(!HandsClear(lab,goal,true))continue;
+-                var next=Quaternion.Inverse(palm.rotation)*(goal.position-palm.position);
+-                if((next-pivot).sqrMagnitude<1e-10f && Mathf.Abs(travel)*Mathf.Rad2Deg<.05f)return false;
+-                desired.position=next;
+-                return true;
+-            }
+-            return false;
+-        }
+-
+         void Drive(PhysicalGraspLabDriver lab)
+         {
+             if(!OperatorRunning || !_held || generation==0 || needsBaseline) return;
+@@ -728,6 +683,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             if(!InHandManipulationMath.TryBuildConstellation(palm,points,rotate,out var now,out var why))
+             { ResetMotionReference(); LastRefusal=why; return; }
+             bool advancing=padPending;
++            if(!advancing)middleReturnRemaining=0;
+             padPending=false;
+             float travel=0;
+             bool rolling=false;
+@@ -814,8 +770,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 bool clear=false;
+                 if(rotate && measured && Mathf.Abs(travel)>1e-5f)
+                 {
+-                    clear=YieldAtRim(lab,palm,binding.PalmRelativePositionM,travel,ref desired);
+-                    for(int pass=0;!clear && pass<3;pass++)
++                    for(int pass=0;pass<3;pass++)
+                     {
+                         desired.position=Vector3.Lerp(binding.PalmRelativePositionM,desired.position,.5f);
+                         desired.rotation=Quaternion.Slerp(binding.PalmRelativeRotationXyzw,desired.rotation,.5f);
+diff --git a/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs b/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
+index d12c0f93..78e02fce 100644
+--- a/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
++++ b/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
+@@ -16,6 +16,31 @@ namespace Neuralife.VirtualHand.Tests
+             Assert.AreEqual((float)field.GetRawConstantValue(), DeskTransferEvidence.LiftedClearanceM);
+         }
+ 
++        [Test]
++        public void RollStrokePreservesOutwardAndTangentTravelWithoutDrivingIntoTheFace()
++        {
++            var n=new Vector3(0,.8f,.6f);
++            var along=new Vector3(.0001f,.0003f,-.0004f);
++            var step=along+n*.0003f;
++            Assert.AreEqual(step,InHandOperatorRuntime.RollStroke(step,n));
++            var clipped=InHandOperatorRuntime.RollStroke(along-n*.0002f,n);
++            Assert.That((clipped-along).magnitude,Is.LessThan(1e-9f));
++            Assert.That(Vector3.Dot(n,clipped),Is.EqualTo(0f).Within(1e-9f));
++        }
++
++        [Test]
++        public void RegripNeedsTheMiddleFingerAtAllThreeLimits()
++        {
++            var controls=new float[20];
++            controls[9]=controls[10]=1;
++            Assert.False(InHandOperatorRuntime.NeedMiddleReturn(controls));
++            controls[11]=.96f;
++            Assert.True(InHandOperatorRuntime.NeedMiddleReturn(controls));
++            controls[10]=float.NaN;
++            Assert.False(InHandOperatorRuntime.NeedMiddleReturn(controls));
++            Assert.False(InHandOperatorRuntime.NeedMiddleReturn(null));
++        }
++
+         [Test]
+         public void PinchTrimIsSymmetricBoundedAndIgnoresUnknownSamples()
+         {
+diff --git a/Assets/VirtualHand/Tests/PlayMode/HoiBilateralControlTests.cs b/Assets/VirtualHand/Tests/PlayMode/HoiBilateralControlTests.cs
+index 700ba4e2..587b83b1 100644
+--- a/Assets/VirtualHand/Tests/PlayMode/HoiBilateralControlTests.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/HoiBilateralControlTests.cs
+@@ -307,15 +307,6 @@ namespace Neuralife.VirtualHand.PlayTests
+             yield return OperatorInput(true);
+         }
+ 
+-        static readonly int[] modes={1,2,3,4};
+-        [UnityTest] public IEnumerator YieldSurvey([ValueSource(nameof(modes))] int mode)
+-        {
+-            var op=Object.FindObjectOfType<InHandOperatorRuntime>(true);
+-            op.rollMode=mode;
+-            Debug.Log($"TRIAL rim {mode}");
+-            yield return OperatorInput(false,true);
+-        }
+-
+         [UnityTest] public IEnumerator ContinuousDieRoll() => OperatorInput(false,true);
+         [UnityTest] public IEnumerator ContinuousPenWalk() => OperatorInput(true,true);
+ 

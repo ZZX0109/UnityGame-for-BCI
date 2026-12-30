@@ -1,0 +1,33 @@
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs
+@@ -417,15 +417,22 @@
+                 Wrists[hand].position;
+             if(_acrossBox && objectId==406)
+                 wristOffset+=Bodies[target].body.rotation*Vector3.right*(side==SeatedHandSide.Left?-.09f:.09f);
+-            // The right palm approaches the long face slightly lower than the left.
+-            // Calibrate the on-screen aim only. No wrist motion or contact tolerance changes.
+-            if(side==SeatedHandSide.Right && objectId==406 && pose==ManualGripPose.Pinch)
+-            {
+-                // Centre the receiver on the flat face, below the top edge.
+-                // This is only an aim readout. Leave the wrist and grip to the user.
++            if(objectId==406 && pose==ManualGripPose.Pinch)
++            {
++                // The index pad at the top edge can lose its opposing face during
++                // the single unpowered step. Indicate a lower approach on either
++                // side. Only the displayed guide changes, never a wrist or body.
+                 bool receiving = _acrossBox && Host.TryGetGraspOwner(objectId, out var owner) &&
+-                    owner == FingerContactHand.Left;
+-                wristOffset += receiving ? Vector3.down * .0005f : new Vector3(0,.0005f,.0005f);
++                    (int)owner!=hand;
++                if(receiving)
++                {
++                    float dt=Time.fixedDeltaTime;
++                    float travel=Mathf.Min(Mathf.Max(0f,-Physics.gravity.y)*dt*dt,
++                        Targets[target].DimensionsM.y*.1f);
++                    wristOffset+=Vector3.down*(travel+(side==SeatedHandSide.Right?.0005f:0));
++                }
++                else if(side==SeatedHandSide.Right)
++                    wristOffset+=new Vector3(0,.0005f,.0005f);
+             }
+             return true;
+         }

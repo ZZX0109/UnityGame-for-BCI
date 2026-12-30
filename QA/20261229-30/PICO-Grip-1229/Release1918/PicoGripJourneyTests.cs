@@ -1,0 +1,474 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using System.Text;
+using Neuralife.VirtualHand.Interaction.Grasp.Physics;
+using NUnit.Framework;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using Unity.Profiling;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
+
+namespace Neuralife.VirtualHand.PlayTests
+{
+    /// <summary>
+    /// Exercise the real ADL5 scene and tracked replay route. The only writes to
+    /// the lab select its existing offline source and the normal Pour activity.
+    /// No change to gravity, colliders, the host, or the object's pose/ownership.
+    /// Editor fault injection changes only the proposed anchor after contact.
+    /// </summary>
+    public sealed class PicoGripJourneyTests
+    {
+        const string ScenePath="Assets/VirtualHand/Experiments/BareHandFreedom/DailyTaskLab.unity";
+        const string Assembly=", Neuralife.VirtualHand.BareHandFreedom";
+        const BindingFlags Fields=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
+        const int Rate=72, Start=70;
+        static readonly Type Lab=Type.GetType("Neuralife.VirtualHand.DailyTaskLab"+Assembly,true);
+        static readonly Type Interaction=Type.GetType("Neuralife.VirtualHand.DailyInteraction"+Assembly,true);
+        static readonly FieldInfo Hook=Interaction.GetField("TestAnchor",BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public);
+        static object Get(object o,string name)
+        {
+            var t=o.GetType();
+            var p=t.GetProperty(name,Fields);
+            if(p!=null)return p.GetValue(o);
+            return t.GetField(name,Fields).GetValue(o);
+        }
+
+        enum Action { Calibration, Spike, Sustained, Lift, Stationary, Translate, Rotate, Release, TableRelease, SlowTranslate, ImmediateLift, SwitchFinger, BandProbe, Band0, Band30, Band50, Band65, ModerateImpact, Little, Thumb, Wrist, Whole, Focus, Impact }
+        [Serializable] sealed class Input
+        {
+            public string side;
+            public int frame;
+            public double time;
+            public Pose head=Pose.identity;
+            public Pose[] tracked=new Pose[26];
+            public bool[] valid=new bool[26];
+        }
+
+        // Synthetic millimetre landmarks around PourTask's unchanged 90 mm
+        // outer cup and bottle walls. Mirror in the world sagittal plane. The
+        // fingers approach the walls from opposite sides, open and withdraw.
+        static float press;
+        static Vector3 Local(int j,float open)
+        {
+            if(j==0)return new Vector3(-60,80,-82);
+            if(j==1)return new Vector3(-60,80,-35);
+            if(j==2)return new Vector3(-44,100,-58);
+            if(j==3)return new Vector3(-16,109,-59-7*open);
+            if(j==4)return new Vector3(6,108,-54-19*open);
+            if(j==5)return new Vector3(26,104,-43-35*open);
+            int finger=(j-6)/5;
+            float y=108-20*finger;
+            switch((j-6)%5)
+            {
+                case 0:return new Vector3(-60,80+(y-80)*.55f,-49);
+                case 1:return new Vector3(-57,y,6);
+                case 2:return new Vector3(-43-11*open,y,39);
+                case 3:return new Vector3(-19-23*open,y,52+10*open);
+                default:return new Vector3(6-36*open,y,49+30*open-(finger==0||finger==3?press*(1-open):0));
+            }
+        }
+        const float BandDisplacement=6.4f;
+        static bool IsBand(Action a)=>a==Action.Band0 || a==Action.Band30 || a==Action.Band50 || a==Action.Band65;
+        static bool Interruption(Action action)=>(int)action>=(int)Action.Little;
+        static bool Two(Action action)=>Interruption(action)||action==Action.ModerateImpact||action==Action.Spike||action==Action.Sustained||action==Action.Calibration;
+        static float Transit(int i,int start,int ticks)=>Mathf.InverseLerp(start,start+ticks,i);
+        static int Begin(Action action)=>action==Action.ImmediateLift?35:Start;
+        static int OpenAt(Action action)
+        {
+            int at=Begin(action)+84;
+            switch(action)
+            {
+                case Action.BandProbe:return at+280;
+                case Action.Stationary:return at+Rate*10;
+                case Action.SlowTranslate:return at+2*Rate+20;
+                case Action.Translate:return at+Rate+20;
+                case Action.Rotate:return at+2*Rate+20;
+                case Action.TableRelease:return at+Rate+20;
+                default:return at;
+            }
+        }
+        static Input Synthetic(Action action,int i,bool right)
+        {
+            float sign=right?-1:1;
+            var sample=new Input{frame=i,time=i/(double)Rate,side=right?"Right":"Left"};
+            float open=1-Transit(i,16,16)+Transit(i,OpenAt(action),15);
+            float h=.10f*Transit(i,Begin(action),Rate);
+            int move=Begin(action)+84;
+            float dx=0,angle=0;
+            if(action==Action.TableRelease)h-=.10f*Transit(i,move,Rate);
+            if(action==Action.Translate||action==Action.SlowTranslate)
+                dx=-.20f*Transit(i,move,action==Action.SlowTranslate?2*Rate:Rate);
+            if(action==Action.Rotate)
+                angle=45*(Transit(i,move,Rate)-Transit(i,move+Rate,Rate));
+            if(right&&!Two(action)){h=dx=angle=0;open=1;}
+            var origin=new Vector3(-sign*.103f+dx,-.355f+h,.395f);
+            if(right&&!Two(action))origin+=new Vector3(.10f,.05f,-.04f);
+            var q=Quaternion.AngleAxis(angle,Vector3.up);
+            var wrist=Vector3.Scale(Local(0,0),new Vector3(sign,1,1))*.001f;
+            for(int j=0;j<26;j++)
+            {
+                float roll=action==Action.SwitchFinger&&!right&&j>=6&&j<=10?
+                    Transit(i,70,12)-Transit(i,122,12):0;
+                var raw=Local(j,Mathf.Max(open,roll));
+                if(!right && j>=2 && j<=5)
+                {
+                    // Input jitter only, never modify any contact, body or decision.
+                    if(action==Action.BandProbe && i>=80 && i<400 && (i-80)%16==0)
+                        raw.z-=1+(i-80)/16;
+                    if(IsBand(action) && i>=90 && i<93)raw.z-=BandDisplacement;
+                }
+                raw.x*=sign;
+                sample.tracked[j].position=origin+wrist+q*(raw*.001f-wrist);
+                sample.valid[j]=true;
+            }
+            for(int j=0;j<26;j++)
+            {
+                bool tip=j==5||j>=10&&j%5==0;
+                int a=j<2?0:tip?j-1:j;
+                var forward=(sample.tracked[j<2?12:a+1].position-sample.tracked[a].position).normalized;
+                var hint=j>=2&&j<=5?-Vector3.forward:Vector3.forward;
+                if(j<2||j>=6&&!tip&&(j-6)%5<=1)hint=Vector3.left*sign;
+                sample.tracked[j].rotation=Quaternion.LookRotation(forward,q*hint);
+            }
+            if(!right && i>=90 && i<93)
+            {
+                if(action==Action.Little)sample.valid[25]=false;
+                if(action==Action.Thumb)sample.valid[5]=false;
+                if(action==Action.Wrist)sample.valid[0]=false;
+                if(action==Action.Whole)Array.Clear(sample.valid,0,sample.valid.Length);
+            }
+            return sample;
+        }
+
+        [Serializable] sealed class Tick
+        {
+            public int frame,mask,target,scoredSteps;
+            public float tablePenetrationMm,bodyPenetrationMm;
+            public string ccd;
+            public bool success,protection;
+            public long revision,scoredRevision;
+            public double fixedTime,sampleUs,executorUs;
+            public long sampleBytes,executorBytes,editorFrameBytes;
+            public ulong physicsStep;
+            public bool bound,other,released;
+            public ulong generation,secondGeneration;
+            public string owner,secondOwner;
+            public float thumbMm,indexMm,middleMm,ringMm,littleMm,slipMm,angleError;
+            public Vector3 position,goal,secondPosition;
+            public Quaternion rotation;
+            public string fault;
+        }
+
+        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false)
+        {
+            var path=Path.Combine(dest,action+"-"+attempt);
+            Directory.CreateDirectory(path);
+            var source=Path.Combine(path,"synthetic-pair.jsonl");
+            int open=OpenAt(action),length=open+65;
+            press=action==Action.Calibration?1.1f+.9f*(attempt-1):2f;
+            using(var f=new StreamWriter(File.Open(source,FileMode.CreateNew)))
+                for(int i=1;i<=length+3;i++)
+                {
+                    f.WriteLine(JsonUtility.ToJson(Synthetic(action,i,false)));
+                    f.WriteLine(JsonUtility.ToJson(Synthetic(action,i,true)));
+                }
+            Component lab=null;
+            void Configure(Scene scene, LoadSceneMode mode)
+            {
+                if(scene.path!=ScenePath)return;
+                lab=(Component)Object.FindObjectOfType(Lab);
+                Lab.GetField("replayPath").SetValue(lab,source);
+                if(legacy)Lab.GetField("guardGrip").SetValue(lab,false);
+                if(action==Action.SwitchFinger || action==Action.BandProbe)Lab.GetField("practiceRecoveryMs").SetValue(lab,50);
+                if(IsBand(action))Lab.GetField("practiceRecoveryMs").SetValue(lab,int.Parse(action.ToString().Substring(4)));
+                if(Environment.GetEnvironmentVariable("NEURALIFE_GRIP_METRICS")=="1")
+                    Lab.GetField("recordMetrics").SetValue(lab,true);
+                var field=Lab.GetField("initialTask");
+                field.SetValue(lab,Enum.Parse(field.FieldType,"Pour"));
+            }
+            SceneManager.sceneLoaded+=Configure;
+            float oldDelta=Time.captureDeltaTime;
+            int strikes=0,firstStrike=0;
+            PhysicalGraspExecutor executor=null;
+            var ticks=new List<Tick>(length);
+            try
+            {
+                EditorSceneManager.LoadSceneInPlayMode(ScenePath,new LoadSceneParameters(LoadSceneMode.Single));
+                for(int wait=0;wait<12&&(!lab||Get(lab,"World")==null);wait++)yield return null;
+                Assert.IsTrue(lab&& (bool)Get(lab,"Offline"));
+                var world=Get(lab,"World");
+                var bodies=(Dictionary<int,Rigidbody>)Get(world,"Bodies");
+                executor=(PhysicalGraspExecutor)Get(world,"Executor");
+                var interaction=Get(lab,"Interaction");
+                var leftState=((Array)Get(interaction,"hands")).GetValue(0);
+                var stamp=Interaction.GetMethod("Timestamp",Fields);
+                var gap=Interaction.GetMethod("SkinGap",Fields);
+                var revision=Interaction.GetMethod("Revision",Fields);
+                var mask=Interaction.GetMethod("Mask",Fields);
+                var target=Interaction.GetMethod("Target",Fields);
+                var released=world.GetType().GetMethod("Released",Fields);
+                var table=(Collider)Get(world,"Table");
+                var colliders=bodies[1].GetComponentsInChildren<Collider>();
+                if(Two(action)&&!Interruption(action)&&action!=Action.ModerateImpact)
+                {
+                    Assert.NotNull(Hook,"The editor-only TestAnchor hook must be present in both snapshots");
+                    Assert.IsNull(Hook.GetValue(null));
+                    Hook.SetValue(null,(Func<int,Pose,Pose>)((id,pose)=>{
+                        int k=Mathf.RoundToInt((float)(double)stamp.Invoke(interaction,new object[]{0})*Rate);
+                        if(id==1&&k>=Start+20&&k<Start+20+(action==Action.Sustained?14:1))
+                        {
+                            if(strikes++==0)firstStrike=k;
+                            pose.position+=Vector3.up*.12f;
+                        }
+                        return pose;
+                    }));
+                }
+                using var gc=ProfilerRecorder.StartNew(ProfilerCategory.Memory,"GC Allocated In Frame");
+                for(int n=0;n<length+5;n++)
+                {
+                    yield return null;
+                    int k=Mathf.RoundToInt((float)(double)stamp.Invoke(interaction,new object[]{0})*Rate);
+                    if(k<=0)continue;
+                    float Gap(int j)=>1000*(float)gap.Invoke(interaction,new object[]{0,j});
+                    bool bound=executor.TryGetBinding(1,out var b),other=executor.TryGetBinding(2,out var rb);
+                    var frame=new Tick{
+                        frame=k,revision=(long)revision.Invoke(interaction,new object[]{0}),
+                        fixedTime=Time.fixedTimeAsDouble,mask=(int)mask.Invoke(interaction,new object[]{0}),
+                        target=(int)target.Invoke(interaction,new object[]{0}),bound=bound,other=other,
+                        released=(bool)released.Invoke(world,new object[]{1}),
+                        owner=bound?b.OwnerHand.ToString():"",secondOwner=other?rb.OwnerHand.ToString():"",
+                        generation=b.BindingGeneration,secondGeneration=rb.BindingGeneration,
+                        slipMm=b.PositionErrorM*1000,angleError=b.AngularErrorDeg,
+                        thumbMm=Gap(0),indexMm=Gap(1),middleMm=Gap(2),ringMm=Gap(3),littleMm=Gap(4),
+                        position=bodies[1].position,secondPosition=bodies[2].position,rotation=bodies[1].rotation,
+                        goal=b.DesiredWorldPositionM,fault=(string)Get(lab,"Error")};
+                    frame.editorFrameBytes=gc.Valid&&gc.Count>0?gc.LastValue:-1;
+                    frame.sampleUs=(double)Get(lab,"sampleUs");
+                    frame.executorUs=(double)Get(lab,"executorUs");
+                    frame.sampleBytes=(long)Get(lab,"sampleBytes");
+                    frame.executorBytes=(long)Get(lab,"executorBytes");
+                    frame.physicsStep=executor.LastPhysicsStepSequence;
+                    frame.protection=(bool)Get(lab,"guardGrip");
+                    frame.success=(bool)Get(Get(lab,"Result"),"success");
+                    frame.scoredSteps=(int)Get(lab,"steps");
+                    frame.scoredRevision=(long)Get(leftState,"scoredRevision");
+                    frame.ccd=bodies[1].collisionDetectionMode.ToString();
+                    var correction=frame.rotation*Quaternion.Inverse(bodies[1].transform.rotation);
+                    foreach(var col in colliders)
+                    {
+                        if(!col.enabled||col.isTrigger)continue;
+                        var pos=frame.position+correction*(col.transform.position-bodies[1].transform.position);
+                        if(Physics.ComputePenetration(col,pos,correction*col.transform.rotation,
+                            table,table.transform.position,table.transform.rotation,out _,out float raw))
+                            frame.bodyPenetrationMm=Mathf.Max(frame.bodyPenetrationMm,raw*1000);
+                        if(!col.bounds.Intersects(table.bounds))continue;
+                        if(Physics.ComputePenetration(col,col.transform.position,col.transform.rotation,
+                            table,table.transform.position,table.transform.rotation,out _,out float depth))
+                            frame.tablePenetrationMm=Mathf.Max(frame.tablePenetrationMm,depth*1000);
+                    }
+                    ticks.Add(frame);
+                    if(Environment.GetEnvironmentVariable("NEURALIFE_GRIP_IMAGES")=="1" &&
+                        attempt==1 && (k==69 || k==90 || k==111 || k==open+30))
+                    {
+                        var cam=(Camera)Get(lab,"view");
+                        var previous=cam.targetTexture;var active=RenderTexture.active;
+                        var rt=RenderTexture.GetTemporary(1600,1100,24);
+                        var image=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
+                        try
+                        {
+                            cam.targetTexture=rt;
+                            cam.Render();
+                            RenderTexture.active=rt;
+                            image.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
+                            image.Apply();
+                            File.WriteAllBytes(Path.Combine(path,"scene-"+k+".png"),image.EncodeToPNG());
+                            var obj=new GameObject("Grip test inspection camera");
+                            try
+                            {
+                                var inspection=obj.AddComponent<Camera>();
+                                inspection.CopyFrom(cam);
+                                inspection.enabled=false;
+                                inspection.stereoTargetEye=StereoTargetEyeMask.None;
+                                inspection.targetTexture=rt;
+                                inspection.transform.position=new Vector3(.045f,.14f,-.064f);
+                                inspection.transform.LookAt(new Vector3(0,-.25f,.392f));
+                                inspection.fieldOfView=42;
+                                inspection.Render();
+                                RenderTexture.active=rt;
+                                image.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
+                                image.Apply();
+                                File.WriteAllBytes(Path.Combine(path,"hands-"+k+".png"),image.EncodeToPNG());
+                            }
+                            finally {Object.DestroyImmediate(obj);}
+                        }
+                        finally
+                        {
+                            cam.targetTexture=previous;RenderTexture.active=active;
+                            RenderTexture.ReleaseTemporary(rt);Object.DestroyImmediate(image);
+                        }
+                    }
+                    if(k==89 && strikes==0 && (action==Action.Focus || action==Action.Impact || action==Action.ModerateImpact))
+                    {
+                        strikes=1;firstStrike=k;
+                        if(action==Action.Focus)Lab.GetMethod("SuspendSession",Fields).Invoke(lab,null);
+                        else bodies[1].AddForce(Vector3.left*(action==Action.Impact?65:7),ForceMode.VelocityChange);
+                    }
+                    if(frame.fault!=null||k>=length|| (bool)Get(lab,"Finished"))break;
+                }
+            }
+            finally
+            {
+                if(Two(action)&&Hook!=null)Hook.SetValue(null,null);
+                SceneManager.sceneLoaded-=Configure;
+                if(executor)File.WriteAllText(Path.Combine(path,"executor.ndjson"),executor.BuildNdjson());
+                using(var stream=new StreamWriter(Path.Combine(path,"trace.ndjson")))
+                    foreach(var t in ticks)stream.WriteLine(JsonUtility.ToJson(t));
+                if(lab)Object.DestroyImmediate(lab);
+                Time.captureDeltaTime=oldDelta;
+            }
+            var first=ticks.Find(t=>t.bound);
+            var last=ticks.Count==0?null:ticks[ticks.Count-1];
+            var drop=ticks.Find(t=>first!=null&&t.frame>first.frame&&!t.bound);
+            var rebound=ticks.Find(t=>drop!=null&&t.frame>drop.frame&&t.bound);
+            var before=ticks.Find(t=>t.frame==Start+19);
+            var after=ticks.Find(t=>t.frame==Start+42);
+            float lift=0,shift=0,rot=0,err=0,ang=0;
+            foreach(var t in ticks)
+            {
+                if(t.frame>open||first==null)continue;
+                lift=Mathf.Max(lift,t.position.y-first.position.y);
+                shift=Mathf.Max(shift,first.position.x-t.position.x);
+                rot=Mathf.Max(rot,Quaternion.Angle(t.rotation,first.rotation));
+                err=Mathf.Max(err,t.slipMm);
+                ang=Mathf.Max(ang,t.angleError);
+            }
+            var state=ticks.Find(t=>t.frame==Start-1)??last;
+            var check=new List<string>();
+            if(first==null||first.frame>Begin(action)||first.owner!="Left")check.Add("no-acquisition");
+            if(ticks.Exists(t=>t.success))check.Add("wrong-task-score");
+            if(ticks.Exists(t=>t.protection==legacy))check.Add("wrong-mode");
+            if(action!=Action.Focus && (last==null||last.fault!=null||last.frame<length))check.Add("interrupted");
+            if(Two(action))
+            {
+                if(before==null||!before.other||!before.bound||before.secondOwner!="Right")check.Add("not-both");
+                if(!Interruption(action)&&strikes==0)check.Add("not-injected");
+                if(action!=Action.Focus && (before==null||after==null||ticks.Exists(t=>t.frame>=Start+19&&t.frame<open&&(!t.other||t.secondGeneration!=before.secondGeneration))))
+                    check.Add("peer-lost");
+                if(action==Action.Spike&&strikes!=1)check.Add("injection-count");
+            }
+            if(Interruption(action))
+            {
+                if(drop==null || drop.frame<89 || drop.frame>98 || drop.released)check.Add("missing-cancel");
+                if(action==Action.Focus && (last==null || last.other || last.bound || last.fault==null ||
+                    !last.fault.Contains("SessionLost")))check.Add("session-retained");
+                if(action==Action.Impact && !File.ReadAllText(Path.Combine(path,"executor.ndjson")).Contains("SlipDropped"))
+                    check.Add("missing-physical-drop");
+            }
+            else if(action==Action.Sustained)
+            {
+                if(after==null||after.bound)check.Add("persistent-not-stopped");
+            }
+            else
+            {
+                if(drop==null||drop.frame<open||drop.frame>=length||!drop.released)check.Add("not-natural-release");
+                if(first!=null&&ticks.Exists(t=>t.frame>first.frame&&t.frame<open&&(!t.bound||t.generation!=first.generation)))check.Add("lost-binding");
+                if(lift<.09f)check.Add("no-lift");
+                if((action==Action.Translate||action==Action.SlowTranslate)&&shift<.19f)check.Add("no-travel");
+                if(action==Action.Rotate)
+                {
+                    var returned=ticks.Find(t=>t.frame==open);
+                    if(rot<40||returned==null||first==null||Quaternion.Angle(returned.rotation,first.rotation)>5)check.Add("no-rotation-or-return");
+                }
+                if(action==Action.Stationary)
+                {
+                    var from=ticks.Find(t=>t.frame==Begin(action)+84);
+                    var to=ticks.Find(t=>t.frame==open);
+                    if(from==null||to==null||first==null||to.fixedTime-from.fixedTime<9.999||
+                        ticks.Exists(t=>t.frame>=Begin(action)+84&&t.frame<=open&&t.position.y-first.position.y<.09f))check.Add("insufficient-static-hold");
+                }
+            }
+            if(action==Action.SwitchFinger && !ticks.Exists(t=>t.frame>=82 && t.frame<=122 &&
+                t.bound && (t.mask&2)==0 && (t.mask&1)!=0 && (t.mask&28)!=0))check.Add("no-finger-switch");
+            if(IsBand(action))
+            {
+                var band=ticks.Find(t=>t.frame==90);
+                if(band==null||band.thumbMm<4f||band.thumbMm>=5f)check.Add("wrong-band");
+                // 93 is the first restored input. Depending on the render
+                // phase it can already have scored. Check the consumed identity.
+                if(band==null||ticks.Exists(t=>t.bound && t.scoredRevision>=90 && t.scoredRevision<=92))
+                    check.Add("weak-score");
+            }
+            if(rebound!=null)check.Add("reattached");
+            var status=check.Count==0?"ok":string.Join(",",check);
+            string result=FormattableString.Invariant($"[PicoGrip] source=SYNTHETIC_REPLAY task=Pour item=1 side=Left case={action} run={attempt} pressMm={press:F1} acquired={first?.frame} last={last?.frame} open={open} drop={drop?.frame} normal={drop?.released} strike={firstStrike} count={strikes} liftMm={lift*1000:F3} shiftMm={shift*1000:F3} rotDeg={rot:F3} maxErrorMm={err:F3} maxAngleDeg={ang:F3} mask={state?.mask} gaps={state?.thumbMm:F2}/{state?.indexMm:F2}/{state?.middleMm:F2}/{state?.ringMm:F2}/{state?.littleMm:F2} result={status}");
+            File.WriteAllText(Path.Combine(path,"result.txt"),result);
+            Debug.Log(result);
+        }
+
+        IEnumerator Run(Action action)
+        {
+            string destination=Environment.GetEnvironmentVariable("NEURALIFE_DAILY_OUTPUT");
+            if(string.IsNullOrWhiteSpace(destination))Assert.Ignore("Requires NEURALIFE_DAILY_OUTPUT for synthetic-only observations");
+            destination=Path.Combine(destination,"PicoGrip");
+            var failures=new List<string>();
+            int runs=3;
+            string configured=Environment.GetEnvironmentVariable("NEURALIFE_GRIP_TRIALS");
+            if(action!=Action.Calibration&&!string.IsNullOrWhiteSpace(configured))
+            {
+                Assert.True(configured=="3"||configured=="10","Choose a 3-run screen or a 10-run software repeat.");
+                runs=int.Parse(configured);
+            }
+            bool paired=Environment.GetEnvironmentVariable("NEURALIFE_GRIP_PAIRED")=="1" &&
+                !Interruption(action)&&action!=Action.Calibration;
+            for(int i=1;i<=runs;i++)
+            for(int order=0;order<(paired?2:1);order++)
+            {
+                bool legacy=paired && (i+order)%2==1;
+                string root=legacy?Path.Combine(Path.GetDirectoryName(destination),"Legacy","PicoGrip"):destination;
+                yield return Once(action,root,i,legacy);
+                string result=File.ReadAllText(Path.Combine(root,action+"-"+i,"result.txt"));
+                bool success=result.EndsWith("result=ok",StringComparison.Ordinal);
+                if(legacy && (action==Action.Spike || action==Action.Sustained))
+                {
+                    // Positive reproduction is required for the unguarded control arm.
+                    if(success || !result.Contains("interrupted") || !result.Contains("peer-lost") ||
+                        !result.Contains("strike=90"))failures.Add(result);
+                }
+                else if(!success)failures.Add(result);
+            }
+            Assert.IsEmpty(failures,string.Join("\n",failures));
+        }
+
+        [UnityTest,Explicit("Fixture calibration, includes intentional no-acquisition samples"),Timeout(900000)] public IEnumerator CalibrateGripPositions()=>Run(Action.Calibration);
+        [UnityTest,Timeout(900000)] public IEnumerator CheckBothAndOneSpike()=>Run(Action.Spike);
+        [UnityTest,Timeout(900000)] public IEnumerator CheckSustainedSpike()=>Run(Action.Sustained);
+        [UnityTest,Timeout(900000)] public IEnumerator CheckCupLift()=>Run(Action.Lift);
+        [UnityTest,Timeout(900000)] public IEnumerator CheckImmediateLift()=>Run(Action.ImmediateLift);
+        [UnityTest,Timeout(900000)] public IEnumerator CheckStaticTenSeconds()=>Run(Action.Stationary);
+        [UnityTest,Timeout(900000)] public IEnumerator CheckTranslation()=>Run(Action.Translate);
+        [UnityTest,Timeout(900000)] public IEnumerator CheckSlowTranslation()=>Run(Action.SlowTranslate);
+        [UnityTest,Timeout(900000)] public IEnumerator CheckWristRotation()=>Run(Action.Rotate);
+        [UnityTest,Timeout(900000)] public IEnumerator CheckRelease()=>Run(Action.Release);
+        [UnityTest,Timeout(900000)] public IEnumerator CheckTableRelease()=>Run(Action.TableRelease);
+        [UnityTest,Explicit("Identical weak support challenge with no recovery window")] public IEnumerator BandControl()=>Run(Action.Band0);
+        [UnityTest,Explicit("41.67 ms weak support exceeds 30 ms")] public IEnumerator BandShort()=>Run(Action.Band30);
+        [UnityTest,Timeout(900000)] public IEnumerator BandMedium()=>Run(Action.Band50);
+        [UnityTest,Timeout(900000)] public IEnumerator BandLong()=>Run(Action.Band65);
+        [UnityTest,Explicit("Geometry observation only")] public IEnumerator MeasureBand()=>Run(Action.BandProbe);
+        [UnityTest,Timeout(900000)] public IEnumerator PracticeOpposedFinger()=>Run(Action.SwitchFinger);
+        [UnityTest,Timeout(900000)] public IEnumerator LossLittleTip()=>Run(Action.Little);
+        [UnityTest,Timeout(900000)] public IEnumerator LossThumbTip()=>Run(Action.Thumb);
+        [UnityTest,Timeout(900000)] public IEnumerator LossWrist()=>Run(Action.Wrist);
+        [UnityTest,Timeout(900000)] public IEnumerator LossWholeHand()=>Run(Action.Whole);
+        [UnityTest,Timeout(900000)] public IEnumerator LossSessionFocus()=>Run(Action.Focus);
+        [UnityTest,Timeout(900000)] public IEnumerator LossModerateImpact()=>Run(Action.ModerateImpact);
+        [UnityTest,Timeout(900000)] public IEnumerator LossPhysicsImpact()=>Run(Action.Impact);
+    }
+}
+#endif

@@ -1,0 +1,79 @@
+diff --git a/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs b/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
+index 3f661f0f..8a28688a 100644
+--- a/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
++++ b/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
+@@ -91,6 +91,74 @@ namespace Neuralife.VirtualHand.Tests
+             finally { Object.DestroyImmediate(go); }
+         }
+ 
++        [Test]
++        public void CompoundHandleMatchesFullScanAtBothEndsAndAcrossTheWall()
++        {
++            var go = new GameObject("compound tool contacts");
++            try
++            {
++                var handle = go.AddComponent<GraspGeometryTarget>();
++                handle.shape = GraspGeometryTarget.SurfaceShape.Cylinder;
++                handle.cylinderRadiusM = .025f;
++                handle.cylinderHeightM = .061f;
++                handle.FingerStopOffsetM = .0005f;
++                var sweep = new ElenaSkinContactSampler.SkinSweep();
++                var points = new Vector3[8193];
++                var rng = new System.Random(605);
++                float Noise() => (float)rng.NextDouble() * 2 - 1;
++                var delta = Matrix4x4.TRS(new Vector3(.014f,.021f,-.013f),
++                    Quaternion.Euler(64,37,18),Vector3.one);
++                go.transform.SetPositionAndRotation(new Vector3(.18f,.072f,.195f),
++                    Quaternion.Euler(0,55,0)*Quaternion.Euler(0,0,80));
++                var toSkin = delta.inverse * go.transform.localToWorldMatrix;
++                // Distant patches, followed by one vertex in a partial final
++                // block. Preserve positive gaps too, including full rejection.
++                for (int i = 0; i < points.Length-1; i++)
++                {
++                    var p = new Vector3(.099f+.012f*Noise(),.016f*Noise(),.024f*Noise());
++                    points[i] = toSkin.MultiplyPoint3x4(p);
++                }
++                void Check()
++                {
++                    sweep.Prepare(points);
++                    float expected = ElenaSkinContactSampler.MeasurePropClearance(handle,points,delta)
++                        - handle.FingerStopOffsetM;
++                    Assert.AreEqual(expected,sweep.FingerGap(handle,delta,compound:true));
++                }
++                points[8192] = points[0];
++                Check();
++                foreach (float wall in new[]{0f,.002f})
++                {
++                    handle.wallM = wall;
++                    foreach (float y in new[]{-.0305f,0f,.0305f})
++                    for (int i = -36; i <= 36; i++)
++                    {
++                        float offset = .0001f*i;
++                        points[8192] = toSkin.MultiplyPoint3x4(new Vector3(.025f+offset,y+offset,0));
++                        Check();
++                    }
++                }
++                // Also exercise active blocks with a mix of inside and outside samples.
++                handle.wallM = 0f;
++                for (int n = 0; n < 72; n++)
++                {
++                    for (int i = 0; i < 1024; i++)
++                        points[i] = toSkin.MultiplyPoint3x4(new Vector3(.026f+.008f*Noise(),
++                            .038f*Noise(),.018f*Noise()));
++                    Check();
++                }
++                var timer = new System.Diagnostics.Stopwatch();
++                float checksum = 0;
++                long bytes = System.GC.GetAllocatedBytesForCurrentThread();
++                timer.Start();
++                for (int i = 0; i < 512; i++) checksum += sweep.FingerGap(handle,delta,compound:true);
++                timer.Stop();
++                bytes = System.GC.GetAllocatedBytesForCurrentThread()-bytes;
++                Debug.Log($"[ToolGap] queries=512 points={points.Length} ms={timer.Elapsed.TotalMilliseconds:F3} bytes={bytes} checksum={checksum:R}");
++            }
++            finally { Object.DestroyImmediate(go); }
++        }
++
+         [Test]
+         public void BottleProfileMatchesSegmentProjectionIncludingSeams()
+         {

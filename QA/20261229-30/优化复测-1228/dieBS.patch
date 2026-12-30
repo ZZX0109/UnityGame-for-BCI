@@ -1,0 +1,117 @@
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/SkinVolumeGuard.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/SkinVolumeGuard.cs
+index 215848ed..8bbc176a 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/SkinVolumeGuard.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/SkinVolumeGuard.cs
+@@ -15,9 +15,32 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+         byte[] outside;
+         Vector3[] polygon=new Vector3[12], buffer=new Vector3[12];
+ 
++        internal Vector3 BoxRetreat { get; private set; }
++
++        // Minimum translation along a box axis to put the offending
++        // triangle outside that face. Every trial must be checked again.
++        internal static Vector3 FaceRetreat(Vector3 a, Vector3 b, Vector3 c, Vector3 half)
++        {
++            Vector3 lo=Vector3.Min(a,Vector3.Min(b,c)), hi=Vector3.Max(a,Vector3.Max(b,c));
++            float best=float.PositiveInfinity;
++            var result=Vector3.zero;
++            for(int axis=0;axis<3;axis++)
++            {
++                float left=half[axis]-lo[axis], right=half[axis]+hi[axis];
++                float distance=Mathf.Min(left,right);
++                if(distance<=0f) return Vector3.zero;
++                if(distance>=best) continue;
++                best=distance;
++                result=Vector3.zero;
++                result[axis]=(left<right?-1f:1f)*(distance+.000002f);
++            }
++            return result;
++        }
++
+         internal bool Clear(ElenaSkinContactSampler hand,IReadOnlyList<Vector3> points,
+             Matrix4x4 inverse,Shape shape,Vector3 half)
+         {
++            BoxRetreat=Vector3.zero;
+             if(!hand || !hand.skinRenderer || !hand.skinRenderer.sharedMesh || points==null ||
+                 !(half.x>0 && half.y>0 && half.z>0) || !float.IsFinite(half.sqrMagnitude))return false;
+             var source=hand.skinRenderer.sharedMesh;
+@@ -36,14 +59,20 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 int code=(p.x<=-half.x?1:p.x>=half.x?2:0) |
+                     (p.y<=-half.y?4:p.y>=half.y?8:0) | (p.z<=-half.z?16:p.z>=half.z?32:0);
+                 if(code==0 && (shape==Shape.Box || (shape==Shape.Sphere?p.sqrMagnitude:
+-                    p.x*p.x+p.z*p.z)<half.x*half.x))return false;
++                    p.x*p.x+p.z*p.z)<half.x*half.x)){
++                    if(shape==Shape.Box) BoxRetreat=FaceRetreat(p,p,p,half);
++                    return false;
++                }
+                 outside[i]=(byte)code;common&=code;
+             }
+             if(common!=0)return true;
+             for(int i=0;i<triangles.Length;i+=3){
+                 int a=triangles[i],b=triangles[i+1],c=triangles[i+2];
+                 if((outside[a]&outside[b]&outside[c])!=0)continue;
+-                if(Intersects(local[a],local[b],local[c],shape,half))return false;
++                if(Intersects(local[a],local[b],local[c],shape,half)){
++                    if(shape==Shape.Box) BoxRetreat=FaceRetreat(local[a],local[b],local[c],half);
++                    return false;
++                }
+             }
+             return true;
+         }
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+index d6ae0d72..66fb3354 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+@@ -719,6 +719,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 // Near an edge only part of the measured increment may fit.
+                 // Shorten both components about the current joint target.
+                 bool clear=false;
++                var original=desired;
+                 if(rotate && measured && Mathf.Abs(travel)>1e-5f)
+                 {
+                     for(int pass=0;pass<3;pass++)
+@@ -729,6 +730,19 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                         if(HandsClear(lab,worldGoal,true)) { clear=true; break; }
+                     }
+                 }
++                if(!clear && rotate && measured && Mathf.Abs(travel)>1e-5f)
++                {
++                    float budget=Mathf.Min(.0004f,Mathf.Abs(travel)*.026f);
++                    desired=original;
++                    for(int pass=0;pass<6;pass++)
++                    {
++                        worldGoal=new Pose(palm.position+palm.rotation*desired.position,palm.rotation*desired.rotation);
++                        if(HandsClear(lab,worldGoal,true)) { clear=true; break; }
++                        if(retreat.sqrMagnitude==0f) break;
++                        desired.position+=Quaternion.Inverse(palm.rotation)*retreat;
++                        if((desired.position-binding.PalmRelativePositionM).sqrMagnitude>budget*budget) break;
++                    }
++                }
+                 if(!clear) { LastRefusal="blocked_by_skin_or_missing_snapshot"; return; }
+             }
+             if(!executor.TryUpdateAuthorizedPalmRelativeTarget(id,identity,palm,desired,time,
+@@ -738,16 +752,21 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             TargetUpdates++;
+         }
+ 
++        Vector3 retreat;
+         bool HandsClear(PhysicalGraspLabDriver lab,Pose pose,bool sweep)
+         {
++            retreat=Vector3.zero;
+             var inverse=Matrix4x4.TRS(pose.position,pose.rotation,Vector3.one).inverse;
+             for(int i=0;i<2;i++){
+                 var hand=lab.ManualSampler(i==0?SeatedHandSide.Left:SeatedHandSide.Right);
+                 var guard=i==0?ownerGuard:otherGuard;
+                 if(!hand || !contactDriver.TryGetLatestAuthorizedPalm((FingerContactHand)i,out var key,out _,out _) ||
+-                    !hand.TryReadAcceptedSkin(key.Epoch,key.Revision,out var skin) ||
+-                    !guard.Clear(hand,skin,inverse,activeGeometry.shape,activeGeometry.DimensionsM*.5f) ||
+-                    (sweep && !ElenaSkinContactSampler.ClearsInHandMotion(activeGeometry,skin,pose)))return false;
++                    !hand.TryReadAcceptedSkin(key.Epoch,key.Revision,out var skin))return false;
++                if(!guard.Clear(hand,skin,inverse,activeGeometry.shape,activeGeometry.DimensionsM*.5f)){
++                    retreat=pose.rotation*guard.BoxRetreat;
++                    return false;
++                }
++                if(sweep && !ElenaSkinContactSampler.ClearsInHandMotion(activeGeometry,skin,pose))return false;
+             }
+             return true;
+         }

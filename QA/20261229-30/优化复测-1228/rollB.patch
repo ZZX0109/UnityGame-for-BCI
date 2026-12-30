@@ -1,0 +1,65 @@
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs
+index e68d9a12..221507a6 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs
+@@ -580,6 +580,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 body.AddForceAtPosition(impulse * axis, com + arm, ForceMode.Impulse);
+                 v += impulse * axis / body.mass;
+                 w += impulse * response;
++                // The predictive palm contact also carries a normal load.
++                // Apply the same bounded rolling loss as for a tabletop hit.
++                w += DeskCylinderRollingResistance.Apply(body,w,axis,impulse,prop.cylinderRadiusM);
+             }
+         }
+ 
+@@ -773,24 +776,34 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             {
+                 Vector3 normal = collision.GetContact(i).normal;
+                 if (normal.y < .95f) continue;
+-                // A tilted cylinder also rolls around its rim. Oppose rotation
+-                // tangent to the contact plane, leaving normal spin alone.
+-                Vector3 roll = Vector3.ProjectOnPlane(_body.angularVelocity, normal);
+-                float speed = roll.magnitude;
+-                if (!(speed > 1e-6f)) return;
+-                Vector3 axis = roll / speed;
+-                Quaternion principal = _body.rotation * _body.inertiaTensorRotation;
+-                Vector3 u = Quaternion.Inverse(principal) * axis;
+-                Vector3 inertia = _body.inertiaTensor;
+-                float inverse = u.x*u.x/inertia.x + u.y*u.y/inertia.y + u.z*u.z/inertia.z;
+-                if (!(inverse > 0f)) return;
+-                // Resolve the actual normal impulse, including intermittent rim
+-                // contacts. A static weight cap would discard load across bounces.
+-                const float rollingCoefficient = .05f;
+-                float impulse = Mathf.Min(speed / inverse, rollingCoefficient * support * _radius);
+-                _body.AddTorque(-axis * impulse, ForceMode.Impulse);
++                Apply(_body,_body.angularVelocity,normal,support,_radius);
+                 break;
+             }
+         }
++
++        internal static Vector3 Apply(Rigidbody body, Vector3 angularVelocity, Vector3 normal,
++            float support, float radius)
++        {
++            if (!(support > 0f && radius > 0f)) return Vector3.zero;
++            // A tilted cylinder also rolls around its rim. Oppose rotation
++            // tangent to the contact plane, leaving normal spin alone.
++            Vector3 roll = Vector3.ProjectOnPlane(angularVelocity, normal);
++            float speed = roll.magnitude;
++            if (!(speed > 1e-6f)) return Vector3.zero;
++            Vector3 axis = roll / speed;
++            Quaternion principal = body.rotation * body.inertiaTensorRotation;
++            Vector3 u = Quaternion.Inverse(principal) * axis;
++            Vector3 inertia = body.inertiaTensor;
++            if (!(inertia.x > 0f && inertia.y > 0f && inertia.z > 0f)) return Vector3.zero;
++            float inverse = u.x*u.x/inertia.x + u.y*u.y/inertia.y + u.z*u.z/inertia.z;
++            if (!(inverse > 0f)) return Vector3.zero;
++            // Resolve the actual normal impulse, including intermittent rim
++            // contacts. A static weight cap would discard load across bounces.
++            const float rollingCoefficient = .05f;
++            float impulse = Mathf.Min(speed / inverse, rollingCoefficient * support * radius);
++            if (!(impulse > 0f) || !float.IsFinite(impulse)) return Vector3.zero;
++            body.AddTorque(-axis * impulse, ForceMode.Impulse);
++            return -impulse * (principal * new Vector3(u.x/inertia.x,u.y/inertia.y,u.z/inertia.z));
++        }
+     }
+ }

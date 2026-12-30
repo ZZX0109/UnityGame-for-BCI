@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>悦享 E50 · 同机位复核</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:4vw 5vw;background:#f2f4f4;color:#162633;font-family:"Microsoft YaHei",sans-serif;font-size:15px}main{max-width:1400px;margin:auto}h1{font-size:clamp(26px,3vw,44px);letter-spacing:-1px;margin:8px 0 10px}h2{font-size:21px;margin-top:36px}header,nav,#picks,footer{display:flex;flex-wrap:wrap;align-items:center;gap:10px}header{justify-content:space-between}.stamp{font:600 12px Consolas;letter-spacing:1.8px;color:#167065}nav{gap:15px}a{color:#0e655c;text-underline-offset:4px}button{border:1px solid #c9d4d8;border-radius:6px;padding:7px 13px;font:inherit;color:#244758;background:white;cursor:pointer}button.active{background:#144c50;border-color:#144c50;color:white}button:hover{border-color:#0e655c}#stage{overflow:hidden;position:relative;border-radius:12px;margin:16px 0 0;background:#314d78;line-height:0;aspect-ratio:3/2}
+#stage img{width:100%;height:100%;object-fit:contain;position:absolute}#left{clip-path:inset(0 50% 0 0)}#line{height:100%;width:2px;background:white;position:absolute;left:50%;pointer-events:none}#stage span{position:absolute;top:16px;font:600 13px Consolas;background:#111e2dcc;color:#fff;padding:8px 12px;border-radius:4px}#stage span:first-of-type{left:16px}#stage span:last-of-type{right:16px}input{width:100%;accent-color:#13766d;cursor:ew-resize}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}article{background:white;border-radius:9px;padding:16px;border-top:3px solid #167065}article.stop{border-color:#ce8046}article b{font-size:22px;display:block;margin-bottom:7px}p{line-height:1.75;color:#476170}figure{margin:0}figure img{display:block;width:100%;border-radius:8px}figcaption{padding:8px 0;color:#476170}footer{margin-top:26px;padding-top:14px;border-top:1px solid #b6c5ca;gap:20px}.tip{margin:8px 0;font-size:14px}
+</style>
+<main>
+<header><div class="stamp">NEURALIFE &nbsp; / &nbsp; C &nbsp; • &nbsp; UNITY 2022.3 &nbsp; / &nbsp; 21314BBD</div>
+<nav><a href="Evidence/parking.html">停车热图</a><a href="Evidence/Review/envelope.svg">碰撞包络</a><a href="Manual.md">人工卡</a></nav></header>
+<h1>悦享 E50 · 同机位复核</h1>
+<p>保留写实版 V2 的几何，调整近景织物和轮胎的反光。用下方滑块切换对照区域，方向键可微调。图像来自 Unity 离线相机，车辆尺寸与动力参数尚待实车标定。</p>
+<div id="picks"></div>
+<div id="stage"><img id="right" alt="最终版"><img id="left" alt="原版"><div id="line"></div><span>V2　3d60510d</span><span>V2.1　21314bbd</span></div>
+<input type="range" min="0" max="100" value="50" id="split" aria-label="调整两版画面的分界">
+<p id="detail" class="tip"></p>
+<h2>四次连续驾驶</h2>
+<p>同一段合成鼠标输入，首次直行时长相差 20 毫秒。四次都已停稳，单杯均能放稳并离桌倒车。下表记录连续三杯任务，点击步数查看逐帧记录。</p>
+<section>
+<article class="stop"><b><a href="Evidence/Approach/center-385/frames.csv">385 步</a></b>停车误差 22.91 mm<p>A 垫放杯超距<br>完成 0 杯</p></article>
+<article><b><a href="Evidence/Approach/center-386/frames.csv">386 步</a></b>停车误差 11.12 mm<p>B 垫可选，错放后纠正<br>完成 3 杯并倒车</p></article>
+<article><b><a href="Evidence/Approach/center-387/frames.csv">387 步</a></b>停车误差 3.29 mm<p>通过原对照路线<br>完成 3 杯并倒车</p></article>
+<article class="stop"><b><a href="Evidence/Approach/center-388/frames.csv">388 步</a></b>停车误差 13.63 mm<p>第二杯移向 C 垫超距<br>完成 1 杯</p></article>
+</section>
+<h2>实际驾驶相机与接触检查</h2>
+<section id="gallery"></section>
+<footer><a href="Evidence/Review/pose.csv">坐姿测量</a><a href="Evidence/Collision/DoorMatrix.csv">门宽与首碰</a><a href="Evidence/Review/anchors.csv">挂点</a><a href="Evidence/Review/envelope.csv">超出包络的顶点</a><a href="Evidence/Approach/center-386/support.txt">B 垫接触记录</a><a href="EditFull.xml">EditMode</a><a href="PlayFull.xml">PlayMode</a></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const views={'view-45':'右前 45°','view-0':'正面','view-90':'右侧','view-135':'右后 45°','view-180':'背面','view-225':'左后 45°','view-270':'左侧','view-315':'左前 45°',top:'俯视',driver:'驾驶视角',controls:'扶手与摇杆',rollers:'前轮滚子',hub:'轮毂',seam:'坐垫接缝',rear:'靠背',foot:'脚踏'};
+for(const [file,label] of Object.entries(views)){
+ const b=document.createElement('button');b.textContent=label;$('picks').append(b);
+ b.onclick=()=>{document.querySelectorAll('button').forEach(o=>o.classList.toggle('active',o===b));
+ $('left').src='V2/'+file+'.png';$('right').src='Evidence/Review/'+file+'.png';
+ $('detail').textContent=label+'　·　1440 × 960　·　固定相机和光照。'+(file==='driver'?'本图使用相同的辅助相机，实际近裁面请查看下方两位驾驶员的主相机图。':'造型细节为现有模型的视觉估计，未经厂家图纸确认。')};
+}
+$('picks').firstChild.click();$('split').oninput=()=>{$('left').style.clipPath='inset(0 '+(100-$('split').value)+'% 0 0)';$('line').style.left=$('split').value+'%'};
+for(const [file,name] of [['Review/Atlas-hold','Atlas 握杆'],['Review/Iris-hold','Iris 握杆'],['Collision/critical-width','临界门宽'],['Collision/fast-turn','转角碰撞']]){
+ const f=document.createElement('figure');f.innerHTML='<a href="Evidence/'+file+'.png"><img loading="lazy" src="Evidence/'+file+'.png" alt="'+name+'"></a><figcaption>'+name+'</figcaption>';$('gallery').append(f)
+}
+</script></html>

@@ -1,0 +1,768 @@
+diff --git a/Assets/Neuralife/Wheelchair/Tests/Play/E50ApproachTests.cs b/Assets/Neuralife/Wheelchair/Tests/Play/E50ApproachTests.cs
+index 86466d8b48e1a391b6e6fda6bbab213f143a4ecf..22f405c4468a46c7f4ce2ad73bd9597848ea63ab 100644
+--- a/Assets/Neuralife/Wheelchair/Tests/Play/E50ApproachTests.cs
++++ b/Assets/Neuralife/Wheelchair/Tests/Play/E50ApproachTests.cs
+@@ -58,6 +58,7 @@ namespace Neuralife.Wheelchair.Tests
+         sealed class ReachBoundary : System.Exception {}
+         void CheckBoundary(Transform pad)
+         {
++            CheckRetryBoundary(pad);
+             if(approach==null || room.Cup.Status!="out_of_reach")return;
+             Assert.IsTrue(room.Task.Docked && !room.Authorized && !room.Cup.Holding);
+             Assert.IsTrue(approachSteps==385 || approachSteps==388);
+@@ -81,6 +82,7 @@ namespace Neuralife.Wheelchair.Tests
+             approach.WriteLine("tick,end_s,x_m,z_m,yaw_deg,target_error_m,docked,table,authorized,choosing,cup,pad,holding,placed");
+             try
+             {
++                BeginReachTrace(steps,useVisible?"visible":"batch");
+                 var route=RunMultiPad(false,true);
+                 bool boundary=false;
+                 while(true)
+@@ -95,6 +97,7 @@ namespace Neuralife.Wheelchair.Tests
+             }
+             finally
+             {
++                EndReachTrace();
+                 approach?.Dispose(); approach=null;approachSteps=387; visiblePoint=false;
+                 room.FlushTrial();
+                 foreach(var f in Directory.GetFiles(room.TrialFolder))
+@@ -107,8 +110,8 @@ namespace Neuralife.Wheelchair.Tests
+         {
+             yield return LoadE50();
+             approachSteps=steps;
+-            try { PhysicalCarryAndRedrive("placed"); }
+-            finally { approachSteps=387; }
++            try { BeginReachTrace(steps,"single"); PhysicalCarryAndRedrive("placed"); }
++            finally { approachSteps=387; EndReachTrace(); }
+         }
+         [UnityTest] public IEnumerator E50VisiblePointProbe() => Probe(386,true);
+     }
+diff --git a/Assets/Neuralife/Wheelchair/Tests/Play/E50PracticeTests.cs b/Assets/Neuralife/Wheelchair/Tests/Play/E50PracticeTests.cs
+new file mode 100644
+index 0000000000000000000000000000000000000000..3ef42de0276f83b8b2f0a7cae02f11ba4956d176
+--- /dev/null
++++ b/Assets/Neuralife/Wheelchair/Tests/Play/E50PracticeTests.cs
+@@ -0,0 +1,211 @@
++using System.Collections;
++using System.IO;
++using System.Linq;
++using System.Text;
++using NUnit.Framework;
++using UnityEngine;
++using UnityEngine.InputSystem;
++using UnityEngine.TestTools;
++
++namespace Neuralife.Wheelchair.Tests
++{
++    public partial class IndoorTests
++    {
++        void PracticeImage(string name)
++        {
++            if(string.IsNullOrEmpty(evidence) || SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null)return;
++            string folder=Directory.CreateDirectory(Path.Combine(evidence,"Reach","Views")).FullName;
++            var cam=Camera.main;
++            var prev=RenderTexture.active;
++            var old=cam.targetTexture;
++            var rt=RenderTexture.GetTemporary(Screen.width,Screen.height,24);
++            var pixels=new Texture2D(Screen.width,Screen.height,TextureFormat.RGB24,false);
++            try
++            {
++                cam.targetTexture=rt;
++                Canvas.ForceUpdateCanvases();
++                cam.Render();
++                RenderTexture.active=rt;
++                pixels.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
++                pixels.Apply();
++                File.WriteAllBytes(Path.Combine(folder,name+".png"),pixels.EncodeToPNG());
++            }
++            finally
++            {
++                cam.targetTexture=old;RenderTexture.active=prev;
++                Object.Destroy(pixels);RenderTexture.ReleaseTemporary(rt);
++            }
++        }
++
++        [UnityTest] public IEnumerator E50PracticeStableReadOnlyAndLocked([ValueSource(nameof(Starts))]int steps)
++        {
++            yield return LoadE50();
++            approachSteps=steps;
++            var simulation=Physics.simulationMode;
++            Physics.simulationMode=SimulationMode.Script;
++            try
++            {
++                WithMouse(step=>
++                {
++                    IE50ReachReader reader=room;
++                    Assert.IsFalse(room.ReachPractice);
++                    Assert.AreEqual(ReachState.Off,reader.ReachAdvice.State);
++                    DriveToTable(step,out var parked,false);
++                    var yaw=axle.rotation;
++                    var eye=Camera.main.transform;
++                    var origin=eye.position;
++                    var facing=eye.rotation;
++                    PracticeImage("off-"+steps);
++                    step(Vector2.zero,false,Key.F7);
++                    var first=reader.ReachAdvice;
++                    Assert.AreEqual(steps==385?ReachState.EndpointOut:steps==388?ReachState.PathOut:ReachState.Ready,first.State,first.Obstacle);
++                    Assert.AreEqual(steps==385 || steps==388,first.HasSuggestion);
++                    if(first.HasSuggestion)
++                    {
++                        Assert.Greater(first.SuggestedMargin,first.Margin);
++                        Assert.Greater(first.SuggestedMargin,0);
++                    }
++                    int atStart=room.ReachChecks;
++                    for(int i=0;i<100;i++)
++                    {
++                        step(Vector2.zero,false);
++                        var now=reader.ReachAdvice;
++                        Assert.AreEqual(first.State,now.State);
++                        Assert.AreEqual(first.SuggestedAxle,now.SuggestedAxle);
++                        Assert.AreEqual(first.SuggestedYaw,now.SuggestedYaw);
++                        Assert.AreEqual(first.Margin,now.Margin,.000001f);
++                    }
++                    Assert.That(room.ReachChecks-atStart,Is.InRange(9,10));
++                    Assert.AreEqual(origin,eye.position);
++                    Assert.AreEqual(facing,eye.rotation);
++                    Assert.AreEqual(parked,axle.position);
++                    Assert.AreEqual(yaw,axle.rotation);
++                    Assert.IsNull(room.Cup.Options);
++                    Assert.IsNull(room.Guard.Hit);
++                    if(!string.IsNullOrEmpty(evidence))
++                    {
++                        var dir=Directory.CreateDirectory(Path.Combine(evidence,"Reach","Views"));
++                        File.WriteAllText(Path.Combine(dir.FullName,steps+".txt"),System.FormattableString.Invariant(
++                            $"state={first.State} phase={first.Stage} margin_m={first.Margin:R} frames=100 changes=0 evaluations={room.ReachChecks-atStart} eye={origin:F6} view={facing:F6}"));
++                    }
++                    PracticeImage("on-"+steps);
++                    step(Vector2.zero,false,Key.F8);
++                    Assert.IsFalse(reader.ReachAdvice.Batch);
++                    step(Vector2.zero,false);
++                    Assert.AreEqual(ReachState.Ready,reader.ReachAdvice.State);
++                    step(Vector2.zero,false,Key.F8);
++                    step(Vector2.zero,false,Key.C);
++                    Assert.IsTrue(room.AtTable && reader.ReachAdvice.Locked);
++                    Assert.IsFalse(reader.ReachAdvice.Batch,"C enters the single-cup layout until N");
++                    Assert.IsFalse(reader.ReachAdvice.HasSuggestion);
++                    step(Vector2.zero,false,Key.N);
++                    step(Vector2.zero,false,count:12);
++                    Assert.IsFalse(reader.ReachAdvice.HasSuggestion || room.Authorized);
++                    Assert.AreEqual(first.State,reader.ReachAdvice.State,reader.ReachAdvice.Obstacle);
++                    PracticeImage("locked-"+steps);
++                    step(Vector2.zero,false,Key.Escape);
++                    Assert.IsFalse(reader.ReachAdvice.HasSuggestion);
++                    step(Vector2.zero,false,Key.F7);
++                    Assert.AreEqual(ReachState.Off,reader.ReachAdvice.State);
++                    Assert.AreEqual(parked,axle.position);
++                    room.FlushTrial();
++                    StringAssert.DoesNotContain(",cup_placed,",ReadLog("events.csv"));
++                },true);
++            }
++            finally { approachSteps=387;Physics.simulationMode=simulation; }
++        }
++
++        [UnityTest] public IEnumerator E50PracticeRejectsOcclusionBlockedPathsAndNoSolution()
++        {
++            yield return LoadE50();
++            WithMouse(step=>
++            {
++                step(Vector2.zero,true,Key.F7);
++                Assert.AreEqual(ReachState.NotParked,room.ReachAdvice.State);
++                Assert.IsFalse(room.ReachAdvice.HasSuggestion);
++                DriveToTable(step,out var parked,false);
++                step(Vector2.zero,false,count:12);
++                Assert.AreEqual(ReachState.Ready,room.ReachAdvice.State);
++                var wall=GameObject.CreatePrimitive(PrimitiveType.Cube);
++                wall.name="Practice obstacle";
++                try
++                {
++                    var cam=Camera.main.transform;
++                    var a=room.Cup.LayoutCup(0);
++                    wall.transform.position=Vector3.Lerp(cam.position,a,.45f);
++                    wall.transform.localScale=Vector3.one*.055f;
++                    Physics.SyncTransforms();
++                    step(Vector2.zero,false,count:12);
++                    Assert.AreEqual(ReachState.Occluded,room.ReachAdvice.State);
++                    Assert.AreEqual(wall.name,room.ReachAdvice.Obstacle);
++                    PracticeImage("occluded");
++                    wall.transform.position=a+Vector3.up*.17f;
++                    wall.transform.localScale=Vector3.one*.032f;
++                    Physics.SyncTransforms();
++                    step(Vector2.zero,false,count:12);
++                    Assert.AreEqual(ReachState.Blocked,room.ReachAdvice.State);
++                    Assert.AreEqual(wall.name,room.ReachAdvice.Obstacle);
++                    PracticeImage("blocked");
++                    wall.SetActive(false);
++                    Physics.SyncTransforms();
++                    float old=room.tableReachMetres;
++                    room.tableReachMetres=.30f;
++                    step(Vector2.zero,false,count:12);
++                    Assert.AreEqual(ReachState.EndpointOut,room.ReachAdvice.State);
++                    Assert.IsFalse(room.ReachAdvice.HasSuggestion);
++                    PracticeImage("no-solution");
++                    room.tableReachMetres=old;
++                    Assert.AreEqual(parked,axle.position);
++                    Assert.IsFalse(room.Authorized);
++                }
++                finally { Object.Destroy(wall); }
++            });
++        }
++
++        [UnityTest] public IEnumerator E50PracticeGridAndCandidateSafety()
++        {
++            yield return LoadE50();
++            WithMouse(step=>
++            {
++                DriveToTable(step,out var original,false);
++                var q=axle.rotation;
++                var target=room.Task.Target;
++                var ws=new E50Workspace(room,Camera.main);
++                var rows=new StringBuilder("dx_cm,dz_cm,dyaw_deg,clear,state,margin_mm,stage,slot,has_suggestion,delta_x_mm,delta_z_mm,delta_yaw_deg,better_mm\n");
++                int valid=0,ready=0,hints=0;
++                for(int yaw=-10;yaw<=10;yaw+=5)
++                for(int z=10;z>=-10;z-=5)
++                for(int x=-10;x<=10;x+=5)
++                {
++                    var p=new Vector3(target.x+x*.01f,0,target.y+z*.01f);
++                    var pose=Quaternion.Euler(0,90+yaw,0);
++                    bool clear=ws.ClearPose(p,pose);
++                    var result=ws.Evaluate(p,pose,true,false,clear);
++                    if(clear)valid++;
++                    if(clear && result.State==ReachState.Ready)ready++;
++                    var delta=result.HasSuggestion?result.SuggestedAxle-p:Vector3.zero;
++                    var angle=result.HasSuggestion?Mathf.DeltaAngle(90+yaw,result.SuggestedYaw):0;
++                    if(result.HasSuggestion)
++                    {
++                        ++hints;
++                        Assert.IsTrue(clear);
++                        var adjusted=Quaternion.Euler(0,result.SuggestedYaw,0);
++                        Assert.IsTrue(ws.ClearPose(result.SuggestedAxle,adjusted));
++                        var verify=ws.Evaluate(result.SuggestedAxle,adjusted,true,false,false);
++                        Assert.AreEqual(ReachState.Ready,verify.State);
++                        Assert.Greater(verify.Margin,result.Margin);
++                        Assert.AreEqual(verify.Margin,result.SuggestedMargin,.00001f);
++                    }
++                    rows.AppendLine(System.FormattableString.Invariant($"{x},{z},{yaw},{clear},{result.State},{result.Margin*1000:R},{result.Stage},{result.Slot},{result.HasSuggestion},{delta.x*1000:R},{delta.z*1000:R},{angle:R},{result.SuggestedMargin*1000:R}"));
++                }
++                if(!string.IsNullOrEmpty(evidence))
++                    File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(evidence,"Reach")).FullName,"grid.csv"),rows.ToString());
++                Assert.AreEqual(65,valid);
++                Assert.That(ready,Is.InRange(1,valid-1));
++                Assert.Greater(hints,0);
++                Assert.AreEqual(original,axle.position);Assert.AreEqual(q,axle.rotation);
++                Assert.IsTrue(room.Task.Docked);Assert.IsNull(room.FirstContact);
++            });
++        }
++    }
++}
+diff --git a/Assets/Neuralife/Wheelchair/Tests/Play/E50PracticeTests.cs.meta b/Assets/Neuralife/Wheelchair/Tests/Play/E50PracticeTests.cs.meta
+new file mode 100644
+index 0000000000000000000000000000000000000000..08142fd5b2a61373022067035a0d5d584814ef7a
+--- /dev/null
++++ b/Assets/Neuralife/Wheelchair/Tests/Play/E50PracticeTests.cs.meta
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: f41d78509c2147a0bccf939313572dd7
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData:
++  assetBundleName:
++  assetBundleVariant:
+diff --git a/Assets/Neuralife/Wheelchair/Tests/Play/E50ReachTrace.cs b/Assets/Neuralife/Wheelchair/Tests/Play/E50ReachTrace.cs
+new file mode 100644
+index 0000000000000000000000000000000000000000..5c5afd38ad4619613eff803c0ebc0f5f43d5f5c0
+--- /dev/null
++++ b/Assets/Neuralife/Wheelchair/Tests/Play/E50ReachTrace.cs
+@@ -0,0 +1,151 @@
++using System;
++using System.IO;
++using System.Reflection;
++using UnityEngine;
++using UnityEngine.InputSystem;
++
++namespace Neuralife.Wheelchair.Tests
++{
++    public partial class IndoorTests
++    {
++        ReachTrace reachTrace;
++
++        // Observe the same deterministic InputSystem -> FixedUpdate -> Simulate ->
++        // LateUpdate path. Recording never sends input or moves the camera or a prop.
++        void BeginReachTrace(int steps,string group)
++        {
++            EndReachTrace();
++            if(!string.IsNullOrEmpty(evidence))
++                reachTrace=new ReachTrace(Path.Combine(evidence,"Reach",group+"-"+steps));
++        }
++
++        void TraceReachStep() => reachTrace?.Sample(room);
++
++        void EndReachTrace()
++        {
++            var trace=reachTrace;
++            reachTrace=null;
++            if(trace==null)return;
++            trace.Close();
++            if(!room || string.IsNullOrEmpty(room.TrialFolder))return;
++            room.FlushTrial();
++            foreach(var path in Directory.GetFiles(room.TrialFolder))
++            {
++                string name=Path.GetFileName(path);
++                if(name.EndsWith(".csv") || name.EndsWith(".json") || name.EndsWith(".ndjson"))
++                    File.WriteAllText(Path.Combine(trace.folder,name),ReadLog(name));
++            }
++        }
++
++        // Test-only introspection avoids extending the production/replay schema.
++        // In particular PhysicalCup.Finish clears its binding but preserves the
++        // rejected destination and lowering flag on the actual failure step.
++        sealed class ReachTrace
++        {
++            static FieldInfo Field<T>(string name) =>
++                typeof(T).GetField(name,BindingFlags.Instance|BindingFlags.NonPublic)
++                ?? throw new MissingFieldException(typeof(T).Name,name);
++
++            static readonly FieldInfo log=Field<WheelchairIndoor>("log"),tick=Field<TrialRecorder>("tick"),
++                body=Field<PhysicalCup>("body"),destination=Field<PhysicalCup>("destination"),
++                start=Field<PhysicalCup>("start"),level=Field<PhysicalCup>("level"),
++                lifting=Field<PhysicalCup>("lifting"),descending=Field<PhysicalCup>("descending"),
++                reach=Field<PhysicalCup>("reach");
++
++            public readonly string folder;
++            readonly StreamWriter frames;
++            string previous;
++            PhysicalCup task;
++            Camera cam;
++
++            internal ReachTrace(string folder)
++            {
++                this.folder=Directory.CreateDirectory(folder).FullName;
++                frames=new StreamWriter(Path.Combine(folder,"steps.csv"));
++                frames.WriteLine("trial_id,tick,t_us,x_m,z_m,yaw_deg,parked,docked,locked,authorized,dock_error_m,heading_error_deg,"+
++                    "seat_m,table_m,reach_m,shoulder_x,shoulder_y,shoulder_z,eye_x,eye_y,eye_z,"+
++                    "mouse_hit,stage,status,attempt,id,assigned_pad,over_pad,holding,placed,cup_sight,pad_sight,"+
++                    "cup_x,cup_y,cup_z,cup_margin_m,grip_margin_m,cup_allowed,"+
++                    "request_x,request_y,request_z,request_margin_m,request_grip_margin_m,request_allowed");
++            }
++
++            static string Point(Vector3 p) => FormattableString.Invariant($"{p.x:R},{p.y:R},{p.z:R}");
++            static string NameOf(Transform t)=>t.name.Replace(',',' ').Replace('\n',' ').Replace('\r',' ');
++
++            // The first camera ray hit, including cup/handle and pad geometry on layer 2.
++            // This is a centre-ray diagnostic, not a test of eye tracking or occupancy.
++            string Sight(Transform target)
++            {
++                if(!target || !target.gameObject.activeInHierarchy)return "";
++                Vector3 pixel=cam.WorldToScreenPoint(target.position);
++                if(pixel.z<=cam.nearClipPlane || !cam.pixelRect.Contains(pixel))return "outside_view";
++                if(!Physics.Raycast(cam.ScreenPointToRay(pixel),out var hit,4,5,QueryTriggerInteraction.Ignore))return "no_hit";
++                return hit.collider.transform.IsChildOf(target) ? "clear" : "blocked_by_"+NameOf(hit.collider.transform);
++            }
++
++            internal void Sample(WheelchairIndoor host)
++            {
++                var recorder=log.GetValue(host) as TrialRecorder;
++                if(recorder==null)return;
++                long step=(long)tick.GetValue(recorder)-1;
++                if(step<0)return;
++                long us=(long)Math.Round(step*(double)Time.fixedDeltaTime*1000000);
++                var axle=host.Axle;
++                var p=axle.position;
++                var desk=host.Cup;
++                var shoulder=axle.TransformPoint(E50Workspace.ShoulderLocal(host.profile));
++                if(!cam)cam=Camera.main;
++                if(host.AtTable && !task)task=host.transform.Find("Cup reference").GetComponent<PhysicalCup>();
++                bool atTable=host.AtTable && task;
++                string status=atTable?desk.Status:"";
++                bool rejected=atTable && status=="out_of_reach" && previous!=status;
++                bool active=atTable && (task.Busy || rejected);
++                float limit=active?(float)reach.GetValue(task):host.tableReachMetres;
++                var cameraPosition=cam.transform.position;
++                frames.Write(FormattableString.Invariant($"{recorder.SessionId},{step},{us},{p.x:R},{p.z:R},{axle.eulerAngles.y:R},{host.Task.Parked},{host.Task.Docked},{host.AtTable},{host.Authorized},{host.Task.Distance:R},{host.Task.HeadingError:R},"));
++                frames.Write(FormattableString.Invariant($"{host.profile.seatHeight:R},{host.profile.tableHeight:R},{limit:R},{Point(shoulder)},{Point(cameraPosition)},"));
++                if(!atTable)
++                {
++                    frames.WriteLine(",drive,"+new string(',',20));
++                    previous="";
++                    return;
++                }
++
++                var cup=(Rigidbody)body.GetValue(task);
++                int pad=desk.Multi?(desk.SelectedPad!=0?desk.SelectedPad:host.CandidatePad):2;
++                var target=pad>0?desk.Pads[pad-1]:null;
++                var ray=cam.ScreenPointToRay(Mouse.current.position.ReadValue());
++                string hit=Physics.Raycast(ray,out var first,4,5,QueryTriggerInteraction.Ignore)?NameOf(first.collider.transform):"none";
++                var source=host.CandidateCup>0?desk.Options[host.CandidateCup-1]:cup.transform;
++                string stage=host.Choosing?"selection":"idle";
++                if(active)
++                    stage=status=="Settling"?"settle":(bool)descending.GetValue(task)?"lower":
++                        (int)level.GetValue(task)==0?"grasp":(bool)lifting.GetValue(task)?"transport":"lift";
++                int completed=desk.Batch?desk.CompletedCount:status=="placed"?1:0;
++                frames.Write($"{hit},{stage},{status},{desk.Attempt},{task.Id},{desk.SelectedPad},{desk.PadAt(cup.position)},{desk.Holding},{completed},{Sight(source)},{Sight(target)},");
++                string Margins(Vector3 centre)
++                {
++                    float a=limit-Vector3.Distance(centre,shoulder);
++                    float b=limit-Vector3.Distance(centre+TableCup.GripOffset,shoulder);
++                    return FormattableString.Invariant($"{Point(centre)},{a:R},{b:R},{desk.Reachable(centre,limit)}");
++                }
++                frames.Write(Margins(cup.position)+",");
++                if(active)
++                {
++                    var request=(Vector3)destination.GetValue(task);
++                    if(rejected && stage=="grasp" && previous!="Held" && previous!="Reaching")
++                    {
++                        // Initial clicks are validated before destination is assigned.
++                        if(!desk.Aim(ray,out request)) { frames.WriteLine(",,,,,"); previous=status;return; }
++                        request.y=((Vector3)start.GetValue(task)).y;
++                    }
++                    frames.WriteLine(Margins(request));
++                }
++                else frames.WriteLine(",,,,,");
++                previous=status;
++            }
++
++            internal void Close() => frames.Dispose();
++        }
++    }
++}
+diff --git a/Assets/Neuralife/Wheelchair/Tests/Play/E50ReachTrace.cs.meta b/Assets/Neuralife/Wheelchair/Tests/Play/E50ReachTrace.cs.meta
+new file mode 100644
+index 0000000000000000000000000000000000000000..7b0953de5a1b7c8285f2b4b7093c54d202360dce
+--- /dev/null
++++ b/Assets/Neuralife/Wheelchair/Tests/Play/E50ReachTrace.cs.meta
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: d629aad7a29d48a7b764454b49f2052b
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData:
++  assetBundleName:
++  assetBundleVariant:
+diff --git a/Assets/Neuralife/Wheelchair/Tests/Play/E50RetryTests.cs b/Assets/Neuralife/Wheelchair/Tests/Play/E50RetryTests.cs
+new file mode 100644
+index 0000000000000000000000000000000000000000..bf430beff0ada8aa6918eaeb75eb49d5988886d1
+--- /dev/null
++++ b/Assets/Neuralife/Wheelchair/Tests/Play/E50RetryTests.cs
+@@ -0,0 +1,243 @@
++using System.Collections;
++using System.IO;
++using System.Linq;
++using NUnit.Framework;
++using UnityEngine;
++using UnityEngine.InputSystem;
++using UnityEngine.TestTools;
++
++namespace Neuralife.Wheelchair.Tests
++{
++    public partial class IndoorTests
++    {
++        static readonly int[] RetryStarts={385,388};
++        static readonly int[] ObliqueTurns={127,131};
++        int approachYawFrames;
++        // First two digits are the seat height, last two the table height, in cm.
++        static readonly int[] SeatedFixtures={4972,4976,4980,5372,5376,5380};
++        int retryProbeSteps;
++        bool turnedInPlace;
++        string retryDir;
++        sealed class FirstReachRefusal : System.Exception {}
++
++        // This exception belongs only to the original attempt of the paired test.
++        // A second refusal remains a genuine failure of the new attempt.
++        void CheckRetryBoundary(Transform pad)
++        {
++            if(retryProbeSteps==0 || room.Cup.Status!="out_of_reach")return;
++            bool first=retryProbeSteps==385;
++            Assert.IsTrue(room.AtTable && room.Task.Docked && !room.Authorized && !room.Cup.Holding);
++            Assert.AreSame(room.Cup.Pads[first?0:2],pad);
++            Assert.AreEqual(first?0:1,room.Cup.CompletedCount);
++            room.FlushTrial();
++            var refusal=ReadLog("events.csv").Split('\n').Single(row=>row.Contains(",cup_failed,"));
++            StringAssert.Contains("out_of_reach;",refusal);
++            Assert.AreEqual(first?23179999L:35359999L,long.Parse(refusal.Split(',')[1]));
++            throw new FirstReachRefusal();
++        }
++
++        // Quantise a hand-driven pulse to the nearest fixed-step stopping distance
++        // or turn using a separate preview model. Only the synthetic mouse moves
++        // the scene chair. There is no transform write, score or permission override.
++        int ParkingPulse(Vector2 axis,float target)
++        {
++            int best=0;
++            float error=float.PositiveInfinity,dt=Time.fixedDeltaTime;
++            for(int n=1;n<=48;n++)
++            {
++                var model=new DifferentialDrive(room.profile);
++                model.Tick(Vector2.zero,true,0,true,false,dt);
++                float travelled=0;
++                for(int i=0;i<n || model.Speed!=0 || model.Omega!=0;i++)
++                {
++                    model.Tick(i<n?axis:Vector2.zero,true,0,false,false,dt);
++                    travelled+=(turnedInPlace?Mathf.Abs(model.Omega)*Mathf.Rad2Deg:Mathf.Abs(model.Speed))*dt;
++                }
++                float delta=Mathf.Abs(travelled-target);
++                if(delta<error) { best=n;error=delta; }
++                if(travelled>=target)break;
++            }
++            return best;
++        }
++
++        void RunParkingRetry(MouseSteps step,System.Func<Transform,Vector2> point,Vector3 parked,int steps,
++            System.Func<int,Transform,Transform> selectCup,System.Func<int,Transform,Transform> selectPad)
++        {
++            string session=room.Current.session;
++            int epoch=room.Current.epoch;
++            float yaw=axle.eulerAngles.y;
++            retryProbeSteps=steps;
++            try
++            {
++                var blue=selectCup(1,null);
++                var a=selectPad(1,null);
++                CarryToPad(step,point,blue,a,parked,true);
++                foreach(var key in new[]{Key.C,Key.P,Key.T})step(point(a),false,key);
++                var gold=selectCup(2,blue);
++                selectPad(2,a);
++                CarryToPad(step,point,gold,room.Cup.Pads[2],parked,true,"wrong_pad",a);
++                Assert.Fail("Expected the original out-of-reach condition");
++            }
++            catch(FirstReachRefusal) {}
++            finally { retryProbeSteps=0; }
++            Assert.IsFalse(room.ReachAdvice.HasSuggestion,"No driving cue while locked");
++            int originalCount=room.Cup.CompletedCount;
++            if(retryDir!=null)File.WriteAllText(Path.Combine(retryDir,"before.csv"),System.FormattableString.Invariant(
++                $"steps,epoch,x_m,z_m,yaw_deg,placed,status\n{steps},{epoch},{parked.x:R},{parked.z:R},{yaw:R},{originalCount},{room.Cup.Status}\n"));
++
++            step(Vector2.zero,false,Key.Escape);
++            step(Vector2.zero,false,count:4);
++            Assert.IsFalse(room.AtTable || room.Authorized || room.Choosing || room.Cup.Holding);
++            Assert.AreEqual(parked,axle.position);
++            // Esc revokes the old permission. Park without driving, then wait
++            // for a fresh dwell and two full advice refreshes.
++            step(Vector2.zero,false,Key.Space);
++            step(Vector2.zero,false,count:50);
++            Assert.IsTrue(room.Task.Docked && !room.Authorized);
++            var hint=room.ReachAdvice;
++            PracticeImage("retry-before-"+steps);
++            Assert.IsTrue(hint.HasSuggestion,"No collision-free improving suggestion after task exit");
++            step(Vector2.zero,false,count:20);
++            Assert.IsTrue(room.ReachAdvice.HasSuggestion);
++            Assert.Less(Vector3.Distance(hint.SuggestedAxle,room.ReachAdvice.SuggestedAxle),.0001f);
++            Assert.Less(Mathf.Abs(Mathf.DeltaAngle(hint.SuggestedYaw,room.ReachAdvice.SuggestedYaw)),.01f);
++            Assert.AreEqual(parked,axle.position,"A hint must not move the chair");
++            var delta=hint.SuggestedAxle-parked;
++            float forward=Vector3.Dot(delta,axle.forward);
++            float angle=Mathf.DeltaAngle(yaw,hint.SuggestedYaw);
++            turnedInPlace=Mathf.Abs(angle)>.1f;
++            Assert.Less(Mathf.Abs(Vector3.Dot(delta,axle.right)),.001f,"A differential chair cannot strafe");
++            Assert.AreNotEqual(turnedInPlace,Mathf.Abs(forward)>.001f,"Expected either a short drive or a pivot");
++            var input=turnedInPlace?Vector2.right*Mathf.Sign(angle):Vector2.up*Mathf.Sign(forward);
++            int pulse=ParkingPulse(input,Mathf.Abs(turnedInPlace?angle:forward));
++            step(Vector2.zero);
++            Assert.IsTrue(room.Authorized);
++            step(input,count:pulse);
++            step(Vector2.zero,false,count:68);
++            var actual=axle.position;
++            var after=room.ReachAdvice;
++            PracticeImage("retry-after-"+steps);
++            Assert.AreEqual(ReachState.Ready,after.State);
++            Assert.Greater(after.Margin,hint.Margin);
++            if(retryDir!=null)File.WriteAllText(Path.Combine(retryDir,"guidance.csv"),System.FormattableString.Invariant(
++                $"steps,initial,initial_margin_m,proposed_margin_m,measured_pose_forecast,measured_pose_margin_m,raw_x,raw_y,pulse_frames\n{steps},{hint.State},{hint.Margin:R},{hint.SuggestedMargin:R},{after.State},{after.Margin:R},{input.x:R},{input.y:R},{pulse}\n"));
++            Assert.Less(Vector3.Distance(actual,hint.SuggestedAxle),.004f,"Physical braking must end near the proposed pose");
++            Assert.Less(Mathf.Abs(Mathf.DeltaAngle(axle.eulerAngles.y,hint.SuggestedYaw)),.36f);
++            Assert.IsTrue(room.Task.Docked && !room.Authorized && room.Task.TableClear);
++            Assert.IsNull(room.Guard.Hit);
++            step(Vector2.zero,false,Key.C);
++            Assert.IsTrue(room.AtTable && room.Current.driveLocked);
++            Assert.AreEqual(session,room.Current.session);
++            Assert.Greater(room.Current.epoch,epoch);
++            Assert.AreEqual(0,room.Cup.CompletedCount,"Reparking must not carry forward a previously placed cup");
++            Assert.IsFalse(room.Cup.Holding || room.Choosing || room.Authorized);
++            if(retryDir!=null)File.WriteAllText(Path.Combine(retryDir,"adjustment.csv"),System.FormattableString.Invariant(
++                $"steps,epoch,desired_x_m,desired_z_m,desired_yaw_deg,pulse_frames,actual_x_m,actual_z_m,actual_yaw_deg,advance_m,lateral_m,delta_yaw_deg,pose_error_m,docked\n{steps},{room.Current.epoch},{hint.SuggestedAxle.x:R},{hint.SuggestedAxle.z:R},{hint.SuggestedYaw:R},{pulse},{actual.x:R},{actual.z:R},{axle.eulerAngles.y:R},{Vector3.Dot(actual-parked,axle.forward):R},{Vector3.Dot(actual-parked,axle.right):R},{Mathf.DeltaAngle(yaw,axle.eulerAngles.y):R},{Vector3.Distance(actual,hint.SuggestedAxle):R},{room.Task.Docked}\n"));
++        }
++
++        [UnityTest] public IEnumerator E50RetryAfterReachFailure([ValueSource(nameof(RetryStarts))]int steps)
++        {
++            yield return LoadE50();
++            approachSteps=steps;
++            retryDir=string.IsNullOrEmpty(evidence)?null:Path.Combine(evidence,"Reach","retry-"+steps);
++            room.SetReachPractice(true,true);
++            BeginReachTrace(steps,"retry");
++            var route=RunMultiPad(false,true,steps);
++            try
++            {
++                while(route.MoveNext()) yield return route.Current;
++                // The existing departures counter intentionally excludes pure yaw.
++                Assert.AreEqual(turnedInPlace?1:2,room.DeparturesAfterTable);
++                Assert.AreEqual(2,room.RegripsAfterTable);
++                room.FlushTrial();
++                var rows=ReadLog("events.csv").Split('\n');
++                Assert.AreEqual(2,rows.Count(row=>row.Contains(",table_enter,")));
++                Assert.AreEqual(2,rows.Count(row=>row.Contains(",table_exit,")));
++                Assert.AreEqual(1,rows.Count(row=>row.Contains(",cup_failed,") && row.Contains("out_of_reach;")));
++                Assert.AreEqual(3+(steps==385?0:1),rows.Count(row=>row.Contains(",cup_placed,")));
++                Assert.AreEqual(turnedInPlace?1:2,rows.Count(row=>row.Contains(",post_table_motion,")));
++            }
++            finally
++            {
++                (route as System.IDisposable)?.Dispose();
++                retryProbeSteps=0;approachSteps=387;
++                EndReachTrace();
++            }
++        }
++
++        [UnityTest] public IEnumerator E50ObliqueSingleCup([ValueSource(nameof(ObliqueTurns))]int turnFrames)
++        {
++            yield return LoadE50();
++            // Change only the continuous turn duration. The drive remains a
++            // mouse trajectory, not a programmed change of the parking pose.
++            approachSteps=387;
++            approachYawFrames=turnFrames-129;
++            room.SetReachPractice(true,false);
++            try
++            {
++                BeginReachTrace(387,"turn"+turnFrames);
++                PhysicalCarryAndRedrive("placed");
++                Assert.AreEqual(1,room.DeparturesAfterTable);
++                Assert.IsNull(room.FirstContact);
++                Assert.AreEqual(90.3f+.7f*approachYawFrames,axle.eulerAngles.y,.05f);
++            }
++            finally
++            {
++                approachYawFrames=0;
++                EndReachTrace();
++            }
++        }
++
++        [UnityTest] public IEnumerator E50SeatAndTableReach([ValueSource(nameof(SeatedFixtures))]int dimensions)
++        {
++            int seat=dimensions/100,table=dimensions%100;
++            string group=$"seat{seat}-table{table}";
++            Object.Destroy(room.gameObject);
++            yield return null;
++            var root=new GameObject("Seat and table reach");
++            root.SetActive(false);
++            room=root.AddComponent<WheelchairIndoor>();
++            room.profile=WheelchairProfile.E50Preview();
++            room.profile.seatHeight=seat/100f;
++            room.profile.tableHeight=table/100f;
++            root.SetActive(true);
++            axle=room.Axle;
++            room.SetReachPractice(true,false);
++            Assert.AreEqual(.70f,room.tableReachMetres,.00001f);
++            Assert.AreEqual(seat/100f,room.Seating.seat.position.y,.00001f);
++            Assert.AreEqual(table/100f,room.transform.Find("Table").GetComponent<Renderer>().bounds.max.y,.00001f);
++            approachSteps=387;
++            BeginReachTrace(387,group);
++            try
++            {
++                // At the highest seat and lowest table the seated shoulder no
++                // longer covers the cup body. Verify a real press and refusal.
++                if(seat==53 && table==72)
++                {
++                    WithTable((step,point,parked)=>
++                    {
++                        var cup=room.transform.Find("Cup reference");
++                        room.observation=LookSource.SimulatedMouse;
++                        step(point(room.transform.Find("Placement pad")),false,count:2);
++                        step(point(cup),false,count:4);
++                        Assert.AreEqual("Cup",room.ObservedTarget);
++                        step(point(cup),count:52);
++                        Assert.AreEqual("out_of_reach",room.Cup.Status);
++                        Assert.IsTrue(room.Task.Docked && !room.Authorized && !room.Cup.Holding);
++                        Assert.AreEqual(parked,axle.position);
++                        step(point(cup),false);
++                        room.FlushTrial();
++                        var events=ReadLog("events.csv");
++                        StringAssert.Contains("out_of_reach;",events);
++                        StringAssert.DoesNotContain(",cup_held,",events);
++                        StringAssert.DoesNotContain(",cup_placed,",events);
++                        LeaveTableAndDrive(step,point(cup),parked);
++                    });
++                }
++                else PhysicalCarryAndRedrive("placed");
++                Assert.AreEqual(1,room.DeparturesAfterTable);
++            }
++            finally { EndReachTrace(); }
++        }
++    }
++}
+diff --git a/Assets/Neuralife/Wheelchair/Tests/Play/E50RetryTests.cs.meta b/Assets/Neuralife/Wheelchair/Tests/Play/E50RetryTests.cs.meta
+new file mode 100644
+index 0000000000000000000000000000000000000000..ece50d640525feed9406cc96bc8a8b1ae0ee947c
+--- /dev/null
++++ b/Assets/Neuralife/Wheelchair/Tests/Play/E50RetryTests.cs.meta
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: 8c1fb989c6bf4d0aa2f928462e56f053
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData:
++  assetBundleName:
++  assetBundleVariant:
+diff --git a/Assets/Neuralife/Wheelchair/Tests/Play/IndoorTests.cs b/Assets/Neuralife/Wheelchair/Tests/Play/IndoorTests.cs
+index 96dbb49a27ec991c4b22b1197963a32c4d93a15b..242d73066c4778aa4e69d1df96fb8d0f369b386f 100644
+--- a/Assets/Neuralife/Wheelchair/Tests/Play/IndoorTests.cs
++++ b/Assets/Neuralife/Wheelchair/Tests/Play/IndoorTests.cs
+@@ -72,6 +72,7 @@ namespace Neuralife.Wheelchair.Tests
+                     if (simulate) Physics.Simulate(Time.fixedDeltaTime);
+                     room.SendMessage("LateUpdate");
+                     RecordApproachFrame();
++                    TraceReachStep();
+                 }
+             }
+             Frames(Vector2.zero,true,Key.None,1);
+@@ -105,7 +106,7 @@ namespace Neuralife.Wheelchair.Tests
+                 // centres the eye ray on the table approach before the 90.3° turn.
+                 step(Vector2.up,count:approachSteps-265);
+                 step(Vector2.zero,count:40);
+-                step(Vector2.right,count:129);
++                step(Vector2.right,count:129+approachYawFrames);
+                 step(Vector2.zero,count:12);
+                 step(Vector2.up,count:134);
+                 step(Vector2.zero,false,count:66);
+@@ -470,7 +471,7 @@ namespace Neuralife.Wheelchair.Tests
+         [UnityTest] public IEnumerator MultiBatch() => RunMultiPad(false,true);
+         [UnityTest] public IEnumerator MultiBatchInterrupted() => RunMultiPad(true,true);
+ 
+-        IEnumerator RunMultiPad(bool interrupt,bool batch=false)
++        IEnumerator RunMultiPad(bool interrupt,bool batch=false,int retrySteps=0)
+         {
+             var original = Physics.simulationMode;
+             var fixture = new InputTestFixture();
+@@ -481,6 +482,15 @@ namespace Neuralife.Wheelchair.Tests
+                 var step = BeginMouse(true);
+                 var point = DriveToTable(step,out var parked);
+                 room.observation = LookSource.SimulatedMouse;
++                int retryRow=0;
++                if(retrySteps!=0)
++                {
++                    RunParkingRetry(step,point,parked,retrySteps,SelectCup,SelectPad);
++                    parked=axle.position;
++                    room.FlushTrial();
++                    retryRow=ReadLog("events.csv").Split('\n').Length-1;
++                    yield return null;
++                }
+                 void RejectOccupied(Transform target,bool pad)
+                 {
+                     var p = point(target);
+@@ -588,7 +598,7 @@ namespace Neuralife.Wheelchair.Tests
+                     Assert.AreSame(gold,room.Cup.Options[1]);
+                     Assert.Less(Vector3.Distance(secondRest,gold.position),.005f);
+                     LeaveTableAndDrive(step,point(c),parked);
+-                    var rows = ReadLog("events.csv").Split('\n');
++                    var rows = ReadLog("events.csv").Split('\n').Skip(retryRow).ToArray();
+                     Assert.AreEqual(1,rows.Count(r => r.Contains(",tray_blocked,") && r.Contains("pad=A;id=403")));
+                     Assert.AreEqual(4,rows.Count(r => r.Contains(",tray_snapshot,")));
+                     Assert.AreEqual(4,rows.Count(r => r.Contains(",cup_held,")));

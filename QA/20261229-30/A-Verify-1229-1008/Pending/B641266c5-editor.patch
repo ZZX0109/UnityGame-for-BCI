@@ -1,0 +1,54 @@
+diff --git a/Assets/VirtualHand/Experiments/InspireG2/Runtime/BenchView.cs b/Assets/VirtualHand/Experiments/InspireG2/Runtime/BenchView.cs
+index 162ae5ab..a6a820a9 100644
+--- a/Assets/VirtualHand/Experiments/InspireG2/Runtime/BenchView.cs
++++ b/Assets/VirtualHand/Experiments/InspireG2/Runtime/BenchView.cs
+@@ -56,18 +56,46 @@ namespace Neuralife.G2
+             var mesh=new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32,vertices=v,triangles=t};
+             mesh.RecalculateNormals();mesh.RecalculateBounds();owned.Add(mesh);return mesh;
+         }
++        // Opt-in for local Editor verification. Never stage an external file
++        // under Assets or include this import path in a player build.
++        static byte[] Geometry()
++        {
++            var asset=Resources.Load<TextAsset>("G2Geometry");
++            if(asset)return asset.bytes;
++#if UNITY_EDITOR
++            var path=Environment.GetEnvironmentVariable("NEURALIFE_G2_GEOMETRY");
++            if(!string.IsNullOrWhiteSpace(path))
++            {
++                const string expected="255834CC908F62432D662F304BB6B7733BB024DF2669EE4E5C5A97D5C9463403";
++                if(!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\") || path.StartsWith("//") ||
++                    Path.GetFileName(path)!="G2Geometry.bytes")
++                    throw new InvalidDataException("Expected an absolute local G2Geometry.bytes path");
++                using var file=File.OpenRead(path);
++                if(file.Length!=35979488)throw new InvalidDataException("Unexpected G2 mesh size");
++                using var reader=new BinaryReader(file);
++                var bytes=reader.ReadBytes((int)file.Length);
++                using var hash=System.Security.Cryptography.SHA256.Create();
++                if(BitConverter.ToString(hash.ComputeHash(bytes)).Replace("-","")!=expected)
++                    throw new InvalidDataException("Unverified G2 mesh revision");
++                Debug.Log("G2 Editor local geometry verified "+expected);
++                return bytes;
++            }
++#endif
++            return null;
++        }
++
+         public BenchView(Transform root,Camera camera,Mechanism m)
+         {
+             cam=camera;fk=new FK(m);desired=new FK(m);
+             var white=Paint(new Color(.68f,.75f,.82f));var dark=Paint(new Color(.24f,.31f,.4f));
+             idle=Paint(new Color(.09f,.47f,.55f));active=Paint(new Color(1,.39f,.07f));missing=Paint(Color.gray);
+             var ghost=Paint(new Color(.13f,.8f,.95f,.29f));
+-            var asset=Resources.Load<TextAsset>("G2Geometry");detailed=asset;
+-            using(var b=asset?new BinaryReader(new MemoryStream(asset.bytes)):null)
++            var bytes=Geometry();detailed=bytes!=null;
++            using(var b=detailed?new BinaryReader(new MemoryStream(bytes,false)):null)
+             for(int i=0;i<32;i++)
+             {
+                 var link=m.nodes[i];
+-                Mesh mesh=asset?Read(b):null;
++                Mesh mesh=detailed?Read(b):null;
+                 var mat=link.link.Contains("sensor")?idle:link.drive>=0||link.link.Contains("palm")?white:dark;
+                 for(int k=0;k<2;k++)
+                 {

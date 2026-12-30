@@ -1,0 +1,47 @@
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs
+index 221507a6..3c4a3695 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs
+@@ -531,13 +531,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 if (_hasHeld[i] && !_feedback[i].Owner.HasValue &&
+                     Targets[i].shape == GraspGeometryTarget.SurfaceShape.Cylinder &&
+                     !_executor.TryGetBinding(Targets[i].objectId, out _))
+-                    GuardFallingRim(Targets[i], Bodies[i].body);
++                    GuardFallingRim(Targets[i], Bodies[i].body, Bodies[i].dynamicFriction);
+         }
+ 
+         // A moving rim can cross a one-sided triangle before the next
+         // manifold is built. Predict its pose and apply a unilateral normal
+         // impulse at the closest point, using the full rotational inertia.
+-        void GuardFallingRim(GraspGeometryTarget prop, Rigidbody body)
++        void GuardFallingRim(GraspGeometryTarget prop, Rigidbody body, float friction)
+         {
+             if (body.isKinematic || body.IsSleeping()) return;
+             float dt = Time.fixedDeltaTime;
+@@ -580,6 +580,26 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 body.AddForceAtPosition(impulse * axis, com + arm, ForceMode.Impulse);
+                 v += impulse * axis / body.mass;
+                 w += impulse * response;
++                // Account for sliding at this contact only. The passive mesh is
++                // stationary during the solve. Limit the impulse by both the
++                // load carried here and the effective mass at the rim.
++                Vector3 slip = Vector3.ProjectOnPlane(v + Vector3.Cross(w,arm), axis);
++                float speed = slip.magnitude;
++                if (speed > 1e-6f && friction > 0f)
++                {
++                    Vector3 tangent = -slip / speed;
++                    Vector3 spin = Vector3.Cross(arm,tangent);
++                    Vector3 u = Quaternion.Inverse(principal) * spin;
++                    Vector3 angular = principal * new Vector3(u.x/inertia.x,u.y/inertia.y,u.z/inertia.z);
++                    float tangentInverseMass = 1f/body.mass + Vector3.Dot(spin,angular);
++                    float drag = Mathf.Min(friction * impulse, speed / tangentInverseMass);
++                    if (drag > 0f && float.IsFinite(drag))
++                    {
++                        body.AddForceAtPosition(drag*tangent,com+arm,ForceMode.Impulse);
++                        v += drag*tangent/body.mass;
++                        w += drag*angular;
++                    }
++                }
+                 // The predictive palm contact also carries a normal load.
+                 // Apply the same bounded rolling loss as for a tabletop hit.
+                 w += DeskCylinderRollingResistance.Apply(body,w,axis,impulse,prop.cylinderRadiusM);

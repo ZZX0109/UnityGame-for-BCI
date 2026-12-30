@@ -1,0 +1,39 @@
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+index d6ae0d72..9f66570b 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+@@ -330,7 +330,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             public Transform Tip;
+             public Vector3 Material,Previous,Patch,BeforeReturn;
+         }
+-        readonly PadTrack[] pads=new PadTrack[5];
++        readonly PadTrack[] pads=new PadTrack[5], strokeOrigin=new PadTrack[5];
+         int padMask;
+         bool padPending,unloading,returning,hasReturn;
+         // Least-squares fit of displacement = common translation + lever * angle.
+@@ -641,6 +641,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             Vector3 residual=default;
+             bool measured=advancing && !unloading && padMask==obs.SupportMask &&
+                 PadMotion(palm,obs.SupportMask,rotate,out travel,out rolling,out residual);
++            if (rotate && measured && !rolling)
++                System.Array.Copy(pads,strokeOrigin,pads.Length);
+             if(advancing)
+             {
+                 // Preserve the loaded patches immediately before a return.
+@@ -710,7 +712,15 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             else if(!InHandManipulationMath.TrySolvePalmRelativeTarget(reference,now,referenceObject,rotate,
+                 out desired,out why)) { LastRefusal=why; return; }
+             if((desired.position-binding.PalmRelativePositionM).sqrMagnitude<1e-10f &&
+-                Quaternion.Angle(desired.rotation,binding.PalmRelativeRotationXyzw)<.05f) return;
++                Quaternion.Angle(desired.rotation,binding.PalmRelativeRotationXyzw)<.05f)
++            {
++                // Remeasure from the same material locations on the next
++                // continuous stroke. Reversal cancels rather than adding
++                // magnitudes. A release, reseat or support change rebases.
++                if (rotate && measured && !rolling)
++                    System.Array.Copy(strokeOrigin,pads,pads.Length);
++                return;
++            }
+             // Check the requested change before submitting it. The Host still
+             // owns contact, binding and release. Neither hand is repositioned.
+             var worldGoal=new Pose(palm.position+palm.rotation*desired.position,palm.rotation*desired.rotation);

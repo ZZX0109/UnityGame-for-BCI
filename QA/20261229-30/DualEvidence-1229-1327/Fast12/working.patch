@@ -1,0 +1,54 @@
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+index 435aa2ff..208b4720 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+@@ -539,10 +539,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                     // Reduce lift as the die travels up the fingers. Keep
+                     // the tangential stroke independent of the measured angle.
+                     float liftScale = Mathf.InverseLerp(.02f, .01f, -RelativeSlide);
+-                    if(rollMode==5)liftScale=Mathf.InverseLerp(.012f,.008f,-RelativeSlide);
+-                    if(rollMode==6)liftScale=Mathf.InverseLerp(.024f,.016f,-RelativeSlide);
+-                    delta = correction + Vector3.Cross(Vector3.left, surface-body.position)*(.009f*direction)
+-                        + Vector3.up*(.000085f*direction*liftScale);
++                    var step=Vector3.Cross(Vector3.left,surface-body.position)*(.009f*direction);
++                    if(rollMode==7 || rollMode==8 && j!=0 || rollMode==9 && j==0)
++                        step=Vector3.ProjectOnPlane(step,n);
++                    if(rollMode==10 || rollMode==11)
++                        step-=n*Mathf.Min(0,Vector3.Dot(step,n));
++                    if(rollMode==12)
++                        step-=.5f*Vector3.Project(step,n);
++                    delta=correction+step+Vector3.up*(.000085f*direction*liftScale);
+                 }
+                 else
+                 {
+@@ -573,9 +577,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 }
+                 if(roll && !recruit)
+                 {
+-                    bool leaving=Vector3.Dot(delta,n)>.000025f;
+-                    if(rollMode==1 && leaving || rollMode==2 && j!=0 && leaving ||
+-                       rollMode==3 && j==0 || rollMode==4 && j!=0)
++                    if((rollMode==11 || rollMode==12) && j!=0)
+                         tangential&=~(1<<j);
+                 }
+                 planned|=sampler.handDriver.TryPlanPadMotion(j,tip,surface,delta,padPlan);
+diff --git a/Assets/VirtualHand/Tests/PlayMode/HoiBilateralControlTests.cs b/Assets/VirtualHand/Tests/PlayMode/HoiBilateralControlTests.cs
+index 587b83b1..3b98c90e 100644
+--- a/Assets/VirtualHand/Tests/PlayMode/HoiBilateralControlTests.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/HoiBilateralControlTests.cs
+@@ -307,6 +307,15 @@ namespace Neuralife.VirtualHand.PlayTests
+             yield return OperatorInput(true);
+         }
+ 
++        static readonly int[] modes={7,8,9,10,11,12};
++        [UnityTest] public IEnumerator RollSurfaceSurvey([ValueSource(nameof(modes))] int mode)
++        {
++            var op=Object.FindObjectOfType<InHandOperatorRuntime>(true);
++            op.rollMode=mode;
++            Debug.Log($"TRIAL surface {mode}");
++            yield return OperatorInput(false,true);
++        }
++
+         [UnityTest] public IEnumerator ContinuousDieRoll() => OperatorInput(false,true);
+         [UnityTest] public IEnumerator ContinuousPenWalk() => OperatorInput(true,true);
+ 

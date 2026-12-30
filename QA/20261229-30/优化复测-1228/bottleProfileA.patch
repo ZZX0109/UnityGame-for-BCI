@@ -1,0 +1,66 @@
+diff --git a/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs b/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
+index b8908b73..3f661f0f 100644
+--- a/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
++++ b/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
+@@ -91,6 +91,61 @@ namespace Neuralife.VirtualHand.Tests
+             finally { Object.DestroyImmediate(go); }
+         }
+ 
++        [Test]
++        public void BottleProfileMatchesSegmentProjectionIncludingSeams()
++        {
++            var go=new GameObject("Bottle profile reference");
++            try
++            {
++                var bottle=go.AddComponent<GraspGeometryTarget>();
++                bottle.shape=GraspGeometryTarget.SurfaceShape.Cylinder;
++                bottle.cylinderHeightM=.15f;
++                bottle.cylinderRadiusM=.045f;
++                var rows=bottle.SolidProfile=new[] { new Vector2(-.075f,.041f), new Vector2(-.071f,.045f),
++                    new Vector2(.051f,.045f), new Vector2(.062f,.043f), new Vector2(.072f,.035f),
++                    new Vector2(.081f,.022f), new Vector2(.093f,.021f) };
++                var outline=new Vector2[rows.Length+2];
++                rows.CopyTo(outline,1);
++                outline[0]=new Vector2(rows[0].x,0f);
++                outline[outline.Length-1]=new Vector2(rows[rows.Length-1].x,0f);
++                var rng=new System.Random(1228);
++                var points=new Vector3[4096];
++                for(int i=0;i<points.Length;i++){
++                    var p=i<outline.Length ? outline[i] :
++                        new Vector2((float)rng.NextDouble()*.2f-.095f,(float)rng.NextDouble()*.06f);
++                    points[i]=new Vector3(p.y,p.x,0);
++                    var hit=Vector2.zero;
++                    var face=Vector2.zero;
++                    float best=float.PositiveInfinity;
++                    bool inside=false;
++                    for(int j=1;j<outline.Length;j++){
++                        var a=outline[j-1];var d=outline[j]-a;
++                        var q=a+d*Mathf.Clamp01(Vector2.Dot(p-a,d)/d.sqrMagnitude);
++                        float squared=(q-p).sqrMagnitude;
++                        if(squared<best){best=squared;hit=q;face=new Vector2(-d.y,d.x).normalized;}
++                        if(d.x>0 && p.x>=a.x && p.x<=outline[j].x)
++                            inside=p.y<=a.y+d.y*((p.x-a.x)/d.x);
++                    }
++                    Assert.True(bottle.TryProjectLocal(points[i],out var nearest,out var normal,out float distance));
++                    var expected=new Vector3(hit.y,hit.x,0);
++                    Assert.AreEqual(expected,nearest);
++                    Assert.AreEqual(Mathf.Sqrt(best)*(inside?-1:1),distance);
++                    Assert.AreEqual(Mathf.Abs(distance)>1e-7f?(points[i]-expected)/distance:
++                        new Vector3(face.y,face.x,0),normal);
++                }
++                float checksum=0;
++                var timer=System.Diagnostics.Stopwatch.StartNew();
++                for(int n=0;n<16;n++)
++                foreach(var p in points){
++                    bottle.TryProjectLocal(p,out _,out _,out float distance);
++                    checksum+=distance;
++                }
++                timer.Stop();
++                Debug.Log($"[BottleProjection] count={points.Length*16} elapsedMs={timer.Elapsed.TotalMilliseconds:F3} checksum={checksum:R}");
++            }
++            finally { Object.DestroyImmediate(go); }
++        }
++
+         [Test]
+         public void FingerMarginIncludesBottleNeckAboveBody()
+         {

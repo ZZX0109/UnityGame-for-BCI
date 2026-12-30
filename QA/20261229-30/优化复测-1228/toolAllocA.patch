@@ -1,0 +1,76 @@
+diff --git a/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs b/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
+index a63b8174..c82bb87b 100644
+--- a/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
++++ b/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
+@@ -91,6 +91,31 @@ namespace Neuralife.VirtualHand.Tests
+             finally { Object.DestroyImmediate(go); }
+         }
+ 
++        static void MeasureQueries(string label, int count, System.Action run)
++        {
++            var timer = new System.Diagnostics.Stopwatch();
++            const int capacity = 4096;
++            using var events = Unity.Profiling.ProfilerRecorder.StartNew(
++                Unity.Profiling.ProfilerCategory.Memory, "GC.Alloc", capacity,
++                Unity.Profiling.ProfilerRecorderOptions.CollectOnlyOnCurrentThread |
++                Unity.Profiling.ProfilerRecorderOptions.StartImmediately);
++            // Unity's thread-byte counter is unavailable on some Mono builds.
++            // A zero event count is only meaningful with a positive control.
++            int initial = events.Count;
++            var sample = new byte[65536];
++            int calibration = events.Count - initial;
++            System.GC.KeepAlive(sample);
++            int start = events.Count;
++            timer.Start();
++            run();
++            timer.Stop();
++            int end = events.Count;
++            Debug.Log($"[{label}] queries=512 points={count} ms={timer.Elapsed.TotalMilliseconds:F3} calibration={calibration} allocationEvents={end-start}");
++            Assert.Greater(calibration,0,"GC.Alloc did not record the control allocation");
++            Assert.Less(end,capacity,"Allocation recorder saturated");
++            Assert.AreEqual(start,end,"Managed allocation in geometry queries");
++        }
++
+         [Test]
+         public void WorkpieceGuardMatchesConvexPointQueriesIncludingBoundsOnlyContact()
+         {
+@@ -129,17 +154,13 @@ namespace Neuralife.VirtualHand.Tests
+                     sweep.Prepare(points);
+                     Assert.AreEqual(interior && contact,sweep.Enters(hull,delta),$"sample {n}");
+                 }
+-                var timer=new System.Diagnostics.Stopwatch();
+-                long bytes=System.GC.GetAllocatedBytesForCurrentThread();
+                 int inside=0;
+                 points[points.Length-1]=hull.bounds.center;
+                 sweep.Prepare(points);
+-                timer.Start();
+-                for(int i=0;i<512;i++) if (sweep.Enters(hull,Matrix4x4.identity)) inside++;
+-                timer.Stop();
+-                bytes=System.GC.GetAllocatedBytesForCurrentThread()-bytes;
++                MeasureQueries("ToolHull",points.Length,()=>{
++                    for(int i=0;i<512;i++) if (sweep.Enters(hull,Matrix4x4.identity)) inside++;
++                });
+                 Assert.AreEqual(512,inside);
+-                Debug.Log($"[ToolHull] queries={inside} points={points.Length} ms={timer.Elapsed.TotalMilliseconds:F3} bytes={bytes}");
+             }
+             finally { Object.DestroyImmediate(go); }
+         }
+@@ -200,14 +221,11 @@ namespace Neuralife.VirtualHand.Tests
+                             .038f*Noise(),.018f*Noise()));
+                     Check();
+                 }
+-                var timer = new System.Diagnostics.Stopwatch();
+                 float checksum = 0;
+-                long bytes = System.GC.GetAllocatedBytesForCurrentThread();
+-                timer.Start();
+-                for (int i = 0; i < 512; i++) checksum += sweep.FingerGap(handle,delta,compound:true);
+-                timer.Stop();
+-                bytes = System.GC.GetAllocatedBytesForCurrentThread()-bytes;
+-                Debug.Log($"[ToolGap] queries=512 points={points.Length} ms={timer.Elapsed.TotalMilliseconds:F3} bytes={bytes} checksum={checksum:R}");
++                MeasureQueries("ToolGap",points.Length,()=>{
++                    for (int i = 0; i < 512; i++) checksum += sweep.FingerGap(handle,delta,compound:true);
++                });
++                Debug.Log($"[ToolGapSum] checksum={checksum:R}");
+             }
+             finally { Object.DestroyImmediate(go); }
+         }

@@ -1,0 +1,19 @@
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+index d6ae0d72..507f7c82 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+@@ -495,7 +495,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                     // Reduce lift as the die travels up the fingers. Keep
+                     // the tangential stroke independent of the measured angle.
+                     float liftScale = Mathf.InverseLerp(.02f, .01f, -RelativeSlide);
+-                    delta = correction + Vector3.Cross(Vector3.left, surface-body.position)*(.009f*direction)
++                    var pivot = body.position;
++                    if (thumbLimited && obs.Sample(0).Valid)
++                    {
++                        float weight = .5f * Mathf.InverseLerp(.026f, .015f, -RelativeSlide);
++                        pivot = Vector3.Lerp(pivot, obs.Sample(0).HandSurfaceWorldM, weight);
++                    }
++                    delta = correction + Vector3.Cross(Vector3.left, surface-pivot)*(.009f*direction)
+                         + Vector3.up*(.000085f*direction*liftScale);
+                 }
+                 else

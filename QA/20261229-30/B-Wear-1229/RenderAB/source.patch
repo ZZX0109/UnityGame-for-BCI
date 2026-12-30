@@ -1,0 +1,18 @@
+diff --git a/Assets/VirtualHand/Experiments/R6/Tests/EditMode/BWearPreviewTests.cs b/Assets/VirtualHand/Experiments/R6/Tests/EditMode/BWearPreviewTests.cs
+index 262eb432..45998731 100644
+--- a/Assets/VirtualHand/Experiments/R6/Tests/EditMode/BWearPreviewTests.cs
++++ b/Assets/VirtualHand/Experiments/R6/Tests/EditMode/BWearPreviewTests.cs
+@@ -67,8 +67,11 @@ public class BWearPreviewTests
+         {
+         foreach(var t in copy.need)
+         {
+-            p.Pose(t.q,t.wrist);p.Render(0,false,false);
+-            var before=p.BoneState();p.Render(1,false,false);
++            p.Pose(t.q,t.wrist);
++            var before=p.BoneState();
++            p.Render(0,false,true);
++            CollectionAssert.AreEqual(before,p.BoneState());
++            p.Render(1,false,true);
+             CollectionAssert.AreEqual(before,p.BoneState());
+             var b=p.Brace;
+             float gap=p.BoxGapMm(surface);

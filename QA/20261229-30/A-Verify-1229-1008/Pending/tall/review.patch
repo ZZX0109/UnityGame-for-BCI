@@ -1,0 +1,94 @@
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskMenu.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskMenu.cs
+@@ -3,6 +3,7 @@
+ using System.Collections.Generic;
+ using Neuralife.VirtualHand.Interaction;
+ using UnityEngine;
++using Neuralife.VirtualHand.UpperLimb;
+ 
+ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+ {
+@@ -371,6 +372,70 @@
+         }
+         static readonly string[] Labels={"倒奶","切片","拧盖","盖笔帽","端托盘"};
+         static readonly string[] Guides={"左手持续持杯，右手持壶倾倒后回正","左手扣稳土豆左端，右手握刀柄，从右端切三片","左手扶瓶身，右手逆时针旋盖三圈，上提 40 mm","对准开口再插入 24 mm，保持手指避让","双手捏住左右盘沿，平稳提起并移至目标区"};
++        // Discrete pose references for the fixed formal 94 mm layout. The operator
++        // advances each target. Never feed a trajectory, a prop pose or a grip request.
++        public enum SideCue { Upright, Outside, Approach, Wrap, Oppose }
++        static readonly string[] CueNames={"立掌","绕外侧","靠近","围指","对掌"};
++        static readonly float[] OpenSide={.25f,.22f,.18f,.06f,.06f,.17f,.12f,.5f,.06f,.17f,.12f,.5f,.06f,.17f,.12f,.5f,.06f,.17f,.12f,.5f};
++        static readonly float[] WrapSide={.7f,.45f,.45f,.16f,.18f,.68f,.38f,.5f,.24f,.65f,.37f,.5f,.25f,.75f,.33f,.5f,.32f,.68f,.3f,.5f};
++        static readonly float[] OpposeSide={.7f,.45f,.45f,.31f,.18f,.68f,.38f,.5f,.252f,.65f,.37f,.5f,.25f,.75f,.33f,.5f,.332f,.68f,.3f,.5f};
++
++        bool CanCue(SeatedHandSide side)
++        {
++            if(side!=SeatedHandSide.Left && side!=SeatedHandSide.Right)return false;
++            if(_suite==null || !_suite.SideGripDesk || source!=0 || r2.Enabled || !lab ||
++                !lab.ManualContactReady || lab.externalExperimentControl || lab.HoiPlayback ||
++                lab.PresetPlaying || lab.TrialRunning || lab.EegOwnsRightFingers ||
++                !lab.ManualArms || lab.ManualArms.HasActiveJointControlSource(side) ||
++                lab.contactDriver.ManualIntent[(int)side])return false;
++            if(HasAnyBinding)
++                foreach(var target in lab.ManualTargets)
++                    if(lab.executor.TryGetBinding(target.objectId,out var b) && b.Valid &&
++                        b.OwnerHand==(side==SeatedHandSide.Left?FingerContactHand.Left:FingerContactHand.Right))
++                        return false;
++            return true;
++        }
++
++        public bool TrySideCue(SeatedHandSide side,SideCue cue)
++        {
++            if(!CanCue(side))return false;
++            var arms=lab.ManualArms;
++            if(cue==SideCue.Wrap || cue==SideCue.Oppose)
++                return arms.TrySetHandControls(side,cue==SideCue.Wrap?WrapSide:OpposeSide);
++            var a=side==SeatedHandSide.Left?arms.LeftCurrent:arms.RightCurrent;
++            // Symmetric joint-space landmarks calibrated on the synthetic side grasp.
++            // Submit through the same ROM, rate and collision limits as the sliders.
++            switch(cue)
++            {
++                case SideCue.Upright:
++                    a=a.With(4,0).With(5,0).With(6,0);
++                    break;
++                case SideCue.Outside:
++                    a=a.With(0,45.0536f).With(1,11.6622f).With(2,-3.9462f).With(3,57.4244f)
++                        .With(4,6.3328f).With(5,16.7851f).With(6,-21.1543f);
++                    break;
++                case SideCue.Approach:
++                    a=a.With(0,53.3135f).With(1,4.0743f).With(2,-3.4823f).With(3,39.9052f)
++                        .With(4,3.835f).With(5,26.1014f).With(6,-11.6214f);
++                    break;
++                default:return false;
++            }
++            return arms.TrySetJointAngles(side,a,out _,out _) &&
++                (cue!=SideCue.Upright || arms.TrySetHandControls(side,OpenSide));
++        }
++
++        void DrawCues(SeatedHandSide side)
++        {
++            bool wasEnabled=GUI.enabled;
++            GUILayout.BeginHorizontal();
++            GUILayout.Label(side==SeatedHandSide.Left?"左杯":"右壶");
++            GUI.enabled=wasEnabled && CanCue(side);
++            for(int i=0;i<CueNames.Length;i++)
++                if(GUILayout.Button(CueNames[i]))TrySideCue(side,(SideCue)i);
++            GUI.enabled=wasEnabled;
++            GUILayout.EndHorizontal();
++        }
++
+         void DrawMenu(int id)
+         {
+             if(!assessment) assessment=GetComponent<FunctionalAssessment>() ?? gameObject.AddComponent<FunctionalAssessment>();
+@@ -398,6 +463,12 @@
+             {
+                 if(!FreeCup) GUILayout.Label(_suite.Practice?"桌面练习 · 不计入双手成绩":"双手 · "+Guides[(int)Selected]);
+                 GUILayout.Label(!lab.ManualContactReady?"Waiting for fresh arm input":FreeCup?"Free cup 601":_suite.StatusLine);
++                if(_suite.SideGripDesk && source==0 && !lab.PresetPlaying && !lab.HoiPlayback && !lab.TrialRunning)
++                {
++                    GUILayout.Label("侧握姿势辅助 · 每步停稳再点下一项，贴合后勾选抓握。受阻可重试。");
++                    DrawCues(SeatedHandSide.Left);
++                    DrawCues(SeatedHandSide.Right);
++                }
+                 GUILayout.BeginHorizontal();
+                 var intent=lab.contactDriver.ManualIntent;
+                 intent[0]=GUILayout.Toggle(intent[0],"左手抓握");

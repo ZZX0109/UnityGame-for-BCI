@@ -1,0 +1,215 @@
+diff --git a/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs b/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
+index 838e64ba..476477e7 100644
+--- a/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
+@@ -118,6 +118,15 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
+             public GraspGeometryTarget.Projection Surface;
+         }
+ 
++
++        public static long[] cost = new long[6];
++        struct Probe : System.IDisposable
++        {
++            int key;
++            long start;
++            public Probe(int i){key=i; start=System.Diagnostics.Stopwatch.GetTimestamp();}
++            public void Dispose(){cost[key]+=System.Diagnostics.Stopwatch.GetTimestamp()-start;}
++        }
+         void Awake()
+         {
+             TryResolve(out _);
+@@ -349,6 +358,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
+ 
+         public float OppositeClearance(Matrix4x4 delta)
+         {
++            using var timing = new Probe(0);
+             var other = OppositeDeskHand;
+             if (!other || !_resolved || !other._resolved) return float.PositiveInfinity;
+             ReadChains(delta);
+@@ -462,6 +472,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
+         readonly SkinSweep _fingerSweep = new SkinSweep();
+         internal float FingerLimit(float rejectBelow=float.NegativeInfinity)
+         {
++            using var timing = new Probe(1);
+             // Reject the opposite hand before baking, once per trial pose.
+             float other=OppositeClearance(Matrix4x4.identity)-HandRigDriver.DesktopGraspPenetrationToleranceM;
+             if(other<rejectBelow) return other;
+@@ -537,6 +548,38 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
+                 return limit;
+             }
+ 
++            // Skip only if the entire block stays beyond the SAME plane
++            // at both ends. Opposite sides can cross a thin vessel wall.
++            static int Outside(Bounds block, Matrix4x4 m, float radius, float half)
++            {
++                Vector3 p = m.MultiplyPoint3x4(block.center), e = block.extents;
++                float x = radius + Mathf.Abs(m.m00)*e.x + Mathf.Abs(m.m01)*e.y + Mathf.Abs(m.m02)*e.z;
++                float y = half + Mathf.Abs(m.m10)*e.x + Mathf.Abs(m.m11)*e.y + Mathf.Abs(m.m12)*e.z;
++                float z = radius + Mathf.Abs(m.m20)*e.x + Mathf.Abs(m.m21)*e.y + Mathf.Abs(m.m22)*e.z;
++                return (p.x>x ? 1 : p.x< -x ? 2 : 0) |
++                       (p.y>y ? 4 : p.y< -y ? 8 : 0) |
++                       (p.z>z ? 16 : p.z< -z ? 32 : 0);
++            }
++
++            internal bool VesselClear(GraspGeometryTarget vessel, Matrix4x4 next)
++            {
++            using var timing = new Probe(2);
++                if (_array == null || _array.Length == 0 || vessel.wallM <= 0f) return false;
++                const float pad = VesselMargin + .00001f;
++                float radius = vessel.cylinderRadiusM + pad;
++                float half = vessel.cylinderHeightM * .5f + pad;
++                var current = vessel.transform.worldToLocalMatrix;
++                for (int b=0; b<_blocks.Length; ++b)
++                {
++                    int start = Outside(_blocks[b], current, radius, half);
++                    if (start != 0 && (start & Outside(_blocks[b], next, radius, half)) != 0) continue;
++                    int first = b*Block;
++                    if (!VesselRangeClear(vessel, _array, current, next, first,
++                        Math.Min(first+Block, _array.Length))) return false;
++                }
++                return true;
++            }
++
+             internal float Table(Bounds table, Matrix4x4 delta) =>
+                 Minimum(null, delta, table.center, table.extents);
+             internal float Box(Matrix4x4 inverse,Vector3 half)=>Minimum(null,inverse,Vector3.zero,half);
+@@ -583,6 +626,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
+             float Minimum(GraspGeometryTarget prop, Matrix4x4 m, Vector3 center, Vector3 half,
+                 float minimum = 0f)
+             {
++            using var timing = new Probe(3);
+                 bool table = ReferenceEquals(prop, null);
+                 bool sphere = !table && prop.shape == GraspGeometryTarget.SurfaceShape.Sphere;
+                 float reachSquared = table ? 0f : prop.DimensionsM.sqrMagnitude;
+@@ -713,16 +757,23 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
+             return true;
+         }
+ 
++        // Allow for sub-step tracking error and the corners of the 32 wall panels.
++        const float VesselMargin = .0012f;
+         internal static bool VesselSweepClear(GraspGeometryTarget vessel, Vector3[] skin, Matrix4x4 nextToLocal)
+         {
+-            // Allow for sub-step tracking error and the corners of the 32 wall panels.
+-            const float margin = .0012f;
+-            var current = vessel.transform.worldToLocalMatrix;
++            if (skin == null || skin.Length == 0 || vessel.wallM <= 0) return false;
++            return VesselRangeClear(vessel, skin, vessel.transform.worldToLocalMatrix, nextToLocal, 0, skin.Length);
++        }
++
++        static bool VesselRangeClear(GraspGeometryTarget vessel, Vector3[] skin, Matrix4x4 current,
++            Matrix4x4 nextToLocal, int first, int limit)
++        {
++            const float margin = VesselMargin;
+             float radius = vessel.cylinderRadiusM + margin;
+             float half = vessel.cylinderHeightM * .5f + margin;
+-            if (skin == null || skin.Length == 0 || vessel.wallM <= 0) return false;
+-            foreach (var point in skin)
++            for (int i=first; i<limit; ++i)
+             {
++                var point = skin[i];
+                 Vector3 end = nextToLocal.MultiplyPoint3x4(point);
+                 Vector3 start = current.MultiplyPoint3x4(point);
+                 if ((end.y > half && start.y > half) || (end.y < -half && start.y < -half) ||
+@@ -863,6 +914,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
+             out float minimumOtherSkinDistanceM, out int supportMask,
+             float supportGapM = 0f, float oppositionLimit = -1f)
+         {
++            using var timing = new Probe(4);
+             minimumHandDistanceM = float.NaN;
+             minimumOtherSkinDistanceM = float.NaN;
+             supportMask = 0;
+@@ -1163,6 +1215,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
+ 
+         bool ReadCurrentBakedPose(out string reason)
+         {
++            using var timing = new Probe(5);
+             if (_deskProps == null)
+                 return BakeWorldSnapshot(out reason);
+             int stamp = ReadDeskPoseStamp();
+diff --git a/Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs b/Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs
+index 5fc53ad9..08e33caa 100644
+--- a/Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs
+@@ -25,6 +25,7 @@ namespace Neuralife.VirtualHand.UpperLimb
+         PhysicalGraspExecutor _graspExecutor;
+         float[] _graspClearanceLimits;
+         readonly ElenaSkinContactSampler.SkinSweep _wristSweep = new ElenaSkinContactSampler.SkinSweep();
++        readonly ElenaSkinContactSampler.SkinSweep _vesselSweep = new ElenaSkinContactSampler.SkinSweep();
+         Bounds _graspTable;
+         internal bool ProtectCarriedVessels { get; set; }
+         internal System.Func<int,Matrix4x4,bool,bool> CarriedToolClear;
+@@ -479,9 +480,13 @@ namespace Neuralife.VirtualHand.UpperLimb
+             _wristSweep.Prepare(vertices);
+             float extraLimit=sampler.ExtraClearance?.Invoke(_wristSweep,Matrix4x4.identity)??0f;
+             // The opposite hand is stationary during this single bounded search.
+-            Vector3[] otherSkin=null;
+-            if(vessel && !_graspSkin[1-index].TryReadSweepSkin(out otherSkin)){
+-                next=start;_carryLimited[index]=true;return;
++            if (vessel)
++            {
++                if (!_graspSkin[1-index].TryReadSweepSkin(out var otherSkin))
++                {
++                    next=start; _carryLimited[index]=true; return;
++                }
++                _vesselSweep.Prepare(otherSkin);
+             }
+             for (int i = 0; i < _graspProps.Length; i++)
+             {
+@@ -537,7 +542,7 @@ namespace Neuralife.VirtualHand.UpperLimb
+                 var delta = Matrix4x4.TRS(position, rotation, Vector3.one) * fromWorld;
+                 bool blocked=ownedProps!=0 && CarriedToolClear!=null && !CarriedToolClear(index,delta,firstToolProbe);
+                 firstToolProbe=false;
+-                if (blocked || (vessel && !ElenaSkinContactSampler.VesselSweepClear(vessel,otherSkin,anchorInverse*delta.inverse)) ||
++                if (blocked || (vessel && !_vesselSweep.VesselClear(vessel,anchorInverse*delta.inverse)) ||
+                     (sampler.ExtraClearance!=null && sampler.ExtraClearance(_wristSweep,delta)<extraLimit))
+                 {
+                     _carryLimited[index] = true;
+diff --git a/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs b/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
+index b18acb78..1157fac0 100644
+--- a/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
++++ b/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
+@@ -114,6 +114,29 @@ namespace Neuralife.VirtualHand.Tests
+                 Assert.True(Clear(-.005f));
+                 finger[0]=Vector3.up*.050f;
+                 Assert.True(Clear(.012f));
++                var sweep = new ElenaSkinContactSampler.SkinSweep();
++                var points = new Vector3[65];
++                for (int i=0; i<64; ++i) points[i] = Vector3.forward;
++                points[64] = Vector3.right * .06f;
++                sweep.Prepare(points);
++                Assert.False(sweep.VesselClear(vessel, Matrix4x4.Translate(Vector3.left*.12f)),
++                    "Clear endpoints on opposite sides must not hide a crossing");
++                var rng = new System.Random(418);
++                float Next() => (float)rng.NextDouble()*2f-1f;
++                int blocked=0;
++                for (int i=0; i<256; ++i)
++                {
++                    go.transform.SetPositionAndRotation(new Vector3(.1f*Next(),.1f*Next(),.1f*Next()),
++                        Quaternion.Euler(90*Next(),90*Next(),90*Next()));
++                    var next = Matrix4x4.TRS(new Vector3(.06f*Next(),.06f*Next(),.06f*Next()),
++                        Quaternion.Euler(45*Next(),45*Next(),45*Next()),Vector3.one)*go.transform.worldToLocalMatrix;
++                    points[64] = go.transform.TransformPoint(new Vector3(.06f*Next(),.09f*Next(),.05f*Next()));
++                    sweep.Prepare(points);
++                    bool full = ElenaSkinContactSampler.VesselSweepClear(vessel,points,next);
++                    if (!full) blocked++;
++                    Assert.AreEqual(full, sweep.VesselClear(vessel,next), $"pose {i}");
++                }
++                Assert.That(blocked, Is.InRange(1,255));
+             }
+             finally { Object.DestroyImmediate(go); }
+         }
+diff --git a/Assets/VirtualHand/Tests/PlayMode/AdlPresetChecks.cs b/Assets/VirtualHand/Tests/PlayMode/AdlPresetChecks.cs
+index 0f8b659e..b8e6a793 100644
+--- a/Assets/VirtualHand/Tests/PlayMode/AdlPresetChecks.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/AdlPresetChecks.cs
+@@ -131,6 +131,10 @@ namespace Neuralife.VirtualHand.PlayTests
+    var owners=new System.Collections.Generic.Dictionary<int,int>();
+    var trialStart=Time.realtimeSinceStartupAsDouble;
+    void SampleStep(PhysicalGraspLabDriver driver){
++     var times=Neuralife.VirtualHand.Interaction.Geometry.ElenaSkinContactSampler.cost;
++     if (app.Frame%40==0) Debug.Log($"COST {app.Frame} {driver.ManualArms.DeskControlMs} {driver.LastManualMs} {System.Diagnostics.Stopwatch.Frequency} {string.Join(" ",times)}");
++     System.Array.Clear(times,0,6);
++
+      int bindings=0;
+      foreach(var item in driver.ManualTargets){
+        int id=item.objectId;

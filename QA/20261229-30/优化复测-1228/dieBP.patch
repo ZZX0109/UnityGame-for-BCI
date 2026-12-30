@@ -1,0 +1,16 @@
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+index d6ae0d72..c56a3c2a 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+@@ -430,7 +430,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             for(int i=0;i<20;i++) padPlan[i]=physicalLab.ManualArms.GetHandControlValue(side,i);
+             // Choose once from the observed input. TryPlanPadMotion changes
+             // padPlan in place, so a second choice could unload two digits.
+-            bool thumbLimited=padPlan[0]>.97f && padPlan[2]<.03f;
++            var applied = sampler.handDriver.LastControls;
++            bool thumbLimited=applied[0]>.97f && applied[2]<.03f;
++            if (recruit && direction<0 && thumbLimited!=(padPlan[0]>.97f && padPlan[2]<.03f))
++                Debug.Log($"PADLIMIT applied={thumbLimited} actual={applied[0]},{applied[2]} requested={padPlan[0]},{padPlan[2]}");
+             int reset=direction>0?1:thumbLimited?0:2;
+             // Retain thumb opposition near an edge. If the opposed patch
+             // is already clear of the return band, seat it before rolling.

@@ -1,0 +1,141 @@
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/AdlGuidedMotion.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/AdlGuidedMotion.cs
+@@ -313,7 +313,10 @@
+         }
+         IEnumerator Cut()
+         {
+-            var left=Digits(.82f,.51f,.55f,.35f,.49f,.76f,.77f,.5f,.49f,.76f,.71f,.5f,.56f,.79f,.66f,.5f,.69f,.78f,.66f,.5f);
++            // Keep the index above the long cutting shoulder. Establish the
++            // opposing grasp on the uncut end with the thumb and remaining
++            // fingers. The binding still needs measured, opposed skin contact.
++            var left=Digits(.82f,.51f,.55f,.35f,.06f,.22f,.21f,.5f,.49f,.76f,.71f,.5f,.56f,.79f,.66f,.5f,.69f,.78f,.66f,.5f);
+             var right=Digits(.71f,.41f,.46f,.34f,.528f,.868f,.588f,.5f,.564f,.904f,.614f,.5f,.612f,.942f,.662f,.5f,.629f,.889f,.569f,.5f);
+             var home=Item(605).position;
+             var food=Item(603).position;
+@@ -357,7 +360,7 @@
+             yield return ReachPair(lp,rp,qr0,46);
+             yield return ReachPair(l+up,r+up,qr,78);
+             Phase="左手扣稳土豆 · 右手包握刀柄";
+-            Pose(Side.Left,HalfClose(Digits(.77f,.49f,.53f,.34f,.36f,.70f,.73f,.5f,.36f,.68f,.63f,.5f,.47f,.73f,.58f,.5f,.65f,.72f,.60f,.5f),.87f));Pose(Side.Right,HalfClose(right,.70f));
++            Pose(Side.Left,HalfClose(Digits(.77f,.49f,.53f,.34f,.06f,.22f,.21f,.5f,.36f,.68f,.63f,.5f,.47f,.73f,.58f,.5f,.65f,.72f,.60f,.5f),.87f));Pose(Side.Right,HalfClose(right,.70f));
+             yield return HoldTicks(24);
+ #if UNITY_EDITOR
+             bool audit=!string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("NEURALIFE_FINE_PINCH_EVIDENCE_DIR"));
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/KitchenCut.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/KitchenCut.cs
+@@ -8,6 +8,7 @@
+     internal sealed class KitchenCut
+     {
+         MeshCollider bladeCollider,workpiece;
++        Vector3 tailInterior;
+         readonly SkinVolumeGuard[] guards={new SkinVolumeGuard(),new SkinVolumeGuard()};
+         const float InitialMass=.18f;
+         float initialVolume;
+@@ -28,7 +29,7 @@
+         float Clearance(ElenaSkinContactSampler.SkinSweep sweep,Matrix4x4 delta,float margin)
+         {
+             float blade=sweep.Box(BladeWorld.inverse*delta,bladeHalf+Vector3.one*margin);
+-            return sweep.Enters(workpiece,delta)?Mathf.Min(blade,-.0001f):blade;
++            return Mathf.Min(blade,sweep.ConvexClearance(workpiece,tailInterior,delta));
+         }
+         public void Protect(PhysicalGraspLabDriver lab)
+         {
+@@ -428,6 +429,10 @@
+             assets.Add(tail);
+             CookShape(tail,main,16,end*1000);
+             BindHull(workpiece,tail,main,false);
++            // The mean is inside a convex even when the AABB centre is not.
++            tailInterior=Vector3.zero;
++            foreach(var vertex in tail.vertices)tailInterior+=vertex;
++            tailInterior/=tail.vertexCount;
+             if(old){assets.Remove(old);Object.Destroy(old);}
+             food.Body.ResetCenterOfMass();
+             food.Body.ResetInertiaTensor();
+--- a/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
+@@ -610,6 +610,46 @@
+             internal float Table(Bounds table, Matrix4x4 delta) =>
+                 Minimum(null, delta, table.center, table.extents);
+             internal float Box(Matrix4x4 inverse,Vector3 half)=>Minimum(null,inverse,Vector3.zero,half);
++
++            // Test against the cooked convex rather than the render mesh.
++            // A ray from outside to a known interior point crosses one entry
++            // face. A binary "inside" loses the distinction between touching
++            // and travelling farther into a body on the next joint step.
++            internal float ConvexClearance(MeshCollider hull, Vector3 insideLocal, Matrix4x4 delta)
++            {
++                Bounds local=hull.sharedMesh.bounds;
++                Vector3 half=local.extents;
++                var transform=hull.transform;
++                var toLocal=transform.worldToLocalMatrix*delta;
++                toLocal.m03-=local.center.x;
++                toLocal.m13-=local.center.y;
++                toLocal.m23-=local.center.z;
++                var origin=transform.TransformPoint(insideLocal);
++                float length=hull.bounds.size.magnitude+.001f;
++                float radius=Mathf.Max(half.x,half.z)+.0001f;
++                float minimum=0;
++                for(int b=0;b<_blocks.Length;b++)
++                {
++                    if(Outside(_blocks[b],toLocal,radius,half.y+.0001f)!=0)continue;
++                    int end=Math.Min((b+1)*Block,_points.Count);
++                    for(int i=b*Block;i<end;i++)
++                    {
++                        var point=_array!=null?_array[i]:_points[i];
++                        var v=toLocal.MultiplyPoint3x4(point);
++                        if(Mathf.Abs(v.x)>half.x || Mathf.Abs(v.y)>half.y || Mathf.Abs(v.z)>half.z)continue;
++                        var p=delta.MultiplyPoint3x4(point);
++                        var radial=p-origin;
++                        var n=radial.sqrMagnitude>1e-12f?radial.normalized:Vector3.up;
++                        if(!hull.Raycast(new Ray(p+length*n,-n),out var hit,2f*length))
++                        {
++                            if((hull.ClosestPoint(p)-p).sqrMagnitude<=1e-12f)minimum=Mathf.Min(minimum,-.0001f);
++                            continue;
++                        }
++                        minimum=Mathf.Min(minimum,Vector3.Dot(p-hit.point,hit.normal));
++                    }
++                }
++                return minimum;
++            }
+ 
+             // Extra convex surfaces prevent intrusion without granting a grip.
+             internal bool Enters(Collider hull,Matrix4x4 delta)
+--- a/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
++++ b/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
+@@ -182,6 +182,36 @@
+             Assert.AreEqual(start,end,"Managed allocation in geometry queries");
+         }
+ 
++        [TestCase(0f)]
++        [TestCase(55f)]
++        public void WorkpieceClearanceDistinguishesDeepeningFromEscape(float yaw)
++        {
++            var go=GameObject.CreatePrimitive(PrimitiveType.Cube);
++            try
++            {
++                var surface=go.AddComponent<MeshCollider>();
++                surface.convex=true;
++                surface.sharedMesh=go.GetComponent<MeshFilter>().sharedMesh;
++                go.transform.SetPositionAndRotation(new Vector3(-.07f,.056f,-.119f),Quaternion.Euler(9,yaw,2));
++                go.transform.localScale=new Vector3(.075f,.069f,.104f);
++                UnityEngine.Physics.SyncTransforms();
++                var sweep=new ElenaSkinContactSampler.SkinSweep();
++                var skin=new Vector3[65];
++                for(int i=0;i<skin.Length-1;i++)skin[i]=go.transform.position+Vector3.one;
++                skin[64]=go.transform.TransformPoint(new Vector3(0,0,.5f));
++                sweep.Prepare(skin);
++                float Gap(float step)=>sweep.ConvexClearance(surface,Vector3.zero,
++                    Matrix4x4.Translate(go.transform.forward*step));
++                Assert.AreEqual(0f,Gap(.001f));
++                Assert.AreEqual(0f,Gap(0f),.000001f);
++                Assert.AreEqual(-.0002f,Gap(-.0002f),.000001f);
++                Assert.AreEqual(-.005f,Gap(-.005f),.000001f);
++                Assert.Less(Gap(-.005f),Gap(-.0002f));
++                Assert.Greater(Gap(.001f),Gap(-.0002f));
++            }
++            finally { Object.DestroyImmediate(go); }
++        }
++
+         [Test]
+         public void WorkpieceGuardMatchesConvexPointQueriesIncludingBoundsOnlyContact()
+         {

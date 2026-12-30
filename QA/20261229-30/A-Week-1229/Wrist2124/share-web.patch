@@ -1,0 +1,80 @@
+--- a/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
+@@ -405,6 +405,18 @@
+                                 other.chain[b],other.chain[b+1]) - radius);
+                 }
+             return gap;
++        }
++
++        // Formal task props use their own executor. Do not enable loose-body
++        // settling constraints in order to inspect current ownership.
++        internal PhysicalGraspExecutor SideGripExecutor { get; set; }
++        internal bool UnloadedDeskHand()
++        {
++            if (!SideGripExecutor || _deskTargets == null) return false;
++            foreach (var target in _deskTargets)
++                if (SideGripExecutor.TryGetBinding(target.objectId, out var held) &&
++                    (!held.Valid || held.OwnerHand==hand)) return false;
++            return true;
+         }
+ 
+         internal (int Pose, int Surfaces) ReadDeskState()
+--- a/Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs
+@@ -881,6 +881,13 @@
+                 else if (safe < 1f && GraspDeskSampler.GuardCylinderRelease &&
+                          requested[first] < _current[first] && requested[first+1] < _current[first+1])
+                     MoveAlongFreeJoints(first, requested, clearance);
++                // Only an unloaded cylindrical approach can share the web
++                // between thumb and index. No new controls during release.
++                if (first == 4 && SideGripWrap && requested[4] > _target[4] &&
++                    requested[0] >= _current[0] && requested[1] >= _current[1] &&
++                    requested[3] <= _target[3] && _target[3] < .5f &&
++                    GraspDeskSampler.UnloadedDeskHand())
++                    ShareWebClearance(requested, clearance);
+             }
+             if (RollingPads != 0)
+             {
+@@ -913,6 +920,29 @@
+                 Array.Copy(requested, _blockedFingerControls, _current.Length);
+                 _blockedFingerGeometry = GraspDeskSampler.ReadDeskState();
+             }
++        }
++
++        // One small coupled sweep. Return opposition toward neutral only
++        // when that pose and the subsequent index MCP step both clear the skin.
++        void ShareWebClearance(float[] requested, float clearance)
++        {
++            float thumb = _target[3], index = _target[4];
++            float next = Mathf.Min(requested[4], _current[4] + .04f);
++            if (next <= index) return;
++            for (int k=0; k<5; ++k)
++            {
++                _target[3] = Mathf.Min(thumb + .0025f*(1<<k), .5f);
++                _target[4] = index;
++                ApplyPose(_target);
++                if (!(GraspDeskSampler.FingerLimit(clearance) >= clearance)) break;
++                _target[4] = next;
++                ApplyPose(_target);
++                if (GraspDeskSampler.FingerLimit(clearance) >= clearance) return;
++                if (_target[3] == .5f) break;
++            }
++            _target[3] = thumb;
++            _target[4] = index;
++            ApplyPose(_target);
+         }
+ 
+         // A single blocked joint need not arrest the rest of the digit.
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs
+@@ -554,7 +554,10 @@
+         {
+             _manualDesk.SideGripApproach=true;
+             foreach(var sampler in _manualDesk.Samplers)
++            {
++                sampler.SideGripExecutor=executor;
+                 sampler.handDriver.SideGripWrap=true;
++            }
+         }
+         public int ManualStep => _scenarioFixedStep;
+         public Transform ManualWrist(SeatedHandSide side) => _manualDesk?.Wrists[side==SeatedHandSide.Left?0:1];

@@ -1,0 +1,17 @@
+diff --git a/Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs b/Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs
+index 40fcef8e..32e34325 100644
+--- a/Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs
+@@ -784,7 +784,11 @@ namespace Neuralife.VirtualHand
+                 else if (safe < 1f && first < 8 && requested[first] > _current[first] &&
+                          GraspDeskSampler.ReceivingBox())
+                     MoveAlongFreeJoints(first, requested, clearance);
+-                else if (safe < 1f && GraspDeskSampler.GuardCylinderRelease &&
++                // During a compound grip release one phalanx may still
++                // touch a rail or blade. Sweep only the remaining opening
++                // commands, preserving the full extra clearance check.
++                else if (safe < 1f && (GraspDeskSampler.GuardCylinderRelease ||
++                         (GraspDeskSampler.ExtraClearance!=null && requested[first+2]<=_current[first+2])) &&
+                          requested[first] < _current[first] && requested[first+1] < _current[first+1])
+                     MoveAlongFreeJoints(first, requested, clearance);
+             }

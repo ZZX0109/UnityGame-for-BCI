@@ -1,0 +1,238 @@
+diff --git a/Assets/VirtualHand/Experiments/BareHandFreedom/DailyInteraction.cs b/Assets/VirtualHand/Experiments/BareHandFreedom/DailyInteraction.cs
+index 9e7442de..849e4edd 100644
+--- a/Assets/VirtualHand/Experiments/BareHandFreedom/DailyInteraction.cs
++++ b/Assets/VirtualHand/Experiments/BareHandFreedom/DailyInteraction.cs
+@@ -12,8 +12,11 @@ namespace Neuralife.VirtualHand
+ {
+     // The display solver never supplies contact authority. Only routed samples can
+     // enter the Host. Physics consumes the newest approved target at its own step.
+-    internal sealed class DailyInteraction
++    internal sealed partial class DailyInteraction
+     {
++#if UNITY_EDITOR
++        internal static Func<int,Pose,Pose> TestAnchor;
++#endif
+         readonly VirtualHandHost host;
+         readonly DailyWorld world;
+         readonly GraspConstraintCommandMapper mapper;
+@@ -51,6 +54,9 @@ namespace Neuralife.VirtualHand
+             {
+                 var h = hands[i];
+                 h.motion = "idle";
++                h.action=h.refusal=h.cause=null;
++                h.down=h.up=h.cancel=h.eventId=h.measured=0;
++                h.proposed=h.accepted=false;
+                 h.fresh = host.TryGetContactFrame(i == 0 ? SeatedHandSide.Left : SeatedHandSide.Right,
+                     out var frame, out long epoch, out long revision);
+                 if (h.fresh)
+@@ -88,7 +94,9 @@ namespace Neuralife.VirtualHand
+             {
+                 var h = hands[(int)edge.Hand];
+                 int bit = 1 << (int)edge.Finger;
+-                if (edge.Type == FingerContactEventType.Down) h.mask |= bit;
++                if (edge.Type == FingerContactEventType.Down) { h.down|=bit; h.mask |= bit; }
++                if (edge.Type == FingerContactEventType.Up) h.up|=bit;
++                if (edge.Type == FingerContactEventType.Cancel) { h.cancel|=bit; h.cause=edge.CancelReason.ToString(); }
+                 if (edge.Type == FingerContactEventType.Up || edge.Type == FingerContactEventType.Cancel)
+                     h.mask &= ~bit;
+             }
+@@ -97,6 +105,9 @@ namespace Neuralife.VirtualHand
+                 if (t.Type == GraspTransitionType.HandoverPending || t.Type == GraspTransitionType.HandoverAborted)
+                     continue;
+                 Hand h = hands[(int)t.OwnerHand];
++                h.action=t.Type.ToString();
++                h.eventId=t.ObjectId;
++                h.cause=t.Reason.ToString();
+                 var body = world.Bodies[t.ObjectId];
+                 var obs = new GraspConstraintObservation(h.identity, new Pose(body.position, body.rotation), h.palm);
+                 var result = mapper.Submit(t, obs);
+@@ -119,9 +130,19 @@ namespace Neuralife.VirtualHand
+                 // During the Up debounce, keep the last accepted anchor instead
+                 // of pulling a released pen/cap along with the departing wrist.
+                 if (!h.Supported(id,world)) { h.reference = default; continue; }
+-                if (!world.Executor.UpdateAuthorizedAnchor(h.identity, h.palm, h.stamp, out var refusal))
++                Pose proposal=h.palm;
++#if UNITY_EDITOR
++                if (TestAnchor!=null) proposal=TestAnchor(id,proposal);
++#endif
++                h.proposed=true;
++                h.attempt=new Pose(proposal.position+proposal.rotation*binding.PalmRelativePositionM,
++                    proposal.rotation*binding.PalmRelativeRotationXyzw);
++                h.before=new Pose(binding.DesiredWorldPositionM,binding.DesiredWorldRotationXyzw);
++                h.accepted=world.Executor.UpdateAuthorizedAnchor(h.identity, proposal, h.stamp, out var refusal);
++                if (!h.accepted)
+                 {
+-                    Fault = refusal.ToString();
++                    h.refusal=refusal.ToString();
++                    Fault = h.refusal;
+                     return;
+                 }
+                 if (!world.Tray && !(world.Knife && id == 2)) h.DriveFingers(world, binding);
+@@ -143,7 +164,23 @@ namespace Neuralife.VirtualHand
+             internal readonly BareHandJointFrame frame = new BareHandJointFrame();
+             internal readonly ElenaSkinContactSampler skin;
+             internal readonly Transform[] tipBones = new Transform[5];
+-            internal bool fresh;
++            internal bool fresh, proposed, accepted, traceWeak;
++            internal int down, up, cancel, measured, eventId, traceOwner;
++            internal string action, cause, refusal, trend;
++            internal float spread, curl;
++            internal Pose before, attempt;
++            long lastEpoch;
++            internal void ReadTrend()
++            {
++                float c=0f;
++                for (int j=1;j<5;j++) {var a=frame.GetFingerAngles(j);c+=a.Middle+a.Distal;}
++                float distance=frame.PinchDistanceM;
++                trend=lastEpoch!=identity.Epoch?"unknown":c<curl && distance>spread?"opening":
++                    c>curl && distance<spread?"closing":"mixed";
++                lastEpoch=identity.Epoch;
++                curl=c;
++                spread=distance;
++            }
+             internal int mask, target;
+             internal string motion;
+             internal Pose palm;
+@@ -167,6 +204,7 @@ namespace Neuralife.VirtualHand
+ 
+             internal void Observe(VirtualHandHost host, DailyWorld w, bool visible)
+             {
++                ReadTrend();
+                 bool valid = visible && skin.ReadDistalSkin(points, fingers);
+                 if (valid) palm = new Pose(skin.PalmReference.position, skin.PalmReference.rotation);
+                 for (int i=0; i<5; ++i)
+@@ -206,6 +244,7 @@ namespace Neuralife.VirtualHand
+                             candidate.Point = q;
+                             candidate.Normal = normal;
+                             candidate.ObjectId = id;
++                            measured |= 1<<finger;
+                         }
+                     }
+                     int rail = best[0].ObjectId;
+@@ -219,6 +258,7 @@ namespace Neuralife.VirtualHand
+                             if (!w.Surfaces.UnderRail(rail,points[j],out var gap,out var q,out var n) ||
+                                 gap>=best[finger].SignedDistance || !Opposed(best[0].Normal,n)) continue;
+                             best[finger].ObjectId = rail;
++                            measured |= 1<<finger;
+                             best[finger].SignedDistance = gap;
+                             best[finger].Point = q;
+                             best[finger].Normal = n;
+diff --git a/Assets/VirtualHand/Experiments/BareHandFreedom/DailyTaskLab.cs b/Assets/VirtualHand/Experiments/BareHandFreedom/DailyTaskLab.cs
+index fe219bb4..1ae0c1b4 100644
+--- a/Assets/VirtualHand/Experiments/BareHandFreedom/DailyTaskLab.cs
++++ b/Assets/VirtualHand/Experiments/BareHandFreedom/DailyTaskLab.cs
+@@ -39,6 +39,25 @@ namespace Neuralife.VirtualHand
+         StreamReader reader;
+         StreamWriter writer;
+         Pose? head;
++        DailyInteraction.Trace trace;
++        bool traceEnabled;
++        string traceTask;
++        void Capture(string phase,string terminal=null)
++        {
++            if (trace==null || Interaction==null || World==null || !World.Executor) return;
++            double now=Offline?Time.unscaledTimeAsDouble:Time.realtimeSinceStartupAsDouble;
++            for(int i=0;i<2;i++)
++            {
++                var f=Offline?(i==0?left:right):(i==0?source.Left:source.Right);
++                Interaction.ObserveTrace(trace,i,f,traceTask,phase,now,Offline?f.ReceivedFrame:source.DynamicSequence,
++                    input.GetSourceEpoch(i==0?SeatedHandSide.Left:SeatedHandSide.Right),
++                    input.IsRunning,Offline||(!paused && Application.isFocused && OpenXRUtility.IsSessionFocused),
++                    Offline,terminal);
++            }
++            if (phase=="reset" || phase=="pause" || phase=="stop") trace.Write(now,World.Executor,phase);
++            else trace.Poll(now,World.Executor);
++        }
++
+         int variant, steps;
+         float originalDelta;
+         double previousTime = double.NaN;
+@@ -55,6 +74,7 @@ namespace Neuralife.VirtualHand
+                 initialTask = (Activity)Mathf.Clamp(intent.Call<int>("getIntExtra", "dailyTask", (int)initialTask),0,4);
+                 if (intent.Call<bool>("getBooleanExtra","dailyReplay",false))
+                     replayPath = Path.Combine(Application.persistentDataPath,"hand-contact.jsonl");
++                traceEnabled = intent.Call<bool>("getBooleanExtra","dailyGripTrace",false);
+                 recordMetrics = intent.Call<bool>("getBooleanExtra","dailyMetrics",recordMetrics);
+             }
+ #endif
+@@ -74,6 +94,13 @@ namespace Neuralife.VirtualHand
+                 var driver = view.GetComponent<UnityEngine.InputSystem.XR.TrackedPoseDriver>();
+                 if (driver) driver.enabled = false;
+             }
++            if (traceEnabled || recordMetrics)
++            {
++                string target=Path.Combine(Application.persistentDataPath,
++                    "grip-"+(Offline?"replay-":"live-")+DateTime.UtcNow.Ticks);
++                trace=new DailyInteraction.Trace(target);
++                Debug.Log("[DailyGrip] prefix="+target);
++            }
+             if (recordMetrics)
+             {
+                 string path = Path.Combine(Application.persistentDataPath,
+@@ -113,6 +140,7 @@ namespace Neuralife.VirtualHand
+         {
+             if (World != null)
+             {
++                Capture("reset","TaskReset");
+                 Host.IsEnabled = false;
+                 Host.DrainGraspTransitions();
+                 Host.DrainFingerContactEvents();
+@@ -123,6 +151,7 @@ namespace Neuralife.VirtualHand
+             }
+             if (!Finished) Error = null;
+             Current = activity;
++            traceTask=activity.ToString();
+             task = activity switch
+             {
+                 Activity.PenCap => new PenCapTask(variant++),
+@@ -203,6 +232,7 @@ namespace Neuralife.VirtualHand
+             {
+                 if (!playbackStopped)
+                 {
++                    Capture("stop","ReplayEnd");
+                     playbackStopped = true;
+                     Time.captureDeltaTime = originalDelta;
+                     World.Executor.ReleaseAll();
+@@ -218,10 +248,12 @@ namespace Neuralife.VirtualHand
+                 try
+                 {
+                     Interaction.Sample(arms,head);
++                    Capture("sample");
+                     if (Interaction.Fault != null) Fail(Interaction.Fault);
+                 }
+                 catch (InvalidOperationException e) { Fail(e.Message); }
+             }
++            if (Error!=null) Capture("after-failure");
+             panel.Show(Current,Result,World,Offline,Error);
+         }
+ 
+@@ -229,6 +261,7 @@ namespace Neuralife.VirtualHand
+         {
+             if (World == null || Error != null || Finished || !input.IsRunning) return;
+             World.Executor.PhysicsStep(Time.fixedDeltaTime);
++            Capture("physics");
+             if (Interaction.LostBinding()) { Fail("Constraint lost"); return; }
+             Result = task.Tick(World,Time.fixedDeltaTime);
+             steps++;
+@@ -300,6 +333,7 @@ namespace Neuralife.VirtualHand
+ 
+         void Fail(string reason)
+         {
++            Capture("before-clear",reason);
+             World.Executor.ReleaseAll();
+             Error = "接触中断，请重置";
+             Debug.LogWarning("[Daily] " + reason);
+@@ -309,11 +343,12 @@ namespace Neuralife.VirtualHand
+         void OnApplicationPause(bool value)
+         {
+             paused = value;
+-            if (value) writer?.Flush();
++            if (value) { Capture("pause","SessionPaused"); writer?.Flush(); }
+         }
+ 
+         void OnDestroy()
+         {
++            Capture("stop","SessionEnd");
+             if (World != null && World.Executor) World.Executor.ReleaseAll();
+             if (leftSkin && leftSkin.handDriver) leftSkin.handDriver.UsesTrackedJointSkin = false;
+             if (rightSkin && rightSkin.handDriver) rightSkin.handDriver.UsesTrackedJointSkin = false;

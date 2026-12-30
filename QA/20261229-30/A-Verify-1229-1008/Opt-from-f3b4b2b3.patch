@@ -1,0 +1,132 @@
+diff --git a/Assets/VirtualHand/Tests/PlayMode/KitchenHullCheck.cs b/Assets/VirtualHand/Tests/PlayMode/KitchenHullCheck.cs
+index 4b4d9363..2b77b369 100644
+--- a/Assets/VirtualHand/Tests/PlayMode/KitchenHullCheck.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/KitchenHullCheck.cs
+@@ -18,7 +18,52 @@ namespace Neuralife.VirtualHand.PlayTests
+         const float NoiseM = .000001f;
+         enum Region { Root, Tail, Slice }
+ 
+-        static int Scan(string stage, MeshFilter skin, Collider hull, Region region,float topY=0,bool rays=false)
++        // A segment between two points on a convex body lies in the body.
++        // Distance to that finite segment is an upper bound, independent of
++        // ClosestPoint. Never extrapolate past an end or accept a missing hit.
++        static float ChordDistance(Vector3 p, Vector3 a, Vector3 b)
++        {
++            var ab=b-a;
++            float t=Mathf.Clamp01(Vector3.Dot(p-a,ab)/ab.sqrMagnitude);
++            return ((p-a)-t*ab).magnitude;
++        }
++
++        struct Witness
++        {
++            public int pairs, unknown, exposed, contradicted, controls;
++            public float maxDistance, minControl;
++
++            public void Check(Collider hull,Vector3 p,Vector3 axis,RaycastHit near,float gap)
++            {
++                if(!(Vector3.Dot(near.normal,axis)>0f) ||
++                   !hull.Raycast(new Ray(p-.25f*axis,axis),out var far,.5f) ||
++                   !(Vector3.Dot(far.normal,axis)<0f) ||
++                   !(Vector3.Dot(near.point-far.point,axis)>NoiseM))
++                {
++                    unknown++;
++                    return;
++                }
++                float distance=ChordDistance(p,near.point,far.point);
++                if(!float.IsFinite(distance)) { unknown++; return; }
++                pairs++;
++                maxDistance=Mathf.Max(maxDistance,distance);
++                if(distance>NoiseM) exposed++;
++                // A closer witness contradicts a reported minimum. Compare
++                // against the measured bound plus the original noise budget.
++                if(gap>distance+NoiseM) contradicted++;
++
++                // Points beyond each supporting plane are definitely exterior.
++                // Probe the same segment without moving any simulated body.
++                float probe=Mathf.Min(
++                    ChordDistance(near.point+near.normal*.00001f,near.point,far.point),
++                    ChordDistance(far.point+far.normal*.00001f,near.point,far.point));
++                if(!(probe>NoiseM)) return;
++                minControl=controls==0?probe:Mathf.Min(minControl,probe);
++                controls+=2;
++            }
++        }
++
++        static int Scan(string stage, MeshFilter skin, Collider hull, Region region,float topY=0,bool rays=false,bool chords=false)
+         {
+             Assert.True(skin && skin.sharedMesh && skin.gameObject.activeInHierarchy && skin.GetComponent<Renderer>().enabled, stage);
+             Assert.True(hull && hull.enabled && hull.gameObject.activeInHierarchy && !hull.isTrigger, stage);
+@@ -40,6 +85,7 @@ namespace Neuralife.VirtualHand.PlayTests
+             var vertices = skin.sharedMesh.vertices;
+             int count=0, misses=0, first=-1;
+             int behind=0, lost=0;
++            Witness witness=default;
+             float rayMax=0;Vector3 worst=default;
+             Vector3 center=Vector3.zero;
+             if(region!=Region.Root)
+@@ -71,6 +117,7 @@ namespace Neuralife.VirtualHand.PlayTests
+                         lost++;
+                     else
+                     {
++                        if(chords) witness.Check(hull,p,normal,hit,gap);
+                         float d=Vector3.Dot(p-hit.point,hit.normal);
+                         if(!float.IsFinite(d) || Vector3.Dot(normal,hit.normal)<=0f)lost++;
+                         if(d>NoiseM)behind++;
+@@ -97,6 +144,13 @@ namespace Neuralife.VirtualHand.PlayTests
+             }
+             if(region!=Region.Root)
+                 Debug.Log($"[CookRay] {stage} region={region} rays={count} lost={lost} behind={behind} maxMm={rayMax*1000:F6} atLocalMm={worst*1000:F4}");
++            if(chords && region!=Region.Root)
++            {
++                Debug.Log($"[CookWitness] {stage} region={region} points={count} pairs={witness.pairs} missing={witness.unknown+lost} exposed={witness.exposed} maxUm={witness.maxDistance*1e6f:F5} closestMisses={misses} contradictions={witness.contradicted} controls={witness.controls} minControlUm={witness.minControl*1e6f:F5}");
++                Assert.AreEqual(count,witness.pairs,stage);
++                Assert.AreEqual(count*2,witness.controls,stage+" outside control");
++                Assert.Zero(witness.exposed,stage+" no finite chord within 1 micron");
++            }
+             return rays && region!=Region.Root ? lost+behind : misses;
+         }
+ 
+@@ -388,6 +442,9 @@ namespace Neuralife.VirtualHand.PlayTests
+         [UnityTest,Timeout(900000)]
+         public IEnumerator C_CutSliceRest()=>Run(true,true);
+ 
++        [UnityTest,Timeout(900000)]
++        public IEnumerator C_CutRenderedChordCoverage()=>Run(true,chords:true);
++
+         // Sample each rendered slice in the board's physics frame throughout
+         // opening and retraction. A stacked piece can rest on another
+         // piece. Report its height without assuming that it is floating.
+@@ -406,7 +463,7 @@ namespace Neuralife.VirtualHand.PlayTests
+             return gap;
+         }
+ 
+-        static IEnumerator Run(bool rays,bool rest=false)
++        static IEnumerator Run(bool rays,bool rest=false,bool chords=false)
+         {
+             yield return EditorSceneManager.LoadSceneInPlayMode("Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity",
+                 new LoadSceneParameters(LoadSceneMode.Single));
+@@ -425,13 +482,13 @@ namespace Neuralife.VirtualHand.PlayTests
+                 var surface=main.transform.parent.GetComponentInChildren<MeshCollider>();
+                 Debug.Log($"[SectionPose] {stage} endMm={main.sharedMesh.bounds.max.z*1000:F7} scale={surface.transform.lossyScale:F6} extent={surface.sharedMesh.bounds.size:F5}");
+                 rootOutside+=Scan(stage,main,Item(603).GetComponentInChildren<SphereCollider>(true),Region.Root);
+-                outside+=Scan(stage,main,main.transform.parent.GetComponentInChildren<MeshCollider>(),Region.Tail,rays:rays);
++                outside+=Scan(stage,main,main.transform.parent.GetComponentInChildren<MeshCollider>(),Region.Tail,rays:rays,chords:chords);
+                 var pieces=Object.FindObjectsByType<MeshFilter>(FindObjectsInactive.Include,FindObjectsSortMode.None)
+                     .Where(f=>f.name=="Slice" && f.transform.parent && f.transform.parent.name=="Potato slice")
+                     .OrderByDescending(f=>f.sharedMesh.bounds.max.z).ToArray();
+                 Assert.AreEqual(expected,pieces.Length,stage);
+                 for(int i=0;i<pieces.Length;i++)
+-                    outside+=Scan(stage+" piece="+(i+1),pieces[i],pieces[i].transform.parent.GetComponentInChildren<MeshCollider>(),Region.Slice,Item(604).position.y+.006f,rays);
++                    outside+=Scan(stage+" piece="+(i+1),pieces[i],pieces[i].transform.parent.GetComponentInChildren<MeshCollider>(),Region.Slice,Item(604).position.y+.006f,rays,chords);
+             }
+ 
+             Assert.True(app.Play(),app.Message);
+@@ -527,7 +584,7 @@ namespace Neuralife.VirtualHand.PlayTests
+                 }
+                 R19.PhysicalGraspLabScenePlayModeTests.CaptureScene(menu.lab.experimentCamera,
+                     System.Environment.GetEnvironmentVariable("NEURALIFE_FINE_PINCH_EVIDENCE_DIR"),
+-                    rays?"cut-ray-final.png":"cut-point-final.png");
++                    chords?"cut-chord-final.png":rays?"cut-ray-final.png":"cut-point-final.png");
+             }
+             finally { if(app.Running) app.ResetDesk(false); }
+             yield return new WaitForSeconds(.2f);

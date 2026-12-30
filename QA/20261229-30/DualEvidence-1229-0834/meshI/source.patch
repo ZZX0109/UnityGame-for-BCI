@@ -1,0 +1,966 @@
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskMenu.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskMenu.cs
+index 3a21b8ec..b6922469 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskMenu.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskMenu.cs
+@@ -36,6 +36,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+         ulong _generation;
+         Vector3 _center,_baseline,_localLeft,_localRight;
+         Pose _owner;
++        Pose _pairedInOwner;
+         Rect _window=new Rect(0,12,550,235);
+         string _error="";
+         void Awake()
+@@ -85,10 +86,21 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+         public bool BeginTask(BilateralTaskId id,bool freeCup=false,bool practice=false)
+         => BeginAssessmentDesk(id,freeCup,practice,null);
+ 
+-        internal bool BeginAssessmentDesk(BilateralTaskId id,bool freeCup,bool practice,Func<BilateralTaskSuite,IEnumerable<BilateralProp>> configure)
++        // Earlier control recordings were calibrated on the short vessels,
++        // straight pen and flat tray. Select their physical layout explicitly
++        // without changing the live desktop menu or granting a preset score.
++        bool _classic;
++        public bool BeginClassicTask(BilateralTaskId id, bool freeCup=false, bool practice=false)
++        {
++            if (!lab || lab.TrialRunning) return false;
++            return BeginAssessmentDesk(id, freeCup, practice, suite => suite.ActiveProps, true);
++        }
++
++        internal bool BeginAssessmentDesk(BilateralTaskId id,bool freeCup,bool practice,Func<BilateralTaskSuite,IEnumerable<BilateralProp>> configure, bool classic=false)
+         {
+             if(!lab || lab.PresetPlaying || (configure==null && lab.TrialRunning) || !deskTable || !Enum.IsDefined(typeof(BilateralTaskId),id)) return false;
+             if(lab.ManualMode) lab.UsePresetMode();
++            _classic=classic;
+             FreeCup=freeCup;
+             _suite=new BilateralTaskSuite(deskTable,Debug.Log) { SimDeltaTime=Time.fixedDeltaTime, Practice=practice, SpillLimitL=Mathf.Max(0,spillLimitMl)/1000f };
+             _suite.BottleDesk=id==BilateralTaskId.UnscrewLid && configure==null && !freeCup;
+@@ -126,7 +138,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             return true;
+         }
+ 
+-        public void RestartTask() => BeginTask(Selected,FreeCup,_suite!=null && _suite.Practice);
++        public void RestartTask()
++        {
++            bool practice = _suite != null && _suite.Practice;
++            if (_classic) BeginClassicTask(Selected, FreeCup, practice);
++            else BeginTask(Selected, FreeCup, practice);
++        }
+         void Clear()
+         {
+             RestoreStep();
+@@ -145,7 +162,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+ #endif
+             lab.ManualStepCompleted-=Observe;
+             lab.ManualStopping-=Clear;
+-            _paired=FreeCup=leftGrip=rightGrip=false;
++            _generation=0;
++            _classic=_paired=FreeCup=leftGrip=rightGrip=false;
+             if(_stream)
+             {
+                 _stream.enabled=false;
+@@ -327,7 +345,26 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+         {
+             if(Selected!=BilateralTaskId.CarryTray) return;
+             if(!lab.executor.TryGetBinding(_suite.Tray.Id,out var binding) || !binding.Valid ||
+-                !_suite.Support(lab,SeatedHandSide.Left,out var a) || !_suite.Support(lab,SeatedHandSide.Right,out var b) ||
++               binding.Separated)
++            {
++                _paired=false;
++                _generation=0;
++                return;
++            }
++            if(binding.OwnerHand!=hand) return;
++            if (_generation!=binding.BindingGeneration)
++            {
++                _paired=false;
++                _generation=binding.BindingGeneration;
++                _pairedInOwner=new Pose(Vector3.zero,Quaternion.identity);
++            }
++            // Keep the latest shared driver in the owner's palm frame. On loss
++            // of secondary support this avoids snapping back to a stale grasp.
++            // Only the owner's fresh input drives the single-hand interval.
++            var raw=pose;
++            pose=new Pose(raw.position+raw.rotation*_pairedInOwner.position,
++                raw.rotation*_pairedInOwner.rotation);
++            if(!_suite.Support(lab,SeatedHandSide.Left,out var a) || !_suite.Support(lab,SeatedHandSide.Right,out var b) ||
+                 !lab.contactDriver.TryGetLatestAuthorizedPalm(FingerContactHand.Left,out _,out _,out var t0) ||
+                 !lab.contactDriver.TryGetLatestAuthorizedPalm(FingerContactHand.Right,out _,out _,out var t1) ||
+                 Math.Abs(t0-t1)>.0001)
+@@ -335,11 +372,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 _paired=false;
+                 return;
+             }
+-            if(binding.OwnerHand!=hand) return;
+             var left=lab.ManualWrist(SeatedHandSide.Left);
+             var right=lab.ManualWrist(SeatedHandSide.Right);
+             var mid=(a+b)*.5f;
+-            if(!_paired || _generation!=binding.BindingGeneration)
++            if(!_paired)
+             {
+                 // Recheck both live supports on every sample. Keep a stable driver
+                 // within the binding: changing the nearest skin vertex is not wrist motion.
+@@ -348,7 +384,6 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 _center=mid;
+                 _baseline=b-a;
+                 _owner=pose;
+-                _generation=binding.BindingGeneration;
+                 _paired=true;
+             }
+             a=left.TransformPoint(_localLeft);
+@@ -356,6 +391,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             mid=(a+b)*.5f;
+             var rotation=Quaternion.FromToRotation(_baseline,b-a);
+             pose=new Pose(mid+rotation*(_owner.position-_center),rotation*_owner.rotation);
++            var inv=Quaternion.Inverse(raw.rotation);
++            _pairedInOwner=new Pose(inv*(pose.position-raw.position),inv*pose.rotation);
+         }
+ 
+         FunctionalAssessment assessment;
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskSuite.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskSuite.cs
+index 8dc28925..c5693b63 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskSuite.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskSuite.cs
+@@ -475,15 +475,20 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             // rotational drives so the tray does not pitch out of the second grip.
+             if(target.gripSpacingM>0)
+             {
+-                if(ServingTray && name=="Bilateral Tray")
++                if(name=="Bilateral Tray")
+                 {
+-                    // 70 g with the cup: keep loaded sag below 0.1 mm at rest.
++                    // Both handle layouts carry the same 70 g combined load.
++                    // Reserve the contact margin before loading the first grip
++                    // and keep vertical sag below 0.1 mm at rest.
+                     target.FingerStopOffsetM=HandRigDriver.DesktopGraspPenetrationToleranceM+.00035f;
+                     profile.linearSpring=8000f;
+                     profile.linearDamper=2f*Mathf.Sqrt(.070f*profile.linearSpring);
+                 }
+-                profile.angularSpring=7f;
+-                profile.angularDamper=.08f;
++                // A single off-centre handle must resist the load until
++                // the second hand engages. Preserve the torque ceiling.
++                profile.angularSpring=ServingTray ? 7f : 56f;
++                profile.angularDamper=ServingTray ? .08f : 2f*Mathf.Sqrt(
++                    profile.angularSpring * profile.massKg * size.x * size.x / 12f);
+                 profile.maxTorqueNm=.35f;
+             }
+             else if (name=="Bilateral Cup" || name=="Bilateral MilkJug" || name=="圆柱")
+@@ -508,6 +513,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 profile.angularDamper=.012f;
+                 profile.maxTorqueNm=.08f;
+             }
++            // Use the same solver resolution for both orientations of
++            // the 1 mm shell, including the unsupported settling step.
++            if (name=="Bilateral Pen" || name=="Bilateral PenCap")
++            {
++                profile.solverIterations=24;
++                profile.solverVelocityIterations=8;
++            }
+             profile.maxSlipM=.012f;
+             return new BilateralProp { Name=name,Root=root,Body=profile.body,Profile=profile,
+                 Collider=target.sceneCollider,Size=size,Initial=position,InitialRotation=root.transform.rotation };
+@@ -912,8 +924,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+         void TickCapPen()
+         {
+             var inv=Quaternion.Inverse(Cap.Rotation);
+-            var tip=inv*(Pen.Position-Up(Pen)*(.5f*Pen.Size.y)-Top(Cap));
+             var axis=inv*Up(Pen);
++            // Work in the cap frame to avoid subtracting rounded world
++            // endpoints when comparing the nib with the inner floor.
++            var tip=inv*(Pen.Position-Cap.Position)-axis*(.5f*Pen.Size.y)
++                -Vector3.up*(.5f*Cap.Size.y);
+             float depth=-tip.y;
+             float room=.5f*(Cap.Size.x-Pen.Size.x)-.001f;
+             var entry=tip+axis*(Mathf.Max(depth,0)/Mathf.Max(.01f,axis.y));
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/HoiRecorder.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/HoiRecorder.cs
+index 1ee66db4..c07dfca1 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/HoiRecorder.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/HoiRecorder.cs
+@@ -1,5 +1,6 @@
+ using System;
+ using System.IO;
++using System.Threading.Tasks;
+ using System.Collections.Generic;
+ using System.Globalization;
+ using UnityEngine;
+@@ -140,6 +141,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             history.Clear();
+             if(paused) Time.timeScale=previousSpeed;
+             paused=one=false;
++            // End is the durability boundary. Wait for every captured frame
++            // and surface write failures before the caller reopens the files.
++            if (meshWrites.Count != 0)
++            {
++                try { Task.WaitAll(meshWrites.ToArray()); }
++                finally { meshWrites.Clear(); }
++            }
+         }
+ 
+         public bool Replaying => playback!=null;
+@@ -483,24 +491,30 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             var dir=Path.Combine(folder,"captures");
+             Directory.CreateDirectory(dir);
+             string path=Path.Combine(dir,key);
+-            foreach(var item in lab.ManualTargets)
++            // Reading the rig and transforming vertices must happen on this
++            // frame. String formatting and disk writes do not need Unity.
++            var files = new Dictionary<string, List<SnapshotPart>>();
++            foreach (var item in lab.ManualTargets)
+             {
+-                using(var file=new StreamWriter(path+"-"+item.objectId+".obj"))
+-                {
+-                    int offset=1;
+-                    foreach(var filter in item.GetComponentsInChildren<MeshFilter>())
+-                        Export(file,filter.sharedMesh,filter.transform,ref offset);
+-                }
++                var parts = new List<SnapshotPart>();
++                foreach (var filter in item.GetComponentsInChildren<MeshFilter>())
++                    parts.Add(new SnapshotPart(filter.sharedMesh, filter.transform));
++                files.Add(path+"-"+item.objectId+".obj", parts);
+             }
+-            foreach(var side in new[]{SeatedHandSide.Left,SeatedHandSide.Right})
++            foreach (var side in new[]{SeatedHandSide.Left,SeatedHandSide.Right})
+             {
+                 var skin=lab.ManualSampler(side).skinRenderer;
+                 var mesh=new Mesh();
+-                skin.BakeMesh(mesh,true);
+-                int offset=1;
+-                using(var file=new StreamWriter(path+"-"+side+".obj")) Export(file,mesh,skin.transform,ref offset);
+-                Destroy(mesh);
++                try
++                {
++                    skin.BakeMesh(mesh,true);
++                    files.Add(path+"-"+side+".obj", new List<SnapshotPart> {
++                        new SnapshotPart(mesh,skin.transform)
++                    });
++                }
++                finally { Destroy(mesh); }
+             }
++            meshWrites.Add(Task.Run(() => WriteMeshes(files)));
+             cost.key=key;
+             cost.meshMs=1000*(Time.realtimeSinceStartupAsDouble-cost.begin);
+             var backup=RenderTexture.active;
+@@ -566,17 +580,38 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             cost.end=Time.realtimeSinceStartupAsDouble;
+             output.WriteLine(JsonUtility.ToJson(cost));
+         }
+-        static void Export(StreamWriter f,Mesh mesh,Transform transform,ref int first)
++        readonly List<Task> meshWrites = new List<Task>();
++
++        readonly struct SnapshotPart
++        {
++            public readonly Vector3[] Vertices;
++            public readonly int[] Indices;
++
++            public SnapshotPart(Mesh mesh, Transform source)
++            {
++                Vertices=mesh.vertices;
++                Indices=mesh.triangles;
++                for (int i=0; i<Vertices.Length; i++)
++                    Vertices[i]=source.TransformPoint(Vertices[i]);
++            }
++        }
++
++        static void WriteMeshes(Dictionary<string,List<SnapshotPart>> files)
+         {
+-            var v=mesh.vertices;
+-            foreach(var x in v)
++            foreach (var entry in files)
+             {
+-                Vector3 w=transform.TransformPoint(x);
+-                f.WriteLine(FormattableString.Invariant($"v {w.x:R} {w.y:R} {w.z:R}"));
++                using var file=new StreamWriter(entry.Key);
++                int first=1;
++                foreach (var part in entry.Value)
++                {
++                    foreach(var w in part.Vertices)
++                        file.WriteLine(FormattableString.Invariant($"v {w.x:R} {w.y:R} {w.z:R}"));
++                    var index=part.Indices;
++                    for(int i=0;i<index.Length;i+=3)
++                        file.WriteLine($"f {first+index[i]} {first+index[i+1]} {first+index[i+2]}");
++                    first+=part.Vertices.Length;
++                }
+             }
+-            var index=mesh.triangles;
+-            for(int i=0;i<index.Length;i+=3) f.WriteLine($"f {first+index[i]} {first+index[i+1]} {first+index[i+2]}");
+-            first+=v.Length;
+         }
+     }
+ }
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs
+index 76eacd47..b73a48e9 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs
+@@ -8,6 +8,8 @@ using Neuralife.VirtualHand.Interaction.Grasp.Physics;
+ using Neuralife.VirtualHand.UpperLimb;
+ using UnityEngine;
+ 
++[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Neuralife.VirtualHand.Tests")]
++
+ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+ {
+     public enum ManualGraspState
+@@ -134,7 +136,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             wristIk.positionToleranceM = 0.0003f;
+             wristIk.orientationToleranceDeg = 5f;
+             wristIk.elbowPoleWeight = 0.12f;
+-            if (taskBodies == null)
++            // Reserve two thirds of a thin wall's 0.15 mm contact margin for the
++            // loaded joint and skin. A normal 0.3 mm IK stop can consume it all.
++            bool vessels = taskBodies != null && taskBodies.Length > 1 && taskBodies.All(body =>
++                body && body.TryGetComponent<GraspGeometryTarget>(out var target) && target.wallM > 0f);
++            if (vessels) wristIk.wristRefinementGoalM = .00005f;
++            if (taskBodies == null || vessels)
+             {
+                 wristIk.wristRefinementIterations = 8;
+                 wristIk.maxIterations += wristIk.wristRefinementIterations;
+@@ -151,6 +158,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             for (int i = 0; i < Wrists.Length; i++)
+             {
+                 HandRigDriver driver = Wrists[i].GetComponentInChildren<HandRigDriver>(true);
++                driver.GuardVesselOpposition = vessels;
+                 var sampler = driver.gameObject.AddComponent<ElenaSkinContactSampler>();
+                 sampler.hand = (FingerContactHand)i;
+                 sampler.handDriver = driver;
+@@ -580,23 +588,44 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             _radius = radius;
+         }
+ 
+-        void OnCollisionStay(Collision collision)
++        void OnCollisionEnter(Collision collision) => ResistRoll(collision);
++        void OnCollisionStay(Collision collision) => ResistRoll(collision);
++
++        void ResistRoll(Collision collision)
+         {
+             if (collision.collider != _table || _body.isKinematic || _body.IsSleeping()) return;
+-            Vector3 axis = transform.up;
+-            if (Mathf.Abs(axis.y) > 0.1f) return;
+             for (int i = 0; i < collision.contactCount; ++i)
+             {
+                 ContactPoint contact = collision.GetContact(i);
+-                if (contact.normal.y < .95f || contact.separation > .0001f) continue;
+-                // Torque = Crr * m * g * r, axial inertia = m * r² / 2.
+-                const float rollingCoefficient = .05f;
+-                float limit = 2f * rollingCoefficient * Mathf.Abs(Physics.gravity.y) / _radius;
+-                float rate = Vector3.Dot(_body.angularVelocity, axis);
+-                float deceleration = Mathf.Clamp(rate / Time.fixedDeltaTime, -limit, limit);
+-                _body.AddTorque(-axis * deceleration, ForceMode.Acceleration);
++                // PhysX reports pre-solve separation. Restrict the impulse
++                // to the existing contact envelope, excluding distant CCD hits.
++                if (contact.normal.y < .95f ||
++                    contact.separation > contact.thisCollider.contactOffset + _table.contactOffset) continue;
++
++                // The rim can roll over an end before the cylinder lies flat.
++                // Use the measured normal impulse once per manifold. No load
++                // means no resistance, including speculative contacts in air.
++                float load = Mathf.Abs(Vector3.Dot(collision.impulse, contact.normal));
++                Vector3 impulse = RollingImpulse(_body.angularVelocity, contact.normal,
++                    _body.rotation * _body.inertiaTensorRotation, _body.inertiaTensor, load, _radius);
++                if (impulse.sqrMagnitude > 0f) _body.AddTorque(impulse, ForceMode.Impulse);
+                 break;
+             }
+         }
++
++        internal static Vector3 RollingImpulse(Vector3 spin, Vector3 normal,
++            Quaternion principalAxes, Vector3 inertia, float normalImpulse, float radius)
++        {
++            const float rollingCoefficient = .05f;
++            Vector3 roll = Vector3.ProjectOnPlane(spin, normal);
++            float rate = roll.magnitude;
++            if (rate <= 1e-6f || normalImpulse <= 0f || radius <= 0f ||
++                inertia.x <= 0f || inertia.y <= 0f || inertia.z <= 0f) return Vector3.zero;
++            Vector3 axis = roll / rate;
++            Vector3 u = Quaternion.Inverse(principalAxes) * axis;
++            float inverseInertia = u.x*u.x/inertia.x + u.y*u.y/inertia.y + u.z*u.z/inertia.z;
++            // Bound angular impulse by Crr * r * Jn and never reverse the roll.
++            return -axis * Mathf.Min(rate / inverseInertia, rollingCoefficient * radius * normalImpulse);
++        }
+     }
+ }
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandManipulationLabDriver.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandManipulationLabDriver.cs
+index 2075c8a7..7002dc01 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandManipulationLabDriver.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandManipulationLabDriver.cs
+@@ -162,6 +162,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             public ulong target_commit_host_physics_step;
+             public bool target_clamped;
+             public string target_refusal;
++            public int contact_set_ready_frames;
++            public bool contact_set_stabilizing;
+             public bool has_owner;
+             public string owner_hand;
+             public string grasp_mode;
+@@ -589,6 +591,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 PrepareStage(stage);
+             float u = stage.Repeats <= 1 ? 1f :
+                 Mathf.Clamp01(_stageRepeat / (float)(stage.Repeats - 1));
++            if (FitReplayGrasp && stage.Action == StageAction.Acquire)
++                CalibratePreShape(stage, u);
+             ApplyFingerCurls(FingerContactHand.Left, stage.StartCurls,
+                 stage.EndCurls, u);
+             ApplyFingerCurls(FingerContactHand.Right, OpenCurls, OpenCurls, 1f);
+@@ -745,6 +749,23 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 _contactSetReadyFrames=0;
+             }
+             if(transfer)_transferGeneration=live?afterStep.BindingGeneration:0;
++            if (transfer && FitReplayGrasp && live && authorized && skinClear &&
++                !_transferSampleValid && _stageRepeat >= stage.Repeats &&
++                sampler.TrySampleAllClosestSurfaces(target, out var gaps))
++            {
++                // The other fingers have translated the object. The original
++                // neutral curl may now fall short of the actual surface.
++                for (int j=0; j<5; j++)
++                {
++                    if (!gaps[j].Valid || (stage.FingerMask & (1<<j)) == 0) continue;
++                    float gap = gaps[j].Surface.SignedDistanceM;
++                    if (!Finite(gap) || gap < .0007f) continue;
++                    float lag = _preShape[j] - sampler.handDriver.LastControls[4*j];
++                    if (lag > .012f) continue;
++                    _preShape[j] = Mathf.Min(.60f, _preShape[j] +
++                        Mathf.Min(.002f, 2f*(gap-SlideGapM)));
++                }
++            }
+             Record(stage, target, body, hasObservation, identity, palmPose,
+                 timestampS, anchorRefusal, executorOutcome,
+                 targetRequestAccepted, targetRequestPreviewClamped);
+@@ -1167,6 +1188,29 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             centroid /= count;
+             UpdateAcquisitionSurfaceReadiness(target, samples, hasSkin,
+                 contactMask);
++            // Residuals of a four/five-pad fit cannot in general be removed
++            // by a rigid wrist twist alone. Close the remaining millimetres
++            // through the same routed finger controls, before taking a grasp.
++            if (FitReplayGrasp && hasSkin && stageProgress >= .66f &&
++                _acquisitionSurfaceReadyFrames == 0 &&
++                (_plannedPads == 31 || shape == GraspGeometryTarget.SurfaceShape.Sphere))
++            {
++                float nearest = float.PositiveInfinity;
++                for (int j=0; j<5; ++j)
++                    if ((_plannedPads & (1<<j)) != 0 && samples[j].Valid)
++                        nearest = Mathf.Min(nearest, samples[j].Surface.SignedDistanceM);
++                if (nearest <= .001f)
++                {
++                    for (int j=0; j<5; ++j)
++                    {
++                        if ((_plannedPads & (1<<j)) == 0 || !samples[j].Valid) continue;
++                        float padGap = samples[j].Surface.SignedDistanceM;
++                        if (!Finite(padGap)) continue;
++                        float travel = Mathf.Clamp(.8f * (padGap-SlideGapM), -.001f, .001f);
++                        _preShape[j]=Mathf.Clamp(_preShape[j]+travel,.02f,.60f);
++                    }
++                }
++            }
+             // Router/rig output trails replay input by at least one fixed step.
+             // Applying the complete observed error again before that response
+             // arrives winds the source pose up and makes acquisition diverge.
+@@ -1527,10 +1571,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             _lastActiveMask = (int)current.FingerMask;
+             if(stage.Action==StageAction.ContactSetRebase){
+                 _transferSampleValid=true;
+-                _contactSetReadyFrames=Mathf.Min(2,_contactSetReadyFrames+1);
++                // Contact can match the new mask in flight, then break when
++                // the delayed curl reaches the rig. Wait until the transfer
++                // command has completed before counting consecutive samples.
++                _contactSetReadyFrames = _stageRepeat < stage.Repeats - 1
++                    ? 0 : Mathf.Min(2, _contactSetReadyFrames + 1);
+                 if(_contactSetReadyFrames<2){
+                     _lastTargetAccepted=_lastTargetClamped=false;
+-                    _lastTargetRefusal="contact_set_stabilizing";
++                    // The requested stable set has not been established.
++                    // Keep the raw observed mask and first-frame state in the trace.
++                    _lastTargetRefusal="contact_set_mismatch";
+                     return;
+                 }
+             }
+@@ -2125,6 +2175,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                     executorOutcome.CommitHostPhysicsStep,
+                 target_clamped = _lastTargetClamped,
+                 target_refusal = _lastTargetRefusal,
++                contact_set_ready_frames = _contactSetReadyFrames,
++                contact_set_stabilizing = stage.Action == StageAction.ContactSetRebase &&
++                    _transferSampleValid && _contactSetReadyFrames < 2,
+                 has_owner = hasOwner,
+                 owner_hand = hasOwner ? owner.ToString().ToLowerInvariant() : string.Empty,
+                 grasp_mode = hasBinding ? binding.Mode.ToString() :
+@@ -2319,6 +2372,78 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             Export(Path.GetFullPath(Path.Combine(root, exportRelativePath)));
+         }
+ 
++        // The recorded curl is not a metric pad displacement. Identify the
++        // neutral flexion of each pad above the real mesh before descending.
++        // Only change the replay source. Contact still needs the normal two
++        // samples, whole-skin clearance, collider check and executor.
++        bool FitReplayGrasp => GuardedApproach &&
++            SelectedScenario != InHandManipulationScenario.CylinderTranslation &&
++            SelectedScenario != InHandManipulationScenario.CylinderRotationY;
++        readonly float[] _preShape = new float[5];
++        readonly float[] _sourceRest = new float[5];
++        readonly float[] _padMin = new float[5];
++        int _plannedPads;
++        void CalibratePreShape(Stage stage, float u)
++        {
++            if (_stageRepeat == 0)
++            {
++                _plannedPads = stage.FingerMask;
++                if (stage.FingerMask == 15 && stage.Shape == GraspGeometryTarget.SurfaceShape.Box &&
++                    SelectedScenario != InHandManipulationScenario.BoxRotation) _plannedPads = 31;
++                if (stage.Shape == GraspGeometryTarget.SurfaceShape.Sphere) _plannedPads = 15;
++                for (int j=0; j<5; j++)
++                {
++                    _sourceRest[j] = stage.StartCurls[j];
++                    _preShape[j] = j == 4 ? .42f : .30f;
++                }
++                if (_plannedPads == 31) _sourceRest[4] =
++                    SelectedScenario == InHandManipulationScenario.FingerGaiting ? .13f : .18f;
++                if (stage.Shape == GraspGeometryTarget.SurfaceShape.Sphere)
++                    _sourceRest[2] = _sourceRest[3] = .12f;
++            }
++            if (u >= AcquisitionClearanceFraction || _stageRepeat < 17) return;
++            var hand = contactDriver.handSamplers[0];
++            if (!hand.TryReadBakedSkin(out var skin, out var labels)) return;
++            // Evaluate on a virtual tangent plane in palm space, even while
++            // the wrist is still turning above the desk.
++            var palm = hand.PalmReference;
++            Vector3 down = palm.rotation * PadDirection;
++            Vector3 centre = Vector3.zero;
++            int count = 0;
++            for(int j=0; j<5; j++) _padMin[j]=float.PositiveInfinity;
++            bool sphere = stage.Shape == GraspGeometryTarget.SurfaceShape.Sphere;
++            if (sphere)
++            {
++                for(int i=0;i<skin.Count;i++)
++                    if(labels[i]>=0 && (_plannedPads & (1<<labels[i]))!=0)
++                    { centre+=skin[i]-palm.position; count++; }
++                if(count==0)return;
++                centre=Vector3.ProjectOnPlane(centre/count,down);
++            }
++            float radius=sphere ? Target(stage.Shape).sphereRadiusM : 0f;
++            centre+=palm.position + down*(sphere ? radius+.052f : .073f);
++            for (int i=0;i<skin.Count;i++)
++            {
++                int j=labels[i];
++                if(j<0 || j>=5 || (_plannedPads & (1<<j))==0) continue;
++                float d=sphere ? Vector3.Distance(centre,skin[i])-radius : Vector3.Dot(centre-skin[i],down);
++                _padMin[j]=Mathf.Min(_padMin[j],d);
++            }
++            // Account for the router's filtered response. Integrating the
++            // same unconsumed travel on successive ticks excites the grasp.
++            var applied = hand.handDriver.LastControls;
++            for (int j=0; j<5; j++)
++            {
++                if (!Finite(_padMin[j])) continue;
++                float pending = _preShape[j] - applied[4*j];
++                // A full span or a curved surface couples the contact
++                // corrections across digits. Dampen these over-constrained fits.
++                float damping = (_plannedPads == 31 || sphere) ? .45f : 0f;
++                float change = 1.8f*_padMin[j] - damping*pending;
++                _preShape[j] = Mathf.Clamp(_preShape[j]+Mathf.Clamp(change,-.018f,.018f),.02f,.58f);
++            }
++        }
++
+         void ApplyFingerCurls(FingerContactHand hand, float[] start,
+             float[] end, float u)
+         {
+@@ -2326,8 +2451,30 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             {
+                 float from = start != null && start.Length > finger ? start[finger] : 0f;
+                 float to = end != null && end.Length > finger ? end[finger] : from;
+-                contactDriver.SetReplayFingerCurl(hand, (FingerContactFinger)finger,
+-                    Mathf.Lerp(from, to, u));
++                float value = Mathf.Lerp(from, to, u);
++                if (hand == FingerContactHand.Left && FitReplayGrasp && (_plannedPads & (1<<finger)) != 0)
++                {
++                    float neutral = _sourceRest[finger];
++                    float delta = value - neutral;
++                    var stage = _stages[_stageIndex];
++                    if (stage.Action == StageAction.Acquire) delta = 0;
++                    if (stage.Action == StageAction.Reference && (_plannedPads & ~stage.FingerMask) != 0)
++                        delta = 0; // Keep the upcoming support close until transfer begins.
++                    if (stage.Action == StageAction.ContactSetRebase)
++                    {
++                        // A transfer unloads one joint set without opening the
++                        // entire hand. Keep its next approach inside the finite
++                        // reach of the distal pad, and wait for actual contact.
++                        if ((stage.FingerMask & (1<<finger)) == 0)
++                            delta = Mathf.Max(delta, -.016f);
++                        else if (delta < 0f)
++                            // Do not keep unloading the newly requested pad
++                            // during router latency. Seek neutral support.
++                            delta = 0f;
++                    }
++                    value = Mathf.Clamp01(_preShape[finger] + delta);
++                }
++                contactDriver.SetReplayFingerCurl(hand, (FingerContactFinger)finger, value);
+             }
+         }
+ 
+@@ -2452,7 +2599,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                         // produces a palm-X-relative rotation in the routed
+                         // 20-channel Elena pose (validated from actual tips).
+                         C(0.10f, 0.175f, 0.10f, 0.08f, 0.08f),
+-                        C(0.30f, 0.25f, 0.175f, 0.08f, 0.08f),
++                        // Share the roll across both long digits. The
++                        // whole-skin sweep consumes part of the curl as
++                        // opposition and limits normal travel at each pad.
++                        C(0.30f, 0.325f, 0.25f, 0.08f, 0.08f),
+                         Mask(0, 1, 2));
+                 case InHandManipulationScenario.CylinderRotationY:
+                     return PositiveStages(GraspGeometryTarget.SurfaceShape.Cylinder,
+@@ -2510,7 +2660,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                     StageAction.ZeroMotionNegativeControl, 5, mask, start, start),
+                 S(prefix + (rotation ? "_finger_rotation" : "_finger_translation"),
+                     shape, rotation ? StageAction.ManipulateRotation :
+-                        StageAction.ManipulateTranslation, rotation ? 60 : 20,
++                        StageAction.ManipulateTranslation,
++                    // Allow two source seconds to roll through the same
++                    // excursion, retaining the 15 mm/s translation budget.
++                    rotation ? 120 : 20,
+                     mask, start, end),
+                 S(prefix + "_settle", shape, StageAction.Settle,
+                     60, mask,
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+index 5e4f5289..ff2c31ca 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+@@ -262,6 +262,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+         {
+             if(physicalLab.ActiveTraining==this) physicalLab.ActiveTraining=null;
+             physicalLab.ManualStopping-=Clear;
++            if (padDriver && padDriver.SlidingSurface == activeGeometry)
++            {
++                padDriver.SlidingSurface = null;
++                padDriver.RollingPads = 0;
++            }
++            padDriver = null;
+             if(activeGeometry)activeGeometry.FingerStopOffsetM=originalFingerStop;
+             activeGeometry=null;
+             physicalLab.ManualAnchorsReady-=Drive;
+@@ -352,6 +358,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+ 
+         readonly float[] padPlan=new float[20];
+         GraspGeometryTarget activeGeometry;
++        HandRigDriver padDriver;
+         float originalFingerStop;
+         float PadGap=>Action==TrainingAction.DiceFlip?.00055f:.00025f;
+         // The operator chooses the axis direction. This only sends hand inputs.
+@@ -381,14 +388,39 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             for(int j=0;j<5;j++)
+             {
+                 bool roll=Action==TrainingAction.DiceFlip;
+-                if(recruit && !roll ? j!=2 : (obs.SupportMask&(1<<j))==0) continue;
++                bool support = (obs.SupportMask & (1<<j)) != 0;
++                if (!support && !(recruit && !roll && j==2)) continue;
+                 var pad=obs.Sample(j);
+                 if(!pad.Valid || !sampler.TryGetTipTransform((FingerContactFinger)j,out var tip,out _)) continue;
+                 if(closest!=null && closest[j].Valid && closest[j].Surface.SignedDistanceM<0)
+                     pad=closest[j];
++                if (recruit && !roll && j!=2)
++                {
++                    // The middle MCP also deforms the neighbouring index pad.
++                    // Reserve room with a measured normal correction first.
++                    float reserve = PadGap + .00020f - pad.Surface.SignedDistanceM;
++                    if (direction > 0 && reserve > .00001f)
++                        planned |= sampler.handDriver.TryPlanPadMotion(j, tip, pad.HandSurfaceWorldM,
++                            pad.Surface.SurfaceNormalWorld * Mathf.Min(reserve, .0003f), padPlan);
++                    continue;
++                }
++                if (recruit && !roll && direction>0 && pad.Surface.SignedDistanceM>.015f)
++                {
++                    // A straight finger has a singular local curl Jacobian.
++                    // Pre-shape towards the neighbouring supporting finger,
++                    // then switch to measured surface tracking within reach.
++                    var actual = sampler.handDriver.LastControls;
++                    for (int k=0;k<3;k++)
++                        padPlan[8+k]=Mathf.MoveTowards(actual[8+k],actual[4+k],.012f);
++                    planned=true;
++                    continue;
++                }
+                 var n=pad.Surface.SurfaceNormalWorld;
+                 var surface=pad.HandSurfaceWorldM;
+-                var correction=-n*Mathf.Clamp(pad.Surface.SignedDistanceM-PadGap,-.0006f,recruit?.0012f:.0006f);
++                // Avoid pinning the two passive supports at the sweep floor
++                // during an axial stroke. Their normal load remains measured.
++                float gap = !roll && j!=2 && (obs.SupportMask&4)!=0 ? PadGap+.0002f : PadGap;
++                var correction=-n*Mathf.Clamp(pad.Surface.SignedDistanceM-gap,-.0006f,recruit?.0012f:.0006f);
+                 Vector3 delta;
+                 if(recruit && roll)
+                 {
+@@ -407,7 +439,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 }
+                 else if(Action==TrainingAction.DiceFlip)
+                     delta=correction+Vector3.Cross(Vector3.left,surface-body.position)*(.009f*direction)
+-                        +Vector3.up*(.000085f*direction);
++                        +Vector3.up*(.00019f*direction);
+                 else delta=correction-((obs.SupportMask&4)==0 || j==2?body.transform.up*(.0005f*direction):Vector3.zero);
+                 planned|=sampler.handDriver.TryPlanPadMotion(j,tip,surface,delta,padPlan);
+             }
+@@ -488,6 +520,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             else if(Input.GetKey(KeyCode.LeftBracket)!=Input.GetKey(KeyCode.RightBracket))
+                 NudgePads(Input.GetKey(KeyCode.RightBracket)?1:-1);
+             var sampler=lab.ManualSampler(side);
++            if (Action == TrainingAction.PenRegrip)
++            {
++                padDriver=sampler.handDriver;
++                padDriver.SlidingSurface=activeGeometry;
++            }
+             points.Clear();
+             for(int digit=0;digit<5;digit++)
+             {
+diff --git a/Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs b/Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs
+index 10c87e33..2fcfecdc 100644
+--- a/Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs
+@@ -574,6 +574,8 @@ namespace Neuralife.VirtualHand
+             return true;
+         }
+ 
++        internal bool GuardVesselOpposition { get; set; }
++
+         void ApplyGraspConstrainedControls(float[] requested)
+         {
+             var geometry = GraspDeskSampler.ReadDeskState();
+@@ -626,9 +628,21 @@ namespace Neuralife.VirtualHand
+                 }
+                 for (int channel = first; channel < first + 4; channel++)
+                     _target[channel] = Mathf.Lerp(_current[channel], requested[channel], safe);
++                if (GuardVesselOpposition && first == 4 && safe < 1f &&
++                    !useFixedThumbOppositionReference && _nativeOppositionControl >= 0 &&
++                    requested[first] > _target[first])
++                    RelieveOpposition(requested, clearance);
+                 bool rolling = (RollingPads & (1 << (first/4))) != 0;
+                 if (SlidingSurface && (safe < 1f || rolling))
++                {
+                     SlideAtContact(first, requested, clearance, rolling);
++                    // During recruitment the working digit may still be well
++                    // outside the surface band. A coupled bend can be blocked
++                    // by the neighbour while one of the distal joints is free.
++                    if (!rolling && safe < 1f && first >= 8 &&
++                        requested[first+1] > _target[first+1])
++                        OpenAlongFreeJoints(first, requested, clearance);
++                }
+                 else if (safe < 1f && GraspDeskSampler.GuardCylinderRelease &&
+                          requested[first] < _current[first] && requested[first+1] < _current[first+1])
+                     OpenAlongFreeJoints(first, requested, clearance);
+@@ -647,6 +661,33 @@ namespace Neuralife.VirtualHand
+             }
+         }
+ 
++        // The native thumb aims at the moving index. An index curl can
++        // therefore drive a stationary thumb into a thin wall. Trade a small
++        // amount of thumb flexion for index travel, checking the entire skin.
++        void RelieveOpposition(float[] requested, float clearance)
++        {
++            Vector4 index = new Vector4(_target[4], _target[5], _target[6], _target[7]);
++            Vector4 remaining = new Vector4(requested[4], requested[5], requested[6], requested[7]) - index;
++            float budget = Mathf.Min(.005f, remaining.magnitude);
++            if (budget < .00001f) return;
++            Vector4 step = remaining.normalized * budget;
++            for (int joint = 0; joint < 3; joint++)
++            {
++                float start = _target[joint];
++                for (int part = 1; part <= 4; part++)
++                {
++                    _target[joint] = Mathf.Max(0f, start - budget * part * .25f);
++                    ApplyPose(_target);
++                    if (GraspDeskSampler.FingerLimit(clearance) < clearance) break;
++                    for (int k = 0; k < 4; k++) _target[4 + k] = index[k] + step[k];
++                    ApplyPose(_target);
++                    if (GraspDeskSampler.FingerLimit(clearance) >= clearance) return;
++                    for (int k = 0; k < 4; k++) _target[4 + k] = index[k];
++                }
++                _target[joint] = start;
++            }
++        }
++
+         // Straightening all joints together can initially push the pad into the
+         // rim. Permit only requested joint motion with a clear swept path.
+         void OpenAlongFreeJoints(int first, float[] requested, float clearance)
+diff --git a/Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs b/Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs
+index 5dd5abb5..cdc07bc5 100644
+--- a/Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs
+@@ -471,7 +471,10 @@ namespace Neuralife.VirtualHand.UpperLimb
+                 // A loaded thin wall sweeps across the gripping skin before
+                 // PhysX advances the vessel. Bound that lag to 0.15 mm
+                 // while permitting retreat from any existing penetration.
+-                float tolerance = !held ? HandRigDriver.DesktopGraspPenetrationToleranceM :
++                // An incoming second hand needs the same reserve for joint
++                // lag as the current owner before their loads can be shared.
++                float tolerance = prop.gripSpacingM > 0f ? .00015f :
++                    !held ? HandRigDriver.DesktopGraspPenetrationToleranceM :
+                     prop == vessel ? .00015f : HeldPropTrackingToleranceM;
+                 float initialClearance = _wristSweep.Prop(prop, Matrix4x4.identity);
+                 _graspClearanceLimits[i] = Mathf.Min(initialClearance, -tolerance);
+diff --git a/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs b/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
+index e99477c0..1994f8b0 100644
+--- a/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
++++ b/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
+@@ -1,4 +1,5 @@
+ using NUnit.Framework;
++using Neuralife.VirtualHand.Experiments.PhysicalGrasp;
+ using UnityEngine;
+ using Neuralife.VirtualHand.Interaction.Geometry;
+ 
+@@ -6,6 +7,37 @@ namespace Neuralife.VirtualHand.Tests
+ {
+     public class HoiGeometryTests
+     {
++        [Test]
++        public void DeskRollNeedsLoadAndDoesNotBrakeYaw()
++        {
++            Vector3 Impulse(Vector3 spin, float load) => DeskCylinderRollingResistance.RollingImpulse(
++                spin, Vector3.up, Quaternion.identity, Vector3.one * .00003f, load, .04f);
++            Assert.AreEqual(Vector3.zero, Impulse(Vector3.right, 0f));
++            Assert.AreEqual(Vector3.zero, Impulse(Vector3.up, 1f));
++            Vector3 fast = Impulse(new Vector3(-12, 6, 0), .007f);
++            Assert.That(fast.x, Is.EqualTo(.05f * .04f * .007f).Within(1e-10f));
++            Assert.That(fast.y, Is.Zero);
++            Assert.That(fast.z, Is.Zero);
++        }
++
++        [TestCase(0f)]
++        [TestCase(47f)]
++        [TestCase(90f)]
++        public void EndAndSideRollingCannotReverseOrAddEnergy(float tilt)
++        {
++            Quaternion q = Quaternion.AngleAxis(tilt, Vector3.forward);
++            Vector3 inertia = new Vector3(.00007f, .000028f, .00007f);
++            Vector3 spin = new Vector3(.001f, 0, -.002f);
++            Vector3 impulse = DeskCylinderRollingResistance.RollingImpulse(spin, Vector3.up, q, inertia, .007f, .04f);
++            Assert.Less(Vector3.Dot(spin, impulse), 0f);
++            Vector3 before = Quaternion.Inverse(q) * spin;
++            Vector3 local = Quaternion.Inverse(q) * impulse;
++            Vector3 after = before + new Vector3(local.x/inertia.x, local.y/inertia.y, local.z/inertia.z);
++            Assert.That(Vector3.Dot(before, after), Is.EqualTo(0f).Within(1e-10f));
++            float TwiceEnergy(Vector3 w) => Vector3.Dot(w, Vector3.Scale(inertia, w));
++            Assert.Less(TwiceEnergy(after), TwiceEnergy(before));
++        }
++
+         [Test]
+         public void WristBroadPhaseMatchesExhaustiveSignedPenetration()
+         {
+diff --git a/Assets/VirtualHand/Tests/PlayMode/AuthorizedManualIngressPlayModeTests.cs b/Assets/VirtualHand/Tests/PlayMode/AuthorizedManualIngressPlayModeTests.cs
+index ee2f5adb..cabba8a3 100644
+--- a/Assets/VirtualHand/Tests/PlayMode/AuthorizedManualIngressPlayModeTests.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/AuthorizedManualIngressPlayModeTests.cs
+@@ -30,8 +30,15 @@ namespace Neuralife.VirtualHand.PlayTests
+ 
+             var manual = h.Authorize(AuthorizedHandInputSource.Manual, "play.manual");
+             var replay = h.Authorize(AuthorizedHandInputSource.Replay, "play.replay");
+-            float[] manualIndex = Controls(4, 5, 6);
+-            float[] replayMiddle = Controls(8, 9, 10);
++            // Zero is full adduction on the spread channels. Hold every
++            // non-commanded channel at the observed pose, including spread.
++            float[] manualIndex = (float[])h.Pair.leftHand.LastControls.Clone();
++            float[] replayMiddle = (float[])h.Pair.rightHand.LastControls.Clone();
++            for (int joint = 0; joint < 3; joint++)
++            {
++                manualIndex[4 + joint] = 1f;
++                replayMiddle[8 + joint] = 1f;
++            }
+             h.Submit(manual, Frame(SeatedHandSide.Left,
+                 AuthorizedHandInputSource.Manual, "play.manual", 1, 1, 1d,
+                 manualIndex));
+diff --git a/Assets/VirtualHand/Tests/PlayMode/HoiAdlInputTests.cs b/Assets/VirtualHand/Tests/PlayMode/HoiAdlInputTests.cs
+index 72681103..86c0f41c 100644
+--- a/Assets/VirtualHand/Tests/PlayMode/HoiAdlInputTests.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/HoiAdlInputTests.cs
+@@ -83,7 +83,7 @@ namespace Neuralife.VirtualHand.PlayTests
+                 assessment=lab.GetComponent<FunctionalAssessment>()??lab.gameObject.AddComponent<FunctionalAssessment>();
+                 Assert.True(assessment.StartAttempt(FunctionTask.Pour,lane.Value,0));
+             }
+-            else Assert.True(menu.BeginTask(BilateralTaskId.PourMilk,practice:practice));
++            else Assert.True(menu.BeginClassicTask(BilateralTaskId.PourMilk,practice:practice));
+             yield return new WaitForSeconds(1.2f);
+             Assert.True(lab.ManualContactReady);
+             var rec=lab.GetComponent<HoiRecorder>();
+diff --git a/Assets/VirtualHand/Tests/PlayMode/HoiBilateralControlTests.cs b/Assets/VirtualHand/Tests/PlayMode/HoiBilateralControlTests.cs
+index 6a5237fa..b2da52fa 100644
+--- a/Assets/VirtualHand/Tests/PlayMode/HoiBilateralControlTests.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/HoiBilateralControlTests.cs
+@@ -38,7 +38,7 @@ namespace Neuralife.VirtualHand.PlayTests
+ 
+         IEnumerator Begin(BilateralTaskId task,bool practice=false)
+         {
+-            Assert.True(menu.BeginTask(task,practice:practice));
++            Assert.True(menu.BeginClassicTask(task,practice:practice));
+             yield return new WaitForSeconds(1);
+             Assert.True(lab.ManualContactReady);
+             Assert.False(menu.HasAnyBinding || menu.HasScored);
+diff --git a/Assets/VirtualHand/Tests/PlayMode/HoiControlMovieTests.cs b/Assets/VirtualHand/Tests/PlayMode/HoiControlMovieTests.cs
+index 06bd1e1d..0882b203 100644
+--- a/Assets/VirtualHand/Tests/PlayMode/HoiControlMovieTests.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/HoiControlMovieTests.cs
+@@ -27,7 +27,7 @@ namespace Neuralife.VirtualHand.PlayTests
+                 new LoadSceneParameters(LoadSceneMode.Single));
+             yield return null;
+             var menu=Object.FindObjectOfType<BilateralTaskMenu>();
+-            Assert.True(menu.BeginTask(BilateralTaskId.PourMilk,free));
++            Assert.True(menu.BeginClassicTask(BilateralTaskId.PourMilk,free));
+             yield return new WaitForSeconds(1.2f);
+             var lab=Object.FindObjectOfType<PhysicalGraspLabDriver>();
+             Assert.True(lab.ManualContactReady);
+diff --git a/Assets/VirtualHand/Tests/PlayMode/HoiDeskPlayTests.cs b/Assets/VirtualHand/Tests/PlayMode/HoiDeskPlayTests.cs
+index 6c5b68be..b04ac8a1 100644
+--- a/Assets/VirtualHand/Tests/PlayMode/HoiDeskPlayTests.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/HoiDeskPlayTests.cs
+@@ -40,7 +40,7 @@ namespace Neuralife.VirtualHand.PlayTests
+         [UnityTest] public IEnumerator CupInputOnlyAdl() => CupInputOnly(false);
+         IEnumerator CupInputOnly(bool free)
+         {
+-            Assert.True(menu.BeginTask(BilateralTaskId.PourMilk,free));
++            Assert.True(menu.BeginClassicTask(BilateralTaskId.PourMilk,free));
+             yield return Ready();
+             var rec=lab.GetComponent<HoiRecorder>();
+             string path=System.IO.Path.GetFullPath("evidence/HOI/"+(menu.FreeCup?"free":"adl")+"-"+DateTime.UtcNow.ToString("HHmmss"));
+@@ -349,7 +349,11 @@ namespace Neuralife.VirtualHand.PlayTests
+         {
+             foreach(int k in new[]{-1,0,1,2,3,4,-1})
+             {
+-                Assert.True(menu.BeginTask((BilateralTaskId)Math.Max(0,k),k<0));
++                // Only the short cup has a calibrated 50 mm half height.
++                // Other switches use the live two-prop bottle and three-prop board.
++                Assert.True(k == (int)BilateralTaskId.PourMilk
++                    ? menu.BeginClassicTask(BilateralTaskId.PourMilk)
++                    : menu.BeginTask((BilateralTaskId)Math.Max(0,k),k<0));
+                 var targets=lab.ManualTargets;
+                 Assert.That(targets.Count,Is.EqualTo(k<0?1:k==1?3:2));
+                 Assert.False(lab.contactDriver.ManualIntent[0]||lab.contactDriver.ManualIntent[1]);
+diff --git a/Packages/com.neuralife.upper-limb-core/Runtime/UpperLimbKinematics.cs b/Packages/com.neuralife.upper-limb-core/Runtime/UpperLimbKinematics.cs
+index 129dc778..86e14397 100644
+--- a/Packages/com.neuralife.upper-limb-core/Runtime/UpperLimbKinematics.cs
++++ b/Packages/com.neuralife.upper-limb-core/Runtime/UpperLimbKinematics.cs
+@@ -1054,6 +1054,8 @@ namespace Neuralife.VirtualHand.UpperLimb
+         public int maxIterations;
+         // Reserve the last few iterations for the wrist when elbow placement is secondary.
+         [System.NonSerialized] public int wristRefinementIterations;
++        // Optional convergence goal. The original admission test is unchanged.
++        [System.NonSerialized] public float wristRefinementGoalM;
+         public float damping;
+         public float maximumStepDeg;
+         public float finiteDifferenceDeg;
+@@ -1076,6 +1078,7 @@ namespace Neuralife.VirtualHand.UpperLimb
+ 
+         public bool IsValid => maxIterations > 0 && maxIterations <= 200 &&
+             wristRefinementIterations >= 0 && wristRefinementIterations < maxIterations &&
++            wristRefinementGoalM >= 0f && wristRefinementGoalM <= positionToleranceM &&
+             IsFinite(damping) && damping > 0f && damping <= 10f &&
+             IsFinite(maximumStepDeg) && maximumStepDeg > 0f && maximumStepDeg <= 45f &&
+             IsFinite(finiteDifferenceDeg) && finiteDifferenceDeg > 0.001f && finiteDifferenceDeg <= 5f &&
+@@ -1370,6 +1373,8 @@ namespace Neuralife.VirtualHand.UpperLimb
+             float damping = options.damping;
+             float requestedPoleWeight = options.elbowPoleWeight;
+             int refinementStart = options.maxIterations - options.wristRefinementIterations;
++            float goal = options.wristRefinementGoalM > 0f
++                ? options.wristRefinementGoalM : options.positionToleranceM;
+             int iterations = 0;
+ 
+             for (; iterations < options.maxIterations; iterations++)
+@@ -1386,7 +1391,7 @@ namespace Neuralife.VirtualHand.UpperLimb
+                 bool elbowPoleSatisfied = options.elbowPoleWeight <= 0f ||
+                     elbowPoleResidualM <= Mathf.Min(options.positionToleranceM,
+                         ElbowPoleConvergenceToleranceMeters);
+-                if (positionErrorM <= options.positionToleranceM &&
++                if (positionErrorM <= goal &&
+                     orientationErrorDeg <= options.orientationToleranceDeg &&
+                     elbowPoleSatisfied)
+                     break;

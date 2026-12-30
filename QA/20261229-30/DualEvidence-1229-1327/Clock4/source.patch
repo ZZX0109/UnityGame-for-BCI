@@ -1,0 +1,76 @@
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskMenu.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskMenu.cs
+index ae23ab27..75dc7b9e 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskMenu.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskMenu.cs
+@@ -122,6 +122,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 return false;
+             }
+             _error="";
++            // A new desk has a private router. A two-handle grip must
++            // sample both hands on the very same physics tick.
++            if (id == BilateralTaskId.CarryTray && !_suite.ServingTray)
++                lab.ManualArms.handHost.inputRouter.DeskOwnsFingerSteps = true;
+             lab.ManualArms.ProtectCarriedVessels=!freeCup && id==BilateralTaskId.PourMilk;
+             if(_suite.DirectCutDesk)_suite.ProtectBlade(lab);
+             if(_suite.ServingTray){
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+index 2877a4f4..d1f3df21 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+@@ -232,6 +232,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             _held.body.position=_held.transform.position;
+             _held.body.rotation=Quaternion.identity;
+             if(!physicalLab.StartManualMode(new[]{_held})) { _held.gameObject.SetActive(false); return false; }
++            // Use the same time base for planned finger strokes and
++            // the measured pad motion that authorizes the next one.
++            physicalLab.ManualArms.handHost.inputRouter.DeskOwnsFingerSteps = true;
+             activeGeometry=geo;
+             originalFingerStop=geo.FingerStopOffsetM;
+             geo.FingerStopOffsetM=Mathf.Max(originalFingerStop,HandRigDriver.DesktopGraspPenetrationToleranceM+PadGap);
+@@ -539,7 +542,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                     // Reduce lift as the die travels up the fingers. Keep
+                     // the tangential stroke independent of the measured angle.
+                     float liftScale = Mathf.InverseLerp(.02f, .01f, -RelativeSlide);
+-                    var step=Vector3.Cross(Vector3.left,surface-body.position)*(.009f*direction);
++                    // Exchange lift for tangential travel as the object seats.
++                    // These are finger commands, never prescribed object angles.
++                    float arc = Mathf.Lerp(.009f, 10f * .001f, 1f-liftScale);
++                    var step=Vector3.Cross(Vector3.left,surface-body.position)*(arc*direction);
+                     step=RollStroke(step,n);
+                     delta=correction+step+Vector3.up*(.000085f*direction*liftScale);
+                 }
+@@ -548,7 +554,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                     // The pinch pads yield slightly along the barrel while the
+                     // middle pad is driving. This reduces tangential shear
+                     // without letting either passive pad drive the target.
+-                    float stroke = .0005f;
++                    float stroke = 470f * 1e-6f;
+                     if ((obs.SupportMask & 4) != 0 && j < 2)
+                     {
+                         // The thumb is already near its flexion stop. Give it
+diff --git a/Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs b/Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs
+index f30e1fac..de848143 100644
+--- a/Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs
+@@ -687,7 +687,20 @@ namespace Neuralife.VirtualHand
+             return true;
+         }
+ 
+-        void Update() => RouteMeasuredInput(Time.deltaTime, Time.frameCount);
++        // Opt-in only on the private router of a physics-driven desk.
++        // A regular upper-limb controller can still own a render-time wrist.
++        internal bool DeskOwnsFingerSteps { get; set; }
++
++        void Update()
++        {
++            // The articulated desk already routes both fingers and wrist via
++            // AdvanceControl in FixedUpdate. Composing the same target in
++            // Update also advances the velocity limiter between skin samples.
++            // Tracked input and non-articulated providers retain their own loop.
++            if (DeskOwnsFingerSteps && _articulatedPinchWrist && HasManualFinePinchRoute)
++                return;
++            RouteMeasuredInput(Time.deltaTime, Time.frameCount);
++        }
+ 
+         /// <summary>
+         /// Routes the current Unity update step. Production callers share

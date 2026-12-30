@@ -1,0 +1,235 @@
+--- a/Assets/VirtualHand/Experiments/ContactGrasp/DexterousInputLab/DesktopHandCollision.cs
++++ b/Assets/VirtualHand/Experiments/ContactGrasp/DexterousInputLab/DesktopHandCollision.cs
+@@ -108,7 +108,7 @@
+         }
+ 
+         public static void LimitMotion(SkinBounds leftSkin, SkinBounds rightSkin, Vector3 previousLeft,
+-            Vector3 previousRight, ref Vector3 leftTarget, ref Vector3 rightTarget)
++            Vector3 previousRight, ref Vector3 leftTarget, ref Vector3 rightTarget, bool piano = false)
+         {
+             Vector3 left = previousLeft;
+             Vector3 right = previousRight;
+@@ -129,12 +129,24 @@
+                 if (normal == Vector3.zero || inward <= Epsilon) break;
+ 
+                 float leftShare = leftInward / (leftInward + rightInward);
+-                leftTarget -= normal * (inward * leftShare);
+-                rightTarget += normal * (inward * (1f - leftShare));
++                Vector3 correction = SlideDirection(normal, piano);
++                leftTarget -= correction * (inward * leftShare);
++                rightTarget += correction * (inward * (1f - leftShare));
+             }
+ 
+             leftTarget = left;
+             rightTarget = right;
++        }
++
++        // A key stroke is vertical. On a diagonal YZ separating plane, let the
++        // wrists slide along the length of the keys instead of pushing a tip up
++        // or sideways into another lane. dot(correction, normal) stays one.
++        // Re-sweep the new path against all regions, including both forearms.
++        internal static Vector3 SlideDirection(Vector3 normal, bool piano)
++        {
++            if (piano && Mathf.Abs(normal.z) > 0.5f && Mathf.Abs(normal.y) > 0.5f)
++                return Vector3.forward / normal.z;
++            return normal;
+         }
+ 
+         public static bool RepairOverlap(SkinBounds leftSkin, SkinBounds rightSkin, Vector3 priorSeparation,
+--- a/Assets/VirtualHand/Experiments/ContactGrasp/DexterousInputLab/KeyboardSurfaceContact.cs
++++ b/Assets/VirtualHand/Experiments/ContactGrasp/DexterousInputLab/KeyboardSurfaceContact.cs
+@@ -65,6 +65,32 @@
+             public bool Prepared;
+             public bool HasPrevious;
+             public bool OffsetApplied;
++            public KeyStroke Stroke;
++        }
++
++        // A desktop height control can keep requesting downward travel after
++        // the cap bottoms out. Discard that blocked displacement on reversal.
++        // Resolve the same slider against the same physical stop at most once
++        // per frame. The raw pose, cap geometry and Host switch remain unchanged.
++        internal struct KeyStroke
++        {
++            int _stopId;
++            float _blockedM;
++
++            public float Resolve(int stopId, float requested, float floor)
++            {
++                float y = Mathf.Max(requested, floor);
++                if (stopId != 0 && stopId == _stopId && _blockedM > 0f)
++                {
++                    // Follow the upward delta through the switch stroke and one
++                    // stroke of clearance. Then let the absolute slider catch up.
++                    float recovery = Mathf.Min(requested + _blockedM, floor + 2f * KeyboardKeycapVisual.MaxTravelM);
++                    y = Mathf.Max(y, recovery);
++                }
++                _stopId = stopId;
++                _blockedM = stopId == 0 ? 0f : y - requested;
++                return y;
++            }
+         }
+ 
+         public void BeginFrame(bool useQwerty, bool useNineKey)
+@@ -80,7 +106,11 @@
+             Array.Clear(_readings, 0, _readings.Length);
+             _usedThisFrame = false;
+             Layout nextLayout = useNineKey ? _nineKey : useQwerty ? _qwerty : null;
+-            if (nextLayout != _layout) _layout?.ResetOwners();
++            if (nextLayout != _layout)
++            {
++                _layout?.ResetOwners();
++                foreach (Hand hand in _hands) hand.Stroke = default;
++            }
+             _layout = nextLayout;
+             if (_layout == null) return;
+             foreach (SurfaceSamples samples in _layout.Samples) samples.Captured = false;
+@@ -165,8 +195,8 @@
+             Hand right = _hands[1];
+             Vector3 leftTarget = left.RawOrigin;
+             Vector3 rightTarget = right.RawOrigin;
+-            ConstrainToKeyboard(0, ref leftTarget);
+-            ConstrainToKeyboard(1, ref rightTarget);
++            ConstrainToKeyboard(0, ref leftTarget, true);
++            ConstrainToKeyboard(1, ref rightTarget, true);
+ 
+             if (left.Prepared && right.Prepared)
+             {
+@@ -174,7 +204,7 @@
+                 if (havePrevious)
+                 {
+                     DesktopHandCollision.LimitMotion(left.Skin, right.Skin, left.PreviousOrigin,
+-                        right.PreviousOrigin, ref leftTarget, ref rightTarget);
++                        right.PreviousOrigin, ref leftTarget, ref rightTarget, piano: _layout == null);
+                     ConstrainToKeyboard(0, ref leftTarget);
+                     ConstrainToKeyboard(1, ref rightTarget);
+                 }
+@@ -197,7 +227,7 @@
+             ApplyResolvedHand(1, rightTarget);
+         }
+ 
+-        private void ConstrainToKeyboard(int side, ref Vector3 target)
++        private void ConstrainToKeyboard(int side, ref Vector3 target, bool firstPass = false)
+         {
+             Hand hand = _hands[side];
+             if (_layout == null || !hand.Prepared) return;
+@@ -227,11 +257,21 @@
+ 
+                 // Non-fingertip skin also stops at the surface, but cannot type.
+                 for (int i = 0; i < _layout.Keys.Length; i++)
+-                    samples.MinimumOffsetY = Mathf.Max(samples.MinimumOffsetY,
+-                        _layout.Keys[i].Surface.TopM - KeyboardKeycapVisual.MaxTravelM - samples.Lowest[i]);
+-            }
+-
+-            target.y = Mathf.Max(target.y, hand.RawOrigin.y + samples.MinimumOffsetY);
++                {
++                    float stop = _layout.Keys[i].Surface.TopM - KeyboardKeycapVisual.MaxTravelM - samples.Lowest[i];
++                    if (stop <= samples.MinimumOffsetY) continue;
++                    samples.MinimumOffsetY = stop;
++                    samples.StopId = _layout.Keys[i].ObjectId;
++                }
++            }
++
++            float floor = hand.RawOrigin.y + samples.MinimumOffsetY;
++            if (firstPass)
++            {
++                if (!hand.HasPrevious) hand.Stroke = default;
++                target.y = hand.Stroke.Resolve(samples.StopId, target.y, floor);
++            }
++            else target.y = Mathf.Max(target.y, floor);
+         }
+ 
+         private void ApplyResolvedHand(int side, Vector3 target)
+@@ -393,6 +433,7 @@
+             public readonly Vector3[] Tips;
+             public Vector2 HorizontalOffset;
+             public float MinimumOffsetY;
++            public int StopId;
+             public bool Captured;
+ 
+             public SurfaceSamples(int keyCount)
+@@ -406,6 +447,7 @@
+                 Captured = true;
+                 HorizontalOffset = offset;
+                 MinimumOffsetY = float.NegativeInfinity;
++                StopId = 0;
+                 for (int i = 0; i < Lowest.Length; i++) Lowest[i] = float.PositiveInfinity;
+                 var missing = new Vector3(0f, float.PositiveInfinity, 0f);
+                 for (int i = 0; i < Tips.Length; i++) Tips[i] = missing;
+--- a/Assets/VirtualHand/Tests/PlayMode/R24KeyboardSurfacePlayModeTests.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/R24KeyboardSurfacePlayModeTests.cs
+@@ -17,6 +17,74 @@
+ {
+     public sealed class R24KeyboardSurfacePlayModeTests
+     {
++        [Test]
++        public void KeyboardOvertravelCannotSwallowLiftOrLeakAcrossCaps()
++        {
++            // A real overrun left the wrist 5.772 mm below its stop even
++            // after four 10 mm lifts. Check repeated requests and reversal.
++            const float floor = .091057f;
++            float y = .045285f;
++            var stroke = new KeyboardSurfaceContact.KeyStroke();
++            for (int i = 0; i < 24; i++)
++                Assert.AreEqual(floor, stroke.Resolve(1001, y, floor), 1e-6f);
++            float partial = stroke.Resolve(1001, y + .0002f, floor);
++            Assert.AreEqual(floor + .0002f, partial, 1e-6f);
++            Assert.AreEqual(floor, stroke.Resolve(1001, y, floor), 1e-6f);
++            for (int i = 1; i <= 4; i++)
++                Assert.Greater(stroke.Resolve(1001, y + i * .01f, floor),
++                    floor + KeyboardKeycapVisual.MaxTravelM + .0007f);
++            Assert.AreEqual(floor, stroke.Resolve(1012, y + .041f, floor), 1e-6f);
++            Assert.AreEqual(y, stroke.Resolve(0, y, float.NegativeInfinity));
++            Assert.AreEqual(floor, stroke.Resolve(1012, y + .042f, floor), 1e-6f);
++            Assert.AreEqual(.14f, stroke.Resolve(1012, .14f, floor));
++        }
++
++        [Test]
++        public void PianoDiagonalContactAllowsDownstrokeWithoutHandOverlap()
++        {
++            // One region per hand, an octahedron of radius 20 mm. A vertical
++            // stroke encounters the YZ separating plane before either axis.
++            var root = new GameObject("Synthetic piano hand");
++            var mesh = new Mesh();
++            try
++            {
++                var points = new[]{Vector3.right, Vector3.left, Vector3.up, Vector3.down,
++                    Vector3.forward, Vector3.back}.Select(p => p * .02f).ToArray();
++                mesh.vertices = points;
++                mesh.boneWeights = Enumerable.Repeat(new BoneWeight { weight0 = 1f }, points.Length).ToArray();
++                mesh.triangles = new[]{0,2,4, 0,4,3, 0,3,5, 0,5,2, 1,4,2, 1,3,4, 1,5,3, 1,2,5};
++                var renderer = root.AddComponent<SkinnedMeshRenderer>();
++                renderer.sharedMesh = mesh;
++                var shape = new DesktopHandCollision.SkinBounds(new[]{renderer});
++                shape.Read(points, Vector3.zero);
++                foreach (float sign in new[]{-1f, 1f})
++                {
++                    var left = Vector3.zero;
++                    var start = new Vector3(0f,.025f,sign*.018f);
++                    var end = new Vector3(0f,.010f,sign*.018f);
++                    Assert.False(DesktopHandCollision.Overlaps(shape,shape,start));
++                    Assert.True(DesktopHandCollision.Overlaps(shape,shape,end));
++                    DesktopHandCollision.LimitMotion(shape,shape,left,start,ref left,ref end,piano:true);
++                    Assert.AreEqual(Vector3.zero,left);
++                    Assert.False(DesktopHandCollision.Overlaps(shape,shape,end-left));
++                    Assert.AreEqual(.010f,end.y,1e-6f);
++                    Assert.AreEqual(0f,end.x,1e-6f);
++                    Assert.Greater(end.z*sign,.030f);
++                    var vertical = new Vector3(0f,.05f,0f);
++                    end = Vector3.zero;
++                    DesktopHandCollision.LimitMotion(shape,shape,left,vertical,ref left,ref end,piano:true);
++                    Assert.Greater(end.y,.04f,"Direct vertical impact must still stop.");
++                    Assert.AreEqual(0f,end.z,1e-6f);
++                    Assert.False(DesktopHandCollision.Overlaps(shape,shape,end-left));
++                }
++            }
++            finally
++            {
++                Object.DestroyImmediate(root);
++                Object.DestroyImmediate(mesh);
++            }
++        }
++
+         [UnityTest]
+         public IEnumerator DesktopKeyboardsTypeWithSkinStoppedAtTheCap()
+         {

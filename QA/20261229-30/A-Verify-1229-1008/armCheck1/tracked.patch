@@ -1,0 +1,303 @@
+diff --git a/Assets/VirtualHand/Experiments/InspireG2/Runtime/ArmPanel.cs b/Assets/VirtualHand/Experiments/InspireG2/Runtime/ArmPanel.cs
+index 23dcb682..d9ca2f96 100644
+--- a/Assets/VirtualHand/Experiments/InspireG2/Runtime/ArmPanel.cs
++++ b/Assets/VirtualHand/Experiments/InspireG2/Runtime/ArmPanel.cs
+@@ -51,7 +51,7 @@ namespace Neuralife.G2
+             var s=live?setup:shown.setup;
+             var f=shown?.solid;var a=f?.arm;
+             T(23,75,"天工行者 DEX    /    右臂",17,teal);
+-            T(23,104,view.meshes?"7 轴   +   RH5DG2   ·   原始臂网格":"7 轴   +   RH5DG2   ·   简化连杆",14,muted);
++            T(23,104,view.meshes?"7 轴   +   RH5DG2   ·   原始臂网格":"七轴臂网格未加载",14,view.meshes?muted:amber);
+             string[] tabs={"末端","臂轴","手指","故障"};
+             for(int i=0;i<4;i++)if(Btn(22+i*70,141,66,tabs[i],armTab==i))armTab=i;
+             GUI.enabled=live&&a!=null;
+diff --git a/Assets/VirtualHand/Experiments/InspireG2/Runtime/ArmView.cs b/Assets/VirtualHand/Experiments/InspireG2/Runtime/ArmView.cs
+index 41040626..637ba41c 100644
+--- a/Assets/VirtualHand/Experiments/InspireG2/Runtime/ArmView.cs
++++ b/Assets/VirtualHand/Experiments/InspireG2/Runtime/ArmView.cs
+@@ -1,4 +1,3 @@
+-using System.IO;
+ using UnityEngine;
+ using static Neuralife.G2.FK;
+ 
+@@ -9,7 +8,7 @@ namespace Neuralife.G2
+         Transform robot,plate,aimFrame,landmark,hit;
+         readonly Transform[] links=new Transform[7],axes=new Transform[7],proxies=new Transform[7];
+         DexArm visual;
+-        public bool meshes,showAxes=true,showProxies;
++        public bool meshes,showAxes,showProxies;
+         public int cameraMode;
+ 
+         void BuildArm()
+@@ -20,32 +19,21 @@ namespace Neuralife.G2
+             var navy=Paint(new Color(.16f,.26f,.38f));
+             var guide=Paint(new Color(.04f,.88f,.77f,.32f));
+             var copper=Paint(new Color(1,.52f,.13f));
+-            // Neutral fixture indicates the fixed waist frame. It has no drive.
+-            var shoulder=visual.root.position+ArmModel.Vec(visual.model.joints[0].p);
+-            var anchor=Shape(PrimitiveType.Cube,robot,navy,1);
+-            anchor.name="Fixed shoulder stand (illustration)";
+-            anchor.localPosition=World(new Vector3(shoulder.x,shoulder.y+.081f,shoulder.z*.5f));
+-            anchor.localScale=new Vector3(.055f,shoulder.z,.062f);
+-            var bridge=Shape(PrimitiveType.Cylinder,robot,navy,1);
+-            bridge.localPosition=World(shoulder+Vector3.up*.044f);
+-            bridge.localRotation=Quaternion.FromToRotation(Vector3.up,Vector3.right);
+-            bridge.localScale=new Vector3(.067f,.044f,.067f);
+-            var foot=Shape(PrimitiveType.Cube,robot,navy,1);
+-            foot.localPosition=World(new Vector3(shoulder.x,shoulder.y+.081f,0));
+-            foot.localScale=new Vector3(.122f,.017f,.145f);
+-            var asset=Resources.Load<TextAsset>("ArmGeometry");meshes=asset;
+-            using(var reader=asset?new BinaryReader(new MemoryStream(asset.bytes)):null)
+-            for(int i=0;i<7;i++)
++            using var reader=OpenGeometry("ArmGeometry",29664188,"52EDF57273779AAF87500CE4AD2D8D2D115E70F5827BC7E155CF090887057F5B");
++            meshes=reader!=null;
++            if(meshes)BuildStand(navy);
++            for(int i=0;i<links.Length;i++)
+             {
+                 var link=links[i]=Node(robot,visual.model.joints[i].link);
+-                if(asset)
++                if(meshes)
+                 {
+                     link.gameObject.AddComponent<MeshFilter>().sharedMesh=Read(reader);
+                     link.gameObject.AddComponent<MeshRenderer>().sharedMaterial=i%2==0?silver:navy;
+                 }
+                 axes[i]=Shape(PrimitiveType.Cylinder,robot,copper,1);
+-                proxies[i]=Shape(PrimitiveType.Capsule,robot,meshes?guide:silver,1);
++                proxies[i]=Shape(PrimitiveType.Capsule,robot,guide,1);
+             }
++            Debug.Log("[G2] DEX arm mesh="+meshes+" hand mesh="+detailed);
+             plate=Shape(PrimitiveType.Cube,robot,Paint(new Color(.93f,.2f,.08f,.7f)),1);
+             plate.localPosition=World(ArmClearance.Plate);
+             plate.localScale=2*new Vector3(ArmClearance.Half.y,ArmClearance.Half.z,ArmClearance.Half.x);
+@@ -61,6 +49,22 @@ namespace Neuralife.G2
+             }
+             landmark=Shape(PrimitiveType.Cylinder,robot,guide,1);
+         }
++        void BuildStand(Material navy)
++        {
++            // Neutral fixture indicates the fixed waist frame. It has no drive.
++            var shoulder=visual.root.position+ArmModel.Vec(visual.model.joints[0].p);
++            var anchor=Shape(PrimitiveType.Cube,robot,navy,1);
++            anchor.name="Fixed shoulder stand (illustration)";
++            anchor.localPosition=World(new Vector3(shoulder.x,shoulder.y+.081f,shoulder.z*.5f));
++            anchor.localScale=new Vector3(.055f,shoulder.z,.062f);
++            var bridge=Shape(PrimitiveType.Cylinder,robot,navy,1);
++            bridge.localPosition=World(shoulder+Vector3.up*.044f);
++            bridge.localRotation=Quaternion.FromToRotation(Vector3.up,Vector3.right);
++            bridge.localScale=new Vector3(.067f,.044f,.067f);
++            var foot=Shape(PrimitiveType.Cube,robot,navy,1);
++            foot.localPosition=World(new Vector3(shoulder.x,shoulder.y+.081f,0));
++            foot.localScale=new Vector3(.122f,.017f,.145f);
++        }
+         public void DisplayStudio(float[] q,Setup s,ArmState state)
+         {
+             fk.Set(q);
+@@ -97,7 +101,7 @@ namespace Neuralife.G2
+                 axes[i].gameObject.SetActive(showAxes);
+                 axes[i].SetLocalPositionAndRotation(World(p),Quaternion.FromToRotation(Vector3.up,World(visual.axes[i])));
+                 axes[i].localScale=new Vector3(.0035f,.071f,.0035f);
+-                proxies[i].gameObject.SetActive(showProxies||!meshes);
++                proxies[i].gameObject.SetActive(showProxies);
+                 proxies[i].SetLocalPositionAndRotation(World(p)+delta*.5f,Quaternion.FromToRotation(Vector3.up,delta));
+                 float d=2*ArmClearance.Radius[i];
+                 proxies[i].localScale=new Vector3(d,(delta.magnitude+d)*.5f,d);
+diff --git a/Assets/VirtualHand/Experiments/InspireG2/Runtime/BenchView.cs b/Assets/VirtualHand/Experiments/InspireG2/Runtime/BenchView.cs
+index 94c2f6bb..423c5be5 100644
+--- a/Assets/VirtualHand/Experiments/InspireG2/Runtime/BenchView.cs
++++ b/Assets/VirtualHand/Experiments/InspireG2/Runtime/BenchView.cs
+@@ -8,7 +8,7 @@ namespace Neuralife.G2
+ {
+     public sealed partial class BenchView
+     {
+-        readonly Transform[] actual=new Transform[32],goal=new Transform[32],dots=new Transform[8];
++        readonly Transform[] actual=new Transform[32],goal=new Transform[32],dots;
+         readonly List<UnityEngine.Object> owned=new List<UnityEngine.Object>();
+         readonly Camera cam;
+         readonly Transform block,foam,probe,table,shadow,landing;
+@@ -56,18 +56,51 @@ namespace Neuralife.G2
+             var mesh=new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32,vertices=v,triangles=t};
+             mesh.RecalculateNormals();mesh.RecalculateBounds();owned.Add(mesh);return mesh;
+         }
++        // Keep the authorized desktop mesh outside Assets and the distributed player.
++        static BinaryReader OpenGeometry(string name,int length,string digest)
++        {
++            Stream stream=null;
++            try
++            {
++                var asset=Resources.Load<TextAsset>(name);
++                if(asset)stream=new MemoryStream(asset.bytes,false);
++#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
++                else
++                {
++                    var path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
++                                          "Neuralife","Models",name+".bytes");
++                    if(!File.Exists(path))return null;
++                    stream=File.OpenRead(path);
++                }
++#else
++                else return null;
++#endif
++                using(var sha=System.Security.Cryptography.SHA256.Create())
++                    if(stream.Length!=length || BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","")!=digest)
++                        throw new InvalidDataException("model revision mismatch");
++                stream.Position=0;
++                return new BinaryReader(stream);
++            }
++            catch(Exception e) when(e is IOException || e is InvalidDataException || e is UnauthorizedAccessException)
++            {
++                stream?.Dispose();
++                Debug.LogWarning("[G2] "+name+" unavailable: "+e.Message);
++                return null;
++            }
++        }
+         public BenchView(Transform root,Camera camera,Mechanism m)
+         {
+             cam=camera;fk=new FK(m);desired=new FK(m);
+             var white=Paint(new Color(.68f,.75f,.82f));var dark=Paint(new Color(.24f,.31f,.4f));
+             idle=Paint(new Color(.09f,.47f,.55f));active=Paint(new Color(1,.39f,.07f));missing=Paint(Color.gray);
+             var ghost=Paint(new Color(.13f,.8f,.95f,.29f));
+-            var asset=Resources.Load<TextAsset>("G2Geometry");detailed=asset;
+-            using(var b=asset?new BinaryReader(new MemoryStream(asset.bytes)):null)
++            var b=OpenGeometry("G2Geometry",35979488,"255834CC908F62432D662F304BB6B7733BB024DF2669EE4E5C5A97D5C9463403");
++            detailed=b!=null;
++            using(b)
+             for(int i=0;i<32;i++)
+             {
+                 var link=m.nodes[i];
+-                Mesh mesh=asset?Read(b):null;
++                Mesh mesh=detailed?Read(b):null;
+                 var mat=link.link.Contains("sensor")?idle:link.drive>=0||link.link.Contains("palm")?white:dark;
+                 for(int k=0;k<2;k++)
+                 {
+@@ -78,28 +111,10 @@ namespace Neuralife.G2
+                         g.AddComponent<MeshFilter>().sharedMesh=mesh;
+                         g.AddComponent<MeshRenderer>().sharedMaterial=paint;
+                     }
+-                    else
+-                    {
+-                        if(i==1)
+-                        {
+-                            var palm=Shape(PrimitiveType.Cube,g.transform,paint,1);
+-                            palm.localPosition=World(new Vector3(.006f,0,.089f));palm.localScale=new Vector3(.082f,.123f,.031f);
+-                        }
+-                        if(i>1 && i<30)
+-                        {
+-                            Shape(PrimitiveType.Sphere,g.transform,paint,.014f);
+-                            foreach(var child in m.nodes)if(child.parent==i)
+-                            {
+-                                var d=World(child.p);
+-                                var rod=Shape(PrimitiveType.Cylinder,g.transform,paint,.012f);
+-                                rod.localPosition=d*.5f;rod.localRotation=Quaternion.FromToRotation(Vector3.up,d);
+-                                rod.localScale=new Vector3(.013f,d.magnitude*.5f,.013f);
+-                            }
+-                        }
+-                    }
+                 }
+             }
+-            for(int j=0;j<8;j++)dots[j]=Shape(PrimitiveType.Sphere,root,idle,.009f);
++            dots=new Transform[detailed?8:0];
++            for(int j=0;j<dots.Length;j++)dots[j]=Shape(PrimitiveType.Sphere,root,idle,.009f);
+             // This is a support plane for the payload, not a solid desk collider
+             // for the wrist. Show a reference grid rather than hiding the base.
+             table=new GameObject("Landing surface").transform;table.SetParent(root,false);
+@@ -171,14 +186,14 @@ namespace Neuralife.G2
+                 goal[i].gameObject.SetActive(showHand&&overlay&&changed);
+                 if(target!=null)goal[i].SetLocalPositionAndRotation(World((arm?.goal??hand)+(arm?.rotation??attitude)*desired.p[i]),World((arm?.rotation??attitude)*desired.r[i]));
+             }
+-            for(int i=0;i<8;i++)
++            for(int i=0;i<dots.Length;i++)
+             {
+                 var zone=f?.zones[i];
+                 var mat=f==null||!f.valid||zone==null||!zone.valid?missing:zone.level>0?active:idle;
+                 dots[i].gameObject.SetActive(showHand&&!arena);
+                 dots[i].localPosition=World(hand+fk.pad[i]+fk.normal[i]*FK.Radius);
+                 dots[i].GetComponent<Renderer>().sharedMaterial=mat;
+-                if(detailed&&i<5)actual[fk.sensors[i]].GetComponent<Renderer>().sharedMaterial=mat;
++                if(i<5)actual[fk.sensors[i]].GetComponent<Renderer>().sharedMaterial=mat;
+             }
+             block.gameObject.SetActive(setup.fixture==Fixture.Cylinder);
+             probe.gameObject.SetActive(setup.fixture==Fixture.Probe&&!setup.selfTest);
+diff --git a/Assets/VirtualHand/Experiments/InspireG2/Runtime/HandSyncPanel.cs b/Assets/VirtualHand/Experiments/InspireG2/Runtime/HandSyncPanel.cs
+index 6c8a32ec..9859af5c 100644
+--- a/Assets/VirtualHand/Experiments/InspireG2/Runtime/HandSyncPanel.cs
++++ b/Assets/VirtualHand/Experiments/InspireG2/Runtime/HandSyncPanel.cs
+@@ -54,7 +54,8 @@ namespace Neuralife.G2
+             Text(x+16,138,name,21,Color.white);
+             if(values!=null)
+             {
+-                GUI.DrawTexture(new Rect(x+29,170,336,336),targets[i]);
++                if(i==2&&!Detailed)Text(x+44,316,"RH5 详细模型未加载 · 仅显示仿真数据",16,gold);
++                else GUI.DrawTexture(new Rect(x+29,170,336,336),targets[i]);
+                 Bars(i,x+18,values,goal);
+             }
+             else
+@@ -69,7 +70,7 @@ namespace Neuralife.G2
+                 Text(x+16,575,$"{(load.geometry_valid?State(load):"几何无效")}    高度 {load.height_mm:F1} mm    滑移 {slip}",15,Color.white);
+             }
+             else Text(x+16,575,i==0?"拇 → 小指，每指四路":i==1?"图片拟合 · 压力和传感器读回未提供":
+-                Detailed?"原始网格 · 8 区模拟触觉":"简化视图 · 8 区模拟触觉",14,muted);
++                Detailed?"原始网格 · 8 区模拟触觉":"无网格 · 8 区模拟触觉",14,muted);
+         }
+ #if UNITY_STANDALONE && !UNITY_EDITOR
+         System.Collections.IEnumerator Start()
+diff --git a/Assets/VirtualHand/Experiments/InspireG2/Runtime/Panel.cs b/Assets/VirtualHand/Experiments/InspireG2/Runtime/Panel.cs
+index 434411eb..47d6fb45 100644
+--- a/Assets/VirtualHand/Experiments/InspireG2/Runtime/Panel.cs
++++ b/Assets/VirtualHand/Experiments/InspireG2/Runtime/Panel.cs
+@@ -84,8 +84,14 @@ namespace Neuralife.G2
+             for(int i=0;i<7;i++)if(Btn(322+80*i,15,77,modes[i],i==(int)source))
+             {if(i==2)LoadDB(db,true);else if(i==0&&DexterityWorld.Transfer(setup.arena)){setup=new Setup();ResetView(24,false);Switch(Feed.Manual);}else Switch((Feed)i);}
+ 
+-            T(245,15,view.detailed?"原始网格":"简化模型",13,amber,79);
++            T(245,15,view.detailed?"原始网格":"网格未加载",13,amber,79);
+             bool arm=setup.arm||shown?.version==7;
++            if(!view.detailed||arm&&!view.meshes){
++                string missing=arm&&!view.meshes?(view.detailed?"ArmGeometry.bytes":"ArmGeometry.bytes 和 G2Geometry.bytes"):"G2Geometry.bytes";
++                Box(340,112,580,66,ink);
++                T(355,116,missing+" 缺失或版本不符",15,amber,550);
++                T(355,142,@"请检查本机 %LOCALAPPDATA%\Neuralife\Models，仿真计算仍在运行。",14,Color.white,550);
++            }
+             bool five=setup.arena==Arena.Adaptive&&!arm||shown?.version==6;
+             bool handling=FingerWalk.Active(setup.arena)||shown?.version==5;
+             if(Btn(882,15,85,"掌内碰撞",!arm&&!five&&!handling&&setup.arena!=Arena.None)){StartArena(Arena.Palm);return;}
+diff --git a/Assets/VirtualHand/Experiments/InspireG2/Runtime/StudioPanel.cs b/Assets/VirtualHand/Experiments/InspireG2/Runtime/StudioPanel.cs
+index a62464b2..f0c76ecb 100644
+--- a/Assets/VirtualHand/Experiments/InspireG2/Runtime/StudioPanel.cs
++++ b/Assets/VirtualHand/Experiments/InspireG2/Runtime/StudioPanel.cs
+@@ -64,7 +64,9 @@ namespace Neuralife.G2
+         {
+             GUI.matrix=Matrix4x4.Scale(new Vector3(Screen.width/1440f,Screen.height/900f,1));
+             Fill(0,0,1440,171,Dark);Fill(0,171,26,491,Dark);Fill(869,171,571,491,Dark);Fill(0,662,1440,238,Dark);
+-            Text(28,16,440,"NEURALIFE   /   EEG Studio",25,White,true);Text(470,17,398,view!=null&&route!=0&&(!view.detailed||route==2&&!view.meshes)?"简化模型   ·   仅软件仿真":"软件仿真   ·   实体输出关闭",17,Mint,true);
++            Text(28,16,440,"NEURALIFE   /   EEG Studio",25,White,true);
++            Text(470,17,398,view!=null&&route!=0&&!view.detailed?"RH5 网格未加载   ·   仅软件仿真":
++                view!=null&&route==2&&!view.meshes?"七轴臂网格未加载   ·   仅软件仿真":"软件仿真   ·   实体输出关闭",17,Mint,true);
+             Text(912,17,492,error!=""?error:state,17,Gold,true);Fill(28,62,1384,1,"263a50");
+             if(error!=""||motion==null||feedback==null)return;
+             string[] tabs={"人体双臂","RH5   DG2","七轴臂 + RH5"};
+diff --git a/Assets/VirtualHand/Experiments/R6/Shared/UnifiedDesk.cs b/Assets/VirtualHand/Experiments/R6/Shared/UnifiedDesk.cs
+index ce222339..0eefa524 100644
+--- a/Assets/VirtualHand/Experiments/R6/Shared/UnifiedDesk.cs
++++ b/Assets/VirtualHand/Experiments/R6/Shared/UnifiedDesk.cs
+@@ -137,6 +137,12 @@ namespace Neuralife.Integration
+         }
+         System.Collections.IEnumerator Start(){
+             string[] args=Environment.GetCommandLineArgs();
++            // InspireLab consumes the existing -g2-arm option after its scene is loaded.
++            if(Array.IndexOf(args,"-g2-arm")>=0){
++                yield return null;
++                Open(ArmIndex);
++                yield break;
++            }
+             if(Array.IndexOf(args,"--e50")>=0 || Array.IndexOf(args,"--wheelchair-replay")>=0){
+                 yield return null;
+                 OpenChair(Array.IndexOf(args,"--e50")>=0);
+@@ -290,7 +296,7 @@ namespace Neuralife.Integration
+             }else Panel?.Advance(Time.unscaledDeltaTime);
+         }
+         void OnGUI(){
+-            if(current==ArmIndex&&armRequested)GUI.Label(new Rect(12,Screen.height-30,Screen.width-24,26),revision+"  T / DEX / RH5 R / SIM / proxy / offline / F1 menu");
++            if(current==ArmIndex&&armRequested)GUI.Label(new Rect(12,Screen.height-30,Screen.width-24,26),revision+"  T / DEX / RH5 R / SIM / offline / F1 menu");
+             if(current!=0||loading)return;
+             var old=GUI.skin.font;
+             GUI.skin.font=font;

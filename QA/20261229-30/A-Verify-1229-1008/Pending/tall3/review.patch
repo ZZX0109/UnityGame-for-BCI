@@ -1,0 +1,110 @@
+--- a/Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/UpperLimbCore/BilateralUpperLimbController.cs
+@@ -366,6 +366,16 @@
+                     leftMotionTarget, rightMotionTarget,
+                     out leftMotionTarget, out rightMotionTarget);
+             }
++            if (!_motionPaused && ProtectCarriedVessels && _graspProps != null && _graspExecutor)
++            {
++                // A requested vertical wrist translation needs coordinated shoulder,
++                // elbow and wrist increments. Independent axis saturation can tip the
++                // lower rim into the desk or close the wall against a supported digit.
++                if (_leftHasIkTarget && IsLiftingVessel(0, _leftReachableIkTarget))
++                    leftMotionTarget = CoordinateLift(_leftCurrent,leftMotionTarget,maxAcceleration,dt);
++                if (_rightHasIkTarget && IsLiftingVessel(1, _rightReachableIkTarget))
++                    rightMotionTarget = CoordinateLift(_rightCurrent,rightMotionTarget,maxAcceleration,dt);
++            }
+             UpperLimbJointAngles stepStartLeft = _leftCurrent;
+             UpperLimbJointAngles stepStartRight = _rightCurrent;
+             if (!_upperLimbRuntime.TryAdvanceBilateralMotion(
+@@ -396,6 +406,41 @@
+             // A queued revision invalidates the router output until its
+             // controls have been applied and would otherwise cancel contact.
+             handHost.inputRouter.RouteArticulatedPinchInput(_grant, dt);
++        }
++
++        bool IsLiftingVessel(int index,Vector3 targetBody)
++        {
++            Transform wrist = index==0 ? bodyController.leftWrist : bodyController.rightWrist;
++            if (!wrist || UpperLimbCoordinateFrames.BodyToWorldPosition(bodySpace,targetBody).y<=wrist.position.y)
++                return false;
++            foreach(var prop in _graspProps)
++                if(prop && prop.wallM>0f && prop.cylinderHeightM>.18f &&
++                    _graspExecutor.TryGetBinding(prop.objectId,out var hold) && hold.Valid &&
++                    hold.OwnerHand==_graspSkin[index].hand && !hold.Separated)
++                    return true;
++            return false;
++        }
++
++        // Invert the planner's stopping-distance expression for a shared progress
++        // fraction, bounded by one acceleration increment from rest. The original
++        // motion planner, bilateral sweep and hand/object guards still run.
++        internal static UpperLimbJointAngles CoordinateLift(UpperLimbJointAngles start,
++            UpperLimbJointAngles goal,float acceleration,float dt)
++        {
++            float largest=0f;
++            for(int j=0;j<10;j++)largest=Mathf.Max(largest,Mathf.Abs(goal.Get(j)-start.Get(j)));
++            float step=acceleration*dt*dt;
++            if(!(step>0f && largest>0f))return goal;
++            float travel=Mathf.Min(step,Mathf.Sqrt(step*step+2f*step*largest)-step);
++            float fraction=travel/largest;
++            for(int j=0;j<10;j++)
++            {
++                float d=goal.Get(j)-start.Get(j);
++                float move=Mathf.Abs(d)*fraction;
++                float target=Mathf.Min(Mathf.Abs(d),move+move*move/(2f*step));
++                goal=goal.With(j,start.Get(j)+Mathf.Sign(d)*target);
++            }
++            return goal;
+         }
+ 
+         internal void ConfigureGraspSurfaces(ElenaSkinContactSampler[] skin,
+--- a/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
++++ b/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
+@@ -1,11 +1,36 @@
+ using NUnit.Framework;
+ using UnityEngine;
++using Neuralife.VirtualHand.UpperLimb;
+ using Neuralife.VirtualHand.Interaction.Geometry;
+ 
+ namespace Neuralife.VirtualHand.Tests
+ {
+     public class HoiGeometryTests
+     {
++        [TestCase(.01f)]
++        [TestCase(.02f)]
++        public void LoadedLiftKeepsSignedJointRatiosWithinMotionLimits(float dt)
++        {
++            var start=UpperLimbJointAngles.Neutral;
++            var goal=start.With(0,1.6f).With(1,-.4f).With(2,.24f).With(3,-1.1f);
++            var limited=BilateralUpperLimbController.CoordinateLift(start,goal,125f,dt);
++            var velocity=default(UpperLimbJointAnglesRadians);
++            var step=UpperLimbMotionPlanner.Step(UpperLimbJointAnglesRadians.FromDegrees(start),
++                UpperLimbJointAnglesRadians.FromDegrees(limited),ref velocity,out var acceleration,
++                38f*Mathf.Deg2Rad,125f*Mathf.Deg2Rad,dt).ToDegrees();
++            float fraction=step.Get(0)/goal.Get(0);
++            Assert.Greater(fraction,0f);
++            for(int i=0;i<10;i++)
++            {
++                Assert.AreEqual(goal.Get(i)*fraction,step.Get(i),.00001f);
++                Assert.LessOrEqual(Mathf.Abs(step.Get(i)),125f*dt*dt+.00001f);
++                Assert.LessOrEqual(Mathf.Abs(limited.Get(i)),Mathf.Abs(goal.Get(i)));
++            }
++            Assert.True(acceleration.IsFinite);
++            Assert.True(BilateralUpperLimbController.CoordinateLift(goal,goal,125f,dt)
++                .ApproximatelyEquals(goal,0f));
++        }
++
+         [Test]
+         public void CoupledDragOnlyForFlatBarrel()
+         {
+--- a/Assets/VirtualHand/Tests/PlayMode/TallVesselChecks.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/TallVesselChecks.cs
+@@ -93,6 +93,7 @@
+                     Assert.True(d.executor.TryGetBinding(id,out var b) && b.Valid &&
+                         b.OwnerHand==hand && b.BindingGeneration==first.BindingGeneration);
+                     Assert.AreEqual(1,d.executor.ActiveBindingCount);
++                    if(j==0 || j==14)Report("nudge-"+k+"-"+j);
+                 }
+             }
+             Report("lift");

@@ -1,0 +1,1412 @@
+diff --git a/Assets/Neuralife/Wheelchair/Runtime/ChairCollisionGuard.cs b/Assets/Neuralife/Wheelchair/Runtime/ChairCollisionGuard.cs
+index cc5d689e..d747d52b 100644
+--- a/Assets/Neuralife/Wheelchair/Runtime/ChairCollisionGuard.cs
++++ b/Assets/Neuralife/Wheelchair/Runtime/ChairCollisionGuard.cs
+@@ -11,6 +11,7 @@ namespace Neuralife.Wheelchair
+         float radius;
+         public IReadOnlyList<Transform> Envelope => parts;
+         public string Hit { get; private set; }
++        internal bool LegacyGeometry { get; private set; }
+ 
+         // Parts are direct children of the unit-scale drive axle.
+         public void Add(Transform part)
+@@ -21,12 +22,75 @@ namespace Neuralife.Wheelchair
+ 
+         internal void RestoreGreybox()
+         {
++            LegacyGeometry = true;
+             parts.RemoveAll(t => t.name.StartsWith("Rear caster "));
+             radius = 0;
+             foreach (var t in parts)
+                 radius = Mathf.Max(radius,t.localPosition.magnitude + .5f*t.localScale.magnitude);
+         }
+ 
++        // Support intervals on the normal and tangent of the doorway.
++        // Unlike a single rectangle, this respects the shorter, narrower
++        // footplate and the asymmetric position of the joystick when rotated.
++        public void ProjectDoor(Transform axle,float width,out float trailing,out float side)
++        {
++            float minZ=float.PositiveInfinity, maxAbsX=0;
++            var rotation=axle.rotation;
++            var origin=axle.position;
++            var r=rotation*Vector3.right;
++            var u=rotation*Vector3.up;
++            var f=rotation*Vector3.forward;
++            foreach(var part in parts)
++            {
++                Vector3 center=origin+rotation*part.localPosition, e=part.localScale*.5f;
++                float rz=Mathf.Abs(r.z)*e.x+Mathf.Abs(u.z)*e.y+Mathf.Abs(f.z)*e.z;
++                float rx=Mathf.Abs(r.x)*e.x+Mathf.Abs(u.x)*e.y+Mathf.Abs(f.x)*e.z;
++                minZ=Mathf.Min(minZ,center.z-rz);
++                maxAbsX=Mathf.Max(maxAbsX,Mathf.Abs(center.x)+rx);
++            }
++            trailing=minZ-3.06f;
++            side=Neuralife.Mobility.ChairFootprint.SideGap(width,maxAbsX*2);
++        }
++
++        public void DrawDiagnostics(Transform axle,Camera view,DockingTask task)
++        {
++            if(Event.current.type!=EventType.Repaint)return;
++            var color=GUI.color;
++            void Marker(Vector3 point,string label,Color tint)
++            {
++                var p=view.WorldToScreenPoint(point);
++                if(p.z<=0)return;
++                GUI.color=tint;
++                GUI.DrawTexture(new Rect(p.x-6,Screen.height-p.y-1,12,2),Texture2D.whiteTexture);
++                GUI.DrawTexture(new Rect(p.x-1,Screen.height-p.y-6,2,12),Texture2D.whiteTexture);
++                GUI.Box(new Rect(p.x+8,Screen.height-p.y-12,162,24),label);
++            }
++            if(task.TurnCenterX.HasValue)
++                Marker(axle.position+axle.right*task.TurnCenterX.Value,"Turn centre",Color.yellow);
++            else Marker(axle.position,"Drive axle",Color.yellow);
++            if(task.FirstHit!=null)
++                foreach(var t in parts)
++                    if(task.FirstHit.StartsWith(t.name+"/",System.StringComparison.Ordinal))
++                    {
++                        Marker(t.position,"First: "+t.name,new Color(1,.46f,.24f));
++                        Vector3 Corner(int i)=>view.WorldToScreenPoint(t.TransformPoint(
++                            new Vector3((i&1)-.5f,((i>>1)&1)-.5f,((i>>2)&1)-.5f)));
++                        for(int i=0;i<8;i++) for(int bit=1;bit<8;bit*=2)
++                        {
++                            if((bit&i)!=0)continue;
++                            var a=Corner(i);var b=Corner(i|bit);
++                            if(a.z<=0 || b.z<=0) continue;
++                            Vector2 delta=new Vector2(b.x-a.x,a.y-b.y), start=new Vector2(a.x,Screen.height-a.y);
++                            var old=GUI.matrix;
++                            GUIUtility.RotateAroundPivot(Mathf.Atan2(delta.y,delta.x)*Mathf.Rad2Deg,start);
++                            GUI.DrawTexture(new Rect(start.x,start.y,delta.magnitude,2),Texture2D.whiteTexture);
++                            GUI.matrix=old;
++                        }
++                        break;
++                    }
++            GUI.color=color;
++        }
++
+         bool Clear(Vector3 origin, Quaternion rotation, Vector3 travel)
+         {
+             foreach (var part in parts)
+diff --git a/Assets/Neuralife/Wheelchair/Runtime/DifferentialDrive.cs b/Assets/Neuralife/Wheelchair/Runtime/DifferentialDrive.cs
+index 0a67bee6..55e318b7 100644
+--- a/Assets/Neuralife/Wheelchair/Runtime/DifferentialDrive.cs
++++ b/Assets/Neuralife/Wheelchair/Runtime/DifferentialDrive.cs
+@@ -1,11 +1,12 @@
+ using UnityEngine;
++using Neuralife.Mobility;
+ 
+ namespace Neuralife.Wheelchair
+ {
+     [System.Serializable]
+-    public class WheelchairProfile
++    public partial class WheelchairProfile
+     {
+-        public float track = .54f, radius = .16f, width = .68f, length = 1.10f;
++        public float track = .54f, radius = .16f, width = ChairFootprint.OrbitWidth, length = ChairFootprint.OrbitLength;
+         public float forward = .6f, reverse = .3f, creep = .15f, yawDeg = 35f;
+         public float acceleration = .5f, braking = .8f, wheelLimit = .8f;
+         public float deadzone = .12f, timeout = .2f, sweepResolution = .005f;
+@@ -34,7 +35,9 @@ namespace Neuralife.Wheelchair
+         public void Tick(Vector2 raw, bool valid, double age, bool confirm, bool slow, float dt)
+         {
+             var p = profile;
+-            if (!valid || !(dt > 0 && dt <= float.MaxValue) || !(age >= 0 && age <= p.timeout) || !(raw.sqrMagnitude <= 2.01f))
++            if (!valid || !(dt > 0 && dt <= float.MaxValue) || !(age >= 0 && age <= p.timeout) ||
++                !(raw.sqrMagnitude <= 2.01f) ||
++                (p.IsE50 && (!p.ValidDynamics || Mathf.Abs(raw.x)>1 || Mathf.Abs(raw.y)>1)))
+             {
+                 Stop();
+                 return;
+@@ -45,11 +48,27 @@ namespace Neuralife.Wheelchair
+                 return;
+             }
+             float Scale(float x) => Mathf.Sign(x) * Mathf.InverseLerp(p.deadzone, 1, Mathf.Abs(x));
+-            float target = Scale(raw.y) * (slow ? p.creep : raw.y < 0 ? p.reverse : p.forward);
++            float linear = Scale(raw.y), steer = Scale(raw.x);
++            float speedCap = slow ? p.creep : raw.y < 0 ? p.reverse : p.forward;
++            float turnCap = p.yawDeg * (slow ? .5f : 1);
++            if (p.IsE50)
++            {
++                // A training crawl is an additional limit, never an increase over the selected gear.
++                float cap = (raw.y < 0 ? p.reverse : p.forward) * p.speedRatios[p.gear-1];
++                speedCap = slow ? Mathf.Min(cap,p.creep) : cap;
++                turnCap *= p.turnRatios[p.gear-1];
++                linear = Mathf.Sign(linear)*Mathf.Pow(Mathf.Abs(linear),p.linearExponent);
++                steer = Mathf.Sign(steer)*Mathf.Pow(Mathf.Abs(steer),p.turnExponent);
++            }
++            float target = linear * speedCap;
+             bool reversing = Speed * target < 0;
+             float rate = reversing || Mathf.Abs(target) < Mathf.Abs(Speed) ? p.braking : p.acceleration;
+             Speed = Mathf.MoveTowards(Speed, reversing ? 0 : target, rate * dt);
+-            Omega = -Scale(raw.x) * p.yawDeg * Mathf.Deg2Rad * (slow ? .5f : 1);
++            // Keep Orbit's exact order of operations for archived floating point replays.
++            if (p.IsE50)
++                Omega = Mathf.MoveTowards(Omega,-steer*turnCap*Mathf.Deg2Rad,p.yawRampDeg*Mathf.Deg2Rad*dt);
++            else
++                Omega = -steer * p.yawDeg * Mathf.Deg2Rad * (slow ? .5f : 1);
+             float factor = Mathf.Max(1, (Mathf.Abs(Speed) + Mathf.Abs(Omega) * p.track / 2) / p.wheelLimit);
+             Speed /= factor;
+             Omega /= factor;
+diff --git a/Assets/Neuralife/Wheelchair/Runtime/DockingTask.cs b/Assets/Neuralife/Wheelchair/Runtime/DockingTask.cs
+index b6e1c4f7..9fc00603 100644
+--- a/Assets/Neuralife/Wheelchair/Runtime/DockingTask.cs
++++ b/Assets/Neuralife/Wheelchair/Runtime/DockingTask.cs
+@@ -22,6 +22,34 @@ namespace Neuralife.Wheelchair
+         Vector2 blockedDirection;
+         Vector3 blockedPosition;
+         public bool InputValid { get; private set; }
++        public float DoorWidth {get;set;}=.90f;
++        public float DoorClearance {get;private set;}
++        public float TrailingClearance {get;private set;}
++        public float? TurnCenterX {get;private set;}
++        public bool TableClear {get;private set;}=true;
++        public string FirstHit {get;private set;}
++        ChairCollisionGuard envelope;
++        bool e50;
++        Vector3 contactPosition;
++        Quaternion contactRotation;
++
++        public void BindGeometry(Transform axle,ChairCollisionGuard guard,WheelchairProfile p,float width)
++        {
++            envelope=guard;
++            e50=p.IsE50;
++            if(e50) E50Collision.Build(axle,guard,p);
++            DoorWidth=width;
++            MeasureDoor(axle);
++        }
++
++        void MeasureDoor(Transform axle)
++        {
++            envelope.ProjectDoor(axle,DoorWidth,out float trailing,out float side);
++            TrailingClearance=trailing;
++            // Keep the clearance at exit rather than projecting the chair
++            // back onto the opening while it is turning at the table.
++            if(!PassedDoor || trailing<=0) DoorClearance=side;
++        }
+ 
+         public void Observe(Transform axle, DriveSample sample, bool authorized, float v, float omega,
+                             string hit, float dt, TrialRecorder log)
+@@ -48,24 +76,41 @@ namespace Neuralife.Wheelchair
+ 
+             var p = axle.position;
+             float yaw = axle.eulerAngles.y;
+-            // Rear edge plus the lateral projection of the full half-width.
+-            float trailing = p.z - .35f - Mathf.Abs(axle.right.z)*.34f;
+-            if (!PassedDoor && trailing > 3.06f && axle.forward.z > 0)
++            TurnCenterX=Mathf.Abs(omega)>1e-5f ? -v/omega : (float?)null;
++            FirstHit ??= hit;
++            if(envelope!=null) MeasureDoor(axle);
++            bool legacy=envelope==null || envelope.LegacyGeometry;
++            bool beyond=legacy ? p.z-.35f-Mathf.Abs(axle.right.z)*.34f>3.06f && axle.forward.z>0
++                : TrailingClearance>0;
++            if (!PassedDoor && beyond)
+             {
+                 PassedDoor = true;
+                 log.Event("door_cleared");
+             }
+-            if (PassedDoor && p.z < 2.94f) PassedDoor = false;
++            if(PassedDoor && (legacy ? p.z<2.94f : !beyond)) PassedDoor=false;
++            // A sweep can stop just short of a table. A stationary overlap
++            // query alone would miss that contact on the next parking tick.
++            if(e50)
++            {
++                if(hit!=null)
++                {
++                    TableClear=false;
++                    contactPosition=p;
++                    contactRotation=axle.rotation;
++                }
++                else if(!TableClear && (Vector3.Distance(contactPosition,p)>.005f ||
++                    Quaternion.Angle(contactRotation,axle.rotation)>1f)) TableClear=true;
++            }
+             Distance = Vector2.Distance(new Vector2(p.x,p.z),Target);
+             HeadingError = Mathf.DeltaAngle(90,yaw);
+             if (!InputValid || authorized) Parked = false;
+             else if (sample.Park && !Parked)
+             {
+                 Parked = true;
+-                log.Event("park", !PassedDoor ? "before_door" : Distance > .1f ? "position" :
++                log.Event("park", !PassedDoor ? "before_door" : !TableClear ? "obstructed" : Distance > .1f ? "position" :
+                     Mathf.Abs(HeadingError)>10 ? "heading" : "in_zone");
+             }
+-            bool ok = Parked && PassedDoor && Distance <= .1f && Mathf.Abs(HeadingError) <= 10 &&
++            bool ok = Parked && PassedDoor && TableClear && Distance <= .1f && Mathf.Abs(HeadingError) <= 10 &&
+                       Mathf.Abs(v) < .02f && Mathf.Abs(omega) < 2*Mathf.Deg2Rad;
+             stable = ok ? stable + dt : 0;
+             bool ready = stable >= .5f - 1e-6f;
+diff --git a/Assets/Neuralife/Wheelchair/Runtime/IndoorView.cs b/Assets/Neuralife/Wheelchair/Runtime/IndoorView.cs
+index 30acd57b..c35d6cff 100644
+--- a/Assets/Neuralife/Wheelchair/Runtime/IndoorView.cs
++++ b/Assets/Neuralife/Wheelchair/Runtime/IndoorView.cs
+@@ -48,29 +48,29 @@ namespace Neuralife.Wheelchair
+             var canvas = panel.GetComponent<Canvas>();
+             canvas.renderMode = RenderMode.WorldSpace;
+             canvas.worldCamera = view;
+-            panel.GetComponent<RectTransform>().sizeDelta = new Vector2(925,155);
++            panel.GetComponent<RectTransform>().sizeDelta = new Vector2(945,205);
+             panel.GetComponent<Image>().color = new Color(.02f,.06f,.1f,.85f);
+             prompt = new GameObject("Instructions",typeof(RectTransform),typeof(Text)).GetComponent<Text>();
+             prompt.transform.SetParent(panel.transform,false);
+-            prompt.rectTransform.sizeDelta = new Vector2(910,150);
++            prompt.rectTransform.sizeDelta = new Vector2(930,200);
+             prompt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+-            prompt.fontSize = 27;
++            prompt.fontSize = 24;
+             prompt.alignment = TextAnchor.MiddleCenter;
+             prompt.raycastTarget = false;
+         }
+ 
+-        public void Display(string state, bool slow, DockingTask task, float width, string taskHint)
++        public void Display(string state, bool slow, DockingTask task, float width, string taskHint,string vehicle="")
+         {
+             if (!prompt || Time.unscaledTime < refresh) return;
+             refresh = Time.unscaledTime+.1f;
+             if (taskHint != null)
+             {
+-                prompt.text = "DRIVE LOCKED   " + Status + "\n" + taskHint;
++                prompt.text = vehicle+"\nDRIVE LOCKED   " + Status + "\n" + taskHint;
+                 return;
+             }
+             string next = !task.InputValid || state=="Stopped" ? "Center stick, release and press A" :
+                 task.Docked ? "Docked   Y+A table" : !task.PassedDoor ? "Clear door" : "Turn right to dock";
+-            prompt.text = $"{state}  {(slow ? "SLOW" : "")}  {next}  |  Door {width:F2} m\n" +
++            prompt.text = vehicle+"\n"+$"{state}  {(slow ? "SLOW" : "")}  {next}  |  Door {width:F2} m\n" +
+                 $"Dock  {task.Distance:F2} m   Heading {task.HeadingError:+0.0;-0.0;0} deg   {Status}\n" +
+                 (!task.PassedDoor && (state=="Stopped" || task.Parked) ?
+                     "Y+B door width    R click center    R trigger gaze" : "Y slow   X/B park   R click center   R trigger gaze (stopped)");
+diff --git a/Assets/Neuralife/Wheelchair/Runtime/OrbitRig.cs b/Assets/Neuralife/Wheelchair/Runtime/OrbitRig.cs
+index 9b63f433..79c72730 100644
+--- a/Assets/Neuralife/Wheelchair/Runtime/OrbitRig.cs
++++ b/Assets/Neuralife/Wheelchair/Runtime/OrbitRig.cs
+@@ -2,13 +2,15 @@ using UnityEngine;
+ 
+ namespace Neuralife.Wheelchair
+ {
+-    // Visual followers only: read the accepted wheel travel after collision clipping.
++    // Shared seating contract. Both assemblies follow the accepted wheel travel
++    // after collision clipping, never raw controller demands.
+     public sealed class OrbitRig : MonoBehaviour
+     {
+         public Transform seat, pelvis, eye, controller, handle, grip;
+         public Transform[] wrists, soles, drives, hinges, swivels, rollers;
+-        readonly Quaternion[] swivelRest=new Quaternion[4], hingeRest=new Quaternion[2];
+-        readonly Vector3[] offsets=new Vector3[4];
++        Quaternion[] swivelRest, hingeRest;
++        Vector3[] offsets;
++        public bool Omni => profile != null && profile.IsE50;
+         Transform axle;
+         Transform stem;
+         Quaternion stemRest;
+@@ -19,15 +21,21 @@ namespace Neuralife.Wheelchair
+             axle=origin; profile=p;
+             stem=handle.Find("Stem");
+             stemRest=stem.localRotation;
+-            for(int i=0;i<4;i++)
++            swivelRest=new Quaternion[swivels.Length];
++            hingeRest=new Quaternion[hinges.Length];
++            offsets=new Vector3[rollers.Length];
++            for(int i=0;i<swivels.Length;i++)
+             {
+                 swivelRest[i]=swivels[i].localRotation;
+                 offsets[i]=origin.InverseTransformPoint(swivels[i].position);
+             }
+-            for(int i=0;i<2;i++) hingeRest[i]=hinges[i].localRotation;
++            if(Omni)
++                for(int i=0;i<rollers.Length;i++)
++                    offsets[i]=origin.InverseTransformPoint(rollers[i].position);
++            for(int i=0;i<hinges.Length;i++) hingeRest[i]=hinges[i].localRotation;
+         }
+ 
+-        // The drive reads the original 7 mm parallel translation. Only the visual rod
++        // The drive reads the calibrated parallel translation. Only the visual rod
+         // articulates at the fixed boot; its upper end meets the moving grip.
+         internal void ArticulateStick()
+         {
+@@ -49,9 +57,16 @@ namespace Neuralife.Wheelchair
+         {
+             float distance=.5f*(radians.x+radians.y)*profile.radius;
+             float yaw=(radians.x-radians.y)*profile.radius/profile.track;
+-            for(int i=0;i<4;i++)
++            for(int i=0;i<rollers.Length;i++)
+             {
+                 float x=yaw*offsets[i].z, z=distance-yaw*offsets[i].x;
++                if(Omni)
++                {
++                    // The wheel body follows only its signed longitudinal travel.
++                    // Lateral motion is taken up by the passive barrel rollers.
++                    rollers[i].Rotate(axle.right,z/profile.frontRadius*Mathf.Rad2Deg,Space.World);
++                    continue;
++                }
+                 float travel=Mathf.Sqrt(x*x+z*z);
+                 if (travel<1e-7f) continue;
+                 // Centre-pivot forks can reverse rolling direction without a 180 degree snap.
+diff --git a/Assets/Neuralife/Wheelchair/Runtime/SeatedDriver.cs b/Assets/Neuralife/Wheelchair/Runtime/SeatedDriver.cs
+index 4881c700..72653260 100644
+--- a/Assets/Neuralife/Wheelchair/Runtime/SeatedDriver.cs
++++ b/Assets/Neuralife/Wheelchair/Runtime/SeatedDriver.cs
+@@ -14,7 +14,7 @@ namespace Neuralife.Wheelchair
+         {
+             foreach(var surface in handSurfaces)surface.sharedMaterial=material;
+         }
+-        const float Travel = .007f;
++        readonly float Travel;
+         Vector2 origin;
+         internal SkinnedMeshRenderer Fingers => fingers;
+         // The baked mesh pivot is at the chair base. Use the calibrated grip frame.
+@@ -64,10 +64,19 @@ namespace Neuralife.Wheelchair
+         public SeatedDriver(Transform axle, WheelchairProfile profile=null)
+         {
+             this.axle = axle;
+-            var chair = Object.Instantiate(Resources.Load<GameObject>("Orbit"), axle, false);
++            profile ??= new WheelchairProfile();
++            Travel=profile.IsE50 ? profile.stickTravel : .007f;
++            if(!(Travel>0) || float.IsInfinity(Travel))
++                throw new System.ArgumentOutOfRangeException(nameof(profile.stickTravel));
++            if(profile.IsE50)
++                Rig=E50Model.Build(axle,profile);
++            else
++            {
++                var chair = Object.Instantiate(Resources.Load<GameObject>("Orbit"), axle, false);
++                Rig=chair.GetComponent<OrbitRig>();
++                Rig.Bind(axle,profile);
++            }
+             var hands = Object.Instantiate(Resources.Load<GameObject>("ElenaDriveHands"), axle, false);
+-            Rig=chair.GetComponent<OrbitRig>();
+-            Rig.Bind(axle,profile ?? new WheelchairProfile());
+             hands.transform.localRotation = Quaternion.Euler(0,180,0) * hands.transform.localRotation;
+             Transform Part(GameObject model,string name)
+             {
+@@ -80,6 +89,14 @@ namespace Neuralife.Wheelchair
+             handle = Rig.handle;
+             hand = Part(hands,"Elena_R");
+             fingers = hand.GetComponent<SkinnedMeshRenderer>();
++            if(profile.IsE50)
++            {
++                // The Elena meshes have their rest pose baked in the original axle
++                // frame. Align each wrist before recording rest offsets for reach/return.
++                Vector3 delta=profile.controllerOrigin-new Vector3(.270f,.716f,.261f);
++                hand.position+=axle.TransformVector(delta);
++                Part(hands,"Elena_L").position+=axle.TransformVector(new Vector3(-delta.x,delta.y,delta.z));
++            }
+             handRest = axle.InverseTransformPoint(hand.position);
+             handleRest = axle.InverseTransformPoint(handle.position);
+             gripRest = axle.InverseTransformPoint(Rig.grip.position);
+diff --git a/Assets/Neuralife/Wheelchair/Runtime/TrialRecorder.cs b/Assets/Neuralife/Wheelchair/Runtime/TrialRecorder.cs
+index a0fb8acd..6f5fb16e 100644
+--- a/Assets/Neuralife/Wheelchair/Runtime/TrialRecorder.cs
++++ b/Assets/Neuralife/Wheelchair/Runtime/TrialRecorder.cs
+@@ -46,6 +46,8 @@ namespace Neuralife.Wheelchair
+         {
+             public string replay_of, trial_id, input_source, unity, build_sha, scene_version = "indoor-2";
+             public string provenance, table_mode;
++            public int profile_schema;
++            public string motion_source, motion_reference, motion_clock;
+             public WheelchairProfile chair_profile;
+             public float door_width_m, fixed_dt_s;
+             public Vector2 dock_xz_m;
+@@ -54,7 +56,14 @@ namespace Neuralife.Wheelchair
+         internal const string Header = "trial_id,t_us,input_source,stick_x,stick_y,cmd_v,cmd_yaw_rate,actual_v,actual_yaw_rate,x_m,z_m,yaw_deg,wheel_left_rad,wheel_right_rad,valid,confirm,slow,park,authorized,age_s,dock_error_m,heading_error_deg";
+         internal const string EventHeader = "trial_id,t_us,event_id,event_type,object_id,chair_part,reason,assist_mode";
+         readonly string id = Guid.NewGuid().ToString("N");
+-        readonly StreamWriter drive, events, timeline, sources;
++        readonly StreamWriter drive, events, timeline, sources, motion;
++        readonly WheelchairProfile profile;
++        readonly string motionSource;
++        readonly long periodUs;
++        int lastGear;
++        internal int Placements {get;private set;}
++        internal int FailedAttempts {get;private set;}
++        internal string InputMode {get;set;}="Idle";
+         readonly string source;
+         StreamWriter table, choice, cupSteps;
+         int eventId, tableSequence;
+@@ -66,11 +75,15 @@ namespace Neuralife.Wheelchair
+         public TrialRecorder(string root, string source, WheelchairProfile profile, float width, float dt, Vector2 dock, string replayOf = null, bool legacyGeometry = false, bool physicalTable = false)
+         {
+             this.source = source;
++            this.profile = profile;
++            motionSource = source == "Replay" && !string.IsNullOrWhiteSpace(replayOf) ? "replay" : "simulated";
++            periodUs = (long)Math.Round(dt * 1000000.0);
+             Folder = Path.Combine(root, id);
+             Directory.CreateDirectory(Folder);
+             var session = new Session {
+                 scene_version = legacyGeometry ? "indoor-2" : "indoor-3", replay_of = replayOf, trial_id = id, input_source = source, unity = Application.unityVersion,
+                 build_sha = Revision, table_mode = physicalTable ? "physical" : "kinematic",
++                motion_source = motionSource, profile_schema = 2, motion_reference = "axle_xz", motion_clock = "physics_us",
+                 provenance = source == "Replay" ? "Replay" : Application.isBatchMode ? "Synthetic" : source,
+                 chair_profile = profile, door_width_m = width, fixed_dt_s = dt, dock_xz_m = dock
+             };
+@@ -83,6 +96,11 @@ namespace Neuralife.Wheelchair
+             sources.WriteLine("trial_id,t_us,input_source,evidence,valid");
+             drive.WriteLine(Header);
+             events.WriteLine(EventHeader);
++            if (profile.IsE50)
++            {
++                motion = new StreamWriter(Path.Combine(Folder,"motion.csv"));
++                motion.WriteLine(E50Series.Header);
++            }
+         }
+ 
+         // Gaze rows are asynchronous. Pair by monotonic time, not by the upcoming physics tick.
+@@ -125,9 +143,12 @@ namespace Neuralife.Wheelchair
+ 
+         public void Event(string kind, string reason="", string hit=null)
+         {
++            if(kind=="cup_placed") Placements++;
++            if(kind=="cup_failed") FailedAttempts++;
+             var parts = hit?.Split('/');
+             Trace(kind, parts?[0] ?? source, null, parts?[1], reason);
+-            events.WriteLine($"{id},{us},{++eventId},{kind},{parts?[1]},{parts?[0]},{reason},manual");
++            string mode=profile.IsE50 ? (source=="Replay"?"Replay":InputMode) : "manual";
++            events.WriteLine($"{id},{us},{++eventId},{kind},{parts?[1]},{parts?[0]},{reason},{mode}");
+         }
+ 
+         public void Record(DriveSample input, float speed, float omega, float fraction, Transform axle,
+@@ -138,12 +159,24 @@ namespace Neuralife.Wheelchair
+             // Keep legacy drive rows byte-compatible and key provenance by the same physics timestamp.
+             sources.WriteLine($"{id},{us},{device},{evidence},{input.Valid}");
+             var p = axle.position;
++            if (motion != null)
++            {
++                if (lastGear != profile.gear)
++                {
++                    lastGear = profile.gear;
++                    Event("sim_gear",lastGear.ToString(System.Globalization.CultureInfo.InvariantCulture));
++                }
++                // Keep device input separate from the simulated collision-clipped movement.
++                // Both heading and yaw rate are right-positive in this export.
++                string axes = input.Valid ? FormattableString.Invariant($"{input.Axis.x:R},{input.Axis.y:R}") : ",";
++                motion.WriteLine(FormattableString.Invariant($"{id},{motionSource},physics_us,{us},{periodUs},{input.Valid},{profile.gear},{axes},{speed:R},{-omega*Mathf.Rad2Deg:R},{speed*fraction:R},{-omega*fraction*Mathf.Rad2Deg:R},{p.x:R},{p.z:R},{axle.eulerAngles.y:R},axle_xz,virtual_flat"));
++            }
+             drive.WriteLine(FormattableString.Invariant($"{id},{us},{source},{input.Axis.x:R},{input.Axis.y:R},{speed:R},{omega:R},{speed*fraction:R},{omega*fraction:R},{p.x:R},{p.z:R},{axle.eulerAngles.y:R},{angles.x:R},{angles.y:R},{input.Valid},{input.Confirm},{input.Slow},{input.Park},{authorized},{input.Age:R},{task.Distance:R},{task.HeadingError:R}"));
+             us = (long)Math.Round(++tick * (double)dt * 1000000);
+             if (tick % 50 == 0) Flush();
+         }
+ 
+-        public void Flush() { drive.Flush(); events.Flush(); timeline.Flush(); sources.Flush(); table?.Flush(); choice?.Flush(); cupSteps?.Flush(); }
+-        public void Dispose() { drive.Dispose(); events.Dispose(); timeline.Dispose(); sources.Dispose(); table?.Dispose(); choice?.Dispose(); cupSteps?.Dispose(); }
++        public void Flush() { drive.Flush(); events.Flush(); timeline.Flush(); sources.Flush(); motion?.Flush(); table?.Flush(); choice?.Flush(); cupSteps?.Flush(); }
++        public void Dispose() { drive.Dispose(); events.Dispose(); timeline.Dispose(); sources.Dispose(); motion?.Dispose(); table?.Dispose(); choice?.Dispose(); cupSteps?.Dispose(); }
+     }
+ }
+diff --git a/Assets/Neuralife/Wheelchair/Runtime/TrialReplay.cs b/Assets/Neuralife/Wheelchair/Runtime/TrialReplay.cs
+index 20266484..c6dce001 100644
+--- a/Assets/Neuralife/Wheelchair/Runtime/TrialReplay.cs
++++ b/Assets/Neuralife/Wheelchair/Runtime/TrialReplay.cs
+@@ -14,6 +14,8 @@ namespace Neuralife.Wheelchair
+         readonly Dictionary<long,List<string[]>> changes = new Dictionary<long,List<string[]>>();
+         readonly Queue<TableCommand> table = new Queue<TableCommand>();
+         readonly float dt;
++        readonly WheelchairProfile profile;
++        readonly List<int> gears = new List<int>();
+         public readonly float Width;
+         internal readonly bool LegacyGeometry, PhysicalTable;
+         public int Step { get; private set; }
+@@ -28,10 +30,40 @@ namespace Neuralife.Wheelchair
+             return f;
+         }
+ 
++        static TrialRecorder.Session ReadSession(string folder)
++        {
++            string json = File.ReadAllText(Path.Combine(folder,"session.json"));
++            var s = JsonUtility.FromJson<TrialRecorder.Session>(json);
++            if (s?.chair_profile == null) throw new InvalidDataException("Missing wheelchair profile");
++            var p = s.chair_profile;
++            if (s.profile_schema == 0)
++            {
++                if (json.Contains("\"modelId\"") || json.Contains("\"profile_schema\"") || p.IsE50)
++                    throw new InvalidDataException("Unversioned custom wheelchair profile");
++                // Migrate every original field onto a fresh Orbit. Newly added fields take
++                // the Orbit defaults, not values from the caller. Equality is checked below.
++                s.chair_profile = new WheelchairProfile {
++                    track=p.track, radius=p.radius, width=p.width, length=p.length,
++                    forward=p.forward, reverse=p.reverse, creep=p.creep, yawDeg=p.yawDeg,
++                    acceleration=p.acceleration, braking=p.braking, wheelLimit=p.wheelLimit,
++                    deadzone=p.deadzone, timeout=p.timeout, sweepResolution=p.sweepResolution,
++                    seatHeight=p.seatHeight, eyeHeight=p.eyeHeight, tableHeight=p.tableHeight
++                };
++            }
++            else if (s.profile_schema != 2 || (p.IsE50 && (!p.ValidDynamics || s.scene_version != "indoor-3")))
++                throw new InvalidDataException("Unknown or invalid wheelchair profile");
++            return s;
++        }
++
++        public static WheelchairProfile ReadProfile(string folder) => ReadSession(folder).chair_profile;
++        public static bool IsE50(string folder) => ReadProfile(folder).IsE50;
++        public static int InitialGear(string folder) => ReadProfile(folder).gear;
++
+         public TrialReplay(string folder, WheelchairProfile profile, Vector2 dock, float timestep)
+         {
+             dt = timestep;
+-            var session = JsonUtility.FromJson<TrialRecorder.Session>(File.ReadAllText(Path.Combine(folder,"session.json")));
++            this.profile = profile;
++            var session = ReadSession(folder);
+             TrialId = session.trial_id;
+             if (!string.IsNullOrEmpty(session.table_mode) && session.table_mode!="kinematic" && session.table_mode!="physical")
+                 throw new InvalidDataException("Unknown table interaction mode");
+@@ -59,15 +91,45 @@ namespace Neuralife.Wheelchair
+                 });
+             }
+             if (Count == 0) throw new InvalidDataException("Empty replay");
++            if (profile.IsE50)
++            {
++                // Reproduce changes of gear only. Poses and observed motion never drive playback.
++                using var file = File.OpenText(Path.Combine(folder,"motion.csv"));
++                var data = E50Series.Read(file);
++                bool replayOf = session.input_source == "Replay" && !string.IsNullOrWhiteSpace(session.replay_of);
++                if (data.Trial != TrialId || data.Source != session.motion_source ||
++                    data.Source != (replayOf ? "replay" : "simulated") ||
++                    data.Clock != "physics_us" || data.Reference != "axle_xz" ||
++                    data.Clock != session.motion_clock || data.Reference != session.motion_reference ||
++                    data.Samples.Count != Count || data.PeriodUs != TimeUs(1))
++                    throw new InvalidDataException("Incompatible wheelchair motion stream");
++                for (int i=0;i<Count;i++)
++                {
++                    var sample = data.Samples[i];
++                    if (!sample.Gear.HasValue || sample.TimeUs != TimeUs(i) || sample.Valid != inputs[i].Valid ||
++                        (sample.Valid && (sample.XAxis != inputs[i].Axis.x || sample.YAxis != inputs[i].Axis.y)))
++                        throw new InvalidDataException($"Invalid motion sample at tick {i}");
++                    gears.Add(sample.Gear.Value);
++                }
++            }
+ 
+             // Boundaries validate the input archive. They never inject a cup pose or an outcome.
+             var boundaries = new Queue<(long time, string action, bool startsBatch)>();
++            int gearIndex=0;
+             using var events = File.OpenText(Path.Combine(folder,"events.csv"));
+             if (events.ReadLine() != TrialRecorder.EventHeader) throw new InvalidDataException("Unknown event schema");
+             while ((line = events.ReadLine()) != null)
+             {
+                 var r = line.Split(',');
+                 if (r.Length != 8 || r[0] != TrialId) throw new InvalidDataException("Invalid replay event");
++                if (profile.IsE50 && r[3]=="sim_gear")
++                {
++                    if (gearIndex>=Count || long.Parse(r[1],CultureInfo.InvariantCulture)!=TimeUs(gearIndex) ||
++                        r[6]!=gears[gearIndex].ToString(CultureInfo.InvariantCulture))
++                        throw new InvalidDataException("Inconsistent gear event");
++                    int applied=gears[gearIndex];
++                    while (gearIndex<Count && gears[gearIndex]==applied) gearIndex++;
++                }
+                 if (PhysicalTable && (r[3] == "choice_start" || r[3] == "choice_end" ||
+                     r[3] == "pad_start" || r[3] == "pad_end"))
+                     boundaries.Enqueue((long.Parse(r[1],CultureInfo.InvariantCulture),r[3],
+@@ -84,6 +146,7 @@ namespace Neuralife.Wheelchair
+                 if (!changes.TryGetValue(us,out var list)) changes[us] = list = new List<string[]>();
+                 list.Add(r);
+             }
++            if (profile.IsE50 && gearIndex!=Count) throw new InvalidDataException("Missing gear event");
+             string commands = Path.Combine(folder,"table.ndjson");
+             if (!File.Exists(commands))
+             {
+@@ -131,6 +194,7 @@ namespace Neuralife.Wheelchair
+ 
+         public DriveSample Next(Action<float> setDoor, Action interrupt)
+         {
++            if (gears.Count != 0) profile.gear = gears[Step];
+             if (changes.TryGetValue(TimeUs(Step),out var list))
+                 foreach (var change in list)
+                     if (change[3] == "door_width") setDoor(Number(change[6]));
+diff --git a/Assets/Neuralife/Wheelchair/Runtime/Wheelchair.asmdef b/Assets/Neuralife/Wheelchair/Runtime/Wheelchair.asmdef
+index 9942599c..52d75f04 100644
+--- a/Assets/Neuralife/Wheelchair/Runtime/Wheelchair.asmdef
++++ b/Assets/Neuralife/Wheelchair/Runtime/Wheelchair.asmdef
+@@ -1 +1 @@
+-{"name":"Neuralife.Wheelchair","references":["Unity.InputSystem","Neuralife.PicoXR","Neuralife.GazeInput","Neuralife.VirtualHand.Runtime","UnityEngine.UI"]}
++{"name":"Neuralife.Wheelchair","references":["Unity.InputSystem","Neuralife.PicoXR","Neuralife.GazeInput","Neuralife.VirtualHand.Runtime","UnityEngine.UI","Neuralife.Mobility"]}
+diff --git a/Assets/Neuralife/Wheelchair/Runtime/WheelchairIndoor.cs b/Assets/Neuralife/Wheelchair/Runtime/WheelchairIndoor.cs
+index 2c91b7c4..c1935e50 100644
+--- a/Assets/Neuralife/Wheelchair/Runtime/WheelchairIndoor.cs
++++ b/Assets/Neuralife/Wheelchair/Runtime/WheelchairIndoor.cs
+@@ -7,7 +7,7 @@ using UnityEngine.InputSystem.XR;
+ 
+ namespace Neuralife.Wheelchair
+ {
+-    public sealed class WheelchairIndoor : MonoBehaviour
++    public sealed partial class WheelchairIndoor : MonoBehaviour
+     {
+         public WheelchairProfile profile = new WheelchairProfile();
+         public float doorWidth = .9f;
+@@ -62,6 +62,18 @@ namespace Neuralife.Wheelchair
+         public TableCup Cup { get; private set; }
+         public string ObservedTarget => feedback.Target;
+         public bool AtTable { get; private set; }
++        // An observation only. The table and the drive still arbitrate entry and exit.
++        public long DockSequence { get; private set; }
++        public double DockSampleTime { get; private set; }
++        public bool DeskPermit(double now)
++        {
++            return isActiveAndEnabled && profile.IsE50 && replayState==null &&
++                !switchingVehicle && !paused && !unfocused && !interruptionPending &&
++                AtTable && Task.Docked && Task.Parked && Task.InputValid && Task.TableClear &&
++                !drive.Authorized && !coasting && !confirm && !driver.Holding &&
++                drive.Speed==0 && drive.Omega==0 && DockSequence>0 &&
++                now>=DockSampleTime && now-DockSampleTime<profile.timeout;
++        }
+ 
+         void BeginChoice(bool multi=false,bool batch=false)
+         {
+@@ -132,11 +144,15 @@ namespace Neuralife.Wheelchair
+ 
+         public void HandInput(Vector2 offset, bool pressed, bool held)
+         {
+-            if (!Manual || AtTable || interruptionPending || park) return;
++            if (!Manual || AtTable || interruptionPending || park || coasting) return;
+             bool prior = driver.Holding;
+             stick = driver.Manipulate(offset,pressed,held);
+-            // Preserve the explicit park request until the next physics tick.
+-            if (prior && !driver.Holding) park = true;
++            // E50 release recentres first. Explicit park and interruption still stop immediately.
++            if (prior && !driver.Holding)
++            {
++                if (profile.IsE50 && drive.Authorized) { coasting=true; log?.Event("stick_release"); }
++                else park=true;
++            }
+             if (!prior && driver.Holding) confirm = true;
+             if (confirm) stick = Vector2.zero;
+             stamp = Time.realtimeSinceStartupAsDouble;
+@@ -174,6 +190,7 @@ namespace Neuralife.Wheelchair
+ 
+         public void SetDoor(float width)
+         {
++            Task.DoorWidth = width;
+             doorWidth = width;
+             log?.Event("door_width",width.ToString("R",System.Globalization.CultureInfo.InvariantCulture));
+             for (int i=0; i<2; i++)
+@@ -196,12 +213,14 @@ namespace Neuralife.Wheelchair
+ 
+         void Awake()
+         {
++            ChooseProfile();
+             var p = profile;
+             drive = new DifferentialDrive(p);
+             Axle = new GameObject("Drive axle").transform;
+             Axle.SetParent(transform, false);
+             driver = new SeatedDriver(Axle,p);
+-            ShowRider(false);
++            ShowRider(false,p.IsE50);
++            if(p.IsE50) driver.Rig.GetComponent<E50Model>().FloorContact(p);
+             Box("Floor", new Vector3(1,-.05f,2.5f),new Vector3(6,.1f,8),new Color(.55f,.57f,.57f));
+             for (int i=0;i<2;i++)
+             {
+@@ -210,6 +229,7 @@ namespace Neuralife.Wheelchair
+                 jamb[i] = Box("Jamb "+s,Vector3.zero,Vector3.one,new Color(.12f,.47f,.5f));
+                 Box("Leg near "+s,new Vector3(2.1f,.35f,4.5f+s*.62f),new Vector3(.06f,.7f,.06f),frame);
+                 Box("Leg far "+s,new Vector3(2.7f,.35f,4.5f+s*.62f),new Vector3(.06f,.7f,.06f),frame);
++                if (p.IsE50) continue;
+                 Box("Armrest "+s,new Vector3(s*.28f,.69f,.13f),new Vector3(.08f,.06f,.5f),frame,true);
+                 Box("Caster "+s,new Vector3(s*.24f,.09f,.39f),new Vector3(.07f,.16f,.16f),frame,true);
+                 var center = new Vector3(s*p.track/2,p.radius+.002f,0);
+@@ -239,11 +259,15 @@ namespace Neuralife.Wheelchair
+             }
+             Marker("Cup reference",4.40f,.07f,.09f,new Color(.93f,.55f,.17f));
+             Marker("Placement pad",4.20f,.13f,.002f,new Color(.06f,.52f,.55f));
+-            Box("Seat",new Vector3(0,p.seatHeight-.06f,.09f),new Vector3(.49f,.12f,.5f),frame,true);
+-            Box("Back",new Vector3(0,.79f,-.205f),new Vector3(.5f,.72f,.21f),frame,true);
+-            Box("Rear",new Vector3(0,.105f,-.27f),new Vector3(.45f,.09f,.16f),frame,true);
+-            Box("Footplate",new Vector3(0,.105f,.545f),new Vector3(.43f,.046f,.242f),frame,true);
+-            Box("Joystick",new Vector3(.27f,.737f,.298f),new Vector3(.116f,.176f,.196f),Color.yellow,true);
++            if (!p.IsE50)
++            {
++                Box("Seat",new Vector3(0,p.seatHeight-.06f,.09f),new Vector3(.49f,.12f,.5f),frame,true);
++                Box("Back",new Vector3(0,.79f,-.205f),new Vector3(.5f,.72f,.21f),frame,true);
++                Box("Rear",new Vector3(0,.105f,-.27f),new Vector3(.45f,.09f,.16f),frame,true);
++                Box("Footplate",new Vector3(0,.105f,.545f),new Vector3(.43f,.046f,.242f),frame,true);
++                Box("Joystick",new Vector3(.27f,.737f,.298f),new Vector3(.116f,.176f,.196f),Color.yellow,true);
++            }
++            Task.BindGeometry(Axle,Guard,p,doorWidth);
+             var sun = new GameObject("Key light").AddComponent<Light>();
+             sun.transform.SetParent(transform,false);
+             sun.type = LightType.Directional;
+@@ -334,7 +358,7 @@ namespace Neuralife.Wheelchair
+             driver.Steer(Vector2.zero);
+             drive.Stop();
+             replayState = status;
+-            log?.Flush();
++            FlushTrial();
+         }
+ 
+         public void StepReplay()
+@@ -370,6 +394,7 @@ namespace Neuralife.Wheelchair
+ 
+         void Interrupt()
+         {
++            coasting=false;
+             if (AtTable)
+             {
+                 ResolveChoice(cancel:"interrupted");
+@@ -402,6 +427,7 @@ namespace Neuralife.Wheelchair
+ 
+         void Update()
+         {
++            if (switchingVehicle) return;
+             if (paused || unfocused) { Suspend(); return; }
+             if (interruptionPending) return;
+             if (replayState != null)
+@@ -418,7 +444,7 @@ namespace Neuralife.Wheelchair
+             if (PicoXR.Requested)
+             {
+                 var buttons = PicoXR.Controls;
+-                if (!AtTable && buttons.Select.Pressed && !drive.Authorized)
++                if (!AtTable && buttons.Select.Pressed && !buttons.Auxiliary.Held && !drive.Authorized)
+                 {
+                     observation = observation == LookSource.Off ? LookSource.HeadDirection :
+                         observation == LookSource.HeadDirection ? LookSource.OpenXREye : LookSource.Off;
+@@ -428,15 +454,15 @@ namespace Neuralife.Wheelchair
+ #endif
+                 }
+                 // Timestamp and stick must be from the very same Input System device.
+-                var left = XRController.leftHand;
+-                var axis = left?.TryGetChildControl<Vector2Control>("thumbstick") ??
+-                    left?.TryGetChildControl<Vector2Control>("primary2DAxis");
+-                if (!PicoXR.HeadTracked || left == null || !left.added || !left.enabled ||
+-                    !left.isTracked.isPressed || axis == null ||
+-                    !FreshUpdate(InputState.currentTime, left.lastUpdateTime, profile.timeout, out double age))
++                var stickDevice = profile.IsE50 && profile.xrStick=="right" ? XRController.rightHand : XRController.leftHand;
++                var axis = stickDevice?.TryGetChildControl<Vector2Control>("thumbstick") ??
++                    stickDevice?.TryGetChildControl<Vector2Control>("primary2DAxis");
++                if (!PicoXR.HeadTracked || stickDevice == null || !stickDevice.added || !stickDevice.enabled ||
++                    !stickDevice.isTracked.isPressed || axis == null ||
++                    !FreshUpdate(InputState.currentTime, stickDevice.lastUpdateTime, profile.timeout, out double age))
+                 { Interrupt(); return; }
+                 stamp -= age;
+-                inputTime = left.lastUpdateTime;
++                inputTime = stickDevice.lastUpdateTime;
+                 stick = axis.ReadValue();
+                 slow = buttons.Auxiliary.Held;
+                 if (!(stick.sqrMagnitude <= 2.01f)) { Interrupt(); return; }
+@@ -447,6 +473,11 @@ namespace Neuralife.Wheelchair
+                     return;
+                 }
+                 bool neutral = stick.magnitude <= profile.deadzone;
++                if (neutral && !inhibitDrive && !drive.Authorized && slow && !buttons.Undo.Held && !buttons.Reset.Held)
++                {
++                    if (buttons.Select.Pressed && !buttons.Pause.Held && SwitchVehicle()) return;
++                    if (buttons.Pause.Pressed && TryGear(profile.gear%5+1)) return;
++                }
+                 if (inhibitDrive)
+                 {
+                     stick = Vector2.zero;
+@@ -474,6 +505,9 @@ namespace Neuralife.Wheelchair
+                 var k = Keyboard.current;
+                 if (k == null) { Interrupt(); return; }
+                 if (k.escapeKey.isPressed) { Interrupt(); return; }
++                if (k.f6Key.wasPressedThisFrame && SwitchVehicle()) return;
++                if (k.leftBracketKey.wasPressedThisFrame) TryGear(profile.gear-1);
++                if (k.rightBracketKey.wasPressedThisFrame) TryGear(profile.gear+1);
+                 look += (k.rightArrowKey.ReadValue()-k.leftArrowKey.ReadValue())*90*Time.deltaTime;
+                 pitch = Mathf.Clamp(pitch + (k.downArrowKey.ReadValue()-k.upArrowKey.ReadValue())*70*Time.deltaTime,0,80);
+                 if (k.homeKey.wasPressedThisFrame) { look = 0; pitch = 28; }
+@@ -669,7 +703,7 @@ namespace Neuralife.Wheelchair
+                         (Cup.CanExit ? "B exit" : Cup.CanChoose(true) ? "A next cup" : "Trigger hold   Y up / X down") :
+                     $"Cup {Cup.Status}   Trigger hold   Y up / X down\nX+A continuous   Y+A pair   A cups   B exit\n{Cup.SelectionHint ?? "Y reset (empty)"}";
+                 if (AtTable && Cup.Batch) hint = Cup.Progress+"\n"+hint+(!choice.Active && !Cup.CanExit ? "   Y+B abort" : "");
+-                feedback.Display(DriveStatus,slow,Task,doorWidth,hint);
++                feedback.Display(DriveStatus,slow,Task,doorWidth,hint,VehicleHint);
+                 return;
+             }
+             float fov=Perspective==ViewMode.Driver || TopView ? 88 : 61;
+@@ -733,6 +767,13 @@ namespace Neuralife.Wheelchair
+ 
+         void FixedUpdate()
+         {
++            if(switchingVehicle)return;
++            if(coasting)
++            {
++                stick=Vector2.zero;
++                if(park || !drive.Authorized || (drive.Speed==0 && drive.Omega==0))
++                { coasting=false; park=true; }
++            }
+             if (replayState != null) { if (paused || unfocused) Suspend(); else StepReplay(); return; }
+             var sample = new DriveSample { Axis = stick, Valid = valid, Confirm = confirm, Slow = slow,
+                 Park = park, Age = valid ? Time.realtimeSinceStartupAsDouble-stamp : 0 };
+@@ -764,12 +805,19 @@ namespace Neuralife.Wheelchair
+             float dt = Time.fixedDeltaTime;
+             BeginTrial(source,root);
+             sample.Valid &= sample.Age >= 0 && sample.Age <= profile.timeout && sample.Axis.sqrMagnitude <= 2.01f;
++            if(profile.IsE50)
++            {
++                sample.Valid &= Mathf.Abs(sample.Axis.x)<=1 && Mathf.Abs(sample.Axis.y)<=1;
++                if(!sample.Valid) sample.Axis=Vector2.zero; // drive.csv needs finite values, motion.csv marks the axes missing.
++                if(double.IsNaN(sample.Age)||double.IsInfinity(sample.Age))sample.Age=-1;
++            }
+             bool prior = drive.Authorized;
+             bool pointer = source == "Desktop" && (Manual || AtTable);
+             InputDevice = source == "Replay" ? "Replay" : pointer ? "Mouse" :
+                 source == "Desktop" ? "Keyboard" : source == "PICO" ? "XRController" : source;
+             InputEvidence = !sample.Valid ? "Missing" : source == "Replay" ? "Replay" :
+                 AtTable ? "DriveLocked" : pointer ? (driver.Holding ? "AssistedHold" : "Pointer") : "DriveInput";
++            if(profile.IsE50)log.InputMode=InputEvidence;
+             drive.Tick(sample.Axis,sample.Valid && !sample.Park,sample.Age,sample.Confirm,sample.Slow,dt);
+             if (prior != drive.Authorized)
+                 log.Event(drive.Authorized ? "drive_enabled" : "drive_disabled",
+@@ -788,6 +836,9 @@ namespace Neuralife.Wheelchair
+             else driver.Steer(drive.Authorized && sample.Axis.magnitude > profile.deadzone ? sample.Axis : Vector2.zero);
+             if (fraction < 1) drive.Block();
+             Task.Observe(Axle,sample,drive.Authorized,v*fraction,omega*fraction,Guard.Hit,dt,log);
++            DockSequence++;
++            DockSampleTime=Time.realtimeSinceStartupAsDouble-sample.Age;
++            ObserveTrial(sample,prior,v*fraction,dt);
+             if (AtTable && !Task.Docked)
+             {
+                 ResolveChoice(cancel:"dock_lost");
+@@ -810,9 +861,10 @@ namespace Neuralife.Wheelchair
+         void OnDestroy()
+         {
+             choice?.End("shutdown");
++            WriteSummary();
+             log?.Dispose();
+         }
+-        public void FlushTrial() => log?.Flush();
++        public void FlushTrial() { log?.Flush(); WriteSummary(); }
+         void DrawMechanism()
+         {
+             if (Event.current.type!=EventType.Repaint) return;
+@@ -840,27 +892,29 @@ namespace Neuralife.Wheelchair
+             foreach(var t in Seating.hinges) Axis(t,Axle.right*.098f);
+             foreach(var t in Seating.swivels) Axis(t,Axle.up*.13f);
+             for(int i=0;i<Seating.rollers.Length;i++)
+-                Axis(Seating.rollers[i],Seating.swivels[i].right*.064f);
++                Axis(Seating.rollers[i],Seating.rollers[i].right*.064f);
+             Axis(Seating.handle,Axle.up*.12f);
+             GUI.color=tint;
+             GUI.Box(new Rect(12,165,420,28),$"Cyan: sweep boxes   Orange: axes   Track {profile.track:F2} m");
++            Guard.DrawDiagnostics(Axle,view,Task);
+         }
+ 
+         void OnGUI()
+         {
+             if (PicoXR.Requested) return;
++            VehiclePanel();
+             if(Perspective==ViewMode.Rider && !TopView && !AtTable && replayState==null && !drive.Authorized)
+             {
+                 var title=new GUIStyle(GUI.skin.label){fontSize=18,fontStyle=FontStyle.Bold};
+                 var small=new GUIStyle(GUI.skin.label){fontSize=14};
+                 GUI.Box(new Rect(20,20,300,112),"");
+-                GUI.Label(new Rect(36,31,275,28),"ORBIT    /    "+(rider.Female?"IRIS":"ATLAS"),title);
++                GUI.Label(new Rect(36,31,275,28),profile.modelId+"    /    "+(rider.Female?"IRIS":"ATLAS"),title);
+                 GUI.Label(new Rect(36,63,274,26),"H   Switch rider       J   Switch style",small);
+                 GUI.Label(new Rect(36,90,274,26),"V   Driver view        Arrows   Orbit",small);
+                 return;
+             }
+             string controls = Manual
+-                ? "Mouse · AssistedHold: aim at cap, hold left + drag\nRelease / Space park   M keyboard   Tab view   Arrows look\n"
++                ? "Mouse · AssistedHold: aim at cap, hold left + drag\n"+(profile.IsE50?"Release: brake   Space: park   M keyboard   Tab view\n":"Release / Space park   M keyboard   Tab view   Arrows look\n")
+                 : "Enter enable at neutral   WASD drive   Shift creep\nSpace park   M hand   Tab view   Arrows look   Home center\n";
+             if (AtTable) controls = choice.Active ?
+                 choice.Prompt + "\nEnter accept candidate   Click choose   C cancel   12 s\n" : Cup.Hint;
+diff --git a/Assets/Neuralife/Wheelchair/Tests/Play/IndoorTests.cs b/Assets/Neuralife/Wheelchair/Tests/Play/IndoorTests.cs
+index 52cf281c..7131aa72 100644
+--- a/Assets/Neuralife/Wheelchair/Tests/Play/IndoorTests.cs
++++ b/Assets/Neuralife/Wheelchair/Tests/Play/IndoorTests.cs
+@@ -9,7 +9,7 @@ using System.Linq;
+ 
+ namespace Neuralife.Wheelchair.Tests
+ {
+-    public class IndoorTests
++    public partial class IndoorTests
+     {
+         WheelchairIndoor room;
+         Transform axle;
+@@ -95,12 +95,31 @@ namespace Neuralife.Wheelchair.Tests
+         // step Unity physics between inputs. No body poses or contacts are injected.
+         System.Func<Transform,Vector2> DriveToTable(MouseSteps step,out Vector3 parked)
+         {
+-            step(Vector2.up,count:405);
+-            step(Vector2.zero,false);
+-            step(Vector2.zero);
+-            step(Vector2.right,count:129);
+-            step(Vector2.up,count:152);
+-            step(Vector2.zero,false,count:27);
++            if(room.profile.IsE50)
++            {
++                CapturePose("grip",new Vector3(.55f,1.01f,.45f),room.Seating.grip.position,false,43);
++                step(Vector2.up,count:265);
++                CapturePose("door",new Vector3(.02f,2.24f,4.26f),new Vector3(0,.53f,2.94f),true);
++                // Release at z = 4.29 m. The remaining 0.219 m of preview braking
++                // centres the eye ray on the table approach before the 90.3° turn.
++                step(Vector2.up,count:122);
++                step(Vector2.zero,count:40);
++                step(Vector2.right,count:129);
++                step(Vector2.zero,count:12);
++                step(Vector2.up,count:134);
++                step(Vector2.zero,false,count:66);
++                Assert.IsTrue(room.Task.Docked,$"Pose {axle.position:F4}, yaw {axle.eulerAngles.y}, distance {room.Task.Distance}, hit {room.FirstContact}, {room.DriveStatus}");
++                CapturePose("clearance",new Vector3(1.82f,.82f,3.34f),new Vector3(1.79f,.49f,4.5f));
++            }
++            else
++            {
++                step(Vector2.up,count:405);
++                step(Vector2.zero,false);
++                step(Vector2.zero);
++                step(Vector2.right,count:129);
++                step(Vector2.up,count:152);
++                step(Vector2.zero,false,count:27);
++            }
+             Assert.IsTrue(room.Task.Docked);
+             parked = axle.position;
+             var camera = Camera.main;
+@@ -110,6 +129,9 @@ namespace Neuralife.Wheelchair.Tests
+                 Mathf.Clamp(Screen.height*.105f,48,140);
+             step(Vector2.zero,false,Key.C);
+             Assert.IsTrue(room.AtTable && !room.Authorized);
++            Assert.AreEqual(room.profile.IsE50,room.DeskPermit(room.DockSampleTime));
++            Assert.False(room.DeskPermit(room.DockSampleTime+.25));
++            Assert.False(room.DeskPermit(double.NaN));
+             return Point;
+         }
+ 
+@@ -135,6 +157,7 @@ namespace Neuralife.Wheelchair.Tests
+             Assert.AreEqual(parked,axle.position);
+             step(place,false,Key.C);
+             Assert.IsFalse(room.AtTable);
++            Assert.False(room.DeskPermit(room.DockSampleTime));
+             step(Vector2.up,false,count:3);
+             step(Vector2.zero,false,count:2);
+             Assert.AreEqual("Stick",room.ObservedTarget);
+@@ -240,6 +263,7 @@ namespace Neuralife.Wheelchair.Tests
+                     "BuildOutput/Wheelchair/InterruptedReplay/"+System.Guid.NewGuid().ToString("N")).FullName;
+                 foreach (var name in new[]{"session.json","events.csv","drive.csv"})
+                     System.IO.File.WriteAllText(folder+"/"+name,ReadLog(name));
++                if(room.profile.IsE50) System.IO.File.WriteAllText(folder+"/motion.csv",ReadLog("motion.csv"));
+                 var lines = ReadLog("table.ndjson").Replace("\r","").TrimEnd().Split('\n');
+                 System.IO.File.WriteAllLines(folder+"/table.ndjson",lines.Take(lines.Length-1));
+                 var error = Assert.Throws<System.IO.InvalidDataException>(() =>
+diff --git a/Assets/VirtualHand/Experiments/R5Rehab12/Core/Navigation.cs b/Assets/VirtualHand/Experiments/R5Rehab12/Core/Navigation.cs
+index a2230409..5786bf77 100644
+--- a/Assets/VirtualHand/Experiments/R5Rehab12/Core/Navigation.cs
++++ b/Assets/VirtualHand/Experiments/R5Rehab12/Core/Navigation.cs
+@@ -2,6 +2,7 @@ using System;
+ using System.Numerics;
+ using System.Linq;
+ using System.Collections.Generic;
++using Neuralife.Mobility;
+ using static Neuralife.Rehab.Canvas;
+ 
+ namespace Neuralife.Rehab
+@@ -10,10 +11,10 @@ namespace Neuralife.Rehab
+     {
+         public override string Id=>"M06";
+         public override string Title=>"虚拟轮椅路线记忆";
+-        public override string Controls=>"guide=示范|recall=复行|detour=绕行|north=向上|south=向下|east=向右|west=向左|pick=取杯|wrong=取书|hint=提示|pause=暂停|resume=继续|resetpos=重定位";
++        public override string Controls=>"guide=示范|recall=复行|detour=绕行|north=向上|south=向下|east=向右|west=向左|pick=取杯|wrong=取书|hint=提示|pause=暂停|resume=继续|resetpos=重定位|orbit=Orbit|e50=E50 预览";
+         public override string Demo=>"guide north east east pick west west south";
+         public override string Fault=>"detour north east";
+-        // Width .68 m, 5 cm clearance on each side. Nodes have clear 1.5 m turning pads.
++        // The edges model straight crossings. Nodes assume a clear 1.5 m turning pad.
+         public readonly Vector2[] P;
+         readonly (int a,int b,float width)[] edges={
+             (0,1,.94f),(1,2,.86f),(2,3,.92f),(0,4,.85f),(4,5,.9f),
+@@ -22,7 +23,10 @@ namespace Neuralife.Rehab
+         public int Node,Collisions,WrongTurns,Repeats,Hints,ActiveMs,WrongItems,Pauses;
+         public bool Carry,Paused,Closed;
+         public double Travel,Shortest;
+-        public float Width=.68f;
++        public enum Passage { Open, Contact, Margin, Closed }
++        public bool E50 {get;private set;}
++        public float Width=ChairFootprint.OrbitWidth;
++        public const float SideMargin=.05f;
+         int last;
+         public Navigation(int seed=0)
+         {
+@@ -31,7 +35,15 @@ namespace Neuralife.Rehab
+                 new Vector2(0,-2),new Vector2(2,-2),new Vector2(4,-2),new Vector2(-2,y)};
+             Configure("guide");
+         }
+-        bool Open((int a,int b,float width) e)=>e.width>=Width+.1 && !(Closed && e.a==1 && e.b==2);
++        public Passage CheckOpening(float opening)
++        {
++            float gap=ChairFootprint.SideGap(opening,Width);
++            if(!(Width>0) || !Finite(gap) || gap<=0) return Passage.Contact;
++            return gap+1e-6f<SideMargin?Passage.Margin:Passage.Open;
++        }
++        Passage Access((int a,int b,float width) e)
++            => Closed && e.a==1 && e.b==2 ? Passage.Closed : CheckOpening(e.width);
++        bool Open((int a,int b,float width) e)=>Access(e)==Passage.Open;
+         IEnumerable<int> Neighbors(int node)=>edges.Where(e=>Open(e) && (e.a==node || e.b==node)).Select(e=>e.a==node?e.b:e.a);
+         public double Distance(int from,int to)
+         {
+@@ -49,6 +61,9 @@ namespace Neuralife.Rehab
+         {
+             if(Locked || Done)return;
+             Condition=mode;Closed=mode=="detour"; Target=mode=="recall"?null:"shelf";
++            Metrics["e50Preview"]=E50?1:0;
++            Metrics["widthM"]=Finite(Width)?Width:(double?)null;
++            Metrics["sideMarginM"]=SideMargin;
+             Shortest=2*Distance(0,3);
+             if(!Finite(Shortest) || P.Distinct().Count()!=P.Length)
+             {Metrics["pathRatio"]=null;Halt("invalid_map");return;}
+@@ -58,7 +73,14 @@ namespace Neuralife.Rehab
+         public void Move(int dest)
+         {
+             if(Locked || Done || Paused)return;
+-            if(!Neighbors(Node).Contains(dest)) {Metrics["collisions"]=++Collisions;Reject("blocked");return;}
++            var edge=edges.FirstOrDefault(e=>(e.a==Node && e.b==dest)||(e.b==Node && e.a==dest));
++            if(edge.width==0 || Access(edge)==Passage.Closed)
++            {Metrics["collisions"]=++Collisions;Reject("blocked");return;}
++            Metrics["edgeSideGapM"]=ChairFootprint.SideGap(edge.width,Width);
++            if(Access(edge)==Passage.Contact)
++            {Metrics["collisions"]=++Collisions;Reject("geometry_contact");return;}
++            if(Access(edge)==Passage.Margin)
++            {Reject("clearance_policy");return;}
+             if(Distance(dest,Carry?0:3)>Distance(Node,Carry?0:3)) WrongTurns++;
+             if(Trail.Contains(dest)) Repeats++;
+             Travel+=Vector2.Distance(P[Node],P[dest]);Trail.Add(Node=dest);
+@@ -74,6 +96,16 @@ namespace Neuralife.Rehab
+             if(key=="resume") {Paused=false; Event="resume";return;}
+             if(Paused)return;
+             if(key=="resetpos") {Halt("teleport_invalid");return;}
++            if(key=="orbit" || key=="e50")
++            {
++                if(Trail.Count>1) {Reject("reset_first");return;}
++                E50=key=="e50";
++                Width=E50?ChairFootprint.E50Width:ChairFootprint.OrbitWidth;
++                Metrics.Remove("edgeSideGapM");
++                Configure(Condition);
++                if(!Locked) Event="vehicle_selected";
++                return;
++            }
+             if(key=="recall" || key=="guide" || key=="detour")
+             {
+                 if(Trail.Count>1) {Reject("reset_first");return;}
+@@ -87,20 +119,23 @@ namespace Neuralife.Rehab
+                 Carry=true;Target="home";State="return";Event="cup_selected";return;
+             }
+             Vector2 dir=key=="north"?Vector2.UnitY:key=="south"?-Vector2.UnitY:key=="east"?Vector2.UnitX:-Vector2.UnitX;
+-            int n=Neighbors(Node).Where(i=>Vector2.Dot(Vector2.Normalize(P[i]-P[Node]),dir)>.99).DefaultIfEmpty(-1).First();
++            // Preserve the requested edge even if the policy rejects it.
++            int n=edges.Where(e=>e.a==Node || e.b==Node).Select(e=>e.a==Node?e.b:e.a)
++                .Where(i=>Vector2.Dot(Vector2.Normalize(P[i]-P[Node]),dir)>.99).DefaultIfEmpty(-1).First();
+             Move(n);
+         }
+         public override void Draw(Canvas c)
+         {
+             double X(int i)=>300+P[i].X*104;
+             double Y(int i)=>220-P[i].Y*72;
+-            foreach(var e in edges)c.Line(X(e.a),Y(e.a),X(e.b),Y(e.b),Open(e)?Ink:Red,12);
++            foreach(var e in edges)c.Line(X(e.a),Y(e.a),X(e.b),Y(e.b),Open(e)?Ink:Access(e)==Passage.Margin?Gold:Red,12);
+             for(int i=0;i<P.Length;i++)c.Dot(X(i),Y(i),17,i==0?Mint:i==3 && Condition!="recall"?Gold:Blue);
+             for(int i=1;i<Trail.Count;i++) c.Line(X(Trail[i-1]),Y(Trail[i-1]),X(Trail[i]),Y(Trail[i]),Mint,4);
+             if(!Done && !Locked && Condition!="recall" && (Condition=="guide" || Event=="hint") && Node!=(Carry?0:3))
+                 c.Line(X(Node),Y(Node),X(Best()),Y(Best()),Gold,7);
+             c.Dot(X(Node),Y(Node),10,White);
+             c.Label(28,18,(Condition=="recall"?"无提示    ":"起点  ·  绿     货架  ·  黄     ")+Num(Travel)+" m    "+(Paused?"暂停":""));
++            c.Label(28,400,(E50?"E50 预览 · 未标定":"Orbit")+"    宽 "+Num(Width)+" m    每侧预留 "+Num(SideMargin)+" m",Blue,17);
+         }
+     }
+ }
+diff --git a/Assets/VirtualHand/Experiments/R5Rehab12/Neuralife.Rehab.asmdef b/Assets/VirtualHand/Experiments/R5Rehab12/Neuralife.Rehab.asmdef
+index b20e1006..475b66cd 100644
+--- a/Assets/VirtualHand/Experiments/R5Rehab12/Neuralife.Rehab.asmdef
++++ b/Assets/VirtualHand/Experiments/R5Rehab12/Neuralife.Rehab.asmdef
+@@ -1,5 +1,6 @@
+ {
+     "name": "Neuralife.Rehab",
+     "rootNamespace": "Neuralife.Rehab",
++    "references": ["Neuralife.Mobility"],
+     "autoReferenced": false
+ }
+diff --git a/Assets/VirtualHand/Experiments/R6/Editor/ProjectDashboard.cs b/Assets/VirtualHand/Experiments/R6/Editor/ProjectDashboard.cs
+index aa20f112..6ffe5eff 100644
+--- a/Assets/VirtualHand/Experiments/R6/Editor/ProjectDashboard.cs
++++ b/Assets/VirtualHand/Experiments/R6/Editor/ProjectDashboard.cs
+@@ -26,7 +26,7 @@ namespace Neuralife.R6.Editor
+             "选择 Keyboard 或 Piano，打开 Hand controls。",
+             "选择人体外观，逐侧调节关节或足部目标。",
+             "检查页面输入来源。头向演示不能作为眼动记录。",
+-            "仅操作虚拟底盘。坐姿展示另见 Orbit 菜单。",
++            "Orbit 对照。E50 预览使用上方单独入口。",
+             "使用模拟输入，进入训练前核对标定。",
+             "选择手动或模拟点输入，不连接设备。",
+             "使用内置仿真，历史 EEG 需独立验证授权数据包。",
+@@ -42,8 +42,7 @@ namespace Neuralife.R6.Editor
+                 throw new InvalidDataException("桌面入口名称、场景与操作提示必须逐项对应");
+             Debug.Log("[Unified] verified dashboard entries="+paths.Length);
+         }
+-        string version;
+-        void OnFocus(){version=UnifiedBuild.Branch()+"   "+UnifiedBuild.Revision();}
++        void OnFocus(){revision=UnifiedBuild.Branch()+"   "+UnifiedBuild.Revision();}
+         static readonly string[] Pages = {"A EMG","B Door","C Sponge","D Key","E Reach","F Exo"};
+         [SerializeField] int tab, scene, task, vr, feed, page, module;
+         Vector2 scroll;
+@@ -51,7 +50,7 @@ namespace Neuralife.R6.Editor
+         static ProjectDashboard(){EditorApplication.playModeStateChanged += State;}
+         [MenuItem("Neuralife/00. Project Dashboard",false,0)]
+         static void ShowDesk(){GetWindow<ProjectDashboard>("Neuralife");}
+-        void OnEnable(){revision=UnifiedBuild.Revision();}
++        void OnEnable(){OnFocus();}
+         static void State(PlayModeStateChange state)
+         {
+             if(state==PlayModeStateChange.EnteredEditMode){
+@@ -94,7 +93,7 @@ namespace Neuralife.R6.Editor
+             if(EditorApplication.isPlayingOrWillChangePlaymode)return;
+             if(tab==0){
+                 if(scene==0)SessionState.SetString(Pending,HandTaskShelf.Items.Where(i=>i.path==HandTaskShelf.Desk).ElementAt(task).action);
+-                if(scene==8)SessionState.SetString(Pending,"RH5/"+feed);
++                if(SelectedPath==UnifiedDesk.ArmPath)SessionState.SetString(Pending,"RH5/"+feed);
+             }
+             EditorApplication.isPlaying=true;
+         }
+@@ -108,14 +107,13 @@ namespace Neuralife.R6.Editor
+             var playing=EditorApplication.isPlayingOrWillChangePlaymode;
+             EditorGUILayout.HelpBox((playing?"运行或切换中   ":"编辑中   ")+UnityEngine.SceneManagement.SceneManager.GetActiveScene().name+
+                 "    •    "+EditorUserBuildSettings.activeBuildTarget+"    •    未经人工验收",MessageType.Info);
+-            EditorGUILayout.SelectableLabel(version,GUILayout.Height(20));
+             using(new EditorGUI.DisabledScope(playing)){
+                 tab=GUILayout.Toolbar(tab,new[]{"桌面模拟","VR 场景","研究与康复","外骨骼与遥操作"});
+                 GUILayout.Space(8);
+                 if(tab==3){
+                     EditorGUILayout.HelpBox("仅限软件模拟 · F5 重开面板 · 退出前请导出。七轴臂使用原场景。",MessageType.Info);
+                     for(int i=0;i<DualPanel.Titles.Length;i++){
+-                        if(!GUILayout.Button(DualPanel.Titles[i],GUILayout.Height(30)))continue;
++                        if(!GUILayout.Button("EX0"+(i+1)+"  "+DualPanel.Titles[i],GUILayout.Height(30)))continue;
+                         if(!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())break;
+                         if(i==4)EditorSceneManager.OpenScene(UnifiedDesk.ArmPath);
+                         else {
+@@ -134,9 +132,15 @@ namespace Neuralife.R6.Editor
+                     EditorGUILayout.HelpBox("打开后按 Play。EEG / EMG 离线诊断与共享控制检查见 Research Hub。",MessageType.None);
+                 }else{
+                     if(tab==0){
++                        if(GUILayout.Button("E50 轮椅预览   /   桌面模拟 · 未标定",GUILayout.Height(30)) &&
++                            EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()){
++                            EditorSceneManager.OpenScene(UnifiedDesk.ChairPath);
++                            SessionState.SetBool("Neuralife.E50Once",true);
++                            EditorApplication.isPlaying=true;
++                        }
+                         scene=EditorGUILayout.Popup("虚拟模块",scene,UnifiedDesk.Names);
+                         if(scene==0)task=EditorGUILayout.Popup("桌面任务",task,HandTaskShelf.Items.Where(i=>i.path==HandTaskShelf.Desk).Select(i=>i.code+"   "+i.title).ToArray());
+-                        if(scene==8)feed=EditorGUILayout.Popup("输入源",feed,new[]{"手动","模拟点"});
++                        if(SelectedPath==UnifiedDesk.ArmPath)feed=EditorGUILayout.Popup("输入源",feed,new[]{"手动","模拟点"});
+                         EditorGUILayout.HelpBox(Tips[scene],MessageType.None);
+                     }else{
+                         vr=EditorGUILayout.Popup("PICO",vr,new[]{"裸手","双臂","五项生活任务","手套 VR"});
+diff --git a/Assets/VirtualHand/Experiments/R6/Editor/UnifiedBuild.cs b/Assets/VirtualHand/Experiments/R6/Editor/UnifiedBuild.cs
+index 81606c61..4392c5e6 100644
+--- a/Assets/VirtualHand/Experiments/R6/Editor/UnifiedBuild.cs
++++ b/Assets/VirtualHand/Experiments/R6/Editor/UnifiedBuild.cs
+@@ -77,7 +77,9 @@ public static class UnifiedBuild
+         var xr=XRGeneralSettingsPerBuildTarget.XRGeneralSettingsForBuildTarget(BuildTargetGroup.Standalone);
+         var manager=xr?xr.Manager:null;
+         var providers=manager?manager.activeLoaders.ToList():null;
++        string originalVersion=PlayerSettings.bundleVersion;
+         try{
++            if(sha.Length==40)PlayerSettings.bundleVersion="1.0+"+sha;
+             if(manager && !manager.TrySetLoaders(new List<XRLoader>()))
+                 throw new InvalidOperationException("Cannot isolate the desktop XR loader list");
+             Generate("Neuralife",root=>{CameraForGui();var desk=root.AddComponent<UnifiedDesk>();desk.revision=sha;desk.branch=branch;});
+@@ -93,6 +95,7 @@ public static class UnifiedBuild
+             foreach(var script in workers) File.Copy(script,Path.Combine(signal,Path.GetFileName(script)),false);
+             Debug.Log("[UnifiedBuild] "+sha+" "+list.Count+" scenes "+report.summary.totalSize+" bytes");
+         }finally{
++            PlayerSettings.bundleVersion=originalVersion;
+             if(manager && !manager.TrySetLoaders(providers))Debug.LogError("Cannot restore desktop XR loaders");
+             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
+             AssetDatabase.DeleteAsset(tmp);
+diff --git a/Assets/VirtualHand/Experiments/R6/Neuralife.R6.asmdef b/Assets/VirtualHand/Experiments/R6/Neuralife.R6.asmdef
+index 5dcfd997..0e7a15d5 100644
+--- a/Assets/VirtualHand/Experiments/R6/Neuralife.R6.asmdef
++++ b/Assets/VirtualHand/Experiments/R6/Neuralife.R6.asmdef
+@@ -1 +1 @@
+-{"name":"Neuralife.R6","references":["Neuralife.Rehab","Neuralife.VirtualHand.Runtime","Neuralife.UpperLimb.Core","Neuralife.VirtualHand.PhysicalGrasp","Neuralife.InspireG2"],"autoReferenced":false}
++{"name":"Neuralife.R6","references":["Neuralife.Rehab","Neuralife.VirtualHand.Runtime","Neuralife.UpperLimb.Core","Neuralife.VirtualHand.PhysicalGrasp","Neuralife.InspireG2","Neuralife.Wheelchair"],"autoReferenced":false}
+diff --git a/Assets/VirtualHand/Experiments/R6/Shared/DualPanel.cs b/Assets/VirtualHand/Experiments/R6/Shared/DualPanel.cs
+index a566c63f..b2711ade 100644
+--- a/Assets/VirtualHand/Experiments/R6/Shared/DualPanel.cs
++++ b/Assets/VirtualHand/Experiments/R6/Shared/DualPanel.cs
+@@ -32,7 +32,7 @@ namespace Neuralife.Integration
+         [Serializable] public class Pack {public string version,revision;public Pair[] cases;}
+         [Serializable] public class InputRow {
+             public int seq,ms,side;
+-            public float[] wrist,controls;
++            public float[] wrist,controls,rotation;
+             public string command;
+         }
+         [Serializable] public class Snapshot {
+@@ -64,6 +64,7 @@ namespace Neuralife.Integration
+         float clock,accum;
+         public bool Recording {get;private set;}
+         public readonly float[] Wrist={-.07f,.05f,.03f};
++        readonly BPractice practice;
+         double elapsed;
+         public void BeginCapture(){
+             if(Page!=0||Recording||State.stopped||State.sealedPath||State.missing)return;
+@@ -79,6 +80,7 @@ namespace Neuralife.Integration
+             State.recorded.Add(new InputRow{seq=State.recorded.Count,ms=ms,side=State.side,
+                 controls=(float[])State.controls.Clone(),wrist=(float[])Wrist.Clone(),
+                 command=curl>.05f?"CLOSE":"OPEN"});
++            practice.Rotation(State.recorded[State.recorded.Count-1]);
+         }
+         public void Seal(){
+             if(!Recording||State.recorded.Count<2)return;
+@@ -97,7 +99,7 @@ namespace Neuralife.Integration
+         string message="";
+         public DualPanel(int page,string revision) {
+             if(page<0||page>=Titles.Length||page==4)throw new ArgumentOutOfRangeException();
+-            Page=page;
++            Page=page;practice=new BPractice(this);
+             var resource=Resources.Load<TextAsset>("DualExamples");
+             if(!resource)throw new InvalidDataException("缺少 DualExamples");
+             Data=JsonUtility.FromJson<Pack>(resource.text);
+@@ -120,7 +122,7 @@ namespace Neuralife.Integration
+         }
+         public int End=>Mathf.Max(Current.R.rows[Current.R.rows.Length-1].ms,Current.T.rows[Current.T.rows.Length-1].ms);
+         public void Seek(int ms){if(State.stopped)return;State.ms=Mathf.Clamp(ms,0,End); clock=State.ms;}
+-        public void Stop(){Recording=false;Playing=false;State.stopped=true;message="停止锁定 · F5 新建试次";}
++        public void Stop(){practice.Stop();Recording=false;Playing=false;State.stopped=true;message="停止锁定 · F5 新建试次";}
+         public void Toggle(){if(!State.stopped)Playing=!Playing;}
+         float[] Commands()=>HandSyncTrial.Map(model,SeatedHandSide.Right,HandSyncTrial.Channels,State.controls);
+         public void Clutch(){
+@@ -135,6 +137,7 @@ namespace Neuralife.Integration
+         }
+         public void Advance(float seconds){
+             if(State.stopped)return;
++            practice.Advance(seconds);
+             AdvanceCapture(seconds);
+             if(Playing){
+                 clock+=seconds*1000;
+@@ -165,6 +168,7 @@ namespace Neuralife.Integration
+             var check=JsonUtility.FromJson<Snapshot>(File.ReadAllText(path));
+             if(check.session!=State.session||check.pair.R.hash!=Current.R.hash||check.ms!=State.ms)
+                 throw new InvalidDataException("导出回读失败");
++            if(root==Application.persistentDataPath)BPractice.SaveCapture(check);
+             return path;
+         }
+         static void Bar(float value,float max,Color color){
+@@ -213,6 +217,7 @@ namespace Neuralife.Integration
+                 if(GUILayout.Button("合拢模板"))Template(.79f);
+                 if(GUILayout.Button("张开模板"))Template(0);
+                 GUILayout.EndHorizontal();
++                practice.WristRotation();
+                 GUILayout.Label($"采样 {State.recorded.Count} 帧    {elapsed:F2} s    限时 60 s · 不补帧");
+                 if(Recording){
+                     if(GUILayout.Button("结束采样"))Seal();
+@@ -294,7 +299,7 @@ namespace Neuralife.Integration
+             GUILayout.Label("外骨骼与遥操作    /    "+Titles[Page]+"    •    F1 返回    F5 重开    请先导出");
+             bool replay=Page==2||Page>=5;
+             GUILayout.Label(State.revision+"    "+State.session.Substring(0,8));
+-            GUILayout.Label((replay?"脚本回放 · 右手 · desk-proxy/1 · "+Data.revision.Substring(0,8)+" · "+Current.R.policy:"手动 · 模拟反馈 · 辅助关")+"   仅限本地模拟");
++            GUILayout.Label((practice.Visible?(Page==5?"离线重算 · 只读":"手动仿真 · 逐关节"):replay?"样例回放 · 右手 · 五指聚合 · desk-proxy/1 · "+Data.revision.Substring(0,8)+" · "+Current.R.policy:"手动 · 模拟反馈 · 辅助关")+"   仅限本地模拟");
+             GUILayout.BeginHorizontal();
+             if(GUILayout.Button("停止并锁定"))Stop();
+             if(GUILayout.Button("导出并回读")){
+@@ -303,7 +308,7 @@ namespace Neuralife.Integration
+             GUILayout.EndHorizontal();
+             GUILayout.Label(message);
+             GUI.enabled=!State.stopped;
+-            if(replay)Playback();else Hand();
++            if(!practice.Draw()){if(replay)Playback();else Hand();}
+             GUI.enabled=true;GUILayout.EndScrollView();GUILayout.EndArea();
+         }
+     }
+diff --git a/Assets/VirtualHand/Experiments/R6/Shared/UnifiedDesk.cs b/Assets/VirtualHand/Experiments/R6/Shared/UnifiedDesk.cs
+index c6913277..4db0503b 100644
+--- a/Assets/VirtualHand/Experiments/R6/Shared/UnifiedDesk.cs
++++ b/Assets/VirtualHand/Experiments/R6/Shared/UnifiedDesk.cs
+@@ -2,6 +2,7 @@ using System;
+ using System.IO;
+ using UnityEngine;
+ using UnityEngine.SceneManagement;
++using Neuralife.Wheelchair;
+ #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+ using Neuralife.VirtualHand.Experiments.PhysicalGrasp;
+ #endif
+@@ -16,13 +17,22 @@ namespace Neuralife.Integration
+             Root+"PhysicalGrasp/PhysicalGraspLab.unity", Root+"UpperLimbCore/NeuralifeUpperLimbLab.unity",
+             Root+"InHandManipulation/InHandManipulationLab.unity",Root+"DexterousInputLab/Scenes/DexterousInputLab.unity",
+             Root+"PhysicalGrasp/LowerBody/NeuralifeLowerLimbLab.unity","Assets/NeuralifeEyeTracking/NeuralifeEyeTrackingLab.unity",
+-            "Assets/Neuralife/Wheelchair/WheelchairIndoor.unity",Root+"RehabGlove/NeuralifeGloveLab.unity",
++            ChairPath,Root+"RehabGlove/NeuralifeGloveLab.unity",
+             ArmPath,Root+"InspireG2/HandSyncLab.unity",
+             Root+"RehabGlove/NeuralifeHandAssessmentLab.unity",Root+"RehabGlove/NeuralifeRehabTrainingLab.unity",
+             Root+"InspireG2/EEGStudio.unity"
+         };
+-        public static readonly string[] Names={"桌面抓握","双臂与手指","掌内操作","键盘与钢琴","双腿与足部","眼动实验 • 桌面","虚拟轮椅","手套评估","RH5 灵巧手","三手联动","手部评估","康复训练","EEG Studio · 离线"};
++        public static readonly string[] Names={"桌面抓握","双臂与手指","掌内操作","键盘与钢琴","双腿与足部","眼动实验 • 桌面","Orbit 轮椅 · 桌面","手套评估","RH5 灵巧手","三手联动","手部评估","康复训练","EEG Studio · 离线"};
+         public string revision,branch;
++        public const string ChairPath="Assets/Neuralife/Wheelchair/WheelchairIndoor.unity";
++        static int ChairIndex=>1+Array.IndexOf(Paths,ChairPath);
++        bool chairE50;
++        void OpenChair(bool e50){
++            if(loading || ChairIndex<=0)return;
++            WheelchairIndoor.ChooseNextDesktop(e50);
++            Open(ChairIndex);
++            if(!loading)WheelchairIndoor.CancelDesktopSelection();
++        }
+         public const string ArmPath=Root+"InspireG2/InspireG2Lab.unity";
+         static int ArmIndex=>1+Array.IndexOf(Paths,ArmPath);
+         static UnifiedDesk active;
+@@ -110,6 +120,11 @@ namespace Neuralife.Integration
+         }
+         System.Collections.IEnumerator Start(){
+             string[] args=Environment.GetCommandLineArgs();
++            if(Array.IndexOf(args,"--e50")>=0 || Array.IndexOf(args,"--wheelchair-replay")>=0){
++                yield return null;
++                OpenChair(Array.IndexOf(args,"--e50")>=0);
++                yield break;
++            }
+             int option=Array.IndexOf(args,"-neuralifeSmoke");
+             if(option<0||option+1>=args.Length)yield break;
+             string output=args[option+1];
+@@ -138,6 +153,21 @@ namespace Neuralife.Integration
+                 yield return new WaitForSecondsRealtime(.25f);
+             }
+             yield return CheckDual(output);
++            foreach(bool e50 in new[]{true,false}){
++                OpenChair(e50);
++                float until=Time.realtimeSinceStartup+45;
++                while(loading && Time.realtimeSinceStartup<until)yield return null;
++                yield return new WaitForSecondsRealtime(.8f);
++                var room=FindObjectOfType<WheelchairIndoor>();
++                if(!room || room.profile.IsE50!=e50 || room.Authorized || room.DeskPermit(Time.realtimeSinceStartupAsDouble))
++                    Debug.LogError("[Unified] chair startup "+e50);
++                else{
++                    Debug.Log("[Unified] confirmed "+(e50?"E50":"Orbit")+" locked");
++                    CaptureCamera(Path.Combine(output,e50?"E50.png":"Orbit.png"));
++                }
++                ReturnHome();
++                while(loading && Time.realtimeSinceStartup<until)yield return null;
++            }
+             Application.logMessageReceived-=CountError;
+             Debug.Log("[Unified] smoke scenes="+total+" errors="+errors);
+             Application.Quit(errors==0?0:1);
+@@ -201,6 +231,11 @@ namespace Neuralife.Integration
+             if(mode!=LoadSceneMode.Single)return;
+             loading=false;
+             current=scene.buildIndex;
++            if(current==ChairIndex){
++                var room=FindObjectOfType<WheelchairIndoor>();
++                chairE50=room && room.profile.IsE50;
++                Debug.Log("[Unified] vehicle "+(chairE50?"E50 preview":"Orbit"));
++            }
+             if(current==ArmIndex&&armRequested)StartCoroutine(Arm());
+ #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+             shelf.ResetNavigation();
+@@ -219,7 +254,7 @@ namespace Neuralife.Integration
+         void Update(){
+             if(Input.GetKeyDown(KeyCode.F1))ReturnHome();
+             else if(Input.GetKeyDown(KeyCode.F5)){
+-                if(Panel!=null)OpenDual(Panel.Page);else Open(current);
++                if(Panel!=null)OpenDual(Panel.Page);else if(current==ChairIndex)OpenChair(chairE50);else Open(current);
+             }else Panel?.Advance(Time.unscaledDeltaTime);
+         }
+         void OnGUI(){
+@@ -235,10 +270,11 @@ namespace Neuralife.Integration
+             GUILayout.Label("   NEURALIFE     /     研究与康复训练     •     Windows 模拟",new GUIStyle(GUI.skin.label){fontSize=24});
+             GUILayout.Label("     "+branch+"    "+revision+"      F1 返回目录     F5 重开当前场景     切换前请先保存试次");
+             GUILayout.Space(16);
++            if(GUILayout.Button("E50 轮椅预览   /   桌面模拟 · 未标定",GUILayout.Height(34)))OpenChair(true);
+             GUILayout.Label("外骨骼与遥操作    •    仅限本地模拟");
+             for(int i=0;i<DualPanel.Titles.Length;i++){
+                 if(i%3==0)GUILayout.BeginHorizontal();
+-                if(GUILayout.Button(DualPanel.Titles[i],GUILayout.Height(32),GUILayout.Width((width-40)/3)))OpenDual(i);
++                if(GUILayout.Button("EX0"+(i+1)+"  "+DualPanel.Titles[i],GUILayout.Height(32),GUILayout.Width((width-40)/3)))OpenDual(i);
+                 if(i%3==2||i==DualPanel.Titles.Length-1)GUILayout.EndHorizontal();
+             }
+             GUILayout.Space(14);
+@@ -254,7 +290,7 @@ namespace Neuralife.Integration
+             GUILayout.Label(title);
+             for(int i=0;i<names.Length;i++){
+                 if(i%3==0)GUILayout.BeginHorizontal();
+-                if(GUILayout.Button(names[i],GUILayout.Height(36),GUILayout.Width((Mathf.Min(900,Screen.width-24)-40)/3)))Open(start+i);
++                if(GUILayout.Button(names[i],GUILayout.Height(36),GUILayout.Width((Mathf.Min(900,Screen.width-24)-40)/3))){if(start+i==ChairIndex)OpenChair(false);else Open(start+i);}
+ #if UNITY_EDITOR
+                 if(menuRects!=null && Event.current.type==EventType.Repaint)
+                     menuRects[start+i-1]=GUILayoutUtility.GetLastRect();

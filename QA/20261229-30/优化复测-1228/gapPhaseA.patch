@@ -1,0 +1,70 @@
+diff --git a/Assets/VirtualHand/Tests/PlayMode/AdlPresetChecks.cs b/Assets/VirtualHand/Tests/PlayMode/AdlPresetChecks.cs
+index b091bca4..ddbcf326 100644
+--- a/Assets/VirtualHand/Tests/PlayMode/AdlPresetChecks.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/AdlPresetChecks.cs
+@@ -133,6 +133,10 @@ namespace Neuralife.VirtualHand.PlayTests
+    float depth=0, slip=0;
+    var peaks=new System.Collections.Generic.Dictionary<(int item,int hand),
+       (int frame,int mask,int owner,float depth,int vertex,Vector3 local,Vector3 normal,float sampled,int count)>();
++   var previousSurface=new System.Collections.Generic.Dictionary<(int item,int hand),
++      (int step,Matrix4x4 local,float gap,int owner,Vector3 speed)>();
++   var transitions=new System.Collections.Generic.Dictionary<(int item,int hand),
++      (int frame,int priorOwner,float priorGap,float movingGap,float finalGap,Vector3 velocity)>();
+    var owners=new System.Collections.Generic.Dictionary<int,int>();
+    var stepCosts = new System.Collections.Generic.List<(int frame, int owners, double arm, double manual)>(2048);
+    int unsynced=0, peakFrame=0;
+@@ -149,21 +153,41 @@ namespace Neuralife.VirtualHand.PlayTests
+              float.IsNaN(p.MinimumSkinDistanceM)||float.IsInfinity(p.MinimumSkinDistanceM))continue;
+          measured++;
+          depth=Mathf.Max(depth,-p.MinimumSkinDistanceM);
+-         if(p.MinimumSkinDistanceM>=0)continue;
+          var pair=(id,h);
++         bool adjacent=previousSurface.TryGetValue(pair,out var lastSurface) &&
++             lastSurface.step+1==driver.ManualStep;
++         int owner=driver.executor.TryGetBinding(id,out var snapshot)&&snapshot.Valid?(int)snapshot.OwnerHand:-1;
++         var body=item.GetComponent<Rigidbody>();
++         previousSurface[pair]=(driver.ManualStep,item.transform.worldToLocalMatrix,p.MinimumSkinDistanceM,
++             owner,body ? body.velocity : Vector3.zero);
++         if(p.MinimumSkinDistanceM>=0)continue;
+          peaks.TryGetValue(pair,out var peak);
+          peak.count++;
+          if(-p.MinimumSkinDistanceM>peak.depth){
+            peak.depth=-p.MinimumSkinDistanceM;
+            peak.frame=app.Frame;
+            peak.mask=p.SupportMask;
+-           peak.owner=driver.executor.TryGetBinding(id,out var snapshot)&&snapshot.Valid?(int)snapshot.OwnerHand:-1;
++           peak.owner=owner;
++           transitions.Remove(pair);
+            peak.vertex=-1;
+            peak.sampled=float.PositiveInfinity;
+            peak.local=peak.normal=Vector3.zero;
+            if(driver.contactDriver.TryGetLatestAuthorizedPalm((FingerContactHand)h,out var key,out _,out _) &&
+               driver.ManualSampler(h==0 ? SeatedHandSide.Left : SeatedHandSide.Right)
+                 .TryReadAcceptedSkin(key.Epoch,key.Revision,out var skin)){
++             // Compare the two accepted skins in the same previous prop frame.
++             // Then change only the prop pose. These are ordered gap changes,
++             // not estimates of individual forces or of a continuous sweep.
++             if(adjacent){
++               float handGap=float.PositiveInfinity;
++               for(int k=0;k<skin.Count;k++){
++                 var xyz=lastSurface.local.MultiplyPoint3x4(skin[k]);
++                 if(item.TryProjectLocal(xyz,out _,out _,out float distance))
++                   handGap=Mathf.Min(handGap,distance);
++               }
++               transitions[pair]=(app.Frame,lastSurface.owner,lastSurface.gap,handGap,
++                   p.MinimumSkinDistanceM,lastSurface.speed);
++             }
+              var toLocal=item.transform.worldToLocalMatrix;
+              for(int k=0;k<skin.Count;k++){
+                var point=toLocal.MultiplyPoint3x4(skin[k]);
+@@ -235,6 +259,10 @@ namespace Neuralife.VirtualHand.PlayTests
+    }
+    double seconds=Time.realtimeSinceStartupAsDouble-trialStart;
+    Debug.Log($"[ADL Contact] {task} samples={measured} peakOwners={peakBindings} heldObjectTicks={heldTicks} lossWithIntent={lostWithIntent} depthMm={depth*1000:F3} slipMm={slip*1000:F3} duration={seconds:F2} renderFps={times.Count/seconds:F1}");
++   foreach(var entry in transitions){
++     var s=entry.Value;
++     Debug.Log($"[ADL Gap] {task} id={entry.Key.item} hand={entry.Key.hand} frame={s.frame} priorOwner={s.priorOwner} priorMm={1000*s.priorGap:F4} skinDeltaMm={1000*(s.movingGap-s.priorGap):F4} propDeltaMm={1000*(s.finalGap-s.movingGap):F4} finalMm={1000*s.finalGap:F4} priorVelocityMmS={1000*s.velocity:F2}");
++   }
+    foreach(var entry in peaks){
+      var peak=entry.Value;
+      Debug.Log($"[ADL Depth] {task} id={entry.Key.item} hand={entry.Key.hand} frame={peak.frame} owner={peak.owner} mask={peak.mask} depthMm={peak.depth*1000:F4} vertex={peak.vertex} localMm={peak.local*1000:F3} normal={peak.normal:F3} sampleMm={peak.sampled*1000:F4} negative={peak.count}");

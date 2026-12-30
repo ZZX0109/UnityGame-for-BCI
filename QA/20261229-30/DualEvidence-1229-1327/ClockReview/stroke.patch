@@ -1,0 +1,74 @@
+--- a/Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs
+@@ -687,7 +687,16 @@
+             return true;
+         }
+ 
+-        void Update() => RouteMeasuredInput(Time.deltaTime, Time.frameCount);
++        void Update()
++        {
++            // The articulated desk already routes both fingers and wrist via
++            // AdvanceControl in FixedUpdate. Composing the same target in
++            // Update also advances the velocity limiter between skin samples.
++            // Tracked input and non-articulated providers retain their own loop.
++            if (_articulatedPinchWrist && HasManualFinePinchRoute)
++                return;
++            RouteMeasuredInput(Time.deltaTime, Time.frameCount);
++        }
+ 
+         /// <summary>
+         /// Routes the current Unity update step. Production callers share
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+@@ -324,6 +324,7 @@
+                 if(!(controls[i]>=.95f && controls[i]<=1))return false;
+             return true;
+         }
++        public float workingStroke = .009f, pullM=.0005f;
+         const float RegripSeconds=.56f, ReturnStepM=.00075f;
+ 
+         // Project only the inward part of an axial roll. Let the face lift
+@@ -539,7 +540,7 @@
+                     // Reduce lift as the die travels up the fingers. Keep
+                     // the tangential stroke independent of the measured angle.
+                     float liftScale = Mathf.InverseLerp(.02f, .01f, -RelativeSlide);
+-                    var step=Vector3.Cross(Vector3.left,surface-body.position)*(.009f*direction);
++                    var step=Vector3.Cross(Vector3.left,surface-body.position)*(Mathf.Lerp(.009f,workingStroke,1f-liftScale)*direction);
+                     step=RollStroke(step,n);
+                     delta=correction+step+Vector3.up*(.000085f*direction*liftScale);
+                 }
+@@ -548,7 +549,7 @@
+                     // The pinch pads yield slightly along the barrel while the
+                     // middle pad is driving. This reduces tangential shear
+                     // without letting either passive pad drive the target.
+-                    float stroke = .0005f;
++                    float stroke = pullM;
+                     if ((obs.SupportMask & 4) != 0 && j < 2)
+                     {
+                         // The thumb is already near its flexion stop. Give it
+--- a/Assets/VirtualHand/Tests/PlayMode/HoiBilateralControlTests.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/HoiBilateralControlTests.cs
+@@ -305,6 +305,23 @@
+         [UnityTest] public IEnumerator PenLiveSupportAtFirstBand()
+         {
+             yield return OperatorInput(true);
++        }
++
++        static readonly int[] strokeUm = {380,430,470,530};
++        [UnityTest] public IEnumerator ClockPull([ValueSource(nameof(strokeUm))] int stroke)
++        {
++            var op=Object.FindObjectOfType<InHandOperatorRuntime>(true);
++            op.pullM=stroke*1e-6f;
++            Debug.Log($"TRIAL pen {stroke}");
++            yield return OperatorInput(true,true);
++        }
++        static readonly int[] strokeMrad = {10,11,12,13};
++        [UnityTest] public IEnumerator ClockStroke([ValueSource(nameof(strokeMrad))] int stroke)
++        {
++            var op=Object.FindObjectOfType<InHandOperatorRuntime>(true);
++            op.workingStroke=stroke*.001f;
++            Debug.Log($"TRIAL die {stroke}");
++            yield return OperatorInput(false,true);
+         }
+ 
+         [UnityTest] public IEnumerator ContinuousDieRoll() => OperatorInput(false,true);

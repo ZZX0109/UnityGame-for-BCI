@@ -1,0 +1,94 @@
+--- a/Assets/VirtualHand/Experiments/ContactGrasp/DexterousInputLab/DesktopHandCollision.cs
++++ b/Assets/VirtualHand/Experiments/ContactGrasp/DexterousInputLab/DesktopHandCollision.cs
+@@ -138,13 +138,14 @@
+             rightTarget = right;
+         }
+ 
+-        // A key stroke is vertical. On a diagonal YZ separating plane, let the
+-        // wrists slide along the length of the keys instead of pushing a tip up
+-        // or sideways into another lane. dot(correction, normal) stays one.
++        // Keep a stroke in its lane. Both YZ and XZ support planes can absorb
++        // contact along the length of a key. A normal-only XZ correction would
++        // turn a blocked depth request into lateral motion across adjacent keys.
++        // Pure X and Y faces still stop the stroke. dot(correction, normal) is one.
+         // Re-sweep the new path against all regions, including both forearms.
+         internal static Vector3 SlideDirection(Vector3 normal, bool piano)
+         {
+-            if (piano && Mathf.Abs(normal.z) > 0.5f && Mathf.Abs(normal.y) > 0.5f)
++            if (piano && Mathf.Abs(normal.z) > 0.5f)
+                 return Vector3.forward / normal.z;
+             return normal;
+         }
+--- a/Assets/VirtualHand/Tests/PlayMode/CODEXH12005ScenePlayModeTests.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/CODEXH12005ScenePlayModeTests.cs
+@@ -2117,6 +2117,8 @@
+             Log(0, leftKey, leftDigit);
+             Log(1, rightKey, rightDigit);
+             Debug.Log("[ConcurrentRouter] " + router.ExportDiagnostics());
++            if (router.Mode == DexterousInputLabMode.Piano)
++                R24KeyboardSurfacePlayModeTests.LogChordClearance(router,leftKey,leftDigit,rightKey,rightDigit);
+         }
+ 
+         private static IEnumerator MoveTwoFingerTipsToPoints(
+--- a/Assets/VirtualHand/Tests/PlayMode/R24KeyboardSurfacePlayModeTests.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/R24KeyboardSurfacePlayModeTests.cs
+@@ -70,6 +70,20 @@
+                     Assert.AreEqual(.010f,end.y,1e-6f);
+                     Assert.AreEqual(0f,end.x,1e-6f);
+                     Assert.Greater(end.z*sign,.030f);
++                    // Keep pressure against an XZ slope. The next blocked
++                    // depth request must not progressively change the key lane.
++                    start = new Vector3(.025f,0f,sign*.018f);
++                    for (int step=0; step<24; ++step)
++                    {
++                        end = new Vector3(.025f,0f,sign*(.010f-step*.005f));
++                        DesktopHandCollision.LimitMotion(shape,shape,left,start,ref left,ref end,piano:true);
++                        Assert.AreEqual(Vector3.zero,left);
++                        Assert.AreEqual(.025f,end.x,1e-6f);
++                        Assert.AreEqual(0f,end.y,1e-6f);
++                        Assert.Greater(end.z*sign,.015f);
++                        Assert.False(DesktopHandCollision.Overlaps(shape,shape,end-left));
++                        start = end;
++                    }
+                     var vertical = new Vector3(0f,.05f,0f);
+                     end = Vector3.zero;
+                     DesktopHandCollision.LimitMotion(shape,shape,left,vertical,ref left,ref end,piano:true);
+@@ -272,6 +286,38 @@
+             return new DisplayedSkin(shape, bounds, palmBounds, origin);
+         }
+ 
++        // Called only after a failed piano observation window. Evaluate the
++        // captured skins at hypothetical offsets without moving either hand.
++        // This is a broad-phase feasibility check, never contact or score.
++        internal static void LogChordClearance(HostContactBatchRouter router,
++            GraspGeometryTarget leftKey, FingerContactFinger leftDigit,
++            GraspGeometryTarget rightKey, FingerContactFinger rightDigit)
++        {
++            var board = router.board;
++            var ls = router.handSamplers[0];
++            var rs = router.handSamplers[1];
++            if (!ls.TryGetTipTransform(leftDigit, out var lt, out _) ||
++                !rs.TryGetTipTransform(rightDigit, out var rt, out _)) return;
++            var l = ReadDisplayedSkin(ls.skinRenderer,board);
++            var r = ReadDisplayedSkin(rs.skinRenderer,board);
++            var desired = r.Origin - l.Origin + board.InverseTransformVector(
++                rightKey.transform.position-rt.position - (leftKey.transform.position-lt.position));
++            var along = board.InverseTransformVector(rightKey.transform.forward);
++            float halfDepth = rightKey.boxSizeM.z*.5f;
++            int span = Mathf.FloorToInt((halfDepth+leftKey.boxSizeM.z*.5f)*1000f);
++            int nearest=span+1, first=-1, last=-1, count=0;
++            for (int i=-span; i<=span; ++i)
++            {
++                if (DesktopHandCollision.Overlaps(l.Shape,r.Shape,desired+along*(i*.001f))) continue;
++                if (count == 0) first=i;
++                if (Mathf.Abs(i) < Mathf.Abs(nearest)) nearest=i;
++                last=i;
++                count++;
++            }
++            Debug.Log($"[ChordClearance] centerDeltaMm={desired*1000:F3} tested=±{span}mm " +
++                $"clearOffsets={count} firstMm={first} lastMm={last} closestMm={nearest} oneKeyHalfMm={halfDepth*1000:F2}");
++        }
++
+         private static IEnumerator Press(IntegratedDexterousInputLabDriver driver, char character,
+             FingerContactHand hand, string screenshot)
+         {

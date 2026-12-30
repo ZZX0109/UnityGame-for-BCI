@@ -1,0 +1,27 @@
+diff --git a/Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs b/Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs
+index ee4989a2..1470e063 100644
+--- a/Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs
+@@ -1209,6 +1209,7 @@ namespace Neuralife.VirtualHand
+         // restore it before returning. The router still owns all pose writes.
+         readonly float[] probeControls=new float[20];
+         readonly Vector3[] columns=new Vector3[4];
++        float peakDrift; int probeTick;
+         public bool TryPlanPadMotion(int digit,Transform tip,Vector3 point,Vector3 delta,float[] result)
+             => TryPlanPadMotion(digit,tip,point,delta,result,0f,1f);
+ 
+@@ -1223,6 +1224,14 @@ namespace Neuralife.VirtualHand
+             Array.Copy(_current,probeControls,20);
+             try
+             {
++                ApplyNative(_current);
++                var origin=tip.TransformPoint(anchor);
++                float drift=Vector3.Distance(origin,point);
++                if(drift>peakDrift || ++probeTick%2048==0)
++                {
++                    peakDrift=Mathf.Max(peakDrift,drift);
++                    Debug.Log($"JAC {digit} peak={peakDrift:R} drift={drift:R}");
++                }
+                 for(int i=0;i<4;i++)
+                 {
+                     int k=first+i;

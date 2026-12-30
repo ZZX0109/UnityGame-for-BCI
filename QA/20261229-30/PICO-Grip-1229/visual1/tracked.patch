@@ -1,0 +1,819 @@
+diff --git a/Assets/VirtualHand/Experiments/BareHandFreedom/DailyGripTrace.cs b/Assets/VirtualHand/Experiments/BareHandFreedom/DailyGripTrace.cs
+index 0569bf61..c47c957a 100644
+--- a/Assets/VirtualHand/Experiments/BareHandFreedom/DailyGripTrace.cs
++++ b/Assets/VirtualHand/Experiments/BareHandFreedom/DailyGripTrace.cs
+@@ -23,6 +23,9 @@ namespace Neuralife.VirtualHand
+         {
+             public double now, received, ageMs, stamp, anchorTime;
+             public long dyn, sourceEpoch, epoch, revision, interrupts;
++            public int recoveryMs, weakMask, causeSide, causeObject;
++            public bool protection, collateral;
++            public string recovery, observation;
+             public ulong physics, generation, record;
+             public int side, count, bits, validDigits, mask, support, down, up, cancel, id, previousId;
+             public bool focused, running, visible, wristValid, fresh, bound, validBinding, eligible, proposed, accepted;
+@@ -37,8 +40,11 @@ namespace Neuralife.VirtualHand
+             // Dynamic + physical samples, two sides. Keep pre-roll even after a window ends.
+             readonly Snapshot[] rows = new Snapshot[2048];
+             readonly string prefix;
+-            int next, count, sequence;
+-            double start = -1;
++            // Freeze completed windows in bounded memory. Avoid disk IO and
++            // serializing the executor while the user is moving a held body.
++            readonly Snapshot[] saved = new Snapshot[2048];
++            int next, count, sequence, stored, clipped;
++            double start = -1, latest = -1;
+             bool off;
+             internal Trace(string path) { prefix=path; }
+             internal void Add(Snapshot row)
+@@ -47,11 +53,26 @@ namespace Neuralife.VirtualHand
+                 rows[next]=row;
+                 next=(next+1)%rows.Length;
+                 count=Math.Min(count+1,rows.Length);
+-                if (row.signal!=null && start<0) start=row.now;
++                if (!string.IsNullOrEmpty(row.signal))
++                {
++                    if (start<0) start=row.now;
++                    latest=row.now;
++                }
+             }
+-            internal void Poll(double now, PhysicalGraspExecutor executor)
++
++            internal void Poll(double now, PhysicalGraspExecutor executor, bool held)
+             {
+-                if (start>=0 && now-start>=.5) Write(now,executor,"window");
++                if (off || start<0 || now-latest<.5) return;
++                if (!held) { Write(now,executor,"window"); return; }
++                // Preserve a full first-cause window even in a long static hold.
++                for(int j=0;j<count;j++)
++                {
++                    var r=rows[(next+rows.Length-count+j)%rows.Length];
++                    if(r.now<start-.5)continue;
++                    if(stored<saved.Length) saved[stored++]=r;
++                    else clipped++;
++                }
++                start=latest=-1;
+             }
+             internal void Write(double now, PhysicalGraspExecutor executor, string end)
+             {
+@@ -62,6 +83,7 @@ namespace Neuralife.VirtualHand
+                 {
+                     using (var file=new StreamWriter(path+".jsonl",false))
+                     {
++                        for (int j=0;j<stored;j++) file.WriteLine(JsonUtility.ToJson(saved[j]));
+                         for (int j=0;j<count;j++)
+                         {
+                             var r=rows[(next+rows.Length-count+j)%rows.Length];
+@@ -70,14 +92,15 @@ namespace Neuralife.VirtualHand
+                     }
+                     if (executor && executor.Records.Count!=0)
+                         File.WriteAllText(path+".executor.ndjson",executor.BuildNdjson());
+-                    Debug.Log("[DailyGrip] "+path+".jsonl end="+end+" postMs="+(now-mark)*1000);
++                    Debug.Log("[DailyGrip] "+path+".jsonl end="+end+" clipped="+clipped+" postMs="+(now-(latest>=0?latest:mark))*1000);
+                 }
+                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                 {
+                     off=true;
+                     Debug.LogWarning("[DailyGrip] recording disabled: "+e.Message);
+                 }
+-                start=-1;
++                start=latest=-1;
++                stored=clipped=0;
+                 if (end!="window") count=next=0;
+             }
+         }
+@@ -115,6 +138,10 @@ namespace Neuralife.VirtualHand
+             Hand h=hands[side];
+             bool sample=phase=="sample" && h.fresh;
+             var r=new Snapshot {
++                protection=protection,recoveryMs=practiceMs,weakMask=sample?h.weakMask:0,
++                recovery=h.guard.Pending==DailyGripGuard.Kind.None?null:
++                    h.guard.Pending==DailyGripGuard.Kind.Anchor?"anchor":"support",
++                causeSide=FaultSide,causeObject=FaultObject,
+                 now=now,phase=phase,source=offline?"REPLAY":"LIVE",task=task,side=side,focused=focused,
+                 running=running,visible=world.Tracking[side],dyn=dyn,sourceEpoch=sourceEpoch,epoch=h.identity.Epoch,
+                 revision=h.identity.Revision,stamp=h.stamp,physics=world.Executor.LastPhysicsStepSequence,
+@@ -128,6 +155,8 @@ namespace Neuralife.VirtualHand
+             };
+             r.wristValid=f.TryGetJoint(XRHandJointID.Wrist,out r.wrist);
+             r.validDigits=DigitMask(r.bits);
++            r.observation=!focused?"FocusLost":!running?"SessionLost":r.count==0?"TrackingLost":
++                r.count<26?"Partial":sample?"Fresh":phase=="sample"?"NoNewFrame":"Snapshot";
+             r.received=f.ReceivedFrame<0?-1:f.UpdatedAt;
+             r.ageMs=r.received<0 || offline?-1:(now-r.received)*1000;
+             var records=world.Executor.Records;
+@@ -135,7 +164,7 @@ namespace Neuralife.VirtualHand
+             {
+                 var last=records[records.Count-1];
+                 r.record=last.record_sequence;
+-                r.physical=last.terminal;
++                if (last.hand==(side==0?"Left":"Right")) r.physical=last.terminal;
+             }
+             for(int id=1;id<=2;id++)
+             {
+@@ -159,6 +188,14 @@ namespace Neuralife.VirtualHand
+                 break;
+             }
+             if (r.id==0) r.id=h.traceOwner>0?h.traceOwner:h.target;
++            r.collateral=phase=="before-clear" && r.bound && FaultObject>0 && FaultObject!=r.id;
++            if(phase=="physics" && r.previousId>0 && !r.bound)
++                r.signal="ConstraintLost";
++            if(!r.bound && phase=="sample" && h.proposed)
++            {
++                r.candidate=h.attempt;
++                r.anchor=h.before;
++            }
+             if (r.id>0 && world.Bodies.TryGetValue(r.id,out var rb))
+             {
+                 r.actual=new Pose(rb.position,rb.rotation);
+diff --git a/Assets/VirtualHand/Experiments/BareHandFreedom/DailyInteraction.cs b/Assets/VirtualHand/Experiments/BareHandFreedom/DailyInteraction.cs
+index 849e4edd..200c42c8 100644
+--- a/Assets/VirtualHand/Experiments/BareHandFreedom/DailyInteraction.cs
++++ b/Assets/VirtualHand/Experiments/BareHandFreedom/DailyInteraction.cs
+@@ -50,9 +50,12 @@ namespace Neuralife.VirtualHand
+ 
+         internal void Sample(BareHandDualArmRig rig, Pose? head)
+         {
++            Feedback=null;
++            BlockScore=false;
+             for (int i=0; i<2; ++i)
+             {
+                 var h = hands[i];
++                h.weakMask=0;
+                 h.motion = "idle";
+                 h.action=h.refusal=h.cause=null;
+                 h.down=h.up=h.cancel=h.eventId=h.measured=0;
+@@ -86,10 +89,72 @@ namespace Neuralife.VirtualHand
+                 bool visible = h.skin.skinRenderer.enabled && h.frame.IsTracked;
+                 world.Tracking[i] = visible;
+                 if (visible) foreach (var tip in h.tipBones) tips.Add(tip.position);
+-                if (h.fresh) h.Observe(host, world, visible);
++                if (h.fresh) h.Observe(host, world, visible,protection?practiceMs:0,Clock(h));
+             }
+             if (world.Tips.Length != tips.Count) world.Tips = new Vector3[tips.Count];
+             tips.CopyTo(world.Tips);
++            Drain();
++            if (Fault!=null) return;
++            for(int id=1;id<=2;id++)
++            {
++                if(!bound.Contains(id)) continue;
++                if (!world.Executor.TryGetBinding(id, out var binding))
++                {
++                    Fault = "Binding lost";
++                    return;
++                }
++                var h = hands[(int)binding.OwnerHand];
++                h.bindingGeneration=binding.BindingGeneration;
++                if(h.fresh && h.guard.Pending!=DailyGripGuard.Kind.None && !h.Supported(id,world) &&
++                    h.weakMask==0 && h.trend=="opening") h.guard.Reset();
++                if(protection && h.guard.Expired(Clock(h)))
++                {
++                    // A natural Up or Cancel already drained above takes priority.
++                    if(world.Tray) {Stop("Recovery timeout",id,(int)binding.OwnerHand);return;}
++                    h.refusal="RecoveryTimeout";
++                    OwnerLost(id,h,binding.SourceEpoch);
++                    if(Fault!=null)return;
++                    continue;
++                }
++                if (!h.fresh || !world.Tracking[(int)binding.OwnerHand]) continue;
++                // During the Up debounce, keep the last accepted anchor instead
++                // of pulling a released pen/cap along with the departing wrist.
++                if (!h.Supported(id,world))
++                {
++                    h.reference=default;
++                    BlockScore=true;
++                    Feedback="抓握不稳";
++                    if(h.weakMask==0 && h.guard.Pending==DailyGripGuard.Kind.Support) h.guard.Reset();
++                    continue;
++                }
++                Pose proposal=h.palm;
++#if UNITY_EDITOR
++                if (TestAnchor!=null) proposal=TestAnchor(id,proposal);
++#endif
++                h.proposed=true;
++                h.attempt=new Pose(proposal.position+proposal.rotation*binding.PalmRelativePositionM,
++                    proposal.rotation*binding.PalmRelativeRotationXyzw);
++                h.before=new Pose(binding.DesiredWorldPositionM,binding.DesiredWorldRotationXyzw);
++                h.accepted=world.Executor.UpdateAuthorizedAnchor(h.identity, proposal, h.stamp, out var refusal);
++                if (!h.accepted) h.refusal=refusal.ToString();
++                GuardedAnchor(h,id,binding,proposal);
++                if (Fault!=null) return;
++                if (!h.accepted) continue;
++                if (!world.Tray && !(world.Knife && id == 2)) h.DriveFingers(world, binding);
++            }
++            if(Feedback==null)
++            {
++                if(bound.Count>0)
++                    Feedback=hands[0].guard.Pending!=DailyGripGuard.Kind.None ||
++                        hands[1].guard.Pending!=DailyGripGuard.Kind.None?"抓握不稳":"已抓稳";
++                else if(hands[0].mask!=0 || hands[1].mask!=0 || hands[0].target!=0 || hands[1].target!=0)
++                    Feedback="接触中";
++            }
++            rig.DisplayContacts(world);
++        }
++
++        void Drain()
++        {
+             foreach (var edge in host.DrainFingerContactEvents())
+             {
+                 var h = hands[(int)edge.Hand];
+@@ -111,43 +176,19 @@ namespace Neuralife.VirtualHand
+                 var body = world.Bodies[t.ObjectId];
+                 var obs = new GraspConstraintObservation(h.identity, new Pose(body.position, body.rotation), h.palm);
+                 var result = mapper.Submit(t, obs);
+-                if (!result.Accepted) { Fault = result.Refusal.ToString(); return; }
++                if (!result.Accepted) { Stop(result.Refusal.ToString(),t.ObjectId,(int)t.OwnerHand); return; }
+                 world.ReleasedNormally[t.ObjectId] = t.Type == GraspTransitionType.GraspReleased &&
+                     world.Tracking[(int)t.OwnerHand];
++                if(!t.HasOwner && t.Type!=GraspTransitionType.GraspReleased)
++                {
++                    BlockScore=true;
++                    if(world.Tray && protection) { Stop("Tray support lost",t.ObjectId,(int)t.OwnerHand); return; }
++                }
+                 if (t.HasOwner) bound.Add(t.ObjectId);
+                 else bound.Remove(t.ObjectId);
++                h.guard.Reset();
+                 h.reference = default;
+             }
+-            foreach (int id in bound)
+-            {
+-                if (!world.Executor.TryGetBinding(id, out var binding))
+-                {
+-                    Fault = "Binding lost";
+-                    return;
+-                }
+-                var h = hands[(int)binding.OwnerHand];
+-                if (!h.fresh || !world.Tracking[(int)binding.OwnerHand]) continue;
+-                // During the Up debounce, keep the last accepted anchor instead
+-                // of pulling a released pen/cap along with the departing wrist.
+-                if (!h.Supported(id,world)) { h.reference = default; continue; }
+-                Pose proposal=h.palm;
+-#if UNITY_EDITOR
+-                if (TestAnchor!=null) proposal=TestAnchor(id,proposal);
+-#endif
+-                h.proposed=true;
+-                h.attempt=new Pose(proposal.position+proposal.rotation*binding.PalmRelativePositionM,
+-                    proposal.rotation*binding.PalmRelativeRotationXyzw);
+-                h.before=new Pose(binding.DesiredWorldPositionM,binding.DesiredWorldRotationXyzw);
+-                h.accepted=world.Executor.UpdateAuthorizedAnchor(h.identity, proposal, h.stamp, out var refusal);
+-                if (!h.accepted)
+-                {
+-                    h.refusal=refusal.ToString();
+-                    Fault = h.refusal;
+-                    return;
+-                }
+-                if (!world.Tray && !(world.Knife && id == 2)) h.DriveFingers(world, binding);
+-            }
+-            rig.DisplayContacts(world);
+         }
+ 
+         internal bool LostBinding()
+@@ -202,7 +243,35 @@ namespace Neuralife.VirtualHand
+                         throw new InvalidOperationException(skin.ResolveError);
+             }
+ 
+-            internal void Observe(VirtualHandHost host, DailyWorld w, bool visible)
++            internal int weakMask;
++            internal readonly DailyGripGuard guard=new DailyGripGuard();
++            internal long scoredRevision,scoredEpoch;
++            internal ulong bindingGeneration;
++
++            // Only already-confirmed digits on a continuously owned vessel are
++            // eligible. Never feed a synthetic distance, a new Down or a foreign item.
++            int Retainable(DailyWorld world, int id, int ms, double now)
++            {
++                if(ms==0 || !world.Vessels || world.Tray || id<1 || id>2 || world.Fine[id] ||
++                   (mask&1)==0 || (measured&1)==0 || trend=="opening" ||
++                   !world.Executor.TryGetBinding(id,out var b) || !b.Valid || b.OwnerHand!=identity.Hand ||
++                   b.SourceEpoch!=identity.Epoch || identity.Revision<=b.SourceRevision ||
++                   b.AnchorTimestampS>=stamp || guard.Pending==DailyGripGuard.Kind.Anchor) return 0;
++                int use=0;
++                for(int i=0;i<5;i++)
++                {
++                    if((mask&measured&(1<<i))==0 || !best[i].Valid || best[i].ObjectId!=id ||
++                       !(best[i].SignedDistance<.005f) ||
++                       i!=0 && !Opposed(best[0].Normal,best[i].Normal)) continue;
++                    use|=1<<i;
++                }
++                if((use&1)==0 || use==1 || Supported(id,world))return 0;
++                if(guard.Read(DailyGripGuard.Kind.Support,ms,now,id,b.SourceEpoch,b.BindingGeneration,
++                    identity.Revision,true)!=DailyGripGuard.Outcome.Hold)return 0;
++                return use;
++            }
++
++            internal void Observe(VirtualHandHost host, DailyWorld w, bool visible,int ms,double now)
+             {
+                 ReadTrend();
+                 bool valid = visible && skin.ReadDistalSkin(points, fingers);
+@@ -235,8 +304,14 @@ namespace Neuralife.VirtualHand
+                             if (!bounds.Contains(p)) continue;
+                             ref var candidate = ref best[finger];
+                             if (!w.Surfaces.Grip(col,p,out float gap,out var q,out var normal)) continue;
+-                            if (finger!=0 && !(w.Knife && id==1) && (best[0].ObjectId!=id ||
+-                                best[0].SignedDistance >= .004f || !Opposed(best[0].Normal,normal))) continue;
++                            if (finger!=0 && !(w.Knife && id==1))
++                            {
++                                if(best[0].ObjectId!=id || !Opposed(best[0].Normal,normal)) continue;
++                                if(best[0].SignedDistance>=.004f && !(ms>0 && w.Vessels && !w.Fine[id] &&
++                                    best[0].SignedDistance<.005f && (mask&1)!=0 && (mask&(1<<finger))!=0 &&
++                                    w.Executor.TryGetBinding(id,out var vessel) && vessel.OwnerHand==identity.Hand &&
++                                    vessel.SourceEpoch==identity.Epoch))continue;
++                            }
+                             float depth = (p-q).sqrMagnitude;
+                             if (gap > candidate.SignedDistance || (gap == candidate.SignedDistance && depth >= depths[finger])) continue;
+                             depths[finger] = depth;
+@@ -266,13 +341,15 @@ namespace Neuralife.VirtualHand
+                         }
+                     }
+                 }
++                weakMask=Retainable(w,best[0].ObjectId,ms,now);
+                 // A departing finger keeps its previous object ID for Up debounce.
+                 // A switch to another object produces Cancel, never a fake release.
+                 for (int i=0; i<5; ++i)
+                 {
+                     if (best[i].ObjectId == 0) best[i].ObjectId = previous[i];
+                     else previous[i] = best[i].ObjectId;
+-                    host.SubmitFingerContact(best[i], identity.Epoch, identity.Revision);
++                    if((weakMask&(1<<i))==0 || best[i].SignedDistance<.004f)
++                        host.SubmitFingerContact(best[i], identity.Epoch, identity.Revision);
+                 }
+                 target = best[0].SignedDistance < .004f ? best[0].ObjectId : 0;
+             }
+diff --git a/Assets/VirtualHand/Experiments/BareHandFreedom/DailyPanel.cs b/Assets/VirtualHand/Experiments/BareHandFreedom/DailyPanel.cs
+index ad2d1185..9edd1250 100644
+--- a/Assets/VirtualHand/Experiments/BareHandFreedom/DailyPanel.cs
++++ b/Assets/VirtualHand/Experiments/BareHandFreedom/DailyPanel.cs
+@@ -82,7 +82,7 @@ namespace Neuralife.VirtualHand
+             return before<1.3f && dwell>=1.3f ? idx : -1;
+         }
+ 
+-        public void Show(DailyTaskLab.Activity activity,TaskResult result,DailyWorld world,bool offline,string error)
++        public void Show(DailyTaskLab.Activity activity,TaskResult result,DailyWorld world,bool offline,string error,string feedback=null,bool practice=false)
+         {
+             for (int i=0; i<6; i++)
+                 tabs[i].color = i==hovered ? new Color(.14f,.37f,.6f) :
+@@ -95,7 +95,7 @@ namespace Neuralife.VirtualHand
+             state.text = (offline ? "回放" : "实时") +
+                 (world.Tracked(true) ? "    左手已跟踪" : "    等待左手") +
+                 (world.Tracked(false) ? "    右手已跟踪" : "    等待右手") +
+-                "    " + grip +
++                "    " + (feedback??grip) + (practice?"  Practice":"  Strict") +
+                 (offline ? "" : "    对准按钮停留切换");
+         }
+     }
+diff --git a/Assets/VirtualHand/Experiments/BareHandFreedom/DailyTaskLab.cs b/Assets/VirtualHand/Experiments/BareHandFreedom/DailyTaskLab.cs
+index 2e10a0d5..4c127b62 100644
+--- a/Assets/VirtualHand/Experiments/BareHandFreedom/DailyTaskLab.cs
++++ b/Assets/VirtualHand/Experiments/BareHandFreedom/DailyTaskLab.cs
+@@ -22,6 +22,11 @@ namespace Neuralife.VirtualHand
+         [Tooltip("Blank for OpenXR. For offline playback select an unmodified paired JSONL hand recording.")]
+         public string replayPath;
+         public bool recordMetrics;
++        [Tooltip("Guard isolated candidate rejection. Disable only for original behavior comparisons.")]
++        public bool guardGrip=true;
++        [Tooltip("Practice-only vessel support recovery in milliseconds (0, 30, 50, 65).")]
++        public int practiceRecoveryMs;
++        internal bool Practice => guardGrip && DailyGripGuard.Window(practiceRecoveryMs)>0;
+ 
+         internal DailyWorld World { get; private set; }
+         internal DailyInteraction Interaction { get; private set; }
+@@ -55,7 +60,7 @@ namespace Neuralife.VirtualHand
+                     Offline,terminal);
+             }
+             if (phase=="reset" || phase=="pause" || phase=="stop") trace.Write(now,World.Executor,phase);
+-            else trace.Poll(now,World.Executor);
++            else trace.Poll(now,World.Executor,World.Held(1)||World.Held(2));
+         }
+ 
+         int variant, steps;
+@@ -74,6 +79,8 @@ namespace Neuralife.VirtualHand
+                 initialTask = (Activity)Mathf.Clamp(intent.Call<int>("getIntExtra", "dailyTask", (int)initialTask),0,4);
+                 if (intent.Call<bool>("getBooleanExtra","dailyReplay",false))
+                     replayPath = Path.Combine(Application.persistentDataPath,"hand-contact.jsonl");
++                guardGrip=intent.Call<bool>("getBooleanExtra","dailyGripGuard",guardGrip);
++                practiceRecoveryMs=DailyGripGuard.Window(intent.Call<int>("getIntExtra","dailyPracticeMs",practiceRecoveryMs));
+                 traceEnabled = intent.Call<bool>("getBooleanExtra","dailyGripTrace",false);
+                 recordMetrics = intent.Call<bool>("getBooleanExtra","dailyMetrics",recordMetrics);
+             }
+@@ -181,10 +188,13 @@ namespace Neuralife.VirtualHand
+                 new Vector3(.86f,.044f,.52f),new Color(.28f,.35f,.40f)).GetComponent<Collider>();
+             task.Build(World);
+             World.BindPhysics();
+-            Interaction = new DailyInteraction(Host,World,leftSkin,rightSkin);
++            Host.ConfigureVesselContinuation(Practice && World.Vessels);
++            Interaction = new DailyInteraction(Host,World,leftSkin,rightSkin) {
++                protection=guardGrip,practiceMs=Practice?practiceRecoveryMs:0,replay=Offline
++            };
+             Result = task.Tick(World,0f);
+             panel = new DailyPanel(table,view,font);
+-            panel.Show(Current,Result,World,Offline,Error);
++            panel.Show(Current,Result,World,Offline,Error,Interaction.Feedback,Practice && World.Vessels);
+         }
+ 
+         void Update()
+@@ -222,6 +232,7 @@ namespace Neuralife.VirtualHand
+             }
+             input.IsRunning = Offline ? !Finished : !paused && Application.isFocused &&
+                 source.HandSubsystemRunning && OpenXRUtility.IsSessionFocused;
++            if(!Offline && !input.IsRunning && guardGrip) SuspendSession();
+             if (!positioned && (input.IsRunning || Finished || Application.isEditor))
+             {
+                 positioned = true;
+@@ -263,7 +274,7 @@ namespace Neuralife.VirtualHand
+                 catch (InvalidOperationException e) { Fail(e.Message); }
+             }
+             if (Error!=null) Capture("after-failure");
+-            panel.Show(Current,Result,World,Offline,Error);
++            panel.Show(Current,Result,World,Offline,Error,Interaction.Feedback,Practice && World.Vessels);
+         }
+ 
+         void FixedUpdate()
+@@ -271,7 +282,8 @@ namespace Neuralife.VirtualHand
+             if (World == null || Error != null || Finished || !input.IsRunning) return;
+             World.Executor.PhysicsStep(Time.fixedDeltaTime);
+             Capture("physics");
+-            if (Interaction.LostBinding()) { Fail("Constraint lost"); return; }
++            if (!Interaction.ResolveDrops()) { Fail(Interaction.Fault??"Constraint lost"); return; }
++            if(!Interaction.AllowScore()) return;
+             Result = task.Tick(World,Time.fixedDeltaTime);
+             steps++;
+             if (writer == null) return;
+@@ -344,14 +356,31 @@ namespace Neuralife.VirtualHand
+         {
+             Capture("before-clear",reason);
+             World.Executor.ReleaseAll();
+-            Error = "接触中断，请重置";
++            Error = Interaction.Failure(reason)+"，请重置";
+             Debug.LogWarning("[Daily] " + reason);
+             writer?.Flush();
+         }
+ 
++        // Focus callbacks can arrive between the last Update and a suspended
++        // application. Do not let an old binding cross the session boundary.
++        void SuspendSession()
++        {
++            if (!guardGrip || World==null || Error!=null || Finished || !(World.Held(1)||World.Held(2))) return;
++            input.IsRunning=false;
++            Host.IsEnabled=false;
++            try { Fail("SessionLost"); }
++            finally { Host.IsEnabled=true; }
++        }
++
++        void OnApplicationFocus(bool focused)
++        {
++            if(!focused && !Offline) SuspendSession();
++        }
++
+         void OnApplicationPause(bool value)
+         {
+             paused = value;
++            if (value && !Offline) SuspendSession();
+             if (value) { Capture("pause","SessionPaused"); writer?.Flush(); }
+         }
+ 
+diff --git a/Assets/VirtualHand/Experiments/BareHandFreedom/Editor/BareHandFreedomLabBuilder.cs b/Assets/VirtualHand/Experiments/BareHandFreedom/Editor/BareHandFreedomLabBuilder.cs
+index cfbc22f0..9d182977 100644
+--- a/Assets/VirtualHand/Experiments/BareHandFreedom/Editor/BareHandFreedomLabBuilder.cs
++++ b/Assets/VirtualHand/Experiments/BareHandFreedom/Editor/BareHandFreedomLabBuilder.cs
+@@ -276,8 +276,8 @@ namespace Neuralife.VirtualHand.Editor
+             try
+             {
+                 if (daily) {
+-                    PlayerSettings.Android.bundleVersionCode = 4;
+-                    PlayerSettings.bundleVersion = "1.0.3";
++                    PlayerSettings.Android.bundleVersionCode = 5;
++                    PlayerSettings.bundleVersion = "1.0.4";
+                 }
+                 PlayerSettings.productName = productName;
+                 PlayerSettings.SetApplicationIdentifier(android, packageName);
+diff --git a/Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs b/Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs
+index 94eab1f8..97349d5b 100644
+--- a/Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs
+@@ -95,6 +95,15 @@ namespace Neuralife.VirtualHand
+ 
+         readonly FingerContactStateMachine _contacts = new FingerContactStateMachine();
+ 
++        /// <summary>Opt in only for ADL vessel practice, after clearing the previous trial.</summary>
++        public void ConfigureVesselContinuation(bool enabled)
++        {
++            if (_grasps.TryGetOwner(1, out _) || _grasps.TryGetOwner(2, out _))
++                throw new InvalidOperationException("Release both vessels before changing continuation policy.");
++            _grasps.ConfigureVesselContinuation(1, enabled);
++            _grasps.ConfigureVesselContinuation(2, enabled);
++        }
++
+         // Convex Collider.ClosestPoint returns the input itself inside a solid.
+         // This opt-in must be selected before routing the first observation.
+         internal void UseColliderSurfaceContacts()
+diff --git a/Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactEvent.cs b/Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactEvent.cs
+index e9888c30..3e393c7d 100644
+--- a/Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactEvent.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactEvent.cs
+@@ -116,5 +116,7 @@ namespace Neuralife.VirtualHand.Interaction
+         public FingerContactTruthSource TruthSource;
+         /// <summary>Typed cancel reason; None for non-Cancel events.</summary>
+         public FingerContactCancelReason CancelReason;
++        // A pending Up still emits Held, but cannot establish a new supporting pair.
++        internal bool ConfirmedInBand;
+     }
+ }
+diff --git a/Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactStateMachine.cs b/Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactStateMachine.cs
+index 03d25c6e..61e9133a 100644
+--- a/Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactStateMachine.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactStateMachine.cs
+@@ -134,6 +134,8 @@ namespace Neuralife.VirtualHand.Interaction
+                 Sequence = _sequence,
+                 TruthSource = st.TruthSource,
+                 CancelReason = reason,
++                ConfirmedInBand = st.Phase == Phase.Down &&
++                    (type == FingerContactEventType.Down || type == FingerContactEventType.Held),
+             });
+         }
+ 
+diff --git a/Assets/VirtualHand/Scripts/Runtime/Interaction/Grasp/BimanualGraspCoordinator.cs b/Assets/VirtualHand/Scripts/Runtime/Interaction/Grasp/BimanualGraspCoordinator.cs
+index 6699c92c..21c50b95 100644
+--- a/Assets/VirtualHand/Scripts/Runtime/Interaction/Grasp/BimanualGraspCoordinator.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/Interaction/Grasp/BimanualGraspCoordinator.cs
+@@ -9,7 +9,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
+     public enum GraspMode
+     {
+         None = 0,
+-        /// <summary>Thumb + Index.</summary>
++        /// <summary>Thumb + Index to acquire. Opt-in vessels may continue on another opposed digit.</summary>
+         Pinch = 1,
+         /// <summary>Thumb + Index + Middle.</summary>
+         Tripod = 2,
+@@ -227,6 +227,20 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
+         bool _busy;
+         IReadOnlyList<FingerContactEvent> _frame;
+         int _frameIndex;
++        ulong _frameStartSequence;
++        int _vesselContinuationMask;
++
++        /// <summary>Configure an ADL cup or jug between trials. Never changes acquisition or receiver policy.</summary>
++        public void ConfigureVesselContinuation(int objectId, bool enabled)
++        {
++            if (objectId != 1 && objectId != 2) throw new ArgumentOutOfRangeException(nameof(objectId));
++            int bit = 1 << objectId;
++            if (((_vesselContinuationMask & bit) != 0) == enabled) return;
++            if (_busy || TryGetOwner(objectId, out _))
++                throw new InvalidOperationException("Release the vessel before changing continuation policy.");
++            if (enabled) _vesselContinuationMask |= bit;
++            else _vesselContinuationMask &= ~bit;
++        }
+ 
+         public BimanualGraspCoordinator(GraspModePolicy[] policies = null)
+         {
+@@ -283,6 +297,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
+             if (contacts == null) throw new ArgumentNullException(nameof(contacts));
+             BeginBatch();
+             _frame = contacts;
++            _frameStartSequence = _lastContactSequence;
+             try
+             {
+                 for (_frameIndex = 0; _frameIndex < contacts.Count; _frameIndex++)
+@@ -415,6 +430,9 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
+             if (grasp?.ObjectId != objectId)
+                 return;
+             var remaining = MakeGrasp(state, objectId);
++            if (remaining == null && !cancelled && state.Receiver == null && _frame != null &&
++                (objectId == 1 || objectId == 2) && (_vesselContinuationMask & (1 << objectId)) != 0)
++                remaining = ContinueVessel(e.Hand, state, objectId);
+             if (remaining != null)
+             {
+                 Maintain(e, state, remaining);
+@@ -471,6 +489,41 @@ namespace Neuralife.VirtualHand.Interaction.Grasp
+             Emit(GraspTransitionType.HandoverAborted, owner, receiver, reason, e, true, Other(owner));
+         }
+ 
++        // Only an existing owner losing a finger through Up can reach this path.
++        // Inspect the complete authorized observation: an incoming Down may follow
++        // the outgoing Up in finger order. A stale contact or PendingUp is insufficient.
++        ActiveGrasp ContinueVessel(FingerContactHand hand, HandState state, int objectId)
++        {
++            if (!CurrentSupport(0, out var thumb)) return null;
++            int bits = 1;
++            for (int finger = 1; finger < 5; finger++)
++                if (CurrentSupport(finger, out var other) && UnityEngine.Vector3.Dot(thumb, other) < -.1f)
++                    bits |= 1 << finger;
++            return bits == 1 ? null : new ActiveGrasp(objectId, GraspMode.Pinch, bits);
++
++            bool CurrentSupport(int finger, out UnityEngine.Vector3 normal)
++            {
++                normal = default;
++                bool valid = false;
++                ulong seen = _frameStartSequence;
++                for (int i = 0; i < _frame.Count; i++)
++                {
++                    var evt = _frame[i];
++                    if (evt.Sequence <= seen || (uint)evt.Hand >= 2 || (uint)evt.Finger >= 5 ||
++                        double.IsNaN(evt.Time) || double.IsInfinity(evt.Time))
++                        continue;
++                    seen = evt.Sequence;
++                    if (evt.Hand != hand || (int)evt.Finger != finger || evt.Type == FingerContactEventType.Contact)
++                        continue;
++                    valid = evt.ObjectId == objectId && evt.ConfirmedInBand &&
++                        (state.Contacts[finger] == objectId ||
++                         (evt.Type == FingerContactEventType.Down && !state.Contacts[finger].HasValue));
++                    normal = evt.Normal;
++                }
++                return valid;
++            }
++        }
++
+         int WithdrawnInFrame(FingerContactHand receiver, int objectId)
+         {
+             if (_frame == null) return 0;
+diff --git a/Assets/VirtualHand/Tests/PlayMode/PicoGripJourneyTests.cs b/Assets/VirtualHand/Tests/PlayMode/PicoGripJourneyTests.cs
+index 8ac7f4cc..545e4aed 100644
+--- a/Assets/VirtualHand/Tests/PlayMode/PicoGripJourneyTests.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/PicoGripJourneyTests.cs
+@@ -38,7 +38,7 @@ namespace Neuralife.VirtualHand.PlayTests
+             return t.GetField(name,Fields).GetValue(o);
+         }
+ 
+-        enum Action { Calibration, Spike, Sustained, Lift, Stationary, Translate, Rotate, Release, TableRelease, SlowTranslate, ImmediateLift }
++        enum Action { Calibration, Spike, Sustained, Lift, Stationary, Translate, Rotate, Release, TableRelease, SlowTranslate, ImmediateLift, ModerateImpact, Little, Thumb, Wrist, Whole, Focus, Impact }
+         [Serializable] sealed class Input
+         {
+             public string side;
+@@ -72,7 +72,8 @@ namespace Neuralife.VirtualHand.PlayTests
+                 default:return new Vector3(6-36*open,y,49+30*open-(finger==0||finger==3?press*(1-open):0));
+             }
+         }
+-        static bool Two(Action action)=>action==Action.Spike||action==Action.Sustained||action==Action.Calibration;
++        static bool Interruption(Action action)=>(int)action>=(int)Action.Little;
++        static bool Two(Action action)=>Interruption(action)||action==Action.ModerateImpact||action==Action.Spike||action==Action.Sustained||action==Action.Calibration;
+         static float Transit(int i,int start,int ticks)=>Mathf.InverseLerp(start,start+ticks,i);
+         static int Begin(Action action)=>action==Action.ImmediateLift?35:Start;
+         static int OpenAt(Action action)
+@@ -122,12 +123,21 @@ namespace Neuralife.VirtualHand.PlayTests
+                 if(j<2||j>=6&&!tip&&(j-6)%5<=1)hint=Vector3.left*sign;
+                 sample.tracked[j].rotation=Quaternion.LookRotation(forward,q*hint);
+             }
++            if(!right && i>=90 && i<93)
++            {
++                if(action==Action.Little)sample.valid[25]=false;
++                if(action==Action.Thumb)sample.valid[5]=false;
++                if(action==Action.Wrist)sample.valid[0]=false;
++                if(action==Action.Whole)Array.Clear(sample.valid,0,sample.valid.Length);
++            }
+             return sample;
+         }
+ 
+         [Serializable] sealed class Tick
+         {
+-            public int frame,mask,target;
++            public int frame,mask,target,scoredSteps;
++            public float tablePenetrationMm;
++            public bool success,protection;
+             public long revision;
+             public double fixedTime;
+             public bool bound,other,released;
+@@ -139,7 +149,7 @@ namespace Neuralife.VirtualHand.PlayTests
+             public string fault;
+         }
+ 
+-        static IEnumerator Once(Action action,string dest,int attempt)
++        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false)
+         {
+             var path=Path.Combine(dest,action+"-"+attempt);
+             Directory.CreateDirectory(path);
+@@ -158,6 +168,7 @@ namespace Neuralife.VirtualHand.PlayTests
+                 if(scene.path!=ScenePath)return;
+                 lab=(Component)Object.FindObjectOfType(Lab);
+                 Lab.GetField("replayPath").SetValue(lab,source);
++                if(legacy)Lab.GetField("guardGrip").SetValue(lab,false);
+                 if(Environment.GetEnvironmentVariable("NEURALIFE_GRIP_METRICS")=="1")
+                     Lab.GetField("recordMetrics").SetValue(lab,true);
+                 var field=Lab.GetField("initialTask");
+@@ -183,7 +194,9 @@ namespace Neuralife.VirtualHand.PlayTests
+                 var mask=Interaction.GetMethod("Mask",Fields);
+                 var target=Interaction.GetMethod("Target",Fields);
+                 var released=world.GetType().GetMethod("Released",Fields);
+-                if(Two(action))
++                var table=(Collider)Get(world,"Table");
++                var colliders=bodies[1].GetComponentsInChildren<Collider>();
++                if(Two(action)&&!Interruption(action)&&action!=Action.ModerateImpact)
+                 {
+                     Assert.NotNull(Hook,"The editor-only TestAnchor hook must be present in both snapshots");
+                     Assert.IsNull(Hook.GetValue(null));
+@@ -215,7 +228,45 @@ namespace Neuralife.VirtualHand.PlayTests
+                         thumbMm=Gap(0),indexMm=Gap(1),middleMm=Gap(2),ringMm=Gap(3),littleMm=Gap(4),
+                         position=bodies[1].position,secondPosition=bodies[2].position,rotation=bodies[1].rotation,
+                         goal=b.DesiredWorldPositionM,fault=(string)Get(lab,"Error")};
++                    frame.protection=(bool)Get(lab,"guardGrip");
++                    frame.success=(bool)Get(Get(lab,"Result"),"success");
++                    frame.scoredSteps=(int)Get(lab,"steps");
++                    foreach(var col in colliders)
++                    {
++                        if(!col.enabled||col.isTrigger||!col.bounds.Intersects(table.bounds))continue;
++                        if(Physics.ComputePenetration(col,col.transform.position,col.transform.rotation,
++                            table,table.transform.position,table.transform.rotation,out _,out float depth))
++                            frame.tablePenetrationMm=Mathf.Max(frame.tablePenetrationMm,depth*1000);
++                    }
+                     ticks.Add(frame);
++                    if(Environment.GetEnvironmentVariable("NEURALIFE_GRIP_IMAGES")=="1" &&
++                        attempt==1 && (k==69 || k==90 || k==111 || k==open+30))
++                    {
++                        var cam=(Camera)Get(lab,"view");
++                        var previous=cam.targetTexture;var active=RenderTexture.active;
++                        var rt=RenderTexture.GetTemporary(1600,1100,24);
++                        var image=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
++                        try
++                        {
++                            cam.targetTexture=rt;
++                            cam.Render();
++                            RenderTexture.active=rt;
++                            image.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
++                            image.Apply();
++                            File.WriteAllBytes(Path.Combine(path,"scene-"+k+".png"),image.EncodeToPNG());
++                        }
++                        finally
++                        {
++                            cam.targetTexture=previous;RenderTexture.active=active;
++                            RenderTexture.ReleaseTemporary(rt);Object.DestroyImmediate(image);
++                        }
++                    }
++                    if(k==89 && strikes==0 && (action==Action.Focus || action==Action.Impact || action==Action.ModerateImpact))
++                    {
++                        strikes=1;firstStrike=k;
++                        if(action==Action.Focus)Lab.GetMethod("SuspendSession",Fields).Invoke(lab,null);
++                        else bodies[1].AddForce(Vector3.left*(action==Action.Impact?65:7),ForceMode.VelocityChange);
++                    }
+                     if(frame.fault!=null||k>=length|| (bool)Get(lab,"Finished"))break;
+                 }
+             }
+@@ -248,16 +299,26 @@ namespace Neuralife.VirtualHand.PlayTests
+             var state=ticks.Find(t=>t.frame==Start-1)??last;
+             var check=new List<string>();
+             if(first==null||first.frame>Begin(action)||first.owner!="Left")check.Add("no-acquisition");
+-            if(last==null||last.fault!=null||last.frame<length)check.Add("interrupted");
++            if(ticks.Exists(t=>t.success))check.Add("wrong-task-score");
++            if(ticks.Exists(t=>t.protection==legacy))check.Add("wrong-mode");
++            if(action!=Action.Focus && (last==null||last.fault!=null||last.frame<length))check.Add("interrupted");
+             if(Two(action))
+             {
+                 if(before==null||!before.other||!before.bound||before.secondOwner!="Right")check.Add("not-both");
+-                if(strikes==0)check.Add("not-injected");
+-                if(before==null||after==null||ticks.Exists(t=>t.frame>=Start+19&&t.frame<open&&(!t.other||t.secondGeneration!=before.secondGeneration)))
++                if(!Interruption(action)&&strikes==0)check.Add("not-injected");
++                if(action!=Action.Focus && (before==null||after==null||ticks.Exists(t=>t.frame>=Start+19&&t.frame<open&&(!t.other||t.secondGeneration!=before.secondGeneration))))
+                     check.Add("peer-lost");
+                 if(action==Action.Spike&&strikes!=1)check.Add("injection-count");
+             }
+-            if(action==Action.Sustained)
++            if(Interruption(action))
++            {
++                if(drop==null || drop.frame<89 || drop.frame>98 || drop.released)check.Add("missing-cancel");
++                if(action==Action.Focus && (last==null || last.other || last.bound || last.fault==null ||
++                    !last.fault.Contains("SessionLost")))check.Add("session-retained");
++                if(action==Action.Impact && !File.ReadAllText(Path.Combine(path,"executor.ndjson")).Contains("SlipDropped"))
++                    check.Add("missing-physical-drop");
++            }
++            else if(action==Action.Sustained)
+             {
+                 if(after==null||after.bound)check.Add("persistent-not-stopped");
+             }
+@@ -300,11 +361,23 @@ namespace Neuralife.VirtualHand.PlayTests
+                 Assert.True(configured=="3"||configured=="10","Choose a 3-run screen or a 10-run software repeat.");
+                 runs=int.Parse(configured);
+             }
++            bool paired=Environment.GetEnvironmentVariable("NEURALIFE_GRIP_PAIRED")=="1" &&
++                !Interruption(action)&&action!=Action.Calibration;
+             for(int i=1;i<=runs;i++)
++            for(int order=0;order<(paired?2:1);order++)
+             {
+-                yield return Once(action,destination,i);
+-                string result=File.ReadAllText(Path.Combine(destination,action+"-"+i,"result.txt"));
+-                if(!result.EndsWith("result=ok",StringComparison.Ordinal))failures.Add(result);
++                bool legacy=paired && (i+order)%2==1;
++                string root=legacy?Path.Combine(Path.GetDirectoryName(destination),"Legacy","PicoGrip"):destination;
++                yield return Once(action,root,i,legacy);
++                string result=File.ReadAllText(Path.Combine(root,action+"-"+i,"result.txt"));
++                bool success=result.EndsWith("result=ok",StringComparison.Ordinal);
++                if(legacy && (action==Action.Spike || action==Action.Sustained))
++                {
++                    // Positive reproduction is required for the unguarded control arm.
++                    if(success || !result.Contains("interrupted") || !result.Contains("peer-lost") ||
++                        !result.Contains("strike=90"))failures.Add(result);
++                }
++                else if(!success)failures.Add(result);
+             }
+             Assert.IsEmpty(failures,string.Join("\n",failures));
+         }
+@@ -320,6 +393,13 @@ namespace Neuralife.VirtualHand.PlayTests
+         [UnityTest,Timeout(900000)] public IEnumerator CheckWristRotation()=>Run(Action.Rotate);
+         [UnityTest,Timeout(900000)] public IEnumerator CheckRelease()=>Run(Action.Release);
+         [UnityTest,Timeout(900000)] public IEnumerator CheckTableRelease()=>Run(Action.TableRelease);
++        [UnityTest,Timeout(900000)] public IEnumerator LossLittleTip()=>Run(Action.Little);
++        [UnityTest,Timeout(900000)] public IEnumerator LossThumbTip()=>Run(Action.Thumb);
++        [UnityTest,Timeout(900000)] public IEnumerator LossWrist()=>Run(Action.Wrist);
++        [UnityTest,Timeout(900000)] public IEnumerator LossWholeHand()=>Run(Action.Whole);
++        [UnityTest,Timeout(900000)] public IEnumerator LossSessionFocus()=>Run(Action.Focus);
++        [UnityTest,Timeout(900000)] public IEnumerator LossModerateImpact()=>Run(Action.ModerateImpact);
++        [UnityTest,Timeout(900000)] public IEnumerator LossPhysicsImpact()=>Run(Action.Impact);
+     }
+ }
+ #endif

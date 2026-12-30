@@ -1,0 +1,391 @@
+diff --git a/Assets/GooseCove/Breakfast/Runtime/BreakfastHud.cs b/Assets/GooseCove/Breakfast/Runtime/BreakfastHud.cs
+index 86992630..cd88cd26 100644
+--- a/Assets/GooseCove/Breakfast/Runtime/BreakfastHud.cs
++++ b/Assets/GooseCove/Breakfast/Runtime/BreakfastHud.cs
+@@ -112,7 +112,8 @@ namespace GooseCove.Breakfast
+         {
+             if(stationPointer)return false;
+             var p = (new Vector2(mouse.x,Screen.height-mouse.y)-Corner)/Scale;
+-            return p.y<119 || p.y>687 || (p.x>=855 && p.x<=1234 && p.y>=162 && p.y<=282);
++            return (level==5 && new Rect(916,294,260,47).Contains(p)) ||
++                p.y<119 || p.y>687 || (p.x>=855 && p.x<=1234 && p.y>=162 && p.y<=282);
+         }
+ 
+         string Guide()
+diff --git a/Assets/Neuralife/Wheelchair/Resources/E50Surface.shader b/Assets/Neuralife/Wheelchair/Resources/E50Surface.shader
+index 77f9b68c..8b529f47 100644
+--- a/Assets/Neuralife/Wheelchair/Resources/E50Surface.shader
++++ b/Assets/Neuralife/Wheelchair/Resources/E50Surface.shader
+@@ -81,7 +81,15 @@ Shader "Neuralife/E50Surface" {
+     half3 diffuse=baseCol*(1-.72h*metal);
+     half3 result=ambient*ao*diffuse+ao*bounce;
+     result+=(diffuse+spec)*_LightColor0.rgb*(sh*nl)*lerp(ao,1,.42h);
+-    result+=cloth*edge*.015h*ao+baseCol*.48h*led;
++    // Broad, low contrast highlights on dark parts. Keep these in linear
++    // space and use the per-eye view, with no screen-space edge filter.
++    half grazing=(1-nv)*(1-nv);
++    half sky=saturate(.50h+.50h*N.y);
++    half sheen=cloth*(.009h+.041h*grazing)*(.28h+.72h*sky);
++    half tyre=rubber*(.003h+.014h*grazing+.013h*soft)*(.45h+.55h*sky);
++    half polymer=(1-metal)*(1-rubber)*(1-cloth)*(1-isPaint)*(1-led);
++    half trim=polymer*(.003h+.013h*soft+.018h*edge);
++    result+=ao*(sheen+tyre+trim)*half3(.92h,.965h,1.0h)+baseCol*.48h*led;
+     #ifdef UNITY_COLORSPACE_GAMMA
+     result=LinearToGammaSpace(result);
+     #endif
+diff --git a/Assets/Neuralife/Wheelchair/Runtime/E50Profile.cs b/Assets/Neuralife/Wheelchair/Runtime/E50Profile.cs
+index 4189886f..b3c24345 100644
+--- a/Assets/Neuralife/Wheelchair/Runtime/E50Profile.cs
++++ b/Assets/Neuralife/Wheelchair/Runtime/E50Profile.cs
+@@ -16,7 +16,7 @@ namespace Neuralife.Wheelchair
+         public float CapHeight => .103f+(stickHeight-.083f);
+         // E50 eyeHeight is the eye datum at the preview seat setting.
+         public float EffectiveEyeHeight => IsE50 ? eyeHeight+(seatHeight-.49f) : eyeHeight;
+-        public const string GeometryRevision="axle-preview-1", ResponseRevision="five-gear-preview-1", VisualRevision="e50-v2";
++        public const string GeometryRevision="axle-preview-1", ResponseRevision="five-gear-preview-1", VisualRevision="e50-v2.1";
+         public Vector3 controllerOrigin, soleRight;
+         public string controllerMount = "right", xrStick = "left";
+         public bool IsE50 => modelId == "E50";
+diff --git a/Assets/Neuralife/Wheelchair/Runtime/E50Selection.cs b/Assets/Neuralife/Wheelchair/Runtime/E50Selection.cs
+index 26f89e0f..8dcc709d 100644
+--- a/Assets/Neuralife/Wheelchair/Runtime/E50Selection.cs
++++ b/Assets/Neuralife/Wheelchair/Runtime/E50Selection.cs
+@@ -119,7 +119,7 @@ namespace Neuralife.Wheelchair
+             if(AtTable)
+             {
+                 if(!previousTable)summary.table_entries++;
+-                summary.last_cup=Cup.Status;
++                if(!External)summary.last_cup=Cup.Status;
+             }
+             if(previousTable && !AtTable)afterTable=true;
+             previousTable=AtTable;
+diff --git a/Assets/Neuralife/Wheelchair/Runtime/WheelchairIndoor.cs b/Assets/Neuralife/Wheelchair/Runtime/WheelchairIndoor.cs
+index b68df675..99228ff4 100644
+--- a/Assets/Neuralife/Wheelchair/Runtime/WheelchairIndoor.cs
++++ b/Assets/Neuralife/Wheelchair/Runtime/WheelchairIndoor.cs
+@@ -689,9 +689,16 @@ namespace Neuralife.Wheelchair
+                     $"Cup {Cup.Status}   Trigger hold   Y up / X down\nX+A continuous   Y+A pair   A cups   B exit\n{Cup.SelectionHint ?? "Y reset (empty)"}";
+                 if (AtTable && Cup.Batch) hint = Cup.Progress+"\n"+hint+(!choice.Active && !Cup.CanExit ? "   Y+B abort" : "");
+                 if(External) hint="Table task  |  Drive locked";
++                else if(AtTable && Cup.Status=="out_of_reach")
++                    hint=Cup.Batch?"Out of reach   Y+B abort   Dock closer":"Out of reach   B exit   Dock closer";
+                 feedback.Display(DriveStatus,slow,Task,doorWidth,hint,VehicleHint);
+                 return;
+             }
++            // The Atlas collar crosses the desktop grip rays at 56–66 mm.
++            // Keep table picking, Orbit, external cameras and XR on their own near planes.
++            // Iris clears the original plane. Advancing it would cut through her shirt.
++            float near=profile.IsE50 && !rider.Female && Perspective==ViewMode.Driver && !TopView && !AtTable ? .075f : .035f;
++            if(view.nearClipPlane!=near)view.nearClipPlane=near;
+             float fov=Perspective==ViewMode.Driver || TopView ? 88 : 61;
+             if(view.fieldOfView!=fov) view.fieldOfView=fov;
+             view.orthographic = TopView;
+@@ -774,6 +781,7 @@ namespace Neuralife.Wheelchair
+             if (replayState != null) throw new System.InvalidOperationException("Replay owns this trial");
+             if (AtTable)
+             {
++                if(profile.IsE50)sample.Valid &= Mathf.Abs(sample.Axis.x)<=1 && Mathf.Abs(sample.Axis.y)<=1;
+                 sample.Axis = Vector2.zero;
+                 sample.Confirm = false;
+             }
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/AdlPresetPlayer.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/AdlPresetPlayer.cs
+index 8bae44c4..6c9be29a 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/AdlPresetPlayer.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/AdlPresetPlayer.cs
+@@ -30,7 +30,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+         PhysicalGraspLabDriver lab;
+         HoiRecorder rec;
+         BilateralTaskId task;
+-        string file;
++        MemoryStream trajectory;
+         bool started,one;
+         float speed=1,oldTime,oldMax;
+         int pending;
+@@ -47,11 +47,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             task=menu.Selected;
+             if(!Guided){
+             var root=Path.GetFullPath(Path.Combine(Application.dataPath,"..","Trajectories"));
+-            file=Path.Combine(Application.temporaryCachePath,"NL-"+Guid.NewGuid().ToString("N")+".ndjson");
++            // Decode the bundled preset before admitting input. A Windows player
++            // need not have a writable cache and never needs a temporary recording.
+             try{
+                 using(var raw=File.OpenRead(Path.Combine(root,task+".ndjson.gz")))
+                 using(var zip=new GZipStream(raw,CompressionMode.Decompress))
+-                using(var output=File.Create(file))zip.CopyTo(output);
++                {
++                    trajectory=new MemoryStream();
++                    zip.CopyTo(trajectory);
++                    trajectory.Position=0;
++                }
+             }catch(Exception e){Message="轨迹不可用 "+e.Message;Clean();return false;}
+             }
+             // SelectSource already restarts the active task. Preserve the manual desk camera and diagnostics filter.
+@@ -97,7 +102,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 if(driver.ManualStep<Settle[(int)task])return;
+                 started=true;Message="";
+                 if(Guided)return;
+-                rec.Replay(file);
++                rec.ReplayPreset(trajectory);
++                trajectory=null; // Reader takes ownership, including refusal.
+                 if(!rec.Replaying)Finish("输入被拒绝");
+                 return;
+             }
+@@ -145,7 +151,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             if(!Paused)Time.timeScale=speed;
+         }
+         public void Step(){if(Running && Paused&&!Completed){one=true;Paused=false;Time.timeScale=.1f;}}
+-        void Clean(){if(!string.IsNullOrEmpty(file)&&File.Exists(file))File.Delete(file);file=null;}
++        void Clean(){trajectory?.Dispose();trajectory=null;}
+         void Cancel(){
+             if(!Running)return;
+             Running=false;Paused=one=false;
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/HoiRecorder.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/HoiRecorder.cs
+index 517392e5..3edfefbd 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/HoiRecorder.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/HoiRecorder.cs
+@@ -164,6 +164,19 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             playback=new StreamReader(path);
+             source="Replay";
+         }
++        internal void ReplayPreset(MemoryStream trajectory)
++        {
++            if(lab && lab.EegOwnsRightFingers){
++                trajectory.Dispose();
++                ReplayEndReason="eeg_active";
++                return;
++            }
++            End();
++            prior=null;
++            ReplayEndReason="";
++            playback=new StreamReader(trajectory);
++            source="Replay";
++        }
+         static bool ValidChannels(float[] values)
+         {
+             if(values==null || values.Length!=20) return false;
+diff --git a/Assets/VirtualHand/Experiments/R6/Shared/BHandRig.cs b/Assets/VirtualHand/Experiments/R6/Shared/BHandRig.cs
+index f31892ce..481e429f 100644
+--- a/Assets/VirtualHand/Experiments/R6/Shared/BHandRig.cs
++++ b/Assets/VirtualHand/Experiments/R6/Shared/BHandRig.cs
+@@ -41,6 +41,30 @@ namespace Neuralife.Integration
+         public static float Limit(int i)=>Range[(i<4?0:4)+i%4];
+         public static Vector3 Grip=>new Vector3(0,.059f,-.04f);
+         public static Quaternion Basis=>Quaternion.LookRotation(Vector3.right,Vector3.forward);
++        public static void Glove(float[] input,float[] output,int hypothesis,bool returning){
++            if(input==null||input.Length!=5||output==null||output.Length!=20||
++               hypothesis<0||hypothesis>2||Array.Exists(input,x=>!(x>=0&&x<=1)))
++                throw new ArgumentException("聚合输入缺测");
++            for(int j=0;j<5;j++){
++                for(int k=0;k<3;k++){
++                    int order=hypothesis==2&&returning?2-k:k;
++                    output[4*j+k]=hypothesis==0?input[j]:Mathf.Clamp01(3*input[j]-order);
++                }
++                output[4*j+3]=.5f;
++            }
++        }
++        public static void Gesture(int index,float[] q){
++            if(index<0||index>12)throw new ArgumentOutOfRangeException();
++            float x=index==1?.5f:index==2?1f:index==3?.69f:index>=8?.8f:0;
++            for(int j=0;j<5;j++){
++                q[4*j]=x;q[4*j+1]=.8f*x;q[4*j+2]=.76f*x;q[4*j+3]=j==0?.5f-.15f*x:.5f;
++            }
++            if(index>=8){Array.Clear(q,(index-8)*4,3);return;}
++            if(index<4)return;
++            if(index!=7){q[0]=.76f;q[1]=.52f;q[2]=.31f;}
++            if(index!=4){q[4]=.72f;q[5]=.59f;q[6]=.55f;}
++            q[3]=index==4?.93f:index==6?.65f:.5f;
++        }
+         public static void Check(float[] c){
+             if(c==null || c.Length!=20)throw new ArgumentException("通道数");
+             foreach(float v in c)if(!(v>=0 && v<=1))throw new ArgumentException("输入范围");
+diff --git a/Assets/VirtualHand/Experiments/R6/Shared/BPractice.cs b/Assets/VirtualHand/Experiments/R6/Shared/BPractice.cs
+index 2784f513..cc2c7c09 100644
+--- a/Assets/VirtualHand/Experiments/R6/Shared/BPractice.cs
++++ b/Assets/VirtualHand/Experiments/R6/Shared/BPractice.cs
+@@ -19,6 +19,11 @@ namespace Neuralife.Integration
+         float strength=.55f,speed=1;
+         double clock;
+         string message="",calibrated="";
++        string config="";
++        int hypothesis;
++        readonly float[] fingers=new float[5],lagged=new float[5];
++        float latency=.15f,cross;
++        bool glove,drop,reverse,mirror;
+         public bool Visible{get;private set;}
+         static string Folder=>Path.Combine(Application.persistentDataPath,"NeuralifeDual","B");
+         static string NewFile(string suffix){
+@@ -49,6 +54,14 @@ namespace Neuralife.Integration
+         }
+         public void Advance(float seconds){
+             if(!Visible||p.State.stopped)return;
++            if(p.Page==1&&glove&&!drop){
++                float k=1-Mathf.Exp(-Mathf.Max(0,seconds)/Mathf.Max(.01f,latency));
++                for(int j=0;j<5;j++){
++                    float goal=Mathf.Lerp(fingers[j],fingers[(j+4)%5],cross)+fit.sensor;
++                    lagged[j]=Mathf.Lerp(lagged[j],Mathf.Clamp01(goal),k);
++                }
++                BHandRig.Glove(lagged,p.State.controls,hypothesis,reverse);
++            }
+             if(active){
+                 if(!(seconds>=0 && seconds<=.25f)){Stop();message="接收间断 · 此次不能计分";return;}
+                 clock+=seconds*1000;
+@@ -111,6 +124,42 @@ namespace Neuralife.Integration
+         int End=>Math.Max(pair.none.Count,pair.need.Count)-1;
+         void Seek(int n){play=false;cursor=Mathf.Clamp(n,0,End);clock=cursor*10;}
+         bool Valid=>calibrated==JsonUtility.ToJson(fit);
++        public static int Configuration(string key,BFit m,float[] q){
++            // Match b_fit.static.csv identifiers, including the signed tilt.
++            var match=System.Text.RegularExpressions.Regex.Match(key.Trim(),
++                @"^(right|left)-([SML])-(link|tendon|capture)-([A-Za-z_]+)-([+-][03])-([+-]0[.]0[04])$");
++            if(!match.Success)throw new ArgumentException("请粘贴 static.csv 首列 ID");
++            string Part(int i)=>match.Groups[i].Value;
++            int n=Array.IndexOf(new[]{"open","half","fist","cylinder","opposition","lateral","pinch","index",
++                "extend_Thumb","extend_Index","extend_Middle","extend_Ring","extend_Little"},Part(4));
++            BHandRig.Gesture(n,q);
++            m.side=Part(1)=="right"?0:1;m.Resize("SML".IndexOf(Part(2)));
++            m.mechanism=Array.IndexOf(new[]{"link","tendon","capture"},Part(3));
++            m.shift=int.Parse(Part(5))*.001f;
++            m.tilt=float.Parse(Part(6),System.Globalization.CultureInfo.InvariantCulture);
++            m.height=m.mechanism==1?.016f:.012f;m.plateY=0;m.thumb=.024f;
++            m.strap=.58f;m.brace=.025f;m.returning=false;m.follow=true;
++            return n;
++        }
++        void Extra(){
++            using(new GUILayout.HorizontalScope()){
++            config=GUILayout.TextField(config,GUILayout.MinWidth(250));
++            if(GUILayout.Button("载入 static.csv 配置编号")){
++                frame=Configuration(config,fit,p.State.controls);
++                glove=false;priorSize=fit.size;p.State.side=fit.side;calibrated="";view.Reset();
++            }
++            }
++            glove=GUILayout.Toggle(glove,"ZRH300 虚拟五指 · 无设备读写 · 节段为推断");
++            if(!glove)return;
++            hypothesis=GUILayout.Toolbar(hypothesis,new[]{"等弯曲","近端先行","不同回程"});
++            using(new GUILayout.HorizontalScope()){
++            reverse=GUILayout.Toggle(reverse,"回程");drop=GUILayout.Toggle(drop,"单指缺测");
++            mirror=GUILayout.Toggle(mirror,"镜像示范");}
++            if(drop){GUILayout.Label("缺测 · 暂停估计 · 不作为张开");return;}
++            latency=BView.Slider("滞后时间 s",latency,.01f,.5f);
++            cross=BView.Slider("邻指串扰",cross,0,.3f);
++            for(int j=0;j<5;j++)fingers[j]=BView.Slider("拇食中环小"[j]+"  目标 / "+lagged[j].ToString("F2"),fingers[j],0,1);
++        }
+         void Profile(bool details){
+             int old=fit.side;
+             fit.side=GUILayout.Toolbar(fit.side,new[]{"右手","左手"});
+@@ -119,11 +168,12 @@ namespace Neuralife.Integration
+             p.State.side=fit.side;
+             if(details){
+                 fit.mechanism=GUILayout.Toolbar(fit.mechanism,new[]{"连杆","腱索","纯采集"});
+-                GUILayout.BeginHorizontal();
++                using(new GUILayout.HorizontalScope()){
+                 fit.follow=GUILayout.Toggle(fit.follow,"随动导向");
+                 fit.returning=GUILayout.Toggle(fit.returning,"回程差");
+                 if(GUILayout.Button("清除首碰"))view.Reset();
+-                GUILayout.EndHorizontal();
++                }
++                Extra();
+                 float Mm(string label,float v,float low,float high)=>.001f*BView.Slider(label,v*1000,low,high);
+                 fit.shift=Mm("横移 mm",fit.shift,-35,35);
+                 fit.tilt=BView.Slider("倾角 rad",fit.tilt,-.45f,.45f,"F3");
+@@ -137,7 +187,7 @@ namespace Neuralife.Integration
+                 fit.brace=Mm("腕托 mm",fit.brace,10,40);
+                 fit.sensor=Mm("传感偏置 mm",fit.sensor,-50,50);
+             }
+-            GUILayout.BeginHorizontal();
++            using(new GUILayout.HorizontalScope()){
+             if(GUILayout.Button("新使用者")){fit.subject=Guid.NewGuid().ToString("N");calibrated="";}
+             if(GUILayout.Button("保存装配")){
+                 fit.Check();message=NewFile(".fit.json");File.WriteAllText(message,JsonUtility.ToJson(fit));
+@@ -147,7 +197,7 @@ namespace Neuralife.Integration
+                 next.Check();fit=next;p.State.side=fit.side;priorSize=fit.size;calibrated="";view.Reset();
+             }
+             if(GUILayout.Button(Valid?"已标定":"确认本次标定")){fit.Check();calibrated=JsonUtility.ToJson(fit);}
+-            GUILayout.EndHorizontal();
++            }
+         }
+         void Show(BCup.Tick t,string title){
+             if(t==null)return;
+@@ -155,23 +205,23 @@ namespace Neuralife.Integration
+                 string s="";for(int j=0;j<5;j++)if((mask&(1<<j))!=0)s+="拇食中环小"[j];
+                 return s.Length>0?s:"无";
+             }
+-            GUILayout.BeginVertical(GUI.skin.box,GUILayout.Width(381));
++            using(new GUILayout.VerticalScope(GUI.skin.box,GUILayout.Width(381))){
+             GUILayout.Label($"{title}    {t.ms} ms    {BCup.Stages[t.phase]}    {(t.complete?"代理完成":t.fault)}");
+             GUILayout.Label($"支撑 {Mask(t.pads)}    丢失 {Mask(t.lost)}    抓次 {t.holdId}    主动张手 {(t.open?"是":"否")}");
+             GUILayout.Label($"离桌 {t.item.y*1000:F1} mm    滑移 {1000*t.slip:F1} mm    稳定 {t.settled} ms    {t.reason}");
+-            GUILayout.EndVertical();
++            }
+         }
+         void Replay(){
+             GUILayout.Label($"只读 · {pair.revision} · {pair.sourceSession} · {pair.strength:F2}");
+             GUILayout.Label($"SHA-256  {pair.sha256}    首差 {pair.first} ms    首错 {pair.failure} ms");
+-            GUILayout.BeginHorizontal();
++            using(new GUILayout.HorizontalScope()){
+             if(GUILayout.Button(play?"暂停":"播放"))play=!play;
+             if(GUILayout.Button("前一帧"))Seek(cursor-1);
+             if(GUILayout.Button("后一帧"))Seek(cursor+1);
+             if(GUILayout.Button("速度 "+speed+"×"))speed=speed==1?.25f:1;
+             if(GUILayout.Button("首差")&&pair.first>=0)Seek(pair.first/10);
+             if(GUILayout.Button("首错")&&pair.failure>=0)Seek(pair.failure/10);
+-            GUILayout.EndHorizontal();
++            }
+             int next=Mathf.RoundToInt(BView.Slider("仿真步 10 ms",cursor,0,End,"F0"));
+             if(next!=cursor)Seek(next);
+             x=pair.none[Math.Min(cursor,pair.none.Count-1)];
+@@ -192,23 +242,27 @@ namespace Neuralife.Integration
+                     Profile(p.Page==1);
+                     if(p.Page==2){
+                         strength=BView.Slider("合成强度",strength,0,1);
+-                        GUILayout.BeginHorizontal();
++                        using(new GUILayout.HorizontalScope()){
+                         if(GUILayout.Button("开始手动仿真"))Begin();
+                         if(GUILayout.Button("重算最近 EX01 / EX03 输入"))Recompute(Latest(".capture.json"));
+-                        GUILayout.EndHorizontal();
++                        }
+                     }
+                 }else if(GUILayout.Button("结束记录 · 重算本次输入"))Finish();
+                 GUILayout.Label(message);
+                 if(pair!=null&&!active)Replay();
+                 if(active||pair!=null){
+-                    GUILayout.BeginHorizontal();Show(x,"无助力");Show(y,"按需");GUILayout.EndHorizontal();
++                    using(new GUILayout.HorizontalScope()){Show(x,"无助力");Show(y,"按需");}
+                     need=GUILayout.Toolbar(need?1:0,new[]{"显示无助力","显示按需"})==1;
+                 }
+                 var t=need?y:x;
+                 if(t!=null)view.Inspect(pair!=null?pair.fit:fit,t.q,t.hand,t.wrist,t.item,t.ms/10);
+-                else if(p.Page!=5)view.Inspect(fit,p.State.controls,new Vector3(p.Wrist[0],p.Wrist[1],p.Wrist[2]),
+-                    Quaternion.Euler(view.Euler),Vector3.zero,frame);
+-                if(p.Page!=5&&pair==null){
++                else if(p.Page!=5 && !(glove&&drop)){
++                    var preview=fit;
++                    if(glove&&mirror){preview=JsonUtility.FromJson<BFit>(JsonUtility.ToJson(fit));preview.side=1-fit.side;}
++                    view.Inspect(preview,p.State.controls,new Vector3(p.Wrist[0],p.Wrist[1],p.Wrist[2]),
++                        Quaternion.Euler(view.Euler),Vector3.zero,frame);
++                }
++                if(p.Page!=5&&pair==null&&!glove){
+                     if(p.Page==1){
+                         int n=Mathf.RoundToInt(BView.Slider("开合帧",frame,0,40,"F0"));
+                         if(n!=frame){frame=n;p.Template(1-Math.Abs(20-frame)/20f);fit.returning=frame>20;}
+diff --git a/Assets/VirtualHand/Experiments/R6/Tests/EditMode/BPracticeTests.cs b/Assets/VirtualHand/Experiments/R6/Tests/EditMode/BPracticeTests.cs
+index 085a6f68..ba788144 100644
+--- a/Assets/VirtualHand/Experiments/R6/Tests/EditMode/BPracticeTests.cs
++++ b/Assets/VirtualHand/Experiments/R6/Tests/EditMode/BPracticeTests.cs
+@@ -88,4 +88,17 @@ public sealed class BPracticeTests
+         Assert.AreEqual(0,BHandRig.Distance(-x,x,-y,y,out _,out _),1e-6f);
+         Assert.AreEqual(2,BHandRig.Distance(x,x,-x,-x,out _,out _),1e-6f);
+     }
++    [Test] public void ReportRowAndThreeGloveHypotheses(){
++        var m=new BFit();var c=Pose(.5f);
++        BPractice.Configuration("right-L-link-open-+0--0.04",m,c);
++        var rig=new BHandRig();rig.Update(m,c,Vector3.zero,Quaternion.identity);
++        Assert.AreEqual(2,m.size);Assert.Less(rig.clearance,-.004f);
++        BPractice.Configuration("left-S-tendon-extend_Index--3-+0.04",m,c);
++        Assert.AreEqual(0,c[4]);Assert.AreEqual(1,m.side);
++        foreach(int h in new[]{0,1,2}){
++            BHandRig.Glove(Enumerable.Repeat(.42f,5).ToArray(),c,h,true);
++            Assert.AreEqual(.42f,(c[0]+c[1]+c[2])/3,1e-5f);
++        }
++        Assert.Throws<ArgumentException>(()=>BHandRig.Glove(new float[4],c,0,false));
++    }
+ }

@@ -1,0 +1,35 @@
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+index aa06edf3..f439ad6f 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+@@ -330,6 +330,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+         readonly PadTrack[] pads=new PadTrack[5];
+         int padMask;
+         bool padPending,unloading,returning,hasReturn;
++        int unloadedPad=-1;
+         // Least-squares fit of displacement = common translation + lever * angle.
+         // A uniform pad offset cannot supply twist, even for an asymmetric grip.
+         public struct PadAxisFit
+@@ -432,7 +433,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             // Choose once from the observed input. TryPlanPadMotion changes
+             // padPlan in place, so a second choice could unload two digits.
+             bool thumbLimited=padPlan[0]>.97f && padPlan[2]<.03f;
+-            int reset=direction>0?1:thumbLimited?0:2;
++            // Finish the selected return stroke. Switching from the thumb to
++            // the middle finger as soon as the thumb clears its joint limit
++            // leaves both pads only partially reseated.
++            if(!recruit) unloadedPad=-1;
++            else if(direction>0) unloadedPad=1;
++            else if(unloadedPad<0 || unloadedPad==1) unloadedPad=thumbLimited?0:2;
++            int reset=unloadedPad;
+             for(int j=0;j<5;j++)
+             {
+                 bool roll=Action==TrainingAction.DiceFlip;
+@@ -564,6 +571,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+         void ResetMotionReference()
+         {
+             reference=default;
++            unloadedPad=-1;
+             padPending=unloading=returning=hasReturn=false;
+             padMask=0;
+         }

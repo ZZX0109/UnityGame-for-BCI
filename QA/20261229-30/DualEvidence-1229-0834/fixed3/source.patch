@@ -1,0 +1,179 @@
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs
+index 76eacd47..17deef0a 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs
+@@ -134,7 +134,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             wristIk.positionToleranceM = 0.0003f;
+             wristIk.orientationToleranceDeg = 5f;
+             wristIk.elbowPoleWeight = 0.12f;
+-            if (taskBodies == null)
++            // Reserve two thirds of a thin wall's 0.15 mm contact margin for the
++            // loaded joint and skin. A normal 0.3 mm IK stop can consume it all.
++            bool vessels = taskBodies != null && taskBodies.Length > 1 && taskBodies.All(body =>
++                body && body.TryGetComponent<GraspGeometryTarget>(out var target) && target.wallM > 0f);
++            if (vessels) wristIk.wristRefinementGoalM = .00005f;
++            if (taskBodies == null || vessels)
+             {
+                 wristIk.wristRefinementIterations = 8;
+                 wristIk.maxIterations += wristIk.wristRefinementIterations;
+@@ -580,23 +585,41 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             _radius = radius;
+         }
+ 
+-        void OnCollisionStay(Collision collision)
++        void OnCollisionEnter(Collision collision) => ResistRoll(collision);
++        void OnCollisionStay(Collision collision) => ResistRoll(collision);
++
++        void ResistRoll(Collision collision)
+         {
+             if (collision.collider != _table || _body.isKinematic || _body.IsSleeping()) return;
+-            Vector3 axis = transform.up;
+-            if (Mathf.Abs(axis.y) > 0.1f) return;
+             for (int i = 0; i < collision.contactCount; ++i)
+             {
+                 ContactPoint contact = collision.GetContact(i);
+                 if (contact.normal.y < .95f || contact.separation > .0001f) continue;
+-                // Torque = Crr * m * g * r, axial inertia = m * r² / 2.
+-                const float rollingCoefficient = .05f;
+-                float limit = 2f * rollingCoefficient * Mathf.Abs(Physics.gravity.y) / _radius;
+-                float rate = Vector3.Dot(_body.angularVelocity, axis);
+-                float deceleration = Mathf.Clamp(rate / Time.fixedDeltaTime, -limit, limit);
+-                _body.AddTorque(-axis * deceleration, ForceMode.Acceleration);
++
++                // The rim can roll over an end before the cylinder lies flat.
++                // Use the measured normal impulse once per manifold. No load
++                // means no resistance, including speculative contacts in air.
++                float load = Mathf.Abs(Vector3.Dot(collision.impulse, contact.normal));
++                Vector3 impulse = RollingImpulse(_body.angularVelocity, contact.normal,
++                    _body.rotation * _body.inertiaTensorRotation, _body.inertiaTensor, load, _radius);
++                if (impulse.sqrMagnitude > 0f) _body.AddTorque(impulse, ForceMode.Impulse);
+                 break;
+             }
+         }
++
++        internal static Vector3 RollingImpulse(Vector3 spin, Vector3 normal,
++            Quaternion principalAxes, Vector3 inertia, float normalImpulse, float radius)
++        {
++            const float rollingCoefficient = .05f;
++            Vector3 roll = Vector3.ProjectOnPlane(spin, normal);
++            float rate = roll.magnitude;
++            if (rate <= 1e-6f || normalImpulse <= 0f || radius <= 0f ||
++                inertia.x <= 0f || inertia.y <= 0f || inertia.z <= 0f) return Vector3.zero;
++            Vector3 axis = roll / rate;
++            Vector3 u = Quaternion.Inverse(principalAxes) * axis;
++            float inverseInertia = u.x*u.x/inertia.x + u.y*u.y/inertia.y + u.z*u.z/inertia.z;
++            // Bound angular impulse by Crr * r * Jn and never reverse the roll.
++            return -axis * Mathf.Min(rate / inverseInertia, rollingCoefficient * radius * normalImpulse);
++        }
+     }
+ }
+diff --git a/Assets/VirtualHand/Tests/PlayMode/HoiAdlInputTests.cs b/Assets/VirtualHand/Tests/PlayMode/HoiAdlInputTests.cs
+index 72681103..c7cd15ab 100644
+--- a/Assets/VirtualHand/Tests/PlayMode/HoiAdlInputTests.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/HoiAdlInputTests.cs
+@@ -14,6 +14,14 @@ namespace Neuralife.VirtualHand.PlayTests
+ {
+     public class HoiAdlInputTests
+     {
++        float prevStepProbe;
++        [SetUp] public void StableStepProbe()
++        {
++            prevStepProbe=Time.captureDeltaTime;
++            Time.captureDeltaTime=Time.fixedDeltaTime;
++        }
++        [TearDown] public void UndoStepProbe() { Time.captureDeltaTime=prevStepProbe; }
++
+         // Offline reachability survey for synthetic inputs. No target or scoring access.
+         [UnityTest, Explicit("Local calibration only")]
+         public IEnumerator SurveyReachablePads()
+@@ -172,6 +180,7 @@ namespace Neuralife.VirtualHand.PlayTests
+                 yield return new WaitForSeconds(.2f);
+                 lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Right,602,out var contact);
+                 var gaps=Enumerable.Range(0,5).Select(j=>contact.DistanceM((FingerContactFinger)j)*1000).ToArray();
++                Debug.Log("D29 actual "+string.Join(" ",wrist.GetComponentInChildren<HandRigDriver>().LastControls.Take(12).Select(x=>x.ToString("F4"))));
+                 Debug.Log("HOI jug "+string.Join(" ",gaps.Select(x=>x.ToString("F2")))+" "+contact.SupportMask+" "+contact.RejectionReason);
+                 for(int j=0;j<3;j++) for(int n=0;n<3;n++)
+                     command[j*4+n]=Mathf.Clamp01(command[j*4+n]+(gaps[j]>.65f?.005f:gaps[j]<-.1f?-.002f:0));
+@@ -213,6 +222,12 @@ namespace Neuralife.VirtualHand.PlayTests
+                     {
+                         yield return new WaitForFixedUpdate();
+                         if(lab.ManualArms.CarryLimited) blockedSteps++;
++                        if(i<4 || i>=steps-1 || !menu.HasAnyBinding)
++                        {
++                            lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Right,602,out var dd);
++                            lab.TryGetManualGraspFeedback(602,out var ff);
++                            Debug.Log($"D29 {lab.ManualStep} {i}/{steps} {k} {ff.State} {dd.SupportMask} gap={dd.MinimumSkinDistanceM:F6} rejection={dd.RejectionReason} count={lab.executor.ActiveBindingCount} pos={jug.position:F6}");
++                        }
+                         if(!practice && !crossing && !excess && !obstructed)
+                         {
+                             // 0.15 mm carry budget plus 10 microns for sampling precision.
+diff --git a/Assets/VirtualHand/Tests/PlayMode/R19/PhysicalGraspLabScenePlayModeTests.cs b/Assets/VirtualHand/Tests/PlayMode/R19/PhysicalGraspLabScenePlayModeTests.cs
+index f8808083..4b342e4e 100644
+--- a/Assets/VirtualHand/Tests/PlayMode/R19/PhysicalGraspLabScenePlayModeTests.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/R19/PhysicalGraspLabScenePlayModeTests.cs
+@@ -20,6 +20,14 @@ namespace Neuralife.VirtualHand.PlayTests.R19
+ {
+     public sealed class PhysicalGraspLabScenePlayModeTests
+     {
++        float prevStepProbe;
++        [SetUp] public void StableStepProbe()
++        {
++            prevStepProbe=Time.captureDeltaTime;
++            Time.captureDeltaTime=Time.fixedDeltaTime;
++        }
++        [TearDown] public void UndoStepProbe() { Time.captureDeltaTime=prevStepProbe; }
++
+         const string ScenePath =
+             "Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity";
+         const string TraceRelativePath =
+@@ -987,9 +995,9 @@ namespace Neuralife.VirtualHand.PlayTests.R19
+                             worstTick=k;
+                         }
+                     }
+-                    if(id==407 && k<=18)
++                    if(id==407)
+                     {
+-                        Debug.Log($"Free cylinder {giver} tick={k} y={releasedBody.position.y*1000:F3} vy={releasedBody.velocity.y:F4} spin={releasedBody.angularVelocity.magnitude:F3} worst={worst*1000:F3} ccd={releasedBody.collisionDetectionMode}");
++                        Debug.Log($"Free cylinder {giver} tick={k} y={releasedBody.position.y*1000:F3} vy={releasedBody.velocity.y:F4} spin={releasedBody.angularVelocity.magnitude:F3} worst={worst*1000:F3} ccd={releasedBody.collisionDetectionMode} p={releasedBody.position:F5} v={releasedBody.velocity:F4} w={releasedBody.angularVelocity:F4} up={releasedBody.transform.up:F4}");
+                         if(k==8 || (worstTick==k && worst<-.0005f)) rec.Capture("fall-"+k);
+                     }
+                     if(k==withdrawTick && id==407)
+diff --git a/Packages/com.neuralife.upper-limb-core/Runtime/UpperLimbKinematics.cs b/Packages/com.neuralife.upper-limb-core/Runtime/UpperLimbKinematics.cs
+index 129dc778..86e14397 100644
+--- a/Packages/com.neuralife.upper-limb-core/Runtime/UpperLimbKinematics.cs
++++ b/Packages/com.neuralife.upper-limb-core/Runtime/UpperLimbKinematics.cs
+@@ -1054,6 +1054,8 @@ namespace Neuralife.VirtualHand.UpperLimb
+         public int maxIterations;
+         // Reserve the last few iterations for the wrist when elbow placement is secondary.
+         [System.NonSerialized] public int wristRefinementIterations;
++        // Optional convergence goal. The original admission test is unchanged.
++        [System.NonSerialized] public float wristRefinementGoalM;
+         public float damping;
+         public float maximumStepDeg;
+         public float finiteDifferenceDeg;
+@@ -1076,6 +1078,7 @@ namespace Neuralife.VirtualHand.UpperLimb
+ 
+         public bool IsValid => maxIterations > 0 && maxIterations <= 200 &&
+             wristRefinementIterations >= 0 && wristRefinementIterations < maxIterations &&
++            wristRefinementGoalM >= 0f && wristRefinementGoalM <= positionToleranceM &&
+             IsFinite(damping) && damping > 0f && damping <= 10f &&
+             IsFinite(maximumStepDeg) && maximumStepDeg > 0f && maximumStepDeg <= 45f &&
+             IsFinite(finiteDifferenceDeg) && finiteDifferenceDeg > 0.001f && finiteDifferenceDeg <= 5f &&
+@@ -1370,6 +1373,8 @@ namespace Neuralife.VirtualHand.UpperLimb
+             float damping = options.damping;
+             float requestedPoleWeight = options.elbowPoleWeight;
+             int refinementStart = options.maxIterations - options.wristRefinementIterations;
++            float goal = options.wristRefinementGoalM > 0f
++                ? options.wristRefinementGoalM : options.positionToleranceM;
+             int iterations = 0;
+ 
+             for (; iterations < options.maxIterations; iterations++)
+@@ -1386,7 +1391,7 @@ namespace Neuralife.VirtualHand.UpperLimb
+                 bool elbowPoleSatisfied = options.elbowPoleWeight <= 0f ||
+                     elbowPoleResidualM <= Mathf.Min(options.positionToleranceM,
+                         ElbowPoleConvergenceToleranceMeters);
+-                if (positionErrorM <= options.positionToleranceM &&
++                if (positionErrorM <= goal &&
+                     orientationErrorDeg <= options.orientationToleranceDeg &&
+                     elbowPoleSatisfied)
+                     break;

@@ -1,0 +1,19 @@
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskSuite.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskSuite.cs
+index 8dc28925..5f6b1f77 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskSuite.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskSuite.cs
+@@ -630,6 +630,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 _lidThread.enableCollision=true;
+                 _lidThread.enablePreprocessing=false;
+                 Lid.Body.solverIterations=Jar.Body.solverIterations=12;
++                if(BottleDesk)
++                {
++                    // Resolve relative velocities across the fixed collar and
++                    // hinge before the next regrip, including the free cap.
++                    var neck=collar.GetComponent<Rigidbody>();
++                    foreach(var part in new[]{Jar.Body,neck,Lid.Body})
++                        part.solverVelocityIterations=Mathf.Max(part.solverVelocityIterations,4);
++                }
+             }
+             if(Holder.Root.activeSelf && !holderLink)
+             {

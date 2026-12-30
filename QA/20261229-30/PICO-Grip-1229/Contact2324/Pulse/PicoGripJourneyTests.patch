@@ -1,0 +1,161 @@
+--- a/Assets/VirtualHand/Tests/PlayMode/PicoGripJourneyTests.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/PicoGripJourneyTests.cs
+@@ -39,6 +39,7 @@
+         readonly List<Detail> points=new List<Detail>(256);
+         internal bool ObserveManifold;
+         internal double LastImpulse { get; private set; }=double.NegativeInfinity;
++        internal float NormalImpulse { get; private set; }
+         public Collider Table;
+         public Rigidbody Body;
+         void OnCollisionEnter(Collision collision)=>Capture(collision,true);
+@@ -63,7 +64,10 @@
+                 hit.normal=point.normal;
+             }
+             if(ObserveManifold && hit.basePoints>0 && Vector3.Dot(hit.impulse,Table.transform.up)>0)
++            {
+                 LastImpulse=hit.fixedTime;
++                NormalImpulse=Vector3.Dot(hit.impulse,Table.transform.up);
++            }
+             hits.Add(hit);
+         }
+         public void Save(string file)
+@@ -85,6 +89,12 @@
+         public bool Released;
+         public int Steps;
+         public float PeakAcceleration;
++        // Eligibility is evaluated identically in both arms. One free fall,
++        // at most one pulse. Never replay an expired contact.
++        public MeshCollider PulseBase;
++        public bool PulseOnly;
++        public double GateTime;
++        public float Arc,Offset,Impulse,NormalSpeed,Returning;
+         double consumed=double.NegativeInfinity;
+         void FixedUpdate()
+         {
+@@ -96,6 +106,27 @@
+             Rigidbody rb=Contact.Body;
+             if(rb.isKinematic || !rb.useGravity || rb.IsSleeping() || rb.TryGetComponent<ConfigurableJoint>(out _))return;
+             Vector3 roll=Vector3.ProjectOnPlane(rb.angularVelocity,Contact.Table.transform.up);
++            if(PulseOnly)
++            {
++                if(GateTime>0 || !PulseBase || !PulseBase.enabled || PulseBase.attachedRigidbody!=rb ||
++                   !PulseBase.sharedMesh || !Contact.Table.enabled || !rb.detectCollisions)return;
++                var up=Contact.Table.transform.up;
++                var dt=Time.fixedDeltaTime;
++                float radius=PulseBase.transform.TransformVector(Vector3.right*PulseBase.sharedMesh.bounds.extents.x).magnitude;
++                float delta=radius*roll.magnitude*dt;
++                float threshold=PulseBase.contactOffset+Contact.Table.contactOffset;
++                float impulse=Contact.NormalImpulse;
++                float speed=Vector3.Dot(rb.velocity,up);
++                float returning=Vector3.Dot(Vector3.Cross(roll,rb.rotation*Vector3.up),up);
++                if(!(threshold>0 && delta>threshold && impulse>rb.mass*Mathf.Max(0,-Vector3.Dot(Physics.gravity,up))*dt &&
++                     speed<0 && returning>0))return;
++                GateTime=hit;
++                Arc=delta;
++                Offset=threshold;
++                Impulse=impulse;
++                NormalSpeed=speed;
++                Returning=returning;
++            }
+             if(roll.sqrMagnitude<=1e-8f || !(Rate>0 && Rate*Time.fixedDeltaTime<1))return;
+             Vector3 alpha=-Rate*roll;
+             rb.AddTorque(alpha,ForceMode.Acceleration);
+@@ -252,6 +283,8 @@
+             public float baseContactOffset;
+             public int velocityIterations,basePieces,distalMask,rollingSteps;
+             public float rollingRate,peakAcceleration;
++            public double gateTime;
++            public float rollArc,rollOffset,rollImpulse,rollSpeed,rollReturning;
+             public Vector3 velocity,spin;
+             public Pose rendered;
+             public bool hasJoint,releaseOption,palmOption;
+@@ -638,7 +671,7 @@
+             }
+         }
+ 
+-        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false,bool priorOpening=false,string study=null,bool align=false,string landing=null,string driveTrial=null,float? padding=null,bool palmProbe=false,bool? retire=null,bool palmEnabled=false,bool safety=false,int capDigits=-1,float rolling=-1)
++        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false,bool priorOpening=false,string study=null,bool align=false,string landing=null,string driveTrial=null,float? padding=null,bool palmProbe=false,bool? retire=null,bool palmEnabled=false,bool safety=false,int capDigits=-1,float rolling=-1,bool pulse=false)
+         {
+             var path=Path.Combine(dest,action+"-"+attempt);
+             Directory.CreateDirectory(path);
+@@ -796,6 +829,15 @@
+                     }
+                 }
+                 var colliders=bodies[1].GetComponentsInChildren<Collider>();
++                if(pulse)
++                {
++                    Assert.NotNull(rollingProbe);
++                    rollingProbe.PulseOnly=true;
++                    rollingProbe.PulseBase=Array.Find(colliders,c=>c is MeshCollider && c.name=="Base") as MeshCollider;
++                    Assert.NotNull(rollingProbe.PulseBase);
++                    Assert.AreEqual(.0008f,rollingProbe.PulseBase.contactOffset,1e-7f);
++                    Assert.AreEqual(.0008f,table.contactOffset,1e-7f);
++                }
+                 var surfaces=Get(world,"Surfaces");
+                 int actualDigits=(int)Get(surfaces,"VesselTipMask");
+                 Assert.AreEqual(palmOption ? 18 : 0,actualDigits);
+@@ -897,6 +939,12 @@
+                         frame.rollingRate=rollingProbe.Rate;
+                         frame.rollingSteps=rollingProbe.Steps;
+                         frame.peakAcceleration=rollingProbe.PeakAcceleration;
++                        frame.gateTime=rollingProbe.GateTime;
++                        frame.rollArc=rollingProbe.Arc;
++                        frame.rollOffset=rollingProbe.Offset;
++                        frame.rollImpulse=rollingProbe.Impulse;
++                        frame.rollSpeed=rollingProbe.NormalSpeed;
++                        frame.rollReturning=rollingProbe.Returning;
+                     }
+                     if(align)
+                     {
+@@ -1138,6 +1186,19 @@
+                 var firstRow=JsonUtility.FromJson<SkinLine>(File.ReadAllLines(Path.Combine(path,"skin.ndjson"))[0]);
+                 Assert.Less(firstRow.boneErrorMm,.02f,"Baked world vertices disagree with bone skinning");
+             }
++            if(pulse)
++            {
++                var pulseEnd=ticks[ticks.Count-1];
++                Assert.LessOrEqual(pulseEnd.rollingSteps,1);
++                Assert.AreEqual(pulseEnd.gateTime>0 && rolling>0 ? 1 : 0,pulseEnd.rollingSteps);
++                if(pulseEnd.gateTime>0)
++                {
++                    Assert.Greater(pulseEnd.rollArc,pulseEnd.rollOffset);
++                    Assert.Greater(pulseEnd.rollImpulse,0f);
++                    Assert.Less(pulseEnd.rollSpeed,0f);
++                    Assert.Greater(pulseEnd.rollReturning,0f);
++                }
++            }
+             if(rolling>0 && (Roll(action)!=0 || action==Action.TiltedRelease))
+                 Assert.Greater(ticks[ticks.Count-1].rollingSteps,0,"No post-release impulse received");
+             if(retire.HasValue)
+@@ -1308,7 +1369,7 @@
+                 bool compareLanding=study=="Sector4" || study=="Sector2" || study=="Base12" || study=="Base16" || study=="Velocity12";
+                 bool motion=study=="Step" || study=="Smooth" || study=="Sync";
+                 bool skinStudy=study=="Skin" || study=="Palm" || study=="Palm51" || study=="SamePalm";
+-                bool rolling=study=="P8Roll";
++                bool rolling=study=="P8Roll" || study=="P8Pulse";
+                 bool cap=study=="P8Tip" || study=="P8Edge";
+                 bool retirement=study=="Retire" || rolling;
+                 bool palmPair=study=="V7Palm" || cap,safetyPair=study=="V7Safety";
+@@ -1324,7 +1385,7 @@
+                     motion?(reference?"Raw":study):null,padding,study=="Palm" || study=="Palm51" || study=="SamePalm",
+                     retirement ? (rolling || !reference) : (bool?)null,cap || (palmPair && !reference),safetyPair && !reference,
+                     study=="P8Tip" && !reference ? 31 : (study=="V7Palm" || cap && reference ? 0 : -1),
+-                    rolling ? (reference?0f:6f) : -1f);
++                    rolling ? (reference?0f:6f) : -1f,study=="P8Pulse");
+                 if(align && order==1)
+                 {
+                     var key=action+"-"+i;
+@@ -1387,6 +1448,13 @@
+         [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8RollRotate()=>Run(Action.Rotate,"P8Roll");
+         [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8RollLift()=>Run(Action.Lift,"P8Roll");
+         [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8RollBottleReturn()=>Run(Action.BottleReturn,"P8Roll");
++        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8PulseRollOpen()=>Run(Action.RollOpen,"P8Pulse");
++        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8PulseReverseOpen()=>Run(Action.ReverseOpen,"P8Pulse");
++        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8PulseTiltedRelease()=>Run(Action.TiltedRelease,"P8Pulse");
++        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8PulseTableRelease()=>Run(Action.TableRelease,"P8Pulse");
++        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8PulseRotate()=>Run(Action.Rotate,"P8Pulse");
++        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8PulseLift()=>Run(Action.Lift,"P8Pulse");
++        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8PulseBottleReturn()=>Run(Action.BottleReturn,"P8Pulse");
+         [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator V7PalmRotate()=>Run(Action.Rotate,"V7Palm");
+         [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator V7PalmReverseOpen()=>Run(Action.ReverseOpen,"V7Palm");
+         [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator V7PalmTiltedRelease()=>Run(Action.TiltedRelease,"V7Palm");

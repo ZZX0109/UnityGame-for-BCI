@@ -1,0 +1,65 @@
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/SkinVolumeGuard.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/SkinVolumeGuard.cs
+index 215848ed..0845b7f2 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/SkinVolumeGuard.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/SkinVolumeGuard.cs
+@@ -15,6 +15,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+         byte[] outside;
+         Vector3[] polygon=new Vector3[12], buffer=new Vector3[12];
+ 
++        internal bool vertexHit;
+         internal bool Clear(ElenaSkinContactSampler hand,IReadOnlyList<Vector3> points,
+             Matrix4x4 inverse,Shape shape,Vector3 half)
+         {
+@@ -29,6 +30,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 local=new Vector3[mesh.vertexCount];outside=new byte[local.Length];
+             }
+             if(local.Length!=points.Count || triangles.Length==0)return false;
++            vertexHit=false;
+             int common=63;
+             for(int i=0;i<local.Length;i++){
+                 var p=local[i]=inverse.MultiplyPoint3x4(points[i]);
+@@ -36,7 +38,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 int code=(p.x<=-half.x?1:p.x>=half.x?2:0) |
+                     (p.y<=-half.y?4:p.y>=half.y?8:0) | (p.z<=-half.z?16:p.z>=half.z?32:0);
+                 if(code==0 && (shape==Shape.Box || (shape==Shape.Sphere?p.sqrMagnitude:
+-                    p.x*p.x+p.z*p.z)<half.x*half.x))return false;
++                    p.x*p.x+p.z*p.z)<half.x*half.x)){vertexHit=true;return false;}
+                 outside[i]=(byte)code;common&=code;
+             }
+             if(common!=0)return true;
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+index d6ae0d72..473b05e1 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+@@ -738,6 +738,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             TargetUpdates++;
+         }
+ 
++        int missing,vertex,tri,path,actual;
+         bool HandsClear(PhysicalGraspLabDriver lab,Pose pose,bool sweep)
+         {
+             var inverse=Matrix4x4.TRS(pose.position,pose.rotation,Vector3.one).inverse;
+@@ -745,9 +746,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 var hand=lab.ManualSampler(i==0?SeatedHandSide.Left:SeatedHandSide.Right);
+                 var guard=i==0?ownerGuard:otherGuard;
+                 if(!hand || !contactDriver.TryGetLatestAuthorizedPalm((FingerContactHand)i,out var key,out _,out _) ||
+-                    !hand.TryReadAcceptedSkin(key.Epoch,key.Revision,out var skin) ||
+-                    !guard.Clear(hand,skin,inverse,activeGeometry.shape,activeGeometry.DimensionsM*.5f) ||
+-                    (sweep && !ElenaSkinContactSampler.ClearsInHandMotion(activeGeometry,skin,pose)))return false;
++                    !hand.TryReadAcceptedSkin(key.Epoch,key.Revision,out var skin))
++                    {missing++;return false;}
++                if(!guard.Clear(hand,skin,inverse,activeGeometry.shape,activeGeometry.DimensionsM*.5f))
++                    {if(sweep){if(guard.vertexHit)vertex++;else tri++;}else actual++;return false;}
++                if(sweep && !ElenaSkinContactSampler.ClearsInHandMotion(activeGeometry,skin,pose))
++                    {path++;return false;}
+             }
+             return true;
+         }
+@@ -781,6 +785,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             bool rotate=Action==TrainingAction.DiceFlip;
+             bool supported=!b.Separated && StableSupport(ActiveMask,rotate) && string.IsNullOrEmpty(contact.RejectionReason);
+             bool clear=HandsClear(lab,new Pose(body.position,body.rotation),false);
++            if(lab.ManualStep%20==0)Debug.Log($"REJECT step={lab.ManualStep} missing={missing} vertex={vertex} tri={tri} path={path} actual={actual} updates={TargetUpdates}");
+             // Let the working finger move without flexing the common palm
+             // parent underneath the loaded pinch. Direct curl against the
+             // barrel may slide along it, subject to the same skin sweep.

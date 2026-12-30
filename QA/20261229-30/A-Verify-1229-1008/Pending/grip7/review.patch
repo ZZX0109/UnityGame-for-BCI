@@ -1,0 +1,30 @@
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs
+@@ -92,6 +92,10 @@
+         // Starting hints in the right wrist frame. They mirror for the left
+         // hand and never change the current wrist or decide contact ownership.
+         internal const int Block36Hint=-36;
++        // The upper index pad on the receiving right hand needs a little
++        // more PIP travel to oppose the thumb on the long face. This is a
++        // finger request only. Skin limits and transfer evidence still apply.
++        static readonly float[] ReceiveLongBox=GripControls(1f,.734f,0f,.568f,.54f,.459f,.082f,.311f);
+         static readonly (int ObjectId, ManualGripPose Pose, Vector3 CenterInRightWristM, float[] Controls)[] GripReferences =
+         {
+             // Wrist-local material centres from the supported operator grips.
+@@ -297,9 +301,14 @@
+                 return false;
+             int reference = FindGripReference(objectId, pose.Value);
+             if (reference >= 0 && GripReferences[reference].Controls != null)
++            {
++                bool receiving=side==SeatedHandSide.Right && _acrossBox && objectId==406 &&
++                    pose==ManualGripPose.Pinch && Host.TryGetGraspOwner(objectId,out var owner) &&
++                    owner==FingerContactHand.Left;
++                var target=receiving?ReceiveLongBox:GripReferences[reference].Controls;
+                 return Arms.TrySetHandControls(side, prepare
+-                    ? PoseLibrary.Lerp(PoseLibrary.OpenPose(hand), GripReferences[reference].Controls,.67f)
+-                    : GripReferences[reference].Controls);
++                    ? PoseLibrary.Lerp(PoseLibrary.OpenPose(hand),target,.67f):target);
++            }
+ 
+             float[] controls;
+             switch (pose.Value)

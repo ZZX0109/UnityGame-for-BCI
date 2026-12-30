@@ -1,0 +1,56 @@
+diff --git a/Assets/VirtualHand/Tests/PlayMode/HoiDeskPlayTests.cs b/Assets/VirtualHand/Tests/PlayMode/HoiDeskPlayTests.cs
+index e79ae0ab..d325e95b 100644
+--- a/Assets/VirtualHand/Tests/PlayMode/HoiDeskPlayTests.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/HoiDeskPlayTests.cs
+@@ -36,6 +36,51 @@ namespace Neuralife.VirtualHand.PlayTests
+             yield return new WaitForSeconds(.24f);
+         }
+ 
++        [UnityTest] public IEnumerator InvalidSurfaceStopsWristUntilFreshSample()
++        {
++            Assert.True(menu.BeginTask(BilateralTaskId.CutPotato));
++            yield return Ready();
++            yield return new WaitForSeconds(1f);
++            var tick = new WaitForFixedUpdate();
++            foreach (var side in new[]{SeatedHandSide.Left,SeatedHandSide.Right})
++            {
++                var wrist=lab.ManualWrist(side);
++                var sample=lab.ManualSampler(side);
++                var measure=sample.ExtraClearance;
++                Assert.NotNull(measure);
++                var start=wrist.position;
++                int invalid=0, proposals=0;
++                float peak=0;
++                try
++                {
++                    // Same scene and motion command. Leave all colliders and
++                    // transforms intact, inject only the invalid measurement.
++                    sample.ExtraClearance=(sweep,delta)=>{
++                        if(side==SeatedHandSide.Left){invalid++;return float.NegativeInfinity;}
++                        if(!delta.Equals(Matrix4x4.identity)){proposals++;return float.PositiveInfinity;}
++                        return measure(sweep,delta);
++                    };
++                    Assert.True(lab.TryNudgeManualWrist(side,Vector3.up*.005f));
++                    for(int i=0;i<12;i++)
++                    {
++                        yield return tick;
++                        peak=Mathf.Max(peak,Vector3.Distance(start,wrist.position));
++                        Assert.False(menu.HasAnyBinding || menu.HasScored);
++                    }
++                }
++                finally { sample.ExtraClearance=measure; }
++                Debug.Log($"[SurfaceStop] {side} invalid={invalid} proposals={proposals} peakMm={1000*peak:F6}");
++                Assert.Positive(invalid+proposals,"The bad sample was not observed");
++                Assert.LessOrEqual(peak,.000001f,"Wrist advanced without surface evidence");
++                Assert.True(lab.TryNudgeManualWrist(side,Vector3.up*.005f));
++                for(int i=0;i<30;i++)yield return tick;
++                float rise=wrist.position.y-start.y;
++                Debug.Log($"[SurfaceResume] {side} riseMm={1000*rise:F6}");
++                Assert.Greater(rise,.001f);
++                Assert.False(menu.HasAnyBinding || menu.HasScored);
++            }
++        }
++
+         [UnityTest] public IEnumerator CuttingPracticeAndFormalTaskKeepSeparateToolsOnRestart()
+         {
+             foreach(bool practice in new[]{false,true,false})

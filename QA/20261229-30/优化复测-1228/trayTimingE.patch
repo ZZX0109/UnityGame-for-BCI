@@ -1,0 +1,37 @@
+diff --git a/Assets/VirtualHand/Tests/PlayMode/AdlPresetChecks.cs b/Assets/VirtualHand/Tests/PlayMode/AdlPresetChecks.cs
+index ca4388a2..27756b4e 100644
+--- a/Assets/VirtualHand/Tests/PlayMode/AdlPresetChecks.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/AdlPresetChecks.cs
+@@ -131,9 +131,20 @@ namespace Neuralife.VirtualHand.PlayTests
+    var owners=new System.Collections.Generic.Dictionary<int,int>();
+    var stepCosts = new System.Collections.Generic.List<(int frame, int owners, double arm, double manual)>(2048);
+    int unsynced=0, peakFrame=0;
++   var rows=new float[750,37];
+    var trialStart=Time.realtimeSinceStartupAsDouble;
+    void SampleStep(PhysicalGraspLabDriver driver){
+      int bindings=0;
++     if(app.Frame<750){
++       int f=app.Frame;
++       var wrist=driver.ManualWrist(Neuralife.VirtualHand.SeatedHandSide.Right);
++       var arm=driver.ManualArms;
++       var pose=arm.handHost.GetHand(Neuralife.VirtualHand.SeatedHandSide.Right).LastControls;
++       for(int k=0;k<3;k++)rows[f,k]=wrist.position[k];
++       for(int k=0;k<4;k++)rows[f,3+k]=wrist.rotation[k];
++       for(int k=0;k<10;k++)rows[f,7+k]=arm.rightTarget.Get(k);
++       for(int k=0;k<20;k++)rows[f,17+k]=pose[k];
++     }
+      foreach(var item in driver.ManualTargets){
+        int id=item.objectId;
+        for(int h=0;h<2;h++){
+@@ -188,6 +199,11 @@ namespace Neuralife.VirtualHand.PlayTests
+    double seconds=Time.realtimeSinceStartupAsDouble-trialStart;
+    Debug.Log($"[ADL Contact] {task} samples={measured} peakOwners={peakBindings} heldObjectTicks={heldTicks} lossWithIntent={lostWithIntent} depthMm={depth*1000:F3} slipMm={slip*1000:F3} duration={seconds:F2} renderFps={times.Count/seconds:F1}");
+    times.Sort();
++   for(int f=0;f<Mathf.Min(750,app.Frame);f++){
++     var row=new System.Text.StringBuilder("WRIST "+f);
++     for(int k=0;k<37;k++)row.Append(" ").Append(rows[f,k].ToString("R"));
++     Debug.Log(row.ToString());
++   }
+    // Keep rendering intervals separate from same-tick arm and grasp costs.
+    // Sort and format only after playback has stopped.
+    stepCosts.Sort((a,b)=>(a.arm+a.manual).CompareTo(b.arm+b.manual));

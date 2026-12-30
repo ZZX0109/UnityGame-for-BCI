@@ -1,0 +1,51 @@
+diff --git a/Assets/VirtualHand/Tests/PlayMode/HoiAdlInputTests.cs b/Assets/VirtualHand/Tests/PlayMode/HoiAdlInputTests.cs
+index 72681103..2dd26161 100644
+--- a/Assets/VirtualHand/Tests/PlayMode/HoiAdlInputTests.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/HoiAdlInputTests.cs
+@@ -14,6 +14,14 @@ namespace Neuralife.VirtualHand.PlayTests
+ {
+     public class HoiAdlInputTests
+     {
++        float prevStepProbe;
++        [SetUp] public void StableStepProbe()
++        {
++            prevStepProbe=Time.captureDeltaTime;
++            Time.captureDeltaTime=Time.fixedDeltaTime;
++        }
++        [TearDown] public void UndoStepProbe() { Time.captureDeltaTime=prevStepProbe; }
++
+         // Offline reachability survey for synthetic inputs. No target or scoring access.
+         [UnityTest, Explicit("Local calibration only")]
+         public IEnumerator SurveyReachablePads()
+@@ -213,6 +221,12 @@ namespace Neuralife.VirtualHand.PlayTests
+                     {
+                         yield return new WaitForFixedUpdate();
+                         if(lab.ManualArms.CarryLimited) blockedSteps++;
++                        if(i<4 || i>=steps-1 || !menu.HasAnyBinding)
++                        {
++                            lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Right,602,out var dd);
++                            lab.TryGetManualGraspFeedback(602,out var ff);
++                            Debug.Log($"D29 {lab.ManualStep} {i}/{steps} {k} {ff.State} {dd.SupportMask} gap={dd.MinimumSkinDistanceM:F6} rejection={dd.RejectionReason} count={lab.executor.ActiveBindingCount} pos={jug.position:F6}");
++                        }
+                         if(!practice && !crossing && !excess && !obstructed)
+                         {
+                             // 0.15 mm carry budget plus 10 microns for sampling precision.
+diff --git a/Assets/VirtualHand/Tests/PlayMode/R19/PhysicalGraspLabScenePlayModeTests.cs b/Assets/VirtualHand/Tests/PlayMode/R19/PhysicalGraspLabScenePlayModeTests.cs
+index f8808083..3d60d8f7 100644
+--- a/Assets/VirtualHand/Tests/PlayMode/R19/PhysicalGraspLabScenePlayModeTests.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/R19/PhysicalGraspLabScenePlayModeTests.cs
+@@ -20,6 +20,14 @@ namespace Neuralife.VirtualHand.PlayTests.R19
+ {
+     public sealed class PhysicalGraspLabScenePlayModeTests
+     {
++        float prevStepProbe;
++        [SetUp] public void StableStepProbe()
++        {
++            prevStepProbe=Time.captureDeltaTime;
++            Time.captureDeltaTime=Time.fixedDeltaTime;
++        }
++        [TearDown] public void UndoStepProbe() { Time.captureDeltaTime=prevStepProbe; }
++
+         const string ScenePath =
+             "Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity";
+         const string TraceRelativePath =

@@ -1,0 +1,69 @@
+diff --git a/Assets/VirtualHand/Tests/PlayMode/AdlPresetChecks.cs b/Assets/VirtualHand/Tests/PlayMode/AdlPresetChecks.cs
+index eaad414b..3c51ab52 100644
+--- a/Assets/VirtualHand/Tests/PlayMode/AdlPresetChecks.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/AdlPresetChecks.cs
+@@ -148,6 +148,11 @@ namespace Neuralife.VirtualHand.PlayTests
+        float gap,Vector3 center,Vector3 velocity,Vector3 angular,Vector3 wrist)>(
+        task==BilateralTaskId.UnscrewLid?16384:task==BilateralTaskId.CutPotato?2048:0);
+    int worstMotion=-1;
++   var opening=new System.Collections.Generic.List<(int id,int hand,int frame,int since,
++       float gap,Vector3 requested,Vector3 applied)>(768);
++   var releasedAt=new System.Collections.Generic.Dictionary<(int item,int hand),int>();
++   int missingReleaseSamples=0;
++   int collections=System.GC.CollectionCount(0);
+    var trialStart=Time.realtimeSinceStartupAsDouble;
+    void SampleStep(PhysicalGraspLabDriver driver){
+      int bindings=0;
+@@ -156,12 +161,33 @@ namespace Neuralife.VirtualHand.PlayTests
+        var body=item.GetComponent<Rigidbody>();
+        int owner=driver.executor.TryGetBinding(id,out var snapshot)&&snapshot.Valid?(int)snapshot.OwnerHand:-1;
+        for(int h=0;h<2;h++){
++         var pair=(id,h);
++         bool released=false;
++         int since=0;
++         if(task==BilateralTaskId.UnscrewLid || task==BilateralTaskId.CutPotato){
++           if(owner>=0 || driver.contactDriver.ManualIntent[h]) releasedAt.Remove(pair);
++           else if(owners.TryGetValue(id,out var prior) && prior==h)releasedAt[pair]=driver.ManualStep;
++           if(releasedAt.TryGetValue(pair,out var start)){
++             since=driver.ManualStep-start;
++             released=since<12;
++           }
++         }
+          if(!driver.contactDriver.TryGetManualGraspProximity(
+              (Neuralife.VirtualHand.Interaction.FingerContactHand)h,id,out var p)||
+-             float.IsNaN(p.MinimumSkinDistanceM)||float.IsInfinity(p.MinimumSkinDistanceM))continue;
++             float.IsNaN(p.MinimumSkinDistanceM)||float.IsInfinity(p.MinimumSkinDistanceM)){
++           if(released)missingReleaseSamples++;
++           continue;
++         }
++         if(released){
++           var side=h==0 ? SeatedHandSide.Left : SeatedHandSide.Right;
++           var actual=driver.ManualSampler(side).handDriver.LastControls;
++           var arm=driver.ManualArms;
++           opening.Add((id,h,app.Frame,since,p.MinimumSkinDistanceM,
++             new Vector3(arm.GetHandControlValue(side,4),arm.GetHandControlValue(side,5),arm.GetHandControlValue(side,6)),
++             new Vector3(actual[4],actual[5],actual[6])));
++         }
+          measured++;
+          depth=Mathf.Max(depth,-p.MinimumSkinDistanceM);
+-         var pair=(id,h);
+          bool adjacent=previousSurface.TryGetValue(pair,out var lastSurface) &&
+              lastSurface.step+1==driver.ManualStep;
+          if(body && ((task==BilateralTaskId.UnscrewLid && id==607 && h==1) ||
+@@ -272,6 +298,16 @@ namespace Neuralife.VirtualHand.PlayTests
+    }
+    double seconds=Time.realtimeSinceStartupAsDouble-trialStart;
+    Debug.Log($"[ADL Contact] {task} samples={measured} peakOwners={peakBindings} heldObjectTicks={heldTicks} lossWithIntent={lostWithIntent} depthMm={depth*1000:F3} slipMm={slip*1000:F3} duration={seconds:F2} renderFps={times.Count/seconds:F1}");
++   if(task==BilateralTaskId.UnscrewLid || task==BilateralTaskId.CutPotato){
++     Debug.Log($"[ADL Opens] {task} missing={missingReleaseSamples} gc0={System.GC.CollectionCount(0)-collections}");
++     foreach(var group in opening.GroupBy(m=>m.id)){
++       var worst=group.OrderBy(m=>m.gap).First();
++       int start=worst.frame-worst.since;
++       Debug.Log($"[ADL Release] {task} id={group.Key} hand={worst.hand} events={group.Count(m=>m.since==0)} samples={group.Count()} negative={group.Count(m=>m.gap<0)} minMm={1000*worst.gap:F4} frame={worst.frame} tick={worst.since}");
++       foreach(var m in group.Where(m=>m.frame-m.since==start && m.since<6))
++         Debug.Log($"[ADL Open] {task} id={m.id} frame={m.frame} tick={m.since} mm={1000*m.gap:F4} request={m.requested:F5} applied={m.applied:F5}");
++     }
++   }
+    if(worstMotion>=0){
+      for(int i=Mathf.Max(0,worstMotion-12);i<=Mathf.Min(motion.Count-1,worstMotion+5);i++){
+        var m=motion[i];

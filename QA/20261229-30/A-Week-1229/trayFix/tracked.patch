@@ -1,0 +1,864 @@
+diff --git a/Assets/GooseCove/Breakfast/Runtime/BreakfastTable.cs b/Assets/GooseCove/Breakfast/Runtime/BreakfastTable.cs
+index 0e0e934d..94eb40c1 100644
+--- a/Assets/GooseCove/Breakfast/Runtime/BreakfastTable.cs
++++ b/Assets/GooseCove/Breakfast/Runtime/BreakfastTable.cs
+@@ -52,7 +52,7 @@ namespace GooseCove.Breakfast
+             epoch=mappedEpoch;
+         }
+ 
+-#if UNITY_EDITOR
++#if UNITY_EDITOR || UNITY_STANDALONE_WIN
+         public void MarkSyntheticStation(){if(!props)Synthetic=true;}
+ #endif
+         bool stationPointer;
+diff --git a/Assets/Neuralife/Wheelchair/Runtime/WheelchairIndoor.cs b/Assets/Neuralife/Wheelchair/Runtime/WheelchairIndoor.cs
+index 99228ff4..3cf5b8f0 100644
+--- a/Assets/Neuralife/Wheelchair/Runtime/WheelchairIndoor.cs
++++ b/Assets/Neuralife/Wheelchair/Runtime/WheelchairIndoor.cs
+@@ -404,6 +404,50 @@ namespace Neuralife.Wheelchair
+             else if (replayState == null) Interrupt();
+         }
+ 
++#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
++        public sealed class RehearsalInput
++        {
++            public Vector2 position;
++            public int frame=-1;
++            public bool hold,press,escape,park;
++        }
++        RehearsalInput rehearsal;
++        public Vector2 RehearsalCap=>Cap;
++        public RehearsalInput BeginRehearsal()
++        {
++            if(rehearsal!=null || log!=null || !profile.IsE50 || PicoXR.Requested ||
++               !string.IsNullOrWhiteSpace(replayFolder) ||
++               System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"--e50-demo")<0)return null;
++            return rehearsal=new RehearsalInput();
++        }
++#endif
++        bool ReadGrip(Vector2 position,bool pressed,bool held,bool braking)
++        {
++            var cap=Cap;
++            if (TopView || !(cap.z>0) || !view.pixelRect.Contains(cap) || !view.pixelRect.Contains(position))
++            {
++                Interrupt();
++                return false;
++            }
++            if (braking)
++            {
++                driver.Release();
++                stick=Vector2.zero;
++                confirm=false;
++            }
++            else
++            {
++                // Freeze the basis and scale for this drag. Visibility still uses the live cap.
++                if (!driver.Holding || !held)
++                {
++                    gripCapPixels=cap;
++                    gripThrowPixels=ThrowPixels;
++                }
++                HandInput((position-gripCapPixels)/gripThrowPixels,pressed,held);
++            }
++            return true;
++        }
++
+         void Update()
+         {
+             if (switchingVehicle) return;
+@@ -487,6 +531,19 @@ namespace Neuralife.Wheelchair
+             else
+             {
+                 var k = Keyboard.current;
++#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
++                if (rehearsal!=null)
++                {
++                    if(rehearsal.frame!=Time.frameCount || rehearsal.escape || (k!=null && k.escapeKey.isPressed))
++                    { Interrupt(); return; }
++                    if(External){valid=true;return;}
++                    if(!Manual || AtTable){Interrupt();return;}
++                    if(Perspective!=ViewMode.Driver){stick=Vector2.zero;confirm=false;return;}
++                    park|=rehearsal.park;
++                    if(ReadGrip(rehearsal.position,rehearsal.press,rehearsal.hold,park))valid=true;
++                    return;
++                }
++#endif
+                 if (k == null) { Interrupt(); return; }
+                 if (k.escapeKey.isPressed) { Interrupt(); return; }
+                 if(External) { valid=true;return; }
+@@ -550,31 +607,9 @@ namespace Neuralife.Wheelchair
+                 if (Manual)
+                 {
+                     var mouse = Mouse.current;
+-                    var cap = Cap;
+-                    if (mouse == null || !mouse.added || !mouse.enabled || TopView || !(cap.z > 0) ||
+-                        !view.pixelRect.Contains(cap) || !view.pixelRect.Contains(mouse.position.ReadValue()))
+-                    {
+-                        Interrupt();
+-                        return;
+-                    }
+-                    if (park || k.spaceKey.isPressed)
+-                    {
+-                        driver.Release();
+-                        stick = Vector2.zero;
+-                        confirm = false;
+-                    }
+-                    else
+-                    {
+-                        // Manipulate stores the down point in this coordinate system. Freeze
+-                        // both the basis and scale for the drag; visibility still uses the live cap.
+-                        if (!driver.Holding || !mouse.leftButton.isPressed)
+-                        {
+-                            gripCapPixels = cap;
+-                            gripThrowPixels = ThrowPixels;
+-                        }
+-                        HandInput((mouse.position.ReadValue()-gripCapPixels)/gripThrowPixels,
+-                            mouse.leftButton.wasPressedThisFrame,mouse.leftButton.isPressed);
+-                    }
++                    if(mouse==null || !mouse.added || !mouse.enabled){Interrupt();return;}
++                    if(!ReadGrip(mouse.position.ReadValue(),mouse.leftButton.wasPressedThisFrame,
++                        mouse.leftButton.isPressed,park || k.spaceKey.isPressed))return;
+                 }
+                 else
+                 {
+@@ -790,6 +825,9 @@ namespace Neuralife.Wheelchair
+ 
+         void BeginTrial(string source,string root)
+         {
++#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
++            if(rehearsal!=null && source=="Desktop")source="SyntheticMouse";
++#endif
+             log ??= new TrialRecorder(System.IO.Path.Combine(root,"Wheelchair"),source,profile,doorWidth,
+                 Time.fixedDeltaTime,Task.Target,replay?.TrialId,replay?.LegacyGeometry == true,PhysicalTable);
+         }
+@@ -892,7 +930,14 @@ namespace Neuralife.Wheelchair
+         void OnGUI()
+         {
+             if (PicoXR.Requested) return;
++#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
++            bool prior=GUI.enabled;
++            if(rehearsal!=null)GUI.enabled=false;
+             VehiclePanel();
++            GUI.enabled=prior;
++#else
++            VehiclePanel();
++#endif
+             if(Perspective==ViewMode.Rider && !TopView && !AtTable && replayState==null && !drive.Authorized)
+             {
+                 var title=new GUIStyle(GUI.skin.label){fontSize=18,fontStyle=FontStyle.Bold};
+diff --git a/Assets/VirtualHand/Experiments/InspireG2/Runtime/Bench.cs b/Assets/VirtualHand/Experiments/InspireG2/Runtime/Bench.cs
+index 404e1983..fc282b64 100644
+--- a/Assets/VirtualHand/Experiments/InspireG2/Runtime/Bench.cs
++++ b/Assets/VirtualHand/Experiments/InspireG2/Runtime/Bench.cs
+@@ -12,7 +12,7 @@ namespace Neuralife.G2
+         public float launch,spin;
+         public float thickness=.026f,rate=4,delay=.06f,baseline=.03f;
+         public float diameter=.038f,eccentricity;
+-        public bool stall,offline,wrap,selfTest,movable;
++        public bool stall,offline,wrap,selfTest,movable,freeReturn;
+         public float mass=.06f,friction=.85f;
+         public Vector3 handGoal,spawn;
+         public Quaternion attitude=Quaternion.identity;
+diff --git a/Assets/VirtualHand/Experiments/InspireG2/Runtime/BenchView.cs b/Assets/VirtualHand/Experiments/InspireG2/Runtime/BenchView.cs
+index 423c5be5..7a296bb9 100644
+--- a/Assets/VirtualHand/Experiments/InspireG2/Runtime/BenchView.cs
++++ b/Assets/VirtualHand/Experiments/InspireG2/Runtime/BenchView.cs
+@@ -156,7 +156,7 @@ namespace Neuralife.G2
+             bool showHand=!arena||DexterityWorld.HandScene(setup.arena);
+             bool activeBody=setup.movable&&motion!=null;
+             Vector3 hand=activeBody?motion.hand:solid?.wrist??Vector3.zero;
+-            var attitude=solid?.wristQ??Quaternion.identity;
++            var attitude=activeBody?motion.Attitude:(solid?.wristQ??Quaternion.identity);
+             stageFocus=Vector3.zero;
+             table.gameObject.SetActive(activeBody);shadow.gameObject.SetActive(activeBody);landing.gameObject.SetActive(activeBody);
+             if(activeBody)
+@@ -191,7 +191,7 @@ namespace Neuralife.G2
+                 var zone=f?.zones[i];
+                 var mat=f==null||!f.valid||zone==null||!zone.valid?missing:zone.level>0?active:idle;
+                 dots[i].gameObject.SetActive(showHand&&!arena);
+-                dots[i].localPosition=World(hand+fk.pad[i]+fk.normal[i]*FK.Radius);
++                dots[i].localPosition=World(hand+attitude*(fk.pad[i]+fk.normal[i]*FK.Radius));
+                 dots[i].GetComponent<Renderer>().sharedMaterial=mat;
+                 if(i<5)actual[fk.sensors[i]].GetComponent<Renderer>().sharedMaterial=mat;
+             }
+diff --git a/Assets/VirtualHand/Experiments/InspireG2/Runtime/CarryPanel.cs b/Assets/VirtualHand/Experiments/InspireG2/Runtime/CarryPanel.cs
+index de9b4401..645c253f 100644
+--- a/Assets/VirtualHand/Experiments/InspireG2/Runtime/CarryPanel.cs
++++ b/Assets/VirtualHand/Experiments/InspireG2/Runtime/CarryPanel.cs
+@@ -6,9 +6,11 @@ namespace Neuralife.G2
+     public partial class InspireLab
+     {
+         bool carryPanel;
+-        public void StartCarry(bool cylinder=false)
++        public void StartCarry(bool cylinder=false)=>StartCarry(cylinder,false);
++
++        public void StartCarry(bool cylinder,bool freeWrist)
+         {
+-            setup=new Setup{movable=true,wrap=cylinder,fixture=cylinder?Fixture.Cylinder:Fixture.Foam,
++            setup=new Setup{movable=true,wrap=cylinder,freeReturn=cylinder&&freeWrist,fixture=cylinder?Fixture.Cylinder:Fixture.Foam,
+                 diameter=.038f,thickness=cylinder?.10f:.026f};
+             knobs=new float[13];pinch=0;
+             Switch(Feed.Manual);carryPanel=true;debug=calib=false;speed=1;
+@@ -21,6 +23,7 @@ namespace Neuralife.G2
+             if(!setup.movable||source!=Feed.Manual)return;
+             setup.request=setup.wrap?"Wrap":two?"PinchIK":"Tripod";
+             var center=ContactGeometry.Center(setup)+(shown?.motion?.Relative??Vector3.zero);
++            if(shown?.motion!=null)center=Quaternion.Inverse(shown.motion.Attitude)*center;
+             knobs=setup.wrap?GraspPose.Wrap(model,setup,center):two?GraspPose.Pinch(model,setup,center):GraspPose.Tripod(model,setup,center);
+         }
+         public void OpenLoad()
+@@ -38,10 +41,13 @@ namespace Neuralife.G2
+             T(23,283,"移动物体   /   离线仿真",15,teal);
+             if(Btn(23,315,90,"泡棉 26",!setup.wrap)&&setup.wrap)StartCarry(false);
+             if(Btn(117,315,90,"圆柱 38",setup.wrap)&&!setup.wrap)StartCarry(true);
+-            if(Btn(211,315,86,"重置"))StartCarry(setup.wrap);
+-            GUI.enabled=!setup.wrap;
+-            if(Btn(23,349,90,"双指捏"))CloseLoad(true);
+-            GUI.enabled=true;
++            if(Btn(211,315,86,"重置"))StartCarry(setup.wrap,setup.freeReturn);
++            if(setup.wrap)
++            {
++                if(Btn(23,349,90,setup.freeReturn?"切固定·重置":"切自由·重置"))
++                    StartCarry(true,!setup.freeReturn);
++            }
++            else if(Btn(23,349,90,"双指捏"))CloseLoad(true);
+             if(Btn(117,349,90,setup.wrap?"包覆":"三指捏"))CloseLoad();
+             if(Btn(211,349,86,"松开"))OpenLoad();
+             var goal=setup.handGoal;
+@@ -53,7 +59,9 @@ namespace Neuralife.G2
+                 T(23,y,label+"   "+v.ToString(format),13);
+                 return Slider(141,y,151,v,lo,hi);
+             }
+-            T(23,419,"腕台目标   /   mm",14,teal);
++            T(23,419,setup.wrap?(setup.freeReturn?"自由腕目标 / mm":"固定腕目标 / mm"):"腕台目标 / mm",14,teal);
++            if(setup.wrap && Btn(166,415,61,"73 mm")){goal.x=-.023f;goal.y=.073f;}
++            if(setup.wrap && Btn(232,415,65,"回零"))goal=Vector3.zero;
+             goal.z=.001f*Adjust(446,"高度",goal.z*1000,0,160,"F0");
+             goal.y=.001f*Adjust(476,"左右",goal.y*1000,-180,180,"F0");
+             goal.x=.001f*Adjust(506,"前后",goal.x*1000,-80,80,"F0");
+@@ -69,7 +77,10 @@ namespace Neuralife.G2
+             if (setup.wrap && setup.request=="Release")
+             {
+                 var check = WrapReturnCheck.Measure(shown);
+-                T(23,676,check.Caption(),13,check.PalmClear ? teal : amber,274);
++                string info=shown?.motion!=null && Abs(shown.motion.pitchRad)>.001f
++                    ? $"自由腕避让 {shown.motion.pitchRad*Rad2Deg:F1}°"+(check.Blocked?" · 固定腕受阻":"")
++                    : check.Caption();
++                T(23,676,info,13,check.PalmClear ? teal : amber,274);
+             }
+             else T(23,676,paused?"已暂停，改动将在下一帧生效":"换物体或重置会结束当前录制",13,muted);
+         }
+diff --git a/Assets/VirtualHand/Experiments/InspireG2/Runtime/ContactOverlay.cs b/Assets/VirtualHand/Experiments/InspireG2/Runtime/ContactOverlay.cs
+index 169144fc..00669e9f 100644
+--- a/Assets/VirtualHand/Experiments/InspireG2/Runtime/ContactOverlay.cs
++++ b/Assets/VirtualHand/Experiments/InspireG2/Runtime/ContactOverlay.cs
+@@ -77,7 +77,7 @@ namespace Neuralife.G2
+                 if(i>=8){phalanx++;thumb|=c.finger==0;}
+                 Vector2 Project(Vector3 v)
+                 {
+-                    var p=cam.WorldToScreenPoint(stand.TransformPoint(FK.World(v+(config.movable?shown.motion.hand:Vector3.zero))));
++                    var p=cam.WorldToScreenPoint(stand.TransformPoint(FK.World(config.movable?shown.motion.hand+shown.motion.Attitude*v:v)));
+                     return new Vector2((p.x-Screen.width*.5f)/scale+640,(Screen.height*.5f-p.y)/scale+360);
+                 }
+                 var origin=Project(c.center);var point=Project(c.point);
+diff --git a/Assets/VirtualHand/Experiments/InspireG2/Runtime/Transport.cs b/Assets/VirtualHand/Experiments/InspireG2/Runtime/Transport.cs
+index b959860d..5e10999a 100644
+--- a/Assets/VirtualHand/Experiments/InspireG2/Runtime/Transport.cs
++++ b/Assets/VirtualHand/Experiments/InspireG2/Runtime/Transport.cs
+@@ -12,6 +12,11 @@ namespace Neuralife.G2
+         public Vector3 hand,position,velocity,wristVelocity;
+         public bool grip,supported,slipping,released,dropped;
+         public float limitN,slip,normalN;
++        // Simulated free wrist only. Restoring translation may require a nonzero pitch.
++        // 25 degree search cone for an unmounted desktop hand only.
++        internal const float FreePitchLimit=25f*Deg2Rad;
++        public float pitchRad;
++        public Quaternion Attitude=>Quaternion.AngleAxis(pitchRad*Rad2Deg,Vector3.up);
+         public int contacts,supportFrames;
+         public string state;
+         public Vector3 Relative=>position-hand;
+@@ -19,11 +24,13 @@ namespace Neuralife.G2
+         public static bool Legal(Setup s)=>s.movable&&!s.selfTest&&
+             ((!s.wrap&&s.fixture==Fixture.Foam)||(s.wrap&&s.fixture==Fixture.Cylinder))&&
+             s.mass>=.01f&&s.mass<=1f&&s.friction>=0&&s.friction<=1.5f&&
++            (!s.freeReturn||(s.wrap&&s.wrapYaw==0f&&!s.arm))&&
+             Abs(s.handGoal.x)<=.08f&&Abs(s.handGoal.y)<=.18f&&s.handGoal.z>=0&&s.handGoal.z<=.16f&&
+             s.thickness>0&&s.thickness<=.5f&&s.diameter>0&&s.diameter<=.5f&&float.IsFinite(s.eccentricity);
+ 
+         public bool Valid(Feedback y,Target x,Setup s)=>
+             Retarget.Finite(hand)&&Retarget.Finite(position)&&Retarget.Finite(velocity)&&position.z>=0&&
++            float.IsFinite(pitchRad)&&pitchRad>=-FreePitchLimit&&pitchRad<=0f&&(pitchRad==0f||s.freeReturn)&&
+             supported==y.supported&&supported==(position.z<=1e-6f)&&
+             limitN>=0&&float.IsFinite(limitN)&&slip>=0&&float.IsFinite(slip)&&
+             normalN>=0&&normalN<=5.0001f&&Abs(normalN*s.friction-limitN)<1e-5f&&
+@@ -70,8 +77,52 @@ namespace Neuralife.G2
+             hand=rest=Vector3.left*retreat;
+         }
+         public bool SameBody(Setup s)=>body.fixture==s.fixture&&body.thickness==s.thickness&&
+-            body.diameter==s.diameter&&body.eccentricity==s.eccentricity;
+-        public Vector3 Center=>ContactGeometry.Center(body)+position-hand;
++            body.diameter==s.diameter&&body.eccentricity==s.eccentricity&&body.freeReturn==s.freeReturn&&body.wrapYaw==s.wrapYaw;
++        float pitch;
++        Quaternion Attitude=>Quaternion.AngleAxis(pitch*Rad2Deg,Vector3.up);
++        // Pitch is about the cylinder axis. Signed distances, normals and pad
++        // centres stay in the moving hand frame. The released body never rotates.
++        public Vector3 Center=>Quaternion.Inverse(Attitude)*(ContactGeometry.Center(body)+position-hand);
++        float ReturnAngle(Setup s,Feedback f,Vector3 goal)
++        {
++            var c=ContactGeometry.Center(s)+position;
++            bool Clear(float angle)
++            {
++                var q=Quaternion.AngleAxis(angle*Rad2Deg,Vector3.up);
++                foreach(var pad in f.contacts)
++                {
++                    if(pad==null||!pad.valid||!Retarget.Finite(pad.center))return false;
++                    if(ContactGeometry.Distance(goal+q*pad.center,s,c,pad.radius,out _,out _)<.001f)return false;
++                }
++                return true;
++            }
++            // Choose the smallest clear pitch at the requested endpoint. If
++            // none fits, retain the surface stop instead of forcing a return.
++            if(pitch==0f && (goal-hand).sqrMagnitude<1e-10f)return 0f;
++            for(int degree=0;degree<=25;degree++)
++            {
++                float angle=-degree*Deg2Rad;
++                if(Clear(angle))return angle;
++            }
++            return pitch;
++        }
++        void TurnOpenWrist(Setup s,Feedback f,float target,float h)
++        {
++            float next=MoveTowards(pitch,target,1.2f*h);
++            if(next==pitch)return;
++            var c=ContactGeometry.Center(s)+position;
++            var now=Attitude;
++            var turn=Quaternion.AngleAxis(next*Rad2Deg,Vector3.up);
++            foreach(var pad in f.contacts)
++            {
++                if(pad==null||!pad.valid)return;
++                float after=ContactGeometry.Distance(hand+turn*pad.center,s,c,pad.radius,out _,out _);
++                if(after>=0)continue;
++                float before=ContactGeometry.Distance(hand+now*pad.center,s,c,pad.radius,out _,out _);
++                if(after<before)return;
++            }
++            pitch=next;
++        }
+         public void Interrupt(){discontinuity=true;stable=0;}
+ 
+         static bool Near(ContactSample c,Setup s,Vector3 c0,float margin)
+@@ -135,7 +186,7 @@ namespace Neuralife.G2
+                     // part of this tick's compression budget across substeps.
+                     gap+=pad.remainingTravel*response;
+                     if(gap>=-1e-7f)continue;
+-                    hand-=gap*normal;
++                    hand-=gap*(Attitude*normal);
+                     clear=false;
+                 }
+                 if(clear)break;
+@@ -197,6 +248,14 @@ namespace Neuralife.G2
+             var axis=s.wrap?(ContactGeometry.Center(s)-new Vector3(.026f,0,.111f)).normalized:ContactGeometry.Axis(s);
+             int sub=Max(1,CeilToInt(dt/.0025f-.00001f));
+             float h=dt/sub;
++            bool canTurn=online&&body.freeReturn&&s.freeReturn&&s.wrap&&s.wrapYaw==0f&&
++                !held&&terminal=="Released"&&s.request=="Release"&&position.z<=1e-6f&&
++                velocity.sqrMagnitude<=1e-12f&&Array.TrueForAll(drive,a=>Abs(a)<.001f)&&
++                Array.TrueForAll(actual,a=>Abs(a)<.005f);
++            float desiredPitch=canTurn?ReturnAngle(s,f,goal):pitch;
++            // Clear the palm and thumb at the landing side before traversing.
++            // If the turn is obstructed the translation stays blocked.
++            if(canTurn && desiredPitch<pitch)handVelocity=Vector3.zero;
+             for(int i=0;i<sub;i++)
+             {
+                 Vector3 free=velocity-Vector3.forward*(Gravity*h);
+@@ -219,6 +278,7 @@ namespace Neuralife.G2
+                     }
+                 }
+                 else velocity=free;
++                if(canTurn)TurnOpenWrist(s,f,desiredPitch,h);
+                 var relative=position-hand;
+                 hand+=handVelocity*h;
+                 position+=velocity*h;
+@@ -242,7 +302,7 @@ namespace Neuralife.G2
+                 if(delta>1e-7f){slip+=delta;result.slipping=true;}
+                 if(slip>=MaxSlip||!Patch(f,s,out count))Detach(true);
+             }
+-            result.wristVelocity=(hand-startHand)/dt;result.hand=hand;result.position=position;result.velocity=velocity;
++            result.pitchRad=pitch;result.wristVelocity=(hand-startHand)/dt;result.hand=hand;result.position=position;result.velocity=velocity;
+             result.slip=slip;result.grip=held;result.contacts=count;
+             result.supported=position.z<=1e-6f;
+             result.state=result.dropped?"Dropped":result.released?"Released":held?
+diff --git a/Assets/VirtualHand/Experiments/InspireG2/Tests/EditMode/WrapReturnTests.cs b/Assets/VirtualHand/Experiments/InspireG2/Tests/EditMode/WrapReturnTests.cs
+index c3261999..363c7a19 100644
+--- a/Assets/VirtualHand/Experiments/InspireG2/Tests/EditMode/WrapReturnTests.cs
++++ b/Assets/VirtualHand/Experiments/InspireG2/Tests/EditMode/WrapReturnTests.cs
+@@ -7,11 +7,11 @@ namespace Neuralife.G2.Tests
+     {
+         // Drive the ordinary session with hand commands. Do not write a load
+         // position, establish grip by fiat, or move the tray or wrist base.
+-        static Row LandAndOpen(float lateral, out Session run, out int next)
++        static Row LandAndOpen(float lateral, out Session run, out int next, bool free=false)
+         {
+             var model = Mechanism.Load();
+             var rig = new Session(model);
+-            var cfg = new Setup { movable=true, fixture=Fixture.Cylinder, wrap=true,
++            var cfg = new Setup { movable=true, freeReturn=free, fixture=Fixture.Cylinder, wrap=true,
+                 thickness=.100f, diameter=.038f, mass=.060f, friction=.85f };
+             Row row=null;
+             var open = new float[13];
+@@ -82,6 +82,47 @@ namespace Neuralife.G2.Tests
+                 $"lateral={lateral:R} pad={readout.Pad} gap={readout.GapM:R} measured={last.motion.hand.magnitude:R}"));
+         }
+ 
++        [TestCase(.073f,true)]
++        [TestCase(.10f,false)]
++        public void FreeWristReturnsWithoutDraggingLoad(float lateral,bool rotate)
++        {
++            var landed=LandAndOpen(lateral,out var run,out var frame,true);
++            var cfg=landed.setup.Copy();
++            var rest=landed.motion.position;
++            var worldCenter=ContactGeometry.Center(cfg)+rest;
++            cfg.handGoal=Vector3.zero;
++            Row last=landed;
++            float worst=float.PositiveInfinity;
++            if(rotate){
++                TestContext.WriteLine($"object {worldCenter.ToString("F6")} hand {last.motion.hand.ToString("F6")}");
++                foreach(var pad in last.feedback.contacts)
++                    TestContext.WriteLine($"{pad.finger} {pad.part} {pad.center.ToString("F6")} {pad.radius:F6}");
++            }
++            for(int i=0;i<70;i++)
++            {
++                double t=frame*.025;
++                float prior=last.motion.pitchRad;
++                last=run.Run(new Sample{source="MANUAL",time=t,frame=frame++,manual=new float[13]},t,false,cfg);
++                var m=last.motion;
++                Assert.True(m.supported&&!m.grip&&last.feedback.valid);
++                Assert.Less(Vector3.Distance(rest,m.position),.0002f);
++                Assert.LessOrEqual(Mathf.Abs(prior-m.pitchRad),.03001f);
++                Assert.LessOrEqual(Mathf.Abs(m.pitchRad),25f*Mathf.Deg2Rad);
++                Assert.True(m.Valid(last.feedback,last.target,cfg));
++                foreach(var pad in last.feedback.contacts)
++                {
++                    float gap=ContactGeometry.Distance(m.hand+m.Attitude*pad.center,cfg,worldCenter,pad.radius,out _,out _);
++                    worst=Mathf.Min(worst,gap);
++                    Assert.That(gap,Is.EqualTo(pad.gap).Within(.000002f));
++                    Assert.GreaterOrEqual(gap,-ContactGeometry.Touch);
++                }
++            }
++            TestContext.WriteLine($"return y={lateral:R} wrist={last.motion.hand.magnitude:R} pitchRad={last.motion.pitchRad:R} minGap={worst:R}");
++            Assert.Less(last.motion.hand.magnitude,.00015f);
++            Assert.AreEqual(rotate,Mathf.Abs(last.motion.pitchRad)>.01f);
++            Assert.AreEqual(rotate,WrapReturnCheck.Measure(last).Blocked);
++        }
++
+         [Test]
+         public void StaleReleaseMissingZoneAndFalseGoalCannotAuthorizeReturn()
+         {
+diff --git a/Assets/VirtualHand/Experiments/InspireG2/Tests/PlayMode/CarrySceneTests.cs b/Assets/VirtualHand/Experiments/InspireG2/Tests/PlayMode/CarrySceneTests.cs
+index c44b51c9..2c86045b 100644
+--- a/Assets/VirtualHand/Experiments/InspireG2/Tests/PlayMode/CarrySceneTests.cs
++++ b/Assets/VirtualHand/Experiments/InspireG2/Tests/PlayMode/CarrySceneTests.cs
+@@ -8,6 +8,51 @@ namespace Neuralife.G2.Play
+ {
+     public class CarrySceneTests
+     {
++        [UnityTest] public IEnumerator FixedAndFreeWristSameLanding()
++        {
++#if UNITY_EDITOR
++            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
++                "Assets/VirtualHand/Experiments/InspireG2/InspireG2Lab.unity",new LoadSceneParameters(LoadSceneMode.Single));
++#endif
++            yield return null;
++            var lab=Object.FindObjectOfType<InspireLab>();
++            void Steps(int n){for(int i=0;i<n;i++)lab.Step();}
++            foreach(bool free in new[]{false,true,false})
++            {
++                lab.StartCarry(true,free);
++                Steps(32);
++                yield return null;
++                var wrist=lab.stand.Find("Actual right_hand_base");
++                var reference=wrist.localRotation;
++                Assert.AreEqual(free,lab.shown.setup.freeReturn);
++                Assert.AreEqual(0f,lab.shown.motion.pitchRad);
++                lab.CloseLoad();
++                Steps(75);
++                var end=new Vector3(-.023f,.073f,0);
++                lab.HandTarget(end+Vector3.forward*.059f);
++                Steps(76);
++                Assert.True(lab.shown.motion.grip&&!lab.shown.motion.supported);
++                lab.HandTarget(end);
++                Steps(64);
++                lab.OpenLoad();
++                Steps(46);
++                var rest=lab.shown.motion.position;
++                Assert.Less((rest-end).magnitude,.0002f);
++                lab.HandTarget(Vector3.zero);
++                Steps(70);
++                yield return null;
++                yield return null;
++                var m=lab.shown.motion;
++                Assert.True(m.supported&&!m.grip&&WrapReturnCheck.Measure(lab.shown).Blocked);
++                Assert.Less((m.position-rest).magnitude,.0002f);
++                Assert.That(Quaternion.Angle(reference,wrist.localRotation),
++                    Is.EqualTo(Mathf.Abs(m.pitchRad)*Mathf.Rad2Deg).Within(.05f));
++                if(free)Assert.Less(m.hand.magnitude,.00015f);
++                else Assert.Greater(m.hand.magnitude,.01f);
++                TestContext.WriteLine($"free={free} errorM={m.hand.magnitude:R} pitchRad={m.pitchRad:R}");
++            }
++        }
++
+         [UnityTest] public IEnumerator WrapLandingMap(){
+ #if UNITY_EDITOR
+             yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskMenu.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskMenu.cs
+index 965b300d..5295e830 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskMenu.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskMenu.cs
+@@ -37,6 +37,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+         ulong _generation;
+         Vector3 _center,_baseline,_localLeft,_localRight;
+         Pose _owner;
++        // Relative soft driver only. It cannot grant a binding or a score.
++        Pose _sharedInPalm;
++        long _trayEpoch;
++        FingerContactHand _trayOwner;
++        bool _hasTrayFrame;
+         Rect _window=new Rect(0,12,550,235);
+         string _error="";
+         void Awake()
+@@ -154,7 +159,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+ #endif
+             lab.ManualStepCompleted-=Observe;
+             lab.ManualStopping-=Clear;
+-            _paired=FreeCup=leftGrip=rightGrip=false;
++            _hasTrayFrame=_paired=FreeCup=leftGrip=rightGrip=false;
+             if(_stream)
+             {
+                 _stream.enabled=false;
+@@ -335,8 +340,27 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+         internal void CombineTraySupport(FingerContactHand hand,ref Pose pose)
+         {
+             if(Selected!=BilateralTaskId.CarryTray) return;
+-            if(!lab.executor.TryGetBinding(_suite.Tray.Id,out var binding) || !binding.Valid ||
+-                !_suite.Support(lab,SeatedHandSide.Left,out var a) || !_suite.Support(lab,SeatedHandSide.Right,out var b) ||
++            if(!lab.executor.TryGetBinding(_suite.Tray.Id,out var binding) || !binding.Valid || binding.Separated)
++            {
++                _hasTrayFrame=_paired=false;
++                return;
++            }
++            if(binding.OwnerHand!=hand) return;
++            // RefreshAuthorizedAnchors supplies the current authorized owner palm.
++            // Drop the offset across release, transfer, session change and re-entry.
++            var raw=pose;
++            if(!_hasTrayFrame || _generation!=binding.BindingGeneration ||
++                _trayOwner!=hand || _trayEpoch!=binding.SourceEpoch)
++            {
++                _generation=binding.BindingGeneration;
++                _trayOwner=hand;
++                _trayEpoch=binding.SourceEpoch;
++                _hasTrayFrame=_paired=false;
++            }
++            else
++                pose=new Pose(raw.position+raw.rotation*_sharedInPalm.position,
++                              raw.rotation*_sharedInPalm.rotation);
++            if(!_suite.Support(lab,SeatedHandSide.Left,out var a) || !_suite.Support(lab,SeatedHandSide.Right,out var b) ||
+                 !lab.contactDriver.TryGetLatestAuthorizedPalm(FingerContactHand.Left,out _,out _,out var t0) ||
+                 !lab.contactDriver.TryGetLatestAuthorizedPalm(FingerContactHand.Right,out _,out _,out var t1) ||
+                 Math.Abs(t0-t1)>.0001)
+@@ -344,11 +368,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 _paired=false;
+                 return;
+             }
+-            if(binding.OwnerHand!=hand) return;
+             var left=lab.ManualWrist(SeatedHandSide.Left);
+             var right=lab.ManualWrist(SeatedHandSide.Right);
+             var mid=(a+b)*.5f;
+-            if(!_paired || _generation!=binding.BindingGeneration)
++            if(!_paired)
+             {
+                 // Recheck both live supports on every sample. Keep a stable driver
+                 // within the binding: changing the nearest skin vertex is not wrist motion.
+@@ -357,7 +380,6 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 _center=mid;
+                 _baseline=b-a;
+                 _owner=pose;
+-                _generation=binding.BindingGeneration;
+                 _paired=true;
+             }
+             a=left.TransformPoint(_localLeft);
+@@ -365,6 +387,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             mid=(a+b)*.5f;
+             var rotation=Quaternion.FromToRotation(_baseline,b-a);
+             pose=new Pose(mid+rotation*(_owner.position-_center),rotation*_owner.rotation);
++            // Loss of the secondary grip should change only who drives the
++            // anchor, not the last valid relative pose in the owner's frame.
++            var inverse=Quaternion.Inverse(raw.rotation);
++            _sharedInPalm=new Pose(inverse*(pose.position-raw.position),inverse*pose.rotation);
++            _hasTrayFrame=true;
+         }
+ 
+         FunctionalAssessment assessment;
+diff --git a/Assets/VirtualHand/Experiments/R6/Shared/BreakfastStation.cs b/Assets/VirtualHand/Experiments/R6/Shared/BreakfastStation.cs
+index c53d7f30..9f7244ab 100644
+--- a/Assets/VirtualHand/Experiments/R6/Shared/BreakfastStation.cs
++++ b/Assets/VirtualHand/Experiments/R6/Shared/BreakfastStation.cs
+@@ -38,7 +38,24 @@ namespace Neuralife.Integration
+             if(!room.TryGetComponent<BreakfastStation>(out _))room.gameObject.AddComponent<BreakfastStation>();
+             return true;
+         }
+-        void Awake()=>room=GetComponent<WheelchairIndoor>();
++#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
++        E50Demo demo;
++        internal void Rehearse(Vector2 point,bool press,bool hold,bool release)
++        {
++            if(demo && demo.Running)Buffer(point,press,hold,release);
++        }
++#endif
++        void Awake()
++        {
++            room=GetComponent<WheelchairIndoor>();
++#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
++            string[] args=Environment.GetCommandLineArgs();
++            int i=Array.IndexOf(args,"--e50-demo");
++            if(i<0 || Array.IndexOf(args,"--e50")<0)return;
++            demo=gameObject.AddComponent<E50Demo>();
++            demo.Begin(this,i+1<args.Length?args[i+1]:"");
++#endif
++        }
+         // Preserve the existing blocked level-5 recording for direct callers.
+         public bool TryStart()=>TryStart(5,Layout.Blocked);
+         public bool TryStart(int orderLevel)=>TryStart(orderLevel,
+@@ -90,6 +107,8 @@ namespace Neuralife.Integration
+             Order.Finished+=Finish;
+ #if UNITY_EDITOR
+             if(TestClockMs>0)Order.MarkSyntheticStation();
++#elif UNITY_STANDALONE_WIN
++            if(demo)Order.MarkSyntheticStation();
+ #endif
+             Order.BindStationPointer(eye,grant.session,grant.session,grant.epoch,level,layout);
+             notice="";
+@@ -143,6 +162,9 @@ namespace Neuralife.Integration
+ #if UNITY_EDITOR
+                 if(TestClockMs>0)Order.Game.Abort(reason,TestClockMs);
+                 else
++#elif UNITY_STANDALONE_WIN
++                if(demo)Order.Game.Abort(reason,Clock);
++                else
+ #endif
+                 Order.Interrupt(reason);
+             }
+@@ -169,6 +191,8 @@ namespace Neuralife.Integration
+             {
+ #if UNITY_EDITOR
+                 if(TestClockMs>0)return TestClockMs;
++#elif UNITY_STANDALONE_WIN
++                if(demo)return demo.Clock;
+ #endif
+                 return BreakfastTable.Now;
+             }
+@@ -200,6 +224,8 @@ namespace Neuralife.Integration
+             // The Input System fixture sends Update to the entire chair root.
+             // A recorded pointer and the user's live mouse must never compete.
+             if(TestClockMs>0)return;
++#elif UNITY_STANDALONE_WIN
++            if(demo)return;
+ #endif
+             if(!room)return;
+             if(!Order){
+diff --git a/Assets/VirtualHand/Experiments/R6/Shared/UnifiedDesk.cs b/Assets/VirtualHand/Experiments/R6/Shared/UnifiedDesk.cs
+index 0eefa524..78392833 100644
+--- a/Assets/VirtualHand/Experiments/R6/Shared/UnifiedDesk.cs
++++ b/Assets/VirtualHand/Experiments/R6/Shared/UnifiedDesk.cs
+@@ -93,13 +93,31 @@ namespace Neuralife.Integration
+                 while(loading&&Time.realtimeSinceStartup<limit)yield return null;
+                 yield return null;yield return null;
+                 if(n==4){
+-                    if(current!=ArmIndex||!FindObjectOfType<Neuralife.G2.InspireLab>())Debug.LogError("arm page");
++                    // Opening the G2 scene alone also shows a bare hand. Check
++                    // that the requested EX05 constrained-arm mode has started.
++                    var lab=FindObjectOfType<Neuralife.G2.InspireLab>();
++                    if(current!=ArmIndex || !lab || !armRequested || Panel!=null || Camera.allCamerasCount==0 ||
++                       lab.source!=Neuralife.G2.Feed.Manual || lab.setup==null ||
++                       lab.setup.arena!=Neuralife.G2.Arena.Adaptive || !lab.setup.arm ||
++                       !lab.setup.planSweep || lab.setup.armQ?.Length!=7 ||
++                       !Array.TrueForAll(lab.setup.armQ,float.IsFinite))
++                        Debug.LogError("[Dual] EX05 arm mode missing");
++                    else {
++                        Debug.Log("[Dual] EX05 manual, planned sweep, seven finite axes");
++                        CaptureCamera(Path.Combine(output,"EX05.png"));
++                    }
+                 }else{
++                    if(Panel==null || Panel.Page!=n || Panel.State.page!=n || armRequested){
++                        Debug.LogError("[Dual] wrong page "+n);
++                        ReturnHome();
++                        yield break;
++                    }
+                     var id=Panel.State.session;
+                     Panel.Seek(250);Panel.Stop();Panel.Seek(450);
+                     if(Panel.State.ms!=250||!Panel.State.stopped)Debug.LogError("stop");
+                     Panel.Export(output);OpenDual(n);
+-                    if(Panel.State.session==id||Panel.State.stopped)Debug.LogError("restart");
++                    if(Panel.Page!=n || Panel.State.session==id || Panel.State.stopped || Panel.State.ms!=0)
++                        Debug.LogError("restart");
+                 }
+                 ReturnHome();
+                 while(loading&&Time.realtimeSinceStartup<limit)yield return null;
+@@ -137,6 +155,9 @@ namespace Neuralife.Integration
+         }
+         System.Collections.IEnumerator Start(){
+             string[] args=Environment.GetCommandLineArgs();
++#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
++            if(DemoCapture.Begin(this,shelf,args,font))yield break;
++#endif
+             // InspireLab consumes the existing -g2-arm option after its scene is loaded.
+             if(Array.IndexOf(args,"-g2-arm")>=0){
+                 yield return null;
+@@ -182,7 +203,10 @@ namespace Neuralife.Integration
+                 while(loading && Time.realtimeSinceStartup<until)yield return null;
+                 yield return new WaitForSecondsRealtime(.8f);
+                 var room=FindObjectOfType<WheelchairIndoor>();
+-                if(!room || room.profile.IsE50!=e50 || room.Authorized || room.AtTable || room.Task.Docked)
++                var stations=FindObjectsOfType<BreakfastStation>(true);
++                if(!room || room.profile.IsE50!=e50 || room.Authorized || room.AtTable || room.Task.Docked ||
++                   stations.Length!=(e50?1:0) || (e50 && (!stations[0].isActiveAndEnabled ||
++                   stations[0].gameObject!=room.gameObject || stations[0].Pending || !stations[0].HandsFree)))
+                     Debug.LogError("[Unified] chair startup "+e50);
+                 else{
+                     Debug.Log("[Unified] confirmed "+(e50?"E50":"Orbit")+" locked");
+@@ -199,6 +223,8 @@ namespace Neuralife.Integration
+                 bool classic=FindObjectOfType<GooseCove.Sorting.GooseTable>();
+                 var order=FindObjectOfType<GooseCove.Breakfast.BreakfastTable>();
+                 if(loading || SceneManager.GetActiveScene().name!=name || classic!=(name==Classic) ||
++                   FindObjectsOfType<BreakfastStation>(true).Length!=0 ||
++                   (order && order.Game!=null && (order.Game.Count!=0 || order.Game.Busy)) ||
+                    (order!=null)!=(name==Breakfast) || (order && order.Game==null) || Camera.allCamerasCount==0)
+                     Debug.LogError("[Unified] game handoff "+name);
+                 else Debug.Log("[Unified] reopened "+name+" cameras="+Camera.allCamerasCount);
+diff --git a/Assets/VirtualHand/Tests/PlayMode/AdlPresetChecks.cs b/Assets/VirtualHand/Tests/PlayMode/AdlPresetChecks.cs
+index 5a4a5903..c6f721c4 100644
+--- a/Assets/VirtualHand/Tests/PlayMode/AdlPresetChecks.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/AdlPresetChecks.cs
+@@ -93,6 +93,82 @@ namespace Neuralife.VirtualHand.PlayTests
+   }
+ 
+   [UnityTest,Timeout(900000)] public IEnumerator B1_Pour()=>Run(BilateralTaskId.PourMilk);
++  // Release the secondary intent at an observed two-hand support. The
++  // next soft target may follow the owner, but must not snap back to the
++  // original one-hand pose. Never seed a grip or move a physical object.
++  [UnityTest,Timeout(120000)]
++  public IEnumerator TraySecondaryReleaseKeepsOwnerReference(){
++   yield return EditorSceneManager.LoadSceneInPlayMode("Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity",
++       new LoadSceneParameters(LoadSceneMode.Single));
++   yield return null;
++   var menu=Object.FindObjectOfType<BilateralTaskMenu>();
++   Assert.True(menu.BeginTask(BilateralTaskId.CarryTray));
++   yield return new WaitForSeconds(1.2f);
++   var lab=menu.lab;
++   var player=menu.GetComponent<AdlPresetPlayer>();
++   Assert.True(player.Play(),player.Message);
++   var tick=new WaitForFixedUpdate();
++   Pose Relative(PhysicalGraspBindingSnapshot x){
++     Assert.True(lab.contactDriver.TryGetLatestAuthorizedPalm(x.OwnerHand,out var key,out var raw,out _));
++     Assert.AreEqual(x.SourceEpoch,key.Epoch);
++     var inv=Quaternion.Inverse(raw.rotation);
++     return new Pose(inv*(x.DesiredWorldPositionM-raw.position),inv*x.DesiredWorldRotationXyzw);
++   }
++   bool exercised=false;
++   try {
++     while(player.Running && !player.Completed){
++       yield return null;
++       if(player.Completed || !menu.TwoSupports || menu.HasScored ||
++          !lab.executor.TryGetBinding(610,out var held) || !held.Valid || held.Separated ||
++          !lab.TryGetManualGraspFeedback(610,out var state) || state.State!=ManualGraspState.Lifted)continue;
++       var before=Relative(held);
++       float offset=Vector3.Distance(before.position,held.PalmRelativePositionM);
++       if(offset<.00001f)continue;
++       int step=lab.ManualStep;
++       int primary=(int)held.OwnerHand;
++       var intent=lab.contactDriver.ManualIntent;
++       Assert.True(intent[primary] && intent[1-primary]);
++       // Stop only the input routine, as in AbortTray. Cancel must leave
++       // the current contacts, clock and ownership available for a live step.
++       player.enabled=false;
++       Assert.False(player.Running);
++       Assert.True(lab.ManualContactReady && menu.TwoSupports && Time.timeScale>0f);
++       Assert.AreEqual(step,lab.ManualStep);
++       Assert.True(lab.executor.TryGetBinding(610,out var preserved) && preserved.Valid && !preserved.Separated);
++       Assert.AreEqual(held.BindingGeneration,preserved.BindingGeneration);
++       Assert.AreEqual(held.OwnerHand,preserved.OwnerHand);
++       Assert.AreSame(intent,lab.contactDriver.ManualIntent);
++       Assert.True(intent[primary] && intent[1-primary],"Stopping the input player revoked hand intent");
++       intent[1-primary]=false;
++       yield return tick;
++       Assert.AreEqual(step+1,lab.ManualStep);
++       Assert.True(lab.executor.TryGetBinding(610,out var one) && one.Valid && !one.Separated);
++       Assert.AreEqual(held.BindingGeneration,one.BindingGeneration);
++       Assert.AreEqual(held.OwnerHand,one.OwnerHand);
++       Assert.Greater(one.SourceRevision,held.SourceRevision);
++       Assert.AreEqual(1,lab.executor.ActiveBindingCount);
++       Assert.False(menu.TwoSupports || menu.HasScored);
++       var after=Relative(one);
++       float jump=Vector3.Distance(before.position,after.position);
++       float angle=Quaternion.Angle(before.rotation,after.rotation);
++       Debug.Log($"[TrayRelease] step={step} owner={one.OwnerHand} generation={one.BindingGeneration} rawOffsetMm={offset*1000:F6} jumpMm={jump*1000:F6} angleDeg={angle:F6} before={before.position:F7} after={after.position:F7}");
++       Assert.LessOrEqual(jump,.000001f,"Single-hand fallback lost the current relative target");
++       Assert.LessOrEqual(angle,.06f);
++       intent[primary]=false;
++       for(int i=0;i<16;i++)yield return tick;
++       Assert.False(menu.HasAnyBinding || menu.HasScored);
++       exercised=true;
++       break;
++     }
++     Assert.True(exercised,"Missing lifted two-hand evidence distinct from initial one-hand pose");
++   }
++   finally {
++     if(player.Running)player.ResetDesk(false);
++     player.enabled=true;
++     lab.contactDriver.ManualIntent[0]=lab.contactDriver.ManualIntent[1]=false;
++   }
++  }
++
+   [UnityTest,Timeout(900000)] public IEnumerator B_Tray()=>Run(BilateralTaskId.CarryTray);
+   [UnityTest,Timeout(900000)] public IEnumerator D_RepeatTray()=>Run(BilateralTaskId.CarryTray);
+   [UnityTest,Timeout(900000)] public IEnumerator C_Cut()=>Run(BilateralTaskId.CutPotato);
+diff --git a/Tools/DualTrack/b_compare.py b/Tools/DualTrack/b_compare.py
+index a502df33..ee1d88a3 100644
+--- a/Tools/DualTrack/b_compare.py
++++ b/Tools/DualTrack/b_compare.py
+@@ -40,12 +40,27 @@ def compare(old,previous,base,out,*supplemental):
+     absent=first.keys()-latest.keys()
+     all_latest={**latest,**{k:('Uncovered','missing full test name') for k in absent}}
+     rows,counts=ledger(original,first,all_latest,supplements,registry)
++    # A matching test ID alone cannot establish recovery when its inputs,
++    # environment, or wrist degrees of freedom have changed. Classify a
++    # release only if its run carries the explicit comparison manifest.
++    basis_path=base/'comparison_basis.json'
++    basis={}
++    if basis_path.exists():
++        import json
++        with basis_path.open(encoding='utf-8-sig') as stream:
++            manifest=json.load(stream)
++        require(manifest['sha']==sources[0], 'wrong_basis_revision')
++        basis=manifest['changes']
++        require(set(basis)<=latest.keys() and all(basis.values()), 'unknown_basis')
+     focus=Counter()
+     for r in rows:
+         name=r['case']
+         r['group']='cups' if name in cups else 'exchange' if name in exchanges else ''
+         r['priority']=name.endswith(('.AssessmentPourManual','.DeskExchangeCylinderFromLeft'))
+-        if r['first']=='Failed':
++        r['changed_condition']=basis.get(name,'')
++        if r['first']=='Failed' and name in basis and r['latest']=='Passed':
++            r['change']='different_condition_pass'
++        elif r['first']=='Failed':
+             r['change']={'Passed':'recovered','Failed':'still_failed'}.get(r['latest'],'not_covered')
+         elif r['latest']=='Failed':r['change']='new_failure'
+         elif r['latest']=='Passed':r['change']='additional_pass' if r['first']=='new' else 'passed'
+@@ -55,7 +70,7 @@ def compare(old,previous,base,out,*supplemental):
+         a=[r for r in rows if r['group']==label]
+         return {k:dict(Counter(r[k] for r in a)) for k in ('baseline','first','latest')}
+     total=dict(changes=dict(focus),missing=sorted(absent),cups=report('cups'),exchange=report('exchange'),
+-               legacy=counts,source=sources)
++               legacy=counts,source=sources,changed_conditions=basis)
+     edit=read(base/'BFullEdit/results.xml')
+     out.mkdir()
+     table(out/'play.csv',rows)

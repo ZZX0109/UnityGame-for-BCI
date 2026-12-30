@@ -1,0 +1,162 @@
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs
+index aa154955..e68d9a12 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs
+@@ -104,6 +104,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             (406, ManualGripPose.Tripod, new Vector3(0.041499f, 0.145395f, 0.066412f),
+                 GripControls(1f, 0.684f, 0f, 0.568f, 0.458f, 0.51f, 0.061f, 0.52f,
+                     0.55f, 0.55f, 0.386f, 0.721f)),
++            // Near-edge thin cups use the raised forearm approach. Request
++            // deeper ring flexion but leave each digit to the skin sweep.
++            (PhysicalGraspLabDriver.NearCupHint, ManualGripPose.Wrap, new Vector3(.076106f,.104639f,.093561f),
++                GripControls(.767f,.445f,.896f,.25f,.575f,.493f,.684f,0,
++                    .72f,.66f,.38f,.228f,.967f,.888f,.977f,0)),
+             (407, ManualGripPose.Wrap, new Vector3(0.076106f, 0.104639f, 0.093561f),
+                 GripControls(0.742f, 0.42f, 0.871f, 0.25f, 0.55f, 0.468f, 0.659f, 0f,
+                     0.6888f, 0.4936f, 0.346f, 0.187f, 0.779f, 0.699f, 0.515f, 0f)),
+@@ -279,6 +284,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+         public bool SetFingerShape(SeatedHandSide side, int objectId, ManualGripPose? pose, bool prepare=false)
+         {
+             HandRigDriver hand = Host.GetHand(side);
++            hand.FreeWrapJoints=pose==ManualGripPose.Wrap && GripHints.TryGetValue(objectId,out var hint) && hint==PhysicalGraspLabDriver.NearCupHint;
+             if (!pose.HasValue)
+                 return Arms.TrySetHandControls(side, PoseLibrary.OpenPose(hand));
+ 
+@@ -339,8 +345,47 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             Pose command = WristCommandPose(side);
+             command.position += offset;
+             if(degrees!=0) command.rotation=Quaternion.AngleAxis(degrees,axis==default?Vector3.up:axis)*command.rotation;
+-            if (!Arms.TrySetWristTargetWorld(side, command.position, command.rotation,
+-                UpperLimbInputProvenance.KinematicInference, "physical_grasp_lab_desktop", out var result))
++            // Translate a loaded cup from the measured wrist orientation.
++            // A yaw command always stays under the operator's control.
++            Transform carriedCup=null;
++            if(degrees==0f)
++                foreach(var hint in GripHints)
++                    if(hint.Value==PhysicalGraspLabDriver.NearCupHint && Host.TryGetGraspOwner(hint.Key,out var owner) && (int)owner==index)
++                    {
++                        int slot=FindTarget(hint.Key);
++                        if(slot>=0) carriedCup=Bodies[slot].transform;
++                        break;
++                    }
++            var options=Arms.ikOptions;
++            if(carriedCup)
++            {
++                // Keep at most one unfinished nudge in the same direction.
++                // Never accumulate a target behind a sustained obstruction.
++                var wrist=Wrists[index];
++                if(_lastNudge[index] is WristNudge pending &&
++                   pending.JointTarget.ApproximatelyEquals(JointTarget(side),.0001f) && !Arms.IsCarryLimited(side))
++                {
++                    var lag=pending.DesiredPose.position-wrist.position;
++                    if(Vector3.Dot(lag,offset)>0 && lag.magnitude<offset.magnitude)
++                        command.position=pending.DesiredPose.position+offset;
++                }
++                command.rotation=wrist.rotation;
++                // On descent request a small tilt correction via IK only.
++                if(offset.y<0f)
++                {
++                    var upright=Quaternion.FromToRotation(carriedCup.up,Vector3.up);
++                    command.rotation=Quaternion.RotateTowards(Quaternion.identity,upright,1.5f)*command.rotation;
++                }
++                Arms.ikOptions.orientationWeightM=.025f;
++            }
++            bool accepted;
++            UpperLimbIkResult result;
++            try {
++                accepted=Arms.TrySetWristTargetWorld(side, command.position, command.rotation,
++                    UpperLimbInputProvenance.KinematicInference, "physical_grasp_lab_desktop", out result);
++            }
++            finally { Arms.ikOptions=options; }
++            if (!accepted)
+             {
+                 Debug.Log($"Wrist refusal {side} mm={result.positionResidualM*1000:F5} deg={result.orientationResidualDeg:F4} n={result.iterations}");
+                 return false;
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs
+index f18aaacc..3c380437 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs
+@@ -539,7 +539,17 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+         public event Action ManualStopping;
+         public Collider DeskTable => practiceTable;
+         [NonSerialized] public bool customDeskPanel;
+-        public void SetGripHint(int id,int reference) => _manualDesk.GripHints[id]=reference;
++        public const int NearCupHint = -407;
++        public void SetGripHint(int id,int reference)
++        {
++            _manualDesk.GripHints[id]=reference;
++            if(reference==NearCupHint)
++            {
++                foreach(var sampler in _manualDesk.Samplers) sampler.GuardAssessmentCylinder(executor);
++                foreach(var target in _manualDesk.Targets)
++                    if(target.objectId==id && target.wallM>0)target.FingerStopOffsetM=.0004f;
++            }
++        }
+         public int ManualStep => _scenarioFixedStep;
+         public Transform ManualWrist(SeatedHandSide side) => _manualDesk?.Wrists[side==SeatedHandSide.Left?0:1];
+         public ElenaSkinContactSampler ManualSampler(SeatedHandSide side) => _manualDesk?.Samplers[side==SeatedHandSide.Left?0:1];
+diff --git a/Assets/VirtualHand/Experiments/R4Interaction/InteractionLab.cs b/Assets/VirtualHand/Experiments/R4Interaction/InteractionLab.cs
+index 19b4547c..271394bb 100644
+--- a/Assets/VirtualHand/Experiments/R4Interaction/InteractionLab.cs
++++ b/Assets/VirtualHand/Experiments/R4Interaction/InteractionLab.cs
+@@ -97,7 +97,20 @@ namespace Neuralife.R4Interaction
+                 }
+                 if(!host.StartManualMode(props.Select(p=>p.Profile).ToArray()))
+                     throw new InvalidOperationException("桌面授权失败");
+-                foreach(var p in props) host.SetGripHint(p.Spec.Id,p.Spec.Hint);
++                // Tall cups occupy the sweep from the default seated fingers to
++                // the desk pose. Raise the shoulder before the first skin sample.
++                if(layout<3)
++                {
++                    var arms=host.ManualArms;
++                    var options=arms.ikOptions;
++                    options.wristRefinementIterations=8;
++                    options.maxIterations+=options.wristRefinementIterations;
++                    arms.ikOptions=options;
++                    arms.leftTarget=arms.leftTarget.With(0,6f).With(4,85f).With(5,15f);
++                    arms.rightTarget=arms.rightTarget.With(0,6f).With(4,85f).With(5,15f);
++                }
++                foreach(var p in props) host.SetGripHint(p.Spec.Id,
++                    p.Spec.Wrap ? PhysicalGraspLabDriver.NearCupHint : p.Spec.Hint);
+                 host.contactDriver.ManualCandidateSelector=Choose;
+                 lastRecord=LatestRecord();
+                 string initial=layouts[layout]+" "+string.Join("|",props.Select(p=>
+diff --git a/Assets/VirtualHand/Experiments/R4Interaction/Tests/PlayMode/DeskTests.cs b/Assets/VirtualHand/Experiments/R4Interaction/Tests/PlayMode/DeskTests.cs
+index b64b88be..738115af 100644
+--- a/Assets/VirtualHand/Experiments/R4Interaction/Tests/PlayMode/DeskTests.cs
++++ b/Assets/VirtualHand/Experiments/R4Interaction/Tests/PlayMode/DeskTests.cs
+@@ -287,6 +287,11 @@ namespace Neuralife.R4Interaction.Tests
+             Assert.True(host.TrySetManualGripPose(side,id,ManualGripPose.Wrap));
+             host.contactDriver.ManualIntent[(int)side-1]=true;
+             yield return new WaitForSeconds(1);
++            if(cup.Hand!=(int)side && host.contactDriver.TryGetManualGraspProximity(
++                (Neuralife.VirtualHand.Interaction.FingerContactHand)((int)side-1),id,out var patch))
++                Debug.Log($"CupWrap {side} mask={patch.SupportMask} gap mm="+string.Join("/",
++                    Enumerable.Range(0,5).Select(j=>(patch.DistanceM(
++                        (Neuralife.VirtualHand.Interaction.FingerContactFinger)j)*1000).ToString("F3"))));
+             Assert.AreEqual((int)side,cup.Hand);
+             Assert.IsFalse(other.Bound);
+             yield return Shift(side,Vector3.up*.03f);
+diff --git a/Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs b/Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs
+index 03e8209d..49b79969 100644
+--- a/Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs
+@@ -528,6 +528,7 @@ namespace Neuralife.VirtualHand
+         }
+ 
+         HandInputRouter _controlWriter;
++        internal bool FreeWrapJoints { get; set; }
+         internal const float DesktopGraspPenetrationToleranceM = 0.00035f;
+         internal ElenaSkinContactSampler GraspDeskSampler { get; set; }
+         internal GraspGeometryTarget SlidingSurface { get; set; }
+@@ -769,7 +770,9 @@ namespace Neuralife.VirtualHand
+                 for (int channel = first; channel < first + 4; channel++)
+                     _target[channel] = Mathf.Lerp(_current[channel], requested[channel], safe);
+                 bool rolling = (RollingPads & (1 << (first/4))) != 0;
+-                if (hasPadOffsets && SlidingSurface && safe < 1f && !rolling)
++                if (FreeWrapJoints && safe < 1f && first>=4 && first<16 && requested[first]>_current[first])
++                    MoveAlongFreeJoints(first, requested, clearance);
++                else if (hasPadOffsets && SlidingSurface && safe < 1f && !rolling)
+                     MoveAlongFreeJoints(first, requested, clearance);
+                 else if (SlidingSurface && (safe < 1f || rolling))
+                     SlideAtContact(first, requested, clearance, rolling);

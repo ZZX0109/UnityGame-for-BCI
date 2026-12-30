@@ -1,0 +1,87 @@
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskMenu.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskMenu.cs
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskMenu.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskMenu.cs
+@@ -37,6 +37,11 @@
+         ulong _generation;
+         Vector3 _center,_baseline,_localLeft,_localRight;
+         Pose _owner;
++        // Relative soft driver only. It cannot grant a binding or a score.
++        Pose _sharedInPalm;
++        long _trayEpoch;
++        FingerContactHand _trayOwner;
++        bool _hasTrayFrame;
+         Rect _window=new Rect(0,12,550,235);
+         string _error="";
+         void Awake()
+@@ -154,7 +159,7 @@
+ #endif
+             lab.ManualStepCompleted-=Observe;
+             lab.ManualStopping-=Clear;
+-            _paired=FreeCup=leftGrip=rightGrip=false;
++            _hasTrayFrame=_paired=FreeCup=leftGrip=rightGrip=false;
+             if(_stream)
+             {
+                 _stream.enabled=false;
+@@ -335,8 +340,27 @@
+         internal void CombineTraySupport(FingerContactHand hand,ref Pose pose)
+         {
+             if(Selected!=BilateralTaskId.CarryTray) return;
+-            if(!lab.executor.TryGetBinding(_suite.Tray.Id,out var binding) || !binding.Valid ||
+-                !_suite.Support(lab,SeatedHandSide.Left,out var a) || !_suite.Support(lab,SeatedHandSide.Right,out var b) ||
++            if(!lab.executor.TryGetBinding(_suite.Tray.Id,out var binding) || !binding.Valid || binding.Separated)
++            {
++                _hasTrayFrame=_paired=false;
++                return;
++            }
++            if(binding.OwnerHand!=hand) return;
++            // RefreshAuthorizedAnchors supplies the current authorized owner palm.
++            // Drop the offset across release, transfer, session change and re-entry.
++            var raw=pose;
++            if(!_hasTrayFrame || _generation!=binding.BindingGeneration ||
++                _trayOwner!=hand || _trayEpoch!=binding.SourceEpoch)
++            {
++                _generation=binding.BindingGeneration;
++                _trayOwner=hand;
++                _trayEpoch=binding.SourceEpoch;
++                _hasTrayFrame=_paired=false;
++            }
++            else
++                pose=new Pose(raw.position+raw.rotation*_sharedInPalm.position,
++                              raw.rotation*_sharedInPalm.rotation);
++            if(!_suite.Support(lab,SeatedHandSide.Left,out var a) || !_suite.Support(lab,SeatedHandSide.Right,out var b) ||
+                 !lab.contactDriver.TryGetLatestAuthorizedPalm(FingerContactHand.Left,out _,out _,out var t0) ||
+                 !lab.contactDriver.TryGetLatestAuthorizedPalm(FingerContactHand.Right,out _,out _,out var t1) ||
+                 Math.Abs(t0-t1)>.0001)
+@@ -344,11 +368,10 @@
+                 _paired=false;
+                 return;
+             }
+-            if(binding.OwnerHand!=hand) return;
+             var left=lab.ManualWrist(SeatedHandSide.Left);
+             var right=lab.ManualWrist(SeatedHandSide.Right);
+             var mid=(a+b)*.5f;
+-            if(!_paired || _generation!=binding.BindingGeneration)
++            if(!_paired)
+             {
+                 // Recheck both live supports on every sample. Keep a stable driver
+                 // within the binding: changing the nearest skin vertex is not wrist motion.
+@@ -357,7 +380,6 @@
+                 _center=mid;
+                 _baseline=b-a;
+                 _owner=pose;
+-                _generation=binding.BindingGeneration;
+                 _paired=true;
+             }
+             a=left.TransformPoint(_localLeft);
+@@ -365,6 +387,11 @@
+             mid=(a+b)*.5f;
+             var rotation=Quaternion.FromToRotation(_baseline,b-a);
+             pose=new Pose(mid+rotation*(_owner.position-_center),rotation*_owner.rotation);
++            // Loss of the secondary grip should change only who drives the
++            // anchor, not the last valid relative pose in the owner's frame.
++            var inverse=Quaternion.Inverse(raw.rotation);
++            _sharedInPalm=new Pose(inverse*(pose.position-raw.position),inverse*pose.rotation);
++            _hasTrayFrame=true;
+         }
+ 
+         FunctionalAssessment assessment;

@@ -1,0 +1,20 @@
+--- a/Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs
+@@ -687,7 +687,16 @@
+             return true;
+         }
+ 
+-        void Update() => RouteMeasuredInput(Time.deltaTime, Time.frameCount);
++        void Update()
++        {
++            // The articulated desk already routes both fingers and wrist via
++            // AdvanceControl in FixedUpdate. Composing the same target in
++            // Update also advances the velocity limiter between skin samples.
++            // Tracked input and non-articulated providers retain their own loop.
++            if (_articulatedPinchWrist && HasManualFinePinchRoute)
++                return;
++            RouteMeasuredInput(Time.deltaTime, Time.frameCount);
++        }
+ 
+         /// <summary>
+         /// Routes the current Unity update step. Production callers share

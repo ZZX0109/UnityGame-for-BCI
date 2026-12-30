@@ -1,0 +1,60 @@
+diff --git a/Assets/VirtualHand/Experiments/BareHandFreedom/DailyInteraction.cs b/Assets/VirtualHand/Experiments/BareHandFreedom/DailyInteraction.cs
+index b9f0e07b..9e27da27 100644
+--- a/Assets/VirtualHand/Experiments/BareHandFreedom/DailyInteraction.cs
++++ b/Assets/VirtualHand/Experiments/BareHandFreedom/DailyInteraction.cs
+@@ -160,6 +160,16 @@ namespace Neuralife.VirtualHand
+                 GuardedAnchor(h,id,binding,proposal);
+                 if (Fault!=null) return;
+                 if (!h.accepted) continue;
++                // A widening pinch and unfolding digits change the fitted finger
++                // constellation even when the wrist is stationary. Rebase after
++                // opening so a departing finger cannot torque a supported vessel.
++                // Contact edges, release, wrist motion and PhysX remain authoritative.
++                if(protection && world.Vessels && h.openingVessel)
++                {
++                    h.reference=default;
++                    h.motion="opening";
++                    continue;
++                }
+                 if (!world.Tray && !(world.Knife && id == 2)) h.DriveFingers(world, binding);
+             }
+             if(Feedback==null)
+@@ -261,6 +271,7 @@ namespace Neuralife.VirtualHand
+             internal int down, up, cancel, measured, eventId, traceOwner;
+             internal string action, cause, refusal, trend;
+             internal float spread, curl;
++            internal bool openingVessel;
+             internal Pose before, attempt;
+             long lastEpoch;
+             internal void ReadTrend()
+@@ -270,6 +281,8 @@ namespace Neuralife.VirtualHand
+                 float distance=frame.PinchDistanceM;
+                 trend=lastEpoch!=identity.Epoch?"unknown":c<curl && distance>spread?"opening":
+                     c>curl && distance<spread?"closing":"mixed";
++                // Ignore sub-millimetre numerical variation in a rigid wrist turn.
++                openingVessel=trend=="opening" && distance-spread>=.001f && curl-c>=1f;
+                 lastEpoch=identity.Epoch;
+                 curl=c;
+                 spread=distance;
+diff --git a/Assets/VirtualHand/Tests/PlayMode/PicoGripJourneyTests.cs b/Assets/VirtualHand/Tests/PlayMode/PicoGripJourneyTests.cs
+index 63d963a7..1308dc01 100644
+--- a/Assets/VirtualHand/Tests/PlayMode/PicoGripJourneyTests.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/PicoGripJourneyTests.cs
+@@ -150,6 +150,8 @@ namespace Neuralife.VirtualHand.PlayTests
+         {
+             public int frame,mask,target,scoredSteps;
+             public float tablePenetrationMm,bodyPenetrationMm;
++            public string drive;
++            public float cupTiltDeg;
+             public string ccd;
+             public bool success,protection;
+             public long revision,scoredRevision;
+@@ -258,6 +260,8 @@ namespace Neuralife.VirtualHand.PlayTests
+                     frame.success=(bool)Get(Get(lab,"Result"),"success");
+                     frame.scoredSteps=(int)Get(lab,"steps");
+                     frame.scoredRevision=(long)Get(leftState,"scoredRevision");
++                    frame.drive=(string)Get(leftState,"motion");
++                    frame.cupTiltDeg=Vector3.Angle(frame.rotation*Vector3.up,Vector3.up);
+                     frame.ccd=bodies[1].collisionDetectionMode.ToString();
+                     var correction=frame.rotation*Quaternion.Inverse(bodies[1].transform.rotation);
+                     foreach(var col in colliders)

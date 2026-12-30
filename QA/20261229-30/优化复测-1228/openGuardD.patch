@@ -1,0 +1,251 @@
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskMenu.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskMenu.cs
+index 3a21b8ec..b5b83f99 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskMenu.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskMenu.cs
+@@ -110,6 +110,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             _error="";
+             lab.ManualArms.ProtectCarriedVessels=!freeCup && id==BilateralTaskId.PourMilk;
+             if(_suite.DirectCutDesk)_suite.ProtectBlade(lab);
++            if(_suite.DirectCutDesk || _suite.BottleDesk)
++            {
++                foreach (var side in new[] { SeatedHandSide.Left, SeatedHandSide.Right })
++                    lab.ManualSampler(side).GuardTaskRelease(lab.executor, lab.contactDriver.ManualIntent);
++            }
+             if(_suite.ServingTray){
+                 lab.ManualSampler(SeatedHandSide.Left).ExtraClearance=_suite.RailClearance;
+                 lab.ManualSampler(SeatedHandSide.Right).ExtraClearance=_suite.RailClearance;
+diff --git a/Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs b/Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs
+index 40fcef8e..48f4663f 100644
+--- a/Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs
+@@ -668,7 +668,8 @@ namespace Neuralife.VirtualHand
+             if (_controlWriter == writer) { _controlWriter = null; ManualClosure = false; }
+         }
+ 
+-        internal bool ApplyRoutedControls(HandInputRouter writer, float[] controls, bool manualClosure = false)
++        internal bool ApplyRoutedControls(HandInputRouter writer, float[] controls, bool manualClosure = false,
++            GraspGeometryTarget opening = null)
+         {
+             if (!isActiveAndEnabled || !writer || _controlWriter != writer ||
+                 !IsValidControlArray(controls))
+@@ -682,10 +683,94 @@ namespace Neuralife.VirtualHand
+             else if (!GraspDeskSampler)
+                 ApplyInstantControls(controls);
+             else
+-                ApplyGraspConstrainedControls(controls);
++                ApplyGraspConstrainedControls(opening ? UnloadPads(opening, controls) : controls);
+             return true;
+         }
+ 
++        // Project an opening command onto the unilateral contact normals of
++        // loaded pads. Only the normal component changes. The regular full
++        // skin sweep below still checks the table, tools and the opposite hand.
++        float[] UnloadPads(GraspGeometryTarget surface, float[] requested)
++        {
++            if (_nativeTransforms == null ||
++                !GraspDeskSampler.TryReadBakedSkin(out var points, out var labels))
++                return requested;
++            // The contact normal may switch from the top to the side of
++            // a rim as the finger opens. Re-evaluate the actual skinned pad
++            // after each projected step, not just the initial closest point.
++            float relief = GraspDeskSampler.OpeningClearanceM;
++            const float proximity = .004f;
++            Span<float> gap = stackalloc float[5];
++            Span<int> closest = stackalloc int[5];
++            Span<Vector3> normal = stackalloc Vector3[5];
++            var local = surface.transform.worldToLocalMatrix;
++            Array.Copy(requested, padTargets, 20);
++            try
++            {
++                for (int pass = 0; pass < 4; pass++)
++                {
++                    var pose = pass == 0 ? _current : padStep;
++                    if (pass > 0)
++                    {
++                        Array.Copy(padTargets, pose, 20);
++                        ApplyNative(pose);
++                        if (!GraspDeskSampler.TryReadBakedSkin(out points, out labels)) return requested;
++                    }
++                    gap.Fill(proximity);
++                    bool near = false;
++                    for (int i = 0; i < points.Count; i++)
++                    {
++                        int digit = labels[i];
++                        if (digit >= 0 && surface.TryProjectLocal(local.MultiplyPoint3x4(points[i]),
++                            out _, out var n, out float distance) && distance < gap[digit])
++                        {
++                            near = true;
++                            gap[digit] = distance;
++                            closest[digit] = i;
++                            normal[digit] = n;
++                        }
++                    }
++                    if (!near)
++                    {
++                        if (pass == 0) GraspDeskSampler.EndOpening();
++                        break;
++                    }
++                    bool adjusted = false;
++                    for (int digit = 0; digit < 5; digit++)
++                    {
++                        if (gap[digit] >= (pass == 0 ? proximity : relief - .00001f)) continue;
++                        if (!GraspDeskSampler.TryGetTipTransform(
++                            (Neuralife.VirtualHand.Interaction.FingerContactFinger)digit, out var tip, out _)) continue;
++                        ProbePadJacobian(digit, tip, points[closest[digit]], pose);
++                        Vector4 g = default, step = default;
++                        int first = 4 * digit;
++                        Vector3 direction = surface.transform.TransformDirection(normal[digit]);
++                        for (int j = 0; j < 4; j++)
++                        {
++                            g[j] = Vector3.Dot(columns[j], direction);
++                            step[j] = padTargets[first+j] - _current[first+j];
++                        }
++                        float remaining = relief - gap[digit];
++                        if (pass == 0) remaining -= Vector4.Dot(g, step);
++                        if (!(remaining > 0f && g.sqrMagnitude > 1e-9f)) continue;
++                        Vector4 change = g * (remaining / g.sqrMagnitude);
++                        // Bound total compliance, not just each iteration.
++                        const float limit = .024f;
++                        for (int j = 0; j < 4; j++)
++                        {
++                            float command = requested[first+j] - _current[first+j];
++                            float amount = Mathf.Clamp(step[j] + change[j], Mathf.Min(-limit,command), Mathf.Max(limit,command));
++                            padTargets[first+j] = Mathf.Clamp01(_current[first+j] + amount);
++                        }
++                        adjusted = true;
++                    }
++                    if (pass > 0 && !adjusted) break;
++                }
++                return padTargets;
++            }
++            finally { ApplyNative(_current); }
++        }
++
+         void ApplyGraspConstrainedControls(float[] requested)
+         {
+             if (RollingPads != 0 && UsesCapArc)
+@@ -1226,6 +1311,14 @@ namespace Neuralife.VirtualHand
+             if(_nativeTransforms==null || !tip || !tip.IsChildOf(transform) || digit<0 || digit>=5 ||
+                 result==null || result.Length!=20 || !(delta.sqrMagnitude>0 && delta.sqrMagnitude<=.000025f))
+                 return false;
++            ProbePadJacobian(digit,tip,point,_current);
++            int first=digit*4;
++            Array.Copy(_current, first, result, first, 4);
++            return SolvePadMotion(first,delta,result,minSpread,maxSpread);
++        }
++
++        void ProbePadJacobian(int digit, Transform tip, Vector3 point, float[] pose)
++        {
+             int first=digit*4;
+             var anchor=tip.InverseTransformPoint(point);
+             // A non-thumb point only depends on its ancestors, including
+@@ -1240,21 +1333,24 @@ namespace Neuralife.VirtualHand
+                     if (_nativeTransforms[i] && tip.IsChildOf(_nativeTransforms[i]))
+                         probeChain[chainLength++] = i;
+             }
+-            Array.Copy(_current,probeControls,20);
++            Array.Copy(pose,probeControls,20);
+             try
+             {
+                 for(int i=0;i<4;i++)
+                 {
+                     int k=first+i;
+-                    float epsilon=_current[k]>.998f?-.002f:.002f;
++                    float epsilon=pose[k]>.998f?-.002f:.002f;
+                     probeControls[k]+=epsilon;
+                     ApplyNativeBones(probeControls, chainLength);
+                     columns[i]=(tip.TransformPoint(anchor)-point)/epsilon;
+-                    probeControls[k]=_current[k];
+-                    result[k]=_current[k];
++                    probeControls[k]=pose[k];
+                 }
+             }
+-            finally { ApplyNative(_current); }
++            finally { ApplyNative(pose); }
++        }
++
++        bool SolvePadMotion(int first, Vector3 delta, float[] result, float minSpread, float maxSpread)
++        {
+             var error=delta;
+             // Bounded coordinate descent on the damped local Jacobian. Saturating
+             // one channel leaves the residual available to the remaining joints.
+diff --git a/Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs b/Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs
+index f7853a17..663d7de5 100644
+--- a/Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/Input/HandInputRouter.cs
+@@ -1061,6 +1061,12 @@ namespace Neuralife.VirtualHand
+                 AddDrivableLane(intentCandidate, layers, state.IntentFinalControls);
+             }
+ 
++            // A blocked virtual joint may lag far behind its input. On active
++            // release, start opening from the pose the user can actually see.
++            bool firstOpen = false;
++            var opening = route.Driver.GraspDeskSampler ?
++                route.Driver.GraspDeskSampler.OpeningSurface(out firstOpen) : null;
++            if (opening && firstOpen) ResetComposerFromDisplayed(route);
+             JointCommandComposition composition = state.Composer.Compose(layers, dt);
+             if (!composition.Valid || composition.Refusals.Count != 0)
+             {
+@@ -1080,10 +1086,10 @@ namespace Neuralife.VirtualHand
+                 selectedControl.RoutedRevision != selectedControl.Revision;
+             bool manualClosure = selectedControl.Source == AuthorizedHandInputSource.Manual &&
+                                  !route.Driver.GraspDeskSampler;
+-            bool controlsWritten = manualClosure != route.Driver.ManualClosure || !SameControls(composition.Controls,
++            bool controlsWritten = opening || manualClosure != route.Driver.ManualClosure || !SameControls(composition.Controls,
+                                                  route.Driver.LastControls);
+             if (controlsWritten &&
+-                !route.Driver.ApplyRoutedControls(this, composition.Controls, manualClosure))
++                !route.Driver.ApplyRoutedControls(this, composition.Controls, manualClosure, opening))
+             {
+                 state.LastRefusal = AuthorizedHandInputRefusal.DriverUnavailable;
+                 route.LastProductionWriteTick = updateTick;
+diff --git a/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs b/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
+index babe7f7d..0ccc1a12 100644
+--- a/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
+@@ -289,6 +289,45 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
+             return false;
+         }
+ 
++        // Read ownership before the contact step retires the joint. Only an
++        // explicit open request from the actual owner can arm pad relief.
++        PhysicalGraspExecutor releaseExecutor;
++        IReadOnlyList<bool> gripIntent;
++        GraspGeometryTarget releasing;
++        internal float OpeningClearanceM { get; private set; }
++
++        internal void GuardTaskRelease(PhysicalGraspExecutor executor, IReadOnlyList<bool> intent)
++        {
++            releaseExecutor = executor;
++            gripIntent = intent;
++            releasing = null;
++        }
++
++        internal GraspGeometryTarget OpeningSurface(out bool first)
++        {
++            first = false;
++            if (!releaseExecutor || gripIntent[(int)hand])
++                return releasing = null;
++            if (releasing) return releasing;
++            foreach (var target in _deskTargets)
++                if (releaseExecutor.TryGetBinding(target.objectId, out var binding) &&
++                    binding.Valid && !binding.Separated && binding.OwnerHand == hand)
++                {
++                    // A compressed spring may rebound immediately after the
++                    // joint retires. Use this grip's measured anchor error, with
++                    // one existing skin tolerance for the integration interval.
++                    float slip = binding.MaxObservedSlipM;
++                    if (!float.IsFinite(slip)) return null;
++                    OpeningClearanceM = Mathf.Clamp(slip + HandRigDriver.DesktopGraspPenetrationToleranceM,
++                        .001f, .0015f);
++                    first = true;
++                    return releasing = target;
++                }
++            return null;
++        }
++
++        internal void EndOpening() => releasing = null;
++
+         internal bool GuardCylinderRelease { get; private set; }
+ 
+         internal void GuardAssessmentCylinder(PhysicalGraspExecutor executor)

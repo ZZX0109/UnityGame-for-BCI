@@ -1,0 +1,2028 @@
+diff --git a/Assets/GooseCove/Breakfast/Runtime/BreakfastDock.cs b/Assets/GooseCove/Breakfast/Runtime/BreakfastDock.cs
+index 1c435ddd..efe0151a 100644
+--- a/Assets/GooseCove/Breakfast/Runtime/BreakfastDock.cs
++++ b/Assets/GooseCove/Breakfast/Runtime/BreakfastDock.cs
+@@ -20,6 +20,9 @@ namespace GooseCove.Breakfast
+         public double sourceTime, receivedTime;
+         public string task, layout, status, reason, holdId, mode;
+         public int seed, attempt, objectId;
++        public int confirmed, goal, level, errorCount;
++        public long durationMs, activeMs;
++        public string input, retryOf;
+         public bool handsFree, pending, simulated;
+     }
+ 
+diff --git a/Assets/GooseCove/Breakfast/Runtime/BreakfastFacts.cs b/Assets/GooseCove/Breakfast/Runtime/BreakfastFacts.cs
+index 81d799e4..019d5fff 100644
+--- a/Assets/GooseCove/Breakfast/Runtime/BreakfastFacts.cs
++++ b/Assets/GooseCove/Breakfast/Runtime/BreakfastFacts.cs
+@@ -62,7 +62,7 @@ namespace GooseCove.Breakfast
+                 case "open": action = Motion.Open; break;
+                 case "push": action = Motion.Push; break;
+                 case "start":
+-                    if (game.Busy || string.IsNullOrWhiteSpace(f.holdId) || !seen.Add(f.holdId)) return false;
++                    if (game.Busy || game.AwaitingClear || string.IsNullOrWhiteSpace(f.holdId) || !seen.Add(f.holdId)) return false;
+                     holder = f.holdId;
+                     ticket++;
+                     action = Motion.Begin;
+diff --git a/Assets/GooseCove/Breakfast/Runtime/BreakfastHud.cs b/Assets/GooseCove/Breakfast/Runtime/BreakfastHud.cs
+index b09aec32..d2f8201b 100644
+--- a/Assets/GooseCove/Breakfast/Runtime/BreakfastHud.cs
++++ b/Assets/GooseCove/Breakfast/Runtime/BreakfastHud.cs
+@@ -188,12 +188,13 @@ namespace GooseCove.Breakfast
+         {
+             if (Game.State==Step.Complete) return "订单已完成，等待交接";
+             if (Game.State==Step.Aborted) return "订单已中止";
++            if (StationPaused) return "咖啡已保留，松开鼠标后按 P 继续配吐司";
+             if (level==5 && station==null && !docked) return "按 D 模拟已停稳并锁定驾驶，再接单";
+             if (Now<feedbackUntil)
+             {
+                 switch(Game.Reason)
+                 {
+-                    case "wrong_item": return Game.Target==Food.Cup?"这件不在本单里，先拿条纹咖啡杯":"还差一片黄油吐司";
++                    case "wrong_item": return Game.Target==Food.Cup?"先送咖啡，请拿条纹咖啡杯":"还差一片黄油吐司";
+                     case "duplicate": return "咖啡已经送到，请拿黄油吐司";
+                     case "early": return "松得太早了，按住物品，等它离桌";
+                     case "blocked": return "蓝盒挡住杯子了，先向右推开它";
+@@ -233,7 +234,10 @@ namespace GooseCove.Breakfast
+                 Text(352,680,154,35,level==3?"双件配单":level==2?"推开蓝盒":"单杯拿铁",23,Roast);
+                 Text(352,717,154,37,Game.Count+" / "+Game.Goal+"   已送达",18,Mint);
+                 Fill(523,684,2,70,0xe1bc83);
+-                Text(550,679,609,34,"E50 驻车中     ·     鼠标练习     ·     Esc 中止",18,Roast,false,TextAnchor.MiddleLeft);
++                string pauseKey=StationPaused?"已暂停":level==3 && Game.Count==1 && !Game.Busy?"P 暂停":"鼠标练习";
++                long elapsed=ActiveMs(Synthetic?lastFrame:Now);
++                Text(550,679,609,34,$"E50 驻车   ·   {elapsed*.001:0.0} 秒   ·   失误 {ErrorCount} 次   ·   {pauseKey}   ·   Esc 中止",
++                    18,Roast,false,TextAnchor.MiddleLeft);
+                 Text(550,715,624,44,Guide(),24,Now<feedbackUntil?Coral:Mint,true,TextAnchor.MiddleLeft);
+                 HideUnused();
+                 return;
+diff --git a/Assets/GooseCove/Breakfast/Runtime/BreakfastOrder.cs b/Assets/GooseCove/Breakfast/Runtime/BreakfastOrder.cs
+index e657462a..8fb3789a 100644
+--- a/Assets/GooseCove/Breakfast/Runtime/BreakfastOrder.cs
++++ b/Assets/GooseCove/Breakfast/Runtime/BreakfastOrder.cs
+@@ -159,6 +159,7 @@ namespace GooseCove.Breakfast
+                     Emit("open", now);
+                     return true;
+                 }
++                if (AwaitingClear) return false;
+                 if (s.motion == Motion.Push) return Push(s, now);
+                 if (s.motion != Motion.Begin || s.ticket <= Ticket) return false;
+                 Ticket = s.ticket;
+@@ -167,6 +168,7 @@ namespace GooseCove.Breakfast
+                 if (s.item != Target) return Reject(s.item == Food.Cup && Count > 0 ?
+                     "duplicate" : "wrong_item", now, s.item);
+                 if (Blocked) return Reject("blocked", now, s.item);
++                if (s.open && Input != Source.External) return Reject("early", now, s.item);
+                 if (!Ready) return Reject("open_first", now, s.item);
+                 if (Level == 4 && !s.braced) return Reject("brace", now, s.item);
+                 if (!s.contact || !s.supported || s.open || !Home.Near(s.pos, 10) || s.pos.Y > 4)
+diff --git a/Assets/GooseCove/Breakfast/Runtime/BreakfastTable.cs b/Assets/GooseCove/Breakfast/Runtime/BreakfastTable.cs
+index a9fefdf0..3297c20d 100644
+--- a/Assets/GooseCove/Breakfast/Runtime/BreakfastTable.cs
++++ b/Assets/GooseCove/Breakfast/Runtime/BreakfastTable.cs
+@@ -22,6 +22,10 @@ namespace GooseCove.Breakfast
+         public event Action<BreakfastResult> Finished;
+         public string LogPath { get; private set; }
+         public string RunId { get; private set; }
++        public int ErrorCount { get; private set; }
++        public bool StationPaused => station!=null && paused;
++        string retryOf;
++        long ActiveMs(long now) => (paused?stopped:now)-start-pausedMs;
+         internal bool Synthetic { get; set; }
+         public static long Now => (long)(Time.realtimeSinceStartupAsDouble*1000);
+         BreakfastView view;
+@@ -65,11 +69,12 @@ namespace GooseCove.Breakfast
+         // Separate from BindExternal: C provides the permit and camera, the pointer remains
+         // a training proxy. External grasp frames and simulated permits stay disabled.
+         internal void OpenStation(Camera eye,string id,string mappedSession,long mappedEpoch,
+-            Func<long,DockFrame> current,bool synthetic,int orderLevel)
++            Func<long,DockFrame> current,bool synthetic,int orderLevel,string retry=null)
+         {
+             BindExternal(eye,id,mappedSession,mappedEpoch);
+             station=current ?? throw new ArgumentNullException(nameof(current));
+             Synthetic=synthetic;
++            retryOf=retry;
+             firstLevel=orderLevel;
+             Start();
+             if (!CheckStation(Now)) throw new InvalidOperationException("Missing locked station");
+@@ -195,6 +200,7 @@ namespace GooseCove.Breakfast
+             if (fromOwner) external=new BreakfastFacts(Game,RunId,session);
+             Game.Changed+=OnEvent;
+             paused=menu=pushing=docked=braced=false;
++            ErrorCount=0;
+             start=lastFrame=now;
+             stopped=eventSeq=sampleSeq=pausedMs=feedbackUntil=0;
+             if (recordEvents) OpenLog();
+@@ -213,11 +219,13 @@ namespace GooseCove.Breakfast
+ 
+         void Pause(bool value,string reason)
+         {
+-            if (Game==null || Game.Terminal || value==paused) return;
+-            long now=Now;
++            if (Game==null || Game.Terminal) return;
++            long now=Math.Max(lastFrame,Now);
++            if (value && station!=null) { Game.Abort(reason,now); return; }
++            if (value==paused) return;
+             if (value)
+             {
+-                if (docked || external != null || station!=null)
++                if (docked || external != null)
+                 {
+                     Game.Abort(reason,now);
+                     return;
+@@ -241,7 +249,7 @@ namespace GooseCove.Breakfast
+         void OnDisable()
+         {
+             if (Game==null) return;
+-            Game.Abort("disabled",Now);
++            Game.Abort("disabled",Math.Max(lastFrame,Now));
+             CloseLog();
+             if (props) props.gameObject.SetActive(false);
+         }
+@@ -271,6 +279,7 @@ namespace GooseCove.Breakfast
+ 
+         void OnEvent(string action,Food item,long now)
+         {
++            if (action=="cancel" || action=="reject") ErrorCount++;
+             Log(action,item,now,Game.Reason);
+             if (action=="release") fallSpeed=0;
+             if (action=="cancel" || action=="reject") feedbackUntil=now+2400;
+@@ -287,6 +296,14 @@ namespace GooseCove.Breakfast
+                 if (Game.Dock?.Result != null)
+                 {
+                     var result=Game.Dock.Result;
++                    result.durationMs=now-start;
++                    result.activeMs=ActiveMs(now);
++                    result.confirmed=Game.Count;
++                    result.goal=Game.Goal;
++                    result.level=Game.Level;
++                    result.input=Game.Input.ToString();
++                    result.errorCount=ErrorCount;
++                    result.retryOf=retryOf;
+                     if (external!=null) result.holdId=external.Holder;
+                     if (LogPath!=null) TryWriteResult(result);
+                     Finished?.Invoke(result);
+@@ -347,10 +364,23 @@ namespace GooseCove.Breakfast
+         }
+ 
+         // Replay uses the same projection as a live pointer, with a separate source tag.
+-        internal void Pointer(long now,Vector2 mouse,bool down,bool held,bool up,bool brace)
++        internal void Pointer(long now,Vector2 mouse,bool down,bool held,bool up,bool brace,bool toggle=false)
+         {
+-            if (Game.Terminal || paused || external!=null || now<=lastFrame) return;
++            if (Game.Terminal || external!=null || now<=lastFrame) return;
+             if (station!=null && !CheckStation(now)) return;
++            // Only the empty gap between confirmed items can be paused. C's lease keeps running.
++            if (station!=null && toggle && level==3 && Game.Count==1 && !Game.Busy &&
++                !Game.AwaitingClear && !pushing && !down && !held && !up)
++            {
++                if (paused) pausedMs+=now-stopped;
++                else stopped=now;
++                paused=!paused;
++                lastFrame=now;
++                feedbackUntil=0;
++                Log(paused?"pause":"resume",Game.Target,now,"manual");
++                return;
++            }
++            if (paused) return;
+             int elapsed=(int)Min(now-lastFrame,150);
+             lastFrame=now;
+             braced=brace;
+@@ -395,7 +425,7 @@ namespace GooseCove.Breakfast
+                 if (choice!=Food.None)
+                 {
+                     pressedAt=now;
+-                    Send(Motion.Begin,choice,Game.Home,now);
++                    Send(Motion.Begin,choice,Game.Home,now,up || !held);
+                     return;
+                 }
+             }
+@@ -412,13 +442,13 @@ namespace GooseCove.Breakfast
+                 Send(Motion.Open,Food.Cup,Game.Cup,now);
+         }
+ 
+-        void Send(Motion motion,Food item,Point position,long now)
++        void Send(Motion motion,Food item,Point position,long now,bool quickTap=false)
+         {
+             Game.Feed(new Sample {
+                 hand=Game.Hand, epoch=epoch, ticket=Game.Ticket+(motion==Motion.Begin?1:0),
+                 at=now, seq=++sampleSeq, motion=motion, item=item, pos=position, tracked=true,
+                 supported=motion==Motion.Begin || motion==Motion.Move, braced=braced,
+-                open=motion==Motion.Open || motion==Motion.Release,
++                open=quickTap || motion==Motion.Open || motion==Motion.Release,
+                 contact=motion==Motion.Push || motion==Motion.Begin
+             },now);
+         }
+@@ -428,6 +458,8 @@ namespace GooseCove.Breakfast
+         {
+             public string version="breakfast/1", runId, source, platform, build, layout, action, reason, session;
+             public string clock="monotonic-ms", assistance="none", permission;
++            public string retryOf;
++            public int errorCount;
+             public int seed, level, hand, slot, objectId, attempt, x,y,z, boxMm, goal;
+             public long epoch, ticket, seq, ms, activeMs;
+             public Vector3 camera, table, cup, bread, box, tray, jam;
+@@ -458,7 +490,8 @@ namespace GooseCove.Breakfast
+                 Game.Area(Food.Cup):Game.Position;
+             var e=new Entry {
+                 runId=RunId, session=session, epoch=epoch, source=Game.Input.ToString(), platform=Application.platform.ToString(),
+-                build=Application.buildGUID, seq=++eventSeq, ms=now-start, activeMs=(paused?stopped:now)-start-pausedMs,
++                build=Application.buildGUID, seq=++eventSeq, ms=now-start, activeMs=ActiveMs(now),
++                retryOf=retryOf, errorCount=ErrorCount,
+                 seed=Game.Seed, level=Game.Level, layout=Game.Layout.ToString(), hand=Game.Hand, goal=Game.Goal,
+                 slot=Game.Count, objectId=(int)item, attempt=Game.Attempts, action=action, reason=reason??"",
+                 x=p.X, y=p.Y, z=p.Z, ticket=Game.Ticket, boxMm=Game.Box.X-Game.StartBox.X,
+diff --git a/Assets/GooseCove/Breakfast/Tests/BreakfastPlayTests.cs b/Assets/GooseCove/Breakfast/Tests/BreakfastPlayTests.cs
+index 127a598a..e0da8e9d 100644
+--- a/Assets/GooseCove/Breakfast/Tests/BreakfastPlayTests.cs
++++ b/Assets/GooseCove/Breakfast/Tests/BreakfastPlayTests.cs
+@@ -72,6 +72,50 @@ namespace GooseCove.Breakfast.Tests
+             table.SendMessage("LateUpdate");
+         }
+ 
++        [TestCase(2,Layout.Blocked)]
++        [TestCase(3,Layout.Side)]
++        public void SimulatedPermitCannotUnlockLinkedOrders(int level, Layout layout)
++        {
++            var simulated=new BreakfastDock("run","s",7,true);
++            Assert.Throws<System.ArgumentException>(()=>new BreakfastOrder(level,1,74,layout,7,Source.Mouse,simulated));
++            var linked=new BreakfastDock("run","s",7,false);
++            var game=new BreakfastOrder(level,1,74,layout,7,Source.Mouse,linked);
++            Assert.False(linked.Simulate(true,0));
++            Assert.False(game.Tick(1));
++            Assert.Zero(game.Count);
++        }
++
++        [TestCase(false)]
++        [TestCase(true)]
++        public void TimeoutRequiresFreshEmptyHand(bool clear)
++        {
++            var dock=new BreakfastDock("run","s",7,false);
++            var game=new BreakfastOrder(5,1,74,Layout.Clear,7,Source.External,dock);
++            Assert.True(dock.Receive(new DockFrame{
++                version="1.0",source="C",kind="dock",vehicleId="E50",phase="docked",clock="station-fixed",
++                session="s",runId="run",epoch=7,seq=1,sourceUnit="s",sourceTime=0,receivedTime=0,
++                fresh=true,docked=true,driveLocked=true},0));
++            Assert.True(game.Feed(new Sample{
++                hand=1,epoch=7,ticket=1,seq=1,at=1,motion=Motion.Begin,item=Food.Cup,pos=game.Cup,
++                tracked=true,supported=true,contact=true},1));
++            Assert.False(game.Tick(152));
++            Assert.True(game.AwaitingClear && !game.Busy);
++            Assert.False(game.Feed(new Sample{
++                hand=1,epoch=7,ticket=2,seq=2,at=153,motion=Motion.Begin,item=Food.Cup,pos=game.Cup,
++                tracked=true,supported=true,contact=true},153),"A new grip cannot clear the old one");
++            Assert.AreEqual(1,game.Attempts);
++            var open=new Sample{
++                hand=1,epoch=7,ticket=1,seq=3,at=154,motion=Motion.Open,item=Food.Cup,pos=game.Cup,
++                tracked=true,supported=!clear,open=true};
++            Assert.AreEqual(clear,game.Feed(open,154));
++            Assert.AreEqual(!clear,game.AwaitingClear);
++            game.Abort("terminated",155);
++            Assert.AreEqual(clear,dock.Result.handsFree);
++            Assert.AreEqual(!clear,dock.Result.pending);
++            Assert.AreEqual("aborted",dock.Result.status);
++            Assert.Zero(game.Count);
++        }
++
+         [UnityTest]
+         public IEnumerator PointerBlockedRetryAndJournal()
+         {
+diff --git a/Assets/GooseCove/Station/BreakfastStation.cs b/Assets/GooseCove/Station/BreakfastStation.cs
+index 3fadfbac..34774278 100644
+--- a/Assets/GooseCove/Station/BreakfastStation.cs
++++ b/Assets/GooseCove/Station/BreakfastStation.cs
+@@ -18,10 +18,11 @@ namespace GooseCove.Station
+         StationState ticket, observed;
+         StationResult last;
+         bool closed;
+-        long lastMs, sampleMs, step;
++        long lastMs, sampleMs, receivedMs, step;
+         double fixedSeconds;
+         Vector2 point;
+-        bool down,held,up,queued,invalid;
++        bool down,held,up,queued,toggle;
++        string invalid, retryOf;
+         Camera eye;
+         readonly Renderer[] referenceMarkers = new Renderer[2];
+         readonly bool[] previousVisibility = new bool[2];
+@@ -29,6 +30,7 @@ namespace GooseCove.Station
+         public bool HandsFree => !Table || Table.Game==null || (!Table.Game.Busy && !Table.Game.AwaitingClear);
+         public bool Pending => Table && Table.Game!=null && !Table.Game.Terminal;
+         public int Level => level;
++        internal BreakfastResult Summary { get; private set; }
+ 
+         BreakfastStation(WheelchairIndoor room,int orderLevel,bool fixture)
+         {
+@@ -43,15 +45,30 @@ namespace GooseCove.Station
+         public static BreakfastStation Enter(WheelchairIndoor room,bool synthetic=false) =>
+             EnterOrder(room,5,synthetic);
+ 
+-        public static BreakfastStation EnterOrder(WheelchairIndoor room,int level,bool synthetic=false)
++        public static BreakfastStation EnterOrder(WheelchairIndoor room,int level,bool synthetic=false) =>
++            TryOrder(room,level,synthetic,120,null);
++
++        internal static BreakfastStation EnterTimedFixture(WheelchairIndoor room,int level,float timeoutSeconds) =>
++            TryOrder(room,level,true,timeoutSeconds,null);
++
++        internal static bool EmptyPointer()
++        {
++            var mouse=Mouse.current;
++            return mouse!=null && mouse.added && mouse.enabled && !mouse.leftButton.isPressed &&
++                !mouse.leftButton.wasReleasedThisFrame && Camera.main &&
++                Camera.main.pixelRect.Contains(mouse.position.ReadValue());
++        }
++
++        internal static BreakfastStation TryOrder(WheelchairIndoor room,int level,bool synthetic,float timeoutSeconds,string retryOf)
+         {
+             if ((level!=5 && level!=2 && level!=3) || !room || !room.isActiveAndEnabled ||
+-                !room.profile.IsE50 || room.AtTable || !room.Task.Docked || room.Authorized)
++                !room.profile.IsE50 || room.AtTable || !room.Task.Docked || room.Authorized ||
++                (!synthetic && !EmptyPointer()))
+                 return null;
+             var s=room.Current;
+             if (!s.fresh || s.phase!="docked" || !s.docked || string.IsNullOrEmpty(s.session)) return null;
+-            var module=new BreakfastStation(room,level,synthetic);
+-            if (room.TryEnterTask(module,module.root,s.session)) return module;
++            var module=new BreakfastStation(room,level,synthetic){retryOf=retryOf};
++            if (room.TryEnterTask(module,module.root,s.session,timeoutSeconds)) return module;
+             UnityEngine.Object.Destroy(module.root);
+             return null;
+         }
+@@ -82,7 +99,7 @@ namespace GooseCove.Station
+             var direction=desk.rotation*Quaternion.Euler(0,90,0);
+             root.transform.SetPositionAndRotation(pos-direction*Vector3.forward*.056f,direction);
+             Table=root.AddComponent<BreakfastTable>();
+-            Table.OpenStation(eye,runId,state.session,state.epoch,ReadTicket,synthetic,level);
++            Table.OpenStation(eye,runId,state.session,state.epoch,ReadTicket,synthetic,level,retryOf);
+         }
+ 
+         DockFrame ReadTicket(long now)
+@@ -101,31 +118,39 @@ namespace GooseCove.Station
+         internal void SimulatePointer(long now,Vector2 mouse,bool down,bool held,bool up)
+         {
+             if (!synthetic || closed || !Table) return;
+-            Buffer(now,mouse,down,held,up);
++            Buffer(now,now,mouse,down,held,up);
++        }
++
++        internal void SimulateDelayedPointer(long sampledMs,long receivedMs,Vector2 mouse,bool down,bool held,bool up)
++        {
++            if (!synthetic || closed || !Table) return;
++            Buffer(sampledMs,receivedMs,mouse,down,held,up);
+         }
+ 
+         internal void CapturePointer(long fixtureMs)
+         {
+             if (synthetic!=(fixtureMs>0) || closed || !Table) return;
+             var mouse=Mouse.current;
+-            if (mouse==null || !mouse.enabled || !mouse.added) { invalid=true; return; }
++            if (mouse==null || !mouse.enabled || !mouse.added) { invalid="tracking_lost"; return; }
+             var button=mouse.leftButton;
+-            Buffer(synthetic?fixtureMs:BreakfastTable.Now,mouse.position.ReadValue(),button.wasPressedThisFrame,
++            long now=synthetic?fixtureMs:BreakfastTable.Now;
++            Buffer(now,now,mouse.position.ReadValue(),button.wasPressedThisFrame,
+                 button.isPressed,button.wasReleasedThisFrame);
++            if (Keyboard.current!=null && Keyboard.current.pKey.wasPressedThisFrame) toggle=true;
+         }
+ 
+-        void Buffer(long now,Vector2 mouse,bool pressed,bool holding,bool released)
++        void Buffer(long now,long receipt,Vector2 mouse,bool pressed,bool holding,bool released)
+         {
+-            if (!eye || !eye.pixelRect.Contains(mouse)) { invalid=true; return; }
+-            if (queued && now<sampleMs) return;
+-            // Do not combine an open and a subsequent new grip into one transfer.
+-            if (up && pressed) { invalid=true; return; }
+-            if (!down && !up) point=mouse;
+-            if (released) point=mouse;
++            if (now<lastMs || (synthetic && now==lastMs) || (queued && now<receivedMs)) return;
++            receivedMs=receipt;
++            if (!eye || !eye.pixelRect.Contains(mouse)) { invalid="tracking_lost"; return; }
++            if (pressed && (up || down || held || (released && holding)))
++            { invalid="ambiguous_edges"; return; }
++            // Keep the original edge position and age even when another render frame arrives.
++            if (!down && !up) { point=mouse; sampleMs=now; }
+             down|=pressed;
+             up|=released;
+             held=holding;
+-            sampleMs=now;
+             queued=true;
+         }
+ 
+@@ -136,21 +161,20 @@ namespace GooseCove.Station
+                 state.session!=ticket.session || state.epoch!=ticket.epoch || !(dt>0 && dt<float.PositiveInfinity))
+             { Cancel("dock_lost"); return; }
+             if (!eye || !eye.isActiveAndEnabled) { Cancel("camera_lost"); return; }
+-            if (invalid || (!synthetic && (Mouse.current==null || !Mouse.current.enabled ||
+-                !Mouse.current.added || !eye.pixelRect.Contains(Mouse.current.position.ReadValue()))))
++            if (invalid!=null) { Cancel(invalid); return; }
++            if (!synthetic && (Mouse.current==null || !Mouse.current.enabled ||
++                !Mouse.current.added || !eye.pixelRect.Contains(Mouse.current.position.ReadValue())))
+             { Cancel("tracking_lost"); return; }
+             observed=state;
+             fixedSeconds+=dt;
+             step++;
+             if (!queued) return;
+-            long now=synthetic ? sampleMs : BreakfastTable.Now;
++            long now=synthetic ? receivedMs : BreakfastTable.Now;
+             if (now<=lastMs) return;
+-            bool press=down, release=up;
+-            queued=down=up=false;
+-            if (now-sampleMs>=BreakfastOrder.ContactAge) { Cancel("stale"); return; }
+-            // A click shorter than one step has no supported hold sample.
+-            if (press && release && !Table.Game.Busy) return;
+-            Table.Pointer(now,point,press,held,release,false);
++            bool press=down, release=up, pause=toggle;
++            queued=down=up=toggle=false;
++            if (now<sampleMs || now-sampleMs>=BreakfastOrder.ContactAge) { Cancel("stale"); return; }
++            Table.Pointer(now,point,press,held,release,false,pause);
+         }
+ 
+         public StationResult Result
+@@ -172,11 +196,11 @@ namespace GooseCove.Station
+             }
+         }
+ 
+-        public void Pause() { queued=held=down=up=false; }
++        public void Pause() { queued=held=down=up=toggle=false; }
+         public void Cancel(string reason)
+         {
+             if (Table && Table.Game!=null)
+-                Table.Game.Abort(reason,Math.Max(lastMs,synthetic ? sampleMs : BreakfastTable.Now));
++                Table.Game.Abort(reason,Math.Max(lastMs,synthetic ? receivedMs : BreakfastTable.Now));
+         }
+         public void Exit()
+         {
+@@ -184,6 +208,7 @@ namespace GooseCove.Station
+             for(int i=0;i<referenceMarkers.Length;i++)
+                 if(referenceMarkers[i]) referenceMarkers[i].forceRenderingOff=previousVisibility[i];
+             last=Result;
++            if (Table) Summary=Table.Game?.Dock?.Result;
+             closed=true;
+         }
+         public void ResetTask()
+diff --git a/Assets/GooseCove/Station/BreakfastStationEntry.cs b/Assets/GooseCove/Station/BreakfastStationEntry.cs
+index bab7387a..0edf2c43 100644
+--- a/Assets/GooseCove/Station/BreakfastStationEntry.cs
++++ b/Assets/GooseCove/Station/BreakfastStationEntry.cs
+@@ -11,6 +11,7 @@ namespace GooseCove.Station
+     {
+         WheelchairIndoor room;
+         BreakfastStation task;
++        GooseCove.Breakfast.BreakfastResult retry;
+         string message;
+         float until;
+         GUIStyle caption;
+@@ -66,10 +67,14 @@ namespace GooseCove.Station
+             if (room.AtTable) { task?.CapturePointer(fixtureMs); return; }
+             if (task!=null)
+             {
+-                message=task.Result.status=="completed" ?
+-                    (task.Level==3?"咖啡和吐司已送达":"咖啡已送达")+"   ·   回中重新握杆后才能离桌" :
+-                    "已中止   ·   松开按键，按空格重新驻车后再接单";
+-                until=Time.unscaledTime+4;
++                var summary=task.Summary;
++                bool done=task.Result.status=="completed";
++                retry=done?null:summary;
++                string key=task.Level==3?"L":task.Level==2?"K":"B";
++                message=done && summary!=null ?
++                    $"已送达 {summary.confirmed}/{summary.goal}   ·   {summary.activeMs*.001:0.0} 秒   ·   {summary.errorCount} 次失误   ·   回中再握杆" :
++                    $"已中止 {summary?.confirmed??0}/{(task.Level==3?2:1)}   ·   松手，空格驻车后按 {key} 重开";
++                until=Time.unscaledTime+5;
+                 task=null;
+                 return;
+             }
+@@ -78,7 +83,16 @@ namespace GooseCove.Station
+             int level=k.bKey.wasPressedThisFrame?5:k.kKey.wasPressedThisFrame?2:k.lKey.wasPressedThisFrame?3:0;
+             if (level!=0)
+             {
+-                task=BreakfastStation.EnterOrder(room,level,fixtureMs>0);
++                if (!BreakfastStation.EmptyPointer())
++                {
++                    message="请将鼠标移回窗口，松开左键后再接单";
++                    until=Time.unscaledTime+2;
++                    return;
++                }
++                string prior=retry!=null && retry.level==level && retry.session==room.Current.session ?
++                    retry.runId : null;
++                task=BreakfastStation.TryOrder(room,level,fixtureMs>0,120,prior);
++                if (task!=null) retry=null;
+                 if (task==null) { message="请先靠近桌面，松开摇杆并等到 DOCKED"; until=Time.unscaledTime+2; }
+             }
+         }
+diff --git a/Assets/Neuralife/Wheelchair/Tests/Play/BreakfastFaultTests.cs b/Assets/Neuralife/Wheelchair/Tests/Play/BreakfastFaultTests.cs
+new file mode 100644
+index 00000000..28802317
+--- /dev/null
++++ b/Assets/Neuralife/Wheelchair/Tests/Play/BreakfastFaultTests.cs
+@@ -0,0 +1,258 @@
++using System.Collections;
++using System.IO;
++using System.Linq;
++using System.Reflection;
++using NUnit.Framework;
++using UnityEngine;
++using UnityEngine.InputSystem;
++using UnityEngine.TestTools;
++
++namespace Neuralife.Wheelchair.Tests
++{
++    public partial class IndoorTests
++    {
++        static readonly string[] BreakfastFaultStages = { "before", "holding", "half" };
++        static readonly string[] BreakfastFaults = {
++            "focus", "outside", "timeout", "revoked", "old_session", "old_epoch",
++            "duplicate_down", "delayed_up", "stale_release"
++        };
++
++        // Keep the chair, camera and trip alive across orders. Each re-entry must obtain
++        // a fresh ticket through C, even when the last order stopped after one confirmation.
++        [UnityTest]
++        public IEnumerator BreakfastFaultMatrix([ValueSource(nameof(BreakfastFaultStages))] string stage)
++        {
++            yield return LoadE50();
++            var adapter=System.Type.GetType("GooseCove.Station.BreakfastStation, Neuralife.GooseCove.Station",true);
++            var enter=adapter.GetMethod("EnterOrder",BindingFlags.Public|BindingFlags.Static);
++            var timed=adapter.GetMethod("EnterTimedFixture",BindingFlags.NonPublic|BindingFlags.Static);
++            var pointer=adapter.GetMethod("SimulatePointer",BindingFlags.NonPublic|BindingFlags.Instance);
++            var delayed=adapter.GetMethod("SimulateDelayedPointer",BindingFlags.NonPublic|BindingFlags.Instance);
++            Assert.IsNotNull(timed);
++            Assert.IsNotNull(delayed);
++            IStationTask Enter() => (IStationTask)enter.Invoke(null,new object[]{room,3,true});
++            var mode=Physics.simulationMode;
++            try
++            {
++                Physics.simulationMode=SimulationMode.Script;
++                WithMouse(step=>{
++                    room.enabled=true;
++                    Assert.IsNull(Enter(),"L cannot start before parking");
++                    Assert.IsFalse(room.AtTable);
++                    DriveToTable(step,out var parked,false);
++                    int epoch=room.Current.epoch;
++                    IStationTask previous=null;
++                    foreach(var fault in BreakfastFaults)
++                    {
++                        string scenario="matrix_"+stage+"_"+fault;
++                        if(previous!=null)
++                        {
++                            // Focus can be lost and recovered between physics steps. C consumes
++                            // that invalid step before accepting a fresh parking key edge.
++                            step(Vector2.zero,false);
++                            step(Vector2.zero,false,Key.Space,32);
++                        }
++                        step(Vector2.zero,false);
++                        Assert.IsTrue(room.Task.Docked && !room.Authorized,scenario);
++                        var task=fault=="timeout"
++                            ? (IStationTask)timed.Invoke(null,new object[]{room,3,1.2f}) : Enter();
++                        Assert.IsNotNull(task,scenario);
++                        var grant=room.Current;
++                        Assert.Greater(grant.epoch,epoch,scenario);
++                        epoch=grant.epoch;
++                        Assert.IsTrue(grant.fresh && grant.docked && grant.driveLocked,scenario);
++                        room.SendMessage("LateUpdate");
++                        var table=(Component)adapter.GetProperty("Table").GetValue(task);
++                        var game=table.GetType().GetProperty("Game").GetValue(table);
++                        object Value(string name) => game.GetType().GetProperty(name).GetValue(game);
++                        string State() => Value("State").ToString();
++                        Assert.AreEqual(2,Value("Goal"),scenario);
++                        var props=table.transform.Find("Breakfast props");
++                        Vector2 cup=Camera.main.WorldToScreenPoint(props.Find("Latte").position+Vector3.up*.08f);
++                        Vector2 tray=Camera.main.WorldToScreenPoint(props.Find("Coffee slot").position);
++                        long now=(long)(Time.realtimeSinceStartupAsDouble*1000);
++                        void Tick()
++                        {
++                            step(Vector2.zero,false);
++                            if(room.AtTable) table.SendMessage("LateUpdate");
++                        }
++                        void Queue(Vector2 at,bool down=false,bool held=true,bool up=false,int elapsed=20)
++                        {
++                            now+=elapsed;
++                            pointer.Invoke(task,new object[]{now,at,down,held,up});
++                        }
++                        void Send(Vector2 at,bool down=false,bool held=true,bool up=false)
++                        {
++                            Assert.IsTrue(room.AtTable,scenario);
++                            Queue(at,down,held,up);
++                            Tick();
++                        }
++
++                        Send(cup,false,false);
++                        if(previous!=null)
++                        {
++                            // A stale owner can deliver a late press even with a new timestamp.
++                            pointer.Invoke(previous,new object[]{now+20,cup,true,true,false});
++                            Tick();
++                            Assert.AreEqual("aborted",previous.Result.status,scenario);
++                        }
++                        Assert.AreEqual(0,task.Result.attempt,scenario);
++                        Assert.AreEqual(0,Value("Count"),scenario);
++                        Assert.AreEqual("Waiting",State(),scenario);
++                        if(stage!="before")
++                        {
++                            Send(cup,true);
++                            for(int i=0;i<12;i++) Send(cup);
++                            Send(tray);
++                            Assert.AreEqual("Holding",State(),scenario);
++                            Assert.AreEqual(true,Value("Lifted"),scenario);
++                            Assert.AreEqual(true,Value("Inside"),scenario);
++                            if(stage=="half")
++                            {
++                                Send(tray,false,false,true);
++                                Assert.AreEqual("Settling",State(),scenario);
++                                for(int i=0;i<32 && State()=="Settling";i++) Send(tray,false,false);
++                                Assert.AreEqual("Waiting",State(),scenario);
++                                Assert.AreEqual("Bread",Value("Target").ToString(),scenario);
++                            }
++                        }
++                        int confirmed=stage=="half"?1:0;
++                        int attempts=stage=="before"?0:1;
++                        string expectedState=stage=="holding"?"Holding":"Waiting";
++                        if(previous!=null)
++                        {
++                            // The previous release must not put a correctly aligned new cup in Settling.
++                            pointer.Invoke(previous,new object[]{now+20,tray,false,false,true});
++                            Tick();
++                        }
++                        Assert.AreEqual(expectedState,State(),scenario);
++                        Assert.AreEqual(confirmed,Value("Count"),scenario);
++                        Assert.AreEqual(attempts,task.Result.attempt,scenario);
++                        Assert.IsTrue(room.AtTable && room.Current.driveLocked && task.Pending,scenario);
++
++                        string reason;
++                        switch(fault)
++                        {
++                            case "focus":
++                                room.SendMessage("OnApplicationFocus",false);
++                                room.SendMessage("OnApplicationFocus",true);
++                                reason="interrupted";
++                                break;
++                            case "outside":
++                                Send(new Vector2(-20,-20),false,false);
++                                reason="tracking_lost";
++                                break;
++                            case "timeout":
++                                // Refresh the pointer so only the C task deadline expires.
++                                for(int i=0;i<70 && room.AtTable;i++) Send(tray,false,stage=="holding");
++                                reason="timeout";
++                                break;
++                            case "revoked":
++                                room.Advance(new DriveSample{Valid=false},"Desktop","BuildOutput/Wheelchair");
++                                reason="dock_lost";
++                                break;
++                            case "old_session":
++                            case "old_epoch":
++                                var old=new StationState(grant.vehicleId,
++                                    fault=="old_session"?"old-"+grant.session:grant.session,
++                                    fault=="old_epoch"?grant.epoch-1:grant.epoch,
++                                    grant.phase,true,true,true,grant.seatToTable);
++                                ((IStationStep)task).ObserveStation(old,Time.fixedDeltaTime);
++                                Tick();
++                                reason="dock_lost";
++                                break;
++                            case "duplicate_down":
++                                // In Holding the first press was already consumed in another step.
++                                Queue(cup,true);
++                                if(stage!="holding") Queue(cup,true);
++                                Tick();
++                                reason="ambiguous_edges";
++                                break;
++                            case "delayed_up":
++                                pointer.Invoke(task,new object[]{now-1,tray,false,false,true});
++                                Tick();
++                                Assert.AreEqual(expectedState,State(),scenario);
++                                // A 170 ms gap loses the grasp but is within the 200 ms dock lease.
++                                Queue(tray,false,false,true,170);
++                                Tick();
++                                Assert.AreEqual("Waiting",State(),scenario);
++                                if(stage=="holding") Assert.AreEqual("timeout",Value("Reason"),scenario);
++                                Assert.AreEqual(confirmed,Value("Count"),scenario);
++                                Assert.AreEqual(attempts,task.Result.attempt,scenario);
++                                Assert.IsTrue(room.AtTable && room.Current.driveLocked && task.Pending,scenario);
++                                step(Vector2.zero,false,Key.Escape);
++                                reason="interrupted";
++                                break;
++                            case "stale_release":
++                                now+=60;
++                                delayed.Invoke(task,new object[]{now-50,now,tray,false,false,true});
++                                Tick();
++                                reason="stale";
++                                break;
++                            default: throw new System.ArgumentOutOfRangeException(nameof(fault));
++                        }
++                        Assert.IsFalse(room.AtTable || room.Authorized || task.Pending,scenario);
++                        Assert.IsTrue(task.HandsFree,scenario);
++                        Assert.AreEqual(parked,axle.position,scenario);
++                        Assert.AreEqual("Aborted",State(),scenario);
++                        Assert.AreEqual(confirmed,Value("Count"),scenario);
++                        var result=task.Result;
++                        Assert.AreEqual(grant.session,result.session,scenario);
++                        Assert.AreEqual(grant.epoch,result.epoch,scenario);
++                        Assert.AreEqual(attempts,result.attempt,scenario);
++                        Assert.AreEqual("aborted",result.status,scenario);
++                        Assert.AreEqual(reason,result.reason,scenario);
++                        AssertBreakfastFaultLogs(grant,parked,table,scenario,confirmed,result);
++                        SaveBreakfastEvidence(scenario,table,previous!=null);
++                        previous=task;
++                    }
++                },true);
++            }
++            finally
++            {
++                Physics.simulationMode=mode;
++                if(room) room.enabled=false;
++            }
++        }
++
++        [System.Serializable]
++        sealed class BreakfastFaultRecord
++        {
++            public string runId=null,session=null,action=null,status=null,reason=null;
++            public long epoch=0;
++            public int attempt=0;
++        }
++
++        void AssertBreakfastFaultLogs(StationState grant,Vector3 parked,Component table,
++            string scenario,int confirmed,StationResult report)
++        {
++            room.FlushTrial();
++            var rows=ReadLog("station-index.ndjson").Trim().Split('\n')
++                .Select(x=>JsonUtility.FromJson<StationEvent>(x))
++                .Where(x=>x.session==grant.session && x.epoch==grant.epoch).ToArray();
++            Assert.AreEqual(1,rows.Count(x=>x.kind=="enter" && x.reason=="D"),scenario);
++            Assert.AreEqual(1,rows.Count(x=>x.kind=="cancel"),scenario);
++            Assert.IsFalse(rows.Any(x=>x.kind=="exit" || x.kind=="reauthorized" || x.kind=="first_motion"),scenario);
++            var locked=rows.Where(x=>x.kind=="locked").ToArray();
++            Assert.IsNotEmpty(locked,scenario);
++            Assert.IsTrue(locked.All(x=>x.driveLocked && x.axle==parked),scenario);
++            var path=(string)table.GetType().GetProperty("LogPath").GetValue(table);
++            var id=(string)table.GetType().GetProperty("RunId").GetValue(table);
++            var actions=File.ReadAllLines(path).Select(x=>JsonUtility.FromJson<BreakfastFaultRecord>(x)).ToArray();
++            Assert.IsTrue(actions.All(x=>x.session==grant.session && x.epoch==grant.epoch && x.runId==id),scenario);
++            Assert.AreEqual(report.attempt,actions.Count(x=>x.action=="contact"),scenario);
++            Assert.AreEqual(confirmed,actions.Count(x=>x.action=="release"),scenario);
++            Assert.AreEqual(confirmed,actions.Count(x=>x.action=="confirm"),scenario);
++            Assert.AreEqual(1,actions.Count(x=>x.action=="aborted"),scenario);
++            Assert.IsFalse(actions.Any(x=>x.action=="complete" || x.action=="reject"),scenario);
++            Assert.AreEqual("aborted",actions.Last().action,scenario);
++            var result=JsonUtility.FromJson<BreakfastFaultRecord>(File.ReadAllText(Path.ChangeExtension(path,"result.json")));
++            Assert.AreEqual(id,result.runId,scenario);
++            Assert.AreEqual(grant.session,result.session,scenario);
++            Assert.AreEqual(grant.epoch,result.epoch,scenario);
++            Assert.AreEqual(report.attempt,result.attempt,scenario);
++            Assert.AreEqual(report.status,result.status,scenario);
++            Assert.AreEqual(report.reason,result.reason,scenario);
++        }
++    }
++}
+diff --git a/Assets/Neuralife/Wheelchair/Tests/Play/BreakfastFaultTests.cs.meta b/Assets/Neuralife/Wheelchair/Tests/Play/BreakfastFaultTests.cs.meta
+new file mode 100644
+index 00000000..f8e5c440
+--- /dev/null
++++ b/Assets/Neuralife/Wheelchair/Tests/Play/BreakfastFaultTests.cs.meta
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: 03c1a27799484cbbada1e1d85f9dbb95
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData:
++  assetBundleName:
++  assetBundleVariant:
+diff --git a/Assets/Neuralife/Wheelchair/Tests/Play/BreakfastStationTests.cs b/Assets/Neuralife/Wheelchair/Tests/Play/BreakfastStationTests.cs
+index 2540901a..3592fe37 100644
+--- a/Assets/Neuralife/Wheelchair/Tests/Play/BreakfastStationTests.cs
++++ b/Assets/Neuralife/Wheelchair/Tests/Play/BreakfastStationTests.cs
+@@ -13,7 +13,8 @@ namespace Neuralife.Wheelchair.Tests
+     public partial class IndoorTests
+     {
+         static readonly string[] BreakfastOutcomes = {
+-            "completed", "focus", "expired", "blocked", "pair", "pair_disconnect", "expired_settling"
++            "completed", "focus", "expired", "blocked", "pair", "pair_disconnect", "expired_settling",
++            "stale", "tracking_lost", "ambiguous_edges"
+         };
+ 
+         // Test the actual keyboard and mouse bindings through Unity's temporary devices.
+@@ -78,6 +79,7 @@ namespace Neuralife.Wheelchair.Tests
+                         Assert.AreEqual(cameraCount,Camera.allCamerasCount);
+                         Assert.AreEqual(hidden,marker.forceRenderingOff);
+                         Assert.AreEqual(stopped,axle.position);
++                        SaveBreakfastEvidence("reentry_"+i,table,i>0);
+                         previous=task;
+                     }
+                     room.FlushTrial();
+@@ -96,7 +98,15 @@ namespace Neuralife.Wheelchair.Tests
+         }
+ 
+         [UnityTest]
+-        public IEnumerator BreakfastEntryKeys([ValueSource(nameof(MenuKeys))] Key key)
++        public IEnumerator BreakfastEntryKeys([ValueSource(nameof(MenuKeys))] Key key) => RunBreakfastKeys(key,false);
++
++        [UnityTest]
++        public IEnumerator BreakfastHalfOrderRetryAndResume() => RunBreakfastKeys(Key.L,true);
++
++        [UnityTest]
++        public IEnumerator BreakfastPausedOrderCannotOutlivePermit() => RunBreakfastKeys(Key.L,true,true);
++
++        IEnumerator RunBreakfastKeys(Key key,bool retry,bool revokePaused=false)
+         {
+             yield return LoadE50();
+             var type=System.Type.GetType("GooseCove.Station.BreakfastStationEntry, Neuralife.GooseCove.Station",true);
+@@ -127,6 +137,9 @@ namespace Neuralife.Wheelchair.Tests
+                         room.SendMessage("LateUpdate");
+                     }
+                     Vector2 middle=Camera.main.pixelRect.center;
++                    Frame(middle,true,key);
++                    Assert.IsNull(active.GetValue(entry),"No order while already holding the mouse");
++                    Frame(middle);
+                     Frame(middle,false,key);
+                     var task=(IStationTask)active.GetValue(entry);
+                     Assert.IsNotNull(task,key.ToString());
+@@ -135,7 +148,93 @@ namespace Neuralife.Wheelchair.Tests
+                     var table=(Component)task.GetType().GetProperty("Table").GetValue(task);
+                     var game=table.GetType().GetProperty("Game").GetValue(table);
+                     Assert.AreEqual("Synthetic",game.GetType().GetField("Input").GetValue(game).ToString());
+-                    if(key==Key.B)
++                    if (retry)
++                    {
++                        int Count() => (int)game.GetType().GetProperty("Count").GetValue(game);
++                        bool Paused() => (bool)table.GetType().GetProperty("StationPaused").GetValue(table);
++                        string Id() => (string)table.GetType().GetProperty("RunId").GetValue(table);
++                        Vector2 At(string name,float y=0) => Camera.main.WorldToScreenPoint(
++                            table.transform.Find("Breakfast props/"+name).position+Vector3.up*y);
++                        void Deliver(bool toast)
++                        {
++                            Vector2 from=toast?At("Butter toast",.022f):At("Latte",.08f);
++                            Vector2 to=At(toast?"Toast slot":"Coffee slot");
++                            for (int j=0;j<14;j++) Frame(from,true);
++                            Assert.IsFalse(task.HandsFree);
++                            Frame(to,true);
++                            Frame(to);
++                            for (int j=0;j<30 && !task.HandsFree;j++) Frame(to);
++                            Assert.AreEqual(toast?2:1,Count(),task.Result.reason);
++                            if (room.AtTable) table.SendMessage("LateUpdate");
++                        }
++                        Deliver(false);
++                        Assert.IsTrue(room.AtTable && room.Current.driveLocked && task.Pending);
++                        var old=task;
++                        string first=Id();
++                        int epoch=room.Current.epoch;
++                        Frame(middle,false,Key.Escape);
++                        Assert.AreEqual("aborted",old.Result.status);
++                        Assert.AreEqual(1,Count());
++                        SaveBreakfastEvidence(revokePaused?"pause_setup":"half_cancel",table);
++                        Frame(middle);
++                        Frame(middle,false,Key.L);
++                        Assert.IsNull(active.GetValue(entry),"No retry before a fresh parking grant");
++                        step(Vector2.zero,false,Key.Space,10);
++                        Assert.IsTrue(room.Task.Parked && !room.Task.Docked);
++                        Frame(middle,false,Key.L);
++                        Assert.IsNull(active.GetValue(entry),"Parking in progress is not a grant");
++                        step(Vector2.zero,false,Key.None,22);
++                        Assert.IsTrue(room.Task.Docked && !room.Authorized);
++                        now=(long)(Time.realtimeSinceStartupAsDouble*1000);
++                        Frame(middle);
++                        Frame(middle,false,Key.L);
++                        task=(IStationTask)active.GetValue(entry);
++                        Assert.IsNotNull(task);
++                        Assert.Greater(room.Current.epoch,epoch);
++                        table=(Component)task.GetType().GetProperty("Table").GetValue(task);
++                        game=table.GetType().GetProperty("Game").GetValue(table);
++                        Assert.AreNotEqual(first,Id());
++                        Assert.AreEqual(0,Count());
++                        Assert.AreEqual(0,task.Result.attempt);
++                        old.GetType().GetMethod("SimulatePointer",flags).Invoke(old,
++                            new object[]{now+20,At("Coffee slot"),false,false,true});
++                        Frame(middle);
++                        Assert.AreEqual(0,Count());
++                        Assert.IsTrue(task.HandsFree && task.Pending);
++                        Deliver(false);
++                        Frame(middle,false,Key.P);
++                        Assert.IsTrue(Paused());
++                        if (revokePaused)
++                        {
++                            room.Advance(new DriveSample { Valid=false },"Desktop","BuildOutput/Wheelchair");
++                            Assert.AreEqual("aborted",task.Result.status);
++                            Assert.AreEqual("dock_lost",task.Result.reason);
++                            Assert.IsFalse(room.AtTable || room.Authorized || task.Pending);
++                            Frame(middle,false,Key.P);
++                            Assert.IsFalse(room.AtTable);
++                            Assert.AreEqual(1,Count());
++                            SaveBreakfastEvidence("paused_revoked",table,true);
++                            return;
++                        }
++                        CaptureBreakfast(Camera.main,table,"paused");
++                        for(int j=0;j<20;j++) Frame(At("Butter toast",.022f),true);
++                        Assert.AreEqual(1,task.Result.attempt);
++                        Assert.AreEqual(1,Count());
++                        Assert.IsTrue(room.Current.driveLocked && !room.Authorized && task.Pending);
++                        Frame(middle);
++                        Frame(middle,false,Key.P);
++                        Assert.IsFalse(Paused());
++                        Assert.AreEqual(1,Count());
++                        Deliver(true);
++                        Assert.AreEqual("completed",task.Result.status);
++                        Assert.AreEqual(2,task.Result.attempt);
++                        var summary=task.GetType().GetProperty("Summary",flags).GetValue(task);
++                        object ResultField(string name) => summary.GetType().GetField(name).GetValue(summary);
++                        Assert.AreEqual(first,ResultField("retryOf"));
++                        Assert.AreEqual(0,ResultField("errorCount"));
++                        Assert.AreEqual(440L,(long)ResultField("durationMs")-(long)ResultField("activeMs"));
++                    }
++                    else if(key==Key.B)
+                     {
+                         var cup=table.transform.Find("Breakfast props/Latte");
+                         var tray=table.transform.Find("Breakfast props/Coffee slot");
+@@ -156,6 +255,7 @@ namespace Neuralife.Wheelchair.Tests
+                         Assert.AreEqual(0,task.Result.attempt);
+                     }
+                     Assert.IsFalse(room.AtTable || room.Authorized);
++                    SaveBreakfastEvidence(retry?"half_retry":"keys_"+key,table,retry);
+                     Assert.AreEqual(parked,axle.position);
+                 },true);
+             }
+@@ -167,6 +267,34 @@ namespace Neuralife.Wheelchair.Tests
+             }
+         }
+ 
++        [System.Serializable]
++        sealed class BreakfastCase
++        {
++            public string runId,scenario;
++            public bool lateRejected;
++        }
++
++        void SaveBreakfastEvidence(string scenario,Component table,bool lateRejected=false)
++        {
++            var args=System.Environment.GetCommandLineArgs();
++            int i=System.Array.IndexOf(args,"-stationEvidence");
++            if (i<0 || i+1>=args.Length) return;
++            room.FlushTrial();
++            string path=Path.GetFullPath(args[i+1]);
++            string dir=Path.Combine(Path.GetDirectoryName(path),Path.GetFileNameWithoutExtension(path)+"-evidence",room.Current.session);
++            string file=(string)table.GetType().GetProperty("LogPath").GetValue(table);
++            Assert.That(File.ReadLines(file).First(),Does.Contain("\"source\":\"Synthetic\""));
++            Directory.CreateDirectory(dir);
++            foreach (string source in new[]{file,Path.ChangeExtension(file,"result.json")})
++                File.Copy(source,Path.Combine(dir,Path.GetFileName(source)));
++            File.WriteAllText(Path.Combine(dir,"station-index.ndjson"),ReadLog("station-index.ndjson"));
++            var row=new BreakfastCase {
++                runId=(string)table.GetType().GetProperty("RunId").GetValue(table),
++                scenario=scenario,lateRejected=lateRejected
++            };
++            File.AppendAllText(Path.Combine(dir,"scenario.jsonl"),JsonUtility.ToJson(row)+"\n");
++        }
++
+         static void CaptureBreakfast(Camera eye,Component table,string suffix="")
+         {
+             string[] args=System.Environment.GetCommandLineArgs();
+@@ -332,11 +460,33 @@ namespace Neuralife.Wheelchair.Tests
+                         Send(target,false,false);
+                         Assert.AreEqual(count+1,Value("Count"));
+                     }
++                    if (scenario=="completed")
++                    {
++                        Queue(cup,true);
++                        Send(cup,false,false,true);
++                        Assert.AreEqual("early",Value("Reason"));
++                        Assert.AreEqual("Waiting",Value("State").ToString());
++                        Lift(cup);
++                        var toastPad=Project(cupArea,12,156);
++                        Send(toastPad);
++                        Send(toastPad,false,false,true);
++                        Assert.AreEqual("wrong_area",Value("Reason"));
++                        Assert.AreEqual(0,Value("Count"));
++                        Assert.IsTrue(station.HandsFree && room.Current.driveLocked);
++                    }
+                     if(level==2)
+                     {
+                         Assert.AreEqual(true,Value("Blocked"));
+                         CaptureBreakfast(camera,table,"blocked");
+                         Reject(cup,"blocked",0);
++                        var initial=Project(Value("Box"),45);
++                        var shortPush=Project(Value("Box"),45,14);
++                        Send(initial,true);
++                        Send(shortPush);
++                        Send(shortPush,false,false,true);
++                        Assert.AreNotEqual(initial,Project(Value("Box"),45));
++                        Assert.AreEqual(true,Value("Blocked"));
++                        Reject(cup,"blocked",0);
+                         var start=Project(Value("Box"),45);
+                         var end=Project(Value("Box"),45,200);
+                         Send(start,true);
+@@ -360,6 +510,22 @@ namespace Neuralife.Wheelchair.Tests
+                     }
+                     else if(scenario=="expired")
+                         room.Advance(new DriveSample {Valid=true,Age=10},"Desktop","BuildOutput/Wheelchair");
++                    else if(scenario=="stale" || scenario=="tracking_lost" || scenario=="ambiguous_edges")
++                    {
++                        if(scenario=="stale")
++                        {
++                            var delayed=adapter.GetMethod("SimulateDelayedPointer",BindingFlags.Instance|BindingFlags.NonPublic);
++                            delayed.Invoke(station,new object[]{now+20,now+65,cup,false,true,false});
++                        }
++                        else if (scenario=="tracking_lost") Queue(new Vector2(-1,-1));
++                        else
++                        {
++                            Queue(cup,false,false,true);
++                            Queue(cup,true);
++                        }
++                        step(Vector2.zero,false);
++                        Assert.AreEqual(scenario,station.Result.reason);
++                    }
+                     else Place(cupArea,0,scenario=="expired_settling");
+                     if(pair)
+                     {
+@@ -385,7 +551,8 @@ namespace Neuralife.Wheelchair.Tests
+                         Assert.AreEqual(ticket.session, result.session);
+                         Assert.AreEqual(ticket.epoch, result.epoch);
+                         Assert.AreEqual(pair?"602":"601",result.objectId);
+-                        Assert.AreEqual(pair?4:level==2?2:1, result.attempt);
++                        Assert.AreEqual(pair?4:3, result.attempt);
++                        Assert.AreEqual(2,table.GetType().GetProperty("ErrorCount").GetValue(table));
+                         Assert.AreEqual(pair?2:1, Value("Count"));
+                         Assert.AreEqual("Complete",Value("State").ToString());
+                         Assert.IsTrue(result.handsFree && !result.pending && station.HandsFree && !station.Pending);
+@@ -433,6 +600,7 @@ namespace Neuralife.Wheelchair.Tests
+                         var motion=rows.Single(x=>x.kind=="first_motion");
+                         Assert.IsTrue(exit.sequence<regrip.sequence && regrip.sequence<motion.sequence);
+                     }
++                    SaveBreakfastEvidence(scenario,table);
+                     Debug.Log($"BreakfastStation {scenario}: {Value("Count")} confirmed, camera unchanged, axle {parked:F5}, regrip and reverse={redrive}.");
+                 }, true);
+             }
+diff --git a/Tools/GooseCove/E50Breakfast.md b/Tools/GooseCove/E50Breakfast.md
+index 30eb435b..bb9c3f25 100644
+--- a/Tools/GooseCove/E50Breakfast.md
++++ b/Tools/GooseCove/E50Breakfast.md
+@@ -10,18 +10,26 @@
+ 
+ | 订单 | 操作与预期 | 失败后怎么试 |
+ |---|---|---|
+-| B 单杯拿铁 | 将咖啡放到有杯形图案的圆垫，落稳计 1 件 | 在垫外松手或太早放手，计数不变，物品回原位再取 |
+-| K 推开蓝盒 | 先按住蓝盒向右拖，松手，再取咖啡 | 先点露出的杯口应被拦截，推一点仍挡住时继续右拖 |
+-| L 咖啡与吐司 | 先把咖啡放到圆垫，显示 1/2。再把黄油吐司放到方垫，确认 2/2 后结束 | 先拿吐司、重复交杯或放错垫都不加分。1/2 时按 Esc 只能中止 |
++| B 单杯拿铁 | 将咖啡放到有杯形图案的圆垫，落稳 240 毫秒计 1 件 | 快点或过早松手记 early，放到吐司垫记 wrong_area。计数不变，松手后再取。未落稳前中断不计分 |
++| K 推开蓝盒 | 按住蓝盒向右拖，移开至少 145 毫米，松手后再送咖啡 | 蓝盒挡住时取杯记 blocked。只推一点仍然被挡，继续右拖后再取杯 |
++| L 咖啡与吐司 | 先放稳咖啡显示 1/2，再将黄油吐司放到方垫，确认 2/2 后结束 | 先拿吐司记 wrong_item，重复交杯记 duplicate。两种情况都不加分，松手后按提示取正确物品 |
+ 
+-未停稳时不能接单。进行中驾驶锁定。Esc、失焦、鼠标移出窗口、失去许可或超过 120 秒均会中止。松开按键，将指针移回窗口，空格重新驻车，等 DOCKED 后按对应键重试。独立版 D 模拟许可和 R 重开不适用于车旁订单。
++未停稳、仍握杆、鼠标按住或刚松开的当帧都不能接单。接单后驾驶锁定。独立版 D 模拟许可和 R 重开不适用于车旁订单。
++
++## 双件单中途休息与重开
++
++- 想保留进度时，等数字变为 **1/2**，松开左键，按 **P** 暂停。不要切出窗口。再次按 **P** 继续送吐司。暂停时无法拿取物品，操作时间停止累加，驻车检查及 120 秒整单时限仍生效。
++- 要从头再做时按 **Esc**。失焦、离窗、失去许可、整单超时或输入冲突也会中止。将指针移回窗口，松开所有按键，按空格重新驻车，等 DOCKED 后按 **L**。旧局留下 1/2 的中止记录，新局以 0/2 开始，前一局的松手不会提交新订单。
++- 右下提示显示扣除暂停后的用时和失误次数。每次拒绝或取消一次操作记 1 次，归位和整单中止不重复计数。持物时失去许可会取消该次操作，核对原因时请区分设备中断和选错物品。
+ 
+ ## 复现与记录
+ 
+ - Windows 启动参数为 `GooseStation.exe -nlScene WheelchairIndoor --e50 --goose-station`。保持整个程序目录。使用 `GooseCove.Station.StationBuild.Windows` 构建时传入 `-batchmode -quit -gooseOutput` 和全新目录中的绝对 exe 路径。唯一场景为 `Assets/Neuralife/Wheelchair/WheelchairIndoor.unity`。
+-- Test Runner 的 EditMode 筛选 `Neuralife.Wheelchair.Tests`，PlayMode 筛选 `Neuralife.Wheelchair.Tests;BreakfastPlayTests`。仅复跑早餐联动可选 `BreakfastStationRoundTrip;BreakfastEntryKeys`。合成键鼠使用独立的 Synthetic 标识，无法替代真人操作和头显验收。
++- Test Runner 的 EditMode 筛选 `Neuralife.Wheelchair.Tests`，PlayMode 筛选 `Neuralife.Wheelchair.Tests;BreakfastPlayTests`。仅跑早餐可选 `Breakfast`。传入 `-stationEvidence` 和新的绝对 PNG 文件名，会同时在同名加 `-evidence` 的目录保存配对日志。合成键鼠使用独立的 Synthetic 标识，无法替代真人操作和头显验收。
+ - 本机订单写入 `%USERPROFILE%\AppData\LocalLow\DefaultCompany\Game04-VirtualHand\GooseBreakfast\order-*.jsonl`。每局另有同名 `.result.json`。按 session 和 epoch 对照轮椅试次的 `station-index.ndjson`。源事件保留单调毫秒与扣暂停毫秒，位移为毫米，初始快照为米。对比时按来源、手侧、关卡、布局、种子和构建分组。编辑器构建号为零，需另记提交。
+ - B、K、L 对应 level 5 / 2 / 3，layout 分别为 Clear / Blocked / Side。三者都要求 linked 许可。D 终态分别为 cup / blocked_cup / cup_toast。C 沿用 breakfast 作为任务总类，按布局区分。中途确认的单件保留在日志里，只有最后一个槽落稳才能结束整单。
++- 结果里 `durationMs` 为整单时间，`activeMs` 扣除主动暂停，`confirmed/goal` 为进度，`errorCount` 统计 reject 与 cancel。紧接同一会话中止单重试同一关时，`retryOf` 指向上一局 runId。详见[订单核对和时间线](StationAudit.md)。
++- [单杯虚拟手只读计分](HandShadow.md)单独读取 A 的记录。来源、抓持、明确释放、杯底支撑或落稳证据不足时输出未知。正式车旁计分仍使用鼠标练习。
+ 
+ ## 版本边界
+ 
+diff --git a/Tools/GooseCove/HandShadow.md b/Tools/GooseCove/HandShadow.md
+new file mode 100644
+index 00000000..7fdd7c3a
+--- /dev/null
++++ b/Tools/GooseCove/HandShadow.md
+@@ -0,0 +1,28 @@
++# 单杯虚拟手只读计分
++
++这项离线试验只读一段抓持记录。PowerShell 7.4 及以上版本在内存中加载本分支的 `BreakfastFacts`、`BreakfastOrder` 和 `BreakfastDock`，创建独立的 B 单杯订单，使用种子 74、无遮挡布局和记录中的手侧。工具没有场景引用，不发驻车许可，不改正式订单、鼠标入口或 A 的原始记录。
++
++在 GooseLink 根目录运行。第二条命令的输入是本机 A 的既有桌面仿真记录。可追加 `-OutFile` 和全新的 `*.shadow.jsonl` 路径单独保存一行结果。工具拒绝覆盖旧文件。
++
++~~~powershell
++pwsh -NoProfile -File Tools/GooseCove/test_hand_shadow.ps1
++pwsh -NoProfile -File Tools/GooseCove/hand_shadow.ps1 -IndexPath ../Opt/evidence/HOI/free-065437/index.ndjson
++~~~
++
++输出含输入类型、试验标识、判定、原因、各阶段帧数和独立计分事件。只保留汇总，不输出姿态、会话标识或轨迹。已观察到充分证据时，`success` 表示完成落稳，`failed` 表示过早松手、撞盒、放偏或掉出托盘。失追、抓持中断、缺帧、来源不明、缺少支撑、落稳时间不足等均为 `unknown`。
++
++## 现有记录与待核对的输入
++
++A 的 `DeskGraspIndex` 记录了物理绑定及其结束原因。`free-065437` 和 `free-033005` 两份杯 601 索引分别读出 1 次开始、94 帧持有、0 次主动释放、1 次绑定结束。它们均标为 `SyntheticDesktop`，世界坐标为物件中心，缺少后续杯底支撑与落稳帧。两份结果均为 `unknown / binding_ended`。独立夹具验证覆盖左右手、正确放置及异常情况。尚无可核对的真实虚拟手完成记录。
++
++下表是供 A 核对的单杯输入约定。`VirtualHand` 标记、桌面映射与两项接触事实仍需采集端提供。来源标记仅供筛选，工具无法单独证明来源。只读已确认来历的本地文件。
++
++| 检查 | 约定 |
++|---|---|
++| 文件 | 每行一个 JSON 对象，一份文件仅含一次杯 601 抓持。沿用 `DeskGraspIndex.Fact`，`source=A`、`version=1.0`、`kind=grasp`、`input=VirtualHand`。桌面仿真仅在内存测试中允许走计分路径。 |
++| 身份与时钟 | `runId`、`session`、`epoch`、`sourceEpoch`、`generation`、`holdId` 和手侧不变。`seq`、`sourceSeq`、`physicsStep` 分别逐帧加一。`sourceTime` 与 `receivedTime` 同属 `UnityRealtime` 秒，按采集时的时差判新鲜度，帧龄小于 45 毫秒，接收间隔至多 150 毫秒。 |
++| 姿态 | 采集端映射为 `frameId=table-m`，`pose` 为直立杯底的三维位置和四元数。禁止直接更名 `world-m` 或从掌心猜测杯底位置。 |
++| 开始与持有 | 依次发送 `start`、连续 `hold`。保持追踪，`supportMask` 与 `supported` 一致，同一物件的接触解算确认 `confirmedContact=true`，保持至少 80 毫秒，在托盘外抬起至少 25 毫米并进入杯垫区。 |
++| 释放与落稳 | 一次 `release` 后连续发送 `rest`，保持同一抓持标识、`explicitOpen=true`、`supported=false`。每帧 `rest` 都需独立的 `bottomSupported=true`。正式规则复核位置、速度、偏移和至少 240 毫秒的落稳过程。`cancel` 或丢失绑定均不能代替松手。 |
++
++下一次联调需要 A 提供一段具备上述事实的记录，并与同一操作的原有判定核对。当前保留鼠标练习，虚拟手预测没有接管游戏。
+diff --git a/Tools/GooseCove/StationAudit.md b/Tools/GooseCove/StationAudit.md
+new file mode 100644
+index 00000000..3b05bfb6
+--- /dev/null
++++ b/Tools/GooseCove/StationAudit.md
+@@ -0,0 +1,15 @@
++# E50 早餐订单离线核对
++
++在 GooseLink 根目录使用 Python 3 标准库。以下例子把每个会话的日志放在同一个证据目录里，报告另存。脚本只读取日志，不启动游戏或设备。
++
++~~~powershell
++python -B Tools/GooseCove/test_station_audit.py -v
++python -B Tools/GooseCove/station_audit.py --orders .\evidence --stations .\evidence --all-stations --require-metrics --out .\audit
++~~~
++
++打开 audit/audit.html，在总表点订单名，再展开操作过程。audit/audit.json 包含问题、逐单时间线和按输入来源、关卡、布局、手侧、种子、平台、构建、辅助与许可区分的统计。对齐返回 0。记录缺失、重复、冲突或没有可核对订单时返回 1。中止本身属于有效终态，结构一致并不表示玩家完成订单。
++
++- 两个输入目录均递归查找。订单目录需有 order-*.jsonl 及其同名 .result.json。站点目录需有包含完整会话的 station-index.ndjson。用不同目录对照本机历史记录时，默认只查订单覆盖的会话。加 --all-stations 后还查完全缺失订单的 C 会话。独立练习和模拟许可不参与联动统计。
++- 按 session 和 epoch 核对一次许可与一次结算。用 runId 绑定 D 的事件与结果，分别按 D 的 seq 和 C 的 sequence 排序。C 取消没有内层结果时核对外层原因。各时钟分别处理，表中毫秒取自 D 的 ms 和 activeMs。
++- 每次 reject 或 cancel 计一次错误。只在取放过程完整后确认一件。双件 1/2 可暂停后在同局恢复，也可中止后用新许可重开。重开通过 retryOf 指向原单，重新从 0 件起算。旧日志未记统计时可省略 --require-metrics，报告会标注按过程重新统计的订单。
++- 可选的 scenario.jsonl 每行记录 runId、scenario 和布尔值 lateRejected。只有夹具实际注入上一局迟到输入并验证拒绝时才标 true。Synthetic、Mouse、External 分开统计。合成测试和外部输入标签均无法证明真人或头显验收。
+diff --git a/Tools/GooseCove/hand_shadow.cs b/Tools/GooseCove/hand_shadow.cs
+new file mode 100644
+index 00000000..a1bb6459
+--- /dev/null
++++ b/Tools/GooseCove/hand_shadow.cs
+@@ -0,0 +1,161 @@
++using System;
++using System.Collections.Generic;
++using System.Text.Json;
++using System.Text.Json.Serialization;
++
++namespace GooseCove.Breakfast
++{
++    // Offline observer. Never obtains a reference to the active game, dock or recorder.
++    public static class CupShadow
++    {
++        // DeskGraspIndex.Fact plus two contact-solver observations for table-m streams.
++        public sealed class Row
++        {
++            [JsonRequired] public string runId, session, source, version, kind, sourceUnit, clock,
++                input, hand, holdId, phase, frameId;
++            [JsonRequired] public long epoch, seq, sourceEpoch, sourceSeq, generation, physicsStep;
++            [JsonRequired] public int objectId, supportMask;
++            [JsonRequired] public double sourceTime, receivedTime;
++            [JsonRequired] public bool tracked, supported, explicitOpen;
++            [JsonRequired] public float[] pose;
++            public bool? confirmedContact, bottomSupported;
++            public string reason;
++        }
++
++        static readonly JsonSerializerOptions Options = new JsonSerializerOptions { IncludeFields = true };
++        static bool Blank(string s) => string.IsNullOrWhiteSpace(s);
++        static long Ms(double seconds) => (long)Math.Round(seconds * 1000);
++
++        // One uninterrupted hold per stream. A fresh, isolated level 1 order uses the B layout.
++        public static string Evaluate(IEnumerable<string> lines, bool fixture = false)
++        {
++            Row first = null, prev = null;
++            BreakfastOrder game = null;
++            BreakfastFacts facts = null;
++            var actions = new List<string>();
++            int starts = 0, holds = 0, releases = 0, rests = 0, cancels = 0;
++            string channel = "unknown";
++            string Report(string reason, string prediction = "unknown") =>
++                JsonSerializer.Serialize(new {
++                    schema = "breakfast-cup-shadow/1", fixture, channel, prediction, reason,
++                    starts, holds, releases, rests, cancels, actions
++                });
++
++            try
++            {
++                foreach (string line in lines)
++                {
++                    using var json = JsonDocument.Parse(line);
++                    if (json.RootElement.ValueKind != JsonValueKind.Object) return Report("invalid_row");
++                    var names = new HashSet<string>();
++                    foreach (var field in json.RootElement.EnumerateObject())
++                        if (!names.Add(field.Name)) return Report("duplicate_field");
++                    var r = json.RootElement.Deserialize<Row>(Options);
++                    if (r.source != "A" || r.version != "1.0" || r.kind != "grasp" ||
++                        r.clock != "UnityRealtime" || r.sourceUnit != "s" ||
++                        (r.input != "VirtualHand" && r.input != "SyntheticDesktop" && r.input != "Desktop"))
++                        return Report("unknown_source");
++                    channel = r.input;
++                    if (r.objectId != (int)Food.Cup || Blank(r.runId) || Blank(r.session) ||
++                        Blank(r.holdId) || (r.hand != "left" && r.hand != "right") ||
++                        r.epoch < 1 || r.sourceEpoch < 1 || r.generation < 1 ||
++                        r.seq < 1 || r.sourceSeq < 1 || r.physicsStep < 0)
++                        return Report("invalid_identity");
++                    if (!double.IsFinite(r.sourceTime) || !double.IsFinite(r.receivedTime) ||
++                        r.sourceTime < 0 || r.receivedTime > long.MaxValue / 1000 ||
++                        r.sourceTime > r.receivedTime || r.receivedTime - r.sourceTime >= BreakfastOrder.ContactAge * .001 ||
++                        Ms(r.receivedTime) - Ms(r.sourceTime) >= BreakfastOrder.ContactAge)
++                        return Report("stale");
++                    if (first == null)
++                    {
++                        if (r.phase != "start") return Report("missing_start");
++                        first = r;
++                    }
++                    else
++                    {
++                        if (r.runId != first.runId || r.session != first.session || r.epoch != first.epoch ||
++                            r.sourceEpoch != first.sourceEpoch || r.generation != first.generation ||
++                            r.holdId != first.holdId || r.hand != first.hand || r.input != first.input ||
++                            r.frameId != first.frameId) return Report("identity_changed");
++                        if (r.seq != prev.seq + 1 || r.sourceSeq != prev.sourceSeq + 1 ||
++                            r.physicsStep != prev.physicsStep + 1 || Ms(r.sourceTime) <= Ms(prev.sourceTime) ||
++                            Ms(r.receivedTime) <= Ms(prev.receivedTime) ||
++                            Ms(r.receivedTime) - Ms(prev.receivedTime) > BreakfastOrder.CarryGap)
++                            return Report("discontinuity");
++                    }
++                    if (r.phase == "cancel")
++                    {
++                        cancels++;
++                        return Report(r.reason == "binding_ended" ? "binding_ended" : "cancelled");
++                    }
++                    if (!r.tracked) return Report("tracking_lost");
++                    if (r.supportMask < 0 || r.supportMask > 31 ||
++                        r.supported != ((r.supportMask & (r.supportMask - 1)) != 0))
++                        return Report("inconsistent_support");
++                    if (r.phase == "start" || r.phase == "hold")
++                    {
++                        if ((prev == null) != (r.phase == "start") || releases != 0)
++                            return Report("out_of_order");
++                        if (!r.supported || r.explicitOpen) return Report("hold_lost");
++                        if (r.phase == "hold") holds++;
++                        else starts++;
++                    }
++                    else if (r.phase == "release" || r.phase == "rest")
++                    {
++                        if (!r.explicitOpen || r.supported || r.confirmedContact == true)
++                            return Report("unconfirmed_release");
++                        if (r.phase == "release")
++                        {
++                            if (++releases != 1) return Report("duplicate_release");
++                        }
++                        else
++                        {
++                            if (releases != 1) return Report("missing_release");
++                            rests++;
++                        }
++                    }
++                    else return Report("out_of_order");
++                    prev = r;
++
++                    // Observe raw desktop indices for diagnostics only. Their world poses
++                    // are object centres, and release ends the index before rest can be seen.
++                    if (r.frameId != "table-m" || channel != (fixture ? "SyntheticDesktop" : "VirtualHand"))
++                        continue;
++                    if (game == null)
++                    {
++                        game = new BreakfastOrder(1, r.hand == "left" ? 0 : 1, 74, Layout.Clear,
++                            r.epoch, Source.External);
++                        facts = new BreakfastFacts(game, r.runId, r.session);
++                        game.Changed += (action, item, now) => actions.Add(action);
++                    }
++                    if (r.supported && r.confirmedContact != true) return Report("missing_contact");
++                    if (r.phase == "rest" && r.bottomSupported != true) return Report("unconfirmed_bottom");
++                    if (game.Terminal) continue;
++                    var f = new BreakfastFacts.Frame {
++                        runId = r.runId, session = r.session, epoch = r.epoch, sourceSeq = r.sourceSeq,
++                        physicsStep = r.physicsStep, source = r.source, version = r.version, kind = r.kind,
++                        objectId = r.objectId, hand = r.hand, holdId = r.holdId, phase = r.phase,
++                        frameId = r.frameId, pose = r.pose, tracked = r.tracked, supported = r.supported,
++                        explicitOpen = r.explicitOpen
++                    };
++                    if (!facts.Read(f, Ms(r.sourceTime), Ms(r.receivedTime), r.confirmedContact == true))
++                    {
++                        switch (game.Reason)
++                        {
++                            case "early": case "wrong_area": case "fell": case "collision":
++                                return Report(game.Reason, "failed");
++                            default: return Report(game.Reason ?? "invalid_fact");
++                        }
++                    }
++                }
++            }
++            catch (JsonException) { return Report("invalid_row"); }
++
++            if (first == null) return Report("empty");
++            if (game == null) return Report(first.frameId != "table-m" ? "unmapped_pose" : "unsupported_input");
++            if (releases == 0) return Report("missing_release");
++            return game.State == Step.Complete && game.Count == 1
++                ? Report("placed", "success") : Report("rest_incomplete");
++        }
++    }
++}
+diff --git a/Tools/GooseCove/hand_shadow.ps1 b/Tools/GooseCove/hand_shadow.ps1
+new file mode 100644
+index 00000000..6a25c669
+--- /dev/null
++++ b/Tools/GooseCove/hand_shadow.ps1
+@@ -0,0 +1,21 @@
++#requires -Version 7.4
++param([string]$IndexPath, [string]$OutFile)
++$ErrorActionPreference = 'Stop'
++$runtime = Join-Path $PSScriptRoot '../../Assets/GooseCove/Breakfast/Runtime'
++if (-not ('GooseCove.Breakfast.CupShadow' -as [type])) {
++    Add-Type -Path @("$runtime/BreakfastDock.cs", "$runtime/BreakfastOrder.cs",
++        "$runtime/BreakfastFacts.cs", "$PSScriptRoot/hand_shadow.cs")
++}
++if ($MyInvocation.InvocationName -eq '.') { return }
++if (-not $IndexPath) { throw 'Provide one single-cup NDJSON input with -IndexPath.' }
++$file = Get-Item -LiteralPath $IndexPath
++$report = [GooseCove.Breakfast.CupShadow]::Evaluate([IO.File]::ReadLines($file.FullName), $false)
++if ($OutFile) {
++    # Refuse to overwrite either a source index or a prior result.
++    $path = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutFile)
++    if (-not $path.EndsWith('.shadow.jsonl')) { throw 'Output must end in .shadow.jsonl' }
++    $stream = [IO.File]::Open($path, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write)
++    try { $stream.Write([Text.Encoding]::UTF8.GetBytes($report + "`n")) }
++    finally { $stream.Dispose() }
++}
++$report
+diff --git a/Tools/GooseCove/station_audit.py b/Tools/GooseCove/station_audit.py
+new file mode 100644
+index 00000000..06467acf
+--- /dev/null
++++ b/Tools/GooseCove/station_audit.py
+@@ -0,0 +1,400 @@
++"""Offline audit of E50 station tickets, breakfast events and terminal receipts."""
++
++import argparse
++from collections import Counter, defaultdict
++from html import escape
++import json
++from pathlib import Path
++
++
++ORDERS = {5: ("B 单杯", "Clear", "cup", 1), 2: ("K 推盒", "Blocked", "blocked_cup", 1),
++          3: ("L 双件", "Side", "cup_toast", 2)}
++SOURCES = ("Synthetic", "Mouse", "External")
++GROUP = ("source", "level", "layout", "hand", "seed", "platform", "build", "assistance", "permission")
++STEPS = ("contact", "stable", "lift", "enter", "release", "settling", "rest", "confirm")
++OTHER = ("start", "pause", "resume", "hint", "cancel", "reject", "open", "slide", "recover",
++         "view_reset", "touch_box", "push", "cleared", "complete", "aborted")
++METRICS = ("durationMs", "activeMs", "goal", "confirmed", "errorCount", "level", "input")
++
++
++def check(condition, detail):
++    if not condition:
++        raise ValueError(detail)
++
++
++def match(row, **expected):
++    for key, value in expected.items():
++        actual = row.get(key)
++        check(type(actual) is type(value) and actual == value,
++              f"{key} 应为 {value!r}，读到 {actual!r}")
++
++
++def objects(path, single=False):
++    with path.open(encoding="utf-8-sig") as stream:
++        for i, line in enumerate([stream.read()] if single else stream, 1):
++            if not line.strip():
++                continue
++            try:
++                data = json.loads(line)
++            except ValueError as exc:
++                raise ValueError(f"第 {i} 行 JSON 无效") from exc
++            check(isinstance(data, dict), f"第 {i} 行缺少 JSON 对象")
++            yield data
++
++
++def identity(row):
++    session, epoch = row.get("session"), row.get("epoch")
++    check(isinstance(session, str) and session.strip(), "缺少 session")
++    check(type(epoch) is int and epoch > 0, "epoch 无效")
++    return session, epoch
++
++
++def sequence(rows, field):
++    check(rows and all(type(r.get(field)) is int for r in rows), f"缺少 {field}")
++    rows.sort(key=lambda r: r[field])
++    for i, row in enumerate(rows, 1):
++        check(row[field] == i, f"{field} 重复或缺失，应为 {i}，读到 {row[field]}")
++
++
++def score(rows, require_metrics):
++    """Replay counters from D only. An observed confirm still carries its pre-increment slot."""
++    sequence(rows, "seq")
++    first, last = rows[0], rows[-1]
++    identity(first)
++    check(isinstance(first.get("runId"), str) and first["runId"].strip(), "缺少 runId")
++    check(first.get("source") in SOURCES, "输入来源无效")
++    check(type(first.get("level")) is int and first["level"] in ORDERS, "关卡无效")
++    title, layout, task, goal = ORDERS[first["level"]]
++    match(first, version="breakfast/1", permission="linked", clock="monotonic-ms", layout=layout,
++          goal=goal, action="start", ticket=0, attempt=0, slot=0, ms=0, activeMs=0)
++    check(type(first.get("hand")) is int and first["hand"] in (0, 1)
++          and type(first.get("seed")) is int and first["seed"] > 0, "手侧或种子无效")
++    context = {k: first[k] for k in ("session", "epoch", "runId", "clock", "version", "goal", *GROUP)}
++    if "retryOf" in first:
++        context["retryOf"] = first["retryOf"]
++    check(all(isinstance(v, (str, int)) for v in context.values()), "上下文字段无效")
++    check(last.get("action") in ("complete", "aborted"), "缺少终态")
++    counted = require_metrics or any("errorCount" in r for r in rows)
++    confirmed = errors = 0
++    paused = False
++    cleared = layout != "Blocked"
++    previous = first
++    milestones = []
++    timeline = []
++    for row in rows:
++        n, action, why = row["seq"], row.get("action"), row.get("reason") or ""
++        match(row, **context)
++        check(action in STEPS + OTHER and isinstance(why, str), f"#{n} 未知动作或原因")
++        check((action == "start") == (row is first) and
++              (action in ("complete", "aborted")) == (row is last), f"#{n} 重复开局、结算或终态后事件")
++        check(all(type(row.get(k)) is int for k in ("ms", "activeMs", "attempt", "ticket", "objectId")),
++              f"#{n} 缺少有效计时或物品字段")
++        ms, active = row["ms"], row["activeMs"]
++        delta = active - previous["activeMs"]
++        check(delta == (0 if paused else ms - previous["ms"]) and ms >= previous["ms"], f"#{n} 计时错误")
++        check(not paused or action in ("resume", "aborted"), f"#{n} 暂停中仍有操作")
++        if action in ("pause", "resume"):
++            check(goal == 2 and confirmed == 1 and paused == (action == "resume") and not milestones,
++                  f"#{n} 暂停恢复不配对或未到双件 1/2")
++            paused = action == "pause"
++        match(row, slot=confirmed)
++        attempt, ticket = row["attempt"], row["ticket"]
++        if attempt != previous["attempt"]:
++            check(attempt == previous["attempt"] + 1 and action in ("contact", "reject") and
++                  not milestones and ticket > previous["ticket"], f"#{n} 尝试或抓取编号错位")
++        else:
++            check(action != "contact" and ticket == previous["ticket"], f"#{n} 抓取编号复用或改变")
++        if action == "cleared":
++            check(layout == "Blocked" and row["objectId"] == 603 and row["boxMm"] >= 145,
++                  f"#{n} 蓝盒未清障")
++            cleared = True
++        if action in STEPS:
++            check(cleared and confirmed < goal and row["objectId"] == 601 + confirmed,
++                  f"#{n} 蓝盒挡住、物品错误或重复确认")
++            if action not in ("enter", "rest") or action not in milestones:
++                milestones.append(action)
++            # A failed grip can release early, but it must never earn credit.
++            check(milestones[0] == "contact", f"#{n} 缺少抓取")
++            if action == "confirm":
++                check(tuple(milestones) == STEPS, f"#{n} 取放顺序错误或缺失")
++                confirmed += 1
++                milestones.clear()
++        if action in ("reject", "cancel"):
++            check(why, f"#{n} 缺少错误原因")
++            errors += 1
++            milestones.clear()
++        if counted:
++            match(row, errorCount=errors)
++        timeline.append(dict(seq=n, ms=ms, activeMs=active, action=action, reason=why, attempt=attempt,
++                             ticket=ticket, objectId=row["objectId"], confirmed=confirmed, errorCount=errors))
++        previous = row
++    complete = last["action"] == "complete"
++    check(not milestones and complete == (confirmed == goal), "订单终态和累计件数不符或抓取未结束")
++    check((not complete and why) or (complete and why in ("", "placed")), "终态原因错误")
++    match(last, objectId=602 if goal == 2 and confirmed else 601)
++    return dict(**context, order=title, task=task, confirmed=confirmed, errorCount=errors, timeline=timeline,
++                durationMs=last["ms"], activeMs=last["activeMs"], attempt=last["attempt"],
++                objectId=last["objectId"], holdId=str(last["ticket"]), metrics=counted,
++                status="ended" if complete else "aborted", reason="placed" if complete else why)
++
++
++def receipt(run, result):
++    match(result, source="D", kind="result", mode="linked", simulated=False, seq=1,
++          **{k: run[k] for k in ("runId", "session", "epoch", "task", "layout", "seed", "attempt",
++                                  "objectId", "status", "reason")})
++    if run["source"] == "External":
++        # External holds have the hand provider's string ID, independent of the local ticket.
++        check(isinstance(result.get("holdId"), str) and (not run["attempt"] or result["holdId"]),
++              "缺少外部抓取号")
++        run["holdId"] = result["holdId"]
++    else:
++        match(result, holdId=run["holdId"])
++    if run["status"] == "ended":
++        match(result, handsFree=True, pending=False)
++    if run["metrics"] or any(key in result for key in METRICS):
++        check(run["metrics"], "订单缺少逐行 errorCount")
++        match(result, input=run["source"], **{k: run[k] for k in METRICS if k != "input"})
++    if "retryOf" in run:
++        match(result, retryOf=run["retryOf"])
++    run["retryOf"] = result.get("retryOf") or ""
++    check(isinstance(run["retryOf"], str), "retryOf 无效")
++
++
++def station(run, rows):
++    """C's global sequence is independent of D's event and receipt sequences."""
++    check(rows, "缺少 C 许可和终态")
++    first = rows[0]
++    match(first, kind="enter", reason="D", fresh=True, docked=True, driveLocked=True)
++    ends = [r for r in rows if r["kind"] in ("exit", "cancel")]
++    check(len(ends) == 1, "C 重复结算或缺少终态")
++    end = ends[0]
++    complete = run["status"] == "ended"
++    match(end, kind="exit" if complete else "cancel")
++    locks = 0
++    reauthorized = False
++    for row in rows:
++        match(row, source="C", session=run["session"], epoch=run["epoch"], vehicleId="E50")
++        if row is not end and row.get("result"):
++            check(isinstance(row["result"], dict) and not row["result"].get("status"), "C 非终态带有结算结果")
++        if row["sequence"] > end["sequence"]:
++            check(row["kind"] == "reauthorized" or reauthorized and row["kind"] == "first_motion",
++                  "C 结束后未重新授权就移动，或有额外操作")
++            reauthorized = row["kind"] == "reauthorized"
++            continue
++        match(row, phase="table", driveLocked=True)
++        if row is not first and row is not end:
++            match(row, kind="locked")
++            locks += 1
++        # C may first observe the withdrawal on its final lock sample.
++        if complete or row["sequence"] < end["sequence"] - 1:
++            match(row, docked=True, fresh=True)
++        if row is not end or complete:
++            check(all(row.get(k) == first.get(k) for k in ("axle", "heading")), "C 锁定中车位变化")
++    check(locks or not complete, "C 完成前没有锁定采样")
++    detail = end.get("result") or {}
++    check(isinstance(detail, dict), "C 终态内容无效")
++    if complete or any(detail.get(k) for k in ("status", "session", "epoch", "task", "reason")):
++        match(end, reason="complete" if complete else "aborted")
++        match(detail, session=run["session"], epoch=run["epoch"], task="breakfast",
++              status="completed" if complete else "aborted", reason=run["reason"], layout=run["layout"],
++              attempt=run["attempt"], seed=run["seed"], hand="Right" if run["hand"] else "Left",
++              objectId=str(run["objectId"]), holdId=run["holdId"])
++        if complete:
++            match(detail, handsFree=True, pending=False)
++    else:
++        match(end, reason=run["reason"])
++    run["station"] = dict(enter=first["sequence"], terminal=end["sequence"], kind=end["kind"],
++                          reason=end["reason"], locked=locks, resultReason=detail.get("reason") or "")
++
++
++def audit(orders, stations, *, all_stations=False, require_metrics=False):
++    issues, runs, scenarios = [], [], {}
++    tickets, ids = Counter(), Counter()
++    for path in sorted(orders.rglob("scenario.jsonl")):
++        try:
++            for row in objects(path):
++                key = row["runId"]
++                check(isinstance(key, str) and key and key not in scenarios, "场景 runId 缺失或重复")
++                check(isinstance(row["scenario"], str) and type(row.get("lateRejected", False)) is bool,
++                      "场景标识无效")
++                scenarios[key] = row
++        except (ValueError, KeyError, OSError, TypeError) as exc:
++            issues.append(f"{path} · {exc}")
++
++    for path in sorted(orders.rglob("order-*.result.json")):
++        if not path.with_suffix("").with_suffix(".jsonl").is_file():
++            issues.append(f"{path} · 缺少订单过程")
++    for path in sorted(orders.rglob("order-*.jsonl")):
++        try:
++            rows = list(objects(path))
++            if rows and all(r.get("permission") in ("standalone", "simulated") for r in rows):
++                continue
++            run = score(rows, require_metrics)
++            key = identity(run)
++            tickets[key] += 1
++            ids[run["runId"]] += 1
++            check(tickets[key] == 1 and ids[run["runId"]] == 1, "重复使用 C 许可或 D runId")
++            result, = objects(path.with_suffix(".result.json"), single=True)
++            receipt(run, result)
++            scenario = scenarios.get(run["runId"], {})
++            run.update(file=str(path.relative_to(orders)), scenario=scenario.get("scenario", ""),
++                       lateRejected=scenario.get("lateRejected", False))
++            runs.append(run)
++        except (ValueError, KeyError, OSError, TypeError) as exc:
++            issues.append(f"{path} · {exc}")
++    if not tickets:
++        issues.append("没有可对照的 linked 订单")
++    for key in scenarios.keys() - ids.keys():
++        issues.append(f"{key} · 场景没有对应订单")
++
++    sessions = {session for session, _ in tickets}
++    indexes = defaultdict(list)
++    indexed = set()
++    for path in sorted(stations.rglob("station-index.ndjson")):
++        try:
++            entries = list(objects(path))
++            if not all_stations and not any(r.get("session") in sessions for r in entries):
++                continue
++            sequence(entries, "sequence")
++            session = identity(entries[0])[0]
++            check(session not in indexed, "同一会话有多份 C 索引")
++            indexed.add(session)
++            previous_epoch = 0
++            for row in entries:
++                match(row, session=session, source="C")
++                if "runId" in row:
++                    match(row, runId=session)
++                key = identity(row)
++                check(key[1] >= previous_epoch, "C 序号对应的许可交错或倒退")
++                previous_epoch = key[1]
++                indexes[key].append(row)
++        except (ValueError, KeyError, OSError, TypeError) as exc:
++            issues.append(f"{path} · {exc}")
++    for key, entries in indexes.items():
++        if key not in tickets and any(r.get("kind") == "enter" and r.get("reason") == "D" for r in entries):
++            issues.append(f"{key} · C 许可没有对应订单")
++
++    by_id = {run["runId"]: run for run in runs}
++    groups = defaultdict(Counter)
++    runs.sort(key=identity)
++    for run in runs:
++        try:
++            if run["retryOf"]:
++                old = by_id.get(run["retryOf"])
++                check(old and old["epoch"] < run["epoch"] and old["status"] == "aborted"
++                      and all(old[k] == run[k] for k in ("session", "level", "source")),
++                      "retryOf 未指向同会话、来源和关卡中较早的中止订单")
++            station(run, indexes.get(identity(run)))
++        except (ValueError, KeyError, TypeError) as exc:
++            issues.append(f'{run["file"]} · {exc}')
++            continue
++        group = groups[tuple(run[k] for k in GROUP)]
++        group[run["status"]] += 1
++        group.update(orders=1, errorCount=run["errorCount"], confirmed=run["confirmed"],
++                     lateRejected=int(run["lateRejected"]), retry=int(bool(run["retryOf"])))
++    return dict(ok=not issues, issues=issues, runs=runs,
++                groups=[dict(zip(GROUP, key), **counts) for key, counts in groups.items()])
++
++
++LABELS = {
++    "start": "接单", "contact": "抓取", "stable": "握稳", "lift": "抬起", "enter": "到垫",
++    "release": "松手", "settling": "等待落稳", "rest": "静止", "confirm": "确认",
++    "reject": "拒绝", "cancel": "本次失败", "recover": "归位", "aborted": "整单中止",
++    "complete": "完成", "pause": "暂停", "resume": "恢复", "push": "推盒", "cleared": "清障",
++    "touch_box": "接触蓝盒", "open": "张手", "view_reset": "重置视图", "slide": "滑动", "hint": "提示",
++}
++
++
++def render(report):
++    """Self-contained local HTML. Never interpolate unescaped log text into markup."""
++    parts = ["""<!doctype html><html lang="zh-CN"><meta charset="utf-8">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<title>E50 · 早餐订单核对</title>
++<style>
++body{background:#f4f5ee;color:#183838;font:16px/1.6 system-ui,sans-serif;margin:auto;padding:3vw;max-width:1080px}
++article,aside{padding:1em 1.25em;background:white;border-radius:12px;margin:1em 0;overflow-wrap:anywhere}
++aside{border-left:5px solid #ba4929}h1,h2,h3{line-height:1.3;margin:.5em 0}
++a,summary{color:#076260;cursor:pointer}p{margin:.5em 0}small{color:#52655d}
++table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
++td,th{padding:.35em .6em;text-align:left;border-bottom:1px solid #e1e8e1;white-space:nowrap}
++th{background:#e3eee7}.scroll{overflow-x:auto}tr.warn{background:#fff0df}tr.good{background:#e6f6ec}
++</style><body><header id="top"><b>E50 · 车旁早餐</b>"""]
++    runs = report["runs"]
++    status = "三份记录一致" if report["ok"] else "发现记录异常"
++    parts.append(f'<h1>{status}</h1><p>读取 {len(runs)} 单过程与结果，发现 {len(report["issues"])} 处异常。</p>')
++    parts.append("<p>整单中止保留已确认件数。错误次数仅累加拒绝和本次失败。迟到样本由测试夹具单独验证。</p>"
++                 "<small>C 按站点序号，D 按订单序号。仅 D 使用从接单起的毫秒数。合成数据只反映软件测试。</small></header>")
++    if report["issues"]:
++        parts.append("<aside><h2>需复核</h2>" + "".join(f"<p>{escape(e)}</p>" for e in report["issues"]) + "</aside>")
++    for source in SOURCES:
++        selected = [(i, r) for i, r in enumerate(runs, 1) if r["source"] == source]
++        parts.append(f"<h2>{source} · {len(selected)} 单</h2>")
++        if not selected:
++            continue
++        parts.append('<div class="scroll"><table><tr><th>订单</th><th>场景</th><th>结局</th><th>件数</th>'
++                     '<th>总用时 / 有效 ms</th><th>错误</th><th>复核</th></tr>')
++        for i, run in selected:
++            labels = []
++            if run["retryOf"]:
++                labels.append("重开")
++            if run["lateRejected"]:
++                labels.append("已拒绝迟到输入")
++            if any(e["action"] == "resume" for e in run["timeline"]):
++                labels.append("原单恢复")
++            labels.append("对齐" if "station" in run else "异常")
++            state = "完成" if run["status"] == "ended" else "中止 · " + escape(run["reason"])
++            style = ' class="warn"' if run["status"] == "aborted" or "station" not in run else ""
++            parts.append(f'<tr{style}><td><a href="#run{i}">{i} · {run["order"]}</a></td>'
++                         f'<td>{escape(run["scenario"])}</td><td>{state}</td>'
++                         f'<td>{run["confirmed"]}/{run["goal"]}</td>'
++                         f'<td>{run["durationMs"]} / {run["activeMs"]}</td><td>{run["errorCount"]}</td>'
++                         f'<td>{" · ".join(labels)}</td></tr>')
++        parts.append("</table></div>")
++    for i, run in enumerate(runs, 1):
++        parts.append(f'<article id="run{i}"><h3>{i} · {run["order"]} · {run["source"]} · {escape(run["scenario"])}</h3>')
++        parts.append(f'<p>会话 {escape(run["session"])}　许可 {run["epoch"]}　订单 {escape(run["runId"])}</p>')
++        if run["retryOf"]:
++            parts.append(f'<p>重开自 {escape(run["retryOf"])}</p>')
++        if run["lateRejected"]:
++            parts.append("<p>夹具断言通过，拒绝上一局迟到样本。</p>")
++        if "station" in run:
++            c = run["station"]
++            parts.append(f'<p>C　#{c["enter"]} 接单 → 驾驶锁定 {c["locked"]} 次采样 → #{c["terminal"]} '
++                         f'{escape(c["kind"])} · {escape(c["reason"])} {escape(c["resultReason"])}</p>')
++        label = "已核对结果统计" if run["metrics"] else "旧版结果，按过程重新统计"
++        parts.append(f'<p>D　{run["status"]} · {escape(run["reason"])}　{run["confirmed"]}/{run["goal"]} 件　'
++                     f'{run["attempt"]} 次尝试　{run["errorCount"]} 次错误　{label}</p>')
++        parts.append(f'<small>{escape(run["file"])}</small><details><summary>展开操作过程</summary>'
++                     '<div class="scroll"><table><tr><th>序号</th><th>总计 / 有效 ms</th><th>抓取号</th>'
++                     '<th>物品</th><th>动作</th><th>原因</th><th>累计件数</th><th>累计错误</th></tr>')
++        for e in run["timeline"]:
++            action = e["action"]
++            css = "warn" if action in ("cancel", "reject", "aborted") else "good" if action in ("confirm", "complete") else ""
++            item = {601: "杯", 602: "吐司", 603: "蓝盒"}.get(e["objectId"], e["objectId"])
++            parts.append(f'<tr class="{css}"><td>{e["seq"]}</td><td>{e["ms"]} / {e["activeMs"]}</td>'
++                         f'<td>{e["ticket"]}</td><td>{item}</td><td>{LABELS[action]} · {action}</td>'
++                         f'<td>{escape(e["reason"])}</td><td>{e["confirmed"]}</td><td>{e["errorCount"]}</td></tr>')
++        parts.append('</table></div></details><a href="#top">返回概览</a></article>')
++    return "\n".join(parts + ["</body></html>"])
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    for name in ("orders", "stations", "out"):
++        parser.add_argument("--" + name, required=True, type=Path)
++    parser.add_argument("--all-stations", action="store_true", help="Include C sessions without any D order")
++    parser.add_argument("--require-metrics", action="store_true", help="Require per-event and receipt counters")
++    args = parser.parse_args()
++    if not args.orders.is_dir() or not args.stations.is_dir():
++        parser.error("Both log roots must be directories")
++    report = audit(args.orders, args.stations, all_stations=args.all_stations,
++                   require_metrics=args.require_metrics)
++    args.out.mkdir(parents=True, exist_ok=True)
++    (args.out / "audit.html").write_text(render(report), encoding="utf-8")
++    (args.out / "audit.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
++    print(f'{len(report["runs"])} orders, {len(report["issues"])} issues')
++    return int(not report["ok"])
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/Tools/GooseCove/test_hand_shadow.ps1 b/Tools/GooseCove/test_hand_shadow.ps1
+new file mode 100644
+index 00000000..e76489c1
+--- /dev/null
++++ b/Tools/GooseCove/test_hand_shadow.ps1
+@@ -0,0 +1,76 @@
++#requires -Version 7.4
++Set-StrictMode -Version Latest
++. "$PSScriptRoot/hand_shadow.ps1"
++
++# All input is an in-memory fixture, never saved as an A recording.
++function New-CupFrames {
++    foreach ($i in 0..22) {
++        $phase = if (!$i) { 'start' } elseif ($i -lt 9) { 'hold' } elseif ($i -eq 9) { 'release' } else { 'rest' }
++        $pose = if ($i -lt 5) { -.228, 0, .064 }
++                elseif ($i -eq 5) { -.228, .120, .064 }
++                elseif ($i -eq 6) { .166, .120, -.061 }
++                else { .166, .012, -.061 }
++        @{
++            source='A'; version='1.0'; kind='grasp'; clock='UnityRealtime'; sourceUnit='s'
++            input='SyntheticDesktop'; hand='right'; objectId=601; frameId='table-m'
++            runId='fixture'; session='one'; holdId='one-1'; epoch=2; sourceEpoch=9; generation=3
++            seq=($i+1); sourceSeq=($i+11); physicsStep=($i+21); phase=$phase
++            sourceTime=(1+$i*.02); receivedTime=(1.005+$i*.02)
++            tracked=$true; supported=($i -lt 9); explicitOpen=($i -ge 9)
++            supportMask=if ($i -lt 9) { 3 } else { 0 }
++            confirmedContact=($i -lt 9); bottomSupported=($i -gt 9); pose=($pose + @(0,0,0,1))
++        }
++    }
++}
++
++function Test-CupCase([string]$Name, [scriptblock]$Change, [string]$Reason,
++        [string]$Expected='unknown', [int]$Last=22, [bool]$Fixture=$true) {
++    $rows = @(New-CupFrames)
++    & $Change
++    [string[]]$lines = $rows[0..$Last] | ForEach-Object { ConvertTo-Json -Compress -InputObject $_ }
++    $report = [GooseCove.Breakfast.CupShadow]::Evaluate($lines, $Fixture) | ConvertFrom-Json
++    if ($report.prediction -ne $Expected -or $report.reason -ne $Reason -or $report.fixture -ne $Fixture) {
++        throw "$Name got $($report.prediction) $($report.reason)"
++    }
++    if ($Expected -eq 'success' -and ($report.actions -join ',') -ne
++        'contact,stable,lift,enter,release,settling,rest,confirm,complete') {
++        throw "$Name unexpected scoring sequence $($report.actions)"
++    }
++    [pscustomobject]@{case=$Name; fixture=$Fixture; prediction=$report.prediction; reason=$report.reason}
++}
++
++Test-CupCase placed {} placed success
++Test-CupCase left { foreach ($r in $rows) { $r.hand='left' } } placed success
++Test-CupCase same_fixture_without_opt_in {} unsupported_input -Fixture $false
++Test-CupCase unmapped { foreach ($r in $rows) { $r.frameId='world-m' } } unmapped_pose
++Test-CupCase unknown_source { $rows[0].input='mouse' } unknown_source
++Test-CupCase stale { $rows[5].receivedTime=$rows[5].sourceTime+.045 } stale
++Test-CupCase dropped { $rows[7].physicsStep++ } discontinuity
++Test-CupCase duplicate { $rows[4].sourceSeq-- } discontinuity
++Test-CupCase clock_gap { $rows[4].receivedTime+=.18; $rows[4].sourceTime+=.18 } discontinuity
++Test-CupCase wrong_object { $rows[6].objectId=602 } invalid_identity
++Test-CupCase old_session { $rows[9].session='other' } identity_changed
++Test-CupCase wrong_hold { $rows[11].holdId='other' } identity_changed
++Test-CupCase wrong_hand { $rows[7].hand='left' } identity_changed
++Test-CupCase no_tracking { $rows[4].tracked=$false } tracking_lost
++Test-CupCase no_contact { $rows[0].Remove('confirmedContact') } missing_contact
++Test-CupCase lost_grip { $rows[6].supported=$false; $rows[6].supportMask=0 } hold_lost
++Test-CupCase cancel { $rows[9].phase='cancel'; $rows[9].reason='binding_ended' } binding_ended
++Test-CupCase no_release { $rows[9].phase='rest' } missing_release
++Test-CupCase no_open { $rows[9].explicitOpen=$false } unconfirmed_release
++Test-CupCase still_gripped { $rows[9].confirmedContact=$true } unconfirmed_release
++Test-CupCase throw_twice { $rows[10].phase='release' } duplicate_release
++Test-CupCase early {
++    $rows[5].phase='release'; $rows[5].explicitOpen=$true; $rows[5].supported=$false; $rows[5].supportMask=0
++    $rows[5].confirmedContact=$false
++} early failed -Last 5
++Test-CupCase outside { $rows[9].pose[0]=.265 } wrong_area failed
++Test-CupCase collision { $rows[5].pose[1]=.016; $rows[6].pose[1]=.016 } collision failed
++Test-CupCase tipped { $rows[8].pose[3]=.1 } invalid_pose
++Test-CupCase no_bottom { $rows[15].Remove('bottomSupported') } unconfirmed_bottom
++Test-CupCase no_support { $rows[13].bottomSupported=$false } unconfirmed_bottom
++Test-CupCase no_rest {} rest_incomplete -Last 9
++Test-CupCase too_short {} rest_incomplete -Last 21
++Test-CupCase bounce { $rows[20].pose[1]=.020 } rest_incomplete
++Test-CupCase drift { $rows[15].pose[0]=.169 } rest_incomplete
++Test-CupCase malformed { $rows[2].Remove('supported') } invalid_row
+diff --git a/Tools/GooseCove/test_station_audit.py b/Tools/GooseCove/test_station_audit.py
+new file mode 100644
+index 00000000..12bbdb80
+--- /dev/null
++++ b/Tools/GooseCove/test_station_audit.py
+@@ -0,0 +1,195 @@
++"""Synthetic protocol fixtures only. No access to the application's log directory."""
++
++import json
++from pathlib import Path
++from tempfile import TemporaryDirectory
++import unittest
++
++from station_audit import audit, render
++
++
++def fixture(epoch=1, *, level=3, source="Synthetic", abort="", retry="", pause=False):
++    layout, task = {5: ("Clear", "cup"), 2: ("Blocked", "blocked_cup"), 3: ("Side", "cup_toast")}[level]
++    goal = 2 if level == 3 else 1
++    key = dict(session="session", epoch=epoch)
++    order = dict(**key, runId=f"r{epoch}", layout=layout, seed=74, retryOf=retry, level=level, goal=goal)
++    events = []
++    done = attempt = errors = elapsed = active = 0
++
++    def event(action, item, reason=""):
++        nonlocal elapsed, active, errors, attempt, done
++        elapsed += 100 if events else 0
++        active += 100 if events and action != "resume" else 0
++        errors += action in ("cancel", "reject")
++        attempt += action in ("contact", "reject")
++        events.append(dict(**order, version="breakfast/1", clock="monotonic-ms", source=source, hand=1,
++                           permission="linked", platform="editor", build="test", assistance="none",
++                           action=action, objectId=item, seq=len(events)+1, ticket=attempt, attempt=attempt,
++                           ms=elapsed, activeMs=active, reason=reason, slot=done, errorCount=errors, boxMm=150))
++        done += action == "confirm"
++
++    event("start", 601)
++    if level == 2:
++        event("reject", 601, "blocked")
++        for step in ("touch_box", "push", "cleared"):
++            event(step, 603)
++    for item in range(601, 601 + goal):
++        if item == 602 and abort:
++            event("contact", item)
++            event("cancel", item, abort)
++            event("recover", item, abort)
++            break
++        if item == 602 and pause:
++            event("pause", item)
++            event("resume", item)
++        for step in ("contact", "stable", "lift", "enter", "release", "settling", "rest", "confirm"):
++            event(step, item)
++    event("aborted" if abort else "complete", item, abort)
++    hold_id = "hand-hold" if source == "External" else str(attempt)
++    result = dict(**order, source="D", kind="result", mode="linked", simulated=False, seq=1,
++                  status="aborted" if abort else "ended", task=task, reason=abort or "placed", attempt=attempt,
++                  objectId=item, holdId=hold_id, handsFree=True, pending=False, durationMs=elapsed,
++                  activeMs=active, confirmed=done, input=source, errorCount=errors)
++    station = [dict(**key, source="C", sequence=(epoch-1)*3+i, kind=kind, reason=why, phase="table",
++                    vehicleId="E50", docked=True, driveLocked=True, fresh=True, axle={"x": 2}, heading=90)
++               for i, (kind, why) in enumerate([("enter", "D"), ("locked", ""),
++                                                ("cancel" if abort else "exit", abort or "complete")], 1)]
++    if not abort:
++        station[-1]["result"] = dict(**key, status="completed", reason="placed", task="breakfast",
++                                     layout=layout, seed=74, hand="Right", attempt=attempt, holdId=hold_id,
++                                     objectId=str(item), handsFree=True, pending=False)
++    return events, result, station
++
++
++def write(path, rows):
++    path.write_text("\n".join(json.dumps(row) for row in reversed(rows)), encoding="utf-8-sig")
++
++
++class StationTests(unittest.TestCase):
++    def setUp(self):
++        temp = TemporaryDirectory()
++        self.addCleanup(temp.cleanup)
++        self.root = Path(temp.name)
++        self.log = self.root / "session"
++        self.log.mkdir()
++
++    def save(self, *orders):
++        for i, (events, result, _) in enumerate(orders):
++            write(self.log / f"order-{i}.jsonl", events)
++            write(self.log / f"order-{i}.result.json", [result])
++        write(self.log / "station-index.ndjson", [row for _, _, rows in orders for row in rows])
++
++    def read(self, strict=True):
++        return audit(self.root, self.root, all_stations=True, require_metrics=strict)
++
++    def test_half_cancel_late_rejected_retry_and_pause(self):
++        self.save(fixture(abort="interrupted"), fixture(2, retry="r1", pause=True))
++        write(self.log / "scenario.jsonl", [dict(runId="r2", scenario="<retry>", lateRejected=True)])
++        report = self.read()
++        self.assertTrue(report["ok"], report["issues"])
++        stopped, retried = report["runs"]
++        self.assertEqual((stopped["confirmed"], stopped["errorCount"]), (1, 1))
++        self.assertEqual((retried["confirmed"], retried["errorCount"]), (2, 0))
++        self.assertEqual(retried["durationMs"] - retried["activeMs"], 100)
++        self.assertEqual(report["groups"][0]["lateRejected"], 1)
++        page = render(report)
++        for marker in ("1/2", "2/2", "原单恢复", "重开自 r1", "已拒绝迟到输入", "&lt;retry&gt;"):
++            self.assertIn(marker, page)
++
++    def test_grouping_and_external_hold_id(self):
++        self.save(fixture(level=5), fixture(2, level=5, source="Mouse"),
++                  fixture(3, level=2, source="External"))
++        report = self.read()
++        self.assertTrue(report["ok"], report["issues"])
++        self.assertEqual([g["source"] for g in report["groups"]], ["Synthetic", "Mouse", "External"])
++        self.assertEqual(report["runs"][-1]["errorCount"], 1)
++
++    def test_corruption(self):
++        for idx, patch in [
++            (0, {"permission": "simulated"}), (1, {"session": "wrong"}), (1, {"source": "Mouse"}),
++            (1, {"epoch": 9}), (1, {"runId": "other"}), (1, {"seq": 2}), (1, {"errorCount": 1}),
++            (1, {"activeMs": 801}), (1, {"confirmed": 1}), (1, {"reason": "interrupted"}),
++            (1, {"status": "aborted"}), (1, {"retryOf": "r1"}), (1, {"input": "Mouse"}),
++            (2, {"driveLocked": False}), (2, {"docked": False}), (2, {"fresh": False}),
++            (2, {"sequence": 1}), (2, {"source": "D"}), (2, {"epoch": 2}), (2, {"heading": 0}),
++            (2, {"kind": "exit"}), (2, {"kind": "first_motion"}),
++        ]:
++            with self.subTest(idx=idx, patch=patch):
++                order = fixture()
++                (order[0][1], order[1], order[2][1])[idx].update(patch)
++                self.save(order)
++                self.assertFalse(self.read()["ok"])
++
++    def test_order_invariants(self):
++        for action, patch in [("confirm", {"objectId": 602}), ("confirm", {"slot": 1}),
++                              ("confirm", {"action": "complete"}), ("lift", {"action": "slide"}),
++                              ("contact", {"seq": 1}), ("pause", {"errorCount": 1}),
++                              ("resume", {"action": "start"}), ("resume", {"activeMs": 1000})]:
++            with self.subTest(action=action, patch=patch):
++                events, result, rows = fixture(pause=True)
++                next(e for e in events if e["action"] == action).update(patch)
++                self.save((events, result, rows))
++                self.assertFalse(self.read()["ok"])
++
++    def test_crossed_epochs_and_extra_result(self):
++        a, b = fixture(), fixture(2)
++        a[2][-1]["sequence"], b[2][0]["sequence"] = 4, 3
++        self.save(a, b)
++        self.assertFalse(self.read()["ok"])
++        a, b = fixture(), fixture(2)
++        b[2][1]["result"] = a[2][-1]["result"]
++        self.save(a, b)
++        self.assertFalse(self.read()["ok"])
++
++    def test_ten_reentries_same_session(self):
++        self.save(*(fixture(i, abort="interrupted") for i in range(1, 11)))
++        write(self.log / "scenario.jsonl", [dict(runId=f"r{i}", scenario=f"reentry_{i}", lateRejected=i>1)
++                                           for i in range(1, 11)])
++        report = self.read()
++        self.assertTrue(report["ok"], report["issues"])
++        counts = report["groups"][0]
++        self.assertEqual((counts["aborted"], counts["lateRejected"], counts["errorCount"]), (10, 9, 10))
++
++    def test_cancel_from_c_and_d(self):
++        events, result, rows = fixture(abort="tracking_lost")
++        rows[-1].update(reason="aborted")
++        self.save((events, result, rows))
++        self.assertFalse(self.read()["ok"])
++        detail = fixture()[2][-1]["result"]
++        detail.update(status="aborted", reason="tracking_lost")
++        rows[-1]["result"] = detail
++        self.save((events, result, rows))
++        self.assertTrue(self.read()["ok"])
++        for field, value in (("session", "other"), ("epoch", 3), ("reason", "timeout"), ("holdId", "1")):
++            with self.subTest(field=field):
++                rows[-1]["result"] = {**detail, field: value}
++                self.save((events, result, rows))
++                self.assertFalse(self.read()["ok"])
++
++    def test_orphans_and_reused_ticket(self):
++        self.save(fixture(), fixture())
++        self.assertFalse(self.read()["ok"])
++        self.save(fixture(), fixture(2))
++        (self.log / "order-0.jsonl").unlink()
++        self.assertFalse(self.read()["ok"])
++        (self.log / "order-0.result.json").unlink()
++        self.assertFalse(self.read()["ok"])
++        self.save(fixture(), fixture(2))
++        (self.log / "order-1.result.json").unlink()
++        self.assertFalse(self.read()["ok"])
++
++    def test_old_format_and_damaged_file(self):
++        events, result, rows = fixture()
++        for row in events:
++            del row["errorCount"]
++        for key in ("durationMs", "activeMs", "goal", "confirmed", "errorCount", "level", "input"):
++            del result[key]
++        self.save((events, result, rows))
++        self.assertTrue(self.read(strict=False)["ok"])
++        self.assertFalse(self.read()["ok"])
++        (self.log / "order-0.jsonl").write_text("{", encoding="utf-8")
++        self.assertFalse(self.read(strict=False)["ok"])
++
++
++if __name__ == "__main__":
++    unittest.main()

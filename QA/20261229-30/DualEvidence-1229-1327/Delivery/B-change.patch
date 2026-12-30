@@ -1,0 +1,1685 @@
+diff --git a/Assets/VirtualHand/Experiments/ContactGrasp/DexterousInputLab/DesktopHandCollision.cs b/Assets/VirtualHand/Experiments/ContactGrasp/DexterousInputLab/DesktopHandCollision.cs
+index 664ab854b039709d72ea2986a1f7c4c95b81fa50..74408e7f310f5a8f751d20ba55af7407fd96e9da 100644
+--- a/Assets/VirtualHand/Experiments/ContactGrasp/DexterousInputLab/DesktopHandCollision.cs
++++ b/Assets/VirtualHand/Experiments/ContactGrasp/DexterousInputLab/DesktopHandCollision.cs
+@@ -107,8 +107,54 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
+             }
+         }
+ 
++        // A desktop control can be pushed well past the other wrist. Only
++        // integrate fresh pressure from the displayed pose until the control
++        // comes back across it. Repeated input must not replay old overtravel.
++        private static float DepthTarget(float displayed, float prior, float raw)
++        {
++            if (Mathf.Abs(prior - displayed) <= Epsilon ||
++                (prior - displayed) * (raw - displayed) <= 0f)
++                return raw;
++            float delta = raw - prior;
++            // Reversing within the blocked interval just removes pressure.
++            // A large slider reset must never launch the hand past its target.
++            return delta * (raw - displayed) > 0f ? displayed + delta : displayed;
++        }
++
++        internal static void LimitPianoMotion(SkinBounds leftSkin, SkinBounds rightSkin,
++            Vector3 previousLeft, Vector3 previousRight, Vector3 priorLeftRaw, Vector3 priorRightRaw,
++            ref Vector3 leftTarget, ref Vector3 rightTarget)
++        {
++            float leftStroke = leftTarget.y - priorLeftRaw.y;
++            float rightStroke = rightTarget.y - priorRightRaw.y;
++            leftTarget.z = DepthTarget(previousLeft.z, priorLeftRaw.z, leftTarget.z);
++            rightTarget.z = DepthTarget(previousRight.z, priorRightRaw.z, rightTarget.z);
++            float requestedSum = leftTarget.z + rightTarget.z;
++
++            LimitMotion(leftSkin, rightSkin, previousLeft, previousRight, ref leftTarget, ref rightTarget, true);
++
++            // The normal solver already splits opposing depth inputs. On a
++            // common stroke both hands can also yield along the keys. Preserve
++            // their swept relative path by adding the same translation to both.
++            // Pay for it from the common vertical distance, so a resting hand
++            // cannot be pushed and a tiny stroke cannot cause a large slide.
++            if (leftStroke * rightStroke <= 0f) return;
++            float sign = Mathf.Sign(leftStroke);
++            float common = Mathf.Min(Mathf.Abs(leftStroke), Mathf.Abs(rightStroke));
++            common = Mathf.Min(common, (leftTarget.y - previousLeft.y) * sign);
++            common = Mathf.Min(common, (rightTarget.y - previousRight.y) * sign);
++            if (common <= Epsilon) return;
++
++            float shift = Mathf.Clamp((requestedSum - (leftTarget.z + rightTarget.z)) * .5f, -common, common);
++            if (Mathf.Abs(shift) <= Epsilon) return;
++            float vertical = Mathf.Sqrt(Mathf.Max(0f, common * common - shift * shift));
++            var transfer = new Vector3(0f, sign * (vertical - common), shift);
++            leftTarget += transfer;
++            rightTarget += transfer;
++        }
++
+         public static void LimitMotion(SkinBounds leftSkin, SkinBounds rightSkin, Vector3 previousLeft,
+-            Vector3 previousRight, ref Vector3 leftTarget, ref Vector3 rightTarget)
++            Vector3 previousRight, ref Vector3 leftTarget, ref Vector3 rightTarget, bool piano = false)
+         {
+             Vector3 left = previousLeft;
+             Vector3 right = previousRight;
+@@ -129,14 +175,27 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
+                 if (normal == Vector3.zero || inward <= Epsilon) break;
+ 
+                 float leftShare = leftInward / (leftInward + rightInward);
+-                leftTarget -= normal * (inward * leftShare);
+-                rightTarget += normal * (inward * (1f - leftShare));
++                Vector3 correction = SlideDirection(normal, piano);
++                leftTarget -= correction * (inward * leftShare);
++                rightTarget += correction * (inward * (1f - leftShare));
+             }
+ 
+             leftTarget = left;
+             rightTarget = right;
+         }
+ 
++        // Keep a stroke in its lane. Both YZ and XZ support planes can absorb
++        // contact along the length of a key. A normal-only XZ correction would
++        // turn a blocked depth request into lateral motion across adjacent keys.
++        // Pure X and Y faces still stop the stroke. dot(correction, normal) is one.
++        // Re-sweep the new path against all regions, including both forearms.
++        internal static Vector3 SlideDirection(Vector3 normal, bool piano)
++        {
++            if (piano && Mathf.Abs(normal.z) > 0.5f)
++                return Vector3.forward / normal.z;
++            return normal;
++        }
++
+         public static bool RepairOverlap(SkinBounds leftSkin, SkinBounds rightSkin, Vector3 priorSeparation,
+             float leftMotion, float rightMotion, ref Vector3 left, ref Vector3 right)
+         {
+diff --git a/Assets/VirtualHand/Experiments/ContactGrasp/DexterousInputLab/KeyboardSurfaceContact.cs b/Assets/VirtualHand/Experiments/ContactGrasp/DexterousInputLab/KeyboardSurfaceContact.cs
+index 6277ad3e5b0bdcbe3d7ab7785450252cdb5bb886..ec4ab7d9df1eb2f494b84f3c9086d7d3c3be7f55 100644
+--- a/Assets/VirtualHand/Experiments/ContactGrasp/DexterousInputLab/KeyboardSurfaceContact.cs
++++ b/Assets/VirtualHand/Experiments/ContactGrasp/DexterousInputLab/KeyboardSurfaceContact.cs
+@@ -65,6 +65,32 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
+             public bool Prepared;
+             public bool HasPrevious;
+             public bool OffsetApplied;
++            public KeyStroke Stroke;
++        }
++
++        // A desktop height control can keep requesting downward travel after
++        // the cap bottoms out. Discard that blocked displacement on reversal.
++        // Resolve the same slider against the same physical stop at most once
++        // per frame. The raw pose, cap geometry and Host switch remain unchanged.
++        internal struct KeyStroke
++        {
++            int _stopId;
++            float _blockedM;
++
++            public float Resolve(int stopId, float requested, float floor)
++            {
++                float y = Mathf.Max(requested, floor);
++                if (stopId != 0 && stopId == _stopId && _blockedM > 0f)
++                {
++                    // Follow the upward delta through the switch stroke and one
++                    // stroke of clearance. Then let the absolute slider catch up.
++                    float recovery = Mathf.Min(requested + _blockedM, floor + 2f * KeyboardKeycapVisual.MaxTravelM);
++                    y = Mathf.Max(y, recovery);
++                }
++                _stopId = stopId;
++                _blockedM = stopId == 0 ? 0f : y - requested;
++                return y;
++            }
+         }
+ 
+         public void BeginFrame(bool useQwerty, bool useNineKey)
+@@ -80,7 +106,11 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
+             Array.Clear(_readings, 0, _readings.Length);
+             _usedThisFrame = false;
+             Layout nextLayout = useNineKey ? _nineKey : useQwerty ? _qwerty : null;
+-            if (nextLayout != _layout) _layout?.ResetOwners();
++            if (nextLayout != _layout)
++            {
++                _layout?.ResetOwners();
++                foreach (Hand hand in _hands) hand.Stroke = default;
++            }
+             _layout = nextLayout;
+             if (_layout == null) return;
+             foreach (SurfaceSamples samples in _layout.Samples) samples.Captured = false;
+@@ -165,16 +195,21 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
+             Hand right = _hands[1];
+             Vector3 leftTarget = left.RawOrigin;
+             Vector3 rightTarget = right.RawOrigin;
+-            ConstrainToKeyboard(0, ref leftTarget);
+-            ConstrainToKeyboard(1, ref rightTarget);
++            ConstrainToKeyboard(0, ref leftTarget, true);
++            ConstrainToKeyboard(1, ref rightTarget, true);
+ 
+             if (left.Prepared && right.Prepared)
+             {
+                 bool havePrevious = left.HasPrevious && right.HasPrevious;
+                 if (havePrevious)
+                 {
+-                    DesktopHandCollision.LimitMotion(left.Skin, right.Skin, left.PreviousOrigin,
+-                        right.PreviousOrigin, ref leftTarget, ref rightTarget);
++                    if (_layout == null)
++                        DesktopHandCollision.LimitPianoMotion(left.Skin, right.Skin, left.PreviousOrigin,
++                            right.PreviousOrigin, left.PreviousRawOrigin, right.PreviousRawOrigin,
++                            ref leftTarget, ref rightTarget);
++                    else
++                        DesktopHandCollision.LimitMotion(left.Skin, right.Skin, left.PreviousOrigin,
++                            right.PreviousOrigin, ref leftTarget, ref rightTarget);
+                     ConstrainToKeyboard(0, ref leftTarget);
+                     ConstrainToKeyboard(1, ref rightTarget);
+                 }
+@@ -197,7 +232,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
+             ApplyResolvedHand(1, rightTarget);
+         }
+ 
+-        private void ConstrainToKeyboard(int side, ref Vector3 target)
++        private void ConstrainToKeyboard(int side, ref Vector3 target, bool firstPass = false)
+         {
+             Hand hand = _hands[side];
+             if (_layout == null || !hand.Prepared) return;
+@@ -227,11 +262,21 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
+ 
+                 // Non-fingertip skin also stops at the surface, but cannot type.
+                 for (int i = 0; i < _layout.Keys.Length; i++)
+-                    samples.MinimumOffsetY = Mathf.Max(samples.MinimumOffsetY,
+-                        _layout.Keys[i].Surface.TopM - KeyboardKeycapVisual.MaxTravelM - samples.Lowest[i]);
++                {
++                    float stop = _layout.Keys[i].Surface.TopM - KeyboardKeycapVisual.MaxTravelM - samples.Lowest[i];
++                    if (stop <= samples.MinimumOffsetY) continue;
++                    samples.MinimumOffsetY = stop;
++                    samples.StopId = _layout.Keys[i].ObjectId;
++                }
+             }
+ 
+-            target.y = Mathf.Max(target.y, hand.RawOrigin.y + samples.MinimumOffsetY);
++            float floor = hand.RawOrigin.y + samples.MinimumOffsetY;
++            if (firstPass)
++            {
++                if (!hand.HasPrevious) hand.Stroke = default;
++                target.y = hand.Stroke.Resolve(samples.StopId, target.y, floor);
++            }
++            else target.y = Mathf.Max(target.y, floor);
+         }
+ 
+         private void ApplyResolvedHand(int side, Vector3 target)
+@@ -393,6 +438,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
+             public readonly Vector3[] Tips;
+             public Vector2 HorizontalOffset;
+             public float MinimumOffsetY;
++            public int StopId;
+             public bool Captured;
+ 
+             public SurfaceSamples(int keyCount)
+@@ -406,6 +452,7 @@ namespace Neuralife.VirtualHand.Experiments.ContactGrasp.DexterousInputLab
+                 Captured = true;
+                 HorizontalOffset = offset;
+                 MinimumOffsetY = float.NegativeInfinity;
++                StopId = 0;
+                 for (int i = 0; i < Lowest.Length; i++) Lowest[i] = float.PositiveInfinity;
+                 var missing = new Vector3(0f, float.PositiveInfinity, 0f);
+                 for (int i = 0; i < Tips.Length; i++) Tips[i] = missing;
+diff --git a/Assets/VirtualHand/Experiments/InspireG2/Runtime/Bench.cs b/Assets/VirtualHand/Experiments/InspireG2/Runtime/Bench.cs
+index 404e1983143cc0fe3fcecb4162db551b9fa430fd..fc282b643efcb5ce421b9f1f5918efee1aa113ac 100644
+--- a/Assets/VirtualHand/Experiments/InspireG2/Runtime/Bench.cs
++++ b/Assets/VirtualHand/Experiments/InspireG2/Runtime/Bench.cs
+@@ -12,7 +12,7 @@ namespace Neuralife.G2
+         public float launch,spin;
+         public float thickness=.026f,rate=4,delay=.06f,baseline=.03f;
+         public float diameter=.038f,eccentricity;
+-        public bool stall,offline,wrap,selfTest,movable;
++        public bool stall,offline,wrap,selfTest,movable,freeReturn;
+         public float mass=.06f,friction=.85f;
+         public Vector3 handGoal,spawn;
+         public Quaternion attitude=Quaternion.identity;
+diff --git a/Assets/VirtualHand/Experiments/InspireG2/Runtime/BenchView.cs b/Assets/VirtualHand/Experiments/InspireG2/Runtime/BenchView.cs
+index 94c2f6bbc1dbdfddbd5a6e67120161a491fd2517..a6a820a99c1e7758a79d3e1cef733bfa8d3057f6 100644
+--- a/Assets/VirtualHand/Experiments/InspireG2/Runtime/BenchView.cs
++++ b/Assets/VirtualHand/Experiments/InspireG2/Runtime/BenchView.cs
+@@ -56,18 +56,46 @@ namespace Neuralife.G2
+             var mesh=new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32,vertices=v,triangles=t};
+             mesh.RecalculateNormals();mesh.RecalculateBounds();owned.Add(mesh);return mesh;
+         }
++        // Opt-in for local Editor verification. Never stage an external file
++        // under Assets or include this import path in a player build.
++        static byte[] Geometry()
++        {
++            var asset=Resources.Load<TextAsset>("G2Geometry");
++            if(asset)return asset.bytes;
++#if UNITY_EDITOR
++            var path=Environment.GetEnvironmentVariable("NEURALIFE_G2_GEOMETRY");
++            if(!string.IsNullOrWhiteSpace(path))
++            {
++                const string expected="255834CC908F62432D662F304BB6B7733BB024DF2669EE4E5C5A97D5C9463403";
++                if(!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\") || path.StartsWith("//") ||
++                    Path.GetFileName(path)!="G2Geometry.bytes")
++                    throw new InvalidDataException("Expected an absolute local G2Geometry.bytes path");
++                using var file=File.OpenRead(path);
++                if(file.Length!=35979488)throw new InvalidDataException("Unexpected G2 mesh size");
++                using var reader=new BinaryReader(file);
++                var bytes=reader.ReadBytes((int)file.Length);
++                using var hash=System.Security.Cryptography.SHA256.Create();
++                if(BitConverter.ToString(hash.ComputeHash(bytes)).Replace("-","")!=expected)
++                    throw new InvalidDataException("Unverified G2 mesh revision");
++                Debug.Log("G2 Editor local geometry verified "+expected);
++                return bytes;
++            }
++#endif
++            return null;
++        }
++
+         public BenchView(Transform root,Camera camera,Mechanism m)
+         {
+             cam=camera;fk=new FK(m);desired=new FK(m);
+             var white=Paint(new Color(.68f,.75f,.82f));var dark=Paint(new Color(.24f,.31f,.4f));
+             idle=Paint(new Color(.09f,.47f,.55f));active=Paint(new Color(1,.39f,.07f));missing=Paint(Color.gray);
+             var ghost=Paint(new Color(.13f,.8f,.95f,.29f));
+-            var asset=Resources.Load<TextAsset>("G2Geometry");detailed=asset;
+-            using(var b=asset?new BinaryReader(new MemoryStream(asset.bytes)):null)
++            var bytes=Geometry();detailed=bytes!=null;
++            using(var b=detailed?new BinaryReader(new MemoryStream(bytes,false)):null)
+             for(int i=0;i<32;i++)
+             {
+                 var link=m.nodes[i];
+-                Mesh mesh=asset?Read(b):null;
++                Mesh mesh=detailed?Read(b):null;
+                 var mat=link.link.Contains("sensor")?idle:link.drive>=0||link.link.Contains("palm")?white:dark;
+                 for(int k=0;k<2;k++)
+                 {
+@@ -141,7 +169,7 @@ namespace Neuralife.G2
+             bool showHand=!arena||DexterityWorld.HandScene(setup.arena);
+             bool activeBody=setup.movable&&motion!=null;
+             Vector3 hand=activeBody?motion.hand:solid?.wrist??Vector3.zero;
+-            var attitude=solid?.wristQ??Quaternion.identity;
++            var attitude=activeBody?motion.Attitude:(solid?.wristQ??Quaternion.identity);
+             stageFocus=Vector3.zero;
+             table.gameObject.SetActive(activeBody);shadow.gameObject.SetActive(activeBody);landing.gameObject.SetActive(activeBody);
+             if(activeBody)
+@@ -176,7 +204,7 @@ namespace Neuralife.G2
+                 var zone=f?.zones[i];
+                 var mat=f==null||!f.valid||zone==null||!zone.valid?missing:zone.level>0?active:idle;
+                 dots[i].gameObject.SetActive(showHand&&!arena);
+-                dots[i].localPosition=World(hand+fk.pad[i]+fk.normal[i]*FK.Radius);
++                dots[i].localPosition=World(hand+attitude*(fk.pad[i]+fk.normal[i]*FK.Radius));
+                 dots[i].GetComponent<Renderer>().sharedMaterial=mat;
+                 if(detailed&&i<5)actual[fk.sensors[i]].GetComponent<Renderer>().sharedMaterial=mat;
+             }
+diff --git a/Assets/VirtualHand/Experiments/InspireG2/Runtime/CarryPanel.cs b/Assets/VirtualHand/Experiments/InspireG2/Runtime/CarryPanel.cs
+index de9b44010e9dbaf4ef09f6a8dcc7f4ae7e420367..62d05f9513b31b147c2b539e8f06c6d62825aaac 100644
+--- a/Assets/VirtualHand/Experiments/InspireG2/Runtime/CarryPanel.cs
++++ b/Assets/VirtualHand/Experiments/InspireG2/Runtime/CarryPanel.cs
+@@ -6,9 +6,11 @@ namespace Neuralife.G2
+     public partial class InspireLab
+     {
+         bool carryPanel;
+-        public void StartCarry(bool cylinder=false)
++        public void StartCarry(bool cylinder=false)=>StartCarry(cylinder,cylinder);
++
++        public void StartCarry(bool cylinder,bool freeWrist)
+         {
+-            setup=new Setup{movable=true,wrap=cylinder,fixture=cylinder?Fixture.Cylinder:Fixture.Foam,
++            setup=new Setup{movable=true,wrap=cylinder,freeReturn=cylinder&&freeWrist,fixture=cylinder?Fixture.Cylinder:Fixture.Foam,
+                 diameter=.038f,thickness=cylinder?.10f:.026f};
+             knobs=new float[13];pinch=0;
+             Switch(Feed.Manual);carryPanel=true;debug=calib=false;speed=1;
+@@ -21,6 +23,7 @@ namespace Neuralife.G2
+             if(!setup.movable||source!=Feed.Manual)return;
+             setup.request=setup.wrap?"Wrap":two?"PinchIK":"Tripod";
+             var center=ContactGeometry.Center(setup)+(shown?.motion?.Relative??Vector3.zero);
++            if(shown?.motion!=null)center=Quaternion.Inverse(shown.motion.Attitude)*center;
+             knobs=setup.wrap?GraspPose.Wrap(model,setup,center):two?GraspPose.Pinch(model,setup,center):GraspPose.Tripod(model,setup,center);
+         }
+         public void OpenLoad()
+@@ -38,10 +41,13 @@ namespace Neuralife.G2
+             T(23,283,"移动物体   /   离线仿真",15,teal);
+             if(Btn(23,315,90,"泡棉 26",!setup.wrap)&&setup.wrap)StartCarry(false);
+             if(Btn(117,315,90,"圆柱 38",setup.wrap)&&!setup.wrap)StartCarry(true);
+-            if(Btn(211,315,86,"重置"))StartCarry(setup.wrap);
+-            GUI.enabled=!setup.wrap;
+-            if(Btn(23,349,90,"双指捏"))CloseLoad(true);
+-            GUI.enabled=true;
++            if(Btn(211,315,86,"重置"))StartCarry(setup.wrap,setup.freeReturn);
++            if(setup.wrap)
++            {
++                if(Btn(23,349,90,setup.freeReturn?"切固定·重置":"切自由·重置"))
++                    StartCarry(true,!setup.freeReturn);
++            }
++            else if(Btn(23,349,90,"双指捏"))CloseLoad(true);
+             if(Btn(117,349,90,setup.wrap?"包覆":"三指捏"))CloseLoad();
+             if(Btn(211,349,86,"松开"))OpenLoad();
+             var goal=setup.handGoal;
+@@ -53,7 +59,9 @@ namespace Neuralife.G2
+                 T(23,y,label+"   "+v.ToString(format),13);
+                 return Slider(141,y,151,v,lo,hi);
+             }
+-            T(23,419,"腕台目标   /   mm",14,teal);
++            T(23,419,setup.wrap?(setup.freeReturn?"自由腕目标 / mm":"固定腕目标 / mm"):"腕台目标 / mm",14,teal);
++            if(setup.wrap && Btn(166,415,61,"73 mm")){goal.x=-.023f;goal.y=.073f;}
++            if(setup.wrap && Btn(232,415,65,"回零"))goal=Vector3.zero;
+             goal.z=.001f*Adjust(446,"高度",goal.z*1000,0,160,"F0");
+             goal.y=.001f*Adjust(476,"左右",goal.y*1000,-180,180,"F0");
+             goal.x=.001f*Adjust(506,"前后",goal.x*1000,-80,80,"F0");
+@@ -69,7 +77,10 @@ namespace Neuralife.G2
+             if (setup.wrap && setup.request=="Release")
+             {
+                 var check = WrapReturnCheck.Measure(shown);
+-                T(23,676,check.Caption(),13,check.PalmClear ? teal : amber,274);
++                string info=shown?.motion!=null && Abs(shown.motion.pitchRad)>.001f
++                    ? $"自由腕避让 {shown.motion.pitchRad*Rad2Deg:F1}°"+(check.Blocked?" · 固定腕受阻":"")
++                    : check.Caption();
++                T(23,676,info,13,check.PalmClear ? teal : amber,274);
+             }
+             else T(23,676,paused?"已暂停，改动将在下一帧生效":"换物体或重置会结束当前录制",13,muted);
+         }
+diff --git a/Assets/VirtualHand/Experiments/InspireG2/Runtime/ContactOverlay.cs b/Assets/VirtualHand/Experiments/InspireG2/Runtime/ContactOverlay.cs
+index 169144fc215a210e504d777c101c48d9e5ff73c8..00669e9fe9dc6f567cfa714d66a845655d27d52c 100644
+--- a/Assets/VirtualHand/Experiments/InspireG2/Runtime/ContactOverlay.cs
++++ b/Assets/VirtualHand/Experiments/InspireG2/Runtime/ContactOverlay.cs
+@@ -77,7 +77,7 @@ namespace Neuralife.G2
+                 if(i>=8){phalanx++;thumb|=c.finger==0;}
+                 Vector2 Project(Vector3 v)
+                 {
+-                    var p=cam.WorldToScreenPoint(stand.TransformPoint(FK.World(v+(config.movable?shown.motion.hand:Vector3.zero))));
++                    var p=cam.WorldToScreenPoint(stand.TransformPoint(FK.World(config.movable?shown.motion.hand+shown.motion.Attitude*v:v)));
+                     return new Vector2((p.x-Screen.width*.5f)/scale+640,(Screen.height*.5f-p.y)/scale+360);
+                 }
+                 var origin=Project(c.center);var point=Project(c.point);
+diff --git a/Assets/VirtualHand/Experiments/InspireG2/Runtime/Transport.cs b/Assets/VirtualHand/Experiments/InspireG2/Runtime/Transport.cs
+index b959860d4efdab67fc218cf1f80dd0daa44e3105..5e10999ac3e8154b21819c75c6bd9670bb79d059 100644
+--- a/Assets/VirtualHand/Experiments/InspireG2/Runtime/Transport.cs
++++ b/Assets/VirtualHand/Experiments/InspireG2/Runtime/Transport.cs
+@@ -12,6 +12,11 @@ namespace Neuralife.G2
+         public Vector3 hand,position,velocity,wristVelocity;
+         public bool grip,supported,slipping,released,dropped;
+         public float limitN,slip,normalN;
++        // Simulated free wrist only. Restoring translation may require a nonzero pitch.
++        // 25 degree search cone for an unmounted desktop hand only.
++        internal const float FreePitchLimit=25f*Deg2Rad;
++        public float pitchRad;
++        public Quaternion Attitude=>Quaternion.AngleAxis(pitchRad*Rad2Deg,Vector3.up);
+         public int contacts,supportFrames;
+         public string state;
+         public Vector3 Relative=>position-hand;
+@@ -19,11 +24,13 @@ namespace Neuralife.G2
+         public static bool Legal(Setup s)=>s.movable&&!s.selfTest&&
+             ((!s.wrap&&s.fixture==Fixture.Foam)||(s.wrap&&s.fixture==Fixture.Cylinder))&&
+             s.mass>=.01f&&s.mass<=1f&&s.friction>=0&&s.friction<=1.5f&&
++            (!s.freeReturn||(s.wrap&&s.wrapYaw==0f&&!s.arm))&&
+             Abs(s.handGoal.x)<=.08f&&Abs(s.handGoal.y)<=.18f&&s.handGoal.z>=0&&s.handGoal.z<=.16f&&
+             s.thickness>0&&s.thickness<=.5f&&s.diameter>0&&s.diameter<=.5f&&float.IsFinite(s.eccentricity);
+ 
+         public bool Valid(Feedback y,Target x,Setup s)=>
+             Retarget.Finite(hand)&&Retarget.Finite(position)&&Retarget.Finite(velocity)&&position.z>=0&&
++            float.IsFinite(pitchRad)&&pitchRad>=-FreePitchLimit&&pitchRad<=0f&&(pitchRad==0f||s.freeReturn)&&
+             supported==y.supported&&supported==(position.z<=1e-6f)&&
+             limitN>=0&&float.IsFinite(limitN)&&slip>=0&&float.IsFinite(slip)&&
+             normalN>=0&&normalN<=5.0001f&&Abs(normalN*s.friction-limitN)<1e-5f&&
+@@ -70,8 +77,52 @@ namespace Neuralife.G2
+             hand=rest=Vector3.left*retreat;
+         }
+         public bool SameBody(Setup s)=>body.fixture==s.fixture&&body.thickness==s.thickness&&
+-            body.diameter==s.diameter&&body.eccentricity==s.eccentricity;
+-        public Vector3 Center=>ContactGeometry.Center(body)+position-hand;
++            body.diameter==s.diameter&&body.eccentricity==s.eccentricity&&body.freeReturn==s.freeReturn&&body.wrapYaw==s.wrapYaw;
++        float pitch;
++        Quaternion Attitude=>Quaternion.AngleAxis(pitch*Rad2Deg,Vector3.up);
++        // Pitch is about the cylinder axis. Signed distances, normals and pad
++        // centres stay in the moving hand frame. The released body never rotates.
++        public Vector3 Center=>Quaternion.Inverse(Attitude)*(ContactGeometry.Center(body)+position-hand);
++        float ReturnAngle(Setup s,Feedback f,Vector3 goal)
++        {
++            var c=ContactGeometry.Center(s)+position;
++            bool Clear(float angle)
++            {
++                var q=Quaternion.AngleAxis(angle*Rad2Deg,Vector3.up);
++                foreach(var pad in f.contacts)
++                {
++                    if(pad==null||!pad.valid||!Retarget.Finite(pad.center))return false;
++                    if(ContactGeometry.Distance(goal+q*pad.center,s,c,pad.radius,out _,out _)<.001f)return false;
++                }
++                return true;
++            }
++            // Choose the smallest clear pitch at the requested endpoint. If
++            // none fits, retain the surface stop instead of forcing a return.
++            if(pitch==0f && (goal-hand).sqrMagnitude<1e-10f)return 0f;
++            for(int degree=0;degree<=25;degree++)
++            {
++                float angle=-degree*Deg2Rad;
++                if(Clear(angle))return angle;
++            }
++            return pitch;
++        }
++        void TurnOpenWrist(Setup s,Feedback f,float target,float h)
++        {
++            float next=MoveTowards(pitch,target,1.2f*h);
++            if(next==pitch)return;
++            var c=ContactGeometry.Center(s)+position;
++            var now=Attitude;
++            var turn=Quaternion.AngleAxis(next*Rad2Deg,Vector3.up);
++            foreach(var pad in f.contacts)
++            {
++                if(pad==null||!pad.valid)return;
++                float after=ContactGeometry.Distance(hand+turn*pad.center,s,c,pad.radius,out _,out _);
++                if(after>=0)continue;
++                float before=ContactGeometry.Distance(hand+now*pad.center,s,c,pad.radius,out _,out _);
++                if(after<before)return;
++            }
++            pitch=next;
++        }
+         public void Interrupt(){discontinuity=true;stable=0;}
+ 
+         static bool Near(ContactSample c,Setup s,Vector3 c0,float margin)
+@@ -135,7 +186,7 @@ namespace Neuralife.G2
+                     // part of this tick's compression budget across substeps.
+                     gap+=pad.remainingTravel*response;
+                     if(gap>=-1e-7f)continue;
+-                    hand-=gap*normal;
++                    hand-=gap*(Attitude*normal);
+                     clear=false;
+                 }
+                 if(clear)break;
+@@ -197,6 +248,14 @@ namespace Neuralife.G2
+             var axis=s.wrap?(ContactGeometry.Center(s)-new Vector3(.026f,0,.111f)).normalized:ContactGeometry.Axis(s);
+             int sub=Max(1,CeilToInt(dt/.0025f-.00001f));
+             float h=dt/sub;
++            bool canTurn=online&&body.freeReturn&&s.freeReturn&&s.wrap&&s.wrapYaw==0f&&
++                !held&&terminal=="Released"&&s.request=="Release"&&position.z<=1e-6f&&
++                velocity.sqrMagnitude<=1e-12f&&Array.TrueForAll(drive,a=>Abs(a)<.001f)&&
++                Array.TrueForAll(actual,a=>Abs(a)<.005f);
++            float desiredPitch=canTurn?ReturnAngle(s,f,goal):pitch;
++            // Clear the palm and thumb at the landing side before traversing.
++            // If the turn is obstructed the translation stays blocked.
++            if(canTurn && desiredPitch<pitch)handVelocity=Vector3.zero;
+             for(int i=0;i<sub;i++)
+             {
+                 Vector3 free=velocity-Vector3.forward*(Gravity*h);
+@@ -219,6 +278,7 @@ namespace Neuralife.G2
+                     }
+                 }
+                 else velocity=free;
++                if(canTurn)TurnOpenWrist(s,f,desiredPitch,h);
+                 var relative=position-hand;
+                 hand+=handVelocity*h;
+                 position+=velocity*h;
+@@ -242,7 +302,7 @@ namespace Neuralife.G2
+                 if(delta>1e-7f){slip+=delta;result.slipping=true;}
+                 if(slip>=MaxSlip||!Patch(f,s,out count))Detach(true);
+             }
+-            result.wristVelocity=(hand-startHand)/dt;result.hand=hand;result.position=position;result.velocity=velocity;
++            result.pitchRad=pitch;result.wristVelocity=(hand-startHand)/dt;result.hand=hand;result.position=position;result.velocity=velocity;
+             result.slip=slip;result.grip=held;result.contacts=count;
+             result.supported=position.z<=1e-6f;
+             result.state=result.dropped?"Dropped":result.released?"Released":held?
+diff --git a/Assets/VirtualHand/Experiments/InspireG2/Tests/EditMode/WrapReturnTests.cs b/Assets/VirtualHand/Experiments/InspireG2/Tests/EditMode/WrapReturnTests.cs
+index c326199913a70788c4bd099e0422396006f72c95..363c7a1961024ec92e2ecb43e5aa571e0ef599ae 100644
+--- a/Assets/VirtualHand/Experiments/InspireG2/Tests/EditMode/WrapReturnTests.cs
++++ b/Assets/VirtualHand/Experiments/InspireG2/Tests/EditMode/WrapReturnTests.cs
+@@ -7,11 +7,11 @@ namespace Neuralife.G2.Tests
+     {
+         // Drive the ordinary session with hand commands. Do not write a load
+         // position, establish grip by fiat, or move the tray or wrist base.
+-        static Row LandAndOpen(float lateral, out Session run, out int next)
++        static Row LandAndOpen(float lateral, out Session run, out int next, bool free=false)
+         {
+             var model = Mechanism.Load();
+             var rig = new Session(model);
+-            var cfg = new Setup { movable=true, fixture=Fixture.Cylinder, wrap=true,
++            var cfg = new Setup { movable=true, freeReturn=free, fixture=Fixture.Cylinder, wrap=true,
+                 thickness=.100f, diameter=.038f, mass=.060f, friction=.85f };
+             Row row=null;
+             var open = new float[13];
+@@ -82,6 +82,47 @@ namespace Neuralife.G2.Tests
+                 $"lateral={lateral:R} pad={readout.Pad} gap={readout.GapM:R} measured={last.motion.hand.magnitude:R}"));
+         }
+ 
++        [TestCase(.073f,true)]
++        [TestCase(.10f,false)]
++        public void FreeWristReturnsWithoutDraggingLoad(float lateral,bool rotate)
++        {
++            var landed=LandAndOpen(lateral,out var run,out var frame,true);
++            var cfg=landed.setup.Copy();
++            var rest=landed.motion.position;
++            var worldCenter=ContactGeometry.Center(cfg)+rest;
++            cfg.handGoal=Vector3.zero;
++            Row last=landed;
++            float worst=float.PositiveInfinity;
++            if(rotate){
++                TestContext.WriteLine($"object {worldCenter.ToString("F6")} hand {last.motion.hand.ToString("F6")}");
++                foreach(var pad in last.feedback.contacts)
++                    TestContext.WriteLine($"{pad.finger} {pad.part} {pad.center.ToString("F6")} {pad.radius:F6}");
++            }
++            for(int i=0;i<70;i++)
++            {
++                double t=frame*.025;
++                float prior=last.motion.pitchRad;
++                last=run.Run(new Sample{source="MANUAL",time=t,frame=frame++,manual=new float[13]},t,false,cfg);
++                var m=last.motion;
++                Assert.True(m.supported&&!m.grip&&last.feedback.valid);
++                Assert.Less(Vector3.Distance(rest,m.position),.0002f);
++                Assert.LessOrEqual(Mathf.Abs(prior-m.pitchRad),.03001f);
++                Assert.LessOrEqual(Mathf.Abs(m.pitchRad),25f*Mathf.Deg2Rad);
++                Assert.True(m.Valid(last.feedback,last.target,cfg));
++                foreach(var pad in last.feedback.contacts)
++                {
++                    float gap=ContactGeometry.Distance(m.hand+m.Attitude*pad.center,cfg,worldCenter,pad.radius,out _,out _);
++                    worst=Mathf.Min(worst,gap);
++                    Assert.That(gap,Is.EqualTo(pad.gap).Within(.000002f));
++                    Assert.GreaterOrEqual(gap,-ContactGeometry.Touch);
++                }
++            }
++            TestContext.WriteLine($"return y={lateral:R} wrist={last.motion.hand.magnitude:R} pitchRad={last.motion.pitchRad:R} minGap={worst:R}");
++            Assert.Less(last.motion.hand.magnitude,.00015f);
++            Assert.AreEqual(rotate,Mathf.Abs(last.motion.pitchRad)>.01f);
++            Assert.AreEqual(rotate,WrapReturnCheck.Measure(last).Blocked);
++        }
++
+         [Test]
+         public void StaleReleaseMissingZoneAndFalseGoalCannotAuthorizeReturn()
+         {
+diff --git a/Assets/VirtualHand/Experiments/InspireG2/Tests/PlayMode/CarrySceneTests.cs b/Assets/VirtualHand/Experiments/InspireG2/Tests/PlayMode/CarrySceneTests.cs
+index c44b51c9fb52c60b0273d9f9fb5f0b4a0cbbdaec..2c86045bf6cbd8333c8665bd84fb2c5b0bfce6fa 100644
+--- a/Assets/VirtualHand/Experiments/InspireG2/Tests/PlayMode/CarrySceneTests.cs
++++ b/Assets/VirtualHand/Experiments/InspireG2/Tests/PlayMode/CarrySceneTests.cs
+@@ -8,6 +8,51 @@ namespace Neuralife.G2.Play
+ {
+     public class CarrySceneTests
+     {
++        [UnityTest] public IEnumerator FixedAndFreeWristSameLanding()
++        {
++#if UNITY_EDITOR
++            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
++                "Assets/VirtualHand/Experiments/InspireG2/InspireG2Lab.unity",new LoadSceneParameters(LoadSceneMode.Single));
++#endif
++            yield return null;
++            var lab=Object.FindObjectOfType<InspireLab>();
++            void Steps(int n){for(int i=0;i<n;i++)lab.Step();}
++            foreach(bool free in new[]{false,true,false})
++            {
++                lab.StartCarry(true,free);
++                Steps(32);
++                yield return null;
++                var wrist=lab.stand.Find("Actual right_hand_base");
++                var reference=wrist.localRotation;
++                Assert.AreEqual(free,lab.shown.setup.freeReturn);
++                Assert.AreEqual(0f,lab.shown.motion.pitchRad);
++                lab.CloseLoad();
++                Steps(75);
++                var end=new Vector3(-.023f,.073f,0);
++                lab.HandTarget(end+Vector3.forward*.059f);
++                Steps(76);
++                Assert.True(lab.shown.motion.grip&&!lab.shown.motion.supported);
++                lab.HandTarget(end);
++                Steps(64);
++                lab.OpenLoad();
++                Steps(46);
++                var rest=lab.shown.motion.position;
++                Assert.Less((rest-end).magnitude,.0002f);
++                lab.HandTarget(Vector3.zero);
++                Steps(70);
++                yield return null;
++                yield return null;
++                var m=lab.shown.motion;
++                Assert.True(m.supported&&!m.grip&&WrapReturnCheck.Measure(lab.shown).Blocked);
++                Assert.Less((m.position-rest).magnitude,.0002f);
++                Assert.That(Quaternion.Angle(reference,wrist.localRotation),
++                    Is.EqualTo(Mathf.Abs(m.pitchRad)*Mathf.Rad2Deg).Within(.05f));
++                if(free)Assert.Less(m.hand.magnitude,.00015f);
++                else Assert.Greater(m.hand.magnitude,.01f);
++                TestContext.WriteLine($"free={free} errorM={m.hand.magnitude:R} pitchRad={m.pitchRad:R}");
++            }
++        }
++
+         [UnityTest] public IEnumerator WrapLandingMap(){
+ #if UNITY_EDITOR
+             yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskMenu.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskMenu.cs
+index d8cbe085001c4bd319a082f8280caf7606079c36..ae23ab27991ae91da6b23ae4659dca467060978f 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskMenu.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskMenu.cs
+@@ -366,6 +366,33 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             _stream.enabled=true;
+         }
+ 
++        float _leftTrim, _rightTrim;
++
++        // Centre a narrow handle between opposed, measured support surfaces.
++        // The trim belongs to the compliant grip frame, never to the prop.
++        // An open finger or a contact on top of the handle cannot drive it.
++        internal static float CenterPinch(float previous,float back,float front)
++        {
++            if (!float.IsFinite(back) || !float.IsFinite(front)) return previous;
++            float error=(front-back)*.5f;
++            if(Mathf.Abs(error)<.00005f) return previous;
++            return Mathf.Clamp(previous+Mathf.Clamp(error*.22f,-.00008f,.00008f),-.0015f,.0015f);
++        }
++
++        float Trim(FingerContactHand hand,Vector3 forward,float previous)
++        {
++            if(!lab.contactDriver.TryGetManualGraspProximity(hand,_suite.Tray.Id,out var obs) ||
++                (obs.SupportMask&3)!=3) return previous;
++            var a=obs.Sample(0);
++            var b=obs.Sample(1);
++            if(!a.Valid || !b.Valid) return previous;
++            float u=Vector3.Dot(a.Surface.SurfaceNormalWorld,forward);
++            float v=Vector3.Dot(b.Surface.SurfaceNormalWorld,forward);
++            if(u*v>-.25f) return previous;
++            float x=a.Surface.SignedDistanceM, y=b.Surface.SignedDistanceM;
++            return u<0?CenterPinch(previous,x,y):CenterPinch(previous,y,x);
++        }
++
+         internal void CombineTraySupport(FingerContactHand hand,ref Pose pose)
+         {
+             if(Selected!=BilateralTaskId.CarryTray) return;
+@@ -404,6 +431,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             {
+                 // Recheck both live supports on every sample. Keep a stable driver
+                 // within the binding: changing the nearest skin vertex is not wrist motion.
++                _leftTrim=_rightTrim=0;
+                 _localLeft=left.InverseTransformPoint(a);
+                 _localRight=right.InverseTransformPoint(b);
+                 _center=mid;
+@@ -413,6 +441,17 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             }
+             a=left.TransformPoint(_localLeft);
+             b=right.TransformPoint(_localRight);
++            // On the table the surface reaction fixes the grip height.
++            // Keep the original acquisition pose until the load is lifted.
++            if(!_suite.ServingTray && lab.TryGetManualGraspFeedback(_suite.Tray.Id,out var grip) &&
++               grip.State==ManualGraspState.Lifted)
++            {
++                Vector3 forward=_suite.Tray.Rotation*Vector3.forward;
++                _leftTrim=Trim(FingerContactHand.Left,forward,_leftTrim);
++                _rightTrim=Trim(FingerContactHand.Right,forward,_rightTrim);
++                a+=forward*_leftTrim;
++                b+=forward*_rightTrim;
++            }
+             mid=(a+b)*.5f;
+             var rotation=Quaternion.FromToRotation(_baseline,b-a);
+             pose=new Pose(mid+rotation*(_owner.position-_center),rotation*_owner.rotation);
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/DeskRollingContact.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/DeskRollingContact.cs
+index 964259ad4c40478571c706a191f9db302301b749..14c582301fa6b3eb8af73fb265667adb9bc75ae6 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/DeskRollingContact.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/DeskRollingContact.cs
+@@ -1,4 +1,5 @@
+ using UnityEngine;
++using Neuralife.VirtualHand.Interaction.Grasp.Physics;
+ using Neuralife.VirtualHand.Interaction.Geometry;
+ 
+ [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Neuralife.VirtualHand.Tests")]
+@@ -38,6 +39,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 if (!prior || load.GetComponent<DeskRollingContact>()) continue;
+                 var contact = load.gameObject.AddComponent<DeskRollingContact>();
+                 contact.Configure(table, load.body, target.cylinderRadiusM);
++                contact._height=target.cylinderHeightM;
+                 // Replace only the friction behaviour, before the first
+                 // physics step. Keep every collider and the original body.
+                 contact._prior = prior;
+@@ -48,7 +50,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+         DeskCylinderRollingResistance _prior;
+         Collider _table;
+         Rigidbody _body;
+-        float _radius;
++        float _radius, _height;
+ 
+         internal void Configure(Collider table, Rigidbody body, float radius)
+         {
+@@ -79,13 +81,190 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 // Use the measured normal impulse once per manifold. No load
+                 // means no resistance, including speculative contacts in air.
+                 float load = Mathf.Abs(Vector3.Dot(collision.impulse, contact.normal));
+-                Vector3 impulse = RollingImpulse(_body.angularVelocity, contact.normal,
+-                    _body.rotation * _body.inertiaTensorRotation, _body.inertiaTensor, load, _radius);
+-                if (impulse.sqrMagnitude > 0f) _body.AddTorque(impulse, ForceMode.Impulse);
++                Apply(_body,_body.angularVelocity,contact.normal,load,_radius,
++                    FlatBarrel(_body.rotation*Vector3.up,contact.normal,_height));
+                 break;
+             }
+         }
+ 
++        // A 51c2c825 passive impact response only. Run once after the desk
++        // publishes skin for this step. Keep ownership and scoring in the Host.
++        const float CylinderContactOffset=.0045f;
++        bool _carried;
++        internal static void AfterContact(ManualGraspDesk desk,PhysicalGraspExecutor executor)
++        {
++            for(int i=0;i<desk.Targets.Length;i++)
++            {
++                var prop=desk.Targets[i];
++                if (prop.shape!=GraspGeometryTarget.SurfaceShape.Cylinder ||
++                    !desk.Bodies[i].TryGetComponent<DeskRollingContact>(out var contact) ||
++                    !desk.TryGetFeedback(prop.objectId,out var reading)) continue;
++                if(reading.Owner.HasValue)contact._carried=true;
++                if(!contact._carried)continue;
++                bool free=!reading.Owner.HasValue && !executor.TryGetBinding(prop.objectId,out _);
++                var body=desk.Bodies[i].body;
++                float margin = CylinderContactOffset;
++                if (free && !body.IsSleeping())
++                {
++                    float reach = .5f * Mathf.Sqrt(4f * prop.cylinderRadiusM * prop.cylinderRadiusM +
++                        prop.cylinderHeightM * prop.cylinderHeightM);
++                    // Contact generation precedes the next solve. Include
++                    // the velocity gravity will add during that step.
++                    float dt = Time.fixedDeltaTime;
++                    Vector3 predicted = body.velocity;
++                    if (body.useGravity) predicted += Physics.gravity * dt;
++                    float travel = (Mathf.Max(body.velocity.magnitude, predicted.magnitude) +
++                        reach * body.angularVelocity.magnitude) * dt;
++                    if (float.IsFinite(travel))
++                        margin = Mathf.Max(margin, Mathf.Min(travel, .25f * prop.cylinderRadiusM));
++                }
++                if (prop.sceneCollider.contactOffset != margin) prop.sceneCollider.contactOffset = margin;
++                if(free)contact.GuardFallingRim(desk.Samplers,prop,body,desk.Bodies[i].dynamicFriction);
++            }
++        }
++
++        // A moving rim can cross a one-sided triangle before the next
++        // manifold is built. Predict its pose and apply a unilateral normal
++        // impulse at the closest point, using the full rotational inertia.
++        void GuardFallingRim(ElenaSkinContactSampler[] Samplers, GraspGeometryTarget prop, Rigidbody body, float friction)
++        {
++            if (body.isKinematic || body.IsSleeping()) return;
++            float dt = Time.fixedDeltaTime;
++            Vector3 v = body.velocity, w = body.angularVelocity;
++            if (body.useGravity) v += Physics.gravity * dt;
++            // Rotation can move the closest point between the cap and
++            // the barrel. Reserve a fraction of that rim travel for the
++            // contact solver. There is no additional gap at rest.
++            float rotationalTravel = w.magnitude * prop.DimensionsM.magnitude * .5f * dt;
++            float guard = Mathf.Min(.002f, .2f * (v.magnitude * dt + rotationalTravel));
++            // A second rim contact can redirect the spin during this solve.
++            // Reserve up to half the angular sweep, bounded by the collider
++            // contact skin. Pure translation keeps its original margin.
++            guard = Mathf.Max(guard, Mathf.Min(.75f * CylinderContactOffset, .35f * rotationalTravel));
++            Vector3 com = body.worldCenterOfMass;
++            Vector3 localCom = body.centerOfMass;
++            Vector3 inertia = body.inertiaTensor;
++            if (inertia.x <= 0f || inertia.y <= 0f || inertia.z <= 0f) return;
++            Quaternion principal = body.rotation * body.inertiaTensorRotation;
++            for (int iteration = 0; iteration < 8; iteration++)
++            {
++                Quaternion rotation = Quaternion.AngleAxis(w.magnitude * dt * Mathf.Rad2Deg, w)
++                    * body.rotation;
++                Vector3 center = com + v * dt - rotation * localCom;
++                Matrix4x4 inverse = Matrix4x4.TRS(center, rotation, Vector3.one).inverse;
++                float gap = guard;
++                Vector3 normal = default, point = default;
++                foreach (var hand in Samplers)
++                    hand.ClosestPassiveCylinderPoint(prop, inverse, ref gap, ref normal, ref point);
++                if (!(gap < guard - .00001f)) return;
++                Vector3 axis = -(rotation * normal);
++                Vector3 arm = body.rotation * (point - localCom);
++                Vector3 torque = Vector3.Cross(arm, axis);
++                Vector3 t = Quaternion.Inverse(principal) * torque;
++                Vector3 response = principal * new Vector3(t.x / inertia.x, t.y / inertia.y, t.z / inertia.z);
++                float inverseMass = 1f / body.mass + Vector3.Dot(torque, response);
++                float closing = -Vector3.Dot(axis, v + Vector3.Cross(w, arm));
++                float impulse = Mathf.Min((guard - gap) / dt, closing) / inverseMass;
++                if (!(impulse > 0f) || !float.IsFinite(impulse)) return;
++                body.AddForceAtPosition(impulse * axis, com + arm, ForceMode.Impulse);
++                v += impulse * axis / body.mass;
++                w += impulse * response;
++                // Account for sliding at this contact only. The passive mesh is
++                // stationary during the solve. Limit the impulse by both the
++                // load carried here and the effective mass at the rim.
++                Vector3 drag = SlidingImpulse(v + Vector3.Cross(w,arm), axis, arm,
++                    principal, inertia, body.mass, friction, impulse, out var spinChange);
++                if (drag.sqrMagnitude > 0f)
++                {
++                    body.AddForceAtPosition(drag,com+arm,ForceMode.Impulse);
++                    v += drag/body.mass;
++                    w += spinChange;
++                }
++                // The predictive palm contact also carries a normal load.
++                // Apply the same bounded rolling loss as for a tabletop hit.
++                w += Apply(body,w,axis,impulse,prop.cylinderRadiusM);
++            }
++        }
++
++        internal static Vector3 SlidingImpulse(Vector3 velocity, Vector3 normal, Vector3 arm,
++            Quaternion principal, Vector3 inertia, float mass, float friction, float load, out Vector3 spinChange)
++        {
++            spinChange = Vector3.zero;
++            if (!(mass > 0f && friction > 0f && load > 0f &&
++                inertia.x > 0f && inertia.y > 0f && inertia.z > 0f)) return Vector3.zero;
++            Vector3 slip = Vector3.ProjectOnPlane(velocity, normal);
++            float speed = slip.magnitude;
++            if (!(speed > 1e-6f) || !float.IsFinite(speed)) return Vector3.zero;
++            Vector3 tangent = -slip / speed;
++            Vector3 spin = Vector3.Cross(arm, tangent);
++            Vector3 u = Quaternion.Inverse(principal) * spin;
++            Vector3 angular = principal * new Vector3(u.x/inertia.x, u.y/inertia.y, u.z/inertia.z);
++            float inverseMass = 1f/mass + Vector3.Dot(spin, angular);
++            float impulse = Mathf.Min(friction * load, speed / inverseMass);
++            if (!(impulse > 0f) || !float.IsFinite(impulse)) return Vector3.zero;
++            spinChange = impulse * angular;
++            return impulse * tangent;
++        }
++
++        // Both rims must be within the desk contact band. A leaning
++        // cylinder pivots on one rim and has a different moment arm.
++        internal static bool FlatBarrel(Vector3 axis,Vector3 normal,float height) =>
++            height>0f && Mathf.Abs(Vector3.Dot(axis,normal))*height<=.001f;
++
++        internal static float RollingDrag(float omega, float velocity, float mass, float radius,
++            float inverseInertia, float budget, out float torque)
++        {
++            torque = 0f;
++            if (!(velocity > 0f && omega > 0f && mass > 0f && radius > 0f &&
++                inverseInertia > 0f && budget > 0f && float.IsFinite(budget))) return 0f;
++            float effective = 1f / inverseInertia + mass * radius * radius;
++            float dw = Mathf.Min(budget / effective, Mathf.Min(omega, velocity / radius));
++            float drag = mass * radius * dw;
++            if (!float.IsFinite(drag) || !(drag > 0f)) return 0f;
++            torque = dw / inverseInertia;
++            return drag;
++        }
++
++        static Vector3 Apply(Rigidbody body, Vector3 angularVelocity, Vector3 normal,
++            float support, float radius, bool table = false)
++        {
++            if (!(support > 0f && radius > 0f)) return Vector3.zero;
++            // A tilted cylinder also rolls around its rim. Oppose rotation
++            // tangent to the contact plane, leaving normal spin alone.
++            Vector3 roll = Vector3.ProjectOnPlane(angularVelocity, normal);
++            float speed = roll.magnitude;
++            if (!(speed > 1e-6f)) return Vector3.zero;
++            Vector3 axis = roll / speed;
++            Quaternion principal = body.rotation * body.inertiaTensorRotation;
++            Vector3 u = Quaternion.Inverse(principal) * axis;
++            Vector3 inertia = body.inertiaTensor;
++            if (!(inertia.x > 0f && inertia.y > 0f && inertia.z > 0f)) return Vector3.zero;
++            float inverse = u.x*u.x/inertia.x + u.y*u.y/inertia.y + u.z*u.z/inertia.z;
++            if (!(inverse > 0f)) return Vector3.zero;
++            // Resolve the actual normal impulse, including intermittent rim
++            // contacts. A static weight cap would discard load across bounces.
++            const float rollingCoefficient = .05f;
++            float budget = rollingCoefficient * support * radius;
++            float impulse = Mathf.Min(speed / inverse, budget);
++            if (!(impulse > 0f) || !float.IsFinite(impulse)) return Vector3.zero;
++            // A flat barrel rolling on the mat has coupled translation and
++            // rotation. A torque alone leaves slip for the next solve, which
++            // can restart motion. Share the same rolling moment between them.
++            if (table && Mathf.Abs(Vector3.Dot(axis, body.rotation * Vector3.up)) > .999f)
++            {
++                Vector3 tangent = Vector3.Cross(axis, normal);
++                float forward = Vector3.Dot(body.velocity, tangent);
++                float drag = RollingDrag(speed, forward, body.mass, radius, inverse, budget, out float torque);
++                if (drag > 0f)
++                {
++                    impulse = torque;
++                    body.AddForce(-drag * tangent, ForceMode.Impulse);
++                }
++            }
++            body.AddTorque(-axis * impulse, ForceMode.Impulse);
++            return -impulse * (principal * new Vector3(u.x/inertia.x,u.y/inertia.y,u.z/inertia.z));
++        }
++
+         internal static Vector3 RollingImpulse(Vector3 spin, Vector3 normal,
+             Quaternion principalAxes, Vector3 inertia, float normalImpulse, float radius)
+         {
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs
+index eb225532b9c16483e828cb96c262a55f059027b0..5beda2e7e64f5d396cd837142f5d934fa3553e03 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs
+@@ -662,6 +662,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             _manualDesk.Arms.maximumJointSpeedDegPerSecond = holding ? 38f : 180f;
+             _manualDesk.Arms.maximumJointAccelerationDegPerSecondSquared = holding ? 125f : 720f;
+             _manualDesk.ObserveGrasps(contactDriver);
++            DeskRollingContact.AfterContact(_manualDesk,executor);
+             RecordBodies(null);
+             LastManualBytes=GC.GetAllocatedBytesForCurrentThread()-allocated;
+             LastManualMs=(System.Diagnostics.Stopwatch.GetTimestamp()-startTicks)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+index f15565d4741f6fc328ba0dc1c6ba7b4271a9a477..2877a4f46aa141c5e8a74a2d7739443ebcd7e070 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+@@ -315,6 +315,21 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+         readonly PadTrack[] pads=new PadTrack[5];
+         int padMask;
+         bool padPending,unloading,returning,hasReturn,middleReturn;
++        float middleReturnRemaining;
++        // The longer working finger reaches its stops before the index.
++        internal static bool NeedMiddleReturn(float[] controls)
++        {
++            if(controls==null || controls.Length!=20)return false;
++            for(int i=9;i<12;i++)
++                if(!(controls[i]>=.95f && controls[i]<=1))return false;
++            return true;
++        }
++        const float RegripSeconds=.56f, ReturnStepM=.00075f;
++
++        // Project only the inward part of an axial roll. Let the face lift
++        // away. The gap controller below is the only normal preload.
++        internal static Vector3 RollStroke(Vector3 step,Vector3 normal) =>
++            step-normal*Mathf.Min(0,Vector3.Dot(step,normal));
+         // Least-squares fit of displacement = common translation + lever * angle.
+         // A uniform pad offset cannot supply twist, even for an asymmetric grip.
+         public struct PadAxisFit
+@@ -416,11 +431,26 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             // Pen support can migrate to a different vertex than the one
+             // limiting the sweep, even when the reported gap is positive.
+             bool rollingDie=Action==TrainingAction.DiceFlip;
+-            var closest=(!rollingDie || obs.MinimumSkinDistanceM<0) &&
++            var closest=
+                 contactDriver.TryGetLatestAuthorizedPalm(hand,out var sampleKey,out _,out _) &&
+                 sampler.TrySampleAllClosestSurfaces(activeGeometry,sampleKey.Epoch,sampleKey.Revision,out var skin)
+                 ? skin : null;
+             for(int i=0;i<20;i++) padPlan[i]=physicalLab.ManualArms.GetHandControlValue(side,i);
++            // No new motion is produced without the operator's forward
++            // command. Recruiting a pad is non-driving in Drive().
++            bool freeMiddle=false;
++            if(!rollingDie || recruit || direction<=0 || (obs.SupportMask&7)!=7)
++                middleReturnRemaining=0;
++            else
++            {
++                if(middleReturnRemaining<=0 && NeedMiddleReturn(padPlan))
++                    middleReturnRemaining=RegripSeconds;
++                if(middleReturnRemaining>0)
++                {
++                    recruit=freeMiddle=true;
++                    middleReturnRemaining-=Time.fixedDeltaTime;
++                }
++            }
+             // Choose once from the observed input. TryPlanPadMotion changes
+             // padPlan in place, so a second choice could unload two digits.
+             bool thumbLimited=padPlan[0]>.97f && padPlan[2]<.03f;
+@@ -428,7 +458,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             // thumb support. Do not alternate unloaded pads at a joint limit.
+             if(!recruit || direction>0 || !returning || padMask!=obs.SupportMask)
+                 middleReturn=false;
+-            int reset=direction>0?1:thumbLimited && !middleReturn?0:2;
++            int reset=freeMiddle?2:direction>0?1:thumbLimited && !middleReturn?0:2;
+             // Retain thumb opposition near an edge. If the opposed patch
+             // is already clear of the return band, seat it before rolling.
+             if (recruit && Action==TrainingAction.DiceFlip &&
+@@ -442,7 +472,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 var pad=obs.Sample(j);
+                 if(!pad.Valid || !sampler.TryGetTipTransform((FingerContactFinger)j,out var tip,out _)) continue;
+                 if(closest!=null && closest[j].Valid &&
+-                    closest[j].Surface.SignedDistanceM < (roll ? 0f : pad.Surface.SignedDistanceM))
++                    closest[j].Surface.SignedDistanceM < pad.Surface.SignedDistanceM)
+                     pad=closest[j];
+                 if (recruit && !roll && j!=2)
+                 {
+@@ -469,7 +499,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 var surface=pad.HandSurfaceWorldM;
+                 // Avoid pinning the two passive supports at the sweep floor
+                 // during an axial stroke. Their normal load remains measured.
+-                float gap = !roll && j!=2 && (obs.SupportMask&4)!=0 ? PadGap+.0002f : PadGap;
++                float gap = PadGap;
++                if(!roll && !recruit && (obs.SupportMask&4)!=0)
++                {
++                    // The proximal web also moves with the middle MCP.
++                    // Preserve clearance on the driving pad as well as the pinch.
++                    gap += j==2 ? .0002f : .00035f;
++                }
+                 var correction=-n*Mathf.Clamp(pad.Surface.SignedDistanceM-gap,-.0006f,recruit?.0012f:.0006f);
+                 Vector3 delta;
+                 if(recruit && roll)
+@@ -486,7 +522,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                         float lift = Mathf.Clamp(2.5f * PadGap - distance, -.0005f, .0005f);
+                         delta = n * lift;
+                         if (distance > 2f * PadGap)
+-                            delta += back.normalized * (.0005f * Mathf.InverseLerp(5f*PadGap,4f*PadGap,distance));
++                            delta += back.normalized * (ReturnStepM * Mathf.InverseLerp(5f*PadGap,4f*PadGap,distance));
+                     }
+                     else delta = correction;
+                 }
+@@ -503,8 +539,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                     // Reduce lift as the die travels up the fingers. Keep
+                     // the tangential stroke independent of the measured angle.
+                     float liftScale = Mathf.InverseLerp(.02f, .01f, -RelativeSlide);
+-                    delta = correction + Vector3.Cross(Vector3.left, surface-body.position)*(.009f*direction)
+-                        + Vector3.up*(.000085f*direction*liftScale);
++                    var step=Vector3.Cross(Vector3.left,surface-body.position)*(.009f*direction);
++                    step=RollStroke(step,n);
++                    delta=correction+step+Vector3.up*(.000085f*direction*liftScale);
+                 }
+                 else
+                 {
+@@ -514,10 +551,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                     float stroke = .0005f;
+                     if ((obs.SupportMask & 4) != 0 && j < 2)
+                     {
+-                        // Yield more on the trailing side of a skewed pinch.
++                        // The thumb is already near its flexion stop. Give it
++                        // a short axial stroke. Only the index can accommodate
++                        // additional travel when the passive grip is skewed.
+                         float skew = Vector3.Dot(surface - obs.Sample(1-j).HandSurfaceWorldM,
+                             body.transform.up) * direction;
+-                        stroke = .00009f + .00012f * Mathf.Clamp01(skew / activeGeometry.cylinderRadiusM);
++                        stroke = j==0 ? .00004f :
++                            .00002f + .00008f * Mathf.Clamp01(skew / activeGeometry.cylinderRadiusM);
+                     }
+                     delta = correction - Vector3.ProjectOnPlane(body.transform.up, n) * (stroke * direction);
+                     if (j == 1 && (obs.SupportMask & 4) != 0)
+@@ -533,6 +573,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 planned|=sampler.handDriver.TryPlanPadMotion(j,tip,surface,delta,padPlan);
+             }
+             if(!planned || !physicalLab.ManualArms.TrySetHandControls(side,padPlan)) return false;
++            // Resolve loaded roll commands in the contact tangent. During
++            // a return the unloaded digit must be free to lift off the face.
++            if (rollingDie)
++            {
++                padDriver=sampler.handDriver;
++                padDriver.SlidingSurface=activeGeometry;
++                // Keep opposition at the thumb. Active fingers must be able
++                // to lift off a moving corner before the next tangential step.
++                padDriver.RollingPads=recruit ? 0 : obs.SupportMask&1;
++            }
+             if (recruit && rollingDie && reset==2) middleReturn=true;
+             unloading=recruit;
+             // Returning a digit must not drive the body through the free fit.
+@@ -592,6 +642,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+         {
+             reference=default;
+             padPending=unloading=returning=hasReturn=middleReturn=false;
++            middleReturnRemaining=0;
+             padMask=0;
+         }
+ 
+@@ -632,6 +683,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             if(!InHandManipulationMath.TryBuildConstellation(palm,points,rotate,out var now,out var why))
+             { ResetMotionReference(); LastRefusal=why; return; }
+             bool advancing=padPending;
++            if(!advancing)middleReturnRemaining=0;
+             padPending=false;
+             float travel=0;
+             bool rolling=false;
+diff --git a/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs b/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
+index 4f9f96930d3061977bb95d938184da8933a52313..a4829d2917f08771f88424833efc9a1ad95c3bcc 100644
+--- a/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
+@@ -123,6 +123,25 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
+         Vector3[] _supportPoints;
+         int _supportRevision=-1;
+ 
++        // Use the vertices that actually feed the passive collider, without
++        // invalidating the contact revision or rebaking a hand mid-step.
++        internal void ClosestPassiveCylinderPoint(GraspGeometryTarget prop,
++            Matrix4x4 worldToPredicted, ref float gap, ref Vector3 normal, ref Vector3 localPoint)
++        {
++            if (!_support || _supportPoints == null) return;
++            Matrix4x4 toLocal = worldToPredicted * _support.transform.localToWorldMatrix;
++            for (int i = 0; i < _supportPoints.Length; i++)
++            {
++                Vector3 p = toLocal.MultiplyPoint3x4(_supportPoints[i]);
++                if (prop.OutsideCylinderRange(p, gap) ||
++                    !prop.TryProjectLocal(p, out var q, out var n, out float g) || !(g < gap))
++                    continue;
++                gap = g;
++                normal = n;
++                localPoint = q;
++            }
++        }
++
+         public void SyncDeskSupport(Transform desk)
+         {
+             if(_bakedMesh==null || _snapshotWorldVertices==null || _supportRevision==_bakedSnapshotCount) return;
+diff --git a/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs b/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
+index 7841a59a780670812cf46bf0b69abaa833150949..78e02fce9847881d607a4d58efc1128a618bae3c 100644
+--- a/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
++++ b/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
+@@ -16,6 +16,111 @@ namespace Neuralife.VirtualHand.Tests
+             Assert.AreEqual((float)field.GetRawConstantValue(), DeskTransferEvidence.LiftedClearanceM);
+         }
+ 
++        [Test]
++        public void RollStrokePreservesOutwardAndTangentTravelWithoutDrivingIntoTheFace()
++        {
++            var n=new Vector3(0,.8f,.6f);
++            var along=new Vector3(.0001f,.0003f,-.0004f);
++            var step=along+n*.0003f;
++            Assert.AreEqual(step,InHandOperatorRuntime.RollStroke(step,n));
++            var clipped=InHandOperatorRuntime.RollStroke(along-n*.0002f,n);
++            Assert.That((clipped-along).magnitude,Is.LessThan(1e-9f));
++            Assert.That(Vector3.Dot(n,clipped),Is.EqualTo(0f).Within(1e-9f));
++        }
++
++        [Test]
++        public void RegripNeedsTheMiddleFingerAtAllThreeLimits()
++        {
++            var controls=new float[20];
++            controls[9]=controls[10]=1;
++            Assert.False(InHandOperatorRuntime.NeedMiddleReturn(controls));
++            controls[11]=.96f;
++            Assert.True(InHandOperatorRuntime.NeedMiddleReturn(controls));
++            controls[10]=float.NaN;
++            Assert.False(InHandOperatorRuntime.NeedMiddleReturn(controls));
++            Assert.False(InHandOperatorRuntime.NeedMiddleReturn(null));
++        }
++
++        [Test]
++        public void PinchTrimIsSymmetricBoundedAndIgnoresUnknownSamples()
++        {
++            float x=BilateralTaskMenu.CenterPinch(0,-.0001f,.001f);
++            Assert.That(x,Is.EqualTo(.00008f).Within(1e-8f));
++            Assert.AreEqual(-x,BilateralTaskMenu.CenterPinch(0,.001f,-.0001f));
++            Assert.AreEqual(x,BilateralTaskMenu.CenterPinch(x,float.NaN,.001f));
++            Assert.AreEqual(x,BilateralTaskMenu.CenterPinch(x,.0005f,.0005f));
++            for(int i=0;i<100;i++) x=BilateralTaskMenu.CenterPinch(x,.0002f,.001f);
++            Assert.That(x,Is.EqualTo(.0015f).Within(1e-8f));
++        }
++
++        [Test]
++        public void CoupledDragOnlyForFlatBarrel()
++        {
++            bool Flat(float tilt)=>DeskRollingContact.FlatBarrel(
++                Quaternion.AngleAxis(tilt,Vector3.forward)*Vector3.right,Vector3.up,.1375f);
++            Assert.True(Flat(0f));
++            Assert.True(Flat(.2f));
++            Assert.False(Flat(15f));
++            Assert.False(Flat(-15f));
++            Assert.False(Flat(90f));
++        }
++
++        [Test]
++        public void BarrelResistanceSharesOneLoadBudgetWithoutReversingOrAddingSlip()
++        {
++            const float m=.035f, r=.04f, inertia=.5f*m*r*r;
++            float Solve(float w,float v,float cap,out float torque) =>
++                DeskRollingContact.RollingDrag(
++                    w,v,m,r,1f/inertia,cap,out torque);
++            Assert.Zero(Solve(2f,.1f,0f,out var unloaded));
++            Assert.Zero(unloaded);
++            Assert.Zero(Solve(2f,-.1f,.001f,out _));
++            Assert.Zero(Solve(0f,.1f,.001f,out _));
++            Assert.Zero(Solve(2f,.1f,float.NaN,out _));
++            foreach(float omega in new[]{.001f,.695f,10f})
++            foreach(float ratio in new[]{.1f,1f,2f})
++            foreach(float cap in new[]{.000001f,.00001373f,.01f})
++            {
++                float v=ratio*omega*r;
++                float drag=Solve(omega,v,cap,out float torque);
++                float v1=v-drag/m, w1=omega-torque/inertia;
++                Assert.Greater(drag,0f);
++                Assert.Greater(torque,0f);
++                Assert.GreaterOrEqual(v1,-1e-6f);
++                Assert.GreaterOrEqual(w1,-1e-6f);
++                Assert.LessOrEqual(drag*r+torque,cap+1e-9f);
++                Assert.AreEqual(v-omega*r,v1-w1*r,1e-6f);
++                Assert.Less(m*v1*v1+inertia*w1*w1,m*v*v+inertia*omega*omega);
++            }
++        }
++
++        [Test]
++        public void RimFrictionIsDissipativeAndCannotActInFlight()
++        {
++            var inertia = new Vector3(.00008f,.00003f,.00008f);
++            var principal = Quaternion.Euler(18,56,24);
++            const float mass = .035f;
++            var arm = new Vector3(.025f,-.04f,.056f);
++            Vector3 Solve(Vector3 v, float mu, float load, out Vector3 dw) =>
++                DeskRollingContact.SlidingImpulse(v,Vector3.up,arm,
++                    principal,inertia,mass,mu,load,out dw);
++            Assert.AreEqual(Vector3.zero,Solve(Vector3.right,.4f,0,out var spin));
++            Assert.AreEqual(Vector3.zero,spin);
++            Assert.AreEqual(Vector3.zero,Solve(Vector3.right,0,.01f,out _));
++            Assert.AreEqual(Vector3.zero,Solve(Vector3.down,.4f,.01f,out _));
++            for (int i=0; i<36; ++i)
++            foreach (float speed in new[] { .001f, .1f, 3f })
++            {
++                var v = Quaternion.AngleAxis(i*10f,Vector3.up)*Vector3.right*speed;
++                Vector3 impulse = Solve(v,.4f,.01f,out var dw);
++                Assert.AreEqual(0f,impulse.y);
++                Assert.That(impulse.magnitude,Is.InRange(1e-10f,.00400001f));
++                var dv = impulse/mass + Vector3.Cross(dw,arm);
++                Assert.GreaterOrEqual(Vector3.Dot(v+dv,v),-1e-7f);
++                Assert.Less(Vector3.Dot(impulse,v+.5f*dv),0f);
++            }
++        }
++
+         [Test]
+         public void DeskRollNeedsLoadAndDoesNotBrakeYaw()
+         {
+diff --git a/Assets/VirtualHand/Tests/PlayMode/HoiAdlInputTests.cs b/Assets/VirtualHand/Tests/PlayMode/HoiAdlInputTests.cs
+index 86c0f41c76ecf0a25c4d95d594b115db38d5d903..5c3ac436a05d40e3b53a7bcd09eb4609bb820335 100644
+--- a/Assets/VirtualHand/Tests/PlayMode/HoiAdlInputTests.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/HoiAdlInputTests.cs
+@@ -69,7 +69,10 @@ namespace Neuralife.VirtualHand.PlayTests
+         [UnityTest] public IEnumerator AssessmentPourManual()=>Pour(false,lane:TestLane.Unassisted);
+         [UnityTest] public IEnumerator AssessmentPourCued()=>Pour(false,lane:TestLane.Highlight);
+ 
+-        IEnumerator Pour(bool practice,bool crossing=false,bool excess=false,bool obstructed=false,int mouthHeightMm=0,bool traceOnly=false,TestLane? lane=null)
++        internal IEnumerator RecordFormalPour(System.Action<string> saved) =>
++            Pour(false,traceOnly:true,saveForReplay:saved);
++
++        IEnumerator Pour(bool practice,bool crossing=false,bool excess=false,bool obstructed=false,int mouthHeightMm=0,bool traceOnly=false,TestLane? lane=null,System.Action<string> saveForReplay=null)
+         {
+             yield return EditorSceneManager.LoadSceneInPlayMode(
+                 "Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity",
+@@ -351,6 +354,20 @@ namespace Neuralife.VirtualHand.PlayTests
+                 Assert.LessOrEqual(Vector3.Angle(jug.up,Vector3.up),45);
+                 Assert.True(lab.contactDriver.TryGetManualGraspProximity(FingerContactHand.Left,601,out var steady));
+                 Assert.GreaterOrEqual(steady.MinimumSkinDistanceM,-.00035f,"Cup wall clipped the supporting hand");
++                if(saveForReplay!=null)
++                {
++                    // On the way back the stream stops below the flow angle,
++                    // before the jug reaches the upright scoring angle.
++                    Assert.True(menu.PausedMidway,menu.Status);
++                    for(int n=0;n<8;n++) yield return new WaitForFixedUpdate();
++                    lab.contactDriver.ManualIntent[0]=false;
++                    lab.contactDriver.ManualIntent[1]=false;
++                    for(int n=0;n<8;n++) yield return new WaitForFixedUpdate();
++                    Assert.False(menu.HasAnyBinding);
++                    rec.End();
++                    saveForReplay(System.IO.Path.Combine(rec.Folder,"events.ndjson"));
++                    yield break;
++                }
+                 rec.End();
+                 yield break;
+             }
+diff --git a/Assets/VirtualHand/Tests/PlayMode/HoiControlMovieTests.cs b/Assets/VirtualHand/Tests/PlayMode/HoiControlMovieTests.cs
+index 0882b203d295abed5ec427508a5e5794a94dfd01..9567a68417fa380d57b18e1a9f1b3864ebb176c8 100644
+--- a/Assets/VirtualHand/Tests/PlayMode/HoiControlMovieTests.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/HoiControlMovieTests.cs
+@@ -18,9 +18,20 @@ namespace Neuralife.VirtualHand.PlayTests
+     public sealed class HoiControlMovieTests
+     {
+         [UnityTest] public IEnumerator CaptureFreeControlReplay() => Run(true);
+-        [UnityTest] public IEnumerator CapturePourControlReplay() => Run(false);
++        // The archived practice take releases the cup before the jug is
++        // picked up. Exercise it separately under the unchanged formal rules.
++        [UnityTest] public IEnumerator CaptureUnsupportedPourMustNotScore() => Run(false);
+ 
+-        IEnumerator Run(bool free)
++        [UnityTest,Timeout(900000)]
++        public IEnumerator CapturePourControlReplay()
++        {
++            string trace=null;
++            yield return new HoiAdlInputTests().RecordFormalPour(path=>trace=path);
++            Assert.True(File.Exists(trace));
++            yield return Run(false,trace);
++        }
++
++        IEnumerator Run(bool free,string trace=null)
+         {
+             yield return EditorSceneManager.LoadSceneInPlayMode(
+                 "Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity",
+@@ -32,13 +43,17 @@ namespace Neuralife.VirtualHand.PlayTests
+             var lab=Object.FindObjectOfType<PhysicalGraspLabDriver>();
+             Assert.True(lab.ManualContactReady);
+             var rec=lab.GetComponent<HoiRecorder>();
+-            var id=free?"free-032319":"pour-041549";
++            var id=free?"free-032319":trace==null?"pour-041549":"formal";
+             var dir=Path.GetFullPath("evidence/HOI/replay-"+System.DateTime.UtcNow.ToString("HHmmss")+"-"+id);
+             Directory.CreateDirectory(dir);
+-            var tmp="Temp/"+id+".ndjson";
+-            using(var raw=File.OpenRead("evidence/HOI/"+id+"/events.ndjson.gz"))
+-            using(var zip=new GZipStream(raw,CompressionMode.Decompress))
+-            using(var file=File.Create(tmp)) zip.CopyTo(file);
++            var tmp=trace??"Temp/"+id+".ndjson";
++            if(trace==null)
++            {
++                using var raw=File.OpenRead("evidence/HOI/"+id+"/events.ndjson.gz");
++                using var zip=new GZipStream(raw,CompressionMode.Decompress);
++                using var file=File.Create(tmp);
++                zip.CopyTo(file);
++            }
+             rec.Replay(tmp);
+             const int w=960,h=600;
+             var cam=new GameObject("HOI playback recorder").AddComponent<Camera>();
+@@ -48,7 +63,9 @@ namespace Neuralife.VirtualHand.PlayTests
+             var rt=RenderTexture.GetTemporary(w,h,24);
+             var tex=new Texture2D(w,h,TextureFormat.RGBA32,false);
+             int k=0,count=0;
+-            bool savedAction=false;
++            bool savedAction=false,scoredTogether=false,pausedTogether=false;
++            bool anyConcurrent=false,anyScored=false,concurrentIntent=false;
++            bool historical=!free && trace==null;
+             bool gotCup=false,gotJug=false,released=false,lifted=false;
+             try
+             {
+@@ -63,6 +80,14 @@ namespace Neuralife.VirtualHand.PlayTests
+                         yield return new WaitForFixedUpdate();
+                         bool cup=lab.executor.TryGetBinding(601,out var left) && left.Valid;
+                         bool jug=!free && lab.executor.TryGetBinding(602,out var right) && right.Valid;
++                        anyConcurrent|=cup && jug;
++                        concurrentIntent|=lab.contactDriver.ManualIntent[0] && lab.contactDriver.ManualIntent[1];
++                        anyScored|=menu.HasScored;
++                        if(trace!=null && cup && jug)
++                        {
++                            pausedTogether|=menu.PausedMidway && !menu.HasScored && !menu.ShowingMilk && menu.ReceivedL>0;
++                            scoredTogether|=pausedTogether && menu.HasScored;
++                        }
+                         gotCup|=cup;
+                         gotJug|=jug;
+                         released|=gotCup && !cup;
+@@ -100,7 +125,20 @@ namespace Neuralife.VirtualHand.PlayTests
+             Assert.AreEqual("finished",rec.ReplayEndReason);
+             Assert.True(gotCup && released && lifted);
+             Assert.Greater(new FileInfo(Path.Combine(dir,"desktop.mp4")).Length,1024L);
+-            if(!free) Assert.True(gotJug && menu.HasScored && menu.PausedMidway);
++            if(historical)
++            {
++                Assert.True(gotJug && !concurrentIntent && !anyConcurrent,menu.Status);
++                Assert.AreEqual(2079+1,k,"Expected all archived control rows and end of replay");
++                Assert.False(anyScored || menu.HasScored,menu.Status);
++                Assert.Zero(menu.ReceivedL,menu.Status);
++                yield break;
++            }
++            if(trace!=null)
++            {
++                Assert.True(concurrentIntent && pausedTogether && scoredTogether,menu.Status);
++                Assert.That(menu.ReceivedL,Is.InRange(.2f,.3f));
++            }
++            if(!free) Assert.True(gotJug && menu.HasScored && menu.PausedMidway,menu.Status);
+         }
+     }
+ }
+diff --git a/Assets/VirtualHand/Tests/PlayMode/R24KeyboardSurfacePlayModeTests.cs b/Assets/VirtualHand/Tests/PlayMode/R24KeyboardSurfacePlayModeTests.cs
+index 893655b6d7ea5fcd211615528f341cf44b0fb541..02faff27513e950c1c176a06701b0b15a5c2cbb4 100644
+--- a/Assets/VirtualHand/Tests/PlayMode/R24KeyboardSurfacePlayModeTests.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/R24KeyboardSurfacePlayModeTests.cs
+@@ -17,6 +17,135 @@ namespace Neuralife.VirtualHand.PlayTests
+ {
+     public sealed class R24KeyboardSurfacePlayModeTests
+     {
++        [Test]
++        public void KeyboardOvertravelCannotSwallowLiftOrLeakAcrossCaps()
++        {
++            // A real overrun left the wrist 5.772 mm below its stop even
++            // after four 10 mm lifts. Check repeated requests and reversal.
++            const float floor = .091057f;
++            float y = .045285f;
++            var stroke = new KeyboardSurfaceContact.KeyStroke();
++            for (int i = 0; i < 24; i++)
++                Assert.AreEqual(floor, stroke.Resolve(1001, y, floor), 1e-6f);
++            float partial = stroke.Resolve(1001, y + .0002f, floor);
++            Assert.AreEqual(floor + .0002f, partial, 1e-6f);
++            Assert.AreEqual(floor, stroke.Resolve(1001, y, floor), 1e-6f);
++            for (int i = 1; i <= 4; i++)
++                Assert.Greater(stroke.Resolve(1001, y + i * .01f, floor),
++                    floor + KeyboardKeycapVisual.MaxTravelM + .0007f);
++            Assert.AreEqual(floor, stroke.Resolve(1012, y + .041f, floor), 1e-6f);
++            Assert.AreEqual(y, stroke.Resolve(0, y, float.NegativeInfinity));
++            Assert.AreEqual(floor, stroke.Resolve(1012, y + .042f, floor), 1e-6f);
++            Assert.AreEqual(.14f, stroke.Resolve(1012, .14f, floor));
++        }
++
++        [Test]
++        public void PianoDiagonalContactAllowsDownstrokeWithoutHandOverlap()
++        {
++            // One region per hand, an octahedron of radius 20 mm. A vertical
++            // stroke encounters the YZ separating plane before either axis.
++            var root = new GameObject("Synthetic piano hand");
++            var mesh = new Mesh();
++            try
++            {
++                var points = new[]{Vector3.right, Vector3.left, Vector3.up, Vector3.down,
++                    Vector3.forward, Vector3.back}.Select(p => p * .02f).ToArray();
++                mesh.vertices = points;
++                mesh.boneWeights = Enumerable.Repeat(new BoneWeight { weight0 = 1f }, points.Length).ToArray();
++                mesh.triangles = new[]{0,2,4, 0,4,3, 0,3,5, 0,5,2, 1,4,2, 1,3,4, 1,5,3, 1,2,5};
++                var renderer = root.AddComponent<SkinnedMeshRenderer>();
++                renderer.sharedMesh = mesh;
++                var shape = new DesktopHandCollision.SkinBounds(new[]{renderer});
++                shape.Read(points, Vector3.zero);
++                foreach (float sign in new[]{-1f, 1f})
++                {
++                    var left = Vector3.zero;
++                    var start = new Vector3(0f,.025f,sign*.018f);
++                    var end = new Vector3(0f,.010f,sign*.018f);
++                    Assert.False(DesktopHandCollision.Overlaps(shape,shape,start));
++                    Assert.True(DesktopHandCollision.Overlaps(shape,shape,end));
++                    DesktopHandCollision.LimitMotion(shape,shape,left,start,ref left,ref end,piano:true);
++                    Assert.AreEqual(Vector3.zero,left);
++                    Assert.False(DesktopHandCollision.Overlaps(shape,shape,end-left));
++                    Assert.AreEqual(.010f,end.y,1e-6f);
++                    Assert.AreEqual(0f,end.x,1e-6f);
++                    Assert.Greater(end.z*sign,.030f);
++                    // Keep pressure against an XZ slope. The next blocked
++                    // depth request must not progressively change the key lane.
++                    start = new Vector3(.025f,0f,sign*.018f);
++                    for (int step=0; step<24; ++step)
++                    {
++                        end = new Vector3(.025f,0f,sign*(.010f-step*.005f));
++                        DesktopHandCollision.LimitMotion(shape,shape,left,start,ref left,ref end,piano:true);
++                        Assert.AreEqual(Vector3.zero,left);
++                        Assert.AreEqual(.025f,end.x,1e-6f);
++                        Assert.AreEqual(0f,end.y,1e-6f);
++                        Assert.Greater(end.z*sign,.015f);
++                        Assert.False(DesktopHandCollision.Overlaps(shape,shape,end-left));
++                        start = end;
++                    }
++                    CheckPianoSharedStroke(shape, sign);
++                    var vertical = new Vector3(0f,.05f,0f);
++                    end = Vector3.zero;
++                    DesktopHandCollision.LimitMotion(shape,shape,left,vertical,ref left,ref end,piano:true);
++                    Assert.Greater(end.y,.04f,"Direct vertical impact must still stop.");
++                    Assert.AreEqual(0f,end.z,1e-6f);
++                    Assert.False(DesktopHandCollision.Overlaps(shape,shape,end-left));
++                }
++            }
++            finally
++            {
++                Object.DestroyImmediate(root);
++                Object.DestroyImmediate(mesh);
++            }
++        }
++
++        private static void CheckPianoSharedStroke(DesktopHandCollision.SkinBounds shape, float sign)
++        {
++            var start = new Vector3(.025f, 0f, sign * .018f);
++            var priorRaw = start - Vector3.forward * (sign * 1.5f);
++            var press = Vector3.down * .01f;
++            var request = priorRaw + press - Vector3.forward * (sign * .008f);
++            Vector3 left = Vector3.zero, right = request;
++            DesktopHandCollision.LimitPianoMotion(shape, shape, Vector3.zero, start,
++                Vector3.zero, priorRaw, ref left, ref right);
++            Assert.AreEqual(Vector3.zero, left, "An idle partner must stay still.");
++            Assert.False(DesktopHandCollision.Overlaps(shape, shape, right - left));
++            right = start - Vector3.forward * (sign * .001f);
++            DesktopHandCollision.LimitPianoMotion(shape, shape, Vector3.zero, start,
++                Vector3.zero, priorRaw, ref left, ref right);
++            Assert.AreEqual(Vector3.zero, left);
++            Assert.AreEqual(start, right, "A blocked slider reset must not launch the wrist.");
++            right = start + Vector3.forward * (sign * .001f);
++            DesktopHandCollision.LimitPianoMotion(shape, shape, Vector3.zero, start,
++                Vector3.zero, priorRaw, ref left, ref right);
++            Assert.AreEqual(start.z + sign * .001f, right.z, 1e-6f, "A free reversal must work immediately.");
++            left = press;
++            right = request;
++            DesktopHandCollision.LimitPianoMotion(shape, shape, Vector3.zero, start,
++                Vector3.zero, priorRaw, ref left, ref right);
++            Assert.False(DesktopHandCollision.Overlaps(shape, shape, right - left));
++            Assert.AreEqual(.010f * sign, left.z + right.z, 1e-6f);
++            Assert.AreEqual(.025f, right.x, 1e-6f);
++            Assert.Less(left.z * sign, -.001f);
++            Assert.Greater(left.y, press.y, "Shared travel consumes some vertical motion.");
++            Assert.AreEqual(press.magnitude, left.magnitude, 1e-6f);
++            float settledLeft = left.z, settledRight = right.z;
++            for (int step = 0; step < 24; ++step)
++            {
++                Vector3 a = press, b = request;
++                DesktopHandCollision.LimitPianoMotion(shape, shape, left, right,
++                    press, request, ref a, ref b);
++                Assert.AreEqual(settledLeft, a.z, 1e-6f);
++                Assert.AreEqual(settledRight, b.z, 1e-6f);
++                Assert.AreEqual(press.y, a.y, 1e-6f);
++                Assert.AreEqual(press.y, b.y, 1e-6f);
++                Assert.False(DesktopHandCollision.Overlaps(shape, shape, b - a));
++                left = a;
++                right = b;
++            }
++        }
++
+         [UnityTest]
+         public IEnumerator DesktopKeyboardsTypeWithSkinStoppedAtTheCap()
+         {
+@@ -204,6 +333,38 @@ namespace Neuralife.VirtualHand.PlayTests
+             return new DisplayedSkin(shape, bounds, palmBounds, origin);
+         }
+ 
++        // Called only after a failed piano observation window. Evaluate the
++        // captured skins at hypothetical offsets without moving either hand.
++        // This is a broad-phase feasibility check, never contact or score.
++        internal static void LogChordClearance(HostContactBatchRouter router,
++            GraspGeometryTarget leftKey, FingerContactFinger leftDigit,
++            GraspGeometryTarget rightKey, FingerContactFinger rightDigit)
++        {
++            var board = router.board;
++            var ls = router.handSamplers[0];
++            var rs = router.handSamplers[1];
++            if (!ls.TryGetTipTransform(leftDigit, out var lt, out _) ||
++                !rs.TryGetTipTransform(rightDigit, out var rt, out _)) return;
++            var l = ReadDisplayedSkin(ls.skinRenderer,board);
++            var r = ReadDisplayedSkin(rs.skinRenderer,board);
++            var desired = r.Origin - l.Origin + board.InverseTransformVector(
++                rightKey.transform.position-rt.position - (leftKey.transform.position-lt.position));
++            var along = board.InverseTransformVector(rightKey.transform.forward);
++            float halfDepth = rightKey.boxSizeM.z*.5f;
++            int span = Mathf.FloorToInt((halfDepth+leftKey.boxSizeM.z*.5f)*1000f);
++            int nearest=span+1, first=-1, last=-1, count=0;
++            for (int i=-span; i<=span; ++i)
++            {
++                if (DesktopHandCollision.Overlaps(l.Shape,r.Shape,desired+along*(i*.001f))) continue;
++                if (count == 0) first=i;
++                if (Mathf.Abs(i) < Mathf.Abs(nearest)) nearest=i;
++                last=i;
++                count++;
++            }
++            Debug.Log($"[ChordClearance] centerDeltaMm={desired*1000:F3} tested=±{span}mm " +
++                $"clearOffsets={count} firstMm={first} lastMm={last} closestMm={nearest} oneKeyHalfMm={halfDepth*1000:F2}");
++        }
++
+         private static IEnumerator Press(IntegratedDexterousInputLabDriver driver, char character,
+             FingerContactHand hand, string screenshot)
+         {
+diff --git a/Tools/DualTrack/b_compare.py b/Tools/DualTrack/b_compare.py
+index a502df33509f0e93069e1932a478595dfe6d0a06..ee1d88a3555851c8601f6948cf128ac7c9065bbd 100644
+--- a/Tools/DualTrack/b_compare.py
++++ b/Tools/DualTrack/b_compare.py
+@@ -40,12 +40,27 @@ def compare(old,previous,base,out,*supplemental):
+     absent=first.keys()-latest.keys()
+     all_latest={**latest,**{k:('Uncovered','missing full test name') for k in absent}}
+     rows,counts=ledger(original,first,all_latest,supplements,registry)
++    # A matching test ID alone cannot establish recovery when its inputs,
++    # environment, or wrist degrees of freedom have changed. Classify a
++    # release only if its run carries the explicit comparison manifest.
++    basis_path=base/'comparison_basis.json'
++    basis={}
++    if basis_path.exists():
++        import json
++        with basis_path.open(encoding='utf-8-sig') as stream:
++            manifest=json.load(stream)
++        require(manifest['sha']==sources[0], 'wrong_basis_revision')
++        basis=manifest['changes']
++        require(set(basis)<=latest.keys() and all(basis.values()), 'unknown_basis')
+     focus=Counter()
+     for r in rows:
+         name=r['case']
+         r['group']='cups' if name in cups else 'exchange' if name in exchanges else ''
+         r['priority']=name.endswith(('.AssessmentPourManual','.DeskExchangeCylinderFromLeft'))
+-        if r['first']=='Failed':
++        r['changed_condition']=basis.get(name,'')
++        if r['first']=='Failed' and name in basis and r['latest']=='Passed':
++            r['change']='different_condition_pass'
++        elif r['first']=='Failed':
+             r['change']={'Passed':'recovered','Failed':'still_failed'}.get(r['latest'],'not_covered')
+         elif r['latest']=='Failed':r['change']='new_failure'
+         elif r['latest']=='Passed':r['change']='additional_pass' if r['first']=='new' else 'passed'
+@@ -55,7 +70,7 @@ def compare(old,previous,base,out,*supplemental):
+         a=[r for r in rows if r['group']==label]
+         return {k:dict(Counter(r[k] for r in a)) for k in ('baseline','first','latest')}
+     total=dict(changes=dict(focus),missing=sorted(absent),cups=report('cups'),exchange=report('exchange'),
+-               legacy=counts,source=sources)
++               legacy=counts,source=sources,changed_conditions=basis)
+     edit=read(base/'BFullEdit/results.xml')
+     out.mkdir()
+     table(out/'play.csv',rows)
+diff --git a/Tools/DualTrack/b_pour.py b/Tools/DualTrack/b_pour.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..4ab3fa145abe119a24b07270ce6b557bc1ba12df
+--- /dev/null
++++ b/Tools/DualTrack/b_pour.py
+@@ -0,0 +1,54 @@
++"""O14 style read-only control audit. A source verdict never certifies a new run."""
++import gzip
++import json
++import math
++import sys
++from pathlib import Path
++from .common import ROOT, require, save
++from .batch_review import sha
++
++
++def audit(records):
++    previous = session = first = last = None
++    counts = [0] * 4
++    scored = held_together = 0
++    tasks = set()
++    for row in records:
++        if row.get('kind') == 'input':
++            require(row['schema'] == 'hoi/2' and row['source'] == 'SyntheticDesktop', 'source')
++            require(type(row['step']) is int and row['step'] > 0 and row['session'], 'identity')
++            if first is None:
++                session, first = row['session'], row['step']
++            require(row['session'] == session and (previous is None or row['step'] == previous + 1),
++                    'discontinuous')
++            previous = row['step']
++            require(type(row['left']) is bool and type(row['right']) is bool, 'intent')
++            counts[row['left'] + 2 * row['right']] += 1
++        elif row.get('kind') == 'task':
++            require(type(row['step']) is int and (last is None or row['step'] == last+1), 'unaligned_task')
++            tasks.add(row['step'])
++            require(row['task'] == 'PourMilk' and type(row['poured']) is bool, 'wrong_task')
++            require(all(math.isfinite(row[k]) and row[k] >= 0 for k in ('receivedL','spillL')), 'volume')
++            last = row["step"]
++            final = row
++            scored += row['poured']
++            held_together += row.get('bothSupported') is True
++    require(previous is not None and last == previous and len(tasks) == sum(counts), 'incomplete')
++    return dict(first=first,last=last,frames=sum(counts),neither=counts[0],left=counts[1],
++                right=counts[2],both_intent=counts[3],explicit_both_supported=held_together,
++                recorded_scored_steps=scored,received_ml=final['receivedL']*1000,
++                spill_ml=final['spillL']*1000,no_concurrent_input=counts[3]==0,
++                over_30ml=final['spillL']>.030,verdict='input_only')
++
++
++def run(path, out):
++    require(not out.resolve().is_relative_to(ROOT), 'local_evidence_only')
++    opener = gzip.open if path.suffix == '.gz' else open
++    with opener(path,'rt',encoding='utf-8-sig') as f:
++        result = audit(json.loads(line) for line in f)
++    save(out, dict(result,sha256=sha(path)))
++    print(result)
++
++
++if __name__ == '__main__':
++    run(*map(Path,sys.argv[1:]))
+diff --git a/Tools/DualTrack/test_b_pour.py b/Tools/DualTrack/test_b_pour.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..e5b5b91fe56058b74752929fa67fb3b751ca557c
+--- /dev/null
++++ b/Tools/DualTrack/test_b_pour.py
+@@ -0,0 +1,34 @@
++import unittest
++from .b_pour import audit
++
++
++def frames():
++    for step, (left, right) in enumerate([(True,False),(False,False),(False,True)],1):
++        yield dict(kind='task',step=step,task='PourMilk',poured=step==3,receivedL=.201,spillL=.185)
++        yield dict(kind='input',step=step,session='s',source='SyntheticDesktop',
++                   schema='hoi/2',left=left,right=right)
++
++
++class TestPourAudit(unittest.TestCase):
++    def test_recorded_score_is_distinct_from_concurrent_intent(self):
++        r = audit(frames())
++        self.assertTrue(r['no_concurrent_input'] and r['over_30ml'])
++        self.assertEqual(r['recorded_scored_steps'], 1)
++        data = list(frames())
++        data[1]['right'] = True
++        self.assertEqual(audit(data)['both_intent'], 1)
++        self.assertEqual(audit(data)['explicit_both_supported'], 0)
++
++    def test_malformed(self):
++        for i, key, value in [
++                (3,'session','other'),(4,'receivedL',float('nan')),(1,'left',1),
++                (1,'source','Replay'),(2,'step',1),(3,'step',4)]:
++            data = list(frames())
++            data[i][key] = value
++            with self.subTest(key=key,i=i), self.assertRaises(ValueError):
++                audit(data)
++
++    def test_truncation(self):
++        for rows in ([],list(frames())[:-1],list(frames())[1:]):
++            with self.assertRaises(ValueError):
++                audit(rows)

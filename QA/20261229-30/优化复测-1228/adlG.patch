@@ -1,0 +1,102 @@
+diff --git a/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs b/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
+index a57946c4..fabbe29f 100644
+--- a/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
+@@ -590,25 +590,27 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
+             {
+                 float reserve = prop.FingerStopOffsetM;
+                 if (reserve <= 0f) return Prop(prop, delta);
+-                bool box = prop.shape == GraspGeometryTarget.SurfaceShape.Box && prop.gripSpacingM <= 0f;
+-                bool cylinder = prop.shape == GraspGeometryTarget.SurfaceShape.Cylinder &&
+-                    prop.SolidProfile == null;
+-                if (!box && !cylinder)
+-                    return MeasurePropClearance(prop, _points, delta) - reserve;
+-                Vector3 half = prop.DimensionsM * .5f + Vector3.one * reserve;
+-                return Minimum(prop, prop.transform.worldToLocalMatrix * delta,
+-                    Vector3.zero, half, reserve) - reserve;
++                return Prop(prop, delta, reserve) - reserve;
+             }
+ 
+-            internal float Prop(GraspGeometryTarget prop, Matrix4x4 delta)
++            internal float Prop(GraspGeometryTarget prop, Matrix4x4 delta, float reserve = 0f)
+             {
+                 if (prop.shape == GraspGeometryTarget.SurfaceShape.Plane)
+-                    return Mathf.Min(0f, MeasurePropClearance(prop, _points, delta));
++                    return Mathf.Min(reserve, MeasurePropClearance(prop, _points, delta));
+                 Vector3 half = prop.DimensionsM * .5f;
+-                if(prop.SolidProfile!=null)half.y=Mathf.Max(half.y,prop.SolidProfile[prop.SolidProfile.Length-1].x);
++                if (prop.SolidProfile != null)
++                {
++                    // The neck may extend above the nominal cylindrical body.
++                    foreach (var row in prop.SolidProfile)
++                    {
++                        half.x = half.z = Mathf.Max(half.x, row.y);
++                        half.y = Mathf.Max(half.y, Mathf.Abs(row.x));
++                    }
++                }
+                 if (prop.shape == GraspGeometryTarget.SurfaceShape.Box && prop.gripSpacingM > 0)
+                     half.y += prop.gripSizeM.y;
+-                return Minimum(prop, prop.transform.worldToLocalMatrix * delta, Vector3.zero, half);
++                return Minimum(prop, prop.transform.worldToLocalMatrix * delta, Vector3.zero,
++                    half + Vector3.one * reserve, reserve);
+             }
+ 
+             float Minimum(GraspGeometryTarget prop, Matrix4x4 m, Vector3 center, Vector3 half,
+@@ -641,7 +643,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
+                             minimum = Mathf.Min(minimum, d);
+                     }
+                 }
+-                return sphere ? Mathf.Min(0f, Mathf.Sqrt(nearestSquared) - prop.sphereRadiusM) : minimum;
++                return sphere ? Mathf.Min(minimum, Mathf.Sqrt(nearestSquared) - prop.sphereRadiusM) : minimum;
+             }
+         }
+ 
+diff --git a/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs b/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
+index 0b8bf60d..7ead3cf5 100644
+--- a/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
++++ b/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
+@@ -45,6 +45,10 @@ namespace Neuralife.VirtualHand.Tests
+                         prop.wallM = j==4 ? .002f : 0;
+                         Assert.AreEqual(Mathf.Min(0, ElenaSkinContactSampler.MeasurePropClearance(prop,points,delta)),
+                             sweep.Prop(prop,delta), $"sample {n}, geometry {j}");
++                        const float margin = .0007f;
++                        prop.FingerStopOffsetM = margin;
++                        float gap = ElenaSkinContactSampler.MeasurePropClearance(prop,points,delta)-margin;
++                        Assert.AreEqual(Mathf.Min(0f,gap),sweep.FingerGap(prop,delta));
+                         prop.FingerStopOffsetM=j==4?.0005f:0;
+                         var props=new[]{prop};
+                         const float tolerance=HandRigDriver.DesktopGraspPenetrationToleranceM;
+@@ -59,6 +63,33 @@ namespace Neuralife.VirtualHand.Tests
+             finally { Object.DestroyImmediate(go); }
+         }
+ 
++        [Test]
++        public void FingerMarginIncludesBottleNeckAboveBody()
++        {
++            var go = new GameObject("neck");
++            try
++            {
++                var bottle = go.AddComponent<GraspGeometryTarget>();
++                bottle.shape = GraspGeometryTarget.SurfaceShape.Cylinder;
++                bottle.cylinderRadiusM = .045f;
++                bottle.cylinderHeightM = .15f;
++                bottle.SolidProfile = new[] { new Vector2(-.075f,.041f), new Vector2(.051f,.045f),
++                    new Vector2(.081f,.022f), new Vector2(.093f,.021f) };
++                bottle.FingerStopOffsetM = .0005f;
++                var sweep = new ElenaSkinContactSampler.SkinSweep();
++                var points = new Vector3[1];
++                for (int i=-12; i<=12; ++i)
++                {
++                    points[0] = new Vector3(.015f, .093f+i*.00005f, 0f);
++                    sweep.Prepare(points);
++                    float full = ElenaSkinContactSampler.MeasurePropClearance(bottle,points,Matrix4x4.identity);
++                    Assert.AreEqual(Mathf.Min(0f,full-bottle.FingerStopOffsetM),
++                        sweep.FingerGap(bottle,Matrix4x4.identity));
++                }
++            }
++            finally { Object.DestroyImmediate(go); }
++        }
++
+         [Test]
+         public void ReservedGapMatchesExhaustiveAcrossThePositiveContactBand()
+         {

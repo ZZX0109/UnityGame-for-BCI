@@ -1,0 +1,342 @@
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/DeskRollingContact.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/DeskRollingContact.cs
+index 964259ad..14c58230 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/DeskRollingContact.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/DeskRollingContact.cs
+@@ -1,4 +1,5 @@
+ using UnityEngine;
++using Neuralife.VirtualHand.Interaction.Grasp.Physics;
+ using Neuralife.VirtualHand.Interaction.Geometry;
+ 
+ [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Neuralife.VirtualHand.Tests")]
+@@ -38,6 +39,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 if (!prior || load.GetComponent<DeskRollingContact>()) continue;
+                 var contact = load.gameObject.AddComponent<DeskRollingContact>();
+                 contact.Configure(table, load.body, target.cylinderRadiusM);
++                contact._height=target.cylinderHeightM;
+                 // Replace only the friction behaviour, before the first
+                 // physics step. Keep every collider and the original body.
+                 contact._prior = prior;
+@@ -48,7 +50,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+         DeskCylinderRollingResistance _prior;
+         Collider _table;
+         Rigidbody _body;
+-        float _radius;
++        float _radius, _height;
+ 
+         internal void Configure(Collider table, Rigidbody body, float radius)
+         {
+@@ -79,13 +81,190 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 // Use the measured normal impulse once per manifold. No load
+                 // means no resistance, including speculative contacts in air.
+                 float load = Mathf.Abs(Vector3.Dot(collision.impulse, contact.normal));
+-                Vector3 impulse = RollingImpulse(_body.angularVelocity, contact.normal,
+-                    _body.rotation * _body.inertiaTensorRotation, _body.inertiaTensor, load, _radius);
+-                if (impulse.sqrMagnitude > 0f) _body.AddTorque(impulse, ForceMode.Impulse);
++                Apply(_body,_body.angularVelocity,contact.normal,load,_radius,
++                    FlatBarrel(_body.rotation*Vector3.up,contact.normal,_height));
+                 break;
+             }
+         }
+ 
++        // A 51c2c825 passive impact response only. Run once after the desk
++        // publishes skin for this step. Keep ownership and scoring in the Host.
++        const float CylinderContactOffset=.0045f;
++        bool _carried;
++        internal static void AfterContact(ManualGraspDesk desk,PhysicalGraspExecutor executor)
++        {
++            for(int i=0;i<desk.Targets.Length;i++)
++            {
++                var prop=desk.Targets[i];
++                if (prop.shape!=GraspGeometryTarget.SurfaceShape.Cylinder ||
++                    !desk.Bodies[i].TryGetComponent<DeskRollingContact>(out var contact) ||
++                    !desk.TryGetFeedback(prop.objectId,out var reading)) continue;
++                if(reading.Owner.HasValue)contact._carried=true;
++                if(!contact._carried)continue;
++                bool free=!reading.Owner.HasValue && !executor.TryGetBinding(prop.objectId,out _);
++                var body=desk.Bodies[i].body;
++                float margin = CylinderContactOffset;
++                if (free && !body.IsSleeping())
++                {
++                    float reach = .5f * Mathf.Sqrt(4f * prop.cylinderRadiusM * prop.cylinderRadiusM +
++                        prop.cylinderHeightM * prop.cylinderHeightM);
++                    // Contact generation precedes the next solve. Include
++                    // the velocity gravity will add during that step.
++                    float dt = Time.fixedDeltaTime;
++                    Vector3 predicted = body.velocity;
++                    if (body.useGravity) predicted += Physics.gravity * dt;
++                    float travel = (Mathf.Max(body.velocity.magnitude, predicted.magnitude) +
++                        reach * body.angularVelocity.magnitude) * dt;
++                    if (float.IsFinite(travel))
++                        margin = Mathf.Max(margin, Mathf.Min(travel, .25f * prop.cylinderRadiusM));
++                }
++                if (prop.sceneCollider.contactOffset != margin) prop.sceneCollider.contactOffset = margin;
++                if(free)contact.GuardFallingRim(desk.Samplers,prop,body,desk.Bodies[i].dynamicFriction);
++            }
++        }
++
++        // A moving rim can cross a one-sided triangle before the next
++        // manifold is built. Predict its pose and apply a unilateral normal
++        // impulse at the closest point, using the full rotational inertia.
++        void GuardFallingRim(ElenaSkinContactSampler[] Samplers, GraspGeometryTarget prop, Rigidbody body, float friction)
++        {
++            if (body.isKinematic || body.IsSleeping()) return;
++            float dt = Time.fixedDeltaTime;
++            Vector3 v = body.velocity, w = body.angularVelocity;
++            if (body.useGravity) v += Physics.gravity * dt;
++            // Rotation can move the closest point between the cap and
++            // the barrel. Reserve a fraction of that rim travel for the
++            // contact solver. There is no additional gap at rest.
++            float rotationalTravel = w.magnitude * prop.DimensionsM.magnitude * .5f * dt;
++            float guard = Mathf.Min(.002f, .2f * (v.magnitude * dt + rotationalTravel));
++            // A second rim contact can redirect the spin during this solve.
++            // Reserve up to half the angular sweep, bounded by the collider
++            // contact skin. Pure translation keeps its original margin.
++            guard = Mathf.Max(guard, Mathf.Min(.75f * CylinderContactOffset, .35f * rotationalTravel));
++            Vector3 com = body.worldCenterOfMass;
++            Vector3 localCom = body.centerOfMass;
++            Vector3 inertia = body.inertiaTensor;
++            if (inertia.x <= 0f || inertia.y <= 0f || inertia.z <= 0f) return;
++            Quaternion principal = body.rotation * body.inertiaTensorRotation;
++            for (int iteration = 0; iteration < 8; iteration++)
++            {
++                Quaternion rotation = Quaternion.AngleAxis(w.magnitude * dt * Mathf.Rad2Deg, w)
++                    * body.rotation;
++                Vector3 center = com + v * dt - rotation * localCom;
++                Matrix4x4 inverse = Matrix4x4.TRS(center, rotation, Vector3.one).inverse;
++                float gap = guard;
++                Vector3 normal = default, point = default;
++                foreach (var hand in Samplers)
++                    hand.ClosestPassiveCylinderPoint(prop, inverse, ref gap, ref normal, ref point);
++                if (!(gap < guard - .00001f)) return;
++                Vector3 axis = -(rotation * normal);
++                Vector3 arm = body.rotation * (point - localCom);
++                Vector3 torque = Vector3.Cross(arm, axis);
++                Vector3 t = Quaternion.Inverse(principal) * torque;
++                Vector3 response = principal * new Vector3(t.x / inertia.x, t.y / inertia.y, t.z / inertia.z);
++                float inverseMass = 1f / body.mass + Vector3.Dot(torque, response);
++                float closing = -Vector3.Dot(axis, v + Vector3.Cross(w, arm));
++                float impulse = Mathf.Min((guard - gap) / dt, closing) / inverseMass;
++                if (!(impulse > 0f) || !float.IsFinite(impulse)) return;
++                body.AddForceAtPosition(impulse * axis, com + arm, ForceMode.Impulse);
++                v += impulse * axis / body.mass;
++                w += impulse * response;
++                // Account for sliding at this contact only. The passive mesh is
++                // stationary during the solve. Limit the impulse by both the
++                // load carried here and the effective mass at the rim.
++                Vector3 drag = SlidingImpulse(v + Vector3.Cross(w,arm), axis, arm,
++                    principal, inertia, body.mass, friction, impulse, out var spinChange);
++                if (drag.sqrMagnitude > 0f)
++                {
++                    body.AddForceAtPosition(drag,com+arm,ForceMode.Impulse);
++                    v += drag/body.mass;
++                    w += spinChange;
++                }
++                // The predictive palm contact also carries a normal load.
++                // Apply the same bounded rolling loss as for a tabletop hit.
++                w += Apply(body,w,axis,impulse,prop.cylinderRadiusM);
++            }
++        }
++
++        internal static Vector3 SlidingImpulse(Vector3 velocity, Vector3 normal, Vector3 arm,
++            Quaternion principal, Vector3 inertia, float mass, float friction, float load, out Vector3 spinChange)
++        {
++            spinChange = Vector3.zero;
++            if (!(mass > 0f && friction > 0f && load > 0f &&
++                inertia.x > 0f && inertia.y > 0f && inertia.z > 0f)) return Vector3.zero;
++            Vector3 slip = Vector3.ProjectOnPlane(velocity, normal);
++            float speed = slip.magnitude;
++            if (!(speed > 1e-6f) || !float.IsFinite(speed)) return Vector3.zero;
++            Vector3 tangent = -slip / speed;
++            Vector3 spin = Vector3.Cross(arm, tangent);
++            Vector3 u = Quaternion.Inverse(principal) * spin;
++            Vector3 angular = principal * new Vector3(u.x/inertia.x, u.y/inertia.y, u.z/inertia.z);
++            float inverseMass = 1f/mass + Vector3.Dot(spin, angular);
++            float impulse = Mathf.Min(friction * load, speed / inverseMass);
++            if (!(impulse > 0f) || !float.IsFinite(impulse)) return Vector3.zero;
++            spinChange = impulse * angular;
++            return impulse * tangent;
++        }
++
++        // Both rims must be within the desk contact band. A leaning
++        // cylinder pivots on one rim and has a different moment arm.
++        internal static bool FlatBarrel(Vector3 axis,Vector3 normal,float height) =>
++            height>0f && Mathf.Abs(Vector3.Dot(axis,normal))*height<=.001f;
++
++        internal static float RollingDrag(float omega, float velocity, float mass, float radius,
++            float inverseInertia, float budget, out float torque)
++        {
++            torque = 0f;
++            if (!(velocity > 0f && omega > 0f && mass > 0f && radius > 0f &&
++                inverseInertia > 0f && budget > 0f && float.IsFinite(budget))) return 0f;
++            float effective = 1f / inverseInertia + mass * radius * radius;
++            float dw = Mathf.Min(budget / effective, Mathf.Min(omega, velocity / radius));
++            float drag = mass * radius * dw;
++            if (!float.IsFinite(drag) || !(drag > 0f)) return 0f;
++            torque = dw / inverseInertia;
++            return drag;
++        }
++
++        static Vector3 Apply(Rigidbody body, Vector3 angularVelocity, Vector3 normal,
++            float support, float radius, bool table = false)
++        {
++            if (!(support > 0f && radius > 0f)) return Vector3.zero;
++            // A tilted cylinder also rolls around its rim. Oppose rotation
++            // tangent to the contact plane, leaving normal spin alone.
++            Vector3 roll = Vector3.ProjectOnPlane(angularVelocity, normal);
++            float speed = roll.magnitude;
++            if (!(speed > 1e-6f)) return Vector3.zero;
++            Vector3 axis = roll / speed;
++            Quaternion principal = body.rotation * body.inertiaTensorRotation;
++            Vector3 u = Quaternion.Inverse(principal) * axis;
++            Vector3 inertia = body.inertiaTensor;
++            if (!(inertia.x > 0f && inertia.y > 0f && inertia.z > 0f)) return Vector3.zero;
++            float inverse = u.x*u.x/inertia.x + u.y*u.y/inertia.y + u.z*u.z/inertia.z;
++            if (!(inverse > 0f)) return Vector3.zero;
++            // Resolve the actual normal impulse, including intermittent rim
++            // contacts. A static weight cap would discard load across bounces.
++            const float rollingCoefficient = .05f;
++            float budget = rollingCoefficient * support * radius;
++            float impulse = Mathf.Min(speed / inverse, budget);
++            if (!(impulse > 0f) || !float.IsFinite(impulse)) return Vector3.zero;
++            // A flat barrel rolling on the mat has coupled translation and
++            // rotation. A torque alone leaves slip for the next solve, which
++            // can restart motion. Share the same rolling moment between them.
++            if (table && Mathf.Abs(Vector3.Dot(axis, body.rotation * Vector3.up)) > .999f)
++            {
++                Vector3 tangent = Vector3.Cross(axis, normal);
++                float forward = Vector3.Dot(body.velocity, tangent);
++                float drag = RollingDrag(speed, forward, body.mass, radius, inverse, budget, out float torque);
++                if (drag > 0f)
++                {
++                    impulse = torque;
++                    body.AddForce(-drag * tangent, ForceMode.Impulse);
++                }
++            }
++            body.AddTorque(-axis * impulse, ForceMode.Impulse);
++            return -impulse * (principal * new Vector3(u.x/inertia.x,u.y/inertia.y,u.z/inertia.z));
++        }
++
+         internal static Vector3 RollingImpulse(Vector3 spin, Vector3 normal,
+             Quaternion principalAxes, Vector3 inertia, float normalImpulse, float radius)
+         {
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs
+index eb225532..5beda2e7 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLabDriver.cs
+@@ -662,6 +662,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             _manualDesk.Arms.maximumJointSpeedDegPerSecond = holding ? 38f : 180f;
+             _manualDesk.Arms.maximumJointAccelerationDegPerSecondSquared = holding ? 125f : 720f;
+             _manualDesk.ObserveGrasps(contactDriver);
++            DeskRollingContact.AfterContact(_manualDesk,executor);
+             RecordBodies(null);
+             LastManualBytes=GC.GetAllocatedBytesForCurrentThread()-allocated;
+             LastManualMs=(System.Diagnostics.Stopwatch.GetTimestamp()-startTicks)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+diff --git a/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs b/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
+index 4f9f9693..a4829d29 100644
+--- a/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
+@@ -123,6 +123,25 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
+         Vector3[] _supportPoints;
+         int _supportRevision=-1;
+ 
++        // Use the vertices that actually feed the passive collider, without
++        // invalidating the contact revision or rebaking a hand mid-step.
++        internal void ClosestPassiveCylinderPoint(GraspGeometryTarget prop,
++            Matrix4x4 worldToPredicted, ref float gap, ref Vector3 normal, ref Vector3 localPoint)
++        {
++            if (!_support || _supportPoints == null) return;
++            Matrix4x4 toLocal = worldToPredicted * _support.transform.localToWorldMatrix;
++            for (int i = 0; i < _supportPoints.Length; i++)
++            {
++                Vector3 p = toLocal.MultiplyPoint3x4(_supportPoints[i]);
++                if (prop.OutsideCylinderRange(p, gap) ||
++                    !prop.TryProjectLocal(p, out var q, out var n, out float g) || !(g < gap))
++                    continue;
++                gap = g;
++                normal = n;
++                localPoint = q;
++            }
++        }
++
+         public void SyncDeskSupport(Transform desk)
+         {
+             if(_bakedMesh==null || _snapshotWorldVertices==null || _supportRevision==_bakedSnapshotCount) return;
+diff --git a/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs b/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
+index 7841a59a..a1956d43 100644
+--- a/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
++++ b/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
+@@ -16,6 +16,74 @@ namespace Neuralife.VirtualHand.Tests
+             Assert.AreEqual((float)field.GetRawConstantValue(), DeskTransferEvidence.LiftedClearanceM);
+         }
+ 
++        [Test]
++        public void CoupledDragOnlyForFlatBarrel()
++        {
++            bool Flat(float tilt)=>DeskRollingContact.FlatBarrel(
++                Quaternion.AngleAxis(tilt,Vector3.forward)*Vector3.right,Vector3.up,.1375f);
++            Assert.True(Flat(0f));
++            Assert.True(Flat(.2f));
++            Assert.False(Flat(15f));
++            Assert.False(Flat(-15f));
++            Assert.False(Flat(90f));
++        }
++
++        [Test]
++        public void BarrelResistanceSharesOneLoadBudgetWithoutReversingOrAddingSlip()
++        {
++            const float m=.035f, r=.04f, inertia=.5f*m*r*r;
++            float Solve(float w,float v,float cap,out float torque) =>
++                DeskRollingContact.RollingDrag(
++                    w,v,m,r,1f/inertia,cap,out torque);
++            Assert.Zero(Solve(2f,.1f,0f,out var unloaded));
++            Assert.Zero(unloaded);
++            Assert.Zero(Solve(2f,-.1f,.001f,out _));
++            Assert.Zero(Solve(0f,.1f,.001f,out _));
++            Assert.Zero(Solve(2f,.1f,float.NaN,out _));
++            foreach(float omega in new[]{.001f,.695f,10f})
++            foreach(float ratio in new[]{.1f,1f,2f})
++            foreach(float cap in new[]{.000001f,.00001373f,.01f})
++            {
++                float v=ratio*omega*r;
++                float drag=Solve(omega,v,cap,out float torque);
++                float v1=v-drag/m, w1=omega-torque/inertia;
++                Assert.Greater(drag,0f);
++                Assert.Greater(torque,0f);
++                Assert.GreaterOrEqual(v1,-1e-6f);
++                Assert.GreaterOrEqual(w1,-1e-6f);
++                Assert.LessOrEqual(drag*r+torque,cap+1e-9f);
++                Assert.AreEqual(v-omega*r,v1-w1*r,1e-6f);
++                Assert.Less(m*v1*v1+inertia*w1*w1,m*v*v+inertia*omega*omega);
++            }
++        }
++
++        [Test]
++        public void RimFrictionIsDissipativeAndCannotActInFlight()
++        {
++            var inertia = new Vector3(.00008f,.00003f,.00008f);
++            var principal = Quaternion.Euler(18,56,24);
++            const float mass = .035f;
++            var arm = new Vector3(.025f,-.04f,.056f);
++            Vector3 Solve(Vector3 v, float mu, float load, out Vector3 dw) =>
++                DeskRollingContact.SlidingImpulse(v,Vector3.up,arm,
++                    principal,inertia,mass,mu,load,out dw);
++            Assert.AreEqual(Vector3.zero,Solve(Vector3.right,.4f,0,out var spin));
++            Assert.AreEqual(Vector3.zero,spin);
++            Assert.AreEqual(Vector3.zero,Solve(Vector3.right,0,.01f,out _));
++            Assert.AreEqual(Vector3.zero,Solve(Vector3.down,.4f,.01f,out _));
++            for (int i=0; i<36; ++i)
++            foreach (float speed in new[] { .001f, .1f, 3f })
++            {
++                var v = Quaternion.AngleAxis(i*10f,Vector3.up)*Vector3.right*speed;
++                Vector3 impulse = Solve(v,.4f,.01f,out var dw);
++                Assert.AreEqual(0f,impulse.y);
++                Assert.That(impulse.magnitude,Is.InRange(1e-10f,.00400001f));
++                var dv = impulse/mass + Vector3.Cross(dw,arm);
++                Assert.GreaterOrEqual(Vector3.Dot(v+dv,v),-1e-7f);
++                Assert.Less(Vector3.Dot(impulse,v+.5f*dv),0f);
++            }
++        }
++
+         [Test]
+         public void DeskRollNeedsLoadAndDoesNotBrakeYaw()
+         {

@@ -1,0 +1,126 @@
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/HoiRecorder.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/HoiRecorder.cs
+index b0abc65e..517392e5 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/HoiRecorder.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/HoiRecorder.cs
+@@ -1,5 +1,6 @@
+ using System;
+ using System.IO;
++using System.Threading.Tasks;
+ using System.Collections.Generic;
+ using System.Globalization;
+ using UnityEngine;
+@@ -145,6 +146,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             history.Clear();
+             if(paused) Time.timeScale=previousSpeed;
+             paused=one=false;
++            try{Task.WaitAll(pending.ToArray());}
++            finally{pending.Clear();}
+         }
+ 
+         public bool Replaying => playback!=null;
+@@ -509,6 +512,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             public double begin,end,meshMs;
+         }
+ 
++        // Snapshot on the Unity thread. Formatting OBJ and encoding PNG on that
++        // thread can starve both hands of fresh observations in the next step.
++        readonly Queue<Task> pending=new Queue<Task>();
+         public void Capture(string label)
+         {
+             if(output==null || !lab.ManualContactReady) return;
+@@ -520,23 +526,27 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             var dir=Path.Combine(folder,"captures");
+             Directory.CreateDirectory(dir);
+             string path=Path.Combine(dir,key);
++            while(pending.Count>0 && (pending.Peek().IsCompleted || pending.Count>=3))
++                pending.Dequeue().GetAwaiter().GetResult();
++            var jobs=new List<Action>();
+             foreach(var item in lab.ManualTargets)
+             {
+-                using(var file=new StreamWriter(path+"-"+item.objectId+".obj"))
+-                {
+-                    int offset=1;
+-                    foreach(var filter in item.GetComponentsInChildren<MeshFilter>())
+-                        Export(file,filter.sharedMesh,filter.transform,ref offset);
+-                }
++                var parts=new List<Part>();
++                foreach(var filter in item.GetComponentsInChildren<MeshFilter>())
++                    parts.Add(new Part(filter.sharedMesh,filter.transform));
++                string destination=path+"-"+item.objectId+".obj";
++                jobs.Add(()=>Export(destination,parts));
+             }
+             foreach(var side in new[]{SeatedHandSide.Left,SeatedHandSide.Right})
+             {
+                 var skin=lab.ManualSampler(side).skinRenderer;
+                 var mesh=new Mesh();
+-                skin.BakeMesh(mesh,true);
+-                int offset=1;
+-                using(var file=new StreamWriter(path+"-"+side+".obj")) Export(file,mesh,skin.transform,ref offset);
+-                Destroy(mesh);
++                try{
++                    skin.BakeMesh(mesh,true);
++                    var parts=new[]{new Part(mesh,skin.transform)};
++                    string destination=path+"-"+side+".obj";
++                    jobs.Add(()=>Export(destination,parts));
++                }finally{Destroy(mesh);}
+             }
+             cost.key=key;
+             cost.meshMs=1000*(Time.realtimeSinceStartupAsDouble-cost.begin);
+@@ -558,8 +568,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                     cam.Render();
+                     RenderTexture.active=rt;
+                     pixels.ReadPixels(new Rect(0,0,960,600),0,0);
+-                    pixels.Apply();
+-                    File.WriteAllBytes(path+"-"+suffix+".png",pixels.EncodeToPNG());
++                    var bytes=pixels.GetRawTextureData();
++                    var format=pixels.graphicsFormat;
++                    jobs.Add(()=>File.WriteAllBytes(path+"-"+suffix+".png",
++                        ImageConversion.EncodeArrayToPNG(bytes,format,960,600)));
+                 }
+                 Overlay=false;
+                 Shot("desk");
+@@ -600,20 +612,36 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 Destroy(cam.gameObject);
+                 Destroy(pixels);
+             }
++            pending.Enqueue(Task.Run(()=>{foreach(var job in jobs)job();}));
+             cost.end=Time.realtimeSinceStartupAsDouble;
+             output.WriteLine(JsonUtility.ToJson(cost));
+         }
+-        static void Export(StreamWriter f,Mesh mesh,Transform transform,ref int first)
++        readonly struct Part
++        {
++            public readonly Vector3[] vertices;
++            public readonly int[] triangles;
++            public Part(Mesh mesh,Transform transform)
++            {
++                vertices=mesh.vertices;
++                for(int i=0;i<vertices.Length;i++)vertices[i]=transform.TransformPoint(vertices[i]);
++                triangles=mesh.triangles;
++            }
++        }
++        static void Export(string path,IEnumerable<Part> parts)
+         {
+-            var v=mesh.vertices;
+-            foreach(var x in v)
++            using(var f=new StreamWriter(path,false))
+             {
+-                Vector3 w=transform.TransformPoint(x);
+-                f.WriteLine(FormattableString.Invariant($"v {w.x:R} {w.y:R} {w.z:R}"));
++                int first=1;
++                foreach(var part in parts)
++                {
++                    foreach(var w in part.vertices)
++                        f.WriteLine(FormattableString.Invariant($"v {w.x:R} {w.y:R} {w.z:R}"));
++                    var index=part.triangles;
++                    for(int i=0;i<index.Length;i+=3)
++                        f.WriteLine($"f {first+index[i]} {first+index[i+1]} {first+index[i+2]}");
++                    first+=part.vertices.Length;
++                }
+             }
+-            var index=mesh.triangles;
+-            for(int i=0;i<index.Length;i+=3) f.WriteLine($"f {first+index[i]} {first+index[i+1]} {first+index[i+2]}");
+-            first+=v.Length;
+         }
+     }
+ }

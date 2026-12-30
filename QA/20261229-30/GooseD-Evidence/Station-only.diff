@@ -1,0 +1,573 @@
+diff --git a/Assets/GooseCove/Station.meta b/Assets/GooseCove/Station.meta
+new file mode 100644
+index 00000000..08693992
+--- /dev/null
++++ b/Assets/GooseCove/Station.meta
+@@ -0,0 +1,8 @@
++fileFormatVersion: 2
++guid: 4cacacb689163204a91b54bcf6629195
++folderAsset: yes
++DefaultImporter:
++  externalObjects: {}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/GooseCove/Station/BreakfastStation.cs b/Assets/GooseCove/Station/BreakfastStation.cs
+new file mode 100644
+index 00000000..6cce934f
+--- /dev/null
++++ b/Assets/GooseCove/Station/BreakfastStation.cs
+@@ -0,0 +1,133 @@
++using System;
++using UnityEngine;
++using UnityEngine.SceneManagement;
++using Neuralife.Wheelchair;
++using GooseCove.Breakfast;
++
++namespace GooseCove.Station
++{
++    // D has no driving API. C grants a ticket and remains the only owner of station transitions.
++    public sealed class BreakfastStation : IStationTask
++    {
++        readonly WheelchairIndoor chair;
++        readonly bool synthetic;
++        readonly string runId=Guid.NewGuid().ToString("N");
++        readonly GameObject root;
++        StationState ticket;
++        StationResult last;
++        bool closed;
++        long lastMs;
++        readonly Renderer[] referenceMarkers = new Renderer[2];
++        readonly bool[] previousVisibility = new bool[2];
++        public BreakfastTable Table { get; private set; }
++        public bool HandsFree => !Table || !Table.Game.Busy;
++        public bool Pending => Table && Table.Game.Busy;
++
++        BreakfastStation(WheelchairIndoor room,bool fixture)
++        {
++            chair=room;
++            synthetic=fixture;
++            root=new GameObject("Goose breakfast · D");
++            root.SetActive(false);
++            SceneManager.MoveGameObjectToScene(root,room.gameObject.scene);
++        }
++
++        public static BreakfastStation Enter(WheelchairIndoor room,bool synthetic=false)
++        {
++            if (!room || !room.profile.IsE50 || room.AtTable || !room.Task.Docked || room.Authorized)
++                return null;
++            var s=room.Current;
++            if (!s.fresh || s.phase!="docked" || !s.docked || string.IsNullOrEmpty(s.session)) return null;
++            var module=new BreakfastStation(room,synthetic);
++            if (room.TryEnterTask(module,module.root,s.session)) return module;
++            UnityEngine.Object.Destroy(module.root);
++            return null;
++        }
++
++        static bool Valid(StationState s) => s.phase=="table" && s.vehicleId=="E50" &&
++            s.fresh && s.driveLocked && s.docked;
++
++        public void Begin(StationState state)
++        {
++            if (!Valid(state) || closed || Table) throw new InvalidOperationException("Invalid station ticket");
++            ticket=state;
++            Transform desk=chair.transform.Find("Table");
++            var camera=Camera.main;
++            if (!desk || !camera || camera.gameObject.scene!=root.scene)
++                throw new InvalidOperationException("Missing host table or camera");
++            var pos=desk.position;
++            pos.y=chair.profile.tableHeight+.002f;
++            // Driver faces world +X. Suppress only the two old visual guides for this ticket.
++            string[] names={"Cup reference","Placement pad"};
++            for(int i=0;i<names.Length;i++)
++            {
++                var marker=chair.transform.Find(names[i]);
++                if (!marker || !marker.TryGetComponent(out Renderer r)) continue;
++                referenceMarkers[i]=r;
++                previousVisibility[i]=r.forceRenderingOff;
++                r.forceRenderingOff=true;
++            }
++            var direction=desk.rotation*Quaternion.Euler(0,90,0);
++            root.transform.SetPositionAndRotation(pos-direction*Vector3.forward*.056f,direction);
++            Table=root.AddComponent<BreakfastTable>();
++            Table.OpenStation(camera,runId,state.session,state.epoch,ReadTicket,synthetic);
++        }
++
++        DockFrame ReadTicket(long now)
++        {
++            lastMs=now;
++            var s=chair ? chair.Current : default;
++            // This is a local read time. C supplies its own source freshness and epoch.
++            return new DockFrame {
++                version="1.0",kind="dock",source="C",vehicleId=s.vehicleId,
++                runId=runId,session=s.session,epoch=s.epoch,seq=now+1,sourceTime=now,
++                sourceUnit="ms",receivedTime=now*.001,clock="UnityRealtime",
++                phase="docked",docked=s.docked,driveLocked=s.driveLocked,fresh=Valid(s)
++            };
++        }
++
++        internal void SimulatePointer(long now,Vector2 mouse,bool down,bool held,bool up)
++        {
++            if (!synthetic || closed || !Table) return;
++            Table.Pointer(now,mouse,down,held,up,false);
++        }
++
++        public StationResult Result
++        {
++            get
++            {
++                if (closed || !Table || Table.Game==null) return last;
++                var g=Table.Game;
++                var r=g.Dock.Result;
++                last=new StationResult {
++                    session=ticket.session,epoch=ticket.epoch,task="breakfast",layout=g.Layout.ToString(),
++                    seed=g.Seed,attempt=g.Attempts,objectId=((int)Food.Cup).ToString(),
++                    hand=g.Hand==1?"Right":"Left",holdId=g.Ticket.ToString(),
++                    handsFree=HandsFree,pending=Pending,
++                    status=r==null?"active":r.status=="ended"?"completed":"aborted",
++                    reason=r?.reason??""
++                };
++                return last;
++            }
++        }
++
++        public void Pause() { /* C calls Cancel with the specific reason immediately after Pause. */ }
++        public void Cancel(string reason)
++        {
++            if (Table && Table.Game!=null)
++                Table.Game.Abort(reason,Math.Max(lastMs,BreakfastTable.Now));
++        }
++        public void Exit()
++        {
++            if (closed) return;
++            for(int i=0;i<referenceMarkers.Length;i++)
++                if(referenceMarkers[i]) referenceMarkers[i].forceRenderingOff=previousVisibility[i];
++            last=Result;
++            closed=true;
++        }
++        public void ResetTask()
++        {
++            if (root) UnityEngine.Object.Destroy(root);
++        }
++    }
++}
+diff --git a/Assets/GooseCove/Station/BreakfastStation.cs.meta b/Assets/GooseCove/Station/BreakfastStation.cs.meta
+new file mode 100644
+index 00000000..92aa5471
+--- /dev/null
++++ b/Assets/GooseCove/Station/BreakfastStation.cs.meta
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: 80bbb30adb7b84c488cc6a53814a1adb
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/GooseCove/Station/BreakfastStationEntry.cs b/Assets/GooseCove/Station/BreakfastStationEntry.cs
+new file mode 100644
+index 00000000..32d8b79f
+--- /dev/null
++++ b/Assets/GooseCove/Station/BreakfastStationEntry.cs
+@@ -0,0 +1,75 @@
++using System;
++using UnityEngine;
++using UnityEngine.SceneManagement;
++using Neuralife.Wheelchair;
++
++namespace GooseCove.Station
++{
++    // Explicit desktop demo opt-in only. Other wheelchair entries stay untouched.
++    public sealed class BreakfastStationEntry : MonoBehaviour
++    {
++        WheelchairIndoor room;
++        BreakfastStation task;
++        string message;
++        float until;
++
++        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
++        static void Register()
++        {
++            SceneManager.sceneLoaded-=SceneReady;
++            if (Array.IndexOf(Environment.GetCommandLineArgs(),"--goose-station")>=0)
++                SceneManager.sceneLoaded+=SceneReady;
++        }
++        static void SceneReady(Scene scene,LoadSceneMode mode)
++        {
++            if (scene.name!="WheelchairIndoor") return;
++            var chair=FindObjectOfType<WheelchairIndoor>();
++            bool check=Application.isBatchMode &&
++                Array.IndexOf(Environment.GetCommandLineArgs(),"--check-goose-entry")>=0;
++            if (!chair || !chair.profile.IsE50 || chair.gameObject.scene!=scene)
++            {
++                if (check) { Debug.LogError("Breakfast entry missing E50 room"); Application.Quit(2); }
++                return;
++            }
++            var host=new GameObject("Breakfast station entry");
++            SceneManager.MoveGameObjectToScene(host,scene);
++            var entry=host.AddComponent<BreakfastStationEntry>();
++            entry.room=chair;
++            if (check) entry.StartCoroutine(entry.VerifyStartup());
++        }
++
++        // Dedicated Windows batch check. Never start an order, grip a stick or advance the chair.
++        System.Collections.IEnumerator VerifyStartup()
++        {
++            enabled=false;
++            for (int i=0;i<8;i++) yield return null;
++            var eye=Camera.main;
++            bool ready=room && room.isActiveAndEnabled && room.profile.IsE50 && eye &&
++                eye.gameObject.scene==gameObject.scene && room.transform.Find("Table") &&
++                !room.Authorized && !room.AtTable && task==null;
++            Debug.Log("Breakfast entry check: "+(ready ? "PASS E50, camera, table, no drive authority, no order" : "FAIL"));
++            Application.Quit(ready ? 0 : 2);
++        }
++        void Update()
++        {
++            if (!room || room.AtTable) return;
++            if (task!=null)
++            {
++                message=task.Result.status=="completed"?"Breakfast served  |  Drive still locked":"Order cancelled  |  Drive still locked";
++                until=Time.unscaledTime+3;
++                task=null;
++            }
++            if (Input.GetKeyDown(KeyCode.B))
++            {
++                task=BreakfastStation.Enter(room);
++                if (task==null) { message="Dock and release the joystick first"; until=Time.unscaledTime+2; }
++            }
++        }
++        void OnGUI()
++        {
++            if (!room || room.AtTable || room.Authorized) return;
++            GUI.Box(new Rect(Screen.width*.5f-205,Screen.height-65,410,40),
++                Time.unscaledTime<until ? message : "B   Breakfast order after docking  |  E50 simulation");
++        }
++    }
++}
+diff --git a/Assets/GooseCove/Station/BreakfastStationEntry.cs.meta b/Assets/GooseCove/Station/BreakfastStationEntry.cs.meta
+new file mode 100644
+index 00000000..6b0ab1d0
+--- /dev/null
++++ b/Assets/GooseCove/Station/BreakfastStationEntry.cs.meta
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: 1a79a8bd0bc9fbd4c8e22e03cb72ac62
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/GooseCove/Station/Editor.meta b/Assets/GooseCove/Station/Editor.meta
+new file mode 100644
+index 00000000..83f03b77
+--- /dev/null
++++ b/Assets/GooseCove/Station/Editor.meta
+@@ -0,0 +1,8 @@
++fileFormatVersion: 2
++guid: b51abcfe5231f0d4a9f92a6f7a624bde
++folderAsset: yes
++DefaultImporter:
++  externalObjects: {}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/GooseCove/Station/Editor/Neuralife.GooseCove.Station.Editor.asmdef b/Assets/GooseCove/Station/Editor/Neuralife.GooseCove.Station.Editor.asmdef
+new file mode 100644
+index 00000000..1bc65d4e
+--- /dev/null
++++ b/Assets/GooseCove/Station/Editor/Neuralife.GooseCove.Station.Editor.asmdef
+@@ -0,0 +1,4 @@
++{
++    "name": "Neuralife.GooseCove.Station.Editor",
++    "includePlatforms": ["Editor"]
++}
+diff --git a/Assets/GooseCove/Station/Editor/Neuralife.GooseCove.Station.Editor.asmdef.meta b/Assets/GooseCove/Station/Editor/Neuralife.GooseCove.Station.Editor.asmdef.meta
+new file mode 100644
+index 00000000..4eaca6b5
+--- /dev/null
++++ b/Assets/GooseCove/Station/Editor/Neuralife.GooseCove.Station.Editor.asmdef.meta
+@@ -0,0 +1,7 @@
++fileFormatVersion: 2
++guid: 70a7c10eaafa8544f882569b4fc1f975
++AssemblyDefinitionImporter:
++  externalObjects: {}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/GooseCove/Station/Editor/StationBuild.cs b/Assets/GooseCove/Station/Editor/StationBuild.cs
+new file mode 100644
+index 00000000..70c483b5
+--- /dev/null
++++ b/Assets/GooseCove/Station/Editor/StationBuild.cs
+@@ -0,0 +1,28 @@
++using System;
++using System.IO;
++using UnityEditor;
++using UnityEditor.Build.Reporting;
++using UnityEngine;
++
++namespace GooseCove.Station
++{
++    public static class StationBuild
++    {
++        public static void Windows()
++        {
++            string[] args=Environment.GetCommandLineArgs();
++            int i=Array.IndexOf(args,"-gooseOutput");
++            if (!Application.isBatchMode || i<0 || i+1>=args.Length || !Path.IsPathRooted(args[i+1]))
++                throw new ArgumentException("Expected -gooseOutput with an absolute path");
++            string file=Path.GetFullPath(args[i+1]), folder=Path.GetDirectoryName(file);
++            if (Directory.Exists(folder) || !file.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))
++                throw new IOException("Use a new output directory");
++            Directory.CreateDirectory(folder);
++            var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions {
++                scenes=new[]{"Assets/Neuralife/Wheelchair/WheelchairIndoor.unity"},
++                locationPathName=file,target=BuildTarget.StandaloneWindows64
++            });
++            if(report.summary.result!=BuildResult.Succeeded) throw new IOException("E50 breakfast build failed");
++        }
++    }
++}
+diff --git a/Assets/GooseCove/Station/Editor/StationBuild.cs.meta b/Assets/GooseCove/Station/Editor/StationBuild.cs.meta
+new file mode 100644
+index 00000000..7b46b889
+--- /dev/null
++++ b/Assets/GooseCove/Station/Editor/StationBuild.cs.meta
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: b8ff26efcae53654d8b2f5d797f6e11b
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/GooseCove/Station/Neuralife.GooseCove.Station.asmdef b/Assets/GooseCove/Station/Neuralife.GooseCove.Station.asmdef
+new file mode 100644
+index 00000000..fcfc3e41
+--- /dev/null
++++ b/Assets/GooseCove/Station/Neuralife.GooseCove.Station.asmdef
+@@ -0,0 +1,5 @@
++{
++  "name": "Neuralife.GooseCove.Station",
++  "rootNamespace": "GooseCove.Station",
++  "references": ["Neuralife.GooseCove.Breakfast", "Neuralife.Wheelchair"]
++}
+diff --git a/Assets/GooseCove/Station/Neuralife.GooseCove.Station.asmdef.meta b/Assets/GooseCove/Station/Neuralife.GooseCove.Station.asmdef.meta
+new file mode 100644
+index 00000000..6f2ff2a2
+--- /dev/null
++++ b/Assets/GooseCove/Station/Neuralife.GooseCove.Station.asmdef.meta
+@@ -0,0 +1,7 @@
++fileFormatVersion: 2
++guid: c5ce956fb31d4c443816343056820c96
++AssemblyDefinitionImporter:
++  externalObjects: {}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/Neuralife/Wheelchair/Tests/Play/BreakfastStationTests.cs b/Assets/Neuralife/Wheelchair/Tests/Play/BreakfastStationTests.cs
+new file mode 100644
+index 00000000..a242d67c
+--- /dev/null
++++ b/Assets/Neuralife/Wheelchair/Tests/Play/BreakfastStationTests.cs
+@@ -0,0 +1,170 @@
++using System.Collections;
++using System.Linq;
++using System.Reflection;
++using NUnit.Framework;
++using UnityEngine;
++using UnityEngine.TestTools;
++
++namespace Neuralife.Wheelchair.Tests
++{
++    public partial class IndoorTests
++    {
++        static readonly string[] BreakfastOutcomes = { "completed", "focus", "expired" };
++
++        static void CaptureBreakfast(Camera eye,Component table)
++        {
++            string[] args=System.Environment.GetCommandLineArgs();
++            int i=System.Array.IndexOf(args,"-stationEvidence");
++            if (i<0 || i+1>=args.Length) return;
++            var previous=eye.targetTexture;
++            var active=RenderTexture.active;
++            var target=new RenderTexture(1440,810,24) { antiAliasing=4 };
++            var image=new Texture2D(1440,810,TextureFormat.RGB24,false);
++            try
++            {
++                eye.targetTexture=target;
++                table.SendMessage("LateUpdate");
++                Canvas.ForceUpdateCanvases();
++                eye.Render();
++                RenderTexture.active=target;
++                image.ReadPixels(new Rect(0,0,1440,810),0,0);
++                image.Apply();
++                System.IO.File.WriteAllBytes(args[i+1],image.EncodeToPNG());
++            }
++            finally
++            {
++                RenderTexture.active=active;
++                eye.targetTexture=previous;
++                target.Release();
++                Object.Destroy(image);
++                Object.Destroy(target);
++            }
++        }
++
++        // Exercise the optional D adapter without adding D to the chair test assembly references.
++        [UnityTest]
++        public IEnumerator BreakfastStationRoundTrip([ValueSource(nameof(BreakfastOutcomes))] string scenario)
++        {
++            yield return LoadE50();
++            var adapter = System.Type.GetType("GooseCove.Station.BreakfastStation, Neuralife.GooseCove.Station", true);
++            var enter = adapter.GetMethod("Enter", BindingFlags.Static | BindingFlags.Public);
++            var pointer = adapter.GetMethod("SimulatePointer", BindingFlags.Instance | BindingFlags.NonPublic);
++            Assert.IsNotNull(enter);
++            Assert.IsNotNull(pointer);
++            IStationTask Enter() => (IStationTask)enter.Invoke(null, new object[] { room, true });
++            var original = Physics.simulationMode;
++            try
++            {
++                Physics.simulationMode = SimulationMode.Script;
++                WithMouse(step =>
++                {
++                    Assert.IsNull(Enter(), "The moving or undocked vehicle cannot issue a breakfast ticket");
++                    Assert.IsFalse(room.AtTable);
++                    DriveToTable(step, out var parked, false);
++                    step(Vector2.zero, false);
++                    var rotation = axle.rotation;
++                    var camera = Camera.main;
++                    var cameraCount = Camera.allCamerasCount;
++                    var marker=room.transform.Find("Cup reference").GetComponent<Renderer>();
++                    var wasHidden=marker.forceRenderingOff;
++                    var station = Enter();
++                    Assert.IsNotNull(station);
++                    Assert.IsTrue(marker.forceRenderingOff);
++                    room.SendMessage("LateUpdate");
++                    var ticket = room.Current;
++                    Assert.IsTrue(ticket.fresh && ticket.docked && ticket.driveLocked && room.AtTable);
++                    Assert.AreEqual("E50", ticket.vehicleId);
++                    Assert.AreEqual("table", ticket.phase);
++                    Assert.IsNull(room.Cup.Options, "C's own cup task must not start");
++                    Assert.AreSame(camera, Camera.main);
++                    Assert.AreEqual(cameraCount, Camera.allCamerasCount);
++                    var table = (Component)adapter.GetProperty("Table").GetValue(station);
++                    var game = table.GetType().GetProperty("Game").GetValue(table);
++                    var rules = game.GetType();
++                    Assert.AreEqual(5, rules.GetField("Level").GetValue(game));
++                    Assert.AreEqual("Synthetic", rules.GetField("Input").GetValue(game).ToString());
++                    object Value(string name) => rules.GetProperty(name).GetValue(game);
++                    Vector2 Project(object point, int? height = null)
++                    {
++                        int Axis(string name) => (int)point.GetType().GetField(name).GetValue(point);
++                        var mm = new Vector3(Axis("X"), height ?? Axis("Y"), Axis("Z"));
++                        var pixel = camera.WorldToScreenPoint(table.transform.TransformPoint(mm * .001f));
++                        Assert.IsTrue(pixel.z > 0 && camera.pixelRect.Contains(pixel), $"Offscreen {mm} at {pixel}");
++                        return pixel;
++                    }
++                    var cup = Project(rules.GetField("Cup").GetValue(game), 80);
++                    var target = Project(rules.GetMethod("Area").Invoke(game, new[] { Value("Target") }));
++                    long now = (long)(Time.realtimeSinceStartupAsDouble * 1000);
++                    void Send(Vector2 p, bool down = false, bool held = true, bool up = false)
++                    {
++                        now += 20;
++                        pointer.Invoke(station, new object[] { now, p, down, held, up });
++                    }
++                    Send(cup, true);
++                    Assert.AreEqual("Holding", Value("State").ToString(), $"Cup pixel {cup}, {Value("Reason")}");
++                    for (int i = 0; i < 12; i++) Send(cup);
++                    Assert.AreEqual(true, Value("Lifted"));
++                    Assert.IsFalse(station.HandsFree);
++                    // A drive request cannot override a held order.
++                    room.Advance(new DriveSample { Axis = Vector2.one, Confirm = true, Valid = true },
++                        "Desktop", "BuildOutput/Wheelchair");
++                    Assert.IsTrue(room.AtTable && room.Current.driveLocked && !room.Authorized);
++                    Assert.AreEqual(parked, axle.position);
++                    Assert.AreEqual(rotation, axle.rotation);
++                    if (scenario == "completed")
++                    {
++                        Send(target);
++                        Assert.AreEqual(true, Value("Inside"), $"Target pixel {target}, {Value("Reason")}");
++                        Send(target, false, false, true);
++                        Assert.AreEqual("Settling", Value("State").ToString());
++                        Assert.IsTrue(station.Pending);
++                        Assert.AreEqual(0, Value("Count"));
++                        step(Vector2.zero, false);
++                        Assert.IsTrue(room.AtTable && !room.Authorized, "C must wait for settling");
++                        for (int i = 0; i < 25; i++) Send(target, false, false);
++                        var result = station.Result;
++                        CaptureBreakfast(camera,table);
++                        Assert.AreEqual("completed", result.status, result.reason);
++                        Assert.AreEqual(ticket.session, result.session);
++                        Assert.AreEqual(ticket.epoch, result.epoch);
++                        Assert.AreEqual(1, result.attempt);
++                        Assert.AreEqual(1, Value("Count"));
++                        Assert.IsTrue(result.handsFree && !result.pending && station.HandsFree && !station.Pending);
++                        step(Vector2.zero, false);
++                    }
++                    else
++                    {
++                        if (scenario == "focus")
++                        {
++                            room.SendMessage("OnApplicationFocus", false);
++                            room.SendMessage("OnApplicationFocus", true);
++                        }
++                        else room.Advance(new DriveSample { Valid = true, Age = 10 }, "Desktop", "BuildOutput/Wheelchair");
++                        Assert.AreEqual("Aborted", Value("State").ToString());
++                        Assert.AreEqual(0, Value("Count"));
++                        Assert.AreEqual(false, Value("Busy"));
++                    }
++                    Assert.IsFalse(room.AtTable || room.Authorized);
++                    Assert.AreEqual(wasHidden,marker.forceRenderingOff);
++                    Assert.IsTrue(!table || !table.gameObject.activeInHierarchy);
++                    Assert.AreSame(camera, Camera.main);
++                    Assert.AreEqual(cameraCount, Camera.allCamerasCount);
++                    step(Vector2.up, false, count: 5);
++                    Assert.IsFalse(room.Authorized);
++                    Assert.AreEqual(parked, axle.position);
++                    Assert.AreEqual(rotation, axle.rotation);
++                    room.FlushTrial();
++                    var rows = ReadLog("station-index.ndjson").Trim().Split('\n')
++                        .Select(x => JsonUtility.FromJson<StationEvent>(x)).ToArray();
++                    Assert.AreEqual(1, rows.Count(x => x.kind == "enter" && x.reason == "D"));
++                    Assert.IsTrue(rows.Any(x => x.kind == "locked"));
++                    Assert.IsTrue(rows.Where(x => x.kind == "locked").All(x => x.driveLocked && x.axle == parked));
++                    Assert.AreEqual(1, rows.Count(x => x.kind == (scenario == "completed" ? "exit" : "cancel")));
++                    Assert.IsFalse(rows.Any(x => x.kind == "reauthorized" || x.kind == "first_motion"));
++                    Debug.Log($"BreakfastStation {scenario}: {Value("Count")} confirmed, camera unchanged, axle {parked:F5}, no reauthorization.");
++                }, true);
++            }
++            finally { Physics.simulationMode = original; }
++        }
++    }
++}
+diff --git a/Assets/Neuralife/Wheelchair/Tests/Play/BreakfastStationTests.cs.meta b/Assets/Neuralife/Wheelchair/Tests/Play/BreakfastStationTests.cs.meta
+new file mode 100644
+index 00000000..4b985e01
+--- /dev/null
++++ b/Assets/Neuralife/Wheelchair/Tests/Play/BreakfastStationTests.cs.meta
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: f28cca7e87474cd4bf722009080cb7a0
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData:
++  assetBundleName:
++  assetBundleVariant:

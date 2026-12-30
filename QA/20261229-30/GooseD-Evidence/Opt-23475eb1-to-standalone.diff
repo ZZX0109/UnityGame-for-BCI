@@ -1,0 +1,703 @@
+diff --git a/Assets/GooseCove/Breakfast/Runtime/BreakfastDock.cs b/Assets/GooseCove/Breakfast/Runtime/BreakfastDock.cs
+index c36b6e33..08ee1fbf 100644
+--- a/Assets/GooseCove/Breakfast/Runtime/BreakfastDock.cs
++++ b/Assets/GooseCove/Breakfast/Runtime/BreakfastDock.cs
+@@ -18,7 +18,7 @@ namespace GooseCove.Breakfast
+         public string runId, session, sourceUnit, clock, source, version, kind;
+         public long epoch, seq;
+         public double sourceTime, receivedTime;
+-        public string task, layout, status, reason, holdId, mode, input, permit;
++        public string task, layout, status, reason, holdId, mode;
+         public int seed, attempt, objectId;
+         public bool handsFree, pending, simulated;
+     }
+diff --git a/Assets/GooseCove/Breakfast/Runtime/BreakfastFacts.cs.meta b/Assets/GooseCove/Breakfast/Runtime/BreakfastFacts.cs.meta
+index 0c31c4a9..487c4d5b 100644
+--- a/Assets/GooseCove/Breakfast/Runtime/BreakfastFacts.cs.meta
++++ b/Assets/GooseCove/Breakfast/Runtime/BreakfastFacts.cs.meta
+@@ -6,6 +6,6 @@ MonoImporter:
+   defaultReferences: []
+   executionOrder: 0
+   icon: {instanceID: 0}
+-  userData:
+-  assetBundleName:
+-  assetBundleVariant:
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/GooseCove/Breakfast/Runtime/BreakfastHud.cs b/Assets/GooseCove/Breakfast/Runtime/BreakfastHud.cs
+index cd88cd26..1846b5c3 100644
+--- a/Assets/GooseCove/Breakfast/Runtime/BreakfastHud.cs
++++ b/Assets/GooseCove/Breakfast/Runtime/BreakfastHud.cs
+@@ -1,5 +1,8 @@
+ using UnityEngine;
+ using UnityEngine.SceneManagement;
++using UnityEngine.UI;
++using System.Collections.Generic;
++using Label = UnityEngine.UI.Text;
+ 
+ namespace GooseCove.Breakfast
+ {
+@@ -8,18 +11,78 @@ namespace GooseCove.Breakfast
+         const int Cocoa=0x55331f, Roast=0x80502c, Cream=0xfff9e9, Mint=0x147968, Aqua=0xb8e5ce,
+             Gold=0xffc844, Peach=0xffe7bd, Coral=0xb7432d;
+         Font font;
+-        GUIStyle type;
++        Canvas canvas;
++        Sprite rounded;
++        Texture2D mask;
++        readonly List<Image> shapes = new List<Image>();
++        readonly List<Label> labels = new List<Label>();
++        int order, shapeCount, labelCount;
++        bool modal, down, up;
++        Rect pressed;
++        Vector2 pointer;
+         long feedbackUntil;
+-        float Scale => Mathf.Min(Screen.width/1440f,Screen.height/810f);
+-        Vector2 Corner => new Vector2((Screen.width-1440*Scale)*.5f,(Screen.height-810*Scale)*.5f);
++        float Scale => Mathf.Min(view.Eye.pixelWidth/1440f,view.Eye.pixelHeight/810f);
++        Vector2 Corner => new Vector2((view.Eye.pixelWidth-1440*Scale)*.5f,(view.Eye.pixelHeight-810*Scale)*.5f);
+ 
+         static Color C(int hex, byte a=255) => new Color32((byte)(hex>>16),(byte)(hex>>8),(byte)hex,a);
+ 
+-        static void Fill(float x,float y,float w,float h,int color,float radius=0,byte alpha=255)
+-            => GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,
+-                true,0,C(color,alpha),0,radius);
+-        static void Dot(float x,float y,float r,int c) => Fill(x-r,y-r,r*2,r*2,c,r);
+-        static void Card(float x,float y,float w,float h,int c= Cream,float r=23)
++        void CreateHud()
++        {
++            var go = new GameObject("Order",typeof(RectTransform),typeof(Canvas));
++            go.transform.SetParent(props,false);
++            canvas=go.GetComponent<Canvas>();
++            canvas.renderMode=RenderMode.ScreenSpaceCamera;
++            canvas.worldCamera=view.Eye;
++            canvas.planeDistance=.2f;
++            canvas.sortingOrder=15;
++            font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei UI","Microsoft YaHei","SimHei","Arial"},26);
++            mask=new Texture2D(66,66,TextureFormat.RGBA32,false) { wrapMode=TextureWrapMode.Clamp };
++            for(int y=0;y<66;y++)
++            for(int x=0;x<66;x++)
++            {
++                var d=new Vector2(Mathf.Max(0,Mathf.Abs(x-32.5f)-1),Mathf.Max(0,Mathf.Abs(y-32.5f)-1));
++                mask.SetPixel(x,y,new Color(1,1,1,Mathf.Clamp01(32.5f-d.magnitude)));
++            }
++            mask.Apply(false,true);
++            rounded=Sprite.Create(mask,new Rect(0,0,66,66),Vector2.one*.5f,100,0,
++                SpriteMeshType.FullRect,Vector4.one*32);
++        }
++
++        // Pool by graphic type. Only changes of order, size, text or colour dirty the canvas.
++        T GraphicAt<T>(List<T> pool,int index,float x,float y,float w,float h) where T:Graphic
++        {
++            if (index==pool.Count)
++            {
++                var go=new GameObject(typeof(T).Name,typeof(RectTransform),typeof(CanvasRenderer));
++                go.transform.SetParent(canvas.transform,false);
++                var g=go.AddComponent<T>();
++                g.raycastTarget=false;
++                g.rectTransform.pivot=g.rectTransform.anchorMin=g.rectTransform.anchorMax=Vector2.up;
++                pool.Add(g);
++            }
++            var element=pool[index];
++            if (!element.gameObject.activeSelf) element.gameObject.SetActive(true);
++            var t=element.rectTransform;
++            if(t.GetSiblingIndex()!=order) t.SetSiblingIndex(order);
++            order++;
++            Vector2 position=Corner+new Vector2(x,y)*Scale;
++            position.y=-position.y;
++            if (t.anchoredPosition!=position) t.anchoredPosition=position;
++            Vector2 size=new Vector2(w,h)*Scale;
++            if (t.sizeDelta!=size) t.sizeDelta=size;
++            return element;
++        }
++
++        void Fill(float x,float y,float w,float h,int color,float radius=0,byte alpha=255)
++        {
++            var img=GraphicAt(shapes,shapeCount++,x,y,w,h);
++            img.color=C(color,alpha);
++            img.sprite=radius>0?rounded:null;
++            img.type=radius>0?Image.Type.Sliced:Image.Type.Simple;
++            if (radius>0) img.pixelsPerUnitMultiplier=32/(radius*Scale);
++        }
++        void Dot(float x,float y,float r,int c) => Fill(x-r,y-r,r*2,r*2,c,r);
++        void Card(float x,float y,float w,float h,int c= Cream,float r=23)
+         {
+             Fill(x,y+6,w,h,0x8a491c,r,74);
+             Fill(x,y+3,w,h,0xba7544,r);
+@@ -29,25 +92,30 @@ namespace GooseCove.Breakfast
+         void Text(float x,float y,float w,float h,string s,int size,int color=Cocoa,bool bold=true,
+             TextAnchor anchor=TextAnchor.MiddleCenter)
+         {
+-            type.fontSize=size;
+-            type.fontStyle=bold ? FontStyle.Bold : FontStyle.Normal;
+-            type.normal.textColor=C(color);
+-            type.alignment=anchor;
+-            GUI.Label(new Rect(x,y,w,h),s,type);
++            var label=GraphicAt(labels,labelCount++,x,y,w,h);
++            label.font=font;
++            label.fontSize=Mathf.Max(8,Mathf.RoundToInt(size*Scale));
++            label.fontStyle=bold ? FontStyle.Bold : FontStyle.Normal;
++            label.color=C(color);
++            label.alignment=anchor;
++            label.horizontalOverflow=HorizontalWrapMode.Overflow;
++            label.verticalOverflow=VerticalWrapMode.Overflow;
++            label.text=s;
+         }
+ 
+         bool Button(int x,int y,int w,int h,string s, int bg=Mint,int fg=Cream,int size=22)
+         {
+             var rect = new Rect(x,y,w,h);
+-            bool hover = rect.Contains(Event.current.mousePosition);
++            bool hover = !modal && rect.Contains(pointer);
+             Fill(x,y+3,w,h,Cocoa,h*.4f,80);
+             Fill(x,y,w,h,bg,h*.4f);
+             if (hover) Fill(x,y,w,h,0xffffff,h*.4f,40);
+             Text(x,y-1,w,h,s,size,fg);
+-            return GUI.Button(rect,GUIContent.none,GUIStyle.none);
++            if (hover && down) pressed=rect;
++            return up && hover && pressed==rect;
+         }
+ 
+-        static void Goose(int x,int y)
++        void Goose(int x,int y)
+         {
+             Dot(x,y,32,0xf5ac32);
+             Dot(x,y-2,31,Gold);
+@@ -60,7 +128,7 @@ namespace GooseCove.Breakfast
+             Fill(x-5,y+9,7,14,Mint,3);
+         }
+ 
+-        static void SmallItem(int x,int y,bool bread)
++        void SmallItem(int x,int y,bool bread)
+         {
+             if (bread)
+             {
+@@ -108,24 +176,26 @@ namespace GooseCove.Breakfast
+             Fill(x+142,y-10,87,20,0xffd365,2,223);
+         }
+ 
+-        bool OverHud(Vector2 mouse)
++        const int ParkX=916, ParkY=294, ParkWidth=260, ParkHeight=47;
++        internal bool OverHud(Vector2 mouse)
+         {
+-            if(stationPointer)return false;
+             var p = (new Vector2(mouse.x,Screen.height-mouse.y)-Corner)/Scale;
+-            return (level==5 && new Rect(916,294,260,47).Contains(p)) ||
+-                p.y<119 || p.y>687 || (p.x>=855 && p.x<=1234 && p.y>=162 && p.y<=282);
++            return p.y<119 || p.y>687 || (p.x>=855 && p.x<=1234 && p.y>=162 && p.y<=282)
++                || (level==5 && new Rect(ParkX,ParkY,ParkWidth,ParkHeight).Contains(p));
+         }
+ 
+         string Guide()
+         {
+-            if (level==5 && !docked) return "按 D 模拟已停稳并锁定驾驶，再接单";
++            if (Game.State==Step.Complete) return "订单已完成，等待交接";
++            if (Game.State==Step.Aborted) return "订单已中止";
++            if (level==5 && station==null && !docked) return "按 D 模拟已停稳并锁定驾驶，再接单";
+             if (Now<feedbackUntil)
+             {
+                 switch(Game.Reason)
+                 {
+                     case "wrong_item": return Game.Target==Food.Cup?"这件不在本单里，先拿条纹咖啡杯":"还差一片黄油吐司";
+                     case "duplicate": return "咖啡已经送到，请拿黄油吐司";
+-                    case "early": return "松得太早了，按住杯身，等它离桌";
++                    case "early": return "松得太早了，按住物品，等它离桌";
+                     case "blocked": return "蓝盒挡住杯子了，先向右推开它";
+                     case "brace": case "brace_lost": return "先按住 Shift 扶托盘，放稳后再松开";
+                     case "bounds": case "wrong_area": case "fell": return "没放进对应区域，瞄准垫子中心再松手";
+@@ -138,7 +208,7 @@ namespace GooseCove.Breakfast
+             if (Game.State==Step.Holding)
+             {
+                 if (Game.Inside) return "位置正确，松开左键放下";
+-                if (!Game.Lifted) return "继续按住，等杯底离桌";
++                if (!Game.Lifted) return "继续按住，等物品离桌";
+                 return level==0?"把杯子放回原处":Game.Target==Food.Cup?"把指针对准绿色杯垫，再松开左键":"拖到方形吐司垫，松开左键";
+             }
+             if (level==0) return Game.Ready?"按住咖啡杯抬起，再放回杯垫":"松开左键，把指针移到咖啡杯上";
+@@ -150,18 +220,23 @@ namespace GooseCove.Breakfast
+ 
+         void Next() => Stage(level==4 && !swapped ? 4 : level==5 ? 0 : level+1);
+ 
+-        void OnGUI()
++        void Paint()
+         {
+-            if (view==null || stationPointer || external!=null || Scale<=0) return;
+-            if (type==null)
++            if (view==null || external!=null || Scale<=0) return;
++            if (!canvas) CreateHud();
++            shapeCount=labelCount=order=0;
++            if (station!=null)
+             {
+-                font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei UI","Microsoft YaHei","SimHei","Arial"},26);
+-                type=new GUIStyle {font=font,richText=false,clipping=TextClipping.Clip};
++                Card(343,692,754,82);
++                SmallItem(389,734,false);
++                Text(426,703,650,56,"E50  单杯订单   ·   "+Guide(),23,Mint);
++                return;
+             }
+-            var old=GUI.matrix;
+-            GUI.matrix=Matrix4x4.TRS(Corner,Quaternion.identity,new Vector3(Scale,Scale,1));
+-            bool modal=paused || Game.Terminal;
+-            GUI.enabled=!modal;
++            pointer=(new Vector2(Input.mousePosition.x,Screen.height-Input.mousePosition.y)-Corner)/Scale;
++            down=!Synthetic && Input.GetMouseButtonDown(0);
++            up=!Synthetic && Input.GetMouseButtonUp(0);
++            if (down) pressed=default;
++            modal=paused || Game.Terminal;
+             Card(39,29,356,80);
+             Goose(84,69);
+             Text(123,34,154,68,"鹅湾收纳社",26);
+@@ -179,7 +254,7 @@ namespace GooseCove.Breakfast
+             Ticket();
+             if (level==5)
+             {
+-                if (Button(916,294,260,47,docked?"模拟锁定中 · D 撤销":"D  模拟驻车",docked?Mint:Coral))
++                if (Button(ParkX,ParkY,ParkWidth,ParkHeight,docked?"模拟锁定中 · D 撤销":"D  模拟驻车",docked?Mint:Coral))
+                     docked=!docked;
+             }
+             bool showClassic=Application.CanStreamedLevelBeLoaded("GooseClassic");
+@@ -204,9 +279,9 @@ namespace GooseCove.Breakfast
+             Text(1197,713,69,50,"鼠标",19,Roast);
+             if (Button(1268,713,120,51,hand==1?"右手":"左手",Mint,Cream,21) && !Game.Busy)
+             { hand=1-hand; Restart(); }
+-            GUI.enabled=true;
+-            if (modal) Overlay();
+-            GUI.matrix=old;
++            if (modal) { modal=false; Overlay(); }
++            for(int i=shapeCount;i<shapes.Count;i++) if(shapes[i].gameObject.activeSelf) shapes[i].gameObject.SetActive(false);
++            for(int i=labelCount;i<labels.Count;i++) if(labels[i].gameObject.activeSelf) labels[i].gameObject.SetActive(false);
+         }
+ 
+         void Overlay()
+@@ -236,7 +311,7 @@ namespace GooseCove.Breakfast
+             Text(465,316,510,60,paused?"暂停中":win?"配单完成！":"订单已中止",36,win?Mint:Cocoa);
+             string line=paused?"恢复后从桌面重新拿取":win?
+                 Game.Count+" 件已放稳    ·    共尝试 "+Game.Attempts+" 次":"驻车许可已失效，请重新开局";
+-            if (win && level==5) line="模拟订单已保存，空手结束，等待接管";
++            if (win && level==5) line="模拟订单完成，空手结束，等待接管";
+             Text(455,392,530,53,line,23,Roast,false);
+             if (Button(487,481,209,66,"重新开始",Peach,Roast)) Restart();
+             if (Button(721,481,231,66,paused?"继续":win?(level==4&&!swapped?"交换双手":level==5?"返回练习":"下一关"):"再试一次"))
+diff --git a/Assets/GooseCove/Breakfast/Runtime/BreakfastHud.cs.meta b/Assets/GooseCove/Breakfast/Runtime/BreakfastHud.cs.meta
+index 99eb3f4f..bfc766d8 100644
+--- a/Assets/GooseCove/Breakfast/Runtime/BreakfastHud.cs.meta
++++ b/Assets/GooseCove/Breakfast/Runtime/BreakfastHud.cs.meta
+@@ -6,6 +6,6 @@ MonoImporter:
+   defaultReferences: []
+   executionOrder: 0
+   icon: {instanceID: 0}
+-  userData:
+-  assetBundleName:
+-  assetBundleVariant:
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/GooseCove/Breakfast/Runtime/BreakfastOrder.cs b/Assets/GooseCove/Breakfast/Runtime/BreakfastOrder.cs
+index 4412a770..06494dda 100644
+--- a/Assets/GooseCove/Breakfast/Runtime/BreakfastOrder.cs
++++ b/Assets/GooseCove/Breakfast/Runtime/BreakfastOrder.cs
+@@ -49,6 +49,8 @@ namespace GooseCove.Breakfast
+         public long Ticket { get; private set; }
+         public Step State { get; private set; }
+         public bool Busy => State == Step.Holding || State == Step.Settling;
++        // A local timeout cancels scoring. Only the external owner can attest to an empty hand.
++        public bool AwaitingClear { get; private set; }
+         public bool Terminal => State == Step.Aborted || State == Step.Complete;
+         public bool Blocked => Box.X - Cup.X < 145 && Layout == Layout.Blocked;
+         public Food Target => Count >= 1 && Level == 3 ? Food.Bread : Food.Cup;
+@@ -104,7 +106,7 @@ namespace GooseCove.Breakfast
+         public void Abort(string reason, long now)
+         {
+             if (Terminal) return;
+-            bool pending = Busy && Input == Source.External;
++            bool pending = AwaitingClear || Busy && Input == Source.External;
+             if (Busy) Cancel(reason, now);
+             Reason = reason;
+             State = Step.Aborted;
+@@ -149,8 +151,9 @@ namespace GooseCove.Breakfast
+             if (!s.pos.InRange) return Cancel("bounds", now);
+             if (State == Step.Waiting)
+             {
+-                if (s.motion == Motion.Open && s.open)
++                if (s.motion == Motion.Open && s.open && !s.supported)
+                 {
++                    AwaitingClear = false;
+                     Ready = true;
+                     Emit("open", now);
+                     return true;
+@@ -159,6 +162,7 @@ namespace GooseCove.Breakfast
+                 if (s.motion != Motion.Begin || s.ticket <= Ticket) return false;
+                 Ticket = s.ticket;
+                 Attempts++;
++                if (Input == Source.External && s.supported && !s.open) AwaitingClear = true;
+                 if (s.item != Target) return Reject(s.item == Food.Cup && Count > 0 ?
+                     "duplicate" : "wrong_item", now, s.item);
+                 if (Blocked) return Reject("blocked", now, s.item);
+@@ -185,6 +189,7 @@ namespace GooseCove.Breakfast
+             if (s.motion == Motion.Release)
+             {
+                 Emit("release", now);
++                if (s.open && !s.supported) AwaitingClear = false;
+                 if (!s.open || !Stable || !Lifted) return Cancel("early", now);
+                 if (!Inside || !InArea(s.pos) || !s.pos.Near(Position, 18) ||
+                     Math.Abs(s.pos.Y - Position.Y) > 20) return Cancel("wrong_area", now);
+diff --git a/Assets/GooseCove/Breakfast/Runtime/BreakfastOrder.cs.meta b/Assets/GooseCove/Breakfast/Runtime/BreakfastOrder.cs.meta
+index bcbacfcd..d53153a4 100644
+--- a/Assets/GooseCove/Breakfast/Runtime/BreakfastOrder.cs.meta
++++ b/Assets/GooseCove/Breakfast/Runtime/BreakfastOrder.cs.meta
+@@ -6,6 +6,6 @@ MonoImporter:
+   defaultReferences: []
+   executionOrder: 0
+   icon: {instanceID: 0}
+-  userData:
+-  assetBundleName:
+-  assetBundleVariant:
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/GooseCove/Breakfast/Runtime/BreakfastTable.cs b/Assets/GooseCove/Breakfast/Runtime/BreakfastTable.cs
+index 4cf9fdf4..17c89c57 100644
+--- a/Assets/GooseCove/Breakfast/Runtime/BreakfastTable.cs
++++ b/Assets/GooseCove/Breakfast/Runtime/BreakfastTable.cs
+@@ -6,6 +6,7 @@ using UnityEngine.SceneManagement;
+ using static UnityEngine.Mathf;
+ 
+ [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Neuralife.GooseCove.Breakfast.PlayMode")]
++[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Neuralife.GooseCove.Station")]
+ 
+ namespace GooseCove.Breakfast
+ {
+@@ -25,6 +26,7 @@ namespace GooseCove.Breakfast
+         public static long Now => (long)(Time.realtimeSinceStartupAsDouble*1000);
+         BreakfastView view;
+         BreakfastFacts external;
++        Func<long,DockFrame> station;
+         Camera sharedCamera;
+         string session;
+         Transform props;
+@@ -52,31 +54,39 @@ namespace GooseCove.Breakfast
+             epoch=mappedEpoch;
+         }
+ 
+-#if UNITY_EDITOR
+-        public void MarkSyntheticStation(){if(!props)Synthetic=true;}
+-#endif
+-        bool stationPointer;
+-        // Reuse the standalone mouse exercise. Only C supplies the parking permit.
+-        public void BindStationPointer(Camera eye,string id,string stationSession,long stationEpoch)
++        public bool ReceiveDock(DockFrame frame, long now)
+         {
+-            BindExternal(eye,id,stationSession,stationEpoch);
+-            firstLevel=5;
+-            stationPointer=true;
+-            Start();
++            if (!isActiveAndEnabled || external == null || Game.Dock == null || Game.Terminal) return false;
++            bool ok = Game.Dock.Receive(frame,now*.001);
++            Game.Tick(now);
++            return ok;
+         }
+ 
+-        public void StationPointer(long now,Vector2 position,bool down,bool held,bool up)
++        // Separate from BindExternal: C provides the permit and camera, the pointer remains
++        // a training proxy. External grasp frames and simulated permits stay disabled.
++        internal void OpenStation(Camera eye,string id,string mappedSession,long mappedEpoch,
++            Func<long,DockFrame> current,bool synthetic)
+         {
+-            if(!stationPointer || Game.Terminal || !Game.Tick(now))return;
+-            Pointer(now,position,down,held,up,false);
++            BindExternal(eye,id,mappedSession,mappedEpoch);
++            station=current ?? throw new ArgumentNullException(nameof(current));
++            Synthetic=synthetic;
++            firstLevel=5;
++            Start();
++            if (!CheckStation(Now)) throw new InvalidOperationException("Missing locked station");
+         }
+ 
+-        public bool ReceiveDock(DockFrame frame, long now)
++        bool CheckStation(long now)
+         {
+-            if (!isActiveAndEnabled || (!stationPointer && external == null) || Game==null || Game.Dock == null || Game.Terminal) return false;
+-            bool ok = Game.Dock.Receive(frame,now*.001);
+-            Game.Tick(now);
+-            return ok;
++            if (Game.Terminal) return false;
++            DockFrame frame=station(now);
++            if (frame.session!=session || frame.epoch!=epoch || frame.runId!=RunId ||
++                !frame.docked || !frame.fresh || !frame.driveLocked)
++            {
++                Game.Abort("dock_lost",now);
++                return false;
++            }
++            Game.Dock.Receive(frame,now*.001);
++            return Game.Tick(now);
+         }
+ 
+         public bool Read(BreakfastFacts.Frame frame, long sampledMs, long now, bool contact)
+@@ -87,7 +97,7 @@ namespace GooseCove.Breakfast
+ 
+         public bool RequestEnd()
+         {
+-            if (Game == null || Game.Busy) return false;
++            if (Game == null || Game.Busy || Game.AwaitingClear) return false;
+             Game.Abort("exit",Now);
+             return true;
+         }
+@@ -96,7 +106,11 @@ namespace GooseCove.Breakfast
+ 
+         void Start()
+         {
+-            if(view!=null)return;
++            if (view!=null) return;
++#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
++            bool preview = Array.IndexOf(Environment.GetCommandLineArgs(),"-goosePreview")>=0;
++            if (preview) { Synthetic=true; recordEvents=false; }
++#endif
+             props = new GameObject("Breakfast props").transform;
+             props.SetParent(transform,false);
+             view = new BreakfastView(props,sharedCamera);
+@@ -109,20 +123,37 @@ namespace GooseCove.Breakfast
+                 error = Effect(225,.095f);
+             }
+             level=firstLevel;
+-            layout = stationPointer || level==2 ? Layout.Blocked : level==3 ? Layout.Side : Layout.Clear;
++            layout = level==2 ? Layout.Blocked : level==3 ? Layout.Side : Layout.Clear;
+             Restart();
+ #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+-            if (Array.IndexOf(Environment.GetCommandLineArgs(),"-goosePreview")>=0)
+-                StartCoroutine(FirstFrame());
++            if (preview) StartCoroutine(FirstFrame());
+ #endif
+         }
+ 
++        RenderTexture previewTarget;
++
+         IEnumerator FirstFrame()
+         {
+-            for(int i=0;i<12;i++) yield return null;
++            while (!UnityEngine.Rendering.SplashScreen.isFinished) yield return null;
++            yield return new WaitForSecondsRealtime(.75f);
++            // Windows may skip presenting the swap chain for hidden diagnostic players.
++            // Render the scene and camera-space UI into an explicit colour target.
++            previewTarget = new RenderTexture(Screen.width,Screen.height,24) { antiAliasing=4 };
++            view.Eye.targetTexture=previewTarget;
++            Canvas.ForceUpdateCanvases();
++            view.Eye.Render();
++            yield return null;
+             yield return new WaitForEndOfFrame();
+-            Texture2D shot=ScreenCapture.CaptureScreenshotAsTexture();
++            var old=RenderTexture.active;
++            RenderTexture.active=previewTarget;
++            var shot=new Texture2D(Screen.width,Screen.height,TextureFormat.RGB24,false);
++            shot.ReadPixels(new Rect(0,0,Screen.width,Screen.height),0,0);
++            shot.Apply();
++            RenderTexture.active=old;
+             File.WriteAllBytes(Path.Combine(Path.GetDirectoryName(Application.dataPath),"Breakfast.png"),shot.EncodeToPNG());
++            view.Eye.targetTexture=null;
++            previewTarget.Release();
++            Destroy(previewTarget);
+             Destroy(shot);
+             Application.Quit();
+         }
+@@ -157,9 +188,10 @@ namespace GooseCove.Breakfast
+             }
+             seed=Max(1,seed);
+             var dock=level==5 ? new BreakfastDock(RunId,session,epoch,!sharedCamera) : null;
++            bool fromOwner=sharedCamera && station==null;
+             Game=new BreakfastOrder(level,hand,seed,layout,epoch,
+-                sharedCamera && !stationPointer ? Source.External : Synthetic ? Source.Synthetic : Source.Mouse,dock);
+-            if (sharedCamera && !stationPointer) external=new BreakfastFacts(Game,RunId,session);
++                fromOwner ? Source.External : Synthetic ? Source.Synthetic : Source.Mouse,dock);
++            if (fromOwner) external=new BreakfastFacts(Game,RunId,session);
+             Game.Changed+=OnEvent;
+             paused=menu=pushing=docked=braced=false;
+             start=lastFrame=now;
+@@ -184,7 +216,7 @@ namespace GooseCove.Breakfast
+             long now=Now;
+             if (value)
+             {
+-                if (docked || external != null || stationPointer)
++                if (docked || external != null || station!=null)
+                 {
+                     Game.Abort(reason,now);
+                     return;
+@@ -215,7 +247,7 @@ namespace GooseCove.Breakfast
+ 
+         void OnEnable()
+         {
+-            if (props && external==null && !stationPointer)
++            if (props && external==null && station==null)
+             {
+                 props.gameObject.SetActive(true);
+                 Restart();
+@@ -228,6 +260,8 @@ namespace GooseCove.Breakfast
+             CloseLog();
+             view?.Dispose();
+             if (font) Destroy(font);
++            if (rounded) Destroy(rounded);
++            if (mask) Destroy(mask);
+             if (select) Destroy(select);
+             if (success) Destroy(success);
+             if (error) Destroy(error);
+@@ -252,8 +286,6 @@ namespace GooseCove.Breakfast
+                 if (Game.Dock?.Result != null)
+                 {
+                     var result=Game.Dock.Result;
+-                    result.input=Game.Input.ToString();
+-                    result.permit=result.simulated?"standalone":"C.station";
+                     if (external!=null) result.holdId=external.Holder;
+                     if (LogPath!=null) TryWriteResult(result);
+                     Finished?.Invoke(result);
+@@ -263,8 +295,18 @@ namespace GooseCove.Breakfast
+ 
+         void Update()
+         {
+-            if(stationPointer)return;
++            if (!sharedCamera && (external!=null || station!=null))
++            {
++                if (!Game.Terminal) Game.Abort("camera_lost",Now);
++                return;
++            }
+             if (external!=null) { if (!paused) Game.Tick(Now); return; }
++            if (station!=null)
++            {
++                if (!Synthetic) Pointer(Now,Input.mousePosition,Input.GetMouseButtonDown(0),
++                    Input.GetMouseButton(0),Input.GetMouseButtonUp(0),false);
++                return;
++            }
+             view.Fit();
+             if (Synthetic) return;
+             if (Input.GetKeyDown(KeyCode.R)) { Restart(); return; }
+@@ -295,7 +337,9 @@ namespace GooseCove.Breakfast
+ 
+         void LateUpdate()
+         {
+-            if (view!=null) view.Draw(Game,pictures);
++            if (view==null || !view.Eye) return;
++            view.Draw(Game,pictures);
++            Paint();
+         }
+ 
+         Point Project(Vector2 mouse, int y)
+@@ -309,6 +353,7 @@ namespace GooseCove.Breakfast
+         internal void Pointer(long now,Vector2 mouse,bool down,bool held,bool up,bool brace)
+         {
+             if (Game.Terminal || paused || external!=null || now<=lastFrame) return;
++            if (station!=null && !CheckStation(now)) return;
+             int elapsed=(int)Min(now-lastFrame,150);
+             lastFrame=now;
+             braced=brace;
+@@ -338,7 +383,7 @@ namespace GooseCove.Breakfast
+                 Send(Motion.Move,Game.Target,Project(mouse,y),now);
+                 return;
+             }
+-            if (down && !OverHud(mouse))
++            if (down && (station!=null || !OverHud(mouse)))
+             {
+                 var choice=view.Pick(mouse);
+                 clicked=mouse;
+@@ -384,7 +429,7 @@ namespace GooseCove.Breakfast
+         sealed class Entry
+         {
+             public string version="breakfast/1", runId, source, platform, build, layout, action, reason, session;
+-            public string clock="monotonic-ms", assistance="none";
++            public string clock="monotonic-ms", assistance="none", permission;
+             public int seed, level, hand, slot, objectId, attempt, x,y,z, boxMm;
+             public long epoch, ticket, seq, ms, activeMs;
+             public Vector3 camera, table, cup, bread, box, tray, jam;
+@@ -418,11 +463,13 @@ namespace GooseCove.Breakfast
+                 seed=Game.Seed, level=Game.Level, layout=Game.Layout.ToString(), hand=Game.Hand,
+                 slot=Game.Count, objectId=(int)item, attempt=Game.Attempts, action=action, reason=reason??"",
+                 x=p.X, y=p.Y, z=p.Z, ticket=Game.Ticket, boxMm=Game.Box.X-Game.StartBox.X,
+-                camera=view.Eye.transform.position, rotation=view.Eye.transform.rotation,
++                camera=view.Eye ? view.Eye.transform.position : Vector3.zero,
++                rotation=view.Eye ? view.Eye.transform.rotation : Quaternion.identity,
+                 table=transform.position, tableRotation=transform.rotation,
+                 cup=BreakfastView.V(Game.Cup), bread=BreakfastView.V(Game.Bread),
+                 box=BreakfastView.V(Game.StartBox), tray=BreakfastView.V(Game.Tray), jam=BreakfastView.V(Game.Jam),
+-                assistance=external==null?"mouse_lift":"none"
++                assistance=external==null?"mouse_lift":"none",
++                permission=Game.Dock==null?"standalone":Game.Dock.Simulated?"simulated":"linked"
+             };
+             try { log.WriteLine(JsonUtility.ToJson(e)); }
+             catch(Exception ex) { Debug.LogWarning(ex.Message); CloseLog(); }
+diff --git a/Assets/GooseCove/Breakfast/Runtime/BreakfastTable.cs.meta b/Assets/GooseCove/Breakfast/Runtime/BreakfastTable.cs.meta
+index b14bd404..221c86cf 100644
+--- a/Assets/GooseCove/Breakfast/Runtime/BreakfastTable.cs.meta
++++ b/Assets/GooseCove/Breakfast/Runtime/BreakfastTable.cs.meta
+@@ -6,6 +6,6 @@ MonoImporter:
+   defaultReferences: []
+   executionOrder: 0
+   icon: {instanceID: 0}
+-  userData:
+-  assetBundleName:
+-  assetBundleVariant:
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/GooseCove/Breakfast/Runtime/BreakfastView.cs b/Assets/GooseCove/Breakfast/Runtime/BreakfastView.cs
+index 2835a491..13dc98d1 100644
+--- a/Assets/GooseCove/Breakfast/Runtime/BreakfastView.cs
++++ b/Assets/GooseCove/Breakfast/Runtime/BreakfastView.cs
+@@ -74,7 +74,7 @@ namespace GooseCove.Breakfast
+                 int c = i == 0 ? 0x126b69 : i == 1 ? 0x348b78 : 0x79ad81;
+                 foreach (int d in new[]{-1,1})
+                     arrow.Cap(new[]{new Vector3(x,0,17*d), new Vector3(x+11,0,17*d),
+-                        new Vector3(x+28,0,0), new Vector3(x+17,0,0)}, c,0,d>0);
++                        new Vector3(x+28,0,0), new Vector3(x+17,0,0)}, c,0,d<0);
+             }
+             guide = Shape("Push direction",arrow);
+         }
+diff --git a/Assets/GooseCove/Breakfast/Runtime/BreakfastView.cs.meta b/Assets/GooseCove/Breakfast/Runtime/BreakfastView.cs.meta
+index b8859451..0dca772d 100644
+--- a/Assets/GooseCove/Breakfast/Runtime/BreakfastView.cs.meta
++++ b/Assets/GooseCove/Breakfast/Runtime/BreakfastView.cs.meta
+@@ -6,6 +6,6 @@ MonoImporter:
+   defaultReferences: []
+   executionOrder: 0
+   icon: {instanceID: 0}
+-  userData:
+-  assetBundleName:
+-  assetBundleVariant:
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/GooseCove/Breakfast/Runtime/Neuralife.GooseCove.Breakfast.asmdef b/Assets/GooseCove/Breakfast/Runtime/Neuralife.GooseCove.Breakfast.asmdef
+index f805c721..61f4dca8 100644
+--- a/Assets/GooseCove/Breakfast/Runtime/Neuralife.GooseCove.Breakfast.asmdef
++++ b/Assets/GooseCove/Breakfast/Runtime/Neuralife.GooseCove.Breakfast.asmdef
+@@ -1,4 +1,5 @@
+ {
+   "name": "Neuralife.GooseCove.Breakfast",
+-  "rootNamespace": "GooseCove.Breakfast"
++  "rootNamespace": "GooseCove.Breakfast",
++  "references": ["UnityEngine.UI"]
+ }
+diff --git a/Assets/GooseCove/Breakfast/Runtime/Neuralife.GooseCove.Breakfast.asmdef.meta b/Assets/GooseCove/Breakfast/Runtime/Neuralife.GooseCove.Breakfast.asmdef.meta
+index f9d129ce..acd6d44e 100644
+--- a/Assets/GooseCove/Breakfast/Runtime/Neuralife.GooseCove.Breakfast.asmdef.meta
++++ b/Assets/GooseCove/Breakfast/Runtime/Neuralife.GooseCove.Breakfast.asmdef.meta
+@@ -2,6 +2,6 @@ fileFormatVersion: 2
+ guid: 7ef389997a97b6c4c911ba663977b93e
+ AssemblyDefinitionImporter:
+   externalObjects: {}
+-  userData:
+-  assetBundleName:
+-  assetBundleVariant:
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/GooseCove/Breakfast/Runtime/Resources/BreakfastShade.shader.meta b/Assets/GooseCove/Breakfast/Runtime/Resources/BreakfastShade.shader.meta
+index 0c0a2e0a..115fc40f 100644
+--- a/Assets/GooseCove/Breakfast/Runtime/Resources/BreakfastShade.shader.meta
++++ b/Assets/GooseCove/Breakfast/Runtime/Resources/BreakfastShade.shader.meta
+@@ -4,6 +4,6 @@ ShaderImporter:
+   externalObjects: {}
+   defaultTextures: []
+   nonModifiableTextures: []
+-  userData:
+-  assetBundleName:
+-  assetBundleVariant:
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 

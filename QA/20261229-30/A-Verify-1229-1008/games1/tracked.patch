@@ -1,0 +1,170 @@
+diff --git a/Assets/VirtualHand/Experiments/BareHandFreedom/BareHandTrackingSource.cs b/Assets/VirtualHand/Experiments/BareHandFreedom/BareHandTrackingSource.cs
+index 996aef8c..1f4dce6a 100644
+--- a/Assets/VirtualHand/Experiments/BareHandFreedom/BareHandTrackingSource.cs
++++ b/Assets/VirtualHand/Experiments/BareHandFreedom/BareHandTrackingSource.cs
+@@ -8,11 +8,13 @@ namespace Neuralife.VirtualHand
+     public sealed class BareHandTrackingSource : MonoBehaviour
+     {
+         const string HandTrackingExtension = "XR_EXT_hand_tracking";
+-        const double MaxFrameAgeS = 0.15;
++        internal const double MaxFrameAgeS = 0.15;
+         XRHandSubsystem _subsystem;
+         bool _paused;
+         internal long DynamicSequence, RenderSequence, Epoch;
+         internal bool LeftFresh,RightFresh;
++        // Unity callback receipt time, never the device capture time.
++        internal double DynamicAt { get; private set; } = -1;
+         bool _reportedLeft;
+         bool _reportedRight;
+ 
+@@ -52,6 +54,7 @@ namespace Neuralife.VirtualHand
+                 _subsystem.updatedHands -= ReadHands;
+             Epoch++;
+             LeftFresh=RightFresh=false;
++            DynamicAt=-1;
+             Left.Clear();
+             Right.Clear();
+             _reportedLeft = _reportedRight = false;
+@@ -73,7 +76,7 @@ namespace Neuralife.VirtualHand
+             LeftFresh=subsystem.leftHand.isTracked && (flags & XRHandSubsystem.UpdateSuccessFlags.LeftHandJoints)!=0;
+             RightFresh=subsystem.rightHand.isTracked && (flags & XRHandSubsystem.UpdateSuccessFlags.RightHandJoints)!=0;
+ 
+-            double now = Time.realtimeSinceStartupAsDouble;
++            double now = DynamicAt = Time.realtimeSinceStartupAsDouble;
+             ReadHand(subsystem.leftHand, Left, flags, XRHandSubsystem.UpdateSuccessFlags.LeftHandJoints, now);
+             ReadHand(subsystem.rightHand, Right, flags, XRHandSubsystem.UpdateSuccessFlags.RightHandJoints, now);
+             if (!_reportedLeft && Left.IsTracked)
+diff --git a/Assets/VirtualHand/Experiments/R6/Editor/Neuralife.R6.Editor.asmdef b/Assets/VirtualHand/Experiments/R6/Editor/Neuralife.R6.Editor.asmdef
+index 3d167b43..32b9b135 100644
+--- a/Assets/VirtualHand/Experiments/R6/Editor/Neuralife.R6.Editor.asmdef
++++ b/Assets/VirtualHand/Experiments/R6/Editor/Neuralife.R6.Editor.asmdef
+@@ -6,7 +6,9 @@
+     "Neuralife.VirtualHand.PhysicalGrasp",
+     "Neuralife.InspireG2",
+     "Unity.XR.Management",
+-    "Unity.XR.Management.Editor"
++    "Unity.XR.Management.Editor",
++    "Neuralife.GooseCove",
++    "Neuralife.GooseCove.Breakfast"
+   ],
+   "includePlatforms": [
+     "Editor"
+diff --git a/Assets/VirtualHand/Experiments/R6/Editor/ProjectDashboard.cs b/Assets/VirtualHand/Experiments/R6/Editor/ProjectDashboard.cs
+index 6ffe5eff..115ca4c8 100644
+--- a/Assets/VirtualHand/Experiments/R6/Editor/ProjectDashboard.cs
++++ b/Assets/VirtualHand/Experiments/R6/Editor/ProjectDashboard.cs
+@@ -132,6 +132,17 @@ namespace Neuralife.R6.Editor
+                     EditorGUILayout.HelpBox("打开后按 Play。EEG / EMG 离线诊断与共享控制检查见 Research Hub。",MessageType.None);
+                 }else{
+                     if(tab==0){
++                        using(new EditorGUILayout.HorizontalScope()){
++                            foreach(bool breakfast in new[]{false,true}){
++                                if(!GUILayout.Button(breakfast?"早餐订单 · 独立鼠标练习":"鹅湾经典 · 鼠标",GUILayout.Height(30)))continue;
++                                if(!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())break;
++                                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
++                                var root=new GameObject(breakfast?UnifiedDesk.Breakfast:UnifiedDesk.Classic);
++                                UnifiedDesk.SetupGame(root,breakfast);
++                                EditorApplication.isPlaying=true;
++                                break;
++                            }
++                        }
+                         if(GUILayout.Button("E50 轮椅预览   /   桌面模拟 · 未标定",GUILayout.Height(30)) &&
+                             EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()){
+                             EditorSceneManager.OpenScene(UnifiedDesk.ChairPath);
+diff --git a/Assets/VirtualHand/Experiments/R6/Editor/UnifiedBuild.cs b/Assets/VirtualHand/Experiments/R6/Editor/UnifiedBuild.cs
+index 4392c5e6..b0bc53a7 100644
+--- a/Assets/VirtualHand/Experiments/R6/Editor/UnifiedBuild.cs
++++ b/Assets/VirtualHand/Experiments/R6/Editor/UnifiedBuild.cs
+@@ -86,6 +86,10 @@ public static class UnifiedBuild
+             list.AddRange(UnifiedDesk.Paths);
+             for(int i=0;i<6;i++)Generate("R6_"+i,root=>root.AddComponent<R6Lab>().Page=i);
+             for(int i=1;i<=12;i++)Generate("R5_"+i,root=>{CameraForGui();root.AddComponent<RehabView>().module="M"+i.ToString("00");});
++            Generate(UnifiedDesk.Classic,root=>UnifiedDesk.SetupGame(root,false));
++            Generate(UnifiedDesk.Breakfast,root=>UnifiedDesk.SetupGame(root,true));
++            if(list.Select(p=>Path.GetFileNameWithoutExtension(p)).Distinct().Count()!=list.Count)
++                throw new InvalidDataException("Duplicate scene name");
+             if(list.Any(path=>!File.Exists(path)))throw new IOException("Missing launch scene");
+             var report=BuildPipeline.BuildPlayer(list.ToArray(),output,BuildTarget.StandaloneWindows64,BuildOptions.None);
+             if(report.summary.result!=BuildResult.Succeeded)throw new Exception(report.summary.result.ToString());
+diff --git a/Assets/VirtualHand/Experiments/R6/Neuralife.R6.asmdef b/Assets/VirtualHand/Experiments/R6/Neuralife.R6.asmdef
+index 0e7a15d5..6b6af9ec 100644
+--- a/Assets/VirtualHand/Experiments/R6/Neuralife.R6.asmdef
++++ b/Assets/VirtualHand/Experiments/R6/Neuralife.R6.asmdef
+@@ -1 +1,14 @@
+-{"name":"Neuralife.R6","references":["Neuralife.Rehab","Neuralife.VirtualHand.Runtime","Neuralife.UpperLimb.Core","Neuralife.VirtualHand.PhysicalGrasp","Neuralife.InspireG2","Neuralife.Wheelchair"],"autoReferenced":false}
++{
++  "name": "Neuralife.R6",
++  "references": [
++    "Neuralife.Rehab",
++    "Neuralife.VirtualHand.Runtime",
++    "Neuralife.UpperLimb.Core",
++    "Neuralife.VirtualHand.PhysicalGrasp",
++    "Neuralife.InspireG2",
++    "Neuralife.Wheelchair",
++    "Neuralife.GooseCove",
++    "Neuralife.GooseCove.Breakfast"
++  ],
++  "autoReferenced": false
++}
+diff --git a/Assets/VirtualHand/Experiments/R6/Shared/UnifiedDesk.cs b/Assets/VirtualHand/Experiments/R6/Shared/UnifiedDesk.cs
+index 490aea80..7d61ec09 100644
+--- a/Assets/VirtualHand/Experiments/R6/Shared/UnifiedDesk.cs
++++ b/Assets/VirtualHand/Experiments/R6/Shared/UnifiedDesk.cs
+@@ -24,6 +24,23 @@ namespace Neuralife.Integration
+         };
+         public static readonly string[] Names={"桌面抓握","双臂与手指","掌内操作","键盘与钢琴","双腿与足部","眼动实验 • 桌面","Orbit 轮椅 · 桌面","手套评估","RH5 灵巧手","三手联动","手部评估","康复训练","EEG Studio · 离线"};
+         public string revision,branch;
++        public const string Classic="GooseClassic",Breakfast="Breakfast";
++        public static void SetupGame(GameObject root,bool breakfast){
++            if(breakfast)root.AddComponent<GooseCove.Breakfast.BreakfastTable>();
++            else{
++                var game=root.AddComponent<GooseCove.Sorting.GooseTable>();
++                game.fixedSeed=74;game.autoSelectRay=false;game.recordEvents=true;
++            }
++        }
++        void OpenNamed(string name){
++            for(int i=1;i<SceneManager.sceneCountInBuildSettings;i++){
++                if(Path.GetFileNameWithoutExtension(SceneUtility.GetScenePathByBuildIndex(i))!=name)continue;
++                Open(i);
++                return;
++            }
++            notice="构建中缺少场景 "+name;
++            Debug.LogError(notice);
++        }
+         public const string ChairPath="Assets/Neuralife/Wheelchair/WheelchairIndoor.unity";
+         static int ChairIndex=>1+Array.IndexOf(Paths,ChairPath);
+         bool chairE50;
+@@ -168,6 +185,20 @@ namespace Neuralife.Integration
+                 ReturnHome();
+                 while(loading && Time.realtimeSinceStartup<until)yield return null;
+             }
++            foreach(string name in new[]{Classic,Breakfast,Breakfast,"PhysicalGraspLab"}){
++                OpenNamed(name);
++                float until=Time.realtimeSinceStartup+45;
++                while(loading && Time.realtimeSinceStartup<until)yield return null;
++                yield return new WaitForSecondsRealtime(.65f);
++                bool classic=FindObjectOfType<GooseCove.Sorting.GooseTable>();
++                var order=FindObjectOfType<GooseCove.Breakfast.BreakfastTable>();
++                if(loading || SceneManager.GetActiveScene().name!=name || classic!=(name==Classic) ||
++                   (order!=null)!=(name==Breakfast) || (order && order.Game==null) || Camera.allCamerasCount==0)
++                    Debug.LogError("[Unified] game handoff "+name);
++                else Debug.Log("[Unified] reopened "+name+" cameras="+Camera.allCamerasCount);
++            }
++            ReturnHome();
++            while(loading)yield return null;
+             Application.logMessageReceived-=CountError;
+             Debug.Log("[Unified] smoke scenes="+total+" errors="+errors);
+             Application.Quit(errors==0?0:1);
+@@ -270,7 +301,11 @@ namespace Neuralife.Integration
+             GUILayout.Label("   NEURALIFE     /     研究与康复训练     •     Windows 模拟",new GUIStyle(GUI.skin.label){fontSize=24});
+             GUILayout.Label("     "+branch+"    "+revision+"      F1 返回目录     F5 重开当前场景     切换前请先保存试次");
+             GUILayout.Space(16);
+-            if(GUILayout.Button("E50 轮椅预览   /   桌面模拟 · 未标定",GUILayout.Height(34)))OpenChair(true);
++            GUILayout.BeginHorizontal();
++            if(GUILayout.Button("E50 轮椅预览 · 未标定",GUILayout.Height(34)))OpenChair(true);
++            if(GUILayout.Button("鹅湾经典 · 鼠标",GUILayout.Height(34)))OpenNamed(Classic);
++            if(GUILayout.Button("早餐订单 · 独立鼠标练习",GUILayout.Height(34)))OpenNamed(Breakfast);
++            GUILayout.EndHorizontal();
+             GUILayout.Label("外骨骼与遥操作    •    仅限本地模拟");
+             for(int i=0;i<DualPanel.Titles.Length;i++){
+                 if(i%3==0)GUILayout.BeginHorizontal();

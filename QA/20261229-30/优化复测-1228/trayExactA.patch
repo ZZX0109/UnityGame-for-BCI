@@ -1,0 +1,49 @@
+diff --git a/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs b/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
+index 4576b3e6..3dc3eba8 100644
+--- a/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
+@@ -593,6 +593,15 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
+                 // Preserve the full signed margin on compound grips. Their
+                 // rail or blade clearance is evaluated separately from the
+                 // handle at both the live pose and the joint anchor.
++                if (compound && prop.shape == GraspGeometryTarget.SurfaceShape.Box && prop.gripSpacingM > 0)
++                {
++                    // The slab and both grips fit inside this hull. Use the
++                    // best signed distance seen so far, even when positive.
++                    var half = prop.boxSizeM * .5f;
++                    half.y += prop.gripSizeM.y;
++                    return Minimum(prop, prop.transform.worldToLocalMatrix * delta,
++                        Vector3.zero, half, float.PositiveInfinity, true) - reserve;
++                }
+                 if (compound) return MeasurePropClearance(prop, _points, delta) - reserve;
+                 return Prop(prop, delta, reserve) - reserve;
+             }
+@@ -618,7 +627,7 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
+             }
+ 
+             float Minimum(GraspGeometryTarget prop, Matrix4x4 m, Vector3 center, Vector3 half,
+-                float minimum = 0f)
++                float minimum = 0f, bool fullGrip = false)
+             {
+                 bool table = ReferenceEquals(prop, null);
+                 bool sphere = !table && prop.shape == GraspGeometryTarget.SurfaceShape.Sphere;
+@@ -633,14 +642,16 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
+                 {
+                     var p = m.MultiplyPoint3x4(_blocks[b].center) - center;
+                     var e = _blocks[b].extents;
+-                    if (Mathf.Abs(p.x) > half.x + Vector3.Dot(x,e) + .00001f ||
+-                        Mathf.Abs(p.y) > half.y + Vector3.Dot(y,e) + .00001f ||
+-                        Mathf.Abs(p.z) > half.z + Vector3.Dot(z,e) + .00001f) continue;
++                    float margin = fullGrip ? Mathf.Max(0f,minimum) : 0f;
++                    if (Mathf.Abs(p.x) > half.x + Vector3.Dot(x,e) + .00001f + margin ||
++                        Mathf.Abs(p.y) > half.y + Vector3.Dot(y,e) + .00001f + margin ||
++                        Mathf.Abs(p.z) > half.z + Vector3.Dot(z,e) + .00001f + margin) continue;
+                     int first = b * Block;
+                     int end = Math.Min(first + Block, _points.Count);
+                     for (int i = first; i < end; i++)
+                     {
+                         Vector3 v = m.MultiplyPoint3x4(_array != null ? _array[i] : _points[i]);
++                        if (fullGrip && TableClearance(v, half) > minimum + .00001f) continue;
+                         if (table) minimum = Mathf.Min(minimum, TableClearance(v - center, half));
+                         else if (sphere) nearestSquared = Mathf.Min(nearestSquared, v.sqrMagnitude);
+                         else if (v.sqrMagnitude <= reachSquared && prop.TryProjectLocal(v, out _, out _, out float d))

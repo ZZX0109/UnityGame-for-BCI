@@ -1,0 +1,24 @@
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+index d6ae0d72..f05a013e 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+@@ -641,6 +641,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             Vector3 residual=default;
+             bool measured=advancing && !unloading && padMask==obs.SupportMask &&
+                 PadMotion(palm,obs.SupportMask,rotate,out travel,out rolling,out residual);
++            if(rotate && advancing) Debug.Log($"ROLLFIT {lab.ManualStep} {measured} {unloading} {rolling} {travel*Mathf.Rad2Deg:R} {residual.sqrMagnitude:R} {AccumulatedFlipDeg:R} {TargetUpdates} {obs.SupportMask}");
+             if(advancing)
+             {
+                 // Preserve the loaded patches immediately before a return.
+@@ -710,7 +711,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             else if(!InHandManipulationMath.TrySolvePalmRelativeTarget(reference,now,referenceObject,rotate,
+                 out desired,out why)) { LastRefusal=why; return; }
+             if((desired.position-binding.PalmRelativePositionM).sqrMagnitude<1e-10f &&
+-                Quaternion.Angle(desired.rotation,binding.PalmRelativeRotationXyzw)<.05f) return;
++                Quaternion.Angle(desired.rotation,binding.PalmRelativeRotationXyzw)<.05f) {
++                if (rotate && measured) Debug.Log($"SMALLFIT {lab.ManualStep} {travel*Mathf.Rad2Deg:R}");
++                return;
++            }
+             // Check the requested change before submitting it. The Host still
+             // owns contact, binding and release. Neither hand is repositioned.
+             var worldGoal=new Pose(palm.position+palm.rotation*desired.position,palm.rotation*desired.rotation);

@@ -1,0 +1,156 @@
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandManipulationLabDriver.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandManipulationLabDriver.cs
+@@ -175,6 +175,7 @@
+             public float slip_limit_m;
+             public string fault_injection;
+             public float impulse_velocity_delta_mps;
++            public float passive_contact_impulse_ns;
+             public float pre_drop_position_error_m;
+             public float injected_slip_limit_m;
+             public string pose_source;
+@@ -749,6 +750,16 @@
+                 targetBindingGeneration);
+             if (hasObservation && executorOutcome.Terminal == PhysicalGraspTerminal.SlipDropped.ToString())
+                 contactDriver.host.NotifyPhysicalSlip(target.objectId, FingerContactHand.Left, identity.Epoch);
++
++            float passiveContactImpulseNs = 0f;
++            if (stage.Action == StageAction.SlipThresholdFailure && _slipLimitOverridden &&
++                skinClear && target.shape == GraspGeometryTarget.SurfaceShape.Sphere &&
++                !executor.TryGetBinding(target.objectId, out _) &&
++                !contactDriver.host.TryGetGraspOwner(target.objectId, out _) &&
++                sampler.TryReadAcceptedSkin(identity.Epoch, identity.Revision, out var releasedSkin))
++                passiveContactImpulseNs = ResolveReleasedSphereContact(body.body,
++                    target.sphereRadiusM, releasedSkin, Time.fixedDeltaTime);
++
+             if (targetRequestAccepted)
+             {
+                 _lastTargetAccepted = executorOutcome.CommitCount == 1 &&
+@@ -770,7 +781,7 @@
+             if(transfer)_transferGeneration=live?afterStep.BindingGeneration:0;
+             Record(stage, target, body, hasObservation, identity, palmPose,
+                 timestampS, anchorRefusal, executorOutcome,
+-                targetRequestAccepted, targetRequestPreviewClamped);
++                targetRequestAccepted, targetRequestPreviewClamped, passiveContactImpulseNs);
+ 
+             if (stage.Action == StageAction.Acquire)
+             {
+@@ -906,6 +917,39 @@
+                     ForceMode.VelocityChange);
+                 _faultImpulseVelocityMps += impulse;
+             }
++        }
++
++        // During fault injection the hand pose stays fixed. Once the joint has
++        // actually released, constrain only inward normal travel against the
++        // accepted skin for the next physics step. No attraction or friction.
++        static float ResolveReleasedSphereContact(Rigidbody body, float radius,
++            IReadOnlyList<Vector3> skin, float dt)
++        {
++            if (!body || body.isKinematic || !(radius > 0f) || !(dt > 0f))
++                return 0f;
++            Vector3 centre = body.position;
++            Vector3 free = body.velocity + (body.useGravity ? Physics.gravity * dt : Vector3.zero);
++            if (!Finite(centre) || !Finite(free)) return 0f;
++
++            const float roundoffM = 0.000005f;
++            float reach = radius + free.magnitude * dt;
++            Vector3 resolved = free;
++            for (int i = 0; i < skin.Count; i++)
++            {
++                Vector3 offset = centre - skin[i];
++                if (offset.sqrMagnitude >= reach * reach) continue;
++                float distance = offset.magnitude;
++                if (!(distance > 0f)) continue;
++                Vector3 normal = offset / distance;
++                float closing = -Vector3.Dot(resolved, normal);
++                float allowed = Mathf.Max(0f, distance - radius - roundoffM) / dt;
++                if (closing > allowed)
++                    resolved += normal * (closing - allowed);
++            }
++            Vector3 impulse = body.mass * (resolved - free);
++            if (!Finite(impulse) || !(impulse.sqrMagnitude > 0f)) return 0f;
++            body.AddForce(impulse, ForceMode.Impulse);
++            return impulse.magnitude;
+         }
+ 
+         void RestoreSlipLimit()
+@@ -2167,7 +2211,7 @@
+             bool hasObservation, GraspObservationIdentity identity, Pose palmPose,
+             double timestampS, string anchorRefusal,
+             ExecutorStepOutcome executorOutcome, bool targetRequestAccepted,
+-            bool targetRequestPreviewClamped)
++            bool targetRequestPreviewClamped, float passiveContactImpulseNs)
+         {
+             bool hasBinding = executor.TryGetBinding(target.objectId,
+                 out PhysicalGraspBindingSnapshot binding);
+@@ -2335,6 +2379,7 @@
+                     ? "RIGIDBODY_VELOCITY_CHANGE_AND_TEMP_SLIP_LIMIT"
+                     : string.Empty,
+                 impulse_velocity_delta_mps = _faultImpulseVelocityMps,
++                passive_contact_impulse_ns = passiveContactImpulseNs,
+                 pre_drop_position_error_m = _faultPreDropErrorM,
+                 injected_slip_limit_m = _faultInjectedSlipLimitM,
+                 pose_source = "UNITY_RIGIDBODY_TRANSFORM",
+--- a/Assets/VirtualHand/Tests/PlayMode/R19/InHandManipulationLabScenePlayModeTests.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/R19/InHandManipulationLabScenePlayModeTests.cs
+@@ -695,6 +695,14 @@
+                 value.pre_drop_position_error_m >
+                     value.injected_slip_limit_m &&
+                 !value.direct_object_transform_write), Is.True);
++            Assert.That(fault.All(value => value.whole_skin_clear &&
++                !value.support_collision_ignored && !value.direct_object_transform_write &&
++                !value.manipulation_counted), Is.True);
++            Assert.That(fault.Any(value => value.passive_contact_impulse_ns > 0f), Is.True,
++                "The released ball must encounter the stationary hand in this fault replay.");
++            Assert.That(driver.Records.Where(value => value.passive_contact_impulse_ns != 0f)
++                .All(value => value.phase == "slip_limit_failure" && !value.has_owner &&
++                    !value.constraint_active && float.IsFinite(value.passive_contact_impulse_ns)), Is.True);
+             Assert.That(fault.SkipWhile(value =>
+                     value.terminal != PhysicalGraspTerminal.SlipDropped.ToString())
+                 .All(value => !value.has_owner && !value.constraint_active), Is.True,
+@@ -1016,6 +1024,7 @@
+                 Quaternion turn=default;
+                 int id=-1,mask=0,n=0;
+                 int firstSupportViolation=0;
++                int firstSlipViolation=0;
+                 var cylinderAudit = new CylinderAudit();
+                 ulong generation=0;
+                 bool held=false,wasBound=false, captured=false;
+@@ -1095,6 +1104,7 @@
+                                 target.cylinderRadiusM,target.cylinderHeightM*.5f);
+                     }
+                     string face="";
++                    float faceGapM = float.NaN;
+                     if(sphere)
+                     {
+                         for(int i=0;i<faces.Length;i+=3)
+@@ -1104,7 +1114,8 @@
+                             if(lower>0 && lower*lower>=a.sqrMagnitude*min)continue;
+                             min=Mathf.Min(min,SlideAudit.Triangle(a,b,c));
+                         }
+-                        face=((Mathf.Sqrt(min)-target.sphereRadiusM)*1000).ToString("F6",System.Globalization.CultureInfo.InvariantCulture);
++                        faceGapM = Mathf.Sqrt(min) - target.sphereRadiusM;
++                        face=(faceGapM*1000).ToString("F6",System.Globalization.CultureInfo.InvariantCulture);
+                     }
+                     // Keep infinite-plane clearance separate from actual shape
+                     // overlap. ComputePenetration queries geometry even for an
+@@ -1147,6 +1158,10 @@
+                         (entered || vertex < 0f || !float.IsFinite(dy) || dy < 0f || !tableClear ||
+                          row.support_collision_ignored))
+                         firstSupportViolation = n+1;
++                    if (scenario == InHandManipulationScenario.SlipDropRecovery && firstSlipViolation == 0 &&
++                        (!float.IsFinite(faceGapM) || faceGapM < 0f || !float.IsFinite(vertex) || vertex < 0f ||
++                         !float.IsFinite(dy) || dy < 0f || !tableClear || row.support_collision_ignored))
++                        firstSlipViolation = n+1;
+                     bool supported=bound && row.has_owner && row.constraint_active && row.active_finger_mask!=0;
+                     bool lost=same && held && !supported;
+                     bool change=same && mask!=0 && mask!=row.active_finger_mask;
+@@ -1160,6 +1175,8 @@
+                 Assert.True(driver.AutoComplete && n>0,scenario.ToString());
+                 Assert.AreEqual(0, firstSupportViolation,
+                     "Y cylinder: first step with skin or table intrusion or missing table collisions");
++                Assert.AreEqual(0, firstSlipViolation,
++                    "Slip recovery: first step with skin or table intrusion or missing table collisions");
+             }
+             finally{UnityEngine.Object.Destroy(mesh);}
+         }

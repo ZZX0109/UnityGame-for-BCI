@@ -1,0 +1,81 @@
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+index aa06edf3..a124682e 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+@@ -406,6 +406,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+         }
+ 
+         readonly float[] padPlan=new float[20];
++        readonly ElenaSkinContactSampler.SkinSample[] dieNear=new ElenaSkinContactSampler.SkinSample[5];
++        int repeatedDrive;
++
+         GraspGeometryTarget activeGeometry;
+         float originalFingerStop;
+         float PadGap=>Action==TrainingAction.DiceFlip?.00055f:.00025f;
+@@ -426,8 +429,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             bool planned=false;
+             // A qualifying support point may be on the opposite side of a
+             // corner from the minimum. Back away from the deepest vertex.
+-            var closest=Action==TrainingAction.DiceFlip && obs.MinimumSkinDistanceM<0 &&
+-                sampler.TrySampleAllClosestSurfaces(activeGeometry,out var skin)?skin:null;
++            // A loaded corner may select a distant opposing support while a
++            // different part of the same digit is at the skin clearance floor.
++            bool stalled=Action==TrainingAction.DiceFlip && !recruit && repeatedDrive>=2;
++            var closest=Action==TrainingAction.DiceFlip && (obs.MinimumSkinDistanceM<0 || stalled) &&
++                contactDriver.TryGetLatestAuthorizedPalm(hand,out var key,out _,out _) &&
++                sampler.TryReadPadClearance(activeGeometry,key.Epoch,key.Revision,dieNear)?dieNear:null;
+             for(int i=0;i<20;i++) padPlan[i]=physicalLab.ManualArms.GetHandControlValue(side,i);
+             // Choose once from the observed input. TryPlanPadMotion changes
+             // padPlan in place, so a second choice could unload two digits.
+@@ -443,7 +450,8 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 if(recruit && !roll ? j!=2 && !clearIndex : (obs.SupportMask&(1<<j))==0) continue;
+                 var pad=obs.Sample(j);
+                 if(!pad.Valid || !sampler.TryGetTipTransform((FingerContactFinger)j,out var tip,out _)) continue;
+-                if(closest!=null && closest[j].Valid && closest[j].Surface.SignedDistanceM<0)
++                if(closest!=null && closest[j].Valid &&
++                    (closest[j].Surface.SignedDistanceM<0 || (stalled && closest[j].Surface.SignedDistanceM<=PadGap+.00005f)))
+                     pad=closest[j];
+                 var n=pad.Surface.SurfaceNormalWorld;
+                 var surface=pad.HandSurfaceWorldM;
+@@ -504,6 +512,10 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 }
+                 planned|=sampler.handDriver.TryPlanPadMotion(j,tip,surface,delta,padPlan);
+             }
++            bool repeated=Action==TrainingAction.DiceFlip && !recruit && planned;
++            for(int k=0;repeated && k<20;k++)
++                repeated=Mathf.Abs(physicalLab.ManualArms.GetHandControlValue(side,k)-padPlan[k])<1e-6f;
++            repeatedDrive=repeated ? Mathf.Min(2,repeatedDrive+1) : 0;
+             if(!planned || !physicalLab.ManualArms.TrySetHandControls(side,padPlan)) return false;
+             unloading=recruit;
+             // Also consume the recruitment step: the free fit must not
+@@ -564,6 +576,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+         void ResetMotionReference()
+         {
+             reference=default;
++            repeatedDrive=0;
+             padPending=unloading=returning=hasReturn=false;
+             padMask=0;
+         }
+diff --git a/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs b/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
+index a444f902..bc60b44c 100644
+--- a/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/Interaction/Geometry/ElenaSkinContactSampler.cs
+@@ -1208,6 +1208,18 @@ namespace Neuralife.VirtualHand.Interaction.Geometry
+             return true;
+         }
+ 
++        // Caller-owned scratch storage. Only use the latest authorized observation.
++        internal bool TryReadPadClearance(GraspGeometryTarget target, long epoch,
++            long revision, SkinSample[] samples)
++        {
++            if (samples == null || samples.Length != 5 || !target ||
++                !_hasAcceptedSnapshot || epoch != _snapshotEpoch || revision != _snapshotRevision)
++                return false;
++            for (int i = 0; i < samples.Length; i++)
++                samples[i] = NewSample((FingerContactFinger)i);
++            return ProjectSnapshot(target, samples, 0f);
++        }
++
+         bool ProjectSnapshot(GraspGeometryTarget target, SkinSample[] samples,
+             float preferredSignedDistanceM)
+         {

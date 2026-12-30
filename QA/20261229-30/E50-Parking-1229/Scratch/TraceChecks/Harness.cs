@@ -1,0 +1,1 @@
+using UnityEngine;namespace Neuralife.Wheelchair.Tests {public partial class IndoorTests { WheelchairIndoor room; string evidence;string ReadLog(string file)=>file; }public static class E50Workspace {public static Vector3 ShoulderLocal(WheelchairProfile p)=>default;} }

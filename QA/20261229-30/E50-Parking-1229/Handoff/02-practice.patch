@@ -1,0 +1,799 @@
+diff --git a/Assets/Neuralife/Wheelchair/Runtime/DockingTask.cs b/Assets/Neuralife/Wheelchair/Runtime/DockingTask.cs
+index 5588f5c9835e936026211286229249ff03a83b94..5ff52caae2724341bea5ea19b8e6cbcb4790f15d 100644
+--- a/Assets/Neuralife/Wheelchair/Runtime/DockingTask.cs
++++ b/Assets/Neuralife/Wheelchair/Runtime/DockingTask.cs
+@@ -63,6 +63,26 @@ namespace Neuralife.Wheelchair
+             if(!PassedDoor || trailing<=0) DoorClearance=side;
+         }
+ 
++        // Read-only geometry oracle shared by scoring and hypothetical poses.
++        // A valid pose still needs a real park command and the full dwell time.
++        internal void MeasureDockPose(Vector3 p,Quaternion rotation,float yaw,out float distance,out float headingError)
++        {
++            distance = Vector2.Distance(new Vector2(p.x,p.z),Target);
++            headingError = Mathf.DeltaAngle(90,yaw);
++            // Re-encoding a mathematically exact boundary as a float world pose
++            // can put a coordinate one ULP outside. Only canonical axis-aligned
++            // endpoints are snapped, never a band outside the scoring zone.
++            if(e50)
++            {
++                if((p.z==Target.y && (p.x==upper.x || p.x==lower.x)) ||
++                   (p.x==Target.x && (p.z==upper.y || p.z==lower.y))) distance=.1f;
++                if(rotation.Equals(Quaternion.Euler(0,80,0)) ||
++                   rotation.Equals(Quaternion.Euler(0,80,0).normalized)) headingError=-10;
++                if(rotation.Equals(Quaternion.Euler(0,100,0)) ||
++                   rotation.Equals(Quaternion.Euler(0,100,0).normalized)) headingError=10;
++            }
++        }
++
+         public void Observe(Transform axle, DriveSample sample, bool authorized, float v, float omega,
+                             string hit, float dt, TrialRecorder log)
+         {
+@@ -125,20 +145,9 @@ namespace Neuralife.Wheelchair
+                 else if(!TableClear && (Vector3.Distance(contactPosition,p)>.005f ||
+                     Quaternion.Angle(contactRotation,axle.rotation)>1f)) TableClear=true;
+             }
+-            Distance = Vector2.Distance(new Vector2(p.x,p.z),Target);
+-            HeadingError = Mathf.DeltaAngle(90,yaw);
+-            // Re-encoding a mathematically exact boundary as a float world pose
+-            // can put a coordinate one ULP outside. Only canonical axis-aligned
+-            // endpoints are snapped, never a band outside the scoring zone.
+-            if(e50)
+-            {
+-                if((p.z==Target.y && (p.x==upper.x || p.x==lower.x)) ||
+-                   (p.x==Target.x && (p.z==upper.y || p.z==lower.y))) Distance=.1f;
+-                if(axle.rotation.Equals(Quaternion.Euler(0,80,0)) ||
+-                   axle.rotation.Equals(Quaternion.Euler(0,80,0).normalized)) HeadingError=-10;
+-                if(axle.rotation.Equals(Quaternion.Euler(0,100,0)) ||
+-                   axle.rotation.Equals(Quaternion.Euler(0,100,0).normalized)) HeadingError=10;
+-            }
++            MeasureDockPose(p,axle.rotation,yaw,out float distance,out float headingError);
++            Distance=distance;
++            HeadingError=headingError;
+             if (!InputValid || authorized) Parked = false;
+             else if (sample.Park && !Parked)
+             {
+diff --git a/Assets/Neuralife/Wheelchair/Runtime/E50ReachOverlay.cs b/Assets/Neuralife/Wheelchair/Runtime/E50ReachOverlay.cs
+new file mode 100644
+index 0000000000000000000000000000000000000000..ec5667723f4a567100109c5e1ee09f35349b68ac
+--- /dev/null
++++ b/Assets/Neuralife/Wheelchair/Runtime/E50ReachOverlay.cs
+@@ -0,0 +1,185 @@
++using UnityEngine;
++using UnityEngine.UI;
++
++namespace Neuralife.Wheelchair
++{
++    // Non-interactive screen overlay. UI layer only, no colliders, input actions
++    // or extra cameras. The map is a plan view with the driver at the bottom.
++    internal sealed class E50ReachOverlay
++    {
++        const int W=266,H=81;
++        const float MinZ=4.064f, MaxZ=4.616f, MinX=1.995f, MaxX=2.163f;
++        readonly WheelchairIndoor room;
++        readonly GameObject root;
++        readonly RectTransform panel;
++        readonly CanvasScaler scaler;
++        readonly Font font;
++        readonly bool ownsFont;
++        readonly Texture2D map;
++        readonly Color32[] pixels=new Color32[W*H];
++        readonly Image accent;
++        readonly Text heading,title,reason,action,legend;
++        readonly RawImage graph;
++        readonly Text[] markers=new Text[6];
++        static readonly Color32 Teal=new Color32(81,232,194,255),Orange=new Color32(255,182,96,255),
++            Paper=new Color32(238,248,252,255),Soft=new Color32(170,195,213,255);
++        int lastCheck=-1;
++        ReachState lastState;
++        bool lastLocked,lastBatch;
++
++        static T Element<T>(Transform parent,string name,int x,int y,int w,int h) where T:Graphic
++        {
++            var go=new GameObject(name,typeof(RectTransform),typeof(CanvasRenderer),typeof(T));
++            go.layer=5;
++            var t=go.GetComponent<RectTransform>();
++            t.SetParent(parent,false); t.anchorMin=t.anchorMax=t.pivot=new Vector2(0,1);
++            t.anchoredPosition=new Vector2(x,-y); t.sizeDelta=new Vector2(w,h);
++            var graphic=go.GetComponent<T>();graphic.raycastTarget=false;return graphic;
++        }
++        Text Label(string name,int x,int y,int w,int h,int size,Color color)
++        {
++            var text=Element<Text>(panel,name,x,y,w,h);
++            text.font=font;text.fontSize=size;text.color=color;text.alignment=TextAnchor.MiddleLeft;
++            text.horizontalOverflow=HorizontalWrapMode.Wrap;
++            text.verticalOverflow=VerticalWrapMode.Truncate;
++            return text;
++        }
++
++        internal E50ReachOverlay(WheelchairIndoor owner,Camera camera)
++        {
++            room=owner;
++            root=new GameObject("E50 reach practice",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler));
++            root.layer=5;
++            root.transform.SetParent(room.transform,false);
++            var canvas=root.GetComponent<Canvas>();
++            canvas.renderMode=RenderMode.ScreenSpaceCamera;
++            canvas.worldCamera=camera;canvas.planeDistance=.16f;canvas.sortingOrder=80;
++            scaler=root.GetComponent<CanvasScaler>();
++            font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei UI","Microsoft YaHei","SimHei"},16);
++            ownsFont=font!=null;
++            if(!font)font=Resources.Load<Font>("Fonts/NotoSansCJK_Subset");
++            var bg=Element<Image>(root.transform,"Practice only",12,195,294,249);
++            bg.color=new Color32(9,25,41,247);panel=bg.rectTransform;
++            accent=Element<Image>(panel,"State",0,0,4,249);
++            heading=Label("Layout",14,6,275,22,13,Soft);
++            title=Label("Readiness",14,28,270,28,18,Paper);
++            reason=Label("Clearance",14,55,273,23,14,Paper);
++            map=new Texture2D(W,H,TextureFormat.RGBA32,false){filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
++            graph=Element<RawImage>(panel,"Reach at tray height",14,84,W,H);graph.texture=map;
++            for(int i=0;i<markers.Length;i++)
++            {
++                var t=markers[i]=Label("Target "+i,0,0,24,22,14,Paper);
++                t.alignment=TextAnchor.MiddleCenter;t.fontStyle=FontStyle.Bold;
++                t.gameObject.AddComponent<Outline>().effectColor=new Color(0,.08f,.12f,.95f);
++            }
++            legend=Label("Legend",14,167,274,21,12,Soft);
++            action=Label("Next step",14,190,270,53,14,Paper);
++        }
++
++        internal void Hide() { if(root && root.activeSelf)root.SetActive(false); }
++        internal void Dispose()
++        {
++            if(root)Object.Destroy(root);
++            if(map)Object.Destroy(map);
++            if(ownsFont && font)
++                Object.Destroy(font);
++        }
++        static string Phase(ReachStage phase) => phase==ReachStage.Pickup?"抓取":phase==ReachStage.Lift?"抬起":
++            phase==ReachStage.Transport?"搬运":"放低";
++        static string Distance(float metres) => (1000*Mathf.Abs(metres)).ToString("0.0")+" mm";
++        string Suggest(ReachAdvice hint)
++        {
++            var delta=room.Axle.InverseTransformPoint(hint.SuggestedAxle);
++            float turn=Mathf.DeltaAngle(room.Axle.eulerAngles.y,hint.SuggestedYaw);
++            string dir=Mathf.Abs(turn)>.1f?(turn>0?"右转 ":"左转 ")+Mathf.Abs(turn).ToString("0.#")+"°":
++                Mathf.Abs(delta.x)>.001f?(delta.x>0?"停车位向右移 ":"停车位向左移 ")+Distance(delta.x):
++                (delta.z>0?"向前 ":"后退 ")+Distance(delta.z);
++            return "建议重新停车  ·  "+dir+"\n预计最小余量 "+Distance(hint.SuggestedMargin)+"，到位后复核";
++        }
++        void Marker(int index,Vector3 point,string label,Color color)
++        {
++            var t=markers[index];
++            t.enabled=true;
++            float x=(MaxZ-point.z)/(MaxZ-MinZ)*W;
++            float y=(MaxX-point.x)/(MaxX-MinX)*H;
++            t.rectTransform.anchoredPosition=new Vector2(14+x-12,-84-y+11);
++            t.text=label;t.color=color;
++        }
++
++        void Map(E50Workspace ws,ReachAdvice hint)
++        {
++            var shoulder=room.Axle.TransformPoint(E50Workspace.ShoulderLocal(room.profile));
++            var desk=room.Cup;
++            var bounds=desk.TableBounds;
++            var start=desk.SingleStart;
++            for(int y=0;y<H;y++)
++            {
++                var x=Mathf.Lerp(MinX,MaxX,(y+.5f)/H);
++                bool raised=hint.Batch && x>=2.081f;
++                float surface=raised?desk.LayoutPad(1,true).y+desk.PadRestHeight:start.y;
++                for(int i=0;i<W;i++)
++                {
++                    var z=Mathf.Lerp(MaxZ,MinZ,(i+.5f)/W);
++                    var v=new Vector3(x,surface,z);
++                    float m=E50Workspace.Margin(shoulder,v,room.tableReachMetres);
++                    v.y=ws.Routes[0].LiftY;
++                    m=Mathf.Min(m,E50Workspace.Margin(shoulder,v,room.tableReachMetres));
++                    var c=x<bounds.min.x+desk.Radius || z+TableCup.GripOffset.z<bounds.min.z+.012f?
++                        new Color32(21,39,56,255):Mathf.Abs(m)<.0009f?Paper:
++                        m<0?new Color32(117,55,49,255):m<.008f?new Color32(129,96,49,255):
++                        new Color32(21,95,88,255);
++                    if(i%32==0 || y%20==0){c.r+=6;c.g+=6;c.b+=3;}
++                    pixels[y*W+i]=c;
++                }
++            }
++            map.SetPixels32(pixels);map.Apply(false,false);
++            for(int i=0;i<ws.Count;i++)
++            {
++                var r=ws.Routes[i]; var check=ws.Checks[i];
++                var tint=check.State==ReachState.Ready?Teal:check.State==ReachState.Complete?Soft:Orange;
++                if(!r.Done)Marker(2*i,r.Start,(i+1).ToString(),Paper);
++                Marker(2*i+1,r.End,r.Done?"✓":TableCup.PadName(r.Slot),tint);
++            }
++        }
++
++        internal void Show(E50Workspace ws,ReachAdvice hint)
++        {
++            if(hint.State==ReachState.Off){Hide();return;}
++            if(!root.activeSelf)root.SetActive(true);
++            float scale=Mathf.Clamp(Mathf.Min(Screen.width/900f,Screen.height/640f),.78f,1.45f);
++            scaler.scaleFactor=scale;
++            panel.anchoredPosition=new Vector2(12,-Mathf.Min(196/scale,Screen.height/scale-257));
++            if(lastCheck==room.ReachChecks && lastState==hint.State && lastLocked==hint.Locked && lastBatch==hint.Batch)return;
++            lastCheck=room.ReachChecks;lastState=hint.State;lastLocked=hint.Locked;lastBatch=hint.Batch;
++            bool waiting=hint.State==ReachState.NotParked;
++            bool ok=hint.State==ReachState.Ready || hint.State==ReachState.Complete;
++            heading.text=(hint.Batch?"三杯":"单杯")+(hint.Locked?"练习":"预览")+"     F7 关闭    "+(hint.Locked?"驾驶已锁定":"F8 切换布局");
++            title.color=accent.color=waiting?Soft:ok?Teal:Orange;
++            title.text=hint.State switch {
++                ReachState.NotParked=>"未停稳 · 等待驻车",
++                ReachState.Occluded=>"看不清目标",
++                ReachState.Blocked=>"取放路径有遮挡",
++                ReachState.EndpointOut=>"目标超出手臂范围",
++                ReachState.PathOut=>"搬运途中超距",
++                ReachState.Complete=>"已放稳全部杯子",
++                _=>"当前位置可尝试"
++            };
++            reason.text=waiting?"通过门口，在桌前稳停 0.5 秒":hint.State==ReachState.Complete?"本轮取放完成":
++                "垫 "+TableCup.PadName(hint.Slot)+" · "+Phase(hint.Stage)+"   "+
++                (hint.Obstacle!=null?(hint.Obstacle=="outside_view"?"不在视野内":"存在遮挡"):
++                (hint.Margin<0?"还差 ":"最小余量 ")+Distance(hint.Margin));
++            foreach(var t in markers)t.enabled=false;
++            graph.enabled=legend.enabled=!waiting;
++            panel.sizeDelta=new Vector2(294,waiting?88:249);
++            accent.rectTransform.sizeDelta=new Vector2(4,waiting?88:249);
++            action.enabled=!waiting;
++            if(waiting)return;
++            Map(ws,hint);
++            legend.text="桌面距离   绿 范围内   黄 临界   红 超距";
++            action.text=hint.Locked?(room.Cup.Holding?"持杯中，保持驻车。\n按桌面任务提示放稳或取消。":
++                ok?"驾驶已锁定，按任务提示操作。":"先结束或取消任务。\n退出桌面后再评估停车位置。"):
++                hint.HasSuggestion?Suggest(hint):ok?"已检查参考路径，实际取放仍需验证。\nC 进入桌面"+(hint.Batch?"，N 开始三杯":""):
++                hint.Obstacle=="outside_view"?"按 Home 恢复驾驶视角，再复核。":"附近未找到合适位置。\n退出任务后重新停车并检查遮挡。";
++        }
++    }
++}
+diff --git a/Assets/Neuralife/Wheelchair/Runtime/E50ReachOverlay.cs.meta b/Assets/Neuralife/Wheelchair/Runtime/E50ReachOverlay.cs.meta
+new file mode 100644
+index 0000000000000000000000000000000000000000..58ae11ebffc3dfb27c870795591680d4fc4951d2
+--- /dev/null
++++ b/Assets/Neuralife/Wheelchair/Runtime/E50ReachOverlay.cs.meta
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: c65e8c60a3f8464e8555e20dccacb770
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData:
++  assetBundleName:
++  assetBundleVariant:
+diff --git a/Assets/Neuralife/Wheelchair/Runtime/E50ReachPractice.cs b/Assets/Neuralife/Wheelchair/Runtime/E50ReachPractice.cs
+new file mode 100644
+index 0000000000000000000000000000000000000000..7c040367ae68277adc702f90a37427e5b2909b6f
+--- /dev/null
++++ b/Assets/Neuralife/Wheelchair/Runtime/E50ReachPractice.cs
+@@ -0,0 +1,77 @@
++using Neuralife.XR;
++using UnityEngine;
++using UnityEngine.InputSystem;
++
++namespace Neuralife.Wheelchair
++{
++    public sealed partial class WheelchairIndoor : IE50ReachReader
++    {
++        E50Workspace workspace;
++        E50ReachOverlay reachPanel;
++        ReachAdvice advice;
++        bool reachPractice,previewBatch,wasLocked,wasBatch;
++        double untilRefresh;
++        internal int ReachChecks {get;private set;}
++        public bool ReachPractice => reachPractice;
++        bool OnDuty => profile.IsE50 && replayState==null && !PicoXR.Requested && !External && !switchingVehicle;
++        bool ParkReady => Task.Docked && Task.TableClear && Task.InputValid && !drive.Authorized &&
++            !interruptionPending && !paused && !unfocused && !confirm && !park;
++        public ReachAdvice ReachAdvice
++        {
++            get
++            {
++                if(!reachPractice || !OnDuty)return default;
++                if(!ParkReady || !Fresh || AtTable!=wasLocked)
++                    return new ReachAdvice(ReachState.NotParked,previewBatch,AtTable);
++                return advice;
++            }
++        }
++
++        // Optional practice mode, off on every scene load. No control or
++        // confirmation path consults this state. Playback always uses original input.
++        public void SetReachPractice(bool enabled,bool batch=true)
++        {
++            reachPractice=enabled && OnDuty;
++            previewBatch=batch;
++            advice=default;
++            untilRefresh=0;
++            if(reachPractice)
++            {
++                workspace??=new E50Workspace(this,view);
++                RefreshPractice(0);
++            }
++        }
++        void DrawPractice()
++        {
++            if(!reachPractice || !OnDuty || TopView || Perspective!=ViewMode.Driver)
++            {
++                reachPanel?.Hide();return;
++            }
++            reachPanel??=new E50ReachOverlay(this,view);
++            reachPanel.Show(workspace,ReachAdvice);
++        }
++        void PracticeKeys(Keyboard k)
++        {
++            if(!OnDuty)return;
++            if(k.f7Key.wasPressedThisFrame)SetReachPractice(!reachPractice,true);
++            if(k.f8Key.wasPressedThisFrame && !AtTable)SetReachPractice(true,reachPractice && !previewBatch);
++        }
++        void RefreshPractice(float dt)
++        {
++            if(!reachPractice)return;
++            if(!OnDuty || !ParkReady || !Fresh)
++            {
++                advice=new ReachAdvice(ReachState.NotParked,previewBatch,AtTable);
++                untilRefresh=0;
++                return;
++            }
++            bool three=AtTable?Cup.Multi:previewBatch;
++            untilRefresh-=dt;
++            if(untilRefresh>1e-5 && wasLocked==AtTable && wasBatch==three)return;
++            wasLocked=AtTable;wasBatch=three;untilRefresh=.2;
++            ++ReachChecks;
++            advice=workspace.Evaluate(Axle.position,Axle.rotation,three,AtTable,
++                !AtTable && !driver.Holding && !coasting && !TopView && Perspective==ViewMode.Driver);
++        }
++    }
++}
+diff --git a/Assets/Neuralife/Wheelchair/Runtime/E50ReachPractice.cs.meta b/Assets/Neuralife/Wheelchair/Runtime/E50ReachPractice.cs.meta
+new file mode 100644
+index 0000000000000000000000000000000000000000..d83f7ebf8a8cb0ba66cbafd8f1caabababe14496
+--- /dev/null
++++ b/Assets/Neuralife/Wheelchair/Runtime/E50ReachPractice.cs.meta
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: c68227a93a31409a8a8c5580654be392
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData:
++  assetBundleName:
++  assetBundleVariant:
+diff --git a/Assets/Neuralife/Wheelchair/Runtime/E50Workspace.cs b/Assets/Neuralife/Wheelchair/Runtime/E50Workspace.cs
+new file mode 100644
+index 0000000000000000000000000000000000000000..1c77df3e51c5c5825011632c568c24110fd9bf8f
+--- /dev/null
++++ b/Assets/Neuralife/Wheelchair/Runtime/E50Workspace.cs
+@@ -0,0 +1,322 @@
++using UnityEngine;
++
++namespace Neuralife.Wheelchair
++{
++    public enum ReachState { Off, NotParked, Occluded, Blocked, EndpointOut, PathOut, Ready, Complete }
++    public enum ReachStage { Pickup, Lift, Transport, Lower }
++
++    // Values only. This interface never conveys an entry ticket, score or control authority.
++    public interface IE50ReachReader { ReachAdvice ReachAdvice { get; } }
++
++    public readonly struct ReachAdvice
++    {
++        public readonly ReachState State;
++        public readonly ReachStage Stage;
++        public readonly float Margin, SuggestedMargin, SuggestedYaw;
++        public readonly int Slot;
++        public readonly bool HasSuggestion, Locked, Batch;
++        public readonly Vector3 SuggestedAxle;
++        public readonly string Obstacle;
++        internal ReachAdvice(ReachState state,bool batch,bool locked,float margin=0,int slot=0,
++            ReachStage stage=default,string obstacle=null,Vector3? target=null,float yaw=0,float better=0)
++        {
++            State=state; Batch=batch; Locked=locked; Margin=margin; Slot=slot;
++            Stage=stage; Obstacle=obstacle; HasSuggestion=target.HasValue && !locked;
++            SuggestedAxle=HasSuggestion?target.Value:default;
++            SuggestedYaw=HasSuggestion?yaw:0; SuggestedMargin=HasSuggestion?better:0;
++        }
++    }
++
++    // The shoulder is the same geometric proxy used by TableCup. Measured human
++    // reach, full arm IK and control of an actual chair are outside this model.
++    public sealed class E50Workspace
++    {
++        public static Vector3 ShoulderLocal(WheelchairProfile p) =>
++            new Vector3(.18f,1.04f+(p.IsE50 ? p.seatHeight-.49f : 0),0);
++
++        public static float Margin(Vector3 shoulder,Vector3 centre,float reach) =>
++            reach-Mathf.Max(Vector3.Distance(shoulder,centre),Vector3.Distance(shoulder,centre+TableCup.GripOffset));
++
++        internal struct Route
++        {
++            internal Vector3 Start,End;
++            internal float LiftY;
++            internal Transform Cup,Pad;
++            internal bool Done;
++            internal int Slot;
++        }
++
++        internal struct Check
++        {
++            internal ReachState State;
++            internal ReachStage Stage;
++            internal float Margin,Pickup,Raise,Transport,Lower;
++            internal string Obstacle;
++            internal int Slot;
++            internal void Measure(Vector3 shoulder,Vector3 point,float reach,ReachStage stage)
++            {
++                float gap=E50Workspace.Margin(shoulder,point,reach);
++                switch(stage)
++                {
++                    case ReachStage.Pickup: Pickup=Mathf.Min(Pickup,gap);break;
++                    case ReachStage.Lift: Raise=Mathf.Min(Raise,gap);break;
++                    case ReachStage.Transport: Transport=Mathf.Min(Transport,gap);break;
++                    case ReachStage.Lower: Lower=Mathf.Min(Lower,gap);break;
++                }
++                if(gap<Margin) { Margin=gap;Stage=stage; }
++            }
++        }
++
++        internal readonly Route[] Routes=new Route[3];
++        internal readonly Check[] Checks=new Check[3];
++        internal int Count { get; private set; }
++        readonly WheelchairIndoor room;
++        readonly Camera camera;
++        readonly RaycastHit[] hits=new RaycastHit[24];
++        readonly Collider[] overlaps=new Collider[24];
++        readonly Check[] scratch=new Check[3];
++        readonly TableCup desk;
++        Transform singleCup,singlePad,shelf;
++        bool live;
++        readonly int[] destination={0,1,2};
++        const int Layers=1 | (1<<2);
++        const float MinGain=.001f;
++        internal E50Workspace(WheelchairIndoor room,Camera camera)
++        {
++            this.room=room; this.camera=camera; desk=room.Cup;
++            singleCup=room.transform.Find("Cup reference");
++            singlePad=room.transform.Find("Placement pad");
++        }
++
++        // Keep the remaining pads unique when the player assigns a different
++        // destination. A completed pad owns a cup ID, not its array index.
++        void Assign(int slot,int pad)
++        {
++            int previous=System.Array.IndexOf(destination,pad);
++            destination[previous]=destination[slot];
++            destination[slot]=pad;
++        }
++
++        void ReadLayout(bool three)
++        {
++            live=room.AtTable && (!three || desk.Multi);
++            Count=three?3:1;
++            for(int i=0;i<3;i++)destination[i]=i;
++            if(live && three)
++            {
++                if(desk.Batch)
++                    for(int i=0;i<3;i++)
++                    for(int j=0;j<3;j++)
++                        if(desk.PadOwner(j+1)==TableCup.BodyId(i+1))Assign(i,j);
++                if(desk.SelectedSlot>0 && desk.SelectedPad>0)Assign(desk.SelectedSlot-1,desk.SelectedPad-1);
++            }
++            if(!shelf)shelf=room.transform.Find("Placement shelf");
++            for(int i=0;i<Count;i++)
++            {
++                int padIndex=destination[i];
++                bool placed=live && desk.Batch && desk.PadOwner(padIndex+1)==TableCup.BodyId(i+1);
++                Transform cup=three ? (live?desk.Options[i]:null) :
++                    live && desk.Guided && desk.SelectedSlot>0?desk.Options[desk.SelectedSlot-1]:singleCup;
++                Transform pad=three ? (live?desk.Pads[padIndex]:null) : singlePad;
++                var from=live?cup.position:three?desk.LayoutCup(i):desk.SingleStart;
++                var end=live?pad.position:three?desk.LayoutPad(i,true):desk.SinglePad;
++                end.y+=desk.PadRestHeight;
++                Routes[i]=new Route {Start=from,End=end,Cup=cup,Pad=pad,Done=placed,
++                    LiftY=three?end.y+.14f:desk.SingleStart.y+(live && desk.Guided?.14f:.04f),
++                    Slot=three?padIndex+1:2};
++            }
++        }
++
++        // Ignore the previous tray while previewing the next layout, never a
++        // wall, a foreign prop, another active cup, or an occupied destination.
++        bool PreviewProp(Transform t)
++        {
++            if(live)return false;
++            if(t==shelf || t==singlePad || t.IsChildOf(singleCup))return true;
++            if(desk.Options!=null)
++                for(int i=0;i<desk.Options.Length;i++)
++                    if(t.IsChildOf(desk.Options[i]) || t==desk.Pads[i])return true;
++            return false;
++        }
++
++        string FirstBarrier(Vector3 a,Vector3 b,float radius,Route route)
++        {
++            Vector3 delta=b-a;
++            float distance=delta.magnitude;
++            if(distance<.0001f)return null;
++            int count=radius>0?
++                Physics.SphereCastNonAlloc(a,radius,delta/distance,hits,distance,Layers,QueryTriggerInteraction.Ignore):
++                Physics.RaycastNonAlloc(a,delta/distance,hits,distance,Layers,QueryTriggerInteraction.Ignore);
++            if(count==hits.Length)return "crowded";
++            float nearest=distance;
++            string name=null;
++            for(int i=0;i<count;i++)
++            {
++                var t=hits[i].transform;
++                if(hits[i].distance>=nearest || PreviewProp(t) || t==route.Pad ||
++                    route.Cup && t.IsChildOf(route.Cup))continue;
++                nearest=hits[i].distance;
++                name=t.name;
++            }
++            return name;
++        }
++
++        string Visibility(Vector3 eye,Quaternion facing,Vector3 target,Route r)
++        {
++            var local=Quaternion.Inverse(facing)*(target-eye);
++            float half=local.z*Mathf.Tan(camera.fieldOfView*Mathf.Deg2Rad*.5f);
++            if(local.z<camera.nearClipPlane || Mathf.Abs(local.y)>half || Mathf.Abs(local.x)>half*camera.aspect)
++                return "outside_view";
++            return FirstBarrier(eye,target,0,r);
++        }
++
++        // Independent of the live collision guard. Never call Move or relocate the
++        // chair to query a hypothetical pose. Check every body box and door tail.
++        internal bool ClearPose(Vector3 position,Quaternion rotation)
++        {
++            room.Task.MeasureDockPose(position,rotation,rotation.eulerAngles.y,out float error,out float heading);
++            if(!(error<=.1f && Mathf.Abs(heading)<=10))return false;
++            Vector3 right=rotation*Vector3.right, forward=rotation*Vector3.forward;
++            foreach(var part in room.Guard.Envelope)
++            {
++                Vector3 c=position+rotation*part.localPosition, e=part.localScale*.5f;
++                if(c.z-Mathf.Abs(right.z)*e.x-Mathf.Abs(forward.z)*e.z<=3.06f ||
++                    Physics.CheckBox(c,e,rotation,1,QueryTriggerInteraction.Ignore))return false;
++            }
++            return true;
++        }
++
++        bool ClearAdjustment(Vector3 p,Quaternion q,Vector3 proposed,float angle)
++        {
++            Vector3 delta=proposed-p;
++            if(angle!=0)
++            {
++                // Bound all intermediate rotation by the maximum half-step
++                // corner displacement in XZ, without inflating the tyre in Y.
++                int n=Mathf.CeilToInt(Mathf.Abs(angle)*2);
++                for(int i=0;i<n;i++)
++                {
++                    var mid=q*Quaternion.Euler(0,angle*(i+.5f)/n,0);
++                    foreach(var part in room.Guard.Envelope)
++                    {
++                        var e=part.localScale*.5f;
++                        float skin=(part.localPosition.magnitude+e.magnitude)*Mathf.Abs(angle)*Mathf.Deg2Rad/(2*n);
++                        if(Physics.CheckBox(p+mid*part.localPosition,e+new Vector3(skin,0,skin),mid,1,QueryTriggerInteraction.Ignore))
++                            return false;
++                    }
++                }
++            }
++            else if(delta.sqrMagnitude>0)
++                foreach(var part in room.Guard.Envelope)
++                    if(Physics.BoxCast(p+q*part.localPosition,part.localScale*.5f,delta.normalized,q,delta.magnitude,1,
++                        QueryTriggerInteraction.Ignore))return false;
++            return true;
++        }
++
++        string PathBarrier(Vector3 shoulder,Vector3 point,Route route)
++        {
++            // Sample a thin forearm corridor and cup body in addition to the centre ray.
++            // The table, shelf and destination are legitimate supports at rest.
++            string body=FirstBarrier(shoulder,point+TableCup.GripOffset,.012f,route);
++            if(body!=null)return body;
++            int n=Physics.OverlapSphereNonAlloc(point,desk.Radius,overlaps,Layers,QueryTriggerInteraction.Ignore);
++            if(n==overlaps.Length)return "crowded";
++            for(int j=0;j<n;j++)
++            {
++                var part=overlaps[j].transform;
++                if(PreviewProp(part) || part==route.Pad || route.Cup && part.IsChildOf(route.Cup))continue;
++                return part.name;
++            }
++            return null;
++        }
++
++        Check Inspect(Route r,Vector3 shoulder,Vector3 eye,Quaternion facing)
++        {
++            if(r.Done)return new Check { State=ReachState.Complete,Slot=r.Slot };
++            float reach=room.tableReachMetres;
++            var c=new Check {State=ReachState.Ready,Margin=float.PositiveInfinity,Slot=r.Slot,
++                Pickup=float.PositiveInfinity,Raise=float.PositiveInfinity,Transport=float.PositiveInfinity,Lower=float.PositiveInfinity};
++            string sight=Visibility(eye,facing,r.Start,r);
++            var barrierStage=sight==null?ReachStage.Lower:ReachStage.Pickup;
++            sight??=Visibility(eye,facing,r.End-Vector3.up*(desk.PadRestHeight-.001f),r);
++            string obstruction=null;
++            var point=r.Start;
++            for(int phase=0;phase<4;phase++)
++            {
++                var to=phase==0?r.Start:phase==1?new Vector3(r.Start.x,r.LiftY,r.Start.z):
++                    phase==2?new Vector3(r.End.x,r.LiftY,r.End.z):r.End;
++                int count=Mathf.Max(1,Mathf.CeilToInt(Vector3.Distance(point,to)/.02f));
++                for(int sample=1;sample<=count;sample++)
++                {
++                    Vector3 at=Vector3.Lerp(point,to,(float)sample/count);
++                    c.Measure(shoulder,at,reach,(ReachStage)phase);
++                    if(obstruction==null && sight==null)
++                    {
++                        obstruction=PathBarrier(shoulder,at,r);
++                        if(obstruction!=null)barrierStage=(ReachStage)phase;
++                    }
++                }
++                point=to;
++            }
++            if(sight!=null || obstruction!=null)c.Stage=barrierStage;
++            bool ends=c.Pickup<0 || Margin(shoulder,r.End,reach)<0;
++            if(sight!=null){ c.State=ReachState.Occluded;c.Obstacle=sight; }
++            else if(obstruction!=null){c.State=ReachState.Blocked;c.Obstacle=obstruction;}
++            else if(ends)c.State=ReachState.EndpointOut;
++            else if(c.Margin<0)c.State=ReachState.PathOut;
++            return c;
++        }
++
++        static int Rank(ReachState state) => state==ReachState.Occluded || state==ReachState.Blocked ? 3 :
++            state==ReachState.EndpointOut || state==ReachState.PathOut ? 2 : state==ReachState.Ready?1:0;
++
++        Check Examine(Vector3 position,Quaternion rotation,Check[] results)
++        {
++            var shoulder=position+rotation*ShoulderLocal(room.profile);
++            var eye=position+rotation*Vector3.up*room.profile.EffectiveEyeHeight;
++            var facing=rotation*camera.transform.localRotation;
++            var worst=new Check {State=ReachState.Complete,Margin=float.PositiveInfinity};
++            for(int i=0;i<Count;i++)
++            {
++                var c=results[i]=Inspect(Routes[i],shoulder,eye,facing);
++                if(Rank(c.State)>Rank(worst.State) || Rank(c.State)==Rank(worst.State) && c.Margin<worst.Margin)worst=c;
++            }
++            return worst;
++        }
++
++        internal ReachAdvice Evaluate(Vector3 p,Quaternion q,bool three,bool locked,bool search)
++        {
++            ReadLayout(three);
++            var current=Examine(p,q,Checks);
++            if(search && !ClearPose(p,q))search=false;
++            Vector3? best=null;
++            float yaw=0, improved=0, cost=float.PositiveInfinity;
++            if(search && !locked && current.State!=ReachState.Ready && current.State!=ReachState.Complete)
++            {
++                void Consider(Vector3 delta,float angle)
++                {
++                    var candidate=p+q*delta;
++                    var turn=q*Quaternion.Euler(0,angle,0);
++                    if(!ClearPose(candidate,turn) || !ClearAdjustment(p,q,candidate,angle))return;
++                    var test=Examine(candidate,turn,scratch);
++                    if(test.State!=ReachState.Ready || test.Margin<.002f || test.Margin<current.Margin+MinGain)return;
++                    // Prefer a small forward correction over a multi-point lateral
++                    // manoeuvre. A lateral target is a parking offset, never a strafe.
++                    float effort=delta.magnitude+Mathf.Abs(delta.x)+.010f*Mathf.Abs(angle);
++                    if(effort>cost || effort==cost && test.Margin<=improved)return;
++                    cost=effort; best=candidate; yaw=turn.eulerAngles.y; improved=test.Margin;
++                }
++                for(int sign=-1;sign<=1;sign+=2)
++                {
++                    Consider(Vector3.forward*(sign*.025f),0);
++                    Consider(Vector3.forward*(sign*.05f),0);
++                    Consider(Vector3.right*(sign*.025f),0);
++                    Consider(Vector3.right*(sign*.05f),0);
++                    Consider(Vector3.zero,sign*2);
++                    Consider(Vector3.zero,sign*5);
++                }
++            }
++            return new ReachAdvice(current.State,three,locked,current.State==ReachState.Complete?0:current.Margin,current.Slot,current.Stage,current.Obstacle,best,yaw,improved);
++        }
++    }
++}
+diff --git a/Assets/Neuralife/Wheelchair/Runtime/E50Workspace.cs.meta b/Assets/Neuralife/Wheelchair/Runtime/E50Workspace.cs.meta
+new file mode 100644
+index 0000000000000000000000000000000000000000..6914550460a84173b73c67252e5683f2ab344858
+--- /dev/null
++++ b/Assets/Neuralife/Wheelchair/Runtime/E50Workspace.cs.meta
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: 63e2e59912e54c3081da634233e14133
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData:
++  assetBundleName:
++  assetBundleVariant:
+diff --git a/Assets/Neuralife/Wheelchair/Runtime/TableCup.cs b/Assets/Neuralife/Wheelchair/Runtime/TableCup.cs
+index 1f0edc8f4a2340c279afa2cf0801aba587af7e80..53956582c73b5db98ae2510cd4008173274a0203 100644
+--- a/Assets/Neuralife/Wheelchair/Runtime/TableCup.cs
++++ b/Assets/Neuralife/Wheelchair/Runtime/TableCup.cs
+@@ -246,7 +246,7 @@ namespace Neuralife.Wheelchair
+                 if (!place.gameObject.activeSelf) continue;
+                 // Adjacent V6 cups need room for the grip offset and both radii.
+                 // The 12 cm single-pair layout remains unchanged for old replays.
+-                place.position = multi ? new Vector3(2.135f,originalPad.y+ShelfRise,4.36f+(1-i)*(batch ? .15f : .12f)) :
++                place.position = multi ? LayoutPad(i,batch) :
+                     triple ? new Vector3(2.05f,originalPad.y,4.13f) : originalPad;
+                 place.localScale = multi ? new Vector3(.11f,padScale.y,.11f) : padScale;
+                 Paint(place,multi ? TableChoice.PadTint(i+1) : originalPadColor);
+@@ -257,7 +257,7 @@ namespace Neuralife.Wheelchair
+                 item.gameObject.SetActive(triple || item == cup);
+                 if (!item.gameObject.activeSelf) continue;
+                 Paint(item,triple ? TableChoice.Tint(i+1) : originalColor);
+-                Vector3 point = multi ? new Vector3(2.04f,spawn.y,4.40f+(1-i)*.15f) :
++                Vector3 point = multi ? LayoutCup(i) :
+                     triple ? new Vector3(2.05f,spawn.y,4.44f+(1-i)*.15f) : spawn;
+                 PhysicalCup.ResetPose(item.GetComponent<Rigidbody>(),point);
+             }
+@@ -265,6 +265,14 @@ namespace Neuralife.Wheelchair
+             Physics.SyncTransforms();
+         }
+ 
++        // Practice reads these same fixtures before C / N. No spawning or moving bodies.
++        internal Vector3 LayoutPad(int index,bool batch) =>
++            new Vector3(2.135f,originalPad.y+ShelfRise,4.36f+(1-index)*(batch ? .15f : .12f));
++        internal Vector3 LayoutCup(int index) => new Vector3(2.04f,spawn.y,4.40f+(1-index)*.15f);
++        internal Vector3 SingleStart => spawn;
++        internal Vector3 SinglePad => originalPad;
++        internal float PadRestHeight => halfHeight+padScale.y;
++        internal Bounds TableBounds => table;
+         internal bool HitsOtherCup(Vector3 p)
+         {
+             foreach (var option in Options)
+@@ -431,7 +439,7 @@ namespace Neuralife.Wheelchair
+         // centre and the side grip together, both at acquisition and while moving.
+         internal bool Reachable(Vector3 centre, float reach)
+         {
+-            Vector3 shoulder = room.Axle.TransformPoint(new Vector3(.18f,1.04f,0));
++            Vector3 shoulder = room.Axle.TransformPoint(E50Workspace.ShoulderLocal(room.profile));
+             Vector3 grip = centre + GripOffset;
+             return centre.x >= table.min.x + radius && centre.x <= table.max.x - radius &&
+                 grip.z >= table.min.z + .012f && centre.z <= table.max.z - radius &&
+diff --git a/Assets/Neuralife/Wheelchair/Runtime/WheelchairIndoor.cs b/Assets/Neuralife/Wheelchair/Runtime/WheelchairIndoor.cs
+index 99228ff48d180d976f235e32a50814b00a9622c2..4f32576a4bcd0234aabbb31485fd29a4a0a33777 100644
+--- a/Assets/Neuralife/Wheelchair/Runtime/WheelchairIndoor.cs
++++ b/Assets/Neuralife/Wheelchair/Runtime/WheelchairIndoor.cs
+@@ -490,6 +490,7 @@ namespace Neuralife.Wheelchair
+                 if (k == null) { Interrupt(); return; }
+                 if (k.escapeKey.isPressed) { Interrupt(); return; }
+                 if(External) { valid=true;return; }
++                PracticeKeys(k);
+                 if (k.f6Key.wasPressedThisFrame && SwitchVehicle()) return;
+                 if (k.leftBracketKey.wasPressedThisFrame) TryGear(profile.gear-1);
+                 if (k.rightBracketKey.wasPressedThisFrame) TryGear(profile.gear+1);
+@@ -721,6 +722,7 @@ namespace Neuralife.Wheelchair
+                 view.transform.localPosition = Vector3.up*profile.EffectiveEyeHeight;
+                 view.transform.localRotation = Quaternion.Euler(pitch,look,0);
+             }
++            DrawPractice();
+             if(reviewFolder!=null && replay!=null)
+             {
+                 if(!shotDriving && replay.Step>50) { Shot("driving"); shotDriving=true; }
+@@ -840,6 +842,7 @@ namespace Neuralife.Wheelchair
+                 if(cupTask)log?.Event("table_exit","dock_lost");
+             }
+             if (AtTable) StationStep(dt);
++            RefreshPractice(dt);
+             log.Record(sample,v,omega,fraction,Axle,angles,drive.Authorized,Task,dt,inputTime,InputDevice,InputEvidence);
+         }
+ 
+@@ -850,6 +853,7 @@ namespace Neuralife.Wheelchair
+ 
+         void OnDestroy()
+         {
++            reachPanel?.Dispose();
+             choice?.End("shutdown");
+             WriteSummary();
+             log?.Dispose();
+@@ -893,6 +897,8 @@ namespace Neuralife.Wheelchair
+         {
+             if (PicoXR.Requested) return;
+             VehiclePanel();
++            if(!reachPractice && OnDuty && !AtTable && Perspective==ViewMode.Driver && !TopView)
++                GUI.Label(new Rect(16,Screen.height-36,300,24),"F7   取物范围练习     F8   单杯",vehicleLabel);
+             if(Perspective==ViewMode.Rider && !TopView && !AtTable && replayState==null && !drive.Authorized)
+             {
+                 var title=new GUIStyle(GUI.skin.label){fontSize=18,fontStyle=FontStyle.Bold};

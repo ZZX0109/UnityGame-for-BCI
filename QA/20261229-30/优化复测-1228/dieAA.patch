@@ -1,0 +1,52 @@
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+index aa06edf3..27b122ce 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+@@ -260,9 +260,12 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             return true;
+         }
+ 
++        HandRigDriver dieHand;
+         HandRigDriver penHand;
+         void ReleasePenSurface()
+         {
++            if (dieHand) dieHand.RetryBlockedPad=false;
++            dieHand=null;
+             if (!penHand) return;
+             if (penHand.SlidingSurface == activeGeometry) penHand.SlidingSurface = null;
+             penHand.SetEdgeGrip(false, false);
+@@ -505,6 +508,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 planned|=sampler.handDriver.TryPlanPadMotion(j,tip,surface,delta,padPlan);
+             }
+             if(!planned || !physicalLab.ManualArms.TrySetHandControls(side,padPlan)) return false;
++            if(Action==TrainingAction.DiceFlip)
++            {
++                dieHand=sampler.handDriver;
++                dieHand.RetryBlockedPad=true;
++            }
+             unloading=recruit;
+             // Also consume the recruitment step: the free fit must not
+             // mistake a support adjustment for an object motion command.
+diff --git a/Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs b/Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs
+index 49b79969..f1deae2a 100644
+--- a/Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/HandRigDriver.cs
+@@ -528,6 +528,7 @@ namespace Neuralife.VirtualHand
+         }
+ 
+         HandInputRouter _controlWriter;
++        internal bool RetryBlockedPad { get; set; }
+         internal bool FreeWrapJoints { get; set; }
+         internal const float DesktopGraspPenetrationToleranceM = 0.00035f;
+         internal ElenaSkinContactSampler GraspDeskSampler { get; set; }
+@@ -770,7 +771,9 @@ namespace Neuralife.VirtualHand
+                 for (int channel = first; channel < first + 4; channel++)
+                     _target[channel] = Mathf.Lerp(_current[channel], requested[channel], safe);
+                 bool rolling = (RollingPads & (1 << (first/4))) != 0;
+-                if (FreeWrapJoints && safe < 1f && first>=4 && first<16 && requested[first]>_current[first])
++                if (RetryBlockedPad && first<12 && safe<1f)
++                    MoveAlongFreeJoints(first, requested, clearance);
++                else if (FreeWrapJoints && safe < 1f && first>=4 && first<16 && requested[first]>_current[first])
+                     MoveAlongFreeJoints(first, requested, clearance);
+                 else if (hasPadOffsets && SlidingSurface && safe < 1f && !rolling)
+                     MoveAlongFreeJoints(first, requested, clearance);

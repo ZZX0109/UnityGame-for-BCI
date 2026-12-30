@@ -1,0 +1,701 @@
+--- a/Assets/GooseCove/Breakfast/Runtime/BreakfastDock.cs
++++ b/Assets/GooseCove/Breakfast/Runtime/BreakfastDock.cs
+@@ -33,19 +33,21 @@
+         public BreakfastResult Result { get; private set; }
+ 
+         readonly string runId, session;
++        readonly string task;
+         readonly long epoch;
+         long seq;
+         double previous = -1, received = -1, sourceTime = -1;
+         string clock, unit;
+         bool permitted;
+ 
+-        public BreakfastDock(string runId, string session, long epoch, bool simulated)
++        public BreakfastDock(string runId, string session, long epoch, bool simulated, string task="cup")
+         {
+             if (string.IsNullOrWhiteSpace(runId) || string.IsNullOrWhiteSpace(session) || epoch < 0)
+                 throw new ArgumentException("Missing mapped order identity");
+             this.runId = runId;
+             this.session = session;
+             this.epoch = epoch;
++            this.task = task;
+             Simulated = simulated;
+         }
+ 
+@@ -126,7 +128,7 @@
+                 runId = runId, session = session, epoch = epoch, seq = 1,
+                 sourceTime = now, sourceUnit = "s", receivedTime = now, clock = "monotonic",
+                 source = "D", version = "1.0", kind = "result",
+-                task = "cup", layout = layout, seed = seed, attempt = attempt,
++                task = task, layout = layout, seed = seed, attempt = attempt,
+                 status = abort ? "aborted" : "ended", reason = reason, objectId = objectId,
+                 holdId = holdId, handsFree = handsFree, pending = pending,
+                 mode = Simulated ? "standalone" : "linked", simulated = Simulated
+--- a/Assets/GooseCove/Breakfast/Runtime/BreakfastHud.cs
++++ b/Assets/GooseCove/Breakfast/Runtime/BreakfastHud.cs
+@@ -108,7 +108,7 @@
+             Fill(x+142,y-10,87,20,0xffd365,2,223);
+         }
+ 
+-        bool OverHud(Vector2 mouse)
++        internal bool OverHud(Vector2 mouse)
+         {
+             if(stationPointer)return false;
+             var p = (new Vector2(mouse.x,Screen.height-mouse.y)-Corner)/Scale;
+--- a/Assets/GooseCove/Breakfast/Runtime/BreakfastOrder.cs
++++ b/Assets/GooseCove/Breakfast/Runtime/BreakfastOrder.cs
+@@ -49,6 +49,8 @@
+         public long Ticket { get; private set; }
+         public Step State { get; private set; }
+         public bool Busy => State == Step.Holding || State == Step.Settling;
++        // A local timeout cancels scoring. Only the external owner can attest to an empty hand.
++        public bool AwaitingClear { get; private set; }
+         public bool Terminal => State == Step.Aborted || State == Step.Complete;
+         public bool Blocked => Box.X - Cup.X < 145 && Layout == Layout.Blocked;
+         public Food Target => Count >= 1 && Level == 3 ? Food.Bread : Food.Cup;
+@@ -69,7 +71,8 @@
+             Source input, BreakfastDock dock = null)
+         {
+             if (level < 0 || level > 5 || hand < 0 || hand > 1 || seed <= 0 || epoch <= 0 ||
+-                layout < Layout.Clear || layout > Layout.Blocked || (level == 5) != (dock != null) ||
++                layout < Layout.Clear || layout > Layout.Blocked || (level == 5 && dock == null) ||
++                (dock != null && level != 5 && (dock.Simulated || (level != 2 && level != 3))) ||
+                 (level == 2 && layout != Layout.Blocked))
+                 throw new ArgumentException("Invalid breakfast configuration");
+             Level = level; Hand = hand; Seed = seed; Layout = layout; Epoch = epoch;
+@@ -104,7 +107,7 @@
+         public void Abort(string reason, long now)
+         {
+             if (Terminal) return;
+-            bool pending = Busy && Input == Source.External;
++            bool pending = AwaitingClear || Busy && Input == Source.External;
+             if (Busy) Cancel(reason, now);
+             Reason = reason;
+             State = Step.Aborted;
+@@ -149,8 +152,9 @@
+             if (!s.pos.InRange) return Cancel("bounds", now);
+             if (State == Step.Waiting)
+             {
+-                if (s.motion == Motion.Open && s.open)
++                if (s.motion == Motion.Open && s.open && !s.supported)
+                 {
++                    AwaitingClear = false;
+                     Ready = true;
+                     Emit("open", now);
+                     return true;
+@@ -159,6 +163,7 @@
+                 if (s.motion != Motion.Begin || s.ticket <= Ticket) return false;
+                 Ticket = s.ticket;
+                 Attempts++;
++                if (Input == Source.External && s.supported && !s.open) AwaitingClear = true;
+                 if (s.item != Target) return Reject(s.item == Food.Cup && Count > 0 ?
+                     "duplicate" : "wrong_item", now, s.item);
+                 if (Blocked) return Reject("blocked", now, s.item);
+@@ -185,6 +190,7 @@
+             if (s.motion == Motion.Release)
+             {
+                 Emit("release", now);
++                if (s.open && !s.supported) AwaitingClear = false;
+                 if (!s.open || !Stable || !Lifted) return Cancel("early", now);
+                 if (!Inside || !InArea(s.pos) || !s.pos.Near(Position, 18) ||
+                     Math.Abs(s.pos.Y - Position.Y) > 20) return Cancel("wrong_area", now);
+@@ -273,7 +279,8 @@
+                 Emit("rest", now);
+             }
+             if (now - restSince < SettleMs) return true;
+-            if (Dock != null && !Dock.Finish(now*.001, true, false, Layout.ToString(), Seed,
++            // A station ticket covers the entire order, including the gap between items.
++            if (Dock != null && Count+1 == Goal && !Dock.Finish(now*.001, true, false, Layout.ToString(), Seed,
+                 Attempts, (int)Target, Ticket.ToString(), "placed")) { Abort("dock_lost", now); return false; }
+             Emit("confirm", now);
+             Count++;
+--- a/Assets/GooseCove/Breakfast/Runtime/BreakfastTable.cs
++++ b/Assets/GooseCove/Breakfast/Runtime/BreakfastTable.cs
+@@ -57,10 +57,15 @@
+ #endif
+         bool stationPointer;
+         // Reuse the standalone mouse exercise. Only C supplies the parking permit.
+-        public void BindStationPointer(Camera eye,string id,string stationSession,long stationEpoch)
+-        {
++        public void BindStationPointer(Camera eye,string id,string stationSession,long stationEpoch,
++            int orderLevel=5, Layout orderLayout=Layout.Blocked)
++        {
++            if (!(orderLevel==5 && (orderLayout==Layout.Clear || orderLayout==Layout.Blocked) ||
++                  orderLevel==2 && orderLayout==Layout.Blocked || orderLevel==3 && orderLayout==Layout.Side))
++                throw new ArgumentException("Unsupported linked breakfast");
+             BindExternal(eye,id,stationSession,stationEpoch);
+-            firstLevel=5;
++            firstLevel=orderLevel;
++            layout=orderLayout;
+             stationPointer=true;
+             Start();
+         }
+@@ -87,7 +92,7 @@
+ 
+         public bool RequestEnd()
+         {
+-            if (Game == null || Game.Busy) return false;
++            if (Game == null || Game.Busy || Game.AwaitingClear) return false;
+             Game.Abort("exit",Now);
+             return true;
+         }
+@@ -109,7 +114,7 @@
+                 error = Effect(225,.095f);
+             }
+             level=firstLevel;
+-            layout = stationPointer || level==2 ? Layout.Blocked : level==3 ? Layout.Side : Layout.Clear;
++            if(!stationPointer)layout = level==2 ? Layout.Blocked : level==3 ? Layout.Side : Layout.Clear;
+             Restart();
+ #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+             if (Array.IndexOf(Environment.GetCommandLineArgs(),"-goosePreview")>=0)
+@@ -156,7 +161,8 @@
+                 epoch++;
+             }
+             seed=Max(1,seed);
+-            var dock=level==5 ? new BreakfastDock(RunId,session,epoch,!sharedCamera) : null;
++            var dock=level==5 || stationPointer ? new BreakfastDock(RunId,session,epoch,!sharedCamera,
++                level==3?"cup_toast":level==2?"blocked_cup":"cup") : null;
+             Game=new BreakfastOrder(level,hand,seed,layout,epoch,
+                 sharedCamera && !stationPointer ? Source.External : Synthetic ? Source.Synthetic : Source.Mouse,dock);
+             if (sharedCamera && !stationPointer) external=new BreakfastFacts(Game,RunId,session);
+@@ -344,6 +350,7 @@
+                 clicked=mouse;
+                 if (choice==Food.Box)
+                 {
++                    if (!held || up) return;
+                     pushing=true;
+                     pushPointer=view.Pointer(mouse,.045f).x;
+                     pushOrigin=Game.Box.X;
+@@ -384,8 +391,8 @@
+         sealed class Entry
+         {
+             public string version="breakfast/1", runId, source, platform, build, layout, action, reason, session;
+-            public string clock="monotonic-ms", assistance="none";
+-            public int seed, level, hand, slot, objectId, attempt, x,y,z, boxMm;
++            public string clock="monotonic-ms", assistance="none", permission;
++            public int seed, level, hand, slot, objectId, attempt, x,y,z, boxMm, goal;
+             public long epoch, ticket, seq, ms, activeMs;
+             public Vector3 camera, table, cup, bread, box, tray, jam;
+             public Quaternion rotation, tableRotation;
+@@ -411,18 +418,21 @@
+         {
+             if (log==null) return;
+             var p=item==Food.Box?Game.Box:item==Food.Jam?Game.Jam:item==Food.Bread &&
+-                Game.Target!=Food.Bread?Game.Bread:Game.Position;
++                Game.Target!=Food.Bread?Game.Bread:item==Food.Cup && Game.Target!=Food.Cup?
++                Game.Area(Food.Cup):Game.Position;
+             var e=new Entry {
+                 runId=RunId, session=session, epoch=epoch, source=Game.Input.ToString(), platform=Application.platform.ToString(),
+                 build=Application.buildGUID, seq=++eventSeq, ms=now-start, activeMs=(paused?stopped:now)-start-pausedMs,
+-                seed=Game.Seed, level=Game.Level, layout=Game.Layout.ToString(), hand=Game.Hand,
++                seed=Game.Seed, level=Game.Level, layout=Game.Layout.ToString(), hand=Game.Hand, goal=Game.Goal,
+                 slot=Game.Count, objectId=(int)item, attempt=Game.Attempts, action=action, reason=reason??"",
+                 x=p.X, y=p.Y, z=p.Z, ticket=Game.Ticket, boxMm=Game.Box.X-Game.StartBox.X,
+-                camera=view.Eye.transform.position, rotation=view.Eye.transform.rotation,
++                camera=view.Eye ? view.Eye.transform.position : Vector3.zero,
++                rotation=view.Eye ? view.Eye.transform.rotation : Quaternion.identity,
+                 table=transform.position, tableRotation=transform.rotation,
+                 cup=BreakfastView.V(Game.Cup), bread=BreakfastView.V(Game.Bread),
+                 box=BreakfastView.V(Game.StartBox), tray=BreakfastView.V(Game.Tray), jam=BreakfastView.V(Game.Jam),
+-                assistance=external==null?"mouse_lift":"none"
++                assistance=external==null?"mouse_lift":"none",
++                permission=Game.Dock==null?"standalone":Game.Dock.Simulated?"simulated":"linked"
+             };
+             try { log.WriteLine(JsonUtility.ToJson(e)); }
+             catch(Exception ex) { Debug.LogWarning(ex.Message); CloseLog(); }
+--- a/Assets/GooseCove/Breakfast/Runtime/BreakfastView.cs
++++ b/Assets/GooseCove/Breakfast/Runtime/BreakfastView.cs
+@@ -74,7 +74,7 @@
+                 int c = i == 0 ? 0x126b69 : i == 1 ? 0x348b78 : 0x79ad81;
+                 foreach (int d in new[]{-1,1})
+                     arrow.Cap(new[]{new Vector3(x,0,17*d), new Vector3(x+11,0,17*d),
+-                        new Vector3(x+28,0,0), new Vector3(x+17,0,0)}, c,0,d>0);
++                        new Vector3(x+28,0,0), new Vector3(x+17,0,0)}, c,0,d<0);
+             }
+             guide = Shape("Push direction",arrow);
+         }
+--- a/Assets/GooseCove/Breakfast/Tests/BreakfastPlayTests.cs
++++ b/Assets/GooseCove/Breakfast/Tests/BreakfastPlayTests.cs
+@@ -114,6 +114,22 @@
+         }
+ 
+         [UnityTest]
++        public IEnumerator SimulatedParkingControlDoesNotCaptureTheDropTarget()
++        {
++            yield return Setup(5);
++            var scale=Mathf.Min(eye.pixelWidth/1440f,eye.pixelHeight/810f);
++            Vector2 ScreenPoint(float x,float y) => new Vector2(eye.pixelWidth*.5f+(x-720)*scale,
++                Screen.height-eye.pixelHeight*.5f+(405-y)*scale);
++            Assert.IsTrue(table.OverHud(ScreenPoint(917,295)));
++            Assert.IsTrue(table.OverHud(ScreenPoint(1175,340)));
++            Assert.IsFalse(table.OverHud(At(G.Area(Food.Cup))));
++            Assert.IsFalse(table.OverHud(At(G.Cup.Up(72))));
++            yield return Clear();
++            yield return Setup(1);
++            Assert.IsFalse(table.OverHud(ScreenPoint(1046,318)));
++        }
++
++        [UnityTest]
+         public IEnumerator PointerExitOnReleaseDoesNotScore()
+         {
+             yield return Setup(1);
+--- /dev/null
++++ b/Assets/Neuralife/Wheelchair/Tests/Editor/BreakfastPermissionTests.cs
+@@ -0,0 +1,49 @@
++using System;
++using GooseCove.Breakfast;
++using NUnit.Framework;
++
++namespace Neuralife.Wheelchair.Tests
++{
++    public sealed class BreakfastPermissionTests
++    {
++        [TestCase(2,Layout.Blocked)]
++        [TestCase(3,Layout.Side)]
++        public void SimulatedPermitCannotUnlockLinkedOrders(int level, Layout layout)
++        {
++            var simulated=new BreakfastDock("run","s",7,true);
++            Assert.Throws<ArgumentException>(()=>new BreakfastOrder(level,1,74,layout,7,Source.Mouse,simulated));
++            var linked=new BreakfastDock("run","s",7,false);
++            var game=new BreakfastOrder(level,1,74,layout,7,Source.Mouse,linked);
++            Assert.False(linked.Simulate(true,0));
++            Assert.False(game.Tick(1));
++            Assert.Zero(game.Count);
++        }
++
++        [TestCase(false)]
++        [TestCase(true)]
++        public void TimeoutRequiresFreshEmptyHand(bool clear)
++        {
++            var dock=new BreakfastDock("run","s",7,false);
++            var game=new BreakfastOrder(5,1,74,Layout.Clear,7,Source.External,dock);
++            Assert.True(dock.Receive(new DockFrame{
++                version="1.0",source="C",kind="dock",vehicleId="E50",phase="docked",clock="station-fixed",
++                session="s",runId="run",epoch=7,seq=1,sourceUnit="s",sourceTime=0,receivedTime=0,
++                fresh=true,docked=true,driveLocked=true},0));
++            Assert.True(game.Feed(new Sample{
++                hand=1,epoch=7,ticket=1,seq=1,at=1,motion=Motion.Begin,item=Food.Cup,pos=game.Cup,
++                tracked=true,supported=true,contact=true},1));
++            Assert.False(game.Tick(152));
++            Assert.True(game.AwaitingClear && !game.Busy);
++            var open=new Sample{
++                hand=1,epoch=7,ticket=1,seq=2,at=153,motion=Motion.Open,item=Food.Cup,pos=game.Cup,
++                tracked=true,supported=!clear,open=true};
++            Assert.AreEqual(clear,game.Feed(open,153));
++            Assert.AreEqual(!clear,game.AwaitingClear);
++            game.Abort("terminated",154);
++            Assert.AreEqual(clear,dock.Result.handsFree);
++            Assert.AreEqual(!clear,dock.Result.pending);
++            Assert.AreEqual("aborted",dock.Result.status);
++            Assert.Zero(game.Count);
++        }
++    }
++}
+--- /dev/null
++++ b/Assets/Neuralife/Wheelchair/Tests/Editor/BreakfastPermissionTests.cs.meta
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: bcff3bd76c404287be18634b5d1f74de
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData:
++  assetBundleName:
++  assetBundleVariant:
+--- a/Assets/Neuralife/Wheelchair/Tests/Editor/WheelchairEditor.asmdef
++++ b/Assets/Neuralife/Wheelchair/Tests/Editor/WheelchairEditor.asmdef
+@@ -1 +1 @@
+-{"name":"Neuralife.Wheelchair.EditorTests","references":["Neuralife.Wheelchair"],"includePlatforms":["Editor"],"optionalUnityReferences":["TestAssemblies"]}
++{"name":"Neuralife.Wheelchair.EditorTests","references":["Neuralife.Wheelchair","Neuralife.GooseCove.Breakfast"],"includePlatforms":["Editor"],"optionalUnityReferences":["TestAssemblies"]}
+--- a/Assets/Neuralife/Wheelchair/Tests/Play/BreakfastJourneyTests.cs
++++ b/Assets/Neuralife/Wheelchair/Tests/Play/BreakfastJourneyTests.cs
+@@ -12,6 +12,157 @@
+     {
+         [UnityTest] public IEnumerator LinkedBreakfastNormal()=>LinkedBreakfast(false);
+         [UnityTest] public IEnumerator LinkedBreakfastFocusLoss()=>LinkedBreakfast(true);
++
++        [UnityTest] public IEnumerator LinkedBreakfastCup()=>StationOrder(5);
++        [UnityTest] public IEnumerator LinkedBreakfastPush()=>StationOrder(2);
++        [UnityTest] public IEnumerator LinkedBreakfastPair()=>StationOrder(3);
++        [UnityTest] public IEnumerator LinkedBreakfastPairDisconnect()=>StationOrder(3,"disconnect");
++        [UnityTest] public IEnumerator LinkedBreakfastStalePointer()=>StationOrder(5,"stale");
++        [UnityTest] public IEnumerator LinkedBreakfastPointerExit()=>StationOrder(5,"tracking_lost");
++        [UnityTest] public IEnumerator LinkedBreakfastRepeatedPress()=>StationOrder(5,"ambiguous_edges");
++
++        IEnumerator StationOrder(int level,string fault=null)
++        {
++            yield return LoadE50();
++            Assert.True(BreakfastStation.Install(room.gameObject));
++            var adapter=room.GetComponent<BreakfastStation>();
++            Assert.False(adapter.TryStart(level));
++            var original=Physics.simulationMode;
++            try
++            {
++                Physics.simulationMode=SimulationMode.Script;
++                WithMouse(step=>{
++                    DriveToTable(step,out var parked,false);
++                    step(Vector2.zero,false);
++                    room.enabled=true;
++                    adapter.TestClockMs=BreakfastTable.Now+1;
++                    Assert.False(adapter.TryStart(4));
++                    Assert.True(adapter.TryStart(level));
++                    Assert.False(adapter.TryStart(level));
++                    var order=adapter.Order;
++                    var game=order.Game;
++                    Assert.AreEqual(level,game.Level);
++                    Assert.AreEqual(Source.Synthetic,game.Input);
++                    Assert.AreEqual(room.Current.session,order.RunId);
++                    Assert.AreEqual(level==3?2:1,game.Goal);
++                    Assert.AreEqual(level==5?Layout.Clear:level==3?Layout.Side:Layout.Blocked,game.Layout);
++                    var eye=Camera.main;
++                    adapter.TestClockMs=BreakfastTable.Now+1;
++                    step(Vector2.zero,false);
++                    Vector2 Project(Point p)
++                    {
++                        var pixel=eye.WorldToScreenPoint(order.transform.TransformPoint(
++                            new Vector3(p.X,p.Y,p.Z)*.001f));
++                        Assert.True(pixel.z>0 && eye.pixelRect.Contains(pixel),$"Offscreen {pixel}");
++                        return pixel;
++                    }
++                    void Tick()
++                    {
++                        step(Vector2.zero,false);
++                        if(room.AtTable)order.SendMessage("LateUpdate");
++                        Assert.AreEqual(parked,axle.position);
++                        Assert.False(room.Authorized);
++                    }
++                    void Send(Point p,bool down=false,bool held=true,bool up=false)
++                    {
++                        Assert.True(room.AtTable && room.Current.driveLocked,adapter.Result.reason);
++                        adapter.TestClockMs+=20;
++                        adapter.SamplePointer(Project(p),down,held,up);
++                        Tick();
++                    }
++                    void Reject(Point p,string reason,int count)
++                    {
++                        Send(p,true);
++                        Assert.AreEqual(reason,game.Reason);
++                        Assert.AreEqual(count,game.Count);
++                        Assert.AreEqual(Step.Waiting,game.State);
++                        Send(p,false,false,true);
++                    }
++                    void Lift(Point p)
++                    {
++                        Send(p,true);
++                        for(int i=0;i<16;i++)Send(p);
++                        Assert.True(game.Stable && game.Lifted && !adapter.HandsFree,game.Reason);
++                    }
++                    void Place(Food item,int count)
++                    {
++                        var target=game.Area(item);
++                        Send(target);
++                        Assert.True(game.Inside,game.Reason);
++                        Send(target,false,false,true);
++                        Assert.AreEqual(Step.Settling,game.State,game.Reason);
++                        Assert.AreEqual(count,game.Count);
++                        Assert.True(adapter.Pending);
++                        for(int i=0;i<32 && game.Count==count;i++)Send(target,false,false);
++                        Assert.AreEqual(count+1,game.Count,game.Reason);
++                    }
++                    var cup=game.Cup.Up(85);
++                    var bread=game.Bread.Up(22);
++                    if(level==2)
++                    {
++                        Reject(cup,"blocked",0);
++                        var box=game.Box.Up(45);
++                        Send(box,true);
++                        for(int i=1;i<=16;i++)Send(box.Right(i*12));
++                        Send(box.Right(192),false,false,true);
++                        Assert.False(game.Blocked);
++                    }
++                    if(level==3)Reject(bread,"wrong_item",0);
++                    Lift(cup);
++                    if(fault!=null && fault!="disconnect")
++                    {
++                        adapter.TestClockMs+=20;
++                        if(fault=="tracking_lost")adapter.SamplePointer(new Vector2(-1,-1),false,true,false);
++                        else if(fault=="stale")
++                        {
++                            adapter.SamplePointer(Project(cup),false,true,false);
++                            adapter.TestClockMs+=BreakfastOrder.ContactAge;
++                        }
++                        else
++                        {
++                            adapter.SamplePointer(Project(cup),false,false,true);
++                            adapter.SamplePointer(Project(cup),true,true,false);
++                        }
++                        Tick();
++                        Assert.AreEqual(fault,adapter.Result.reason);
++                        Assert.AreEqual(0,game.Count);
++                    }
++                    else
++                    {
++                        Place(Food.Cup,0);
++                        if(level==3)
++                        {
++                            Assert.AreEqual(Food.Bread,game.Target);
++                            Assert.IsNull(game.Dock.Result,"First slot cannot terminate the station");
++                            Assert.True(room.AtTable && room.Current.driveLocked && adapter.Pending);
++                            if(fault=="disconnect")
++                            {
++                                room.Advance(new DriveSample{Valid=false},"Desktop","BuildOutput/Wheelchair");
++                                Assert.AreEqual(1,game.Count);
++                            }
++                            else
++                            {
++                                Reject(game.Area(Food.Cup).Up(92),"duplicate",1);
++                                Lift(bread);
++                                Place(Food.Bread,1);
++                            }
++                        }
++                    }
++                    Assert.False(room.AtTable || room.Authorized);
++                    Assert.AreEqual(parked,axle.position);
++                    Assert.NotNull(game.Dock.Result);
++                    Assert.AreEqual(level==5?"cup":level==2?"blocked_cup":"cup_toast",game.Dock.Result.task);
++                    Assert.AreEqual(fault==null?"ended":"aborted",game.Dock.Result.status);
++                    Assert.AreEqual(fault==null?"completed":"aborted",adapter.Result.status);
++                    Assert.AreEqual("Synthetic",game.Dock.Result.input);
++                    Assert.AreEqual("C.station",game.Dock.Result.permit);
++                    Assert.False(room.transform.Find("Cup reference").GetComponent<Renderer>().forceRenderingOff);
++                    Assert.AreSame(eye,Camera.main);
++                    Debug.Log($"[BreakfastStation] level={level} fault={fault} {adapter.Result.status} {room.TrialFolder} {order.LogPath}");
++                },true);
++            }
++            finally{Physics.simulationMode=original;}
++        }
+ 
+         IEnumerator LinkedBreakfast(bool fault)
+         {
+--- a/Assets/VirtualHand/Experiments/R6/Editor/ProjectDashboard.cs
++++ b/Assets/VirtualHand/Experiments/R6/Editor/ProjectDashboard.cs
+@@ -149,7 +149,7 @@
+                                 break;
+                             }
+                         }
+-                        if(GUILayout.Button("E50 轮椅预览   /   桌面模拟 · 未标定",GUILayout.Height(30)) &&
++                        if(GUILayout.Button("E50 轮椅预览 · 未标定 · 驻车后 B/K/L 早餐",GUILayout.Height(30)) &&
+                             EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()){
+                             EditorSceneManager.OpenScene(UnifiedDesk.ChairPath);
+                             SessionState.SetBool("Neuralife.E50Once",true);
+--- a/Assets/VirtualHand/Experiments/R6/Shared/BreakfastStation.cs
++++ b/Assets/VirtualHand/Experiments/R6/Shared/BreakfastStation.cs
+@@ -17,12 +17,17 @@
+         long nextSequence;
+         double seconds;
+         Vector2 cursor;
+-        bool down,up,held;
++        bool down,up,held,queued;
++        long sampledAt,consumedAt;
++        string pointerFault;
++        int level;
++        Layout layout;
++        Camera eye;
+         string notice="";
+         public BreakfastTable Order {get;private set;}
+         public StationResult Result=>report;
+-        public bool HandsFree=>Order && !Order.Game.Busy && !held;
+-        public bool Pending=>!Order || !Order.Game.Terminal || Order.Game.Busy;
++        public bool HandsFree=>!Order || (!Order.Game.Busy && !Order.Game.AwaitingClear && !held);
++        public bool Pending=>Order && (!Order.Game.Terminal || Order.Game.AwaitingClear);
+ #if UNITY_EDITOR
+         public long TestClockMs {get;set;}
+ #endif
+@@ -34,14 +39,25 @@
+             return true;
+         }
+         void Awake()=>room=GetComponent<WheelchairIndoor>();
+-        public bool TryStart()
+-        {
+-            if(!room || !room.isActiveAndEnabled || root || room.AtTable || room.Authorized ||
+-                !room.profile.IsE50 || !Camera.main)return false;
++        // Preserve the existing blocked level-5 recording for direct callers.
++        public bool TryStart()=>TryStart(5,Layout.Blocked);
++        public bool TryStart(int orderLevel)=>TryStart(orderLevel,
++            orderLevel==2?Layout.Blocked:orderLevel==3?Layout.Side:Layout.Clear);
++
++        bool TryStart(int orderLevel,Layout requested)
++        {
++            if((orderLevel!=2 && orderLevel!=3 && orderLevel!=5) || !isActiveAndEnabled ||
++                !room || !room.isActiveAndEnabled || root || room.AtTable || room.Authorized ||
++                !room.profile.IsE50)return false;
+             var state=room.Current;
+-            if(!state.fresh || !state.docked || string.IsNullOrEmpty(state.session))return false;
++            if(!state.fresh || !state.docked || state.phase!="docked" || string.IsNullOrEmpty(state.session))return false;
++            eye=Camera.main;
++            if(!eye || eye.gameObject.scene!=room.gameObject.scene)return false;
++            level=orderLevel;
++            layout=requested;
+             root=new GameObject("Linked breakfast");
+             root.SetActive(false);
++            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root,room.gameObject.scene);
+             if(room.TryEnterTask(this,root,state.session))return true;
+             if(root)Destroy(root);
+             root=null;
+@@ -49,15 +65,19 @@
+         }
+         public void Begin(StationState grant)
+         {
+-            if(!grant.fresh || !grant.driveLocked || !grant.docked || grant.vehicleId!="E50")
++            if(grant.phase!="table" || !grant.fresh || !grant.driveLocked || !grant.docked || grant.vehicleId!="E50")
+                 throw new InvalidOperationException("Station grant invalid");
+             ticket=grant;
+             seconds=0;nextSequence=0;report=default;
+-            down=up=held=false;
++            Pause();
++            sampledAt=consumedAt=-1;
+             var surface=room.transform.Find("Table");
+             var anchor=surface.position;
+             anchor.y=room.profile.tableHeight;
+-            root.transform.SetPositionAndRotation(anchor,surface.rotation*Quaternion.Euler(0,90,0));
++            var rotation=surface.rotation*Quaternion.Euler(0,90,0);
++            // The two-item tray has an additional near-side bread slot.
++            if(level==3)anchor-=rotation*Vector3.forward*.056f;
++            root.transform.SetPositionAndRotation(anchor,rotation);
+             // These two visual references belong to the separate C cup exercise.
+             // Only suppress their rendering for this order. Preserve all physics.
+             foreach(var label in new[]{"Cup reference","Placement pad"}){
+@@ -71,7 +91,7 @@
+ #if UNITY_EDITOR
+             if(TestClockMs>0)Order.MarkSyntheticStation();
+ #endif
+-            Order.BindStationPointer(Camera.main,grant.session,grant.session,grant.epoch);
++            Order.BindStationPointer(eye,grant.session,grant.session,grant.epoch,level,layout);
+             notice="";
+         }
+         void Finish(BreakfastResult result)
+@@ -86,7 +106,7 @@
+         }
+         public void ObserveStation(StationState state,float dt)
+         {
+-            if(!Order || !room.isActiveAndEnabled || state.session!=ticket.session ||
++            if(!Order || !isActiveAndEnabled || !room.isActiveAndEnabled || state.phase!="table" || state.session!=ticket.session ||
+                 state.epoch!=ticket.epoch || state.vehicleId!="E50" || !state.driveLocked ||
+                 !state.fresh || !state.docked || !(dt>0 && dt<float.PositiveInfinity))
+             {
+@@ -94,22 +114,31 @@
+                 return;
+             }
+             if(Order.Game.Terminal)return;
+-            long now=BreakfastTable.Now;
+-#if UNITY_EDITOR
+-            if(TestClockMs>0)now=TestClockMs;
+-#endif
++            if(!eye || !eye.isActiveAndEnabled){Cancel("camera_lost");return;}
++            if(pointerFault!=null){Cancel(pointerFault);return;}
++            long now=Clock;
++            if(queued && (now<sampledAt || now-sampledAt>=BreakfastOrder.ContactAge))
++            { Cancel("stale");return; }
+             seconds+=dt;
+             var frame=new DockFrame{runId=state.session,session=state.session,epoch=state.epoch,
+                 seq=++nextSequence,sourceTime=seconds,receivedTime=now*.001,clock="station-fixed",
+                 source="C",sourceUnit="s",version="1.0",kind="dock",vehicleId=state.vehicleId,
+                 phase="docked",docked=state.docked,driveLocked=state.driveLocked,fresh=state.fresh};
+             if(!Order.ReceiveDock(frame,now)){Cancel("dock_rejected");return;}
+-            Order.StationPointer(now,cursor,down,held,up);
+-            down=up=false;
+-        }
+-        public void Pause(){down=up=held=false;}
++            if(!queued || now<=consumedAt)return;
++            bool press=down,release=up;
++            queued=down=up=false;
++            consumedAt=now;
++            // A single physics observation cannot prove a click-and-release hold.
++            if(press && release && !Order.Game.Busy)return;
++            Order.StationPointer(now,cursor,press,held,release);
++        }
++        public void Pause(){queued=down=up=held=false;pointerFault=null;}
+         public void Cancel(string reason)
+         {
++            // C closes an already-aborted order with a second generic Cancel.
++            // Preserve the original cause and the single D result.
++            if(report.status=="aborted")return;
+             if(Order){
+ #if UNITY_EDITOR
+                 if(TestClockMs>0)Order.Game.Abort(reason,TestClockMs);
+@@ -134,9 +163,36 @@
+             if(root)Destroy(root);
+             root=null;
+         }
++        long Clock
++        {
++            get
++            {
++#if UNITY_EDITOR
++                if(TestClockMs>0)return TestClockMs;
++#endif
++                return BreakfastTable.Now;
++            }
++        }
++#if UNITY_EDITOR
+         public void SamplePointer(Vector2 point,bool pressed,bool holding,bool released)
+         {
+-            cursor=point;held=holding;down|=pressed;up|=released;
++            if(TestClockMs>0)Buffer(point,pressed,holding,released);
++        }
++#endif
++        void Buffer(Vector2 point,bool pressed,bool holding,bool released)
++        {
++            if(!Order || Order.Game.Terminal || pointerFault!=null)return;
++            if(!eye || !eye.pixelRect.Contains(point)){pointerFault="tracking_lost";return;}
++            long now=Clock;
++            if(now<sampledAt){pointerFault="stale";return;}
++            if(up && pressed){pointerFault="ambiguous_edges";return;}
++            if(!queued || (!down && !up) || released)
++            {
++                cursor=point;
++                sampledAt=now;
++            }
++            held=holding;down|=pressed;up|=released;
++            queued=true;
+         }
+         void Update()
+         {
+@@ -147,20 +203,26 @@
+ #endif
+             if(!room)return;
+             if(!Order){
+-                if(Input.GetKeyDown(KeyCode.B))
+-                    notice=TryStart()?"":"Park and release drive before ordering";
++                if(Input.GetKey(KeyCode.Escape) || Input.GetKeyDown(KeyCode.C))return;
++                int selected=Input.GetKeyDown(KeyCode.B)?5:Input.GetKeyDown(KeyCode.K)?2:
++                    Input.GetKeyDown(KeyCode.L)?3:0;
++                if(selected!=0)notice=TryStart(selected)?"":"Park and release drive before ordering";
+                 return;
+             }
+-            SamplePointer(Input.mousePosition,Input.GetMouseButtonDown(0),
++            if(!Input.mousePresent){pointerFault="tracking_lost";return;}
++            Buffer(Input.mousePosition,Input.GetMouseButtonDown(0),
+                 Input.GetMouseButton(0),Input.GetMouseButtonUp(0));
+         }
+         void OnGUI()
+         {
+             if(!room || !room.profile.IsE50 || (room.AtTable && !Order))return;
+-            string text=Order ? (Order.Game.Blocked?"Push the blue box right":"Hold cup, lift, move to mat and release")
++            string text=Order ? (Order.Game.Blocked?"Push the blue box right":
++                Order.Game.Target==Food.Bread?"1/2  Toast to square mat":
++                level==3?"0/2  Cup to round mat":"Cup to round mat")
+                 +"   |   Mouse practice   |   Esc exits"
+-                : room.Task.Docked?"B   Breakfast order   |   C   Cup exercise":notice;
+-            if(text.Length>0)GUI.Box(new Rect((Screen.width-500)/2,Screen.height-46,500,32),text);
++                : room.Task.Docked?"B  Cup   |   K  Push box   |   L  Cup + toast   |   C  Cup exercise":notice;
++            float width=Mathf.Min(560,Screen.width);
++            if(text.Length>0)GUI.Box(new Rect((Screen.width-width)/2,Screen.height-46,width,32),text);
+         }
+     }
+ }
+--- a/Assets/VirtualHand/Experiments/R6/Shared/UnifiedDesk.cs
++++ b/Assets/VirtualHand/Experiments/R6/Shared/UnifiedDesk.cs
+@@ -303,7 +303,7 @@
+             GUILayout.Label("     "+branch+"    "+revision+"      F1 返回目录     F5 重开当前场景     切换前请先保存试次");
+             GUILayout.Space(16);
+             GUILayout.BeginHorizontal();
+-            if(GUILayout.Button("E50 轮椅预览 · 未标定",GUILayout.Height(34)))OpenChair(true);
++            if(GUILayout.Button("E50 轮椅预览 · 未标定 · 驻车后 B/K/L 早餐",GUILayout.Height(34)))OpenChair(true);
+             if(GUILayout.Button("鹅湾经典 · 鼠标",GUILayout.Height(34)))OpenNamed(Classic);
+             if(GUILayout.Button("早餐订单 · 独立鼠标练习",GUILayout.Height(34)))OpenNamed(Breakfast);
+             GUILayout.EndHorizontal();

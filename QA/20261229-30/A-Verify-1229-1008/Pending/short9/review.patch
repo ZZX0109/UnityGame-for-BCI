@@ -1,0 +1,102 @@
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/AdlGuidedMotion.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/AdlGuidedMotion.cs
+@@ -314,7 +314,8 @@
+         // One reference per motion. The editor can compare candidate wrist
+         // frames without changing the next action or the default pose.
+         Quaternion cutPivot=Quaternion.Euler(0,-5,0);
+-        Vector4 indexFold=new Vector4(.25f,.82f,.96f,.02f);
++        Vector4 indexFold=new Vector4(.25f,.72f,.96f,.02f);
++        float cutSetbackM=.012f;
+         IEnumerator Cut()
+         {
+             // Fold the distal joints before lowering the palm. The proximal
+@@ -379,18 +380,17 @@
+             var anchor=Item(603);
+             float worst=0;
+ #endif
+-            // Skirt the shoulder before the descending index reaches it.
+-            // Subtract any motion of the loose workpiece away from the grasp
+-            // target. Return to the original target for closure, on the same
+-            // schedule. All intermediate commands still pass the arm guards.
++            // Aim behind the shoulder, using its settled horizontal location.
++            // Only the wrist target changes. Release timing, contact checks,
++            // the free workpiece and the original blade path are unchanged.
+             var away=Vector3.ProjectOnPlane(-menu.ActiveSuite.CutAxis,Vector3.up).normalized;
+             var shoulder=Item(603);
+             for(int j=1;j<=56;j++)
+             {
+-                float separation=Vector3.Dot(food-shoulder.position,away);
+-                float offset=Mathf.Clamp(.0044f-separation,0f,.0044f);
+-                float retreat=offset*Mathf.SmoothStep(0,1,Mathf.Min(j/16f,(56-j)/12f));
+-                Aim(Side.Left,l+up*(1-Mathf.SmoothStep(0,1,j/46f))+away*retreat,ql);
++                float blend=Mathf.SmoothStep(0,1,j/16f);
++                float retreat=cutSetbackM*blend;
++                Vector3 drift=Vector3.ProjectOnPlane(shoulder.position-food,Vector3.up);
++                Aim(Side.Left,l+up*(1-Mathf.SmoothStep(0,1,j/46f))+away*retreat+drift*blend,ql);
+                 Aim(Side.Right,r+up*(1-Mathf.SmoothStep(0,1,j/56f)),qr);
+                 yield return Tick;
+ #if UNITY_EDITOR
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs
+@@ -807,9 +807,12 @@
+                     3f * radius * radius + sizeM.y * sizeM.y) / 12f;
+                 const float tiltFrequencyRadPerSecond = 38f;
+                 profile.angularSpring = inertia * tiltFrequencyRadPerSecond * tiltFrequencyRadPerSecond;
+-                profile.angularDamper = 2f * inertia * tiltFrequencyRadPerSecond;
+-            }
+-            profile.maxTorqueNm = 0.015f;
++                profile.angularDamper = (bar?2.6f:2f)*inertia*tiltFrequencyRadPerSecond;
++            }
++            // A newly opposed pad can perturb the far end of a long bar.
++            // Bound the damping moment by the same pinch force acting over
++            // one tenth of the short dimension. No drive on a released body.
++            profile.maxTorqueNm=bar?Mathf.Min(.03f,profile.maxForceN*.1f*Mathf.Min(sizeM.y,sizeM.z)):.015f;
+             profile.maxSlipM = 0.012f;
+             return profile;
+         }
+--- a/Assets/VirtualHand/Tests/PlayMode/KitchenHullCheck.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/KitchenHullCheck.cs
+@@ -185,7 +185,10 @@
+         [UnityTest,Explicit("Compare distal contact directions with delayed middle finger"),Timeout(900000)]
+         public IEnumerator CutFingertipSurvey()=>CompareAngles(false,true,true);
+ 
+-        static IEnumerator CompareAngles(bool varyRoll,bool fold=false,bool tips=false)
++        [UnityTest,Explicit("Compare the supported approach depth behind the shoulder"),Timeout(900000)]
++        public IEnumerator CutSetbackSurvey()=>CompareAngles(false,true,true,true);
++
++        static IEnumerator CompareAngles(bool varyRoll,bool fold=false,bool tips=false,bool offset=false)
+         {
+             yield return EditorSceneManager.LoadSceneInPlayMode("Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity",
+                 new LoadSceneParameters(LoadSceneMode.Single));
+@@ -199,14 +202,19 @@
+             var motion=typeof(AdlPresetPlayer).GetField("motion",flags);
+             Assert.NotNull(motion);
+             int tried=0,held=0;
+-            foreach(float angle in tips?new[]{.72f,.82f,.92f}:fold?new[]{.12f,.25f,.36f}:varyRoll?new[]{0f,6f,12f,-6f}:new[]{0f,-4f,-8f,4f})
++            foreach(float angle in offset?new[]{8f,12f,16f}:tips?new[]{.72f,.82f,.92f}:fold?new[]{.12f,.25f,.36f}:varyRoll?new[]{0f,6f,12f,-6f}:new[]{0f,-4f,-8f,4f})
+             foreach(float yaw in fold?new[]{-5f,0f}:varyRoll?new[]{-5f,-2f,0f,2f,4f}:new[]{-10f,-5f,0f,5f,10f})
+-            foreach(float spread in tips?new[]{.02f,.45f}:fold?new[]{.02f,.98f}:new[]{.5f})
++            foreach(float spread in offset?new[]{.72f,.91f}:tips?new[]{.02f,.45f}:fold?new[]{.02f,.98f}:new[]{.5f})
+             {
+                 Assert.True(app.Play(),app.Message);
+                 var instance=motion.GetValue(app);
+                 instance.GetType().GetField("cutPivot",flags).SetValue(instance,Quaternion.Euler(varyRoll || fold?0:angle,yaw,varyRoll?angle:0));
+-                if(fold)instance.GetType().GetField("indexFold",flags).SetValue(instance,tips?new Vector4(.25f,angle,.96f,spread):new Vector4(angle,.96f,.96f,spread));
++                if(offset)
++                {
++                    instance.GetType().GetField("cutSetbackM",flags).SetValue(instance,angle*.001f);
++                    instance.GetType().GetField("indexFold",flags).SetValue(instance,new Vector4(.25f,spread,.96f,.02f));
++                }
++                else if(fold)instance.GetType().GetField("indexFold",flags).SetValue(instance,tips?new Vector4(.25f,angle,.96f,spread):new Vector4(angle,.96f,.96f,spread));
+                 try
+                 {
+                     int heldSteps=0,last=-1;
+@@ -226,7 +234,7 @@
+                             heldSteps++;
+                     }
+                     bool pair=d.executor.ActiveBindingCount==2 && app.Frame==280;
+-                    Debug.Log($"[CutSurvey] {(tips?"pip":fold?"fold":varyRoll?"roll":"tilt")}={angle} yaw={yaw} spread={spread} frame={app.Frame} steps={heldSteps} pair={pair} {app.Message}");
++                    Debug.Log($"[CutSurvey] {(offset?"setback":tips?"pip":fold?"fold":varyRoll?"roll":"tilt")}={angle} yaw={yaw} {(offset?"pip":"spread")}={spread} frame={app.Frame} steps={heldSteps} pair={pair} {app.Message}");
+                     if(pair)held++;
+                     tried++;
+                 }

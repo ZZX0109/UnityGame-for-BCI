@@ -1,0 +1,2051 @@
+diff --git a/Assets/VirtualHand/Experiments/R6/Shared/BCup.cs b/Assets/VirtualHand/Experiments/R6/Shared/BCup.cs
+--- a/Assets/VirtualHand/Experiments/R6/Shared/BCup.cs
++++ b/Assets/VirtualHand/Experiments/R6/Shared/BCup.cs
+@@ -22,6 +22,7 @@
+         }
+         [Serializable] public class Comparison
+         {
++            public string inputName="";
+             public string schema="joint-cup/1",sourceSession,revision,sha256,source;
+             public string policies="none / need_time",clock="simulation_ms",feedback="analytical proxy";
+             public int first=-1,failure=-1;
+@@ -33,7 +34,7 @@
+             "离桌","搬运","落桌支撑","主动释放","撤手"};
+         readonly BFit fit;
+         readonly float strength;
+-        readonly bool enabled;
++        readonly bool enabled,observe;
+         readonly Vector3[] joints=new Vector3[26];
+         readonly float[] q=new float[20],prior=new float[23],priorGoal=new float[23],
+             gain=new float[23],stalled=new float[23];
+@@ -41,10 +42,10 @@
+         Vector3 hand,position,velocity,offset;
+         bool held,released,lift;
+         string fault="";
+-        public BCup(BFit profile,float s,bool assist){
++        public BCup(BFit profile,float s,bool assist,bool observePrevious=false){
+             profile.Check();
+             if(!(s>=0&&s<=1))throw new ArgumentException("强度范围");
+-            fit=profile;strength=s;enabled=assist;
++            fit=profile;strength=s;enabled=assist;observe=observePrevious;
+             hand=new Vector3(-.07f,.05f,.03f);
+             for(int j=3;j<20;j+=4)q[j]=.5f;
+         }
+@@ -53,6 +54,9 @@
+             active=error*strength;
+             bool reverse=(goal-priorGoal[j])*error<0;
+             bool slow=Mathf.Abs(error)>limit && (actual-prior[j])*Mathf.Sign(error)<Mathf.Abs(error)*.12f;
++            float before=priorGoal[j]-prior[j];
++            if(observe&&last>0&&gain[j]==0&&before*error>0&&Mathf.Abs(before)>1e-9f &&
++               (actual-prior[j])/(.01f*before)>=8.5f)slow=false;
+             bool allow=enabled && !withdraw && strength>0 && !reverse;
+             stalled[j]=allow && slow?stalled[j]+.01f:0;
+             bool request=stalled[j]>=.05f || (gain[j]>0 && slow);
+@@ -132,6 +136,7 @@
+                 complete=phase==10&&settled>=400&&placed&&released&&fault==""};
+         }
+         public static void Validate(DualPanel.InputRow f){
++            if(f==null)throw new InvalidDataException("缺少输入帧");
+             BHandRig.Check(f.controls);
+             if(f.wrist==null||f.wrist.Length!=3||Array.Exists(f.wrist,x=>!(Mathf.Abs(x)<=1))||
+                f.ms<0 ||f.ms>60000 || f.seq<0 || f.side<0||f.side>1)
+@@ -144,7 +149,51 @@
+         public static string Digest(byte[] raw){
+             using(var hash=SHA256.Create())return BitConverter.ToString(hash.ComputeHash(raw)).Replace("-","").ToLowerInvariant();
+         }
+-        public static Comparison Compare(byte[] raw,BFit m,float strength,string revision){
++        // A replay trusts only verified input. Ignore stored render ticks and scores.
++        public static Comparison ReadVerified(Comparison record,byte[] input){
++            if(record==null||record.schema!="joint-cup/1"||input==null||Digest(input)!=record.sha256||
++               record.fit==null||string.IsNullOrEmpty(record.revision)||
++               (record.policies!="none / need_time"&&record.policies!="none / need_observed"))
++                throw new InvalidDataException("采样摘要或策略与对照不符");
++            var data=Compare(input,record.fit,record.strength,record.revision,record.policies=="none / need_observed");
++            if(data.sourceSession!=record.sourceSession||data.source!=record.source)
++                throw new InvalidDataException("采样会话或版本不符");
++            data.inputName=record.inputName;
++            return data;
++        }
++        // The selected tick is the first rejected command, not another hand sample.
++        public static void Interrupt(Comparison copy,int index,int mode){
++            if(copy==null||mode<0||mode>3||index<1||index>=Math.Min(copy.none.Count,copy.need.Count)
++                ||(copy.failure>=0&&index*10>=copy.failure))
++                throw new InvalidDataException("请选择两路都有效的第二帧至首次异常之前");
++            string cause=new[]{"timeout","side","STOP","power_loss"}[mode];
++            foreach(var trace in new[]{copy.none,copy.need}){
++                trace.RemoveRange(index,trace.Count-index);
++                var before=trace[index-1];
++                var v=index<2?Vector3.zero:(before.item-trace[index-2].item)/.01f;
++                var item=before.item;
++                // Under loss of power remove support. For other stops report only
++                // the last observation, without continuing the recorded command.
++                int ticks=mode==3?50:1;
++                for(int j=0;j<ticks;j++){
++                    var t=JsonUtility.FromJson<Tick>(JsonUtility.ToJson(before));
++                    t.ms=(index+j)*10;t.fault=cause;t.reason="锁止，无新请求";
++                    t.complete=false;t.active=t.aid=Vector3.zero;
++                    t.request=Array.Empty<float>();t.assist=new float[20];
++                    if(mode==3){
++                        v.y-=.0981f;item+=v*.01f;
++                        if(item.y<=0){item.y=0;v=Vector3.zero;}
++                        t.item=item;t.lost=j==0?before.pads:0;t.pads=0;
++                        t.table=item.y<=0;t.held=t.released=false;t.settled=0;
++                        t.reason="断能 · 无支撑自由落体估计";
++                    }
++                    trace.Add(t);
++                }
++            }
++            copy.failure=index*10;
++            if(copy.first>=copy.failure)copy.first=-1;
++        }
++        public static Comparison Compare(byte[] raw,BFit m,float strength,string revision,bool observe=false){
+             var doc=JsonUtility.FromJson<DualPanel.Snapshot>(System.Text.Encoding.UTF8.GetString(raw));
+             if(doc==null||doc.schema!="dual-hand/1"||doc.page!=0||doc.stopped||doc.missing||!doc.sealedPath||
+                doc.side!=m.side||string.IsNullOrEmpty(doc.session)||string.IsNullOrEmpty(doc.revision)||
+@@ -160,7 +209,8 @@
+             }
+             var result=new Comparison{sourceSession=doc.session,sha256=Digest(raw),revision=revision,
+                 strength=strength,source=doc.revision,fit=JsonUtility.FromJson<BFit>(JsonUtility.ToJson(m))};
+-            var a=new BCup(m,strength,false);var b=new BCup(m,strength,true);
++            if(observe)result.policies="none / need_observed";
++            var a=new BCup(m,strength,false);var b=new BCup(m,strength,true,observe);
+             int i=0;
+             for(int t=0;t<=rows[rows.Count-1].ms;t+=10){
+                 while(i+1<rows.Count && rows[i+1].ms<=t)i++;
+diff --git a/Assets/VirtualHand/Experiments/R6/Shared/BPractice.cs b/Assets/VirtualHand/Experiments/R6/Shared/BPractice.cs
+--- a/Assets/VirtualHand/Experiments/R6/Shared/BPractice.cs
++++ b/Assets/VirtualHand/Experiments/R6/Shared/BPractice.cs
+@@ -14,7 +14,10 @@
+         DualPanel.Snapshot record;
+         BCup a,b;
+         BCup.Tick x,y;
+-        bool active,play,need=true;
++        bool active,play,need=true,observe;
++        string inputPath="";
++        BCup.Comparison verified;
++        int faultMode;
+         int cursor,simMs,frame,priorSize=1;
+         float strength=.55f,speed=1;
+         double clock;
+@@ -36,10 +39,10 @@
+             if(list.Length==0)throw new IOException("暂无 "+suffix);
+             return list[list.Length-1];
+         }
+-        public static string SaveCapture(DualPanel.Snapshot doc){
++        public static string SaveCapture(DualPanel.Snapshot doc,byte[] original=null){
+             if(!doc.sealedPath||doc.stopped||doc.missing||doc.page!=0)return "";
+             string path=NewFile(".capture.json");
+-            File.WriteAllText(path,JsonUtility.ToJson(doc));
++            File.WriteAllBytes(path,original??System.Text.Encoding.UTF8.GetBytes(JsonUtility.ToJson(doc)));
+             return path;
+         }
+         public BPractice(DualPanel parent){p=parent;}
+@@ -54,6 +57,7 @@
+         }
+         public void Advance(float seconds){
+             if(!Visible||p.State.stopped)return;
++            if(!(seconds>=0&&seconds<=float.MaxValue)){p.Stop();return;}
+             if(p.Page==1&&glove&&!drop){
+                 float k=1-Mathf.Exp(-Mathf.Max(0,seconds)/Mathf.Max(.01f,latency));
+                 for(int j=0;j<5;j++){
+@@ -97,7 +101,7 @@
+             record=new DualPanel.Snapshot{session=Guid.NewGuid().ToString("N"),page=0,
+                 revision=p.State.revision,source="EX03.manual",side=fit.side};
+             record.recorded.Add(Input(0));
+-            a=new BCup(fit,strength,false);b=new BCup(fit,strength,true);x=y=null;
++            a=new BCup(fit,strength,false);b=new BCup(fit,strength,true,observe);x=y=null;
+         }
+         void Finish(){
+             active=false;
+@@ -108,7 +112,8 @@
+         }
+         void Recompute(string path){
+             if(!Valid)throw new InvalidDataException("请先核对手侧并标定");
+-            var data=BCup.Compare(File.ReadAllBytes(path),fit,strength,p.State.revision);
++            var data=BCup.Compare(File.ReadAllBytes(path),fit,strength,p.State.revision,observe);
++            data.inputName=Path.GetFileName(path);
+             var target=NewFile(".pair.json");
+             File.WriteAllText(target,JsonUtility.ToJson(data));
+             Load(target);
+@@ -116,10 +121,34 @@
+         }
+         void Load(string path){
+             var data=JsonUtility.FromJson<BCup.Comparison>(File.ReadAllText(path));
+-            if(data==null||data.schema!="joint-cup/1"||data.need.Count==0||data.none.Count==0||
+-                data.sha256.Length!=64)throw new IOException("无效对照");
+-            data.fit.Check();
+-            pair=data;view.Reset();Seek(0);message=path;
++            if(data==null||data.schema!="joint-cup/1"||string.IsNullOrEmpty(data.sha256))
++                throw new IOException("无效对照");
++            string capture=null;
++            if(!string.IsNullOrEmpty(data.inputName)){
++                if(Path.GetFileName(data.inputName)!=data.inputName ||
++                    !data.inputName.EndsWith(".capture.json",StringComparison.Ordinal))
++                    throw new InvalidDataException("无效输入文件名");
++                capture=Path.Combine(Folder,data.inputName);
++            }else{
++                foreach(var candidate in Directory.GetFiles(Folder,"*.capture.json"))
++                    if(BCup.Digest(File.ReadAllBytes(candidate))==data.sha256){capture=candidate;break;}
++            }
++            if(capture==null)throw new IOException("缺少匹配的原始采样，未载入");
++            var replay=BCup.ReadVerified(data,File.ReadAllBytes(capture));
++            inputPath=capture;
++            verified=pair=replay;view.Reset();Seek(0);
++            message="已核对原始输入并独立重算 · "+path;
++        }
++        void FaultPanel(){
++            if(verified==null)return;
++            faultMode=GUILayout.Toolbar(faultMode,new[]{"断流超时","错侧","主动停止","失去动力"});
++            if(GUILayout.Button("在当前帧注入 · 独立副本")){
++                var copy=BCup.ReadVerified(verified,File.ReadAllBytes(inputPath));
++                BCup.Interrupt(copy,cursor,faultMode);
++                pair=copy;Seek(cursor);
++                message="故障副本 · 停后新请求 0 · 不计完成 · 停后物体轨迹仅掉电时作自由落体估计";
++            }
++            if(GUILayout.Button("恢复原始对照")){pair=verified;Seek(0);message="已恢复已核对输入";}
+         }
+         int End=>Math.Max(pair.none.Count,pair.need.Count)-1;
+         void Seek(int n){play=false;cursor=Mathf.Clamp(n,0,End);clock=cursor*10;}
+@@ -138,7 +167,7 @@
+             m.shift=int.Parse(Part(5))*.001f;
+             m.tilt=float.Parse(Part(6),System.Globalization.CultureInfo.InvariantCulture);
+             m.height=m.mechanism==1?.016f:.012f;m.plateY=0;m.thumb=.024f;
+-            m.strap=.58f;m.brace=.025f;m.returning=false;m.follow=true;
++            m.sensor=0;m.strap=.58f;m.brace=.025f;m.returning=false;m.follow=true;
+             return n;
+         }
+         void Extra(){
+@@ -146,6 +175,7 @@
+             config=GUILayout.TextField(config,GUILayout.MinWidth(250));
+             if(GUILayout.Button("载入 static.csv 配置编号")){
+                 frame=Configuration(config,fit,p.State.controls);
++                Array.Clear(fingers,0,5);Array.Clear(lagged,0,5);
+                 glove=false;priorSize=fit.size;p.State.side=fit.side;calibrated="";view.Reset();
+             }
+             }
+@@ -160,11 +190,15 @@
+             cross=BView.Slider("邻指串扰",cross,0,.3f);
+             for(int j=0;j<5;j++)fingers[j]=BView.Slider("拇食中环小"[j]+"  目标 / "+lagged[j].ToString("F2"),fingers[j],0,1);
+         }
++        void ClearGlove(){
++            Array.Clear(fingers,0,5);Array.Clear(lagged,0,5);
++            p.Template(0);glove=false;drop=false;
++        }
+         void Profile(bool details){
+             int old=fit.side;
+             fit.side=GUILayout.Toolbar(fit.side,new[]{"右手","左手"});
+             int size=GUILayout.Toolbar(fit.size,new[]{"S","M","L"});
+-            if(size!=priorSize||old!=fit.side){fit.Resize(size);priorSize=size;calibrated="";view.Reset();}
++            if(size!=priorSize||old!=fit.side){ClearGlove();fit.Resize(size);priorSize=size;calibrated="";view.Reset();}
+             p.State.side=fit.side;
+             if(details){
+                 fit.mechanism=GUILayout.Toolbar(fit.mechanism,new[]{"连杆","腱索","纯采集"});
+@@ -175,6 +209,9 @@
+                 }
+                 Extra();
+                 float Mm(string label,float v,float low,float high)=>.001f*BView.Slider(label,v*1000,low,high);
++                if(GUILayout.Button("装配对照 · 背板 −7 mm / 导向 20 mm（需另行校准）")){
++                    fit.plateY=-.007f;fit.height=.020f;fit.follow=true;calibrated="";view.Reset();
++                }
+                 fit.shift=Mm("横移 mm",fit.shift,-35,35);
+                 fit.tilt=BView.Slider("倾角 rad",fit.tilt,-.45f,.45f,"F3");
+                 fit.height=Mm("导向 mm",fit.height,0,40);
+@@ -188,13 +225,13 @@
+                 fit.sensor=Mm("传感偏置 mm",fit.sensor,-50,50);
+             }
+             using(new GUILayout.HorizontalScope()){
+-            if(GUILayout.Button("新使用者")){fit.subject=Guid.NewGuid().ToString("N");calibrated="";}
++            if(GUILayout.Button("新使用者")){ClearGlove();fit.subject=Guid.NewGuid().ToString("N");calibrated="";}
+             if(GUILayout.Button("保存装配")){
+                 fit.Check();message=NewFile(".fit.json");File.WriteAllText(message,JsonUtility.ToJson(fit));
+             }
+             if(GUILayout.Button("读回装配")){
+                 var next=JsonUtility.FromJson<BFit>(File.ReadAllText(Latest(".fit.json")));
+-                next.Check();fit=next;p.State.side=fit.side;priorSize=fit.size;calibrated="";view.Reset();
++                next.Check();ClearGlove();fit=next;p.State.side=fit.side;priorSize=fit.size;calibrated="";view.Reset();
+             }
+             if(GUILayout.Button(Valid?"已标定":"确认本次标定")){fit.Check();calibrated=JsonUtility.ToJson(fit);}
+             }
+@@ -212,7 +249,7 @@
+             }
+         }
+         void Replay(){
+-            GUILayout.Label($"只读 · {pair.revision} · {pair.sourceSession} · {pair.strength:F2}");
++            GUILayout.Label($"只读 · {pair.revision} · {pair.sourceSession} · {pair.strength:F2} · {pair.policies}");
+             GUILayout.Label($"SHA-256  {pair.sha256}    首差 {pair.first} ms    首错 {pair.failure} ms");
+             using(new GUILayout.HorizontalScope()){
+             if(GUILayout.Button(play?"暂停":"播放"))play=!play;
+@@ -228,20 +265,22 @@
+             y=pair.need[Math.Min(cursor,pair.need.Count-1)];
+         }
+         public bool Draw(){
+-            if(p.Page!=1&&p.Page!=2&&p.Page!=5)return false;
+-            if(GUILayout.Button(Visible?"返回原入口 · 保留旧例":"专项  /  "+(p.Page==1?"三维装配与逐关节":p.Page==2?"手动仿真与重算":"载入本机同源对照"))){
++            if(p.Page!=1&&p.Page!=2&&p.Page!=5&&p.Page!=6)return false;
++            if(GUILayout.Button(Visible?"返回原入口 · 保留旧例":"专项  /  "+(p.Page==1?"三维装配与逐关节":p.Page==2?"手动仿真与重算":p.Page==6?"故障副本":"载入本机同源对照"))){
+                 Stop();Visible=!Visible;
+                 if(p.Playing)p.Toggle();
+             }
+             if(!Visible)return false;
+             GUILayout.Label("joint-cup/1   ·   逐关节   ·   解析接触代理   ·   原生抓取未测   ·   无实体输出");
+             try{
+-                if(p.Page==5){
++                if(p.Page>=5){
+                     if(GUILayout.Button("载入最近一次重算 · 只读"))Load(Latest(".pair.json"));
++                    if(p.Page==6)FaultPanel();
+                 }else if(!active){
+                     Profile(p.Page==1);
+                     if(p.Page==2){
+                         strength=BView.Slider("合成强度",strength,0,1);
++                        observe=GUILayout.Toggle(observe,"附加对照 · 根据上一拍无辅助进展退让（仿真）");
+                         using(new GUILayout.HorizontalScope()){
+                         if(GUILayout.Button("开始手动仿真"))Begin();
+                         if(GUILayout.Button("重算最近 EX01 / EX03 输入"))Recompute(Latest(".capture.json"));
+@@ -249,20 +288,25 @@
+                     }
+                 }else if(GUILayout.Button("结束记录 · 重算本次输入"))Finish();
+                 GUILayout.Label(message);
+-                if(pair!=null&&!active)Replay();
++                if(pair!=null&&!active){
++                    Replay();
++                    if(p.Page==2&&GUILayout.Button("结束复盘 · 新建试次")){
++                        pair=verified=null;x=y=null;play=false;view.Reset();
++                    }
++                }
+                 if(active||pair!=null){
+                     using(new GUILayout.HorizontalScope()){Show(x,"无助力");Show(y,"按需");}
+                     need=GUILayout.Toolbar(need?1:0,new[]{"显示无助力","显示按需"})==1;
+                 }
+                 var t=need?y:x;
+                 if(t!=null)view.Inspect(pair!=null?pair.fit:fit,t.q,t.hand,t.wrist,t.item,t.ms/10);
+-                else if(p.Page!=5 && !(glove&&drop)){
++                else if(p.Page<5 && !(glove&&drop)){
+                     var preview=fit;
+                     if(glove&&mirror){preview=JsonUtility.FromJson<BFit>(JsonUtility.ToJson(fit));preview.side=1-fit.side;}
+                     view.Inspect(preview,p.State.controls,new Vector3(p.Wrist[0],p.Wrist[1],p.Wrist[2]),
+                         Quaternion.Euler(view.Euler),Vector3.zero,frame);
+                 }
+-                if(p.Page!=5&&pair==null&&!glove){
++                if(p.Page<5&&pair==null&&!glove){
+                     if(p.Page==1){
+                         int n=Mathf.RoundToInt(BView.Slider("开合帧",frame,0,40,"F0"));
+                         if(n!=frame){frame=n;p.Template(1-Math.Abs(20-frame)/20f);fit.returning=frame>20;}
+diff --git a/Assets/VirtualHand/Experiments/R6/Shared/DualPanel.cs b/Assets/VirtualHand/Experiments/R6/Shared/DualPanel.cs
+--- a/Assets/VirtualHand/Experiments/R6/Shared/DualPanel.cs
++++ b/Assets/VirtualHand/Experiments/R6/Shared/DualPanel.cs
+@@ -88,6 +88,7 @@
+         }
+         void AdvanceCapture(float seconds){
+             if(!Recording)return;
++            if(!(seconds>=0&&seconds<=.25f)){Stop();message="采样时基无效";return;}
+             elapsed+=seconds;
+             int ms=(int)Math.Round(1000*elapsed);
+             int gap=ms-State.recorded[State.recorded.Count-1].ms;
+@@ -168,7 +169,7 @@
+             var check=JsonUtility.FromJson<Snapshot>(File.ReadAllText(path));
+             if(check.session!=State.session||check.pair.R.hash!=Current.R.hash||check.ms!=State.ms)
+                 throw new InvalidDataException("导出回读失败");
+-            if(root==Application.persistentDataPath)BPractice.SaveCapture(check);
++            if(root==Application.persistentDataPath)BPractice.SaveCapture(check,File.ReadAllBytes(path));
+             return path;
+         }
+         static void Bar(float value,float max,Color color){
+@@ -299,7 +300,7 @@
+             GUILayout.Label("外骨骼与遥操作    /    "+Titles[Page]+"    •    F1 返回    F5 重开    请先导出");
+             bool replay=Page==2||Page>=5;
+             GUILayout.Label(State.revision+"    "+State.session.Substring(0,8));
+-            GUILayout.Label((practice.Visible?(Page==5?"离线重算 · 只读":"手动仿真 · 逐关节"):replay?"样例回放 · 右手 · 五指聚合 · desk-proxy/1 · "+Data.revision.Substring(0,8)+" · "+Current.R.policy:"手动 · 模拟反馈 · 辅助关")+"   仅限本地模拟");
++            GUILayout.Label((practice.Visible?(Page==5?"离线重算 · 只读":Page==6?"离线重算 · 故障副本":"手动仿真 · 逐关节"):replay?"样例回放 · 右手 · 五指聚合 · desk-proxy/1 · "+Data.revision.Substring(0,8)+" · "+Current.R.policy:"手动 · 模拟反馈 · 辅助关")+"   仅限本地模拟");
+             GUILayout.BeginHorizontal();
+             if(GUILayout.Button("停止并锁定"))Stop();
+             if(GUILayout.Button("导出并回读")){
+diff --git a/Assets/VirtualHand/Experiments/R6/Tests/EditMode/BPracticeTests.cs b/Assets/VirtualHand/Experiments/R6/Tests/EditMode/BPracticeTests.cs
+--- a/Assets/VirtualHand/Experiments/R6/Tests/EditMode/BPracticeTests.cs
++++ b/Assets/VirtualHand/Experiments/R6/Tests/EditMode/BPracticeTests.cs
+@@ -101,4 +101,50 @@
+         }
+         Assert.Throws<ArgumentException>(()=>BHandRig.Glove(new float[4],c,0,false));
+     }
++    [Test] public void VerifySourceBeforeLoadingResults(){
++        var raw=Bytes(Fixture());
++        var saved=BCup.Compare(raw,new BFit(),.55f,"runtime",true);
++        var check=JsonUtility.FromJson<BCup.Comparison>(JsonUtility.ToJson(saved));
++        check.need[0].complete=true;
++        var fresh=BCup.ReadVerified(check,raw);
++        Assert.IsFalse(fresh.need[0].complete);
++        Assert.AreEqual("none / need_observed",fresh.policies);
++        Assert.AreEqual(saved.need.Count,fresh.need.Count);
++        Assert.AreEqual(saved.first,fresh.first);
++        Assert.Throws<InvalidDataException>(()=>BCup.ReadVerified(check,new byte[]{1,2,3}));
++        check.sourceSession="wrong";
++        Assert.Throws<InvalidDataException>(()=>BCup.ReadVerified(check,raw));
++    }
++    [TestCase(0)][TestCase(1)][TestCase(2)][TestCase(3)]
++    public void FaultCopiesCannotIssueOrScore(int mode){
++        var raw=Bytes(Fixture());
++        var original=BCup.Compare(raw,new BFit(),.55f,"runtime");
++        var copy=BCup.ReadVerified(original,raw);
++        int n=copy.need.FindIndex(t=>t.held&&t.item.y>.025f)+1;
++        Assert.Greater(n,1);
++        Assert.Throws<InvalidDataException>(()=>BCup.Interrupt(copy,0,mode));
++        BCup.Interrupt(copy,n,mode);
++        Assert.AreEqual(10*n,copy.failure);
++        Assert.IsTrue(original.need.Last().complete);
++        Assert.AreEqual("",original.need[n].fault);
++        foreach(var trace in new[]{copy.need,copy.none}){
++            Assert.IsTrue(trace.Skip(n).All(t=>!t.complete&&t.request.Length==0&&
++                t.assist.All(v=>v==0)&&t.aid==Vector3.zero&&t.fault!=""));
++        }
++        if(mode==3){
++            Assert.AreEqual(n+50,copy.need.Count);
++            Assert.IsTrue(copy.need.Last().table);
++            Assert.IsFalse(copy.need.Last().released);
++        }
++    }
++    [Test] public void BrokenTimeStopsCaptureAndGuardRejectsBadConfiguration(){
++        var panel=new DualPanel(0,"test");
++        panel.BeginCapture();panel.Advance(float.NaN);panel.Seal();
++        Assert.IsTrue(panel.State.stopped);
++        Assert.IsFalse(panel.State.sealedPath);
++        var m=new BFit();var q=Pose(.5f);
++        Assert.Throws<ArgumentException>(()=>BPractice.Configuration("invalid",m,q));
++        BPractice.Configuration("right-L-link-open-+0--0.04",m,q);
++        Assert.AreEqual(2,m.size);
++    }
+ }
+diff --git a/Tools/DualTrack/b_arm.py b/Tools/DualTrack/b_arm.py
+new file mode 100644
+--- /dev/null
++++ b/Tools/DualTrack/b_arm.py
+@@ -0,0 +1,188 @@
++"""B6 offline feasibility on the exact ArmSceneTests goals. O11/O13/O15.
++Keep original failed paths separate. Never apply a solution to a runtime.
++"""
++import json
++import sys
++from functools import lru_cache
++from pathlib import Path
++import numpy as np
++from scipy.spatial.transform import Rotation
++from .common import ROOT, require, save, table
++from .reach import load, origin, compose, inverse, dex_bound, vector
++from .teleop import fk, LO, HI, G2
++
++MODEL=load()
++LIMIT=dex_bound(MODEL)
++MOUNT=compose(compose(origin(MODEL['fh']),origin(MODEL['hp'])),inverse(origin(MODEL['sp'])))
++FLANGE=inverse(MOUNT)
++JOINTS=MODEL['joints']
++AXES=np.array([j['axis'] for j in JOINTS])
++FIXED=[origin(j) for j in JOINTS]
++LOW,HIGH=np.array([[j[k] for j in JOINTS] for k in ('lo','hi')])
++RADII=np.array([.046,.045,.044,.04,.037,.03,.029])
++SEED=np.array([-.40934496,-1.0199395,.83649357,-1.65415231,.31345032,.4474135,.02364271])
++DELTA=np.array([.18,-.16,.3,.1,.34,-.11,.25])
++SENSORS=[i for i,n in enumerate(G2['nodes']) if n['link'].endswith('_force_sensor')][:5]
++
++
++def chain(q):
++    p,r=np.array(MODEL['bench']),Rotation.identity()
++    points=[];axes=[]
++    for (x,a),axis,t in zip(FIXED,AXES,Rotation.from_rotvec(AXES*q[:,None])):
++        p=p+r.apply(x)
++        r=r*a
++        points.append(p)
++        axes.append(r.apply(axis))
++        r=r*t
++    return (p,r),np.array(points),np.array(axes)
++
++
++def solve(target,q):
++    if LIMIT(target)>1e-8:
++        return None,0,'outside'
++    goal,rot=compose(target,FLANGE)
++    q=q.copy()
++    step=np.zeros(7)
++    for n in range(49):
++        (p,r),points,axes=chain(q)
++        d=goal-p
++        w=(rot*r.inv()).as_rotvec()
++        if np.linalg.norm(d)<(15e-6 if n==48 else .6e-6) and np.degrees(np.linalg.norm(w))<(.003 if n==48 else .0002):
++            return q,n,''
++        if n==48:break
++        axes[((q<=LOW+1e-6)&(step<0))|((q>=HIGH-1e-6)&(step>0))]=0
++        jac=np.hstack([np.cross(axes,p-points),.13*axes]).T
++        step=jac.T@np.linalg.solve(jac@jac.T+9e-6*np.eye(6),np.r_[d,.13*w])
++        q=np.clip(q+step/max(1.,np.linalg.norm(step)/.38),LOW,HIGH)
++    return None,n,'IK'
++
++
++@lru_cache(maxsize=5000)
++def hand(values):
++    # G2 serialized float end stops can be within one ULP of the double limits.
++    q=np.clip(values,LO,HI)
++    require(len(q)==13 and np.max(abs(q-values))<1e-6,'hand_limit')
++    links=[]
++    pads=fk(q,links)[0][:,:3]
++    points=[[.026,(6-i)*.023,.111] for i in range(5,8)]
++    for i in SENSORS:
++        for j in (i-3,i-2):
++            a,b=links[j][0],links[j+1][0]
++            points.extend(a+t*(b-a) for t in (.25,.5,.75))
++    return np.vstack((pads,points))
++
++
++# Same spatial samples, joint seam and table as ArmClearance. No plate or aperture
++# in these ten original logs. The recorded hand is exogenous at each tick.
++def clearance(q,local):
++    flange,v,_=chain(q)
++    end,r=compose(flange,MOUNT)
++    edge=np.diff(np.vstack((v,end)),axis=0)
++    n=np.ceil(np.linalg.norm(edge,axis=1)/.009).astype(int)
++    idx=np.repeat(np.arange(7),n+1)
++    param=(np.arange(len(idx))-np.repeat(np.cumsum(n+1)-(n+1),n+1))/n[idx]
++    p=v[idx]+edge[idx]*param[:,None]
++    radius=RADII[idx]+.0045
++    box=abs(p+[0,0,.006])-[.24,.34,.006]
++    table_gap=np.linalg.norm(np.maximum(0.,box),axis=1)+np.minimum(0.,box.max(axis=1))-radius
++    a,b=np.where(idx[:,None]+2<=np.arange(7))
++    t=edge[b]
++    rel=p[a]-v[b]
++    u=np.sum(rel*t,axis=1)/np.sum(t*t,axis=1)
++    seam=(idx[a]==4)&(b==6)
++    u[seam]=np.maximum(u[seam],.020/np.linalg.norm(edge[6]))
++    links=np.linalg.norm(rel-t*u.clip(0.,1.)[:,None],axis=1)-radius[a]-RADII[b]
++    links[seam&(np.linalg.norm(p[a]-v[5],axis=1)<.020)]=np.inf
++    from scipy.spatial.distance import cdist
++    near=idx<6
++    fingers=cdist(p[near],end+r.apply(local)).min(axis=1)-radius[near]-.006
++    return float(min(table_gap.min(),links.min(),fingers.min()))
++
++
++def screen(rows):
++    goals=[]
++    for i,r in enumerate(rows):
++        a=r['solid']['arm'];s=r['setup']
++        require(a['digest']==MODEL['digest'] and not s['armPlate'] and not s['barrier'] and not s['armLocks']
++                and np.allclose(vector(a['basePosition']),MODEL['bench']),'different_fixture')
++        goal=vector(a['goal']),Rotation.from_quat([a['rotation'][k] for k in 'xyzw'])
++        gap=LIMIT(goal)
++        if gap>1e-8:return [],i,gap*1000
++        goals.append(goal)
++    return goals,None,None
++
++
++def path(goals,rows,method):
++    start=np.array(rows[0]['solid']['arm']['actual'])
++    seeds=[SEED] if method=='single' else [SEED,start,np.clip(SEED+DELTA,LOW,HIGH),np.clip(SEED-DELTA,LOW,HIGH)]
++    last=None;steps=[]
++    for n,(target,row) in enumerate(zip(goals,rows)):
++        choices=[];calls=0;reason='IK'
++        local=hand(tuple(row['feedback']['q']))
++        if last is not None:
++            seeds=[last]
++            if method=='continuous':
++                seeds.extend(np.clip(last+k*DELTA,LOW,HIGH) for k in (.08,-.08))
++        for seed in seeds:
++            q,count,issue=solve(target,seed)
++            calls+=count
++            if issue:continue
++            dq=(q-last) if last is not None else np.zeros(7)
++            jump=float(abs(dq).max())
++            if jump>2.8*.025:
++                reason='step_speed'
++                continue
++            N=max(1,int(np.ceil(np.sum(abs(dq))/.004)))
++            minimum=min(clearance(q-(1.-k/N)*dq,local) for k in range(1,N+1))
++            if minimum<=0:
++                reason='collision'
++                continue
++            margin=float(np.minimum(HIGH-q,q-LOW).min())
++            cost=np.linalg.norm(dq) if last is not None else -margin
++            choices.append((cost,q,jump,minimum,margin))
++        if not choices:
++            steps.append(dict(frame=n,reason=reason,calls=calls,jump_rad=None,min_mm=None,margin=None,q=None))
++            break
++        _,last,jump,minimum,margin=min(choices,key=lambda x:x[0])
++        steps.append(dict(frame=n,reason='',calls=calls,jump_rad=jump,min_mm=1000*minimum,margin=margin,q=last.tolist()))
++    return steps
++
++
++def study(folder,out,tracked=False):
++    require(not out.resolve().is_relative_to(ROOT),'external')
++    out.mkdir()
++    save(out/'plan.json',dict(model=MODEL['digest'],angle='rad',trajectory='observed_wrist' if tracked else 'commanded_goal',distance='mm',step_s=.025,
++        primary='screen every path before IK, then legal continuous solutions with positive swept clearance',
++        single='fixed seed then DLS from last',multi='four starting poses including logged start, margin selection',
++        continuous='same starts then minimum change over three local seeds',
++        caveat='goal path only, no acceleration simulation, force model, possession or placement credit'))
++    report=[];frames=[]
++    for label in ('arm','alternate'):
++        for case in range(5):
++            paths=list(folder.rglob(f'{label}-pair{case}.jsonl'))
++            require(len(paths)==1,'unique_record')
++            with paths[0].open(encoding='utf-8-sig') as f:rows=[json.loads(x) for x in f]
++            require(rows and np.allclose(np.diff([r['feedback']['stamp'] for r in rows]),.025,atol=.00003),'clock')
++            goals,first,gap=screen(rows)
++            if tracked and goals:
++                goals=[(vector(r['solid']['wrist']),Rotation.from_quat(
++                    [r['solid']['wristQ'][k] for k in 'xyzw'])) for r in rows]
++                require(all(LIMIT(g)<1e-8 for g in goals),'observed_out_of_bound')
++            for method in (['bound'] if first is not None else ['single','multi','continuous']):
++                trace=path(goals,rows,method)
++                good=[s for s in trace if not s['reason']]
++                key=dict(layout=label,case=case,method=method,heading=rows[0]['setup']['heading'])
++                frames.extend(dict(**key,**t) for t in trace)
++                result=dict(**key,total=len(rows),solved=len(good),iterations=sum(t['calls'] for t in trace),
++                    complete=len(rows)==len(good),first=first if first is not None else len(good) if len(good)<len(rows) else None,
++                    reason='outside' if first is not None else trace[-1]['reason'],excess_mm=gap,
++                    min_mm=min((s['min_mm'] for s in good),default=None),peak_rad=max((s['jump_rad'] for s in good),default=None))
++                report.append(result)
++                print(label,case,method,len(good),result['reason'],flush=True)
++    table(out/'paths.csv',report)
++    table(out/'frames.csv',frames)
++    require([r['first'] for r in report if r['method']=='bound']==[0,364,18,0],'different_bounds')
++
++
++if __name__=='__main__':
++    study(Path(sys.argv[1]),Path(sys.argv[2]),'--tracked' in sys.argv[3:])
+diff --git a/Tools/DualTrack/b_compare.py b/Tools/DualTrack/b_compare.py
+new file mode 100644
+--- /dev/null
++++ b/Tools/DualTrack/b_compare.py
+@@ -0,0 +1,75 @@
++"""B8: match original and previous cases by full names. Never substitute a filtered run."""
++from collections import Counter
++import sys
++from pathlib import Path
++import xml.etree.ElementTree as ET
++from .common import ROOT, save, require, table
++from .ledger import suite, ledger
++from .audit import csvrows
++from .batch_review import sha
++
++
++def compare(old,previous,base,out,*supplemental):
++    require(not out.resolve().is_relative_to(ROOT) and not out.exists(),'new_external')
++    history=previous/'allPlay2.xml'
++    current=base/'BFullPlay/results.xml'
++    refs=[]
++    def read(p):
++        cases=suite(p)
++        totals=Counter(r[0] for r in cases.values())
++        node=ET.parse(p).getroot()
++        require(all(totals[k]==int(node.get(k.lower(),'0')) for k in ('Passed','Failed','Skipped','Inconclusive')),'xml_totals')
++        refs.append(dict(source=p.parent.name+'/'+p.name,sha256=sha(p),total=len(cases),
++            passed=totals['Passed'],failed=totals['Failed'],skipped=totals['Skipped'],inconclusive=totals['Inconclusive']))
++        return cases
++    original,first,latest=map(read,[old,history,current])
++    require(len(first)==426 and sum(v[0]=='Failed' for v in first.values())==32,'wrong_reference')
++    registry={r['用例']:r['跨次汇总'] for r in csvrows(ROOT/'Docs/Integration/ExoOKR/REGRESSION.csv')}
++    cups=read(previous/'basecups.xml')
++    require(len(cups)==5 and cups.keys()<=first.keys(),'cup_set')
++    exchanges={k for k in first if k.rsplit('.',1)[-1].startswith('DeskExchange')}
++    require(len(exchanges)==9,'exchange_set')
++    supplements={}
++    sources=(base/'BFullPlay/trees.txt').read_text(encoding='utf-8-sig').splitlines()
++    for p in [base/'BFullEdit',base/'BWindows',base/'BEdit2',*supplemental]:
++        require((p/'trees.txt').read_text(encoding='utf-8-sig').splitlines()==sources,'wrong_source')
++    for p in supplemental:
++        require(p.name not in supplements,'duplicate_batch')
++        supplements[p.name]=read(p/'results.xml')
++    # A renamed or removed case is counted as not covered, never as recovered.
++    absent=first.keys()-latest.keys()
++    all_latest={**latest,**{k:('Uncovered','missing full test name') for k in absent}}
++    rows,counts=ledger(original,first,all_latest,supplements,registry)
++    focus=Counter()
++    for r in rows:
++        name=r['case']
++        r['group']='cups' if name in cups else 'exchange' if name in exchanges else ''
++        r['priority']=name.endswith(('.AssessmentPourManual','.DeskExchangeCylinderFromLeft'))
++        if r['first']=='Failed':
++            r['change']={'Passed':'recovered','Failed':'still_failed'}.get(r['latest'],'not_covered')
++        elif r['latest']=='Failed':r['change']='new_failure'
++        elif r['latest']=='Passed':r['change']='additional_pass' if r['first']=='new' else 'passed'
++        else:r['change']='not_covered'
++        focus[r['change']]+=1
++    def report(label):
++        a=[r for r in rows if r['group']==label]
++        return {k:dict(Counter(r[k] for r in a)) for k in ('baseline','first','latest')}
++    total=dict(changes=dict(focus),missing=sorted(absent),cups=report('cups'),exchange=report('exchange'),
++               legacy=counts,source=sources)
++    edit=read(base/'BFullEdit/results.xml')
++    out.mkdir()
++    table(out/'play.csv',rows)
++    for name,test in [('old32',lambda r:r['first']=='Failed'),('focus',lambda r:r['group'] or r['priority']),
++                      ('remaining',lambda r:r['latest']!='Passed')]:
++        selected=[r for r in rows if test(r)]
++        if selected:table(out/(name+'.csv'),selected)
++    other=[dict(case=k,primary=r[0],why=r[1],supplemental={tag:c[k][0] for tag,c in supplements.items() if k in c})
++           for k,r in edit.items() if r[0]!='Passed']
++    if other:table(out/'edit_exceptions.csv',other)
++    table(out/'sources.csv',refs)
++    save(out/'summary.json',total)
++    print(total)
++
++
++if __name__=='__main__':
++    compare(*map(Path,sys.argv[1:]))
+diff --git a/Tools/DualTrack/b_design.py b/Tools/DualTrack/b_design.py
+new file mode 100644
+--- /dev/null
++++ b/Tools/DualTrack/b_design.py
+@@ -0,0 +1,106 @@
++"""B2/B7. Parameter screen after independent mounting registration (O05–07, O15–17)."""
++from dataclasses import replace
++from itertools import product
++from pathlib import Path
++import sys
++import numpy as np
++from .b_fit import GRID, POSES, MECH, configurations, cell, nominal
++from .common import ROOT, table, save, require, pose
++from .guide_fit import register, landmarks
++
++HEIGHTS=(.012,.014,.016,.018,.020)
++HELD=((-.002,.05),(-.0036,-.053))
++KEYS=('clearance_mm','web_gap_mm','palm_gap_mm','cuff_rest_mm')
++
++
++def study(out):
++    require(not out.resolve().is_relative_to(ROOT),'external')
++    out.mkdir()
++    save(out/'plan.json',dict(action='register then change height',mm=[1000*h for h in HEIGHTS],
++        primary='all checked gaps nonnegative on both partitions, no new joint errors',
++        exclusion='strap and pressure limits are unknown; never promote to hardware',
++        held=HELD,noise_m=.00004,seed=457))
++    rng=np.random.default_rng(457)
++    rows=[]
++    for base,mech,(x,t) in product(configurations(),MECH,(*GRID,*HELD)):
++        profile=replace(nominal(base,mech),shift=x,tilt=t)
++        setting=register(*landmarks(profile,mech,pose(0.),rng,.00004))
++        for gesture,q in POSES.items():
++            original=cell(profile,mech,q)
++            for z in HEIGHTS:
++                trial=replace(profile,mount=(0.,0.,z),shift=x+setting.shift_m,tilt=t+setting.pitch_rad)
++                response=cell(trial,mech,q)
++                before=min(original[k] for k in KEYS)
++                after=min(response[k] for k in KEYS)
++                rows.append(dict(side=base.side,size=base.size,mechanism=mech,shift_mm=1000*x,
++                    rad=t,partition='held' if (x,t) in HELD else 'grid',pose=gesture,height_mm=round(1000*z),
++                    registered=setting.in_range,fit_mm=setting.peak_fit_mm,adjust_mm=setting.shift_m*1000,
++                    adjust_rad=setting.pitch_rad,prior_core=original['clash'],core=response['clash'],
++                    before_mm=before,after_mm=after,worst_part=min(KEYS,key=response.get),
++                    recovered=bool(before<0<=after),regressed=bool(after<0<=before),
++                    axis_mm=response['axis_mm'],index_tip_mm=response['index_tip_mm'],
++                    strap_mm=response['strap_mm'],contact_surface_observed=False))
++    table(out/'variants.csv',rows)
++    results=[]
++    for mech,z,split in product(MECH,HEIGHTS,('grid','held')):
++        group=[r for r in rows if r['mechanism']==mech and r['partition']==split and r['height_mm']==round(1000*z)]
++        results.append(dict(mech=mech,guide_mm=round(1000*z),split=split,n=len(group),
++            original=sum(r['prior_core'] for r in group),core=sum(r['core'] for r in group),
++            combined=sum(r['after_mm']<0 for r in group),rejected=sum(not r['registered'] for r in group),
++            prior_combined=sum(r['before_mm']<0 for r in group),
++            recovered=sum(r['recovered'] for r in group),regressed=sum(r['regressed'] for r in group),
++            minimum_mm=min(r['after_mm'] for r in group),peak_axis_mm=max(r['axis_mm'] for r in group),
++            peak_strap_mm=max(r['strap_mm'] for r in group)))
++    table(out/'summary.csv',results)
++    require(len(rows)==12870,'denominator')
++    print('complete',len(rows),'fully clear groups',sum(r['combined']==r['rejected']==0 for r in results))
++
++
++def plate(out,final=False):
++    """Follow-up only. No replacement of the frozen height-only grid."""
++    from .geometry import drawings
++    from .envelope import articulated
++    require(not out.resolve().is_relative_to(ROOT),'external')
++    out.mkdir()
++    settings=((-6,18),(-6.5,19),(-7,20)) if final else ((-8,20),(-8,22))
++    held=((-.00235,.054),(.00345,-.047)) if final else ((.00265,.056),(-.00335,-.026))
++    seed=6342 if final else 1847
++    save(out/'plan.json',dict(fixed_before_followup=settings,coordinates='local y then dorsal z mm',
++        test='13 static and 41 continuous samples, both directions',
++        holdout=held,seed=seed,criterion='nonnegative modeled gaps on grid and held, inspect 22 mm strap warning separately',
++        unknown='physical strap tolerance, contact pressure, comfort and armrest geometry'))
++    cases=[('static',key,q,False) for key,q in POSES.items()]+[
++        ('cycle',str(k),pose(1-abs(20-k)/20),k>20) for k in range(41)]
++    rng=np.random.default_rng(seed)
++    rows=[]
++    for base,mech,(x,t) in product(configurations(),MECH,(*GRID,*held)):
++        profile=replace(nominal(base,mech),shift=x,tilt=t)
++        setting=register(*landmarks(profile,mech,pose(0.),rng,.00004))
++        for y,z in settings:
++            trial=replace(profile,mount=(0.,y*.001,z*.001),shift=x+setting.shift_m,tilt=t+setting.pitch_rad)
++            if x==t==0:
++                drawings(out,replace(trial,shift=0.,tilt=0.),mech,articulated,'-plate'+str(z),skin_radius_mm=6)
++            for group,key,q,back in cases:
++                r=cell(trial,mech,q,back)
++                rows.append(dict(split='held' if (x,t) in held else 'grid',group=group,key=key,
++                    original_shift_mm=x*1000,original_tilt_rad=t,plate_y_mm=y,height=z,
++                    registered=setting.in_range,worst_part=min(KEYS,key=r.get),
++                    gap_mm=min(r[n] for n in KEYS),**r))
++    table(out/'variants.csv',rows)
++    groups=[]
++    for z,mech,split,group in product([z for y,z in settings],MECH,('grid','held'),('static','cycle')):
++        entries=[r for r in rows if (r['height'],r['mechanism'],r['split'],r['group'])==(z,mech,split,group)]
++        worst=min(entries,key=lambda r:r['gap_mm'])
++        groups.append(dict(height_mm=z,mechanism=mech,split=split,group=group,n=len(entries),
++            clash=sum(r['gap_mm']<0 for r in entries),reject=sum(not r['registered'] for r in entries),
++            min_mm=worst['gap_mm'],part=worst['worst_part'],side=worst['side'],size=worst['size'],
++            example=worst['key'],max_strap_mm=max(r['strap_mm'] for r in entries)))
++    table(out/'summary.csv',groups)
++    require(len(rows)==10692*len(settings),'denominator')
++    print(len(rows),sum(g['clash'] for g in groups),sum(g['reject'] for g in groups))
++
++
++if __name__=='__main__':
++    if '--compact' in sys.argv[2:]:plate(Path(sys.argv[1]),True)
++    elif '--plate' in sys.argv[2:]:plate(Path(sys.argv[1]))
++    else:study(Path(sys.argv[1]))
+diff --git a/Tools/DualTrack/b_events.py b/Tools/DualTrack/b_events.py
+--- a/Tools/DualTrack/b_events.py
++++ b/Tools/DualTrack/b_events.py
+@@ -15,13 +15,16 @@
+ }
+ 
+ 
+-def checked(r,source):
++def checked(r,source,task=('cup','desk',17,1)):
+     require(source in FIELDS and set(META+FIELDS[source])<=r.keys(),'missing_field')
+     require(r['source']==source and r['clock']=='simulation_ms' and r['version']=='B-index/1','source')
+     require(all(type(r[k]) is int and r[k]>=0 for k in ('sourceMs','receivedMs','seq','epoch')),'clock')
++    require(all(type(r[k]) is str and r[k] for k in ('runId','session')),'run')
++    if source in ('A','D'):
++        require(type(r['objectId']) is int and r['objectId']>0,'object')
+     if source=='D':
+-        require(type(r['holdId']) is int and r['holdId']>0 and r['task']=='cup'
+-                and r['layout']=='desk' and r['attempt']==1 and r['seed']==17,'task')
++        require(type(r['holdId']) is int and r['holdId']>0 and type(r['seed']) is int
++                and type(r['attempt']) is int and (r['task'],r['layout'],r['seed'],r['attempt'])==task,'task')
+     if source=='C':
+         require(r['vehicleId'] and r['phase']=='parked' and all(r[k] is True for k in ('docked','driveLocked','fresh')),'parking')
+     if source=='A':
+@@ -33,13 +36,23 @@
+         require(not r.get('jammed',False),'jam')
+         require(r['feedback']=='independent_sim' and r['validity'] is True and
+                 r['capability']=='position_only' and r['units']=='m' and r['mode']=='R' and
+-                r['sequence']==r['seq'] and r['side']=='right' and
+-                math.isfinite(r['position']),'observer')
++                type(r['sequence']) is int and r['sequence']==r['seq'] and r['side']=='right' and
++                type(r['position']) in (float,int) and math.isfinite(r['position']),'observer')
+ 
+ 
+ class Index:
+     """Foreign epochs are mapped by source, never assigned to the local lease."""
+-    def __init__(self,session,epochs,standalone=False):
++    def __init__(self,session,epochs,standalone=False,*,bindings=(),task=('cup','desk',17,1)):
++        self.task=task
++        # Local, explicit (object, D hold, A hold) correspondence for this
++        # session/epoch only. A numeric coincidence grants no authority.
++        self.bindings={}
++        for item,d_hold,a_hold in bindings:
++            require(all(type(k) is int and k>0 for k in (item,d_hold,a_hold))
++                    and (item,d_hold) not in self.bindings
++                    and (item,a_hold) not in self.bindings.values(),'ambiguous_hold')
++            self.bindings[item,d_hold]=(item,a_hold)
++        self.released_ms=None
+         self.session=session
+         self.epochs=dict(epochs)
+         self.standalone=standalone
+@@ -59,6 +72,9 @@
+     def step(self,t,events,target=.01,training=True,confirm=True):
+         if self.stopped or self.result:return None
+         try:
++            events=tuple(events)
++            require(all(type(r) is dict for r in events),'malformed_event')
++            require(type(training) is bool and type(t) is int,'mode_or_clock')
+             require(sum(1 for r in events if r.get('source')=='D')<=1,'duplicate_result')
+             require(t==self.last_ms+10 or self.last_ms<0 and t==0,'step')
+             self.last_ms=t
+@@ -66,7 +82,7 @@
+             # Validate the batch before touching the score. Reject stale or conflicting identities.
+             for r in events:
+                 source=r.get('source')
+-                checked(r,source)
++                checked(r,source,self.task)
+                 require(r['session']==self.session and r['epoch']==self.epochs.get(source),'stale_session')
+                 require(self.ids.setdefault(source,r['runId'])==r['runId'],'old_run')
+                 n,ms=self.seen.get(source,(-1,-1))
+@@ -78,7 +94,7 @@
+                 if source=='C':
+                     require(self.parking in (None,r['vehicleId']),'vehicle')
+                     self.parking=r['vehicleId']
+-                if source=='observer':self.observer=r
++                if source=='observer':self.observer=r.copy()
+                 if source=='A':require(r['phase'] not in ('cancel','lost'),'cancel')
+                 if source=='D':require(r['status']=='complete','aborted')
+             require(self.standalone or self.parking and t-self.seen['C'][1]<=TIMEOUT,'parking')
+@@ -96,10 +112,11 @@
+                 else:
+                     require(r['phase']=='release' and self.hold==key and r['supported'] is True
+                             and r['explicitOpen'] is True,'release')
+-                    self.release=key;self.hold=None
++                    self.release=key;self.hold=None;self.released_ms=r['sourceMs']
+             for r in events:
+                 if r['source']!='D':continue
+-                require(self.release==(r['objectId'],r['holdId']) and self.hold is None
++                require(self.release is not None and self.bindings.get((r['objectId'],r['holdId']))==self.release
++                        and r['sourceMs']>=self.released_ms and self.hold is None
+                         and r['handsFree'] is True and r['pending'] is False,'unverified_end')
+                 require(self.result is None,'duplicate_result')
+                 self.result=r['status']
+@@ -119,7 +136,7 @@
+                 sourceSeq=obs['seq'],observationMs=obs['sourceMs'],standalone=self.standalone)
+             self.rows.append(row)
+             return row
+-        except (TypeError,KeyError,ValueError) as error:
++        except (TypeError,KeyError,ValueError,OverflowError) as error:
+             self.result=None
+             return self.stop(t,str(error))
+ 
+@@ -145,7 +162,7 @@
+ 
+ 
+ def experiment(faults):
+-    gate=Index('paired',EPOCHS)
++    gate=Index('paired',EPOCHS,bindings=[(7,102,2)])
+     first=None
+     for t in range(0,500,10):
+         events=[synthetic(t,'C'),synthetic(t,'observer')]
+@@ -161,7 +178,7 @@
+             if 'disconnect' in faults:events[0]['fresh']=False
+             if 'cancel' in faults:events.append(synthetic(t,'A',phase='cancel'))
+             if 'drop' in faults:events=[r for r in events if r['source']!='observer']
+-        if t==400:events.extend([synthetic(t,'D'),synthetic(t,'A',phase='release',supported=True,explicitOpen=True)])
++        if t==400:events.extend([synthetic(t,'D',holdId=102),synthetic(t,'A',phase='release',supported=True,explicitOpen=True)])
+         gate.step(t,events)
+         if gate.stopped and first is None:first=len(gate.rows)
+     return dict(faults='+'.join(faults) or 'none',detected_ms=gate.stopped[0] if gate.stopped else None,
+diff --git a/Tools/DualTrack/b_extension.py b/Tools/DualTrack/b_extension.py
+new file mode 100644
+--- /dev/null
++++ b/Tools/DualTrack/b_extension.py
+@@ -0,0 +1,146 @@
++"""Predeclared B7 follow-up. See B_PROTOCOL.md at 518eb5fb. O04–08/11–13/15–17."""
++from dataclasses import replace
++from itertools import product
++from pathlib import Path
++import sys
++import time
++import numpy as np
++from .common import ROOT, require, pose, save, table, freeze
++from .b_design import KEYS, landmarks, register, cell, nominal, MECH, configurations
++from .b_fit import trajectory
++from .b_joint import TIPS, BASIS, GRIP
++from .geometry import assembly
++from .b_retarget import M, palm, solve, fk, named, CHANNELS, gestures, optimize, operator_feature, PAIRS
++
++
++def labels(points,half):
++    rho=np.linalg.norm(points[:,[0,2]],axis=1)-.04
++    axial=abs(points[:,1])-half
++    return np.hypot(np.maximum(rho,0),np.maximum(axial,0))<=.006
++
++
++def counts(target,actual):
++    return dict(reference=int(target.sum()),false_touch=int((~target&actual).sum()),
++                missed=int((target&~actual).sum()),tested=target.size)
++
++
++def mount(out):
++    rng=np.random.default_rng(733)
++    rows=[]
++    for base,mech,(split,x,a) in product(configurations(),MECH,[('primary',.003,-.04),('held',-.0028,.057)]):
++        m=replace(nominal(base,mech),shift=x,tilt=a)
++        fix=register(*landmarks(m,mech,pose(0.),rng,.00004))
++        amended=replace(m,shift=x+fix.shift_m,tilt=a+fix.pitch_rad,mount=(0.,-.007,.020))
++        for action,back in product(('pinch','cylinder','turn','withdraw'),(False,True)):
++            for tag,profile in [('original',m),('registered',amended)]:
++                seq=[]
++                for k in range(65):
++                    q,ret,angle=trajectory(action,k/64,back)
++                    h,c,_=assembly(profile,q,mech,ret)
++                    # Fix the same cylinder and human reference on both paired runs.
++                    human=(h[TIPS]-GRIP*base.scale)@BASIS.T
++                    estimated=(c[TIPS]-GRIP*base.scale)@BASIS.T
++                    geom=cell(profile,mech,q,ret,angle)
++                    seq.append(dict(frame=k,**counts(labels(human,.06875),labels(estimated,.06875)),
++                        peak_mm=float(1000*np.linalg.norm(human-estimated,axis=1).max()),
++                        gap_mm=min(geom[key] for key in KEYS),part=min(KEYS,key=geom.get),
++                        strap_mm=geom['strap_mm'],bend_rad=geom['bend_rad'] or 0.))
++                worst=min(seq,key=lambda r:r['gap_mm'])
++                rows.append(dict(split=split,side=base.side,size=base.size,mechanism=mech,action=action,
++                    backlash=back,condition=tag,registration_ok=fix.in_range,
++                    residual_mm=profile.shift*1000,residual_rad=profile.tilt,
++                    **{key:sum(r[key] for r in seq) for key in ('tested','reference','false_touch','missed')},
++                    first=next((r['frame'] for r in seq if r['gap_mm']<0),None),
++                    clash=int(worst['gap_mm']<0),worst=worst['frame'],part=worst['part'],gap_mm=worst['gap_mm'],
++                    **{key:max(r[key] for r in seq) for key in ('peak_mm','strap_mm','bend_rad')}))
++            require(rows[-1]['reference']==rows[-2]['reference'],'different_reference')
++    table(out/'mount.csv',rows)
++    groups=[]
++    for split,tag in product(('primary','held'),('original','registered')):
++        g=[r for r in rows if r['split']==split and r['condition']==tag]
++        require(len(g)==144,'denominator')
++        groups.append(dict(split=split,condition=tag,paths=len(g),
++            **{key:sum(r[key] for r in g) for key in ('clash','false_touch','missed','tested','reference')},
++            gap_mm=min(r['gap_mm'] for r in g),strap_mm=max(r['strap_mm'] for r in g),
++            rejected=sum(not r['registration_ok'] for r in g),peak_mm=max(r['peak_mm'] for r in g)))
++    table(out/'mount_groups.csv',groups)
++
++
++def contact(out,grid=False):
++    rows=[]
++    g=dict(gestures())
++    methods=('optimized','pads','pads64') if grid else ('optimized','pads')
++    for gesture,method in product(('cylinder','pinch'),methods):
++        prior=np.zeros(13)
++        for k in range(21):
++            b=1-abs(10-k)/10
++            q=tuple((1-b)*np.array(g['open'])+b*np.array(g[gesture]))
++            target=palm(q)
++            initial=named(CHANNELS,q)
++            start=time.perf_counter()
++            if method=='optimized':
++                x=optimize(operator_feature(M,q),prior,initial)
++                status=None
++            else:
++                x,_,status=solve(prior if k else initial,prior,target,4,budget=64 if method=='pads64' else 16)
++            elapsed=1000*(time.perf_counter()-start)
++            prior=x
++            p=fk(x)[0][:,:3]
++            gap=1000*min(np.linalg.norm(p[i]-p[j]) for i,j in PAIRS)-10
++            places=product(range(-40,121,40),range(80,241,40)) if grid else [(40,145)]
++            for cx,cz in places:
++                def touch(x):return labels(x-[cx*.001,0,cz*.001],.09)
++                ref,actual=touch(target[0]),touch(p)
++                rows.append(dict(gesture=gesture,method=method,frame=k,x_mm=cx,z_mm=cz,**counts(ref,actual),
++                    target=ref.tolist(),actual=actual.tolist(),nonconverged=None if status is None else int(status<=0),
++                    penetrated=int(gap<0),gap_mm=gap,elapsed_ms=elapsed))
++    require(len(rows)==(3150 if grid else 84),'denominator')
++    table(out/'palm.csv',rows)
++
++
++def economy(out,observe=False):
++    from .b_assist import trial_input, metrics, run
++    rows=[];pairs=[]
++    for split in (('primary','held','edge') if observe else ('primary','held')):
++        held=split=='held'
++        kinds=('soft',) if held else ('cup','block','cylinder')
++        strengths=(.35,.55,1.)
++        if split=='edge':
++            strengths=(.28,.45,.50,.65,.8)
++            kinds=('cup',)
++        for kind,strength in product(kinds,strengths):
++            start=2231 if held else 1721
++            if observe:start={'primary':3101,'held':4211,'edge':6051}[split]
++            for seed in range(start,start+10):
++                frames=tuple(trial_input(kind,strength,seed,held))
++                key=f'{split}-{kind}-{strength}-{seed}'
++                batch=[]
++                for policy in ('none','need_time','need_observed' if observe else 'need_economy'):
++                    data=run(frames,'R',policy,strength,kind,seed=seed,grip='opposed')
++                    entry=metrics(data,split,key,'S' if held else 'M')
++                    rows.append(entry);batch.append(entry)
++                    if entry['failure'] and policy!='none':
++                        save(out/(key+'-'+policy+'.json'),dict(input=freeze(frames),trial=data))
++                nop,a,b=batch
++                require(nop['hash']==a['hash']==b['hash'],'different_input')
++                both=a['complete'] and b['complete']
++                pairs.append(dict(group=split,kind=kind,strength=strength,seed=seed,
++                    lost=int(a['complete'] and not b['complete']),gain=int(b['complete'] and not a['complete']),
++                    aid_ms=b['assist_ms']-a['assist_ms'],interventions=b['interventions']-a['interventions'],
++                    oppose=b['opposes']-a['opposes'],opening=b['opposes_open']-a['opposes_open'],
++                    slip_mm=b['slip_mm']-a['slip_mm'],lost_support=int(b['lost_support'])-int(a['lost_support']),
++                    both=both,delta_ms=b['done_ms']-a['done_ms'] if both else None))
++    require(len(rows)==3*len(pairs) and len(pairs)==(170 if observe else 120),'denominator')
++    table(out/'trials.csv',rows)
++    table(out/'paired.csv',pairs)
++
++
++def main(task,out):
++    require(not out.resolve().is_relative_to(ROOT),'external')
++    out.mkdir()
++    save(out/'study.json',dict(protocol='518eb5fb',task=task,reference='synthetic only'))
++    {'palm':contact,'mount':mount,'grid':lambda p:contact(p,True),'economy':economy,'observed':lambda p:economy(p,True)}[task](out)
++
++
++if __name__=='__main__':
++    main(sys.argv[1],Path(sys.argv[2]))
+diff --git a/Tools/DualTrack/b_fit.py b/Tools/DualTrack/b_fit.py
+--- a/Tools/DualTrack/b_fit.py
++++ b/Tools/DualTrack/b_fit.py
+@@ -91,7 +91,7 @@
+     rows=[];control=[];effects=[];motion=[];summary=[]
+     for base,mech in product(configurations(),MECH):
+         m=nominal(base,mech)
+-        drawings(out,m,mech,articulated,'-screen')
++        drawings(out,m,mech,articulated,'-screen',skin_radius_mm=6)
+         for name,q in POSES.items():
+             by={}
+             for shift,tilt in GRID:
+diff --git a/Tools/DualTrack/b_intent.py b/Tools/DualTrack/b_intent.py
+new file mode 100644
+--- /dev/null
++++ b/Tools/DualTrack/b_intent.py
+@@ -0,0 +1,66 @@
++"""B5. Trace a synthetic neuralife.motor/1 fixture through the actual gate and desk observer."""
++from dataclasses import replace
++import itertools
++import json
++from pathlib import Path
++import sys
++from .common import ROOT, require, table, save, freeze
++from .challenges import motor_gate
++from .experiment import script, run, score
++
++
++def packets(frames,case):
++    for f in frames:
++        terminal=f.seq==len(frames)-1
++        decision=f.seq>0 and not terminal
++        command='STOP' if terminal else 'REST' if not decision or case=='rest' else (
++                'CLOSE' if f.controls[0]>=.1 else 'OPEN')
++        yield dict(session='B-synthetic',model='fixture-no-decoder',seq=f.seq,
++                   tMs=f.ms,v='neuralife.motor/1',side='right',origin='external',
++                   decision=decision and case!='rest',command=command,quality='ok')
++
++
++def study(out):
++    require(not out.resolve().is_relative_to(ROOT),'external')
++    out.mkdir()
++    results=[]
++    for case in ('reference','rest','conflict','gaze','unconfirmed','blocked_contact'):
++        reference=tuple(script(fault='empty' if case=='blocked_contact' else ''))
++        folder=out/case
++        folder.mkdir()
++        path=folder/'intent.jsonl'
++        raw=list(packets(reference,case))
++        path.write_text(''.join(json.dumps(r)+'\n' for r in raw),encoding='utf8')
++        obs=tuple(motor_gate(path,reference))
++        frames=tuple(replace(f,conflict=case=='conflict',confirmed=case!='unconfirmed',
++                      origin='gaze' if case=='gaze' else 'motor/1') for f in obs)
++        save(folder/'input.json',freeze(frames))
++        for mode in ('R','T'):
++            result=run(frames,mode,'need_slew',.55,seed=17)
++            trace=result['frames']
++            save(folder/(mode+'.json'),result)
++            s=result['summary']
++            require(s['reason']=='STOP' and not s['completed'],'terminal')
++            before=trace[:-1]
++            reached,events,reason,_=score(before)
++            # Diagnostic observation only. STOP is still the single authoritative terminal state.
++            accepted=[r for r in raw if r['decision'] and r['command']=='CLOSE']
++            executed=[r for r in before if max(r['model'][3:])>.1]
++            record=dict(case=case,mode=mode,source='synthetic',input_hash=s['input_hash'],
++                decoder_accuracy=None,received_close_decisions=len(accepted),
++                authorized_commands=s['commands'],first_hand_ms=executed[0]['ms'] if executed else None,
++                first_held_ms=next((r['ms'] for r in before if r['owner']),None),
++                stages_before_stop=len(events),withdrawn_before_stop=reached,
++                observed_reason=reason,terminal=s['reason'],task_complete=s['completed'],
++                post_stop=sum(r['target'] is not None for r in trace if r['ms']>=s['first_ms']))
++            results.append(record)
++            if case in ('rest','conflict','gaze','unconfirmed'):
++                require(not executed and not s['commands'] and not reached,'unauthorized')
++            if case=='blocked_contact':require(executed and not reached,'empty')
++            require(record['post_stop']==0,'after_stop')
++    table(out/'stages.csv',results)
++    print(len(results),'synthetic paths, before STOP only',sum(r['withdrawn_before_stop'] for r in results))
++
++
++if __name__=='__main__':
++    study(Path(sys.argv[1]))
+diff --git a/Tools/DualTrack/b_report.py b/Tools/DualTrack/b_report.py
+new file mode 100644
+--- /dev/null
++++ b/Tools/DualTrack/b_report.py
+@@ -0,0 +1,41 @@
++"""Rebuildable local results viewer. Only allow-listed aggregate and synthetic fields."""
++import csv
++import json
++from pathlib import Path
++import sys
++from .common import ROOT, require
++
++
++def viewer(base,out,extra=None):
++    require(not out.resolve().is_relative_to(ROOT) and not out.exists(),'new_local_file')
++    def rows(path):
++        with (base/path).open(encoding='utf-8-sig') as f:
++            return list(csv.DictReader(f))
++    fit=rows('B2b/static.csv')
++    seat=rows('B7seat/reach.csv')
++    treatment=rows('B4b/groups.csv')
++    hand=rows('B6/per_digit.csv')
++    require([len(a) for a in [fit,seat,treatment,hand]]==[2106,300,42,160],'incomplete')
++    report=dict(fit=[{k:r[k] for k in ('config','side','size','pose','mechanism','shift_mm','tilt_rad','guide_mm',
++                'clearance_mm','human_mm','joints','web_gap_mm','palm_gap_mm','cuff_rest_mm','additional_clash')} for r in fit],
++                seat=seat,assist=treatment,hand=hand,
++                solver=json.loads((base/'B7mj/summary.json').read_text()),
++                faults=rows('B7events/faults.csv'),
++                windows=rows('B4b/original_windows.csv'))
++    if extra is not None:
++        def fields(path,n,keys):
++            with (extra/path).open(encoding='utf-8-sig') as f:
++                data=[{k:r[k] for k in keys.split()} for r in csv.DictReader(f)]
++            require(len(data)==n and all(not any(c in v for c in '<>&"') for r in data for v in r.values()),'invalid_summary')
++            return data
++        report.update(follow=fields('observed/trials.csv',510,
++                      'group strength policy complete assist_ms seed first_ms failure slip_mm'),
++            offsets=fields('mount/mount_groups.csv',4,'split condition clash paths false_touch missed tested gap_mm strap_mm'),
++            grid=fields('grid/palm.csv',3150,'gesture method frame x_mm z_mm reference tested false_touch missed nonconverged'))
++    html=Path(__file__).with_name('b_review.html').read_text(encoding='utf8')
++    out.write_text(html.replace('/*DATA*/',json.dumps(report,ensure_ascii=False,allow_nan=False,
++        separators=(',',':')).replace('<',r'\u003c')),encoding='utf8')
++
++
++if __name__=='__main__':
++    viewer(*map(Path,sys.argv[1:]))
+diff --git a/Tools/DualTrack/b_retarget.py b/Tools/DualTrack/b_retarget.py
+--- a/Tools/DualTrack/b_retarget.py
++++ b/Tools/DualTrack/b_retarget.py
+@@ -25,7 +25,7 @@
+     return OPEN[:,:3]+M.joints(q)[TIP]@HUMAN_TO_G2.T-H,goal[15:].reshape(5,3)/.015
+ 
+ 
+-def solve(x0,prior,target,level):
++def solve(x0,prior,target,level,*,budget=16):
+     xyz,norm=target
+     def fun(x):
+         p=fk(x)[0]
+@@ -39,7 +39,7 @@
+             # Pad-centre proximity proxy only. No full-link collision claim.
+             losses.append(np.array([max(0,.010-np.linalg.norm(p[i,:3]-p[j,:3]))/.004 for i,j in PAIRS]))
+         return np.concatenate(losses)
+-    result=least_squares(fun,x0,bounds=(LO,HI),max_nfev=16)
++    result=least_squares(fun,x0,bounds=(LO,HI),max_nfev=budget)
+     return result.x,result.nfev,result.status
+ 
+ 
+diff --git a/Tools/DualTrack/b_review.html b/Tools/DualTrack/b_review.html
+new file mode 100644
+--- /dev/null
++++ b/Tools/DualTrack/b_review.html
+@@ -0,0 +1,62 @@
++<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Neuralife · 仿真条件复核</title>
++<style>
++*{box-sizing:border-box}body{font:15px/1.65 "Segoe UI","Microsoft Yahei",sans-serif;background:#f1f4f5;color:#153344;margin:0}main,header>div{max-width:1120px;margin:auto;padding:24px}header{background:#103248;color:white;border-bottom:4px solid #43c4ae}h1{font-size:clamp(24px,4vw,38px);margin:10px 0}h2{font-size:21px;margin:0 0 6px}p{margin:7px 0 16px}small{letter-spacing:.05em}header span{color:#90ecda}header p{color:#d8e7e9;margin:0}
++nav,.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}button,select,input{padding:9px 14px;border:1px solid #c0ced2;border-radius:7px;color:#123344;background:white;cursor:pointer;font:inherit;max-width:100%}button[aria-pressed=true]{background:#124d56;color:white;border-color:#124d56}button:focus-visible,select:focus-visible{outline:3px solid #3175bc}section{padding:24px;background:white;border:1px solid #d7e0e4;border-radius:12px}.inside{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:24px}.note{background:#edf6f6;border-left:3px solid #14857e;padding:12px;margin:14px 0;overflow-wrap:anywhere}.matrix{display:grid;gap:5px;align-items:stretch}.matrix button{min-width:0;border:none;padding:9px 1px;line-height:1.3}.matrix button.sel{box-shadow:inset 0 0 0 3px #174764}.detail table{white-space:normal;table-layout:fixed;overflow-wrap:anywhere}.detail td{padding:8px 4px}.matrix label{display:flex;align-items:center;justify-content:center}.matrix b{font-size:17px;display:block}.pos{background:#d6eee7;color:#175042}.neg{background:#fee1cc;color:#813e1d}.unk{background:#e8edf2;color:#3a4c61}
++table{border-collapse:collapse;width:100%;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}th,td{padding:9px;border-bottom:1px solid #dde6e9}th{font-size:13px;color:#4e6976}td:first-child,th:first-child{text-align:left}.scroll{max-width:100%;overflow:auto}.bar{height:7px;display:block;background:#dce8eb;margin:3px 0}.bar i{height:100%;background:#208679;display:block}.detail{padding:16px;background:#f4f7f8;border-radius:8px;min-width:0}input[type=text]{width:100%;font:14px Consolas,monospace}input[type=range]{width:100%;accent-color:#176f72;padding:0}footer{margin:16px 0;color:#4c6776}strong.num{font-size:32px} .pins{display:flex;gap:7px;flex-wrap:wrap}.pins span{padding:10px 16px;border-radius:7px}#seatgrid{font-size:13px}.metrics{font-variant-numeric:tabular-nums} @media(max-width:760px){.inside{grid-template-columns:1fr}section{padding:14px}main,header>div{padding:14px}button,select{padding:7px 10px}.matrix b{font-size:14px}.matrix{gap:3px;font-size:12px}#seatgrid{font-size:11px}th,td{padding:7px}}
++</style>
++<header><div><small>NEURALIFE　/　B · 2026-12-29　 <span>本机离线</span></small><h1>上肢与手部仿真复核</h1><p>切换条件查看原始分母、失效点和装配编号。页面只读，未连接动力设备。</p></div></header>
++<main><nav id="nav"></nav><section id="body"></section><footer>关节与杯子均为软件模型。接触、穿戴与真实辅助效果需要单独验证。　·　构建 4e26fee6</footer></main>
++<script>
++const d=/*DATA*/,el=id=>document.getElementById(id),body=el('body'),fmt=(n,k=2)=>Number(n).toFixed(k),ok=v=>v==='True',uniq=(r,k)=>[...new Set(r.map(x=>x[k]))];
++const names={NA:'未记录',approach:'接近',withdraw:'撤手',preshape:'预形',stable:'持有',lift:'抬起',carry:'搬运',support:'落桌',release:'释放',incomplete_after_preshape:'预形后未接触',incomplete_after_approach:'接近后未预形',lost_support:'失去支撑',early_release:'提前张开',left:'左手',right:'右手',link:'连杆',tendon:'腱索',capture:'纯采集',open:'张开',half:'半握',fist:'握拳',cylinder:'柱握',opposition:'对掌',lateral:'侧捏',pinch:'捏合',index:'食指',Thumb:'拇指',Index:'食指',Middle:'中指',Ring:'环指',Little:'小指',none:'无助力',fixed:'固定',need:'原按需',need_slew:'限速按需',passive:'被动示教',need_time:'按有效时间',need_time_fade:'持物退让',original:'右手 · 原三种物体',holdout:'左手 · 留出软物',forward:'固定顺序',reset:'逐姿重置',reverse:'反序',continuous:'连续动作',scalar:'单开合',named:'命名通道',optimized:'原有界优化',position:'掌系位置',normal:'加指腹方向',temporal:'加平滑',margin:'加限位余量',pads:'加指垫邻近惩罚',weak:'弱输入',bounded:'限速对照'};
++const title=s=>names[s]||(s.startsWith('extend_')?'伸出'+names[s.slice(7)]:s);
++function pick(id,label,values,selected){return '<select aria-label="'+label+'" id="'+id+'">'+values.map(v=>'<option value="'+v+'" '+(v===selected?'selected':'')+'>'+title(v)+'</option>').join('')+'</select>'}
++function table(labels,rows){return '<div class="scroll"><table><thead><tr>'+labels.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'}
++const val=id=>el(id).value;
++function listen(fn){body.querySelectorAll('select').forEach(x=>x.onchange=fn);fn()}
++function fit(){
++body.innerHTML='<h2>安装偏差与最小间隙</h2><p>2,106 个组合，每格为原胶囊判据的最小净空。负值代表模型相交。选择单元格获取 EX02 配置。</p><div class="filters">'+['side','size','mechanism','pose'].map((k,i)=>pick(k,['手侧','手型','机构','动作'][i],uniq(d.fit,k),['right','L','link','open'][i])).join('')+'</div><div class="inside"><div><div id="grid" class="matrix" style="grid-template-columns:60px repeat(3,1fr)"></div><p>列为横移 mm，行为倾角 rad。额外检查独立列示，互不相加。</p></div><div id="detail" class="detail"></div></div>';
++listen(()=>{const a=d.fit.filter(r=>['side','size','mechanism','pose'].every(k=>r[k]===val(k)));let html='<label>rad / mm</label>'+[-3,0,3].map(v=>'<label>'+v+'</label>').join('');
++for(const t of [-.04,0,.04]){html+='<label>'+t+'</label>';for(const x of [-3,0,3]){const r=a.find(r=>+r.tilt_rad===t&&+r.shift_mm===x);html+='<button class="'+(+r.clearance_mm<0?'neg':'pos')+'" data-i="'+a.indexOf(r)+'"><b>'+fmt(r.clearance_mm)+'</b>mm</button>'}}
++el('grid').innerHTML=html;const btn=[...el('grid').querySelectorAll('button')];for(const b of btn)b.onclick=()=>{btn.forEach(x=>x.classList.toggle('sel',b===x));const r=a[+b.dataset.i];el('detail').innerHTML='<strong class="num">'+fmt(r.clearance_mm)+' mm</strong><p>导向高度 '+r.guide_mm+' mm　·　导向 / 人指 '+r.joints+'</p>'+table(['独立检查','净空 mm'],[['虎口',fmt(r.web_gap_mm)],['掌侧',fmt(r.palm_gap_mm)],['腕托与扶手',fmt(r.cuff_rest_mm)]])+'<p>点击下框全选，复制到 EX02 专项</p><input type="text" aria-label="装配编号" readonly id="id" value="'+r.config+'">';el('id').onclick=()=>el('id').select()};btn.sort((x,y)=>a[x.dataset.i].clearance_mm-a[y.dataset.i].clearance_mm)[0].click()})}
++function assist(){
++body.innerHTML='<h2>同输入策略对照</h2><p>五种旧策略 450 次，候选 90 次，持物退让 90 次。另有 210 次留出试验。采用另设握距，示教单列。</p><div class="filters">'+pick('group','条件',uniq(d.assist,'group'),'original')+pick('strength','合成强度',uniq(d.assist,'strength'),'0.35')+'</div><div id="out"></div>';
++listen(()=>{let a=d.assist.filter(r=>r.group===val('group')&&r.strength===val('strength'));el('out').innerHTML=table(['策略','完成 / 启动','失去支撑','平均辅助时长 ms'],a.map(r=>[title(r.policy),r.completed+' / '+r.n+'<span class="bar"><i style="width:'+100*r.completed/r.n+'%"></i></span>',r.lost,fmt(r.assist_ms,0)]))+'<div class="note">合成强度不是测得的肌力。比较使用成对扰动，模型未测人体功率。同样完成时优先检查干预是否更少。</div>'})}
++function seat(){
++body.innerHTML='<h2>座位与手部可达性</h2><p>固定空杯、目标和输入。合成强度 0.35。列为肩部横移，行为座位深度，单位 mm。选择格子看首次受限和任务结果。</p><div class="filters">'+pick('size','手型',['S','M','L'],'M')+pick('policy','策略',['none','need_time'],'need_time')+'</div><div class="inside"><div id="seatgrid" class="matrix" style="grid-template-columns:36px repeat(5,1fr)"></div><div class="detail" id="detail"></div></div>';
++listen(()=>{const a=d.seat.filter(r=>r.size===val('size')&&r.policy===val('policy'));let html='<label></label>'+uniq(a,'offset_mm').map(x=>'<label>'+x+'</label>').join('');
++a.forEach((r,i)=>{if(i%5===0)html+='<label>'+r.depth_mm+'</label>';html+='<button class="'+(ok(r.complete)?'pos':'neg')+'" data-i="'+i+'">'+(ok(r.complete)?'完成':r.first_limit==='NA'?'失败':'受限')+'</button>'});el('seatgrid').innerHTML=html;
++const btn=[...el('seatgrid').querySelectorAll('button')];for(const b of btn)b.onclick=()=>{const r=a[b.dataset.i];btn.forEach(x=>x.classList.toggle('sel',x===b));el('detail').innerHTML='<strong class="num">'+a.filter(x=>ok(x.complete)).length+' / 50</strong><p>本组完成数　·　所选 '+r.depth_mm+' / '+r.offset_mm+' mm</p>'+table(['量','结果'],[['首个范围限制 ms',r.first_limit],['最大投影 mm',fmt(r.limit_mm)],['首次介入 ms',r.first_aid],['辅助时长 ms',r.assist_ms],['末阶段',title(r.last)],['原因',title(r.reason)]])+'<p>NA 表示没有该事件或未观测。无躯干通道，代偿不可估计。</p>'};btn[2].click()})}
++function windowView(){
++body.innerHTML='<h2>原失败窗口</h2><p>步长 10 ms，记录在首个异常终止。颜色代表原代理接触掩码。掩码保留时，滑移或提前松开也可能失败。</p>'+pick('case','条件',['need','weak','bounded'],'need')+'<div class="detail" id="detail"></div><input id="frame" type="range" aria-label="时间步" min="0" value="0">';
++listen(()=>{const a=d.windows.filter(x=>x.case===val('case'));el('frame').max=a.length-1;el('frame').value=a.length-1;
++el('frame').oninput=()=>{const r=a[+val('frame')];el('detail').innerHTML='<strong class="num">'+r.ms+' ms</strong><p>'+r.fault+'　滑移 '+fmt(+r.slip_m*1000,3)+' mm　·　输入时刻 '+r.source_ms+' ms</p><div class="pins">'+[...'拇食中环小'].map((x,i)=>'<span class="'+(r.pads&(1<<i)?'pos':'neg')+'">'+x+'指 '+(r.pads&(1<<i)?'接触':'离开')+'</span>').join('')+'</div><div class="note">强度 '+r.strength+'　输入 '+r.hash.slice(0,12)+'　持有 '+r.owner+'</div>'};el('frame').oninput()})}
++function hand(){
++body.innerHTML='<h2>RH5 · 开掌标定下的独立指尖误差</h2><p>位置单位 mm。原五项相对均值含恒为零的拇指，仅用于历史对照。当前表不以拇指为原点。</p><div class="filters">'+pick('method','方法',uniq(d.hand,'method'),'pads')+pick('series','初始化',uniq(d.hand,'series'),'forward')+'</div><div id="out"></div>';
++listen(()=>{const a=d.hand.filter(r=>r.method===val('method')&&r.series===val('series'));el('out').innerHTML=table(['指尖','中位','P95','最大','最大误差姿势','方向均值 rad'],a.map(r=>[title(r.digit),fmt(r.median_mm),fmt(r.p95_mm),fmt(r.max_mm),title(r.worst),fmt(r.mean_angle_rad,3)]))+'<div class="note">共 '+a[0].n+' 帧　·　限位帧 '+a[0].saturation_frames+'　·　未收敛 '+a[0].nonconverged+'。NA 表示原方法未提供求解状态。</div>'})}
++function fault(){
++const s=d.solver;body.innerHTML='<h2>授权与独立积分</h2><p>联动索引只读 A、C、D 合成事件。仅记录 B 的辅助建议，不写入外部系统。故障不计为任务完成。</p>'+table(['故障','检测时刻 ms','锁止原因','停后新增'],d.faults.slice(1,11).map(x=>[x.faults,x.detected_ms,x.reason,x.post_stop]))+'<div class="note">另测 45 个双故障组合。MuJoCo '+s.mujoco+' 对照 '+s.steps+' 个单肘与肩肘步。杯子支撑有 '+s.cup.support_differences+' / '+s.cup.steps+' 步不同，首差 '+s.cup.first_difference_ms+' ms。接触掩码为外部输入。</div>'}
++Object.assign(names,{primary:'主组',held:'留出',edge:'边界',need_observed:'观察上拍进展',pads64:'五项 · 64 次上限',all:'全部位置'});
++function reduction(){
++body.innerHTML='<h2>同输入下减少辅助</h2><p>比较无助力、计时策略和上一拍无辅助时的观察策略。每项为独立合成输入，训练强度不代表真人用力。</p>'+pick('part','分组',['primary','held','edge'],'held')+'<div id="out"></div>';
++listen(()=>{
++const a=d.follow.filter(r=>r.group===val('part')),policies=['none','need_time','need_observed'];
++const rows=uniq(a,'strength').map(s=>{const at=a.filter(r=>r.strength===s);
++return [s,...policies.map(p=>{const k=at.filter(r=>r.policy===p);return k.filter(r=>ok(r.complete)).length+' / '+k.length}),
++...policies.slice(1).map(p=>{const k=at.filter(r=>r.policy===p);return fmt(k.reduce((u,v)=>u+Number(v.assist_ms),0)/k.length,0)})]});
++const loss=a.filter(r=>!ok(r.complete)&&r.policy==='need_observed');
++el('out').innerHTML=table(['强度','无助力','计时','观察','计时均值 ms','观察均值 ms'],rows)+'<div class="note">'+(loss.length?loss.map(r=>'种子 '+r.seed+'　'+r.first_ms+' ms　'+title(r.failure)+'　'+fmt(r.slip_mm,3)+' mm').join('<br>'):'观察组未检出失败')+'</div><p>另一个降低阈值的方案在 40 条弱输入中均提前松手，未采用。</p>'})}
++function registerView(){
++body.innerHTML='<h2>装偏后重新定位</h2><p>每组各 144 条路径，比较原始状态和配准后背板向腕侧 7 mm、背高 20 mm。假触、漏触比较人体指尖与机构末端的几何判断。</p>'+pick('part','分组',['primary','held'],'held')+'<div id="out"></div>';
++listen(()=>{const a=d.offsets.filter(x=>x.split===val('part'));
++el('out').innerHTML=table(['方案','干涉路径','假触','漏触','总指帧','最小间隙 mm','最大绑距 mm'],a.map(x=>[x.condition==='registered'?'配准候选':'原装偏',x.clash+' / '+x.paths,x.false_touch,x.missed,x.tested,fmt(x.gap_mm,3),fmt(x.strap_mm,3)]))+'<p>按固定姿势逐帧检查。零干涉仍可能有误触。材料、张力与压力均未测量。</p>'})}
++function padView(){
++body.innerHTML='<h2>掌系指尖与圆柱</h2><p>固定 21 帧，五个指尖。离线改变圆柱位置，不把物体输入求解器。每个坐标仅计算一次手姿。</p><div class="filters">'+pick('gesture','动作',['cylinder','pinch'],'cylinder')+pick('px','横向 mm',['all',...uniq(d.grid,'x_mm')],'all')+pick('pz','高度 mm',['all',...uniq(d.grid,'z_mm')],'all')+'</div><div id="out"></div>';
++listen(()=>{const a=d.grid.filter(r=>r.gesture===val('gesture')&&['px','pz'].every(k=>val(k)==='all'||val(k)===r[k==='px'?'x_mm':'z_mm']));
++const rows=uniq(a,'method').map(m=>{const hits=a.filter(r=>r.method===m),sum=k=>hits.reduce((u,r)=>u+Number(r[k]),0);
++return [title(m),sum('reference')+' / '+sum('tested'),sum('false_touch'),sum('missed'),sum('false_touch')+sum('missed'),m==='optimized'?'未知':uniq(hits.filter(r=>r.nonconverged==='1'),'frame').length]});
++el('out').innerHTML=table(['策略','参照接触','假触','漏触','总误判','未收敛帧'],rows)+'<div class="note">首轮单位置 x 40、z 145 mm 没有参照接触。此处为后续网格。单位 mm，未收敛按帧号去重。</div>'})}
++const views=[fit,assist,seat,windowView,hand,fault],tabs=['装配间隙','辅助策略','座位范围','失撑回放','RH5 误差','联动保护'];
++if(d.grid){views.push(reduction,registerView,padView);tabs.push('退让比较','装偏复测','掌系误触')}
++tabs.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>{for(const x of el('nav').children)x.setAttribute('aria-pressed',x===b);views[i]()};el('nav').append(b)});el('nav').firstChild.click()
++</script></html>
+\ No newline at end of file
+diff --git a/Tools/DualTrack/b_review_check.py b/Tools/DualTrack/b_review_check.py
+new file mode 100644
+--- /dev/null
++++ b/Tools/DualTrack/b_review_check.py
+@@ -0,0 +1,72 @@
++"""Browser regression for the local-only synthetic B report."""
++from pathlib import Path
++import sys
++import os
++from playwright.sync_api import sync_playwright
++
++
++def check(path):
++    with sync_playwright() as p:
++        browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),headless=True)
++        for width in (1280,390):
++            page=browser.new_page(viewport=dict(width=width,height=920))
++            errors=[]
++            page.on('pageerror',lambda e:errors.append(str(e)))
++            page.route('http**/*',lambda route:route.abort())
++            page.goto(path.resolve().as_uri())
++            buttons=page.locator('nav button')
++            total=buttons.count()
++            assert total in (6,9)
++            for i in range(total):
++                buttons.nth(i).click()
++                if i==0:
++                    assert '导向高度 12.0 mm' in page.inner_text('#detail')
++                    assert page.input_value('#id')=='right-L-link-open-+0--0.04'
++                    page.screenshot(path=str(path.with_name(f'fit-{width}.png')),full_page=True)
++                    page.select_option('#side','left')
++                    page.select_option('#mechanism','tendon')
++                    assert page.input_value('#id').startswith('left-L-tendon')
++                elif i==1:
++                    assert '30 / 30' in page.inner_text('#out')
++                    page.select_option('#group','holdout')
++                    assert '10 / 10' in page.inner_text('#out')
++                elif i==2:
++                    assert page.locator('#seatgrid button').count()==50
++                    page.locator('#seatgrid button').last.click()
++                    assert '600 / 160' in page.inner_text('#detail')
++                    page.screenshot(path=str(path.with_name(f'seat-{width}.png')),full_page=True)
++                elif i==3:
++                    assert '2530 ms' in page.inner_text('#detail')
++                    page.select_option('#case','weak')
++                    assert '4370 ms' in page.inner_text('#detail')
++                elif i==4:
++                    page.select_option('#method','optimized')
++                    page.select_option('#series','continuous')
++                    assert '40 帧' in page.inner_text('#out')
++                elif i==6:
++                    assert '4216' in page.inner_text('#out')
++                    page.select_option('#part','edge')
++                    assert '0.28' in page.inner_text('#out')
++                elif i==7:
++                    assert '385' in page.inner_text('#out')
++                    page.select_option('#part','primary')
++                    assert '122 / 144' in page.inner_text('#out')
++                elif i==8:
++                    assert '335 / 2625' in page.inner_text('#out')
++                    page.select_option('#gesture','pinch')
++                    assert '274 / 2625' in page.inner_text('#out')
++                    page.select_option('#px','80')
++                    page.select_option('#pz','160')
++                    assert ' / 105' in page.inner_text('#out')
++                else:
++                    assert '6840' in page.inner_text('#body')
++                assert not any(x in page.inner_text('#body') for x in ('undefined','NaN'))
++                assert page.evaluate('document.documentElement.scrollWidth')<=width,(width,i)
++                assert not errors,errors
++            page.close()
++            print(width,f'{total}/{total}')
++        browser.close()
++
++
++if __name__=='__main__':
++    check(Path(sys.argv[1]))
+diff --git a/Tools/DualTrack/b_seated.py b/Tools/DualTrack/b_seated.py
+new file mode 100644
+--- /dev/null
++++ b/Tools/DualTrack/b_seated.py
+@@ -0,0 +1,110 @@
++"""B7. Synthetic parked-seat/desk link, fixed cup and target. No physical vehicle or scene ownership."""
++from dataclasses import replace
++from itertools import product
++import math
++from pathlib import Path
++import sys
++from .common import ROOT, freeze, require, save, table
++from .b_events import Index, EPOCHS, synthetic
++from .experiment import Patient, TimedPatient, Prop, score
++from .geometry import Calibration
++from .rehab import compensation
++from .challenges import opposed
++
++DT=.01
++CASES=('normal','unpark','stale','focus')
++
++
++def linked(size,depth,offset,assist,problem='normal',strength=.35):
++    require(problem in CASES and math.isfinite(depth) and math.isfinite(offset),'layout')
++    cfg=Calibration('right',size).profile()
++    shoulder=(offset,.16,-depth)
++    # Task input is the calibrated grip centre, not the wrist joint.
++    wrist_from_grip=(.04*cfg['palm_m']/.086,0.,-.059*cfg['palm_m']/.086)
++    radius=cfg['upper_m']+cfg['forearm_m']
++    inputs=tuple(opposed('cup','right',17))
++    gate=Index('paired',EPOCHS,bindings=[(7,n+100,n) for n in range(1,17)])
++    prop=Prop('cup','R','opposed')
++    model=TimedPatient(inputs[0].wrist,strength) if assist else Patient(inputs[0].wrist,'none',strength)
++    j=0
++    trace=[];index=[];first_limit=None
++    for i in range(550):
++        ms=i*10
++        while j+1<len(inputs) and inputs[j+1].received<=ms:j+=1
++        f=inputs[j]
++        parking=synthetic(ms,'C')
++        if ms>=2250 and problem=='unpark':parking.update(driveLocked=False)
++        if ms>=2250 and problem=='stale':parking.update(fresh=False)
++        # Only simulated observation from the previous plant state.
++        observation=synthetic(ms,'observer',position=model.x[0])
++        batch=[parking,observation]
++        if i and trace[-1]['event'] is not None:batch.append(trace[-1]['event'])
++        if gate.step(ms,batch,training=False,confirm=problem!='focus' or ms<2250) is None:
++            break
++        delta=tuple(p+v-s for p,v,s in zip(f.wrist,wrist_from_grip,shoulder))
++        span=math.hypot(*delta)
++        factor=min(1.,radius/max(span,1e-9))
++        if factor<1 and first_limit is None:first_limit=ms
++        goal=tuple(p-(1-factor)*d for p,d in zip(f.wrist,delta))
++        _,x,active,extra=model.step(replace(f,wrist=goal),DT)
++        state=prop.state
++        prev=bool(state.owner)
++        pads,support,slip=prop.step(i,x,DT,'')
++        event=None
++        if state.owner or prev:
++            phase=('maintain' if prev else 'begin') if state.owner else (
++                'release' if state.release==state.epoch and not state.fault else 'lost')
++            event=synthetic(ms+10,'A',sourceMs=ms,sourceSeq=f.seq,physicsStep=i,phase=phase,holdId=state.epoch,
++                         supported=support,explicitOpen=phase=='release',pose=prop.position.copy())
++        trace.append(dict(ms=ms,model=x,position=prop.position.copy(),owner=state.owner,
++            table=support,pads=pads,released=state.release==state.epoch,settle_ms=state.stable*10,
++            stop=None,fault=state.fault,event=event,projection_mm=1000*max(0,span-radius),slip_m=slip))
++        index.append(dict(runId='B-linked',session=gate.session,epoch=gate.epoch,seq=i,
++            sourceMs=f.ms,receivedMs=ms,clock='simulation_ms',source='B',version='B-index/1',
++            mode='R',policy='need_time' if assist else 'none',intent=f.command,confidence=1.,
++            requested=extra[:3],applied=None,unit='m',reason='progress' if any(extra) else 'none',
++            sourceSeq=f.seq,synthetic_increment_m=[v*18*DT for v in extra[:3]]))
++        if state.fault:break
++    done,phases,why,at=score(trace)
++    if gate.stopped:done=False;at,why=gate.stopped
++    if done:
++        ms=len(trace)*10
++        gate.step(ms,[synthetic(ms,'C'),synthetic(ms,'observer'),synthetic(ms,'D',holdId=100+prop.state.epoch)],
++                  training=False)
++        require(gate.result=='complete','unverified_end')
++    intervention=[r['receivedMs'] for r in index if r['reason']=='progress']
++    # No torso channel in this trial. Do not infer compensation from the wrist.
++    result=dict(size=size,depth_mm=round(1000*depth),offset_mm=round(1000*offset),problem=problem,
++        policy=index[0]['policy'],strength=strength,hash=freeze(inputs)['hash'],seed=17,model='desk-proxy/1',
++        complete=done,reason=why,first_ms=at,first_limit=first_limit,
++        limit_mm=max(r['projection_mm'] for r in trace),worst_slip_mm=1000*max(r['slip_m'] for r in trace),
++        reach_m=radius,assist_ms=10*len(intervention),first_aid=intervention[0] if intervention else None,
++        compensation=compensation(None,None,None,None,None),last=phases[-1][0],
++        post_stop=sum(r['receivedMs']>=gate.stopped[0] for r in index) if gate.stopped else 0)
++    return result,trace,index
++
++
++def study(out):
++    require(not out.resolve().is_relative_to(ROOT),'external')
++    out.mkdir()
++    rows=[]
++    for size,depth,offset in product(('S','M','L'),range(240,601,40),(-160,-80,0,80,160)):
++        pair=[]
++        for tag in (False,True):
++            r,trace,index=linked(size,depth*.001,offset*.001,tag)
++            pair.append(r);rows.append(r)
++            if size=='M' and depth in (240,600) and offset==0:
++                save(out/f'{depth}-{tag}.json',dict(result=r,frames=trace,index=index))
++        require(pair[0]['hash']==pair[1]['hash'],'input')
++    table(out/'reach.csv',rows)
++    bad=[]
++    for issue,assist in product(CASES[1:],(False,True)):
++        r,trace,index=linked('M',.24,0.,assist,issue)
++        bad.append(r)
++        require(not r['complete'] and r['first_ms']==2250 and not r['post_stop'],'false_success')
++    table(out/'parking.csv',bad)
++    print(len(rows),sum(r['complete'] for r in rows),len(bad))
++
++
++if __name__=='__main__':
++    study(Path(sys.argv[1]))
+diff --git a/Tools/DualTrack/b_station.py b/Tools/DualTrack/b_station.py
+new file mode 100644
+--- /dev/null
++++ b/Tools/DualTrack/b_station.py
+@@ -0,0 +1,107 @@
++"""Value-only adapter of E50 317aa999 StationState and Goose 9f674c38 StationResult.
++No live clock or vehicle authority. O08/11/14. The caller supplies synchronized
++simulation read times. StationEvent physics/us is not a UnityRealtime timestamp.
++"""
++from pathlib import Path
++import sys
++import numpy as np
++from .common import require, table, ROOT
++from .b_events import Index, EPOCHS, synthetic
++
++
++class Station:
++    def __init__(self,session,c_epoch,epochs,layout,seed,attempt,object_key,hold_key,a_hold):
++        require(type(session) is str and session and type(c_epoch) is int and c_epoch>=0,'ticket')
++        require(layout in ('Clear','Side','Blocked') and type(seed) is int
++                and type(attempt) is int and attempt>0,'layout')
++        require(object_key=='601' and isinstance(hold_key,str) and hold_key and hold_key.isascii()
++                and hold_key.isdecimal() and hold_key[0]!='0','cup_binding')
++        self.key=session,c_epoch
++        self.identity=('breakfast',layout,seed,attempt,object_key,hold_key,'Right')
++        # Explicit aliases are scoped to the single ticket and object.
++        self.gate=Index(session,epochs,bindings=[(601,1,a_hold)],task=self.identity[:4])
++        self.matrix=None
++        self.steps=0
++
++    def event(self,source,time):
++        return dict(source=source,version='B-index/1',runId='station-'+source,
++            epoch=self.gate.epochs[source],session=self.key[0],seq=self.steps,
++            sourceMs=time,receivedMs=time,clock='simulation_ms')
++
++    def read(self,time,state,observations,result=None,training=False):
++        g=self.gate
++        if g.stopped or g.result:return None
++        try:
++            require((state['session'],state['epoch'])==self.key and type(state['epoch']) is int,'ticket')
++            require(state['vehicleId']=='E50' and state['phase']=='table' and
++                all(state[k] is True for k in ('driveLocked','docked','fresh')),'not_at_locked_table')
++            m=np.array(state['seatToTable'],dtype=float)
++            require(m.shape==(4,4) and np.isfinite(m).all() and np.allclose(m[3],[0,0,0,1])
++                    and np.allclose(m[:3,:3].T@m[:3,:3],np.eye(3),atol=1e-5)
++                    and np.linalg.det(m[:3,:3])>0,'seat_transform')
++            if self.matrix is not None:
++                require(np.allclose(self.matrix,m,rtol=0,atol=1e-5),'seat_changed')
++            self.matrix=m
++            items=list(observations)
++            require(all(isinstance(r,dict) and r.get('source') in ('A','observer') for r in items),'source')
++            c=dict(self.event('C',time),vehicleId='E50',phase='parked',docked=True,
++                   driveLocked=True,fresh=True,originalPhase='table',stationEpoch=self.key[1])
++            items.append(c)
++            if result is not None:
++                require((result['session'],result['epoch'])==self.key and type(result['epoch']) is int,'stale_task')
++                actual=tuple(result[k] for k in ('task','layout','seed','attempt','objectId','holdId','hand'))
++                require(actual==self.identity and type(actual[2]) is int and type(actual[3]) is int,'wrong_task')
++                require(result['status']=='completed' and result['handsFree'] is True and
++                        result['pending'] is False and not result['reason'],'incomplete')
++                items.append(dict(self.event('D',time),task=actual[0],layout=actual[1],seed=actual[2],
++                    attempt=actual[3],objectId=601,holdId=1,originalHoldId=actual[5],handsFree=True,
++                    pending=False,status='complete',reason=''))
++            self.steps+=1
++            return g.step(time,items,training=training)
++        except (ValueError,TypeError,KeyError,OverflowError) as e:
++            return g.stop(time,str(e))
++
++    def table_point(self,seat_m):
++        require(self.matrix is not None and not self.gate.stopped and not self.gate.result,'no_ticket')
++        p=np.array(seat_m,dtype=float)
++        require(p.shape==(3,) and np.isfinite(p).all(),'coordinate')
++        return (self.matrix@np.r_[p,1])[:3]
++
++
++def fixture():
++    station=Station('paired',701,EPOCHS,'Clear',17,1,'601','4093',23)
++    state=dict(session='paired',epoch=701,vehicleId='E50',phase='table',fresh=True,docked=True,
++               driveLocked=True,seatToTable=[[1,0,0,.1],[0,1,0,-.2],[0,0,1,.3],[0,0,0,1]])
++    result=dict(session='paired',epoch=701,task='breakfast',layout='Clear',seed=17,attempt=1,
++                objectId='601',holdId='4093',hand='Right',status='completed',reason='',handsFree=True,pending=False)
++    return station,state,result
++
++
++def study(out):
++    require(not out.resolve().is_relative_to(ROOT),'external')
++    out.mkdir()
++    rows=[]
++    cases=[('control',{},{}),('drive',{'phase':'drive'},{}),('arrival',{'phase':'docked'},{}),
++           ('lock',{'driveLocked':False},{}),('stale',{'fresh':False},{}),('epoch',{'epoch':702},{}),
++           ('seat',{'seatToTable':np.eye(4).tolist()},{}),('task',{},dict(task='cup')),
++           ('hand',{},dict(hand='Left')),('ticket',{},dict(holdId='23')),('late',{},dict(epoch=702)),
++           ('pending',{},dict(pending=True)),('active',{},dict(status='active')),('cancel',{},dict(status='aborted'))]
++    for case,c,d in cases:
++        adapter,state,result=fixture()
++        for t in range(0,220,10):
++            events=[synthetic(t,'observer')]
++            if t in (20,180):
++                events.append(synthetic(t,'A',objectId=601,holdId=23,phase='begin' if t==20 else 'release',
++                              explicitOpen=t==180,supported=t==180))
++            adapter.read(t,{**state,**(c if t>=180 else {})},events,
++                         {**result,**d} if t==180 else None,training=True)
++        g=adapter.gate
++        rows.append(dict(case=case,result=g.result,stop=g.stopped,requests=g.requests,
++                    late_requests=sum(r['receivedMs']>=180 for r in g.rows)))
++        require(not rows[-1]['late_requests'] and (g.result=='complete' and not g.stopped if case=='control'
++                else g.stopped and not g.result),'unexpected_credit')
++    table(out/'station.csv',rows)
++
++
++if __name__=='__main__':
++    study(Path(sys.argv[1]))
+diff --git a/Tools/DualTrack/b_study.py b/Tools/DualTrack/b_study.py
+new file mode 100644
+--- /dev/null
++++ b/Tools/DualTrack/b_study.py
+@@ -0,0 +1,79 @@
++"""Run the B offline experiments into a new local folder. No communication or build."""
++import argparse
++from pathlib import Path
++import platform
++import subprocess
++import sys
++import time
++import traceback
++from .common import ROOT, require, table, save
++
++
++def run(args):
++    out=args.out.resolve()
++    require(not out.is_relative_to(ROOT) and not out.exists(),'fresh_external_folder')
++    out.mkdir()
++    def git(*parts):
++        return subprocess.check_output(['git','-C',str(ROOT),*parts],text=True).strip()
++    save(out/'revision.json',dict(sha=git('rev-parse','HEAD'),dirty=git('status','--porcelain'),
++        python=platform.python_version(),os=platform.system(),machine=platform.machine(),
++        source='precomputed '+args.run.name,units='m, rad, ms unless specified',experiment='B/1'))
++    results=[]
++    def step(name,*args,enabled=True):
++        started=time.monotonic()
++        status='missing_input'
++        code=None
++        if enabled:
++            with (out/(name+'.log')).open('x',encoding='utf8') as log:
++                try:
++                    command=list(args) if args[0]=='pwsh' else [sys.executable,'-B',*args]
++                    proc=subprocess.run(command,stdout=log,stderr=subprocess.STDOUT,cwd=ROOT,check=False)
++                    code=proc.returncode
++                    status='ran' if code==0 else 'failed'
++                except OSError:
++                    traceback.print_exc(file=log)
++                    status='failed'
++        results.append(dict(batch=name,status=status,exit=code,seconds=round(time.monotonic()-started,2)))
++        print(name,status,code,flush=True)
++        return status=='ran'
++    def module(name,unit,*params,enabled=True):
++        return step(name,'-m','Tools.DualTrack.'+unit,*params,enabled=enabled)
++    source=args.run.resolve()
++    module('B0','b_baseline',source,out/'B0')
++    # The inline program is fixed. Paths are passed as data, never parsed as source.
++    for name,func in [('B1','report'),('B1_experiment','paired_probe')]:
++        step(name,'-c','from Tools.DualTrack import b_joint as m;from pathlib import Path;import sys;m.'+
++             func+'(Path(sys.argv[1]))',out/name)
++    module('B2b','b_fit',out/'B2b')
++    for name,option in [('B2design',[]),('B2plate',['--plate']),('B2compact',['--compact'])]:
++        module(name,'b_design',out/name,*option)
++    module('B4b','b_assist',source,out/'B4b')
++    module('B5b','b_coverage',args.recordings,out/'B5b',enabled=args.recordings is not None)
++    module('B5input','b_intent',out/'B5input')
++    module('B6','b_retarget',out/'B6')
++    if args.arm:
++        step('B6-arm','-c','from Tools.DualTrack.reach import check;from pathlib import Path;import sys;'
++             'print(check(*map(Path,sys.argv[1:])))',args.arm,out/'B6-arm.csv')
++    for name,option in [('B6plans',[]),('B6tracked',['--tracked'])]:
++        module(name,'b_arm',args.arm,out/name,*option,enabled=args.arm is not None)
++    module('B7events','b_events',out/'B7events')
++    module('B7seat','b_seated',out/'B7seat')
++    native=step('B7source','pwsh','-NoProfile','-NonInteractive','-File',Path(__file__).with_name('b_native.ps1'),
++                '-Package',args.package,'-Evidence',out/'B7source',enabled=args.package is not None)
++    solved=module('B7mj','b_solver',out/'B7source',source/'bounded/R.json',out/'B7mj',enabled=native)
++    module('review','b_report',out,out/'B-review.html',enabled=solved)
++    table(out/'batches.csv',results)
++    return int(any(r['status']=='failed' for r in results))
++
++
++if __name__=='__main__':
++    p=argparse.ArgumentParser(description=__doc__)
++    p.add_argument('run',type=Path,help='DualTrack --all results, frozen or new')
++    p.add_argument('out',type=Path)
++    p.add_argument('--recordings',type=Path,help='authorized GRABMyo cache only')
++    p.add_argument('--arm',type=Path,help='one ArmSceneTests output directory')
++    p.add_argument('--package',type=Path,help='trusted locally built Windows player')
++    args=p.parse_args()
++    for name in ('recordings','arm','package'):
++        if getattr(args,name):setattr(args,name,getattr(args,name).resolve())
++    raise SystemExit(run(args))
+diff --git a/Tools/DualTrack/b_verify.py b/Tools/DualTrack/b_verify.py
+new file mode 100644
+--- /dev/null
++++ b/Tools/DualTrack/b_verify.py
+@@ -0,0 +1,100 @@
++"""Verify local denominators without reading private raw recordings into a report."""
++import csv
++from collections import Counter
++from itertools import groupby
++import json
++from pathlib import Path
++import sys
++from .common import ROOT, table, require, save
++from .batch_review import sha
++from .ledger import suite
++
++
++def check(base,out):
++    require(not out.resolve().is_relative_to(ROOT),'external')
++    out.mkdir()
++    files=[]
++    facts={}
++    def source(rel):
++        p=base/rel
++        require(p.is_file(),rel)
++        files.append(dict(file=rel,sha256=sha(p)))
++        return p
++    def read(rel,n=None):
++        with source(rel).open(encoding='utf-8-sig') as f:items=list(csv.DictReader(f))
++        require(n is None or len(items)==n,rel+' count')
++        return items
++    for path in ('BEdit1','BEdit2','BFullEdit','BPlay1'):
++        xml=suite(source(path+'/results.xml'))
++        facts[path]=dict(Counter(r[0] for r in xml.values()))
++        require(sum(facts[path].values())==len(xml),'suite')
++    require('[Unified] smoke scenes=31 errors=0' in source('BSmoke2/smoke.log').read_text(encoding='utf8',errors='replace'),'player')
++    builds=[source(batch+'/trees.txt').read_text(encoding='utf-8-sig').splitlines()
++            for batch in ('BEdit2','BFullEdit','BWindows','BFullPlay')]
++    require(len(builds[0])==4 and all(r==builds[0] for r in builds),'different_trees')
++    facts['unity_source']=builds[0]
++    original=read('Review/results.csv',22)
++    next_run=read('Resume/results.csv',24)
++    for x,y in zip(original,next_run):
++        require(all(x[k]==y[k] for k in ('case','mode','policy','strength','input_hash','events','completed',
++            'reason','first_ms','classification','takeovers')),'changed_reference')
++    for rel in ('Review/matrix.csv','Review/challenges/opposed.csv'):
++        r=read(rel,315)
++        normal=[v for v in r if v['fault']=='']
++        require(len(normal)==45 and not any(v['completed']=='True' and v['fault'] for v in r),'false_success')
++        facts[rel]=dict(normal=len(normal),completed=sum(v['completed']=='True' for v in normal))
++    r=read('Review/challenges/protection.csv',36)
++    require(all(v['post_stop_commands']=='0' and v['task_complete']=='False' for v in r),'post_stop')
++    require(sum(v['drop']=='True' for v in r)==2,'drop_count')
++    r=read('B1_experiment/probe.csv',44)
++    require(all(v['received']=='True' and float(v['tip_mm'])>0 for v in r),'tip')
++    read('B1/sensitivity.csv',312)
++    read('B2b/static.csv',2106)
++    read('B2b/paths.csv',144)
++    read('B2design/summary.csv',30)
++    for name,n in (('B2plate',21384),('B2compact',32076)):
++        results=read(name+'/summary.csv')
++        require(sum(int(v['n']) for v in results)==n,'plate_rows')
++        for h,group in groupby(results,key=lambda row:row['height_mm']):
++            rows=list(group)
++            facts[name+'-'+h]=dict(n=sum(int(v['n']) for v in rows),clash=sum(int(v['clash']) for v in rows),
++                min_mm=min(float(v['min_mm']) for v in rows),strap_mm=max(float(v['max_strap_mm']) for v in rows))
++    r=read('B4b/trials.csv',840)
++    require(len({x['instance'] for x in r})==120,'paired')
++    for _,g in groupby(r,key=lambda v:v['instance']):
++        v=list(g)
++        require(len(v)==7 and len({y['hash'] for y in v})==1 and len({y['policy'] for y in v})==7,'identity')
++    facts['groups']=read('B4b/groups.csv',42)
++    for group in ('original','holdout'):
++        matched=[x for x in read('B4b/paired.csv',720) if x['group']==group and x['original']=='need_slew']
++        facts[group+'-paired']={k:sum(v[k]=='True' for v in matched) for k in ('gained','lost','both')}
++        facts[group+'-paired']['both_time_delta_mean_ms']=sum(float(v['time_delta_ms']) for v in matched if
++            v['both']=='True')/max(1,facts[group+'-paired']['both'])
++    r=read('B5b/coverage.csv',60)
++    facts['long_qualified']=sum(v['eligible']=='True' and v['release_tick']=='414' for v in r)
++    read('B5b/synthetic.csv',14)
++    decisions=read('B5input/stages.csv',12)
++    require(all(v['post_stop']=='0' and v['task_complete']=='False' for v in decisions),'terminal')
++    read('B6/fits.csv',632)
++    read('B6/per_digit.csv',160)
++    arm=read('B6-arm.csv')
++    facts['arm']=[]
++    for i in range(5):
++        row=[v for v in arm if v['case']==str(i)]
++        facts['arm'].append(dict(case=i,first=next((v['frame'] for v in row if float(v['gap_mm'])>0),None),
++            maximum=max(float(v['gap_mm']) for v in row),min_clearance=min(float(v['clearance_mm']) for v in row)))
++    read('B7events/faults.csv',56)
++    read('B7seat/reach.csv',300)
++    r=read('B7seat/parking.csv',6)
++    require(all(v['post_stop']=='0' and v['complete']=='False' for v in r),'parking')
++    facts['cross']=json.loads(source('B7mj/summary.json').read_text())
++    require(facts['cross']['steps']==6840 and facts['cross']['source_dll'].lower()==
++            sha(base/'Windows-4e26fee6/Neuralife_Data/Managed/Neuralife.R6.dll'),'source')
++    read('BFinal/corners/pairs.csv',132)
++    save(out/'facts.json',facts)
++    table(out/'sources.csv',files)
++    print('Verified',len(files),'local artifact references')
++
++
++if __name__=='__main__':
++    check(Path(sys.argv[1]),Path(sys.argv[2]))
+diff --git a/Tools/DualTrack/experiment.py b/Tools/DualTrack/experiment.py
+--- a/Tools/DualTrack/experiment.py
++++ b/Tools/DualTrack/experiment.py
+@@ -94,7 +94,10 @@
+ 
+ class TimedPatient(Patient):
+     """R only. Active intent is an input, not a label obtained from the object or scorer."""
+-    def __init__(self,start,strength):
++    def __init__(self,start,strength,*,progress_rate=12.,observe=False):
++        self.observe=observe
++        self.previous_dt=None
++        self.progress_rate=progress_rate
+         super().__init__(start,'none',strength)
+         self.gain=[0.]*8
+         self.elapsed=[0.]*8
+@@ -113,14 +116,22 @@
+         for i,(target,value) in enumerate(zip(wanted,self.x)):
+             err=target-value
+             effort=err*self.strength
+-            progress=(value-self.last[i])*math.copysign(1.,err)/dt
+-            slow=progress<abs(err)*12.
++            interval=self.previous_dt if self.observe and self.previous_dt else dt
++            progress=(value-self.last[i])*math.copysign(1.,err)/interval
++            slow=progress<abs(err)*self.progress_rate
+             reverse=(target-self.goal[i])*err<0.
+             opening=i>=3 and (target<value or f.command=='OPEN')
+             valid=permitted and not (withdrawing or reverse or opening) and self.strength>0
+             threshold=.001 if i<3 else .008
+             if self.gain[i]>0:threshold*=.6
+             eligible=abs(err)>threshold and slow
++            # Estimate only on unassisted, same-direction observations. Never
++            # use the synthetic strength, upcoming samples or expected result.
++            prior_error=self.goal[i]-self.last[i]
++            if (self.observe and self.previous_dt and self.gain[i]==0. and
++                    prior_error*err>0. and abs(prior_error)>1e-9):
++                observed=(value-self.last[i])/(self.previous_dt*prior_error)
++                if observed>=8.5:eligible=False
+             self.elapsed[i]=self.elapsed[i]+dt if eligible and valid else 0.
+             limit_gain=.55 if not self.holding else .36
+             ramp=limit_gain if self.elapsed[i]>=.05-1e-10 or (self.gain[i]>0 and eligible) else 0.
+@@ -131,6 +142,7 @@
+             self.last[i]=value
+             self.x[i]+=limit((effort+extra)*18*dt,-abs(err),abs(err))
+             active.append(effort);aid.append(extra)
++        self.previous_dt=dt
+         self.goal=wanted
+         return wanted,self.x.copy(),active,aid
+ 
+@@ -246,8 +258,9 @@
+     domain.align(frames[0].side,frames[0].calibration)
+     key=domain.arm()
+     world=Prop(kind,mode,grip)
+-    if mode=='R' and policy in ('need_time','need_time_fade'):
+-        model=TimedPatient(KNOTS[0][1:4],strength)
++    if mode=='R' and policy in ('need_time','need_time_fade','need_economy','need_observed'):
++        model=TimedPatient(KNOTS[0][1:4],strength,progress_rate=8.5 if policy=='need_economy' else 12.,
++                           observe=policy=='need_observed')
+     else:
+         model=Patient(KNOTS[0][1:4],policy,strength) if mode=='R' else Follower(KNOTS[0][1:4])
+     timeline=sorted(frames,key=lambda s:s.received)
+diff --git a/Tools/DualTrack/teleop.py b/Tools/DualTrack/teleop.py
+--- a/Tools/DualTrack/teleop.py
++++ b/Tools/DualTrack/teleop.py
+@@ -12,7 +12,7 @@
+ ORIGINS=[Rotation.from_euler('xyz',n['rpy']).as_matrix() for n in G2['nodes']]
+ 
+ 
+-def fk(x):
++def fk(x,chain=None):
+     require(np.shape(x)==(13,) and np.all((x>=LO)&(x<=HI)),'joint_limit')
+     links=[]; tips={}; followers=[]
+     for node,offset in zip(G2['nodes'],ORIGINS):
+@@ -30,6 +30,7 @@
+             # Same contact centre and local normal as Mechanism.cs / FK.Set.
+             pad=v+r@np.array([0.,.001,-.005])
+             tips[node['link']]=[*pad,*r[:,2]]
++    if chain is not None:chain.extend(links)
+     return np.array([tips['right_'+name+'_force_sensor']
+                      for name in ('thumb','index','middle','ring','pinky')]),np.array(followers)
+ 
+diff --git a/Tools/DualTrack/test_b_events.py b/Tools/DualTrack/test_b_events.py
+--- a/Tools/DualTrack/test_b_events.py
++++ b/Tools/DualTrack/test_b_events.py
+@@ -35,13 +35,13 @@
+ 
+     def test_regrasp_invalidates_previous_release(self):
+         for old in (True,False):
+-            gate=Index('paired',EPOCHS,True)
++            gate=Index('paired',EPOCHS,True,bindings=[(7,102,2),(7,103,3)])
+             for t in (0,10,20,30):
+                 h=2 if t<20 else 3
+                 opened=t%20==10
+                 gate.step(t,[synthetic(t,'observer'),synthetic(t,'A',holdId=h,
+                     phase='release' if opened else 'begin',supported=opened,explicitOpen=opened)])
+-            gate.step(40,[synthetic(40,'D',holdId=2 if old else 3)])
++            gate.step(40,[synthetic(40,'D',holdId=102 if old else 103)])
+             self.assertEqual(gate.result,None if old else 'complete')
+ 
+     def test_stale_and_same_tick_abort(self):
+@@ -55,3 +55,49 @@
+         gate=Index('new-session',EPOCHS)
+         gate.step(0,[synthetic(0,'observer'),synthetic(0,'C')])
+         self.assertEqual(gate.stopped[1],'stale_session')
++
++    def test_distinct_namespaces_and_late_result(self):
++        for hold,t,ok in ((2,20,False),(102,5,False),(102,20,True)):
++            gate=Index('paired',EPOCHS,True,bindings=[(7,102,2)])
++            gate.step(0,iter([synthetic(0,'observer'),synthetic(0,'A')]))
++            gate.step(10,[synthetic(10,'A',phase='release',explicitOpen=True,supported=True)])
++            gate.step(20,[synthetic(20,'D',holdId=hold,sourceMs=t)])
++            self.assertEqual(gate.result=='complete',ok)
++        with self.assertRaises(ValueError):
++            Index('paired',EPOCHS,True,bindings=[(7,102,2),(7,103,2)])
++
++    def test_malformed_and_delayed_mutation(self):
++        for event in (None,42,synthetic(0,'observer',sequence=False),synthetic(0,'observer',position=True)):
++            gate=Index('paired',EPOCHS,True)
++            gate.step(0,[event])
++            self.assertIsNotNone(gate.stopped)
++            self.assertFalse(gate.rows)
++        gate=Index('paired',EPOCHS,True)
++        observation=synthetic(0,'observer')
++        gate.step(0,[observation])
++        observation.update(sourceMs=10,receivedMs=10)
++        self.assertIsNone(gate.step(10,[]))
++        self.assertEqual(len(gate.rows),1)
++
++    def test_table_requires_separate_ticket_and_transform(self):
++        from .b_station import fixture
++        adapter,seat,_=fixture()
++        adapter.read(0,seat,[synthetic(0,'observer')])
++        self.assertEqual(adapter.table_point([0,0,0]).tolist(),[.1,-.2,.3])
++        self.assertEqual(adapter.gate.requests,0)
++        seat['seatToTable'][1][3]=.9
++        adapter.read(10,seat,[synthetic(10,'observer')])
++        self.assertEqual(adapter.gate.stopped,(10,'seat_changed'))
++        with self.assertRaises(ValueError):adapter.table_point([0,0,0])
++
++    def test_station_boundaries(self):
++        from .b_station import fixture,study
++        from pathlib import Path
++        import tempfile
++        for phase in ('parked','drive','docked'):
++            adapter,seat,result=fixture()
++            adapter.read(0,dict(seat,phase=phase),[synthetic(0,'observer')],result)
++            self.assertIsNone(adapter.gate.result)
++            self.assertFalse(adapter.gate.rows)
++        with tempfile.TemporaryDirectory() as tmp:
++            study(Path(tmp)/'station')
+diff --git a/Tools/DualTrack/test_b_linked.py b/Tools/DualTrack/test_b_linked.py
+new file mode 100644
+--- /dev/null
++++ b/Tools/DualTrack/test_b_linked.py
+@@ -0,0 +1,39 @@
++from pathlib import Path
++import csv
++import tempfile
++import unittest
++from .b_seated import linked
++from .b_intent import study
++
++
++class LinkedTests(unittest.TestCase):
++    def test_same_fixed_scene(self):
++        plain,_,a=linked('M',.24,0,False)
++        aided,_,b=linked('M',.24,0,True)
++        far,_,_=linked('M',.60,0,True)
++        self.assertEqual(plain['hash'],aided['hash'])
++        self.assertEqual(plain['hash'],far['hash'])
++        self.assertTrue(aided['complete'])
++        self.assertFalse(far['complete'])
++        self.assertIsNotNone(far['first_limit'])
++        self.assertTrue(all(not any(x['requested']) for x in a))
++        self.assertTrue(all(x['applied'] is None for x in b))
++
++    def test_unparked(self):
++        for issue in ('unpark','stale','focus'):
++            result,_,events=linked('M',.24,0,True,issue)
++            self.assertEqual(result['first_ms'],2250)
++            self.assertLess(events[-1]['receivedMs'],2250)
++            self.assertFalse(result['complete'])
++
++    def test_motor_decisions_are_not_task_credit(self):
++        with tempfile.TemporaryDirectory() as d:
++            out=Path(d)/'fixture'
++            study(out)
++            with (out/'stages.csv').open(encoding='utf-8-sig') as f:
++                rows=list(csv.DictReader(f))
++            self.assertEqual(len(rows),12)
++            self.assertEqual(sum(r['withdrawn_before_stop']=='True' for r in rows),2)
++            self.assertTrue(all(r['task_complete']=='False' and r['terminal']=='STOP' for r in rows))
++            conflict=[r for r in rows if r['case']=='conflict']
++            self.assertTrue(all(int(r['received_close_decisions']) and r['authorized_commands']=='0' for r in conflict))
+diff --git a/Tools/DualTrack/test_b_solver.py b/Tools/DualTrack/test_b_solver.py
+new file mode 100644
+--- /dev/null
++++ b/Tools/DualTrack/test_b_solver.py
+@@ -0,0 +1,40 @@
++"""B6/B7 tests with synthetic inputs only."""
++import importlib.util
++import unittest
++import numpy as np
++from .b_arm import SEED, chain, hand, solve, clearance, MOUNT, compose, LIMIT, Rotation
++from .b_solver import arm_xml, integrate
++
++
++class OfflineSolverTests(unittest.TestCase):
++    def test_unreachable_before_iteration(self):
++        target=np.array([1.,0.,.4]),Rotation.identity()
++        self.assertGreater(LIMIT(target),0)
++        self.assertEqual(solve(target,SEED),(None,0,'outside'))
++
++    def test_forward_inverse_and_contact(self):
++        target=compose(chain(SEED)[0],MOUNT)
++        result,count,reason=solve(target,SEED+.03)
++        self.assertFalse(reason)
++        self.assertGreater(count,0)
++        xyz,rot=compose(chain(result)[0],MOUNT)
++        np.testing.assert_allclose(xyz,target[0],atol=2e-6)
++        self.assertLess((rot*target[1].inv()).magnitude(),1e-5)
++        points=hand((0.,)*13).copy()
++        self.assertEqual(points.shape,(38,3))
++        self.assertGreater(clearance(result,points),0.)
++        points[0]=rot.inv().apply(chain(result)[1][2]-xyz)
++        self.assertLess(clearance(result,points),0.)
++
++    @unittest.skipUnless(importlib.util.find_spec('mujoco'),'optional independent solver')
++    def test_closed_form_first_step(self):
++        import mujoco
++        # VirtualElbow uses velocity-first integration, initially at rest.
++        for t in (-.3,.3):
++            change=.01**2*(t-3*(.52-np.pi/9))/.095
++            sample=dict(mode='synthetic',step=0,aid=t,input=0.,q=.52+change,
++                        positive=max(0,t*change),negative=min(0,t*change))
++            row=next(integrate(mujoco,arm_xml(False),[sample],False))
++            self.assertLess(row['angle_error_rad'],1e-12)
++            self.assertLess(row['work_error_j'],1e-12)
++            self.assertLess(row['end_error_mm'],1e-9)
+diff --git a/Tools/DualTrack/test_b_study.py b/Tools/DualTrack/test_b_study.py
+--- a/Tools/DualTrack/test_b_study.py
++++ b/Tools/DualTrack/test_b_study.py
+@@ -33,3 +33,29 @@
+         self.assertGreater(len(data),9)
+         self.assertEqual(min(r['clearance_mm'] for r in data),report['clearance_mm'])
+         self.assertEqual(report['refined_min_mm'],sorted(report['refined_min_mm'],reverse=True))
++
++
++    def test_rate_counterexample_and_held_losses(self):
++        from .experiment import run
++        for strength,kind,seed,expected in [(.35,'cup',1721,True),(.55,'cup',3101,True),
++                                            (1.,'soft',4213,False),(1.,'soft',4216,False)]:
++            frames=tuple(trial_input(kind,strength,seed,kind=='soft'))
++            def evaluate(policy):
++                return run(frames,'R',policy,strength,kind,seed=seed,grip='opposed')['summary']
++            ref=evaluate('need_time')
++            obs=evaluate('need_observed')
++            for k in ('reason','first_ms','completed','input_hash'):
++                self.assertEqual(ref[k],obs[k])
++            self.assertEqual(obs['completed'],expected)
++            if not expected:
++                self.assertEqual((obs['first_ms'],obs['reason']),(2550,'lost_support'))
++            if strength==.55:self.assertLess(obs['assist_ms'],ref['assist_ms'])
++            if strength==.35:self.assertEqual(evaluate('need_economy')['reason'],'early_release')
++
++    def test_observation_clears_on_withdrawal(self):
++        f=replace(next(script()),wrist=(.01,0,0),controls=pose(.5),command='CLOSE')
++        model=TimedPatient([0.,0.,0.],.35,observe=True)
++        for dt in (.005,.01,.02,.005,.01,.01):
++            sample=model.step(f,dt)
++        self.assertGreater(max(sample[3]),0.)
++        self.assertEqual(model.step(replace(f,command='OPEN'),.01)[3],[0.]*8)

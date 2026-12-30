@@ -1,0 +1,99 @@
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/KitchenCut.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/KitchenCut.cs
+@@ -455,6 +455,13 @@
+             col.convex=true;BindHull(col,hull,mesh,true);col.contactOffset=.0003f;
+             // Separating impulse from the blade wedge. Pieces settle on the board.
+             var body=piece.AddComponent<Rigidbody>();
++            // Thin sections can settle against another slice and the board
++            // simultaneously. Resolve the coupled contacts before sleeping.
++            // Keep the scene defaults for the knife, workpiece and hands.
++            body.solverIterations=Mathf.Max(body.solverIterations,16);
++            body.solverVelocityIterations=Mathf.Max(body.solverVelocityIterations,8);
++            const float restSpeedMps=.003f;
++            body.sleepThreshold=Mathf.Min(body.sleepThreshold,.5f*restSpeedMps*restSpeedMps);
+             body.mass=Mathf.Clamp(InitialMass*Volume(mesh)/initialVolume,.0001f,food.Body.mass-.0001f);
+             food.Profile.massKg=food.Body.mass=food.Body.mass-body.mass;
+             body.velocity=food.Body.GetPointVelocity(body.worldCenterOfMass);
+--- a/Assets/VirtualHand/Tests/PlayMode/KitchenHullCheck.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/KitchenHullCheck.cs
+@@ -385,7 +385,28 @@
+         [UnityTest,Timeout(900000)]
+         public IEnumerator C_CutRenderedRayCoverage()=>Run(true);
+ 
+-        static IEnumerator Run(bool rays)
++        [UnityTest,Timeout(900000)]
++        public IEnumerator C_CutSliceRest()=>Run(true,true);
++
++        // Sample each rendered slice in the board's physics frame throughout
++        // the last twelve fixed steps. A stacked piece can rest on another
++        // piece. Report its height without assuming that it is floating.
++        static float BoardGap(MeshFilter piece, Vector3[] skin, Transform board)
++        {
++            var rb=piece.GetComponentInParent<Rigidbody>();
++            var desk=board.GetComponentInParent<Rigidbody>();
++            Assert.True(rb && desk && rb.useGravity && rb.detectCollisions && !rb.isKinematic);
++            var local=rb.transform.worldToLocalMatrix*piece.transform.localToWorldMatrix;
++            var pose=Matrix4x4.TRS(rb.position,rb.rotation,rb.transform.lossyScale)*local;
++            var normal=desk.rotation*Vector3.up;
++            var top=desk.position+normal*.006f;
++            float gap=float.PositiveInfinity;
++            foreach(var point in skin)
++                gap=Mathf.Min(gap,Vector3.Dot(normal,pose.MultiplyPoint3x4(point)-top));
++            return gap;
++        }
++
++        static IEnumerator Run(bool rays,bool rest=false)
+         {
+             yield return EditorSceneManager.LoadSceneInPlayMode("Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity",
+                 new LoadSceneParameters(LoadSceneMode.Single));
+@@ -415,6 +436,10 @@
+ 
+             Assert.True(app.Play(),app.Message);
+             int cuts=0;
++            int restCount=0,lastStep=-1,firstNegative=-1;
++            float smallest=float.PositiveInfinity;
++            MeshFilter[] piecesAtRest=null;
++            Vector3[][] restSkins=null;
+             try
+             {
+                 var skin=Skin();
+@@ -433,6 +458,26 @@
+                         Assert.Greater(height,.004f,"Skipped pre-cut sample");
+                         Sample("before-"+(cuts+1),cuts);
+                         sampled=true;
++                    }
++                    if(rest && app.Frame>app.Total-12 && lastStep!=menu.lab.ManualStep)
++                    {
++                        if(piecesAtRest==null)
++                        {
++                            piecesAtRest=Object.FindObjectsByType<MeshFilter>(FindObjectsInactive.Exclude,FindObjectsSortMode.None)
++                                .Where(f=>f.name=="Slice" && f.transform.parent && f.transform.parent.name=="Potato slice").ToArray();
++                            Assert.AreEqual(3,piecesAtRest.Length);
++                            restSkins=piecesAtRest.Select(f=>f.sharedMesh.vertices).ToArray();
++                        }
++                        if(lastStep>=0) Assert.AreEqual(lastStep+1,menu.lab.ManualStep);
++                        lastStep=menu.lab.ManualStep;
++                        restCount++;
++                        for(int j=0;j<piecesAtRest.Length;j++)
++                        {
++                            float gap=BoardGap(piecesAtRest[j],restSkins[j],board);
++                            Assert.True(float.IsFinite(gap));
++                            if(gap < -NoiseM && firstNegative<0) firstNegative=app.Frame;
++                            smallest=Mathf.Min(smallest,gap);
++                        }
+                     }
+                     float next=skin.sharedMesh.bounds.max.z;
+                     if(next>=end) continue;
+@@ -455,6 +500,12 @@
+             Assert.AreEqual(.120f,Skin().sharedMesh.bounds.max.z,NoiseM);
+             Sample("after-reset",0);
+             Debug.Log($"[KitchenHull] rootSphereOutside={rootOutside} convexOutside={outside} rayMode={rays}");
++            if(rest)
++            {
++                Debug.Log($"[SliceRest] steps={restCount} firstNegative={firstNegative} minMm={1000*smallest:F5}");
++                Assert.AreEqual(12,restCount);
++                Assert.GreaterOrEqual(smallest,-NoiseM,"Rendered slice intersects the board");
++            }
+             Assert.Zero(outside,"Exposed tail or detached slice vertices. See [KitchenHull] for root sphere diagnostics.");
+         }
+     }

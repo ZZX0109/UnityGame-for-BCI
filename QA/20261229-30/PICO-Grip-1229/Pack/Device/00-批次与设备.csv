@@ -1,0 +1,5 @@
+﻿应用分组,预期应用名,预期包名,预期场景,计划对照,计划组别,实际批次ID,设备代号,固件及运行时,实际应用名,实际包名,实际版本名,实际版本码,实际APK文件名及SHA256,实际源提交或未知,构建清单,实际场景,真实输入源,实际模式,实际保护开关,实际练习窗口ms,诊断启用证据,任务编号,手侧,物体编号,起始姿态编号,桌高与标定,速度方向或转轴,日志和录像根目录,时间基准及同步方法,备注
+ADL5,Neuralife ADL 5,com.neuralife.dailyhands.adl5,DailyTaskLab,ADL5 双开关对照或独立构建对照，先在批次表确认,A,,,,,,,,,,,,,,,,,,,,,,,,,
+ADL5,Neuralife ADL 5,com.neuralife.dailyhands.adl5,DailyTaskLab,ADL5 双开关对照或独立构建对照，先在批次表确认,B,,,,,,,,,,,,,,,,,,,,,,,,,
+Training,Neuralife Tracked Tasks,com.neuralife.barehandfreedomlab.training,BareHandContactCheck,仅限已核验的 Training 同应用基线与候选,A,,,,,,,,,,,,,,,,,,,,,,,,,
+Training,Neuralife Tracked Tasks,com.neuralife.barehandfreedomlab.training,BareHandContactCheck,仅限已核验的 Training 同应用基线与候选,B,,,,,,,,,,,,,,,,,,,,,,,,,

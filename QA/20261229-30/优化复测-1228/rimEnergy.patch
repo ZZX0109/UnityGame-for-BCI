@@ -1,0 +1,113 @@
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs
+index 221507a6..2cc373ee 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/ManualGraspDesk.cs
+@@ -8,6 +8,10 @@ using Neuralife.VirtualHand.Interaction.Grasp.Physics;
+ using Neuralife.VirtualHand.UpperLimb;
+ using UnityEngine;
+ 
++#if UNITY_EDITOR
++[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Neuralife.VirtualHand.Tests")]
++#endif
++
+ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+ {
+     public enum ManualGraspState
+@@ -531,13 +535,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 if (_hasHeld[i] && !_feedback[i].Owner.HasValue &&
+                     Targets[i].shape == GraspGeometryTarget.SurfaceShape.Cylinder &&
+                     !_executor.TryGetBinding(Targets[i].objectId, out _))
+-                    GuardFallingRim(Targets[i], Bodies[i].body);
++                    GuardFallingRim(Targets[i], Bodies[i].body, Bodies[i].dynamicFriction);
+         }
+ 
+         // A moving rim can cross a one-sided triangle before the next
+         // manifold is built. Predict its pose and apply a unilateral normal
+         // impulse at the closest point, using the full rotational inertia.
+-        void GuardFallingRim(GraspGeometryTarget prop, Rigidbody body)
++        void GuardFallingRim(GraspGeometryTarget prop, Rigidbody body, float friction)
+         {
+             if (body.isKinematic || body.IsSleeping()) return;
+             float dt = Time.fixedDeltaTime;
+@@ -580,12 +584,43 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 body.AddForceAtPosition(impulse * axis, com + arm, ForceMode.Impulse);
+                 v += impulse * axis / body.mass;
+                 w += impulse * response;
++                // Account for sliding at this contact only. The passive mesh is
++                // stationary during the solve. Limit the impulse by both the
++                // load carried here and the effective mass at the rim.
++                Vector3 drag = SlidingImpulse(v + Vector3.Cross(w,arm), axis, arm,
++                    principal, inertia, body.mass, friction, impulse, out var spinChange);
++                if (drag.sqrMagnitude > 0f)
++                {
++                    body.AddForceAtPosition(drag,com+arm,ForceMode.Impulse);
++                    v += drag/body.mass;
++                    w += spinChange;
++                }
+                 // The predictive palm contact also carries a normal load.
+                 // Apply the same bounded rolling loss as for a tabletop hit.
+                 w += DeskCylinderRollingResistance.Apply(body,w,axis,impulse,prop.cylinderRadiusM);
+             }
+         }
+ 
++        internal static Vector3 SlidingImpulse(Vector3 velocity, Vector3 normal, Vector3 arm,
++            Quaternion principal, Vector3 inertia, float mass, float friction, float load, out Vector3 spinChange)
++        {
++            spinChange = Vector3.zero;
++            if (!(mass > 0f && friction > 0f && load > 0f &&
++                inertia.x > 0f && inertia.y > 0f && inertia.z > 0f)) return Vector3.zero;
++            Vector3 slip = Vector3.ProjectOnPlane(velocity, normal);
++            float speed = slip.magnitude;
++            if (!(speed > 1e-6f) || !float.IsFinite(speed)) return Vector3.zero;
++            Vector3 tangent = -slip / speed;
++            Vector3 spin = Vector3.Cross(arm, tangent);
++            Vector3 u = Quaternion.Inverse(principal) * spin;
++            Vector3 angular = principal * new Vector3(u.x/inertia.x, u.y/inertia.y, u.z/inertia.z);
++            float inverseMass = 1f/mass + Vector3.Dot(spin, angular);
++            float impulse = Mathf.Min(friction * load, speed / inverseMass);
++            if (!(impulse > 0f) || !float.IsFinite(impulse)) return Vector3.zero;
++            spinChange = impulse * angular;
++            return impulse * tangent;
++        }
++
+         public bool TryGetFeedback(int objectId, out ManualGraspFeedback feedback)
+         {
+             feedback = default;
+diff --git a/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs b/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
+index 59f1276c..b8908b73 100644
+--- a/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
++++ b/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
+@@ -6,6 +6,33 @@ namespace Neuralife.VirtualHand.Tests
+ {
+     public class HoiGeometryTests
+     {
++        [Test]
++        public void RimFrictionIsDissipativeAndCannotActInFlight()
++        {
++            var inertia = new Vector3(.00008f,.00003f,.00008f);
++            var principal = Quaternion.Euler(18,56,24);
++            const float mass = .035f;
++            var arm = new Vector3(.025f,-.04f,.056f);
++            Vector3 Solve(Vector3 v, float mu, float load, out Vector3 dw) =>
++                Experiments.PhysicalGrasp.ManualGraspDesk.SlidingImpulse(v,Vector3.up,arm,
++                    principal,inertia,mass,mu,load,out dw);
++            Assert.AreEqual(Vector3.zero,Solve(Vector3.right,.4f,0,out var spin));
++            Assert.AreEqual(Vector3.zero,spin);
++            Assert.AreEqual(Vector3.zero,Solve(Vector3.right,0,.01f,out _));
++            Assert.AreEqual(Vector3.zero,Solve(Vector3.down,.4f,.01f,out _));
++            for (int i=0; i<36; ++i)
++            foreach (float speed in new[] { .001f, .1f, 3f })
++            {
++                var v = Quaternion.AngleAxis(i*10f,Vector3.up)*Vector3.right*speed;
++                Vector3 impulse = Solve(v,.4f,.01f,out var dw);
++                Assert.AreEqual(0f,impulse.y);
++                Assert.That(impulse.magnitude,Is.InRange(1e-10f,.00400001f));
++                var dv = impulse/mass + Vector3.Cross(dw,arm);
++                Assert.GreaterOrEqual(Vector3.Dot(v+dv,v),-1e-7f);
++                Assert.Less(Vector3.Dot(impulse,v+.5f*dv),0f);
++            }
++        }
++
+         [Test]
+         public void WristBroadPhaseMatchesExhaustiveSignedPenetration()
+         {

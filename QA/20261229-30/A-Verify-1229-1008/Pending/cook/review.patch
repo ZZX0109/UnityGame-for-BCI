@@ -1,0 +1,66 @@
+--- a/Assets/VirtualHand/Tests/PlayMode/KitchenHullCheck.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/KitchenHullCheck.cs
+@@ -66,6 +66,63 @@
+                 Debug.Log($"[SliceFloor] {stage} renderBoardMm={(bottom-topY)*1000:F5} hullBoardMm={(lower-topY)*1000:F5} expansionMm={(bottom-lower)*1000:F5} speedMm={rb.velocity.magnitude*1000:F4} spin={rb.angularVelocity.magnitude:F5}");
+             }
+             return misses;
++        }
++
++        // Compare local cooking scales at identical world-space geometry. A ray
++        // through each vertex towards the centre cross-checks point queries.
++        [Test,Explicit("Local PhysX hull diagnostics")]
++        public void CookingScaleProbe()
++        {
++            var type=typeof(BilateralTaskMenu).Assembly.GetType("Neuralife.VirtualHand.Experiments.PhysicalGrasp.KitchenCut",true);
++            const System.Reflection.BindingFlags flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static;
++            var shape=type.GetMethod("Shape",flags);
++            var cook=type.GetMethod("CookShape",flags);
++            foreach(var pair in new[]{(16f,120f),(16f,105.6767f),(105.6767f,120f),(92.84132f,105.6767f),(79.89582f,92.84132f)})
++            {
++                float low=pair.Item1,high=pair.Item2;
++                bool slice=low>16;
++                var skin=new Mesh();
++                var hull=new Mesh();
++                try
++                {
++                    shape.Invoke(null,new object[]{skin,slice?low:-44,high});
++                    cook.Invoke(null,new object[]{hull,skin,low,high,slice});
++                    var vertices=skin.vertices.Where(p=>p.z>=low*.001f).ToArray();
++                    var center=vertices.Aggregate(Vector3.zero,(a,b)=>a+b)/vertices.Length;
++                    foreach(float factor in new[]{1f,10f,100f,1000f})
++                    {
++                        var obj=new GameObject("isolated cooker");
++                        var mesh=new Mesh();
++                        try
++                        {
++                            obj.transform.localScale=Vector3.one/factor;
++                            mesh.vertices=hull.vertices.Select(v=>v*factor).ToArray();
++                            mesh.triangles=hull.triangles;
++                            var col=obj.AddComponent<MeshCollider>();
++                            col.convex=true;
++                            col.sharedMesh=mesh;
++                            Physics.SyncTransforms();
++                            int outside=0,late=0,lost=0;
++                            float max=0,peak=0;
++                            foreach(var p in vertices)
++                            {
++                                float gap=(col.ClosestPoint(p)-p).magnitude;
++                                max=Mathf.Max(max,gap);
++                                if(gap>NoiseM)outside++;
++                                Vector3 n=(p-center).normalized;
++                                if(!col.Raycast(new Ray(p+.1f*n,-n),out var hit,.3f)){lost++; continue;}
++                                float behind=Vector3.Dot(hit.point-p,hit.normal);
++                                if(behind < -NoiseM)late++;
++                                peak=Mathf.Max(peak,-behind);
++                            }
++                            Debug.Log($"[CookProbe] lo={low:F2} hi={high:F2} factor={factor} n={vertices.Length} exterior={outside} mm={max*1000:F6} rayBehind={late} rayMm={peak*1000:F6} lost={lost}");
++                            Assert.Zero(lost);
++                        }
++                        finally { Object.DestroyImmediate(obj); Object.DestroyImmediate(mesh); }
++                    }
++                }
++                finally { Object.DestroyImmediate(skin); Object.DestroyImmediate(hull); }
++            }
+         }
+ 
+         [UnityTest,Timeout(900000)]

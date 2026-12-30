@@ -1,0 +1,17 @@
+﻿路径,分支,提交,未提交状态
+%USERPROFILE%\Desktop\Brain-computer Rehabilitation\GooseD,feature/goose-breakfast-1229,be76f500f2a0160fd4d1a0df9f519053ab64c4f9,Unity 自动序列化两份 OpenXR 设置及 ProjectSettings.asset，未提交
+%USERPROFILE%\Desktop\Brain-computer Rehabilitation\GooseLink,feature/goose-station-1229,5fb7dae2f6ade20d0db30c84f4e1d31b2eeee0bc,Unity 自动序列化两份 OpenXR 设置及 ProjectSettings.asset，未提交。另有 R5Rehab12 自动生成材质，未提交
+%USERPROFILE%\Desktop\Brain-computer Rehabilitation\A-Sim-1229,qa/neuralife-a-isolated-1229,3be97272829c2432a6ebb1cf743b332bb61661af,当前 0 处已跟踪差异，32 项未跟踪。构建时记录见 WinA3/status.txt，产品差异 0 字节
+%USERPROFILE%\Desktop\Brain-computer Rehabilitation\A-Sim-1229,qa/neuralife-a-isolated-1229,7c1f52ee28951081556fc0e61b8824da5d5ed6fd,交付时已跟踪差异 0 项，未跟踪 323 项。构建前清单 PICO-Grip-1229/Pack/Candidate2/source.json
+%USERPROFILE%\Desktop\Brain-computer Rehabilitation\A-Sim-1229,qa/neuralife-a-isolated-1229,314a5228f5d49800c4d45804742926dae41627b5,交付时已跟踪差异 0 项，未跟踪 323 项。构建前清单 PICO-Grip-1229/Pack/Candidate5/source.json
+%USERPROFILE%\Desktop\Brain-computer Rehabilitation\A-Sim-1229,qa/neuralife-a-isolated-1229,fe3d8d85334738e89b44c2345884377db3736bbd,交付时已跟踪差异 0 项，未跟踪 538 项。构建前清单 PICO-Grip-1229/Pack/Candidate6/source.json
+%USERPROFILE%\Desktop\Brain-computer Rehabilitation\A-Sim-1229,qa/neuralife-a-isolated-1229,291a4647fa3959f90a8f6fdb44169f3c7edaf6ec,已跟踪差异 0 项，未跟踪 538 项。仅在 fe3d8d85 后增加同相位编辑器测试，不改变已交付 APK。
+%USERPROFILE%\Desktop\Brain-computer Rehabilitation\A-Sim-1229,qa/neuralife-a-isolated-1229,605f1292a4de22b414d3dcd999e7b6899b9a79ea,已跟踪差异 0 项，未跟踪 878 项。增加 PICO 编辑器试验和桌面正式杯算法试验，无新包。
+%USERPROFILE%\Desktop\Brain-computer Rehabilitation\A-Sim-1229,qa/neuralife-a-isolated-1229,73044048e3976b84aa1a705de87b3e332cec9cb8,交付时已跟踪差异 0 项，未跟踪 878 项。构建前清单 PICO-Grip-1229/Pack/Candidate7/source.json
+%USERPROFILE%\Desktop\Brain-computer Rehabilitation\A-Sim-1229,qa/neuralife-a-isolated-1229,df67beeeb68dedf63f0adcae677686088d35defc,交付时已跟踪差异 0 项，未跟踪 878 项。构建前清单 PICO-Grip-1229/Pack/Candidate8/source.json
+%USERPROFILE%\Desktop\Brain-computer Rehabilitation\A-Sim-1229,qa/neuralife-a-isolated-1229,e002819692f97eac6052d37a0038b751c423715a,已跟踪差异 0 项，未跟踪 878 项。增加 PICO 编辑器单次转动阻力试验，无新包。
+%USERPROFILE%\Desktop\Brain-computer Rehabilitation\E50,feature/e50-sim-20261228,8a383f2dda40ff702d101e2a874618a91ebcdf38,2026-12-30 09:29 GitHub 已核对。已跟踪差异 0 项，未跟踪 0 项。构建版本见原操作卡。
+%USERPROFILE%\Desktop\Brain-computer Rehabilitation\GooseLink,feature/goose-station-1229,5fb7dae2f6ade20d0db30c84f4e1d31b2eeee0bc,2026-12-30 09:29 GitHub 已核对。已跟踪差异 3 项，未跟踪 25 项。构建版本见原操作卡。
+%USERPROFILE%\Desktop\Brain-computer Rehabilitation\A-Sim-1229,qa/neuralife-a-isolated-1229,105bbe7917d223306037f3a8ccf90e818f50f12d,2026-12-30 09:29 GitHub 已核对。已跟踪差异 3 项，未跟踪 968 项。构建版本见原操作卡。
+%USERPROFILE%\Desktop\Brain-computer Rehabilitation\Dual,feature/exo-okr-offline,8e51be204fb1b07ee2440d6bf41fdcb76bd1cb62,2026-12-30 09:29 GitHub 已核对。已跟踪差异 0 项，未跟踪 0 项。构建版本见原操作卡。
+%USERPROFILE%\Desktop\Brain-computer Rehabilitation\Opt,optimization/hands-unified-1228,acf6108b3e04351d50fe06b4ecd54db3ea63145a,2026-12-30 09:29 GitHub 已核对。已跟踪差异 15 项，未跟踪 2532 项。构建版本见原操作卡。

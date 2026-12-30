@@ -1,0 +1,145 @@
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskMenu.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskMenu.cs
+index d8cbe085..c74e3e67 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskMenu.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskMenu.cs
+@@ -366,6 +366,33 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             _stream.enabled=true;
+         }
+ 
++        float _leftTrim, _rightTrim;
++
++        // Centre a narrow handle between opposed, measured support surfaces.
++        // The trim belongs to the compliant grip frame, never to the prop.
++        // An open finger or a contact on top of the handle cannot drive it.
++        internal static float CenterPinch(float previous,float back,float front)
++        {
++            if (!float.IsFinite(back) || !float.IsFinite(front)) return previous;
++            float error=(front-back)*.5f;
++            if(Mathf.Abs(error)<.00005f) return previous;
++            return Mathf.Clamp(previous+Mathf.Clamp(error*.22f,-.00008f,.00008f),-.0015f,.0015f);
++        }
++
++        float Trim(FingerContactHand hand,Vector3 forward,float previous)
++        {
++            if(!lab.contactDriver.TryGetManualGraspProximity(hand,_suite.Tray.Id,out var obs) ||
++                (obs.SupportMask&3)!=3) return previous;
++            var a=obs.Sample(0);
++            var b=obs.Sample(1);
++            if(!a.Valid || !b.Valid) return previous;
++            float u=Vector3.Dot(a.Surface.SurfaceNormalWorld,forward);
++            float v=Vector3.Dot(b.Surface.SurfaceNormalWorld,forward);
++            if(u*v>-.25f) return previous;
++            float x=a.Surface.SignedDistanceM, y=b.Surface.SignedDistanceM;
++            return u<0?CenterPinch(previous,x,y):CenterPinch(previous,y,x);
++        }
++
+         internal void CombineTraySupport(FingerContactHand hand,ref Pose pose)
+         {
+             if(Selected!=BilateralTaskId.CarryTray) return;
+@@ -404,6 +431,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             {
+                 // Recheck both live supports on every sample. Keep a stable driver
+                 // within the binding: changing the nearest skin vertex is not wrist motion.
++                _leftTrim=_rightTrim=0;
+                 _localLeft=left.InverseTransformPoint(a);
+                 _localRight=right.InverseTransformPoint(b);
+                 _center=mid;
+@@ -413,6 +441,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             }
+             a=left.TransformPoint(_localLeft);
+             b=right.TransformPoint(_localRight);
++            if(!_suite.ServingTray)
++            {
++                Vector3 forward=_suite.Tray.Rotation*Vector3.forward;
++                _leftTrim=Trim(FingerContactHand.Left,forward,_leftTrim);
++                _rightTrim=Trim(FingerContactHand.Right,forward,_rightTrim);
++                a+=forward*_leftTrim;
++                b+=forward*_rightTrim;
++            }
+             mid=(a+b)*.5f;
+             var rotation=Quaternion.FromToRotation(_baseline,b-a);
+             pose=new Pose(mid+rotation*(_owner.position-_center),rotation*_owner.rotation);
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+index f15565d4..cc241c76 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/Stage2/InHandOperatorRuntime.cs
+@@ -416,7 +416,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+             // Pen support can migrate to a different vertex than the one
+             // limiting the sweep, even when the reported gap is positive.
+             bool rollingDie=Action==TrainingAction.DiceFlip;
+-            var closest=(!rollingDie || obs.MinimumSkinDistanceM<0) &&
++            var closest=
+                 contactDriver.TryGetLatestAuthorizedPalm(hand,out var sampleKey,out _,out _) &&
+                 sampler.TrySampleAllClosestSurfaces(activeGeometry,sampleKey.Epoch,sampleKey.Revision,out var skin)
+                 ? skin : null;
+@@ -442,7 +442,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 var pad=obs.Sample(j);
+                 if(!pad.Valid || !sampler.TryGetTipTransform((FingerContactFinger)j,out var tip,out _)) continue;
+                 if(closest!=null && closest[j].Valid &&
+-                    closest[j].Surface.SignedDistanceM < (roll ? 0f : pad.Surface.SignedDistanceM))
++                    closest[j].Surface.SignedDistanceM < pad.Surface.SignedDistanceM)
+                     pad=closest[j];
+                 if (recruit && !roll && j!=2)
+                 {
+@@ -469,7 +469,13 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 var surface=pad.HandSurfaceWorldM;
+                 // Avoid pinning the two passive supports at the sweep floor
+                 // during an axial stroke. Their normal load remains measured.
+-                float gap = !roll && j!=2 && (obs.SupportMask&4)!=0 ? PadGap+.0002f : PadGap;
++                float gap = PadGap;
++                if(!roll && !recruit && (obs.SupportMask&4)!=0)
++                {
++                    // The proximal web also moves with the middle MCP.
++                    // Preserve clearance on the driving pad as well as the pinch.
++                    gap += j==2 ? .0002f : .00035f;
++                }
+                 var correction=-n*Mathf.Clamp(pad.Surface.SignedDistanceM-gap,-.0006f,recruit?.0012f:.0006f);
+                 Vector3 delta;
+                 if(recruit && roll)
+@@ -517,7 +523,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                         // Yield more on the trailing side of a skewed pinch.
+                         float skew = Vector3.Dot(surface - obs.Sample(1-j).HandSurfaceWorldM,
+                             body.transform.up) * direction;
+-                        stroke = .00009f + .00012f * Mathf.Clamp01(skew / activeGeometry.cylinderRadiusM);
++                        stroke = .00002f + .00008f * Mathf.Clamp01(skew / activeGeometry.cylinderRadiusM);
+                     }
+                     delta = correction - Vector3.ProjectOnPlane(body.transform.up, n) * (stroke * direction);
+                     if (j == 1 && (obs.SupportMask & 4) != 0)
+@@ -533,6 +539,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 planned|=sampler.handDriver.TryPlanPadMotion(j,tip,surface,delta,padPlan);
+             }
+             if(!planned || !physicalLab.ManualArms.TrySetHandControls(side,padPlan)) return false;
++            // Resolve loaded roll commands in the contact tangent. During
++            // a return the unloaded digit must be free to lift off the face.
++            if (rollingDie)
++            {
++                padDriver=sampler.handDriver;
++                padDriver.SlidingSurface=activeGeometry;
++                padDriver.RollingPads=recruit ? 0 : obs.SupportMask;
++            }
+             if (recruit && rollingDie && reset==2) middleReturn=true;
+             unloading=recruit;
+             // Returning a digit must not drive the body through the free fit.
+diff --git a/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs b/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
+index a1956d43..d12c0f93 100644
+--- a/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
++++ b/Assets/VirtualHand/Tests/Editor/HoiGeometryTests.cs
+@@ -16,6 +16,18 @@ namespace Neuralife.VirtualHand.Tests
+             Assert.AreEqual((float)field.GetRawConstantValue(), DeskTransferEvidence.LiftedClearanceM);
+         }
+ 
++        [Test]
++        public void PinchTrimIsSymmetricBoundedAndIgnoresUnknownSamples()
++        {
++            float x=BilateralTaskMenu.CenterPinch(0,-.0001f,.001f);
++            Assert.That(x,Is.EqualTo(.00008f).Within(1e-8f));
++            Assert.AreEqual(-x,BilateralTaskMenu.CenterPinch(0,.001f,-.0001f));
++            Assert.AreEqual(x,BilateralTaskMenu.CenterPinch(x,float.NaN,.001f));
++            Assert.AreEqual(x,BilateralTaskMenu.CenterPinch(x,.0005f,.0005f));
++            for(int i=0;i<100;i++) x=BilateralTaskMenu.CenterPinch(x,.0002f,.001f);
++            Assert.That(x,Is.EqualTo(.0015f).Within(1e-8f));
++        }
++
+         [Test]
+         public void CoupledDragOnlyForFlatBarrel()
+         {

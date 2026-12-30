@@ -1,0 +1,73 @@
+diff --git a/Assets/VirtualHand/Tests/PlayMode/AdlPresetChecks.cs b/Assets/VirtualHand/Tests/PlayMode/AdlPresetChecks.cs
+index bc6e2196..b091bca4 100644
+--- a/Assets/VirtualHand/Tests/PlayMode/AdlPresetChecks.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/AdlPresetChecks.cs
+@@ -131,6 +131,8 @@ namespace Neuralife.VirtualHand.PlayTests
+    // Read only the accepted skin sample and the executor binding from the same physics tick.
+    int measured=0, heldTicks=0, lostWithIntent=0, peakBindings=0;
+    float depth=0, slip=0;
++   var peaks=new System.Collections.Generic.Dictionary<(int item,int hand),
++      (int frame,int mask,int owner,float depth,int vertex,Vector3 local,Vector3 normal,float sampled,int count)>();
+    var owners=new System.Collections.Generic.Dictionary<int,int>();
+    var stepCosts = new System.Collections.Generic.List<(int frame, int owners, double arm, double manual)>(2048);
+    int unsynced=0, peakFrame=0;
+@@ -147,6 +149,30 @@ namespace Neuralife.VirtualHand.PlayTests
+              float.IsNaN(p.MinimumSkinDistanceM)||float.IsInfinity(p.MinimumSkinDistanceM))continue;
+          measured++;
+          depth=Mathf.Max(depth,-p.MinimumSkinDistanceM);
++         if(p.MinimumSkinDistanceM>=0)continue;
++         var pair=(id,h);
++         peaks.TryGetValue(pair,out var peak);
++         peak.count++;
++         if(-p.MinimumSkinDistanceM>peak.depth){
++           peak.depth=-p.MinimumSkinDistanceM;
++           peak.frame=app.Frame;
++           peak.mask=p.SupportMask;
++           peak.owner=driver.executor.TryGetBinding(id,out var snapshot)&&snapshot.Valid?(int)snapshot.OwnerHand:-1;
++           peak.vertex=-1;
++           peak.sampled=float.PositiveInfinity;
++           peak.local=peak.normal=Vector3.zero;
++           if(driver.contactDriver.TryGetLatestAuthorizedPalm((FingerContactHand)h,out var key,out _,out _) &&
++              driver.ManualSampler(h==0 ? SeatedHandSide.Left : SeatedHandSide.Right)
++                .TryReadAcceptedSkin(key.Epoch,key.Revision,out var skin)){
++             var toLocal=item.transform.worldToLocalMatrix;
++             for(int k=0;k<skin.Count;k++){
++               var point=toLocal.MultiplyPoint3x4(skin[k]);
++               if(!item.TryProjectLocal(point,out _,out var n,out float gap)||gap>=peak.sampled)continue;
++               peak.sampled=gap;peak.vertex=k;peak.local=point;peak.normal=n;
++             }
++           }
++         }
++         peaks[pair]=peak;
+        }
+        if(driver.executor.TryGetBinding(id,out var binding)&&binding.Valid){
+          owners[id]=(int)binding.OwnerHand;
+@@ -161,7 +187,7 @@ namespace Neuralife.VirtualHand.PlayTests
+      var arms=driver.ManualArms;
+      if(verifyPhysicsWrites){
+        for(int h=0;h<2;h++)
+-         System.Array.Copy(arms.handHost.GetHand((Neuralife.VirtualHand.SeatedHandSide)h).LastControls,0,sampled,h*20,20);
++         System.Array.Copy(arms.handHost.GetHand(h==0 ? SeatedHandSide.Left : SeatedHandSide.Right).LastControls,0,sampled,h*20,20);
+      }
+      if(arms && arms.DeskControlTime==Time.fixedTimeAsDouble)
+        stepCosts.Add((app.Frame,bindings,arms.DeskControlMs,driver.LastManualMs));
+@@ -185,7 +211,7 @@ namespace Neuralife.VirtualHand.PlayTests
+      }
+      if(verifyPhysicsWrites && app.Frame>0){
+        for(int h=0;h<2;h++){
+-         var visible=menu.lab.ManualArms.handHost.GetHand((Neuralife.VirtualHand.SeatedHandSide)h).LastControls;
++         var visible=menu.lab.ManualArms.handHost.GetHand(h==0 ? SeatedHandSide.Left : SeatedHandSide.Right).LastControls;
+          for(int k=0;k<20;k++)
+            if(visible[k]!=sampled[h*20+k] && firstMismatch<0)firstMismatch=app.Frame;
+        }
+@@ -209,6 +235,10 @@ namespace Neuralife.VirtualHand.PlayTests
+    }
+    double seconds=Time.realtimeSinceStartupAsDouble-trialStart;
+    Debug.Log($"[ADL Contact] {task} samples={measured} peakOwners={peakBindings} heldObjectTicks={heldTicks} lossWithIntent={lostWithIntent} depthMm={depth*1000:F3} slipMm={slip*1000:F3} duration={seconds:F2} renderFps={times.Count/seconds:F1}");
++   foreach(var entry in peaks){
++     var peak=entry.Value;
++     Debug.Log($"[ADL Depth] {task} id={entry.Key.item} hand={entry.Key.hand} frame={peak.frame} owner={peak.owner} mask={peak.mask} depthMm={peak.depth*1000:F4} vertex={peak.vertex} localMm={peak.local*1000:F3} normal={peak.normal:F3} sampleMm={peak.sampled*1000:F4} negative={peak.count}");
++   }
+    times.Sort();
+    // Keep rendering intervals separate from same-tick arm and grasp costs.
+    // Sort and format only after playback has stopped.

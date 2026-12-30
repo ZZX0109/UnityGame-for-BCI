@@ -1,0 +1,311 @@
+diff --git a/Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactEvent.cs b/Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactEvent.cs
+--- a/Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactEvent.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactEvent.cs
+@@ -116,5 +116,7 @@
+         public FingerContactTruthSource TruthSource;
+         /// <summary>Typed cancel reason; None for non-Cancel events.</summary>
+         public FingerContactCancelReason CancelReason;
++        // A pending Up still emits Held, but cannot establish a new supporting pair.
++        internal bool ConfirmedInBand;
+     }
+ }
+diff --git a/Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactStateMachine.cs b/Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactStateMachine.cs
+--- a/Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactStateMachine.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/Interaction/FingerContactStateMachine.cs
+@@ -134,6 +134,8 @@
+                 Sequence = _sequence,
+                 TruthSource = st.TruthSource,
+                 CancelReason = reason,
++                ConfirmedInBand = st.Phase == Phase.Down &&
++                    (type == FingerContactEventType.Down || type == FingerContactEventType.Held),
+             });
+         }
+ 
+diff --git a/Assets/VirtualHand/Scripts/Runtime/Interaction/Grasp/BimanualGraspCoordinator.cs b/Assets/VirtualHand/Scripts/Runtime/Interaction/Grasp/BimanualGraspCoordinator.cs
+--- a/Assets/VirtualHand/Scripts/Runtime/Interaction/Grasp/BimanualGraspCoordinator.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/Interaction/Grasp/BimanualGraspCoordinator.cs
+@@ -9,7 +9,7 @@
+     public enum GraspMode
+     {
+         None = 0,
+-        /// <summary>Thumb + Index.</summary>
++        /// <summary>Thumb + Index to acquire. Opt-in vessels may continue on another opposed digit.</summary>
+         Pinch = 1,
+         /// <summary>Thumb + Index + Middle.</summary>
+         Tripod = 2,
+@@ -227,6 +227,20 @@
+         bool _busy;
+         IReadOnlyList<FingerContactEvent> _frame;
+         int _frameIndex;
++        ulong _frameStartSequence;
++        int _vesselContinuationMask;
++
++        /// <summary>Configure an ADL cup or jug between trials. Never changes acquisition or receiver policy.</summary>
++        public void ConfigureVesselContinuation(int objectId, bool enabled)
++        {
++            if (objectId != 1 && objectId != 2) throw new ArgumentOutOfRangeException(nameof(objectId));
++            int bit = 1 << objectId;
++            if (((_vesselContinuationMask & bit) != 0) == enabled) return;
++            if (_busy || TryGetOwner(objectId, out _))
++                throw new InvalidOperationException("Release the vessel before changing continuation policy.");
++            if (enabled) _vesselContinuationMask |= bit;
++            else _vesselContinuationMask &= ~bit;
++        }
+ 
+         public BimanualGraspCoordinator(GraspModePolicy[] policies = null)
+         {
+@@ -283,6 +297,7 @@
+             if (contacts == null) throw new ArgumentNullException(nameof(contacts));
+             BeginBatch();
+             _frame = contacts;
++            _frameStartSequence = _lastContactSequence;
+             try
+             {
+                 for (_frameIndex = 0; _frameIndex < contacts.Count; _frameIndex++)
+@@ -415,6 +430,9 @@
+             if (grasp?.ObjectId != objectId)
+                 return;
+             var remaining = MakeGrasp(state, objectId);
++            if (remaining == null && !cancelled && state.Receiver == null && _frame != null &&
++                (objectId == 1 || objectId == 2) && (_vesselContinuationMask & (1 << objectId)) != 0)
++                remaining = ContinueVessel(e.Hand, state, objectId);
+             if (remaining != null)
+             {
+                 Maintain(e, state, remaining);
+@@ -471,6 +489,41 @@
+             Emit(GraspTransitionType.HandoverAborted, owner, receiver, reason, e, true, Other(owner));
+         }
+ 
++        // Only an existing owner losing a finger through Up can reach this path.
++        // Inspect the complete authorized observation: an incoming Down may follow
++        // the outgoing Up in finger order. A stale contact or PendingUp is insufficient.
++        ActiveGrasp ContinueVessel(FingerContactHand hand, HandState state, int objectId)
++        {
++            if (!CurrentSupport(0, out var thumb)) return null;
++            int bits = 1;
++            for (int finger = 1; finger < 5; finger++)
++                if (CurrentSupport(finger, out var other) && UnityEngine.Vector3.Dot(thumb, other) < -.1f)
++                    bits |= 1 << finger;
++            return bits == 1 ? null : new ActiveGrasp(objectId, GraspMode.Pinch, bits);
++
++            bool CurrentSupport(int finger, out UnityEngine.Vector3 normal)
++            {
++                normal = default;
++                bool valid = false;
++                ulong seen = _frameStartSequence;
++                for (int i = 0; i < _frame.Count; i++)
++                {
++                    var evt = _frame[i];
++                    if (evt.Sequence <= seen || (uint)evt.Hand >= 2 || (uint)evt.Finger >= 5 ||
++                        double.IsNaN(evt.Time) || double.IsInfinity(evt.Time))
++                        continue;
++                    seen = evt.Sequence;
++                    if (evt.Hand != hand || (int)evt.Finger != finger || evt.Type == FingerContactEventType.Contact)
++                        continue;
++                    valid = evt.ObjectId == objectId && evt.ConfirmedInBand &&
++                        (state.Contacts[finger] == objectId ||
++                         (evt.Type == FingerContactEventType.Down && !state.Contacts[finger].HasValue));
++                    normal = evt.Normal;
++                }
++                return valid;
++            }
++        }
++
+         int WithdrawnInFrame(FingerContactHand receiver, int objectId)
+         {
+             if (_frame == null) return 0;
+diff --git a/Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs b/Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs
+--- a/Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs
++++ b/Assets/VirtualHand/Scripts/Runtime/Integration/VirtualHandHost.cs
+@@ -95,6 +95,15 @@
+ 
+         readonly FingerContactStateMachine _contacts = new FingerContactStateMachine();
+ 
++        /// <summary>Opt in only for ADL vessel practice, after clearing the previous trial.</summary>
++        public void ConfigureVesselContinuation(bool enabled)
++        {
++            if (_grasps.TryGetOwner(1, out _) || _grasps.TryGetOwner(2, out _))
++                throw new InvalidOperationException("Release both vessels before changing continuation policy.");
++            _grasps.ConfigureVesselContinuation(1, enabled);
++            _grasps.ConfigureVesselContinuation(2, enabled);
++        }
++
+         // Convex Collider.ClosestPoint returns the input itself inside a solid.
+         // This opt-in must be selected before routing the first observation.
+         internal void UseColliderSurfaceContacts()
+diff --git a/Assets/VirtualHand/Tests/VesselContinuationTests.cs b/Assets/VirtualHand/Tests/VesselContinuationTests.cs
+new file mode 100644
+--- /dev/null
++++ b/Assets/VirtualHand/Tests/VesselContinuationTests.cs
+@@ -0,0 +1,155 @@
++using System;
++using System.Collections.Generic;
++using System.Linq;
++using Neuralife.VirtualHand.Interaction;
++using Neuralife.VirtualHand.Interaction.Grasp;
++using NUnit.Framework;
++using UnityEngine;
++
++namespace Neuralife.VirtualHand.Tests
++{
++    public class VesselContinuationTests
++    {
++        const FingerContactHand Left = FingerContactHand.Left, Right = FingerContactHand.Right;
++        FingerContactStateMachine contacts;
++        BimanualGraspCoordinator grasps;
++        double time;
++
++        [SetUp]
++        public void Setup()
++        {
++            contacts = new FingerContactStateMachine(0, .004f);
++            grasps = new BimanualGraspCoordinator();
++            time = 0;
++        }
++
++        IReadOnlyList<GraspTransition> Frame(int mask, int id = 1, FingerContactHand hand = Left,
++            int skip = -1, int cancel = -1, int parallel = -1, int foreign = -1)
++        {
++            time += .01;
++            for (int i = 0; i < 5; i++)
++            {
++                if (i == skip) continue;
++                contacts.Step(new FingerContactSample
++                {
++                    Time = time, Hand = hand, Finger = (FingerContactFinger)i,
++                    ObjectId = i == foreign ? 3 : id, Valid = i != cancel,
++                    SignedDistance = (mask & (1 << i)) != 0 ? 0f : .004f,
++                    Normal = i == 0 || i == parallel ? Vector3.right : Vector3.right * -1f,
++                    TruthSource = FingerContactTruthSource.InferredContact
++                });
++            }
++            return grasps.ConsumeAuthorizedFrame(contacts.DrainEvents());
++        }
++
++        void Start(int id = 1, FingerContactHand hand = Left)
++        {
++            Frame(3, id, hand);
++            Assert.IsFalse(grasps.TryGetOwner(id, out _));
++            Assert.AreEqual(GraspTransitionType.GraspAcquired, Frame(3, id, hand).Single().Type);
++        }
++
++        [TestCase(1, Left, 2)]
++        [TestCase(2, Right, 3)]
++        [TestCase(1, Right, 4)]
++        public void SimultaneousUpAndConfirmedDownMaintainOnly(int id, FingerContactHand hand, int finger)
++        {
++            grasps.ConfigureVesselContinuation(id, true);
++            Start(id, hand);
++            int next = 1 | (1 << finger);
++            Frame(next, id, hand);
++            var edge = Frame(next, id, hand).Single();
++            Assert.AreEqual(GraspTransitionType.GraspMaintained, edge.Type);
++            CollectionAssert.AreEqual(new[] { FingerContactFinger.Thumb, (FingerContactFinger)finger },
++                edge.ParticipatingFingers);
++            Frame(next, id, hand);
++            Assert.IsTrue(grasps.TryGetOwner(id, out var owner));
++            Assert.AreEqual(hand, owner);
++            Frame(0, id, hand);
++            Assert.AreEqual(GraspTransitionType.GraspReleased, Frame(0, id, hand).Single().Type);
++            Assert.IsFalse(grasps.TryGetOwner(id, out _));
++            Frame(next, id, hand);
++            Frame(next, id, hand);
++            Assert.IsFalse(grasps.TryGetOwner(id, out _), "no reattachment after opening");
++        }
++
++        [Test]
++        public void ConfirmedOverlapAllowsRepeatedFingerChanges()
++        {
++            grasps.ConfigureVesselContinuation(1, true);
++            Start();
++            foreach (int mask in new[] { 7, 5, 13, 9, 25, 17, 19, 3 })
++                for (int i = 0; i < 2; i++)
++                {
++                    var changes = Frame(mask);
++                    Assert.IsTrue(changes.All(x => x.Type == GraspTransitionType.GraspMaintained));
++                    Assert.IsTrue(grasps.TryGetOwner(1, out var owner) && owner == Left);
++                }
++        }
++
++        [TestCase(0)]
++        [TestCase(1)]
++        [TestCase(2)]
++        public void DefaultOtherObjectAndDisabledKeepOriginalRelease(int option)
++        {
++            if (option == 1) grasps.ConfigureVesselContinuation(2, true);
++            if (option == 2)
++            {
++                grasps.ConfigureVesselContinuation(1, true);
++                grasps.ConfigureVesselContinuation(1, false);
++            }
++            Start();
++            Frame(5);
++            Assert.AreEqual(GraspTransitionType.GraspReleased, Frame(5).Single().Type);
++            Assert.IsFalse(grasps.TryGetOwner(1, out _));
++        }
++
++        [TestCase("missing")]
++        [TestCase("thumb")]
++        [TestCase("pendingUp")]
++        [TestCase("parallel")]
++        [TestCase("foreign")]
++        [TestCase("cancel")]
++        [TestCase("pendingDown")]
++        public void RejectsMissingOrInvalidEvidence(string reason)
++        {
++            grasps.ConfigureVesselContinuation(1, true);
++            Start();
++            if (reason != "pendingDown") { Frame(7); Frame(7); }
++            Frame(reason == "pendingDown" ? 1 : 5);
++            Frame(reason == "pendingUp" ? 1 : 5,
++                skip: reason == "missing" ? 2 : reason == "thumb" ? 0 : -1,
++                parallel: reason == "parallel" ? 2 : -1, foreign: reason == "foreign" ? 2 : -1,
++                cancel: reason == "cancel" ? 1 : -1);
++            Assert.IsFalse(grasps.TryGetOwner(1, out _));
++        }
++
++        [Test]
++        public void ReceiverStillRequiresNormalAcquisitionAndHasPriority()
++        {
++            grasps.ConfigureVesselContinuation(1, true);
++            Start();
++            Frame(5, 1, Right);
++            Assert.IsEmpty(Frame(5, 1, Right));
++            Frame(7, 1, Right);
++            Assert.AreEqual(GraspTransitionType.HandoverPending, Frame(7, 1, Right).Single().Type);
++            Frame(5);
++            Assert.AreEqual(GraspTransitionType.HandoverCompleted, Frame(5).Single().Type);
++            Assert.IsTrue(grasps.TryGetOwner(1, out var owner) && owner == Right);
++        }
++
++        [Test]
++        public void ResetRevokesSupportAndOptionsCanChangeOnlyBetweenTrials()
++        {
++            Assert.Throws<ArgumentOutOfRangeException>(() => grasps.ConfigureVesselContinuation(3, true));
++            grasps.ConfigureVesselContinuation(1, true);
++            Start();
++            Frame(5); Frame(5);
++            Assert.Throws<InvalidOperationException>(() => grasps.ConfigureVesselContinuation(1, false));
++            Assert.AreEqual(GraspTransitionType.GraspCancelled, grasps.ResetHand(Left).Single().Type);
++            Frame(5); Frame(5);
++            Assert.IsFalse(grasps.TryGetOwner(1, out _));
++            grasps.ConfigureVesselContinuation(1, false);
++        }
++    }
++}
+diff --git a/Assets/VirtualHand/Tests/VesselContinuationTests.cs.meta b/Assets/VirtualHand/Tests/VesselContinuationTests.cs.meta
+new file mode 100644
+--- /dev/null
++++ b/Assets/VirtualHand/Tests/VesselContinuationTests.cs.meta
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: d1c03a43733c4fb78ad618db8196eabd
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData:
++  assetBundleName:
++  assetBundleVariant:

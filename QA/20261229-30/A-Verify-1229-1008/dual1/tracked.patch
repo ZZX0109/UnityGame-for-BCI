@@ -1,0 +1,328 @@
+diff --git a/Assets/VirtualHand/Experiments/R6/DDexterity/NativeTransfer.cs b/Assets/VirtualHand/Experiments/R6/DDexterity/NativeTransfer.cs
+index e945d36c..44d447a0 100644
+--- a/Assets/VirtualHand/Experiments/R6/DDexterity/NativeTransfer.cs
++++ b/Assets/VirtualHand/Experiments/R6/DDexterity/NativeTransfer.cs
+@@ -33,7 +33,7 @@ namespace Neuralife.R6
+         double pending;
+ 
+         public NativeTransfer(float mass=.14f,float mu=.55f,float width=.054f,
+-            float dx=0,float dz=0,bool compensated=true){
++            float dx=0,float dz=0,bool compensated=true,bool cylinder=false){
+             if(!(mass>=.05f && mass<=.26f && mu>=.04f && mu<=.9f && width>=.039f &&
+                 width<=.078f && Mathf.Abs(dx)<=.004f && Mathf.Abs(dz)<=.004f))
+                 throw new ArgumentOutOfRangeException("box parameters");
+@@ -47,7 +47,7 @@ namespace Neuralife.R6
+                 if(!Isolated)throw new InvalidOperationException("local physics unavailable");
+                 materials[0]=Surface(.5f); materials[1]=Surface(mu); materials[2]=Surface(.8f);
+                 var table=Box("Table",new Vector3(0,-.01f,0),new Vector3(1,.02f,1),materials[0]);
+-                var block=Box("Payload",new Vector3(dx,.0402f,dz),new Vector3(width,.08f,.082f),materials[1]);
++                Collider block=cylinder?Cylinder(new Vector3(dx,.0402f,dz),width,materials[1]):Box("Payload",new Vector3(dx,.0402f,dz),new Vector3(width,.08f,.082f),materials[1]);
+                 payload=Dynamic(block,mass,false);
+                 left=Finger(-1);right=Finger(1);
+                 contacts=block.gameObject.AddComponent<RailContacts>();
+@@ -72,6 +72,27 @@ namespace Neuralife.R6
+             box.size=size;box.contactOffset=.0002f;box.sharedMaterial=mat;
+             return box;
+         }
++        Mesh hull;
++        MeshCollider Cylinder(Vector3 at,float diameter,PhysicMaterial material){
++            // A 32-gon convex cylinder, same table, mass, height and opposing pads.
++            var go=new GameObject("Cylinder");
++            SceneManager.MoveGameObjectToScene(go,scene);
++            go.transform.position=at;
++            var v=new Vector3[66];var faces=new int[32*12];
++            for(int i=0;i<32;i++){
++                float a=2*Mathf.PI*i/32;
++                var radial=.5f*diameter*new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));
++                v[i]=radial-.04f*Vector3.up;v[i+32]=radial+.04f*Vector3.up;
++                int j=(i+1)%32;
++                Array.Copy(new[]{i,i+32,j,j,i+32,j+32,64,i,j,65,j+32,i+32},0,faces,i*12,12);
++            }
++            v[64]=Vector3.down*.04f;v[65]=Vector3.up*.04f;
++            hull=new Mesh{vertices=v,triangles=faces};
++            hull.RecalculateBounds();
++            var body=go.AddComponent<MeshCollider>();
++            body.convex=true;body.sharedMesh=hull;body.contactOffset=.0002f;body.sharedMaterial=material;
++            return body;
++        }
+         static Rigidbody Dynamic(Collider c,float mass,bool pad){
+             var b=c.gameObject.AddComponent<Rigidbody>();
+             b.mass=mass;b.sleepThreshold=0;b.drag=b.angularDrag=0;
+@@ -129,6 +150,7 @@ namespace Neuralife.R6
+             if(Disposed)return;
+             Stop();Disposed=true;
+             if(scene.IsValid() && scene.isLoaded)SceneManager.UnloadSceneAsync(scene);
++            if(hull)UnityEngine.Object.Destroy(hull);
+             foreach(var m in materials)if(m)UnityEngine.Object.Destroy(m);
+         }
+     }
+diff --git a/Assets/VirtualHand/Experiments/R6/Editor/ProjectDashboard.cs b/Assets/VirtualHand/Experiments/R6/Editor/ProjectDashboard.cs
+index 3603b1a6..aa20f112 100644
+--- a/Assets/VirtualHand/Experiments/R6/Editor/ProjectDashboard.cs
++++ b/Assets/VirtualHand/Experiments/R6/Editor/ProjectDashboard.cs
+@@ -42,6 +42,8 @@ namespace Neuralife.R6.Editor
+                 throw new InvalidDataException("桌面入口名称、场景与操作提示必须逐项对应");
+             Debug.Log("[Unified] verified dashboard entries="+paths.Length);
+         }
++        string version;
++        void OnFocus(){version=UnifiedBuild.Branch()+"   "+UnifiedBuild.Revision();}
+         static readonly string[] Pages = {"A EMG","B Door","C Sponge","D Key","E Reach","F Exo"};
+         [SerializeField] int tab, scene, task, vr, feed, page, module;
+         Vector2 scroll;
+@@ -65,6 +67,18 @@ namespace Neuralife.R6.Editor
+             if(action.Length==0)return;
+             EditorApplication.delayCall+=()=>{
+                 if(!EditorApplication.isPlaying)return;
++                if(action.StartsWith("Dual/")){
++                    int id=int.Parse(action.Substring(5));
++                    if(id==4){
++                        var arm=FindObjectOfType<InspireLab>();
++                        if(arm)arm.StartAdaptive(0,.044f,0,false,true,true);
++                        else Debug.LogError("缺少七轴臂场景");
++                    }else{
++                        var desk=new GameObject("Offline").AddComponent<UnifiedDesk>();
++                        desk.branch=UnifiedBuild.Branch();desk.revision=UnifiedBuild.Revision();desk.OpenDual(id);
++                    }
++                    return;
++                }
+                 if(action.StartsWith("RH5/")){
+                     var lab=FindObjectOfType<InspireLab>();
+                     if(lab)lab.Switch(action=="RH5/0"?Feed.Manual:Feed.Points);
+@@ -94,10 +108,24 @@ namespace Neuralife.R6.Editor
+             var playing=EditorApplication.isPlayingOrWillChangePlaymode;
+             EditorGUILayout.HelpBox((playing?"运行或切换中   ":"编辑中   ")+UnityEngine.SceneManagement.SceneManager.GetActiveScene().name+
+                 "    •    "+EditorUserBuildSettings.activeBuildTarget+"    •    未经人工验收",MessageType.Info);
++            EditorGUILayout.SelectableLabel(version,GUILayout.Height(20));
+             using(new EditorGUI.DisabledScope(playing)){
+-                tab=GUILayout.Toolbar(tab,new[]{"桌面模拟","VR 场景","研究与康复"});
++                tab=GUILayout.Toolbar(tab,new[]{"桌面模拟","VR 场景","研究与康复","外骨骼与遥操作"});
+                 GUILayout.Space(8);
+-                if(tab==2){
++                if(tab==3){
++                    EditorGUILayout.HelpBox("仅限软件模拟 · F5 重开面板 · 退出前请导出。七轴臂使用原场景。",MessageType.Info);
++                    for(int i=0;i<DualPanel.Titles.Length;i++){
++                        if(!GUILayout.Button(DualPanel.Titles[i],GUILayout.Height(30)))continue;
++                        if(!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())break;
++                        if(i==4)EditorSceneManager.OpenScene(UnifiedDesk.ArmPath);
++                        else {
++                            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
++                            new GameObject("Camera").AddComponent<Camera>();
++                        }
++                        SessionState.SetString(Pending,"Dual/"+i);
++                        EditorApplication.isPlaying=true;break;
++                    }
++                }else if(tab==2){
+                     page=EditorGUILayout.Popup("R6 模块",page,Pages);
+                     if(GUILayout.Button("打开 R6 模块与联合任务"))Menu("R6/"+Pages[page]);
+                     module=EditorGUILayout.IntSlider("R5 任务",module+1,1,12)-1;
+diff --git a/Assets/VirtualHand/Experiments/R6/Editor/UnifiedBuild.cs b/Assets/VirtualHand/Experiments/R6/Editor/UnifiedBuild.cs
+index a887c918..81606c61 100644
+--- a/Assets/VirtualHand/Experiments/R6/Editor/UnifiedBuild.cs
++++ b/Assets/VirtualHand/Experiments/R6/Editor/UnifiedBuild.cs
+@@ -29,6 +29,16 @@ public static class UnifiedBuild
+         if(source!=null && source.Length==40 && source.All(Uri.IsHexDigit)) return source;
+         return "Git SHA unavailable";
+     }
++    public static string Branch(){
++        var info=new System.Diagnostics.ProcessStartInfo("git","branch --show-current"){
++            CreateNoWindow=true,UseShellExecute=false,RedirectStandardOutput=true,
++            WorkingDirectory=Directory.GetParent(Application.dataPath).FullName};
++        try{using(var p=System.Diagnostics.Process.Start(info)){
++            var name=p.StandardOutput.ReadToEnd().Trim();
++            if(p.WaitForExit(4000)&&p.ExitCode==0&&name.Length>0)return name;
++        }}catch(Exception e){Debug.LogWarning(e.Message);}
++        return "branch unavailable";
++    }
+     public static void Windows(){
+         Neuralife.R6.Editor.ProjectDashboard.ValidateEntries();
+         string output=Environment.GetEnvironmentVariable("NEURALIFE_UNIFIED_EXE");
+@@ -45,6 +55,7 @@ public static class UnifiedBuild
+         if(!workers.Any(p=>Path.GetFileName(p)=="worker.py") || Directory.Exists(signal))
+             throw new IOException("Studio source missing or Signal output already exists");
+         var sha=Revision();
++        var branch=Branch();
+         var tmp=AssetDatabase.GenerateUniqueAssetPath("Assets/UnifiedBuildScenes");
+         AssetDatabase.CreateFolder("Assets",Path.GetFileName(tmp));
+         var list=new List<string>();
+@@ -69,7 +80,7 @@ public static class UnifiedBuild
+         try{
+             if(manager && !manager.TrySetLoaders(new List<XRLoader>()))
+                 throw new InvalidOperationException("Cannot isolate the desktop XR loader list");
+-            Generate("Neuralife",root=>{CameraForGui();root.AddComponent<UnifiedDesk>().revision=sha;});
++            Generate("Neuralife",root=>{CameraForGui();var desk=root.AddComponent<UnifiedDesk>();desk.revision=sha;desk.branch=branch;});
+             list.AddRange(UnifiedDesk.Paths);
+             for(int i=0;i<6;i++)Generate("R6_"+i,root=>root.AddComponent<R6Lab>().Page=i);
+             for(int i=1;i<=12;i++)Generate("R5_"+i,root=>{CameraForGui();root.AddComponent<RehabView>().module="M"+i.ToString("00");});
+diff --git a/Assets/VirtualHand/Experiments/R6/Neuralife.R6.asmdef b/Assets/VirtualHand/Experiments/R6/Neuralife.R6.asmdef
+index 795b7306..5dcfd997 100644
+--- a/Assets/VirtualHand/Experiments/R6/Neuralife.R6.asmdef
++++ b/Assets/VirtualHand/Experiments/R6/Neuralife.R6.asmdef
+@@ -1 +1 @@
+-{"name":"Neuralife.R6","references":["Neuralife.Rehab","Neuralife.VirtualHand.Runtime","Neuralife.UpperLimb.Core","Neuralife.VirtualHand.PhysicalGrasp"],"autoReferenced":false}
++{"name":"Neuralife.R6","references":["Neuralife.Rehab","Neuralife.VirtualHand.Runtime","Neuralife.UpperLimb.Core","Neuralife.VirtualHand.PhysicalGrasp","Neuralife.InspireG2"],"autoReferenced":false}
+diff --git a/Assets/VirtualHand/Experiments/R6/Shared/UnifiedDesk.cs b/Assets/VirtualHand/Experiments/R6/Shared/UnifiedDesk.cs
+index dfe19026..c6913277 100644
+--- a/Assets/VirtualHand/Experiments/R6/Shared/UnifiedDesk.cs
++++ b/Assets/VirtualHand/Experiments/R6/Shared/UnifiedDesk.cs
+@@ -17,12 +17,14 @@ namespace Neuralife.Integration
+             Root+"InHandManipulation/InHandManipulationLab.unity",Root+"DexterousInputLab/Scenes/DexterousInputLab.unity",
+             Root+"PhysicalGrasp/LowerBody/NeuralifeLowerLimbLab.unity","Assets/NeuralifeEyeTracking/NeuralifeEyeTrackingLab.unity",
+             "Assets/Neuralife/Wheelchair/WheelchairIndoor.unity",Root+"RehabGlove/NeuralifeGloveLab.unity",
+-            Root+"InspireG2/InspireG2Lab.unity",Root+"InspireG2/HandSyncLab.unity",
++            ArmPath,Root+"InspireG2/HandSyncLab.unity",
+             Root+"RehabGlove/NeuralifeHandAssessmentLab.unity",Root+"RehabGlove/NeuralifeRehabTrainingLab.unity",
+             Root+"InspireG2/EEGStudio.unity"
+         };
+         public static readonly string[] Names={"桌面抓握","双臂与手指","掌内操作","键盘与钢琴","双腿与足部","眼动实验 • 桌面","虚拟轮椅","手套评估","RH5 灵巧手","三手联动","手部评估","康复训练","EEG Studio · 离线"};
+-        public string revision;
++        public string revision,branch;
++        public const string ArmPath=Root+"InspireG2/InspireG2Lab.unity";
++        static int ArmIndex=>1+Array.IndexOf(Paths,ArmPath);
+         static UnifiedDesk active;
+         Vector2 scroll;
+         Font font;
+@@ -31,6 +33,53 @@ namespace Neuralife.Integration
+         HandTaskShelf shelf;
+ #endif
+         int current;
++        public DualPanel Panel {get;private set;}
++        public bool armRequested;
++        public void OpenDual(int page){
++            if(loading || current!=0 || page<0 || page>=DualPanel.Titles.Length)return;
++            Panel?.Stop();
++            Panel=null;
++            if(page==4){
++                armRequested=true;
++                if(ArmIndex<=0){armRequested=false;notice="缺少七轴臂场景";return;}
++                Open(ArmIndex);
++                if(!loading)armRequested=false;
++                return;
++            }
++            Panel=new DualPanel(page,revision);
++        }
++        public void ReturnHome(){
++            Panel?.Stop();Panel=null;armRequested=false;
++            if(current!=0)Open(0);
++        }
++        void OnApplicationFocus(bool focused){if(!focused)Panel?.Stop();}
++        System.Collections.IEnumerator Arm(){
++            yield return null;
++            var lab=FindObjectOfType<Neuralife.G2.InspireLab>();
++            if(!lab){Debug.LogError("缺少七轴臂场景");yield break;}
++            lab.StartAdaptive(0,.044f,0,false,true,true);
++        }
++        System.Collections.IEnumerator CheckDual(string output){
++            for(int n=0;n<DualPanel.Titles.Length;n++){
++                OpenDual(n);
++                float limit=Time.realtimeSinceStartup+45;
++                while(loading&&Time.realtimeSinceStartup<limit)yield return null;
++                yield return null;yield return null;
++                if(n==4){
++                    if(current!=ArmIndex||!FindObjectOfType<Neuralife.G2.InspireLab>())Debug.LogError("arm page");
++                }else{
++                    var id=Panel.State.session;
++                    Panel.Seek(250);Panel.Stop();Panel.Seek(450);
++                    if(Panel.State.ms!=250||!Panel.State.stopped)Debug.LogError("stop");
++                    Panel.Export(output);OpenDual(n);
++                    if(Panel.State.session==id||Panel.State.stopped)Debug.LogError("restart");
++                }
++                ReturnHome();
++                while(loading&&Time.realtimeSinceStartup<limit)yield return null;
++                if(Panel!=null||current!=0)Debug.LogError("return");
++                Debug.Log("[Dual] checked "+n);
++            }
++        }
+         string notice="";
+         void Awake(){
+             if(active && active!=this){Destroy(gameObject);return;}
+@@ -88,6 +137,7 @@ namespace Neuralife.Integration
+ #endif
+                 yield return new WaitForSecondsRealtime(.25f);
+             }
++            yield return CheckDual(output);
+             Application.logMessageReceived-=CountError;
+             Debug.Log("[Unified] smoke scenes="+total+" errors="+errors);
+             Application.Quit(errors==0?0:1);
+@@ -146,11 +196,12 @@ namespace Neuralife.Integration
+                 Destroy(pixels);
+             }
+         }
+-        void OnDestroy(){if(active==this)SceneManager.sceneLoaded-=Ready;}
++        void OnDestroy(){Panel?.Stop();if(active==this)SceneManager.sceneLoaded-=Ready;}
+         void Ready(Scene scene,LoadSceneMode mode){
+             if(mode!=LoadSceneMode.Single)return;
+             loading=false;
+             current=scene.buildIndex;
++            if(current==ArmIndex&&armRequested)StartCoroutine(Arm());
+ #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+             shelf.ResetNavigation();
+ #endif
+@@ -166,20 +217,31 @@ namespace Neuralife.Integration
+             SceneManager.LoadSceneAsync(index);
+         }
+         void Update(){
+-            if(Input.GetKeyDown(KeyCode.F1))Open(0);
+-            else if(Input.GetKeyDown(KeyCode.F5))Open(current);
++            if(Input.GetKeyDown(KeyCode.F1))ReturnHome();
++            else if(Input.GetKeyDown(KeyCode.F5)){
++                if(Panel!=null)OpenDual(Panel.Page);else Open(current);
++            }else Panel?.Advance(Time.unscaledDeltaTime);
+         }
+         void OnGUI(){
++            if(current==ArmIndex&&armRequested)GUI.Label(new Rect(12,Screen.height-30,Screen.width-24,26),revision+"  T / DEX / RH5 R / SIM / proxy / offline / F1 menu");
+             if(current!=0||loading)return;
+             var old=GUI.skin.font;
+             GUI.skin.font=font;
++            if(Panel!=null){Panel.Draw();GUI.skin.font=old;return;}
+             float width=Mathf.Min(900,Screen.width-24);
+             GUILayout.BeginArea(new Rect((Screen.width-width)/2,16,width,Screen.height-32),GUI.skin.box);
+             scroll=GUILayout.BeginScrollView(scroll);
+             GUILayout.Space(18);
+             GUILayout.Label("   NEURALIFE     /     研究与康复训练     •     Windows 模拟",new GUIStyle(GUI.skin.label){fontSize=24});
+-            GUILayout.Label("     "+revision+"      F1 返回目录     F5 重开当前场景     切换前请先保存试次");
++            GUILayout.Label("     "+branch+"    "+revision+"      F1 返回目录     F5 重开当前场景     切换前请先保存试次");
+             GUILayout.Space(16);
++            GUILayout.Label("外骨骼与遥操作    •    仅限本地模拟");
++            for(int i=0;i<DualPanel.Titles.Length;i++){
++                if(i%3==0)GUILayout.BeginHorizontal();
++                if(GUILayout.Button(DualPanel.Titles[i],GUILayout.Height(32),GUILayout.Width((width-40)/3)))OpenDual(i);
++                if(i%3==2||i==DualPanel.Titles.Length-1)GUILayout.EndHorizontal();
++            }
++            GUILayout.Space(14);
+             Grid("01    人体与虚拟设备",1,Names);
+             Grid("02    R6 研究实验",1+Paths.Length,new[]{"A 肌电","B 工具","C 柔性物体","D 抓握与搬运","E 人体重建","F 外骨骼"});
+             Grid("03    R5 康复任务",7+Paths.Length,new[]{"M01 坐姿踩踏与步态","M02 镜像与双侧协同","M03 躯干与伸手轨迹","M04 左右空间搜索","M05 隐藏手与位置再现","M06 虚拟轮椅路线记忆","M07 辅助交流板","M08 双杯选择与共享控制","M09 模拟卧室控制","M10 面部动作反馈","M11 虚拟末端迁移","M12 观察与运动想象"});
+diff --git a/Assets/VirtualHand/Experiments/R6/Tests/PlayMode/NativeTransferTests.cs b/Assets/VirtualHand/Experiments/R6/Tests/PlayMode/NativeTransferTests.cs
+index 1089fc67..fb1eec82 100644
+--- a/Assets/VirtualHand/Experiments/R6/Tests/PlayMode/NativeTransferTests.cs
++++ b/Assets/VirtualHand/Experiments/R6/Tests/PlayMode/NativeTransferTests.cs
+@@ -87,6 +87,29 @@ namespace Neuralife.R6.Tests
+             }finally{Object.DestroyImmediate(go);}
+         }
+ 
++        [Test] public void CylinderAndBoxStress(){
++            var dir=System.Environment.GetEnvironmentVariable("NEURALIFE_RAIL_DIR");
++            if(!string.IsNullOrEmpty(dir))System.IO.Directory.CreateDirectory(dir);
++            foreach(bool cylinder in new[]{false,true})
++            foreach(float mass in new[]{.14f,.24f})
++            foreach(float mu in new[]{.18f,.04f})
++            foreach(bool feedback in new[]{false,true})
++            using(var rig=new NativeTransfer(mass,mu,.054f,0,0,feedback,cylinder)){
++                bool leftTable=false,dropped=false;
++                for(int i=0;i<264&&!rig.Trial.Done;i++){
++                    rig.Step();
++                    if(rig.Position.y>.05f&&rig.Support<=0)leftTable=true;
++                    if(leftTable&&rig.Support>0&&rig.Trial.Pilot.Release<0)dropped=true;
++                }
++                var t=rig.Trial;
++                string id=System.FormattableString.Invariant($"rail-{(cylinder?"round":"box")}-{mass}-{mu}-{feedback}");
++                if(!string.IsNullOrEmpty(dir))System.IO.File.WriteAllText(System.IO.Path.Combine(dir,id+".csv"),rig.Csv());
++                TestContext.WriteLine(System.FormattableString.Invariant($"{id} passed={t.Passed} stable={t.Stable} lifted={leftTable} supportBeforeRelease={dropped} slip={t.Slip} depth={rig.PeakDepth} end={t.Landing} support={rig.Support} reason={t.Pilot.Reason}"));
++                Assert.IsTrue(t.Done);
++                if(t.Passed){Assert.IsTrue(leftTable);Assert.GreaterOrEqual(t.Open,8);Assert.LessOrEqual(t.Landing,.008);}
++            }
++        }
++
+         [Test] public void SlickHeavyBlockMustNotBeReportedAsHeld(){
+             using(var rig=new NativeTransfer(.24f,.04f)){
+                 for(int i=0;i<264;i++)Assert.IsTrue(rig.Step());

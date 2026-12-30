@@ -1,0 +1,67 @@
+diff --git a/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskSuite.cs b/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskSuite.cs
+index 8dc28925..d0022f3c 100644
+--- a/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskSuite.cs
++++ b/Assets/VirtualHand/Experiments/PhysicalGrasp/BilateralTaskSuite.cs
+@@ -314,6 +314,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
+                 Potato.Profile.angularDamper=.06f;
+                 Potato.Profile.maxTorqueNm=.15f;
+                 Potato.Body.angularDrag=.5f;
++                // Solve the hand drive and board reaction together before
++                // removing the grasp constraint on release.
++                Potato.Body.solverIterations=Mathf.Max(12,Potato.Body.solverIterations);
+                 Board.Body.constraints=RigidbodyConstraints.FreezeAll;
+                 kitchen=new KitchenCut(Potato,Knife,Board);
+             }
+diff --git a/Assets/VirtualHand/Tests/PlayMode/AdlPresetChecks.cs b/Assets/VirtualHand/Tests/PlayMode/AdlPresetChecks.cs
+index ddbcf326..eaad414b 100644
+--- a/Assets/VirtualHand/Tests/PlayMode/AdlPresetChecks.cs
++++ b/Assets/VirtualHand/Tests/PlayMode/AdlPresetChecks.cs
+@@ -142,11 +142,19 @@ namespace Neuralife.VirtualHand.PlayTests
+    int unsynced=0, peakFrame=0;
+    var sampled=verifyPhysicsWrites ? new float[40] : null;
+    int checks=0, firstMismatch=-1;
++   // Track the release of the cap and food in fixed-step order. Keep
++   // formatting and logging outside the simulation loop.
++   var motion=new System.Collections.Generic.List<(int step,int frame,int owner,bool intent,
++       float gap,Vector3 center,Vector3 velocity,Vector3 angular,Vector3 wrist)>(
++       task==BilateralTaskId.UnscrewLid?16384:task==BilateralTaskId.CutPotato?2048:0);
++   int worstMotion=-1;
+    var trialStart=Time.realtimeSinceStartupAsDouble;
+    void SampleStep(PhysicalGraspLabDriver driver){
+      int bindings=0;
+      foreach(var item in driver.ManualTargets){
+        int id=item.objectId;
++       var body=item.GetComponent<Rigidbody>();
++       int owner=driver.executor.TryGetBinding(id,out var snapshot)&&snapshot.Valid?(int)snapshot.OwnerHand:-1;
+        for(int h=0;h<2;h++){
+          if(!driver.contactDriver.TryGetManualGraspProximity(
+              (Neuralife.VirtualHand.Interaction.FingerContactHand)h,id,out var p)||
+@@ -156,8 +164,13 @@ namespace Neuralife.VirtualHand.PlayTests
+          var pair=(id,h);
+          bool adjacent=previousSurface.TryGetValue(pair,out var lastSurface) &&
+              lastSurface.step+1==driver.ManualStep;
+-         int owner=driver.executor.TryGetBinding(id,out var snapshot)&&snapshot.Valid?(int)snapshot.OwnerHand:-1;
+-         var body=item.GetComponent<Rigidbody>();
++         if(body && ((task==BilateralTaskId.UnscrewLid && id==607 && h==1) ||
++                     (task==BilateralTaskId.CutPotato && id==603 && h==0))){
++           var wrist=driver.ManualWrist(h==0 ? SeatedHandSide.Left : SeatedHandSide.Right);
++           if(worstMotion<0 || p.MinimumSkinDistanceM<motion[worstMotion].gap)worstMotion=motion.Count;
++           motion.Add((driver.ManualStep,app.Frame,owner,driver.contactDriver.ManualIntent[h],
++               p.MinimumSkinDistanceM,body.worldCenterOfMass,body.velocity,body.angularVelocity,wrist.position));
++         }
+          previousSurface[pair]=(driver.ManualStep,item.transform.worldToLocalMatrix,p.MinimumSkinDistanceM,
+              owner,body ? body.velocity : Vector3.zero);
+          if(p.MinimumSkinDistanceM>=0)continue;
+@@ -259,6 +272,12 @@ namespace Neuralife.VirtualHand.PlayTests
+    }
+    double seconds=Time.realtimeSinceStartupAsDouble-trialStart;
+    Debug.Log($"[ADL Contact] {task} samples={measured} peakOwners={peakBindings} heldObjectTicks={heldTicks} lossWithIntent={lostWithIntent} depthMm={depth*1000:F3} slipMm={slip*1000:F3} duration={seconds:F2} renderFps={times.Count/seconds:F1}");
++   if(worstMotion>=0){
++     for(int i=Mathf.Max(0,worstMotion-12);i<=Mathf.Min(motion.Count-1,worstMotion+5);i++){
++       var m=motion[i];
++       Debug.Log($"[ADL Motion] {task} step={m.step} frame={m.frame} owner={m.owner} intent={m.intent} gapMm={1000*m.gap:F4} comMm={1000*m.center:F4} velocityMmS={1000*m.velocity:F3} angularRadS={m.angular:F4} wristMm={1000*m.wrist:F4}");
++     }
++   }
+    foreach(var entry in transitions){
+      var s=entry.Value;
+      Debug.Log($"[ADL Gap] {task} id={entry.Key.item} hand={entry.Key.hand} frame={s.frame} priorOwner={s.priorOwner} priorMm={1000*s.priorGap:F4} skinDeltaMm={1000*(s.movingGap-s.priorGap):F4} propDeltaMm={1000*(s.finalGap-s.movingGap):F4} finalMm={1000*s.finalGap:F4} priorVelocityMmS={1000*s.velocity:F2}");
