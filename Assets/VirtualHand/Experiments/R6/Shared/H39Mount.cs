@@ -146,7 +146,7 @@ namespace Neuralife.Integration
             Extras(count,arm);
         }
         partial void Extras(int count,bool arm);
-        public bool LongSocket;
+        public bool LongSocket,ShortSocket;
         void Fit(int index)
         {
             var chain=Chains[index];var m=Fingers[index,0].position;
@@ -161,6 +161,7 @@ namespace Neuralife.Integration
             // Separate the pinky from the ring link when it bends alone.
             float lateral=index==3?.004f:index==1?-.002f:index==2?.001f:0;
             float spacer=index==3?.020f:index==2?.0205f:.015f;
+            if(ShortSocket){lateral+=index==0?.0032f:index==2?-.002f:index==3?-.0025f:0;}
             if(index==3)
             {
                 var other=Fingers[2,1].position-Fingers[2,0].position;
@@ -212,7 +213,7 @@ namespace Neuralife.Integration
             {
                 var pos=PinAt(j);
                 if(j==7||j==9)pos+=axis*(S*.006f);
-                Pin(tag+"P"+j,pos,axis,j==8?.015f:j==7||j==9?.006f:.012f,j==8?.0017f:.003f);
+                Pin(tag+"P"+j,pos,axis,j==8?.015f:j==7||j==9?.006f:ShortSocket?.010f:.012f,j==8?.0017f:.003f);
             }
             chain.Residual=Vector3.Angle(c-b,basisNow*Quaternion.AngleAxis(chain.TurnDegrees(0),Vector3.right)*Vector3.forward);
             chain.AnatomyError=1000*Vector3.Distance(b,PinAt(8));

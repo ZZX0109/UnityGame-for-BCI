@@ -107,8 +107,8 @@ namespace Neuralife.Integration
             var sleeve=Vector3.Lerp(e,w,.42f);
             Sleeve("forearm",sleeve,lowerQ,.054f,.076f);
             var distal=w-v*.028f;
-            Shell("wrist lining",distal,lowerQ,.075f,.071f,.034f,pad);
-            Shell("single wrist",distal,lowerQ,.081f,.077f,.028f,teal);
+            Shell("wrist lining",distal,lowerQ,LongSocket?.085f:.075f,LongSocket?.081f:.071f,.034f,pad);
+            Shell("single wrist",distal,lowerQ,LongSocket?.091f:.081f,LongSocket?.087f:.077f,.028f,teal);
             var end=distal+x*.053f;
             var channel=hinge+x*.014f;
             var slider=channel+(end-channel).normalized*.129f;

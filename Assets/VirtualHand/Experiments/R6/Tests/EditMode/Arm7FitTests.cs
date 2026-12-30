@@ -29,7 +29,7 @@ public class Arm7FitTests
         foreach(bool left in new[]{false,true})for(int size=0;size<3;size++){
             string tag=(left?"L":"R")+","+"SML"[size];
             using var p=new BWearPreview(left,0,size);
-            var m=p.Linkage;
+            var m=p.Linkage;m.Detail=true;
             foreach(int id in Poses){
                 int invalid=0;float max=0,step=0;Vector3 start=default;float length=0;
                 var watch=new System.Diagnostics.Stopwatch();

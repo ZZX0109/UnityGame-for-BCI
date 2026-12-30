@@ -98,7 +98,8 @@ namespace Neuralife.Integration
                 Rod("Q39 nib",q-.061f*pen,q-.053f*pen,.004f,amber);
                 return;
             }
-            var c=Palm.position+Frame*new Vector3(S*.010f,-.048f,.089f);
+            // Locate the same rigid inspection prop from the synthetic palm size. BCup is independent.
+            var c=Palm.position+Frame*new Vector3(S*.010f,-.048f,ShortSocket?.07654f:.089f);
             var a=c-.052f*x;var b=c+.052f*x;
             Rod("Q39 cup",a,b,.047f,shell);
             Rod("Q39 rim",b,b+.004f*x,.050f,teal);
