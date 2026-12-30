@@ -14,6 +14,69 @@ namespace Neuralife.VirtualHand.PlayTests
 {
  public class AdlPresetChecks
  {
+  [UnityTest,Timeout(120000)]
+  public IEnumerator FirstCutFrameUsesTheSeatedForearmsBeforeInput()
+  {
+   yield return EditorSceneManager.LoadSceneInPlayMode("Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity",
+       new LoadSceneParameters(LoadSceneMode.Single));
+   yield return null;
+   var menu=Object.FindObjectOfType<BilateralTaskMenu>();
+   Assert.True(menu.BeginTask(BilateralTaskId.CutPotato));
+   yield return new WaitForSeconds(1.2f);
+   var app=menu.GetComponent<AdlPresetPlayer>();
+   var lab=menu.lab;
+   var camera=lab.experimentCamera;
+   Assert.True(app.Play(),app.Message);
+   // Play rebuilds the desk. Take the first image synchronously, before
+   // Unity can advance a frame, using the same 1440 x 900 capture camera.
+   int SidePixels(string label){
+     var target=RenderTexture.GetTemporary(1440,900,24,RenderTextureFormat.ARGB32);
+     var buffer=new Texture2D(1440,900,TextureFormat.RGB24,false);
+     var old=camera.targetTexture;
+     var active=RenderTexture.active;
+     try {
+       camera.targetTexture=target;
+       camera.Render();
+       RenderTexture.active=target;
+       buffer.ReadPixels(new Rect(0,0,1440,900),0,0);buffer.Apply();
+       var dir=System.Environment.GetEnvironmentVariable("NL_HAND_OUTPUT");
+       if(!string.IsNullOrEmpty(dir)){
+         System.IO.Directory.CreateDirectory(dir);
+         System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir,label+".png"),buffer.EncodeToPNG());
+       }
+       var pixels=buffer.GetPixels32();
+       int Count(int a,int b,int top,int bottom){
+         int n=0;
+         for(int y=top;y<bottom;y++)
+         for(int x=a;x<b;x++){
+           var c=pixels[(899-y)*1440+x];
+           if(c.r>60 && c.r>c.g+12 && c.g>=c.b)n++;
+         }
+         return n;
+       }
+       int left=Count(220,440,720,860),right=Count(1000,1220,720,860);
+       int l=Count(440,674,684,842),r=Count(766,1000,684,842);
+       Debug.Log($"[CutStart] {label} left={left} right={right} center={l}/{r} input={app.Frame} step={lab.ManualStep}");
+       Assert.Greater(l,900,label+" left forearm missing");
+       Assert.Greater(r,900,label+" right forearm missing");
+       return left+right;
+     } finally {
+       camera.targetTexture=old;RenderTexture.active=active;
+       RenderTexture.ReleaseTemporary(target);Object.Destroy(buffer);
+     }
+   }
+   try {
+     Assert.Zero(app.Frame);
+     Assert.Zero(lab.executor.ActiveBindingCount);
+     int first=SidePixels("cut-initial");
+     yield return null;
+     yield return null;
+     int next=SidePixels("cut-next");
+     Assert.Zero(next,"Forearm outside the seated corridor after startup");
+     Assert.Zero(first,"Forearm outside the seated corridor on the first render");
+   } finally {if(app.Running)app.ResetDesk(false);}
+  }
+
   // Compare the production selector with a full vertex scan of the
   // accepted Elena mesh. Pause only this probe, never the scored replay.
   [UnityTest,Timeout(120000)]
