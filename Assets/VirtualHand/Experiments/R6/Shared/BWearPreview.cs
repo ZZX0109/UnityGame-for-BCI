@@ -18,7 +18,34 @@ namespace Neuralife.Integration
         readonly Renderer[] skin;
         readonly Transform forearm,wrist,elena;
         readonly HandRigDriver driver;
-        readonly Quaternion rest,frame;
+        readonly Quaternion rest,frame,upperRest,lowerRest;
+        public readonly bool Left;
+        public readonly H39Visual[] Visuals=new H39Visual[3];
+        public float Appearance{get;private set;}
+        readonly SkinnedMeshRenderer armBody;
+        public Transform Wrist=>wrist;
+        public Camera Lens=>camera;
+        public void ArmPose(float lift,float curl,float roll=0)
+        {
+            var upper=Linkage.Upper;
+            upper.localRotation=upperRest;forearm.localRotation=lowerRest;
+            var direction=Vector3.Lerp((forearm.position-upper.position).normalized,
+                new Vector3(Left?-.31f:.31f,-.42f,.85f).normalized,lift);
+            upper.rotation=Quaternion.FromToRotation(forearm.position-upper.position,direction)*upper.rotation;
+            var low=(wrist.position-forearm.position).normalized;
+            var end=Vector3.Lerp(low,new Vector3(Left?.12f:-.12f,.65f,.75f).normalized,curl);
+            var steer=Quaternion.FromToRotation(low,end);
+            forearm.rotation=Quaternion.AngleAxis(roll,end)*steer*forearm.rotation;
+        }
+        public void Shape(float value)
+        {
+            Appearance=Mathf.Clamp01(value);
+            foreach(var v in Visuals)v?.Weight(Appearance);
+        }
+        public void Animate(float lift,float curl,float roll,float[] controls,Quaternion turn)
+        {
+            ArmPose(0,0);Pose(controls,turn);ArmPose(lift,curl,roll);
+        }
         readonly Vector3 restOrigin;
         readonly Transform[] tracked;
         readonly Transform source;
@@ -33,7 +60,7 @@ namespace Neuralife.Integration
         public const int Layer=31;
         public const string Label="Elena FF   /   右臂   ·   代理件   ·   仅仿真";
         public static readonly string[] Gestures={"张手","转腕","食指弯曲","柱握","松开"};
-        public static readonly string[] Modes={"裸手","旧代理","旧轴线","实件食指","检查食指","五指","五指检查"};
+        public static readonly string[] Modes={"裸手","旧代理","旧轴线","实件食指","检查食指","五指","五指检查","整臂","整臂检查"};
 
         Transform Copy(Transform t)
         {
@@ -55,14 +82,17 @@ namespace Neuralife.Integration
             var mat=new Material(Resources.Load<Shader>("BWearStudio"));
             skinMaterials.Add(mat);
             bool fore=original.HasProperty("_ElenaColor");
-            mat.SetTexture("_Skin",original.GetTexture(fore?"_ElenaColor":"baseColorTexture"));
+            if(fore||original.HasProperty("baseColorTexture"))
+                mat.SetTexture("_Skin",original.GetTexture(fore?"_ElenaColor":"baseColorTexture"));
+            else if(original.mainTexture)mat.SetTexture("_Skin",original.mainTexture);
+            else mat.color=new Color(.79f,.57f,.435f);
             if(fore){mat.SetTexture("_Arm",original.GetTexture("_DonorColor"));mat.SetFloat("_Forearm",1);}
             r.sharedMaterial=mat;
             r.localBounds=src.localBounds;r.updateWhenOffscreen=true;r.quality=SkinQuality.Bone4;
             r.gameObject.layer=Layer;r.enabled=false;
             return r;
         }
-        public BWearPreview()
+        public BWearPreview(bool left=false,int lod=0)
         {
             var data=Resources.Load<BWearRig>("BWearRig");
             if(!data||!data.avatar)throw new InvalidOperationException("缺少 Elena 右臂资源");
@@ -70,18 +100,20 @@ namespace Neuralife.Integration
             var all=source.GetComponentsInChildren<Transform>(true);
             Transform Bone(Transform anchor,string id)=>all.FirstOrDefault(t=>t.IsChildOf(anchor)&&t.name==id)
                 ??throw new InvalidOperationException("缺少右臂骨骼 "+id);
-            var fore=Bone(source,"lowerarm_r");
-            var hand=Bone(fore,"ElenaHand_R");
+            Left=left;
+            string side=left?"l":"r";
+            var fore=Bone(source,"lowerarm_"+side);
+            var hand=Bone(fore,left?"ElenaHand_L":"ElenaHand_R");
             var palm=Bone(hand,"hand.R_02");
             var src=hand.GetComponent<HandRigDriver>();
-            var armSkin=Bone(source,"Bare forearm skin R").GetComponent<SkinnedMeshRenderer>();
+            var armSkin=Bone(source,left?"Bare forearm skin L":"Bare forearm skin R").GetComponent<SkinnedMeshRenderer>();
             var handSkin=hand.GetComponentInChildren<SkinnedMeshRenderer>(true);
             if(!armSkin||!handSkin||!src||!src.nativeProfile)throw new InvalidOperationException("右臂蒙皮或关节标定缺失");
             root=new GameObject("B · 右臂仿真副本");
             root.SetActive(false);
             try
             {
-                forearm=Copy(fore);wrist=Copy(Bone(fore,"hand_r"));elena=Copy(palm);
+                forearm=Copy(fore);wrist=Copy(Bone(fore,"hand_"+side));elena=Copy(palm);
                 foreach(var t in hand.GetComponentsInChildren<Transform>(true))Copy(t);
                 skin=new Renderer[]{Skin(armSkin),Skin(handSkin)};
                 driver=Copy(hand).gameObject.AddComponent<HandRigDriver>();
@@ -103,10 +135,18 @@ namespace Neuralife.Integration
                 rest=wrist.localRotation;
                 restOrigin=wrist.position;
                 Transform Find(string id)=>Copy(Bone(hand,id));
-                Linkage=new H39Mount(Copy(Bone(source,"upperarm_r")),forearm,Copy(hand));
+                var upper=Copy(Bone(source,"upperarm_"+side));
+                Linkage=new H39Mount(upper,forearm,Copy(hand),left,lod);
+                upperRest=upper.localRotation;lowerRest=forearm.localRotation;
+                var body=Bone(source,"Body").GetComponent<SkinnedMeshRenderer>();
+                armBody=Skin(body);
+                Visuals[0]=new H39Visual(armBody,upper,forearm,0);
+                Visuals[1]=new H39Visual((SkinnedMeshRenderer)skin[0],forearm,wrist,1);
+                Visuals[2]=new H39Visual((SkinnedMeshRenderer)skin[1],elena,Linkage.Fingers[1,0],2);
+                tracked=nodes.Where(p=>p.Key.IsChildOf(upper)).Select(p=>p.Value).ToArray();
                 var index=Find("index_01.R_017");
                 var forward=Find("middle_01.R_025").position-elena.position;
-                var dorsal=Vector3.Cross(index.position-Find("pinky_01.R_041").position,forward);
+                var dorsal=Vector3.Cross((left?-1:1)*(index.position-Find("pinky_01.R_041").position),forward);
                 frame=Quaternion.LookRotation(forward,dorsal);
                 Brace=new BBrace(root.transform,forearm,elena,index,Find("index_02.R_018"),
                     Find("index_03.R_019"),frame);
@@ -139,6 +179,24 @@ namespace Neuralife.Integration
             camera.transform.rotation=Quaternion.LookRotation(focus-camera.transform.position,
                 frame*(seated?Vector3.forward:Vector3.up));
             camera.fieldOfView=seated?35:31;
+            bool wide=mode>=7||Station>=4;
+            if(wide)
+            {
+                float s=Left?-1:1;
+                var joint=Linkage.Upper.position;
+                var end=elena.position+Linkage.Frame*Vector3.forward*.13f;
+                var target=Vector3.Lerp(joint,end,.54f);
+                Vector3 offset=Station==5?new Vector3(s,.13f,.12f):new Vector3(.72f*s,.42f,-.34f);
+                camera.transform.position=target+offset.normalized*1.03f;
+                camera.transform.rotation=Quaternion.LookRotation(target-camera.transform.position,Vector3.up);
+                camera.fieldOfView=41;
+                if(Station==6||seated)
+                {
+                    camera.transform.position=joint+new Vector3(-s*.16f,.20f,-.08f);
+                    camera.transform.rotation=Quaternion.LookRotation(Vector3.Lerp(forearm.position,end,.64f)-camera.transform.position,Vector3.up);
+                    camera.fieldOfView=72;
+                }
+            }
             if(Station>=0&&Station<4)
             {
                 var dir=Station==0?Vector3.up:Station==1?Vector3.down:Station==2?Vector3.left:Vector3.right;
@@ -149,14 +207,15 @@ namespace Neuralife.Integration
             try
             {
                 foreach(var r in skin)r.enabled=mode!=2;
+                armBody.enabled=wide;
                 Brace.Visible(mode==1||mode==2,mode==2);
-                if(mode>=3)Linkage.Update(mode>=5?5:1,mode==4||mode==6);
+                if(mode>=3)Linkage.Update(mode>=5?5:1,mode==4||mode==6||mode==8,mode>=7);
                 camera.Render();
             }
             finally
             {
                 foreach(var r in skin)r.enabled=false;
-                Brace.Visible(false,false);Linkage.Clear();
+                armBody.enabled=false;Brace.Visible(false,false);Linkage.Clear();
             }
         }
         public Matrix4x4 BakeHand(Mesh baked)
@@ -196,6 +255,7 @@ namespace Neuralife.Integration
             if(camera)camera.targetTexture=null;
             if(Image){Image.Release();Release(Image);}
             foreach(var mat in skinMaterials)Release(mat);
+            foreach(var v in Visuals)v?.Dispose();
             Linkage?.Dispose();Brace?.Dispose();Release(root);
         }
     }

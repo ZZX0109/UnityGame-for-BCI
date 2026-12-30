@@ -1,0 +1,90 @@
+using UnityEngine;
+
+namespace Neuralife.Integration
+{
+    public sealed partial class H39Mount
+    {
+        public Vector3 ElbowAxis{get;private set;}
+        public float ElbowAngle{get;private set;}
+        public float RailStroke{get;private set;}
+        public Vector3 ShoulderAnchor{get;private set;}
+        public Vector3 ElbowPin{get;private set;}
+        public Vector3 WristPort{get;private set;}
+        void Pad(string id,Vector3 p,Quaternion q,float width,float height,float depth,Material surface)
+            =>Part("A39 "+id,Shape("box"),surface,p,q,new Vector3(width,height,depth));
+        void Shell(string id,Vector3 p,Quaternion q,float width,float height,float length,Material surface)
+            =>Part("A39 "+id,Shape("cuff"),surface,p,q,new Vector3(width,height,length));
+        void Sleeve(string id,Vector3 p,Quaternion rot,float radius,float length)
+        {
+            var back=rot*Vector3.up;var side=rot*Vector3.right*S;
+            var along=rot*Vector3.forward;
+            Shell(id+" soft",p,rot,radius*1.96f,radius*2,length+.009f,pad);
+            Shell(id+" shell",p,rot,radius*2.1f,radius*2.14f,length,shell);
+            for(int k=-1;k<=1;k+=2)
+            {
+                var c=p+along*k*length*.32f;
+                Shell(id+" strap"+k,c,rot,radius*2.18f,radius*2.22f,.014f,ink);
+                var latch=c+back*radius*.965f+side*radius*.49f;
+                Pad(id+" clasp"+k,latch,rot,.022f,.009f,.019f,teal);
+                Pad(id+" catch"+k,latch+back*.005f,rot,.013f,.003f,.012f,steel);
+            }
+        }
+        partial void Arm()
+        {
+            Vector3 s=Upper.position,e=Fore.position,w=Palm.position;
+            var u=(e-s).normalized;var v=(w-e).normalized;
+            ElbowAngle=Vector3.Angle(u,v);
+            var lateral=Upper.parent?Upper.parent.root.right*S:Vector3.right*S;
+            var cross=Vector3.Cross(v,u);
+            if(Vector3.Dot(cross,lateral)<0)cross=-cross;
+            var prev=ElbowAxis.sqrMagnitude>.5f?ElbowAxis:lateral;
+            if(Vector3.Dot(cross,prev)<0)cross=-cross;
+            var prior=Vector3.ProjectOnPlane(prev,u).normalized;
+            if(prior.sqrMagnitude<.5f)prior=Vector3.ProjectOnPlane(Vector3.forward,u).normalized;
+            var x=ElbowAxis=Vector3.Slerp(prior,cross.normalized,Mathf.InverseLerp(.015f,.14f,cross.magnitude)).normalized;
+            var upperQ=Quaternion.LookRotation(u,x);
+            var lowerQ=Quaternion.LookRotation(v,x);
+            var hinge=ElbowPin=e+x*.058f;
+            var shoulder=ShoulderAnchor=s+x*.063f;
+            var chest=Upper.parent?Upper.parent.position:s-x*.15f;
+            // The proximal anchor belongs to the torso. The lateral frame follows the humerus.
+            var padTop=chest+Vector3.up*.045f+x*.062f;
+            Box("A39 yoke",padTop,s+Vector3.up*.052f,.054f,.014f,Vector3.up,pad);
+            Box("A39 shoulder belt",padTop+Vector3.up*.01f,s+Vector3.up*.062f,.042f,.008f,Vector3.up,ink);
+            Box("A39 socket",s+Vector3.up*.055f,shoulder,.045f,.02f,Vector3.forward,teal);
+            Pin("A39 proximal",shoulder,x,.025f,.03f);
+            Sleeve("humerus",Vector3.Lerp(s,e,.48f),upperQ,.057f,.099f);
+            Box("A39 upper bar",shoulder,hinge,.03f,.014f,x,ink);
+            Box("A39 upper inlay",shoulder+x*.008f,hinge+x*.008f,.017f,.003f,x,steel);
+            var sleeve=Vector3.Lerp(e,w,.42f);
+            Sleeve("forearm",sleeve,lowerQ,.048f,.076f);
+            var distal=w-v*.028f;
+            Shell("wrist lining",distal,lowerQ,.075f,.071f,.034f,pad);
+            Shell("single wrist",distal,lowerQ,.081f,.077f,.028f,teal);
+            var end=distal+x*.041f;
+            var channel=hinge+x*.014f;
+            var slider=Vector3.Lerp(channel,end,.57f);
+            Box("A39 rail",channel,slider,.029f,.014f,x,ink);
+            Box("A39 moving rail",slider,end,.018f,.01f,x,steel);
+            Box("A39 cable guide",channel+x*.008f,slider+x*.008f,.006f,.004f,x,teal);
+            Pad("carriage",slider,lowerQ,.035f,.021f,.025f,teal);
+            Pin("A39 rail end",end,x,.02f,.012f);
+            RailStroke=1000*Vector3.Distance(slider,end);
+            Rod("A39 elbow spacer",hinge-x*.012f,hinge+x*.022f,.056f,ink);
+            Rod("A39 elbow bearing",hinge+x*.021f,hinge+x*.024f,.049f,steel);
+            Rod("A39 elbow cap",hinge+x*.024f,hinge+x*.029f,.038f,teal);
+            Pin("A39 flexion",hinge+x*.01f,x,.045f,.014f);
+            Pad("elbow stop",hinge+u*.024f,upperQ,.015f,.032f,.012f,amber);
+            var wristTop=distal+Vector3.ProjectOnPlane(Frame*Vector3.up,v).normalized*.039f;
+            var port=WristPort=Centre-Frame*Vector3.forward*.036f+Frame*Vector3.up*.007f;
+            Box("A39 wrist bridge",wristTop,port,.023f,.009f,Frame*Vector3.up,steel);
+            Pin("A39 wrist",wristTop,Frame*Vector3.right,.031f,.011f);
+            Pin("A39 palm",port,Frame*Vector3.right,.028f,.008f);
+            if(debug)
+            {
+                Rod("A39 anatomical axis",e-x*.076f,e+x*.095f,.002f,red);
+                Rod("A39 anatomy",s,e,.002f,amber);
+            }
+        }
+    }
+}
