@@ -27,7 +27,9 @@ namespace Neuralife.Integration
         public readonly float[] Noise=new float[23];
         Vector3 projected,lastGoal,tangent;
         bool allow,held,opening;
-        int phase;
+        int phase,nearPlane;
+        bool settle;
+        float elevation;
         public void Halt(string reason){foreach(var a in axes)a.Reset(reason);Limited=allow=false;}
         public static Vector3 Project(Vector3 active,Vector3 separation,float slip,bool recovery)
         {
@@ -41,7 +43,7 @@ namespace Neuralife.Integration
             return corrected;
         }
         public void Begin(int ms,int state,int pads,bool owner,bool open,bool released,float slip,
-            Vector3 separation,Vector3 desired,Vector3 goal,Vector3 actual)
+            Vector3 separation,Vector3 desired,Vector3 goal,Vector3 actual,float anchorY=float.NaN)
         {
             phase=state;Limited=false;opening=open||released;
             int fingers=0;for(int i=1;i<5;i++)fingers+=(pads>>i)&1;
@@ -52,7 +54,18 @@ namespace Neuralife.Integration
             LagMm=1000*Vector3.Dot(goal-actual,tangent);
             OffMm=1000*Vector3.ProjectOnPlane(goal-actual,tangent).magnitude;
             bool recovering=axes[0].on||axes[1].on||axes[2].on;
-            projected=allow&&held&&Stage>=4?Project(desired,separation,slip,recovering):desired;
+            // The spring sees the new wrist before the cup moves. Anticipate its
+            // separation with the same 0.18 integrator and the existing 3.5 mm warning.
+            float imminent=(separation+desired*.18f).magnitude-.005f;
+            projected=allow&&held&&Stage>=4?Project(desired,separation,Mathf.Max(slip,imminent),recovering):desired;
+            // Only in BCup, after transport and with confirmed support. The wrist
+            // sensor can be offset from the grip anchor. The surface is y=0 in this
+            // sandbox. No access to future rows, scores, ownership writes or table flags.
+            bool low=Stage>=4&&owner&&(pads&1)!=0&&fingers>=3&&!opening&&(state==7||state==8)
+                &&Mathf.Abs(goal.y)<=.00035f&&Mathf.Abs(anchorY)<.012f;
+            nearPlane=low?nearPlane+1:0;
+            elevation=anchorY;
+            settle=nearPlane>=6;
         }
         public float Next(int j,float actual,float goal,float previous,float moved,float raw,bool permitted,
             out float active,out float aid)
@@ -61,6 +74,19 @@ namespace Neuralife.Integration
             float entry=j<3?.0018f:.017f,exit=j<3?.0007f:.006f;
             if(Stage>=1)entry=Mathf.Max(entry,3*Noise[j]);
             active=raw;aid=0;
+            if(settle&&j==1&&permitted&&error*previous>=0&&elevation>.00004f){
+                // Damped vertical correction, bounded by both remaining travel and
+                // the ordinary velocity budget. User reversal and release always win.
+                a.own=moved-a.delivered;a.raw=raw;a.removed=0;
+                a.gain=Mathf.MoveTowards(a.gain,Mathf.Clamp(Cap,0,.55f),.12f);
+                a.demand=-elevation*a.gain;
+                aid=-Mathf.Min(-a.demand,Mathf.Max(0,Budget-Mathf.Abs(raw)));
+                float ownStep=Mathf.Clamp(raw*.18f,-d,d);
+                float step=Mathf.Max(-elevation,ownStep+aid*.18f);
+                aid=(step-ownStep)/.18f;
+                a.request=aid;a.delivered=step-ownStep;a.why="surface";a.on=true;
+                return actual+step;
+            }
             if(!allow||!permitted||error*previous<0)
             {
                 a.Reset(opening?"release":!allow?"phase/support":"reverse/disabled");a.raw=raw;

@@ -126,7 +126,7 @@ namespace Neuralife.Integration
             bool open=f.command=="OPEN",withdraw=held&&open;
             limited=false;
             adaptive?.Begin(ms,phase,pads,held,open,released,lastObservation?.slip??0,hand+offset-position,
-                (goal-hand)*(pausedEffort?0:strength),goal,hand);
+                (goal-hand)*(pausedEffort?0:strength),goal,hand,held?hand.y+offset.y:float.NaN);
             progress?.Begin(phase,pads,held,open,released,lastObservation?.slip??0,hand+offset-position);
             var a=Vector3.zero;var b=Vector3.zero;
             for(int k=0;k<3;k++){
