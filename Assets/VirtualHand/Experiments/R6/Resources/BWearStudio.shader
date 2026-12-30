@@ -14,6 +14,7 @@ Shader "Neuralife/B Wear Studio"
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_instancing
             #include "UnityCG.cginc"
             struct app {
                 float4 vertex:POSITION;
@@ -21,18 +22,23 @@ Shader "Neuralife/B Wear Studio"
                 float2 uv:TEXCOORD0;
                 float2 uv2:TEXCOORD1;
                 float4 color:COLOR;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
             };
             struct v2f {
                 float4 pos:SV_POSITION;
                 float3 normal:TEXCOORD0;
                 float4 uv:TEXCOORD1;
                 float4 tint:COLOR;
+                UNITY_VERTEX_OUTPUT_STEREO
             };
             sampler2D _Skin, _Arm;
             half _Metallic, _Glossiness, _Forearm;
             half4 _Color;
             v2f vert(app v) {
                 v2f o;
+                UNITY_SETUP_INSTANCE_ID(v);
+                UNITY_INITIALIZE_OUTPUT(v2f,o);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 o.pos=UnityObjectToClipPos(v.vertex);
                 o.normal=mul((float3x3)UNITY_MATRIX_IT_MV,v.normal);
                 o.uv=float4(v.uv,v.uv2);
@@ -40,6 +46,7 @@ Shader "Neuralife/B Wear Studio"
                 return o;
             }
             half4 frag(v2f p):SV_Target {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(p);
                 half3 n=normalize(p.normal);
                 half3 albedo=tex2D(_Skin,p.uv.xy).rgb;
                 if(_Forearm>.5) {

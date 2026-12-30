@@ -1,0 +1,5 @@
+{
+    "name":"Neuralife.H39XR",
+    "references":["Neuralife.R6","Neuralife.VirtualHand.BareHandFreedom","UnityEngine.UI"],
+    "autoReferenced":false
+}

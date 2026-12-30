@@ -2,6 +2,9 @@
   "name": "Neuralife.R6.Editor",
   "references": [
     "Neuralife.R6",
+    "Neuralife.H39XR",
+    "Neuralife.VirtualHand.BareHandFreedom",
+    "Neuralife.VirtualHand.BareHandFreedom.Editor",
     "Neuralife.Rehab",
     "Neuralife.VirtualHand.PhysicalGrasp",
     "Neuralife.InspireG2",
