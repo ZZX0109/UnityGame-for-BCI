@@ -9,7 +9,8 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'BiomechanicsLab'))
-from arm_lab import from_unity, evaluate
+from arm_lab import evaluate
+from validated_return import attach
 from arm_chain import Profile
 
 def digest(path):
@@ -64,7 +65,8 @@ def verify(root):
         'pose':{'prediction':{'hasWristPosePrediction':True},'noPose':{'hasPose':False},'trunk':{'trunkMode':1},
                 'invalid':{'isValid':False},'degrees':{'angleUnit':'deg'},'shoulder':{},'wrongAxis':{},
                 'clavicle':{},'nan':{},'absentRate':{},'oldSchema':{'schemaVersion':4}},
-        'load':{'absent':{},'unknown':{},'nan':{},'duplicated_q':{},'revisionMismatch':{},'noSupport':{}}
+        'load':{'absent':{},'unknown':{},'nan':{},'duplicated_q':{},'revisionMismatch':{},'noSupport':{},
+                'shared':{},'unknownTip':{},'secondHand':{'sharedLoad':True},'table':{}}
     }
     test=root/'Rejected'
     test.mkdir(exist_ok=True)
@@ -90,11 +92,14 @@ def verify(root):
             if name=='duplicated_q':sample['frames'][0]['q_rad']=[0]*7
             if name=='revisionMismatch':sample['frames'][1]['revision']=0
             if name=='noSupport':del sample['frames'][0]['support_n']
+            if name=='shared':sample['shared_by_hands']=True
+            if name=='unknownTip':sample['tip_frame']='unknown'
+            if name=='table':sample['frames'][0]['table_reaction_n']=6.
             tmp=test/'mutation.ndjson'
             tmp.write_text('\n'.join(map(json.dumps,data)))
             sample['motion_sha256']=digest(tmp) if name!='digest' else '0'*64
             try:
-                from_unity(sample,tmp,Profile())
+                attach(sample,tmp,Profile())
                 evaluate(sample,Profile())
             except (ValueError,TypeError,KeyError) as exc:
                 rows.append([name,'pose only',str(exc)])
