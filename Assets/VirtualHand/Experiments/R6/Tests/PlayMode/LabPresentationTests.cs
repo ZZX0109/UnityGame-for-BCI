@@ -105,6 +105,30 @@ namespace Neuralife.R6.Tests
                         foreach(var r in root.GetComponentsInChildren<SkinnedMeshRenderer>())
                             if(r.enabled && r.sharedMesh && r.sharedMesh.vertexCount>1000)body=true;
                         Assert.IsTrue(body,"No seated avatar on page "+page);
+                        int hands=0;
+                        foreach(var renderer in root.GetComponentsInChildren<Renderer>()){
+                            if(renderer.name!="Elena_L" && renderer.name!="Elena_R")continue;
+                            if(!renderer.enabled)continue;
+                            hands++;
+                            Mesh geometry;
+                            if(renderer is SkinnedMeshRenderer skinned){
+                                mesh.Clear();
+                                skinned.BakeMesh(mesh);
+                                geometry=mesh;
+                            }
+                            else geometry=renderer.GetComponent<MeshFilter>().sharedMesh;
+                            // Compare against the actual rendered seat, not the wrist pivot.
+                            var seat=System.Array.Find(root.GetComponentsInChildren<MeshRenderer>(),
+                                r=>Mathf.Abs(r.bounds.size.z-.458f)<.00001f && Mathf.Abs(r.bounds.size.y-.066f)<.00001f);
+                            Assert.NotNull(seat);
+                            int inside=0;
+                            var bounds=seat.bounds;
+                            foreach(var point in geometry.vertices)
+                                if(bounds.Contains(renderer.transform.TransformPoint(point)))inside++;
+                            Debug.Log($"[R6] Page {page} {renderer.name} inside seat {inside}/{geometry.vertexCount}");
+                            Assert.AreEqual(0,inside,renderer.name+" intersects seat");
+                        }
+                        Assert.AreEqual(2,hands);
                     }
                 }
             }

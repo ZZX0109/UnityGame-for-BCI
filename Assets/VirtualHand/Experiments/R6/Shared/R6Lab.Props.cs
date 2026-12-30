@@ -112,10 +112,10 @@ namespace Neuralife.R6
 
         void Seat(Vector3 hip){
             Vector3 center=hip+new Vector3(0,-.108f,-.043f);
-            Box(center,new Vector3(.49f,.066f,.458f),Slate,Quaternion.identity);
-            Box(center-Vector3.up*.040f,new Vector3(.48f,.023f,.45f),Ink,Quaternion.identity);
+            Box(center,new Vector3(.28f,.066f,.458f),Slate,Quaternion.identity);
+            Box(center-Vector3.up*.040f,new Vector3(.274f,.023f,.45f),Ink,Quaternion.identity);
             for(int i=-1;i<=1;i+=2){
-                var back=center+new Vector3(i*.202f,0,.189f);
+                var back=center+new Vector3(i*.119f,0,.189f);
                 var front=back-Vector3.forward*.378f;
                 var rearFoot=back+new Vector3(0,-.4f,.012f);
                 var foreFoot=front+new Vector3(0,-.4f,-.012f);
@@ -123,7 +123,7 @@ namespace Neuralife.R6
                 Rod(foreFoot,front,.032f,Steel);
                 Rod(rearFoot,foreFoot,.031f,Ink);
             }
-            Box(center+new Vector3(0,.306f,.189f),new Vector3(.45f,.245f,.046f),Slate,Quaternion.identity);
+            Box(center+new Vector3(0,.306f,.189f),new Vector3(.335f,.245f,.046f),Slate,Quaternion.identity);
         }
         void Brace(Vector3 shoulder,Vector3 e,Vector3 w){
             var side=Vector3.right;
