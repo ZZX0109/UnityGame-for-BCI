@@ -94,7 +94,7 @@ public class Arm7ContactTests
                             H39DeliveryTests.Geometry(p,$"{tag}-{id:D2}-{i:D3}");
                             m.Update(5);
                         }
-                        target.BakeMesh(skin,false);
+                        target.BakeMesh(skin,true);
                         var verts=skin.vertices;
                         var mat=target.transform.localToWorldMatrix;
                         using var bytes=new MemoryStream();
@@ -125,5 +125,58 @@ public class Arm7ContactTests
             }
         }finally{BWearPreview.Release(skin);}
         Assert.Zero(faults,"See contact-samples.csv for every individual mechanism fault.");
+    }
+    static float ValidateSkin(SkinnedMeshRenderer target,Mesh baked,bool accountForScale)
+    {
+        // Independent CPU skinning of selected original vertices prevents applying the
+        // imported mesh object's scale twice (notably 0.152 and mirrored transforms).
+        target.BakeMesh(baked,accountForScale);
+        var mesh=target.sharedMesh;
+        var src=mesh.vertices;var weights=mesh.boneWeights;
+        var delta=new Vector3[src.Length];
+        for(int i=0;i<mesh.blendShapeCount;i++){
+            float w=target.GetBlendShapeWeight(i);
+            if(w==0)continue;
+            Assert.AreEqual(1,mesh.GetBlendShapeFrameCount(i));
+            mesh.GetBlendShapeFrameVertices(i,0,delta,null,null);
+            for(int j=0;j<src.Length;j++)src[j]+=delta[j]*(w/mesh.GetBlendShapeFrameWeight(i,0));
+        }
+        var bp=mesh.bindposes;
+        var bones=target.bones;
+        var transforms=bones.Select((b,i)=>b?b.localToWorldMatrix*bp[i]:Matrix4x4.identity).ToArray();
+        var pts=baked.vertices;var mat=target.transform.localToWorldMatrix;
+        float worst=0;var tri=mesh.triangles;
+        for(int j=0;j<tri.Length;j+=113){
+            int n=tri[j];
+            var w=weights[n];
+            Vector3 At(int i)=>transforms[i].MultiplyPoint3x4(src[n]);
+            var world=w.weight0*At(w.boneIndex0)+w.weight1*At(w.boneIndex1)+w.weight2*At(w.boneIndex2)+w.weight3*At(w.boneIndex3);
+            worst=Mathf.Max(worst,1000*Vector3.Distance(world,mat.MultiplyPoint3x4(pts[n])));
+        }
+        return worst;
+    }
+    [Test] public void ConfirmBakeUnits()
+    {
+        using var file=new StreamWriter(Path.Combine(Arm7Tests.Root,"skin-units.csv"));
+        file.WriteLine("side,size,pose,part,xScale,falseErrorMm,trueErrorMm");
+        var baked=new Mesh();
+        float worst=0;
+        try{
+            foreach(bool left in new[]{false,true})for(int size=0;size<3;size++){
+                using var p=new BWearPreview(left,0,size,true);
+                foreach(int id in new[]{0,6,7,8,9}){
+                    var q=new float[20];H39Motion.Demonstration(id,q);
+                    p.Animate(0,0,0,q,H39Motion.Wrist(id));
+                    p.ShapeByPose(1,new[]{true,true,true},true,q,0);
+                    for(int j=0;j<3;j++){
+                        var target=p.Visuals[j].Target;
+                        var off=ValidateSkin(target,baked,false);var on=ValidateSkin(target,baked,true);
+                        file.WriteLine(Invariant($"{(left?"L":"R")},{"SML"[size]},{id},{j},{target.transform.lossyScale.x:R},{off:R},{on:R}"));
+                        worst=Mathf.Max(worst,on);
+                    }
+                }
+            }
+        }finally{BWearPreview.Release(baked);}
+        Assert.Less(worst,.01f);
     }
 }
