@@ -123,8 +123,15 @@ namespace Neuralife.R6.Tests
                             Assert.NotNull(seat);
                             int inside=0;
                             var bounds=seat.bounds;
-                            foreach(var point in geometry.vertices)
-                                if(bounds.Contains(renderer.transform.TransformPoint(point)))inside++;
+                            // The left hand is GPU-only in the player. Inspect its source
+                            // from the Editor without changing the importer or copying a rig.
+                            using var data=UnityEditor.MeshUtility.AcquireReadOnlyMeshData(geometry);
+                            using var vertices=new Unity.Collections.NativeArray<Vector3>(
+                                data[0].vertexCount,Unity.Collections.Allocator.Temp);
+                            data[0].GetVertices(vertices);
+                            Assert.AreEqual(geometry.vertexCount,vertices.Length);
+                            for(int j=0;j<vertices.Length;j++)
+                                if(bounds.Contains(renderer.transform.TransformPoint(vertices[j])))inside++;
                             Debug.Log($"[R6] Page {page} {renderer.name} inside seat {inside}/{geometry.vertexCount}");
                             Assert.AreEqual(0,inside,renderer.name+" intersects seat");
                         }
