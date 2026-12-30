@@ -20,4 +20,13 @@
 
 ## 复测所需的外部文件
 
-详细机械手需在获准的本地验证副本中，从项目根运行 python -B Tools/InspireG2/fetch_model.py。该工具按 G2Sources.json 逐个比对指纹，依赖上游固定 revision 01adf773a116709357e265b987664b4a0349bedd 等，只在本机生成 G2Geometry.bytes。测试恢复了 36 个来源文件。主工作树和 Windows 候选保留代理网格。原始工具回归向量从 r4/bci-motor-control-lab 的 Tools/InspireG2/EvidenceR2 至 EvidenceR6 读取到独立目录。不要把模型缓存、试次文件或设备标识重新上传。
+Windows 编辑器和独立程序共用本机 `%LOCALAPPDATA%\Neuralife\Models` 中的授权模型。缺失或校验不通过时隐藏对应部件并给出提示，保留关节、碰撞和抓握计算。七轴臂的碰撞代理只供手动开启诊断，默认隐藏。
+
+|文件|来源与校验|SHA256|
+|---|---|---|
+|G2Geometry.bytes|RH5 右手 32 个 STL，按 G2Sources.json 和 G2Model.json 核验|255834CC908F62432D662F304BB6B7733BB024DF2669EE4E5C5A97D5C9463403|
+|ArmGeometry.bytes|天工行者 DEX 右臂 7 个 STL，按 ArmModel.json 的关节顺序核验|52EDF57273779AAF87500CE4AD2D8D2D115E70F5827BC7E155CF090887057F5B|
+
+仅在获准的本地验证副本中从项目根按需运行 `python -B Tools/InspireG2/fetch_model.py` 和 `python -B Tools/InspireG2/fetch_arm.py`。工具使用上游固定 revision 01adf773a116709357e265b987664b4a0349bedd 等，结果生成在该副本的 `Assets/VirtualHand/Experiments/InspireG2/Resources`。将校验后的两个文件存至上述本机目录，保持交付工程的 Assets 不含模型缓存。
+
+原始工具回归向量从 r4/bci-motor-control-lab 的 Tools/InspireG2/EvidenceR2 至 EvidenceR6 读取到独立目录。不要把模型缓存、试次文件或设备标识重新上传。

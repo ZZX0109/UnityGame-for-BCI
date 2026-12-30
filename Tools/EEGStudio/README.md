@@ -8,7 +8,7 @@
 
 ## 统一工程配置
 
-Windows 版本来自 codex/eeg-studio 的 33a364af，与机械臂模块共用 FK、限位和碰撞检查。可选 G2Geometry.bytes 与 ArmGeometry.bytes 仅由本机授权提供，缺失时界面明确显示简化模型。禁止将代理网格视为实物。
+Windows 版本来自 codex/eeg-studio 的 33a364af，与机械臂模块共用 FK、限位和碰撞检查。RH5 和七轴臂只加载经校验的授权网格。缺少文件时界面提示未加载。详见[本机模型配置](../../Docs/Integration/DEVICE_SUPPORT.md)。
 
 在启动 Unity 或程序前设置 STUDIO_PYTHON 为本机获准的 CPython 3.12 x64 环境 python.exe 的绝对路径。编辑器默认读取 Tools/EEGStudio/runtime，Windows 程序默认读取程序旁的 Signal 目录。可用 STUDIO_SIGNAL 指向包含 worker.py 和同级模块的本机绝对目录。不设置 STUDIO_PYTHON 时使用解码目录内的 python.exe。不自动联网、安装依赖或下载数据。
 

@@ -7,7 +7,7 @@
 
 | 时间 | 操作 | 观察 |
 |---|---|---|
-| 0–30 秒 | 在 RH5 场景选择右上角“机械臂联动”。先用“整臂”，右键转视角，滚轮缩放 | 右上肩部为固定端，橙线是关节轴，蓝绿色圆片是初次放置参考点。切换“五指抓取”可用自由腕对照 |
+| 0–30 秒 | 在 RH5 场景选择右上角“机械臂联动”。先用“整臂”，右键转视角，滚轮缩放 | 右上肩部为固定端，点“轴线”显示橙色关节轴，蓝绿色圆片是初次放置参考点。切换“五指抓取”可用自由腕对照 |
 | 30–60 秒 | 保持默认 44 mm 圆柱，点“复位并录制”，等待物体落稳后点“一键抓取”。降到指尖时切“近景”，抬升后切“腕侧”，结束时点“停止录制” | 五指负载连续满足后才离桌。经历三轴转腕、回正、落桌、松指、撤离。看右栏工件中心、中心升高和落点差。橙色触区表示受载，八区有效位表示通道可用性 |
 | 60–90 秒 | 点“导出 CSV”，再点“原样回放”。暂停和单步后点“目标重算” | 回放重现记录，重算从新 Session 读取输入、校准和工况。两者均可切换视角 |
 | 90–120 秒 | 重新进入联动，选“细腰”。观察五指闭合、搬运。途中点“中途接管”，进入“末端”后左拖平移，Shift 加左拖旋转，滑杆可精调 XYZ 和 Rx/Ry/Rz | 接管从当时反馈开始。抓取中心与手根是不同旋转枢轴。目标影强调期望，实体由实际臂角决定。可关闭目标影 |
@@ -20,7 +20,7 @@
 
 ## 物理与数据边界
 
-- 模型来自 [天工行者 DEX 整机](https://github.com/luckylhf/Tienkung_Dex_Model_All/blob/01adf773a116709357e265b987664b4a0349bedd/urdf/tiangong3_inspire.urdf)及[独立右手](https://github.com/luckylhf/Tienkung_Dex_Model_All/blob/01adf773a116709357e265b987664b4a0349bedd/Inspire_RH5DG2/RH5DG2_R/urdf/RH5DG2_R.urdf)。[导入工具](fetch_arm.py)锁定两个 URDF 与七个 STL 摘要。网格只在本地构建，Git 提交配置和导入工具。源许可及厂商权利见 [Sources](Sources.md)，公开再分发网格或含网格的程序前需确认。缺少网格时以简化代理显示。
+- 模型来自 [天工行者 DEX 整机](https://github.com/luckylhf/Tienkung_Dex_Model_All/blob/01adf773a116709357e265b987664b4a0349bedd/urdf/tiangong3_inspire.urdf)及[独立右手](https://github.com/luckylhf/Tienkung_Dex_Model_All/blob/01adf773a116709357e265b987664b4a0349bedd/Inspire_RH5DG2/RH5DG2_R/urdf/RH5DG2_R.urdf)。[导入工具](fetch_arm.py)锁定两个 URDF 与七个 STL 摘要。网格只在本地构建，Git 提交配置和导入工具。源许可及厂商权利见 [Sources](Sources.md)，公开再分发网格或含网格的程序前需确认。统一 Windows 版也可运行 `Neuralife.exe -g2-arm` 直接进入联动。缺少网格时只提示缺失，详见[本机模型配置](../../Docs/Integration/DEVICE_SUPPORT.md)。
 - 腰基座固定于 (−0.48, 0.35, 0.28) m，旋转单位阵，右臂根到第七轴按 URDF 原点和轴连乘。示意支架只供定位。安装矩阵由 F→H、H→P 和 S→P 逆变换连乘，合成位移 (0, 0, −0.0365) m，旋转 Rz(π/2)Rx(π)。Z 向上，米、弧度、四元数 xyzw，显示统一用 FK.World。挂接参数见 ArmModel.json。
 - 末端先由目标中心减旋转后的截面偏心求手根，亦可直接输入手根。逆安装求法兰。世界角误差取最短弧旋转向量，权重 0.13 m，阻尼 0.003，最多 48 次迭代。前一实际角热启动，冷启动另做冗余姿态筛选。臂端软件限速取 URDF 与 2.8 rad/s 较小值，常规加速度上限 32 rad/s²，碰撞和失效停步立即清零。未模拟电机扭矩闭环。
 - 手根、指腹碰撞和渲染共用执行限速及碰撞检查后的七轴 FK。关节扫掠按总角步长 ≤0.004 rad 细分。连杆胶囊采样间隔 ≤9 mm，半径外加 4.5 mm。相邻件共享关节，J5 与 J7 只排除靠腕连接两端各 20 mm，法兰与手连接处不互检。桌面、孔框、挡板、非邻接臂段和手部样点按代理判定。腕臂碰撞属于近似检测，工件仍使用原三角网格与约 1 ms 物理子步、法向和摩擦冲量、重力。允许指腹负载，未对整个手臂做逐三角形柔性接触。
@@ -31,4 +31,4 @@
 
 使用 Unity Test Runner 执行 EditMode 的 ArmTrials 和 PlayMode 的 ArmFaultTests、ArmSceneTests。测试结果目录为 Results/InspireG2。额外检查可用
 `python Tools/InspireG2/verify_record.py Assets/VirtualHand/Experiments/InspireG2/Resources/G2Model.json <本机机械臂录制.jsonl>`。
-关节运动和代理显示可在未导入高精度网格时使用。需要独立的精细碰撞或网格验收时，先核对本地授权模型和摘要。缺少网格的结果不代表原厂网格测量。
+关节运动不依赖精细网格。“碰撞代理”开关只控制诊断图层，关闭后继续计算碰撞。碰撞代理与精细表面的间距应独立评估。

@@ -84,8 +84,14 @@ namespace Neuralife.G2
             for(int i=0;i<7;i++)if(Btn(322+80*i,15,77,modes[i],i==(int)source))
             {if(i==2)LoadDB(db,true);else if(i==0&&DexterityWorld.Transfer(setup.arena)){setup=new Setup();ResetView(24,false);Switch(Feed.Manual);}else Switch((Feed)i);}
 
-            T(245,15,view.detailed?"原始网格":"简化模型",13,amber,79);
+            T(245,15,view.detailed?"原始网格":"网格未加载",13,amber,79);
             bool arm=setup.arm||shown?.version==7;
+            if(!view.detailed||arm&&!view.meshes){
+                string missing=arm&&!view.meshes?(view.detailed?"ArmGeometry.bytes":"ArmGeometry.bytes 和 G2Geometry.bytes"):"G2Geometry.bytes";
+                Box(340,112,580,66,ink);
+                T(355,116,missing+" 缺失或版本不符",15,amber,550);
+                T(355,142,@"请检查本机 %LOCALAPPDATA%\Neuralife\Models，仿真计算仍在运行。",14,Color.white,550);
+            }
             bool five=setup.arena==Arena.Adaptive&&!arm||shown?.version==6;
             bool handling=FingerWalk.Active(setup.arena)||shown?.version==5;
             if(Btn(882,15,85,"掌内碰撞",!arm&&!five&&!handling&&setup.arena!=Arena.None)){StartArena(Arena.Palm);return;}

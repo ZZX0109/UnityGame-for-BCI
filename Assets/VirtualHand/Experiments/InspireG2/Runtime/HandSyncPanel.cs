@@ -54,7 +54,8 @@ namespace Neuralife.G2
             Text(x+16,138,name,21,Color.white);
             if(values!=null)
             {
-                GUI.DrawTexture(new Rect(x+29,170,336,336),targets[i]);
+                if(i==2&&!Detailed)Text(x+44,316,"RH5 详细模型未加载 · 仅显示仿真数据",16,gold);
+                else GUI.DrawTexture(new Rect(x+29,170,336,336),targets[i]);
                 Bars(i,x+18,values,goal);
             }
             else
@@ -69,7 +70,7 @@ namespace Neuralife.G2
                 Text(x+16,575,$"{(load.geometry_valid?State(load):"几何无效")}    高度 {load.height_mm:F1} mm    滑移 {slip}",15,Color.white);
             }
             else Text(x+16,575,i==0?"拇 → 小指，每指四路":i==1?"图片拟合 · 压力和传感器读回未提供":
-                Detailed?"原始网格 · 8 区模拟触觉":"简化视图 · 8 区模拟触觉",14,muted);
+                Detailed?"原始网格 · 8 区模拟触觉":"无网格 · 8 区模拟触觉",14,muted);
         }
 #if UNITY_STANDALONE && !UNITY_EDITOR
         System.Collections.IEnumerator Start()

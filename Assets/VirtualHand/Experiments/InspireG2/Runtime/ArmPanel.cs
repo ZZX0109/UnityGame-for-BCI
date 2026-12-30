@@ -51,7 +51,7 @@ namespace Neuralife.G2
             var s=live?setup:shown.setup;
             var f=shown?.solid;var a=f?.arm;
             T(23,75,"天工行者 DEX    /    右臂",17,teal);
-            T(23,104,view.meshes?"7 轴   +   RH5DG2   ·   原始臂网格":"7 轴   +   RH5DG2   ·   简化连杆",14,muted);
+            T(23,104,view.meshes?"7 轴   +   RH5DG2   ·   原始臂网格":"七轴臂网格未加载",14,view.meshes?muted:amber);
             string[] tabs={"末端","臂轴","手指","故障"};
             for(int i=0;i<4;i++)if(Btn(22+i*70,141,66,tabs[i],armTab==i))armTab=i;
             GUI.enabled=live&&a!=null;
