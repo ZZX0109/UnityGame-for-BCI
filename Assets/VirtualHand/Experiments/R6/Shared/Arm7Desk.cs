@@ -36,6 +36,7 @@ namespace Neuralife.Integration
         public void Close()
         {
             if(disposed)return;
+            Debug.Log("[Arm7] closed / frame "+Time.frameCount);
             disposed=true;playing=false;ReleaseRig();if(font)BWearPreview.Release(font);font=null;
             if(gameObject)BWearPreview.Release(gameObject);
         }
@@ -290,6 +291,7 @@ namespace Neuralife.Integration
                         }
                     }
                 }
+                T(43,142,host?host.revision.Substring(0,Math.Min(host.revision.Length,14)):"B   /   Standalone",12,Dim);
                 if(tab==2)Policies();
                 else if(tab==1)Assembly();
                 else if(quality==0)Loads();
@@ -335,9 +337,11 @@ namespace Neuralife.Integration
         {
             if(!Path.IsPathRooted(folder)||Directory.Exists(folder))throw new IOException("new capture directory required");
             Directory.CreateDirectory(folder);
+            Debug.Log("[Arm7] recording "+folder);
             Application.runInBackground=true;
             yield return null;yield return null;
             IEnumerator Shot(string name){
+                if(disposed){Debug.LogError("[Arm7] recording interrupted");Application.Quit(2);yield break;}
                 yield return new WaitForEndOfFrame();
                 var image=ScreenCapture.CaptureScreenshotAsTexture();
                 File.WriteAllBytes(Path.Combine(folder,name+".png"),image.EncodeToPNG());
@@ -386,10 +390,18 @@ namespace Neuralife.Integration
             var args=Environment.GetCommandLineArgs();
             if(!args.Contains("-arm7"))return;
             var desk=FindObjectOfType<UnifiedDesk>();if(!desk)return;
+            Application.runInBackground=true;
+            desk.StartCoroutine(Launch(desk,args));
+        }
+        static IEnumerator Launch(UnifiedDesk desk,string[] args)
+        {
+            // Initial focus and sceneLoaded notifications precede the independent review session.
+            for(int i=0;i<4;i++)yield return null;
             desk.OpenDual(1);
             var board=desk.Panel.OpenArm7();
+            Debug.Log("[Arm7] EX02 ready "+board.run.SourceHash+" / "+desk.revision);
             int n=Array.IndexOf(args,"-arm7Film");
-            if(n>=0&&n+1<args.Length)board.StartCoroutine(board.Film(args[n+1]));
+            if(n>=0&&n+1<args.Length)yield return desk.StartCoroutine(board.Film(args[n+1]));
         }
 #endif
     }

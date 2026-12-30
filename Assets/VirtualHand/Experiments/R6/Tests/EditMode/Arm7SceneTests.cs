@@ -10,7 +10,14 @@ public class Arm7SceneTests
         const string path="Assets/VirtualHand/Experiments/R6/Arm7Review.unity";
         if(File.Exists(path)){
             var original=EditorSceneManager.OpenScene(path,UnityEditor.SceneManagement.OpenSceneMode.Single);
-            try{Assert.IsTrue(System.Array.Exists(original.GetRootGameObjects(),x=>x.GetComponent<Arm7Desk>()));}
+            try{
+                var root=System.Array.Find(original.GetRootGameObjects(),x=>x.GetComponent<Arm7Desk>());
+                Assert.IsNotNull(root);
+                string dst=Path.ChangeExtension(path,"prefab");
+                if(!File.Exists(dst)&&System.Environment.GetEnvironmentVariable("ARM7_CREATE_SCENE")=="1")
+                    UnityEditor.PrefabUtility.SaveAsPrefabAsset(root,dst);
+                Assert.IsNotNull(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(dst));
+            }
             finally{EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);}
             return;
         }
