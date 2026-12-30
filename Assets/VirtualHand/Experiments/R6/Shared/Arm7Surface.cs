@@ -24,7 +24,7 @@ namespace Neuralife.Integration
             var go=new GameObject("B · 精细掌指显示"){layer=target.gameObject.layer};
             go.transform.SetParent(target.transform,false);
             replica=go.AddComponent<SkinnedMeshRenderer>();
-            replica.sharedMesh=Fine;replica.sharedMaterial=finish;
+            replica.sharedMesh=Fine;replica.sharedMaterial=donor;
             replica.bones=target.bones;replica.rootBone=target.rootBone;
             replica.localBounds=target.localBounds;replica.updateWhenOffscreen=true;
             replica.quality=SkinQuality.Bone4;

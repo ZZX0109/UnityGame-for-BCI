@@ -187,7 +187,7 @@ namespace Neuralife.Integration
             if(!opposed)return;
             Linkage.Fingers[4,0].parent.localRotation=savedThumb;
             Linkage.Fingers[3,0].localRotation=savedLittle;
-            opposed=false;
+            Linkage.Opposition=0;opposed=false;
         }
         // Extra opposition degrees of freedom for the B private demonstration only.
         // Rotate about the existing thumb saddle and little MCP. Do not scale digits,
@@ -201,6 +201,7 @@ namespace Neuralife.Integration
             savedThumb=thumb.localRotation;savedLittle=little.localRotation;opposed=true;
             var normal=Linkage.Frame*Vector3.forward*(Left?-1:1);
             float w=Mathf.SmoothStep(0,1,blend);
+            Linkage.Opposition=Mathf.Clamp01(blend);
             float angle=22f*w;
             thumb.rotation=Quaternion.AngleAxis(-1.105f*w,Linkage.Frame*Vector3.right)*
                            Quaternion.AngleAxis(angle,normal)*thumb.rotation;

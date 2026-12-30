@@ -9,6 +9,7 @@ namespace Neuralife.Integration
         public float ThumbSpread,ThumbFlex,ThumbMcp;
         readonly float[] neutralCable=new float[3];
         public bool ShowRuler;
+        internal float Opposition;
         Mesh RoundSection()
         {
             int n=Level==0?10:Level==1?7:5;
@@ -43,7 +44,12 @@ namespace Neuralife.Integration
             ThumbSpread=Vector3.SignedAngle(Frame*Vector3.forward,b-a,above)*S;
             ThumbFlex=Vector3.Angle(c-b,tip-c);
             ThumbMcp=Vector3.Angle(b-a,c-b);
-            var socket=(b+c)/2+q*Vector3.up*.008f;
+            // The B-only saddle turns with the additional opposition DOF.
+            // Keep the distal normal anatomical. The three guides fan out along
+            // the saddle axis to clear the thenar eminence on the return too.
+            float roll=Detail?Mathf.SmoothStep(0,1,Mathf.InverseLerp(.5f,1,Opposition)):0;
+            q*=Quaternion.AngleAxis(S*(ShortSocket?50:45)*roll,Vector3.forward);
+            var socket=(b+c)/2+q*Vector3.up*(.008f+roll*(LongSocket?.0045f:.0035f));
             var cap=c+(tip-c)*.49f+r*new Vector3(-.001f*S,ShortSocket?.022f:.0195f,-.0085f);
             var axle=Frame*Vector3.right;
             if(draw)
@@ -63,7 +69,7 @@ namespace Neuralife.Integration
                 var eye=Centre+Frame*new Vector3(S*(-.060f-offset+k*.0015f),.012f,.005f+k*.004f);
                 // Stagger the outer small-size fairlead along the local saddle.
                 // This clears the middle cable through the full opposition arc.
-                var guide=socket+q*new Vector3(S*(k-1)*.006f,.013f,Detail&&ShortSocket&&k==2?-.002f:0);
+                var guide=socket+q*new Vector3(S*(k-1)*.006f,.013f,(Detail&&ShortSocket&&k==2?-.002f:0)-.003f*k*roll);
                 var ferrule=cap+r*new Vector3(S*(k-1)*.006f,.011f,0);
                 float length=1000*((feed-eye).magnitude+(eye-guide).magnitude+(guide-ferrule).magnitude);
                 if(!draw){neutralCable[k]=length;continue;}

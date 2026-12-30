@@ -258,6 +258,7 @@ namespace Neuralife.Integration
                 gesture=i;Seek(100);
             }
             if(preview==null)return;
+            if(mode<2){T(783,420,"对照模式    /    选择五指或整臂查看机械读数",15,Dim);return;}
             var m=preview.Linkage;
             T(783,420,$"滑座  mm      {string.Join("     ",m.Chains.Select(x=>x.Valid?x.Stroke.ToString("F2"):"超限"))}");
             T(783,448,$"拇指  °        CMC {m.ThumbSpread:F1}     MCP {m.ThumbMcp:F1}     IP {m.ThumbFlex:F1}");
@@ -378,7 +379,7 @@ namespace Neuralife.Integration
                 }else if(tab==2){T(44,538,"腕目标偏差   /   50 mm",15,Gold);T(320,538,"滑移   /   4 mm",15,Aqua);}
                 else T(44,538,"装配检查    /    模拟几何    ·    无负荷推断    ·    不驱动原生手",15,Dim);
                 if(tab!=1&&quality==0)Chart();
-                if(tab==1&&preview!=null)T(44,596,$"当前网格  {preview.Linkage.Triangles:N0} 三角面     ·    {preview.Linkage.Draws} 渲染器     ·    点击拆解复位检查各独立部件",17);
+                if(tab==1&&mode>=2&&preview!=null)T(44,596,$"当前网格  {preview.Linkage.Triangles:N0} 三角面     ·    {preview.Linkage.Draws} 渲染器     ·    点击拆解复位检查各独立部件",17);
                 if(tab==1&&mode==3&&!explode){
                     for(int z=0;z<6;z++){
                         var zone=(H39Mount.Zone)(1<<z);
