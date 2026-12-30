@@ -90,6 +90,10 @@ public class Arm7ContactTests
                         p.Animate(0,0,0,q,H39Motion.Wrist(id));
                         p.ShapeByPose(1,areas,true,q,0);
                         m.Update(5);if(m.Fault!="")faults++;
+                        if(Environment.GetEnvironmentVariable("ARM7_VERIFY_CABLES")=="1"&&i%5==0&&i<=80){
+                            H39DeliveryTests.Geometry(p,$"{tag}-{id:D2}-{i:D3}");
+                            m.Update(5);
+                        }
                         target.BakeMesh(skin,false);
                         var verts=skin.vertices;
                         var mat=target.transform.localToWorldMatrix;

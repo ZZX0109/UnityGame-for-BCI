@@ -34,7 +34,12 @@ namespace Neuralife.Integration
             var above=Frame*Vector3.up;
             var outward=(radial+.32f*above).normalized;
             var q=Quaternion.LookRotation(c-b,outward);
-            var r=Quaternion.LookRotation(tip-c,outward);
+            // Transfer the previous shell normal as the distal axis approaches
+            // the radial up-vector. A raw look-at can reverse all three clamp lanes.
+            var tangent=(tip-c).normalized;
+            float weight=Detail?Mathf.SmoothStep(0,1,Mathf.InverseLerp(.62f,.90f,Mathf.Abs(Vector3.Dot(tangent,outward)))):0;
+            var dorsal=Quaternion.FromToRotation(c-b,tangent)*(q*Vector3.up);
+            var r=Quaternion.LookRotation(tip-c,Vector3.Lerp(outward,dorsal,weight));
             ThumbSpread=Vector3.SignedAngle(Frame*Vector3.forward,b-a,above)*S;
             ThumbFlex=Vector3.Angle(c-b,tip-c);
             ThumbMcp=Vector3.Angle(b-a,c-b);
