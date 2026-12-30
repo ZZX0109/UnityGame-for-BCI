@@ -1,6 +1,6 @@
 {
     "name": "Neuralife.Rehab",
     "rootNamespace": "Neuralife.Rehab",
-    "references": ["Neuralife.Mobility"],
+    "references": ["Neuralife.Mobility", "Neuralife.VirtualHand.Runtime"],
     "autoReferenced": false
 }

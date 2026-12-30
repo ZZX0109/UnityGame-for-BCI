@@ -98,12 +98,24 @@ namespace Neuralife.Rehab
             int y=Airborne?170:284;
             c.Box(180,338,440,12);
             c.Box(400-Width*2000,y-54,Width*4000,108,Gold);
+            bool showHuman = c.HandModels && Model==0;
+            if(showHuman)
+            {
+                // Show the constrained opening, not the command that contact blocked.
+                c.Hand(107,204,171,1,System.Numerics.Quaternion.Identity,
+                    1-(Aperture-Current.Min)/(Current.Max-Current.Min),White);
+                c.Label(16,321,"右手示意 · 开度映射",Blue,16);
+            }
             for(int i=0;i<Joints.Length;i++)
             {
                 int s=i==0?-1:1;
                 double x=400+s*Aperture*2000;
-                c.Line(400,66,x+s*40,y-100,Blue,10);
-                c.Line(x+s*40,y-100,x,y-45+i*17,Mint,12);c.Dot(x,y-45+i*17,8,Contact?Red:White);
+                if(!showHuman)
+                {
+                    c.Line(400,66,x+s*40,y-100,Blue,10);
+                    c.Line(x+s*40,y-100,x,y-45+i*17,Mint,12);
+                }
+                c.Dot(x,y-45+i*17,8,Contact?Red:White);
             }
             c.Label(22,15,Current.Name+"    "+Num(1000*Aperture)+" mm     "+(Contact?"接触":"未接触"));
             c.Label(22,380,"通用模型假设    /    单一开度输入    /    "+State);

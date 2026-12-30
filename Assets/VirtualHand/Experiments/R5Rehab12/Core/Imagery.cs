@@ -120,10 +120,18 @@ namespace Neuralife.Rehab
             c.Label(32,24,State+"    "+Last+" ms    "+Condition+"    "+(Assist>0?"辅助开":"辅助关"));
             double cx=400+Offset*1200*(1-Assist.Value);
             c.Box(360,175,80,100,Gold);
+            if(c.HandModels && Condition!="imagine")
+            {
+                // Only the aperture already applied by Tick is displayed.
+                // Do not synthesize finger motion from prompts or predictions.
+                c.Hand(644,209,195,1,System.Numerics.Quaternion.Identity,1-Aperture/.095,White);
+                c.Label(531,339,"右手示意 · 开度 "+Num(1000*Aperture)+" mm",Blue,16);
+            }
             for(int i=-1;i<=1;i+=2)
             {
                 double x=cx+i*Aperture*670;
-                c.Line(x,160,x,295,Mint,18);c.Line(x,295,cx,340,Mint,18);
+                c.Line(x,160,x,295,Mint,18);
+                if(!c.HandModels || Condition=="imagine") c.Line(x,295,cx,340,Mint,18);
             }
             c.Label(42,100,State=="cue"?"提示  "+Cue:"输入  "+(Prediction??"—"),Blue,24);
             c.Box(40,390,720,8);c.Box(40,390,720*Clamp(Last/1000.0),8,Mint);

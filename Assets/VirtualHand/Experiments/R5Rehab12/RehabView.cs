@@ -34,6 +34,8 @@ namespace Neuralife.Rehab
         {
             if(Current!=null && !Current.Done && !Current.Locked) Send("exit");
             playlist=null; trial++; began=Now;
+            if (pedals!=null && module!="M01") ReleasePedals();
+            unavailable=false;
             Current=Catalog.All[module](); last=""; ResetDevice();
         }
         partial void ResetDevice();
@@ -68,7 +70,7 @@ namespace Neuralife.Rehab
             ResetTrial(); Current.Playback=true; playlist=Catalog.Keys(example?Current.Demo:Current.Fault); cursor=0; due=Now;
         }
         void OnApplicationFocus(bool focus) { if (!focus && Current!=null) Send("loss"); }
-        void OnDisable() { if(Current!=null) Send("exit"); }
+        void OnDisable() { ReleaseHands(); ReleasePedals(); if(Current!=null) Send("exit"); }
         void OnDestroy() { if(circle) Destroy(circle); ReleaseDevice(); }
         void Update()
         {
@@ -103,6 +105,7 @@ namespace Neuralife.Rehab
                 case "box": RectFill(new Rect(x,y,w,h),m.Tint);break;
                 case "dot": RectFill(new Rect(x-w,y-w,2*w,2*w),m.Tint,circle);break;
                 case "text": Text(x,y,m.Text,m.Tint,(int)m.Size,824-x);break;
+                case "hand": PaintHand(m,x,y);break;
                 case "line":
                     var original=GUI.matrix;
                     Vector2 v=new Vector2(w+24-x,h+104-y);
@@ -127,8 +130,9 @@ namespace Neuralife.Rehab
             Text(24,16,Current.Id+"    "+Current.Title,Canvas.White,30);
             Text(24,60,"R5    /    "+Current.Source+"    /    "+Current.Condition+"    /    "+Current.State+"    #"+trial,Canvas.Mint);
             Text(850,22,"操作    /    模拟研究",Canvas.Gold,24,330);
-            canvas.Items.Clear(); Current.Draw(canvas);
-            foreach(var mark in canvas.Items) Paint(mark);
+            canvas.Items.Clear(); BeginHands(Event.current.type==EventType.Repaint); Current.Draw(canvas);
+            if (!(Current is Pedals p) || !DrawPedals(p))
+                foreach(var mark in canvas.Items) Paint(mark);
             Text(24,562,last,Current.Reason==null?Canvas.Mint:Canvas.Red,21);
             Text(24,600,Current.Locked?"已停止 · 复位后才能重新开始":Current.Done?"本轮结束 · 可复位重试":"目标  "+(Current.Target??"—")+"    |    Esc 停止",Canvas.White);
             Text(24,650,warn.Length>0?warn:file,Canvas.Blue,14);

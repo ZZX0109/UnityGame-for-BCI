@@ -102,10 +102,19 @@ namespace Neuralife.Rehab
             void Hand(Pose p,string tint)
             {
                 double x=400+p.P.X*1100,y=380-p.P.Y*900;
+                if (c.HandModels)
+                {
+                    c.Hand(x,y,155,Done && Bilateral ? 1 : -1,p.Q,0,tint);
+                    c.Dot(x,y,5,tint);
+                    return;
+                }
                 c.Dot(x,y,27,tint);
                 var d=Vector3.Transform(Vector3.UnitY,p.Q);
                 c.Line(x,y,x+d.X*74,y-d.Y*74,tint,12);
             }
+            if(c.HandModels)
+                c.Label(25,51,(Done && Bilateral ? "右手" : "左手") + " · 静态手型，仅表示位置与朝向" +
+                    (Done ? "    黄 · 目标    绿 · 显示" : ""),White,16);
             if(Done) Hand(Expected,Gold);
             Hand(Display,Mint);
             if(Done)c.Label(26,380,"匹配误差   "+Num(Metrics["errorMm"])+" mm    /    "+Num(Metrics["errorDeg"])+"°");

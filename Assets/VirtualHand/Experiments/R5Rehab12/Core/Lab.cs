@@ -75,7 +75,17 @@ namespace Neuralife.Rehab
     public sealed class Canvas
     {
         public const string Mint="50E2BA", Gold="FFC272", Blue="82B9FF", Ink="182F42", White="F2F7FB", Red="FF8279";
-        public struct Mark { public string Type, Tint, Text; public double X,Y,W,H,Size; }
+        public struct Mark
+        {
+            public string Type, Tint, Text;
+            public double X,Y,W,H,Size;
+            internal System.Numerics.Quaternion Rotation;
+            internal int Side;
+        }
+        // The headless renderer retains the existing geometric annotations.
+        internal bool HandModels { get; set; }
+        internal void Hand(double x,double y,double length,int side,System.Numerics.Quaternion rotation,double closure,string color)
+            => Items.Add(new Mark { Type="hand",X=x,Y=y,W=length,H=closure,Side=side,Rotation=rotation,Tint=color });
         public readonly List<Mark> Items = new List<Mark>();
         public void Line(double x,double y,double x2,double y2,string color=Blue,double width=4)
             => Items.Add(new Mark{Type="line",X=x,Y=y,W=x2,H=y2,Tint=color,Size=width});

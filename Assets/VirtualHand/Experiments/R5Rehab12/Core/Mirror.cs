@@ -34,6 +34,7 @@ namespace Neuralife.Rehab
         public int CalibrationMs;
         bool limited,confirmed, opened, turned, released, contact;
         float weight=.5f, curl;
+        float rawGrip, oppositeGrip;
         int unexpected;
         Vector3 Start => new Vector3(Width*.5f*Side+Plane,0,.1f);
         Vector3 Cup => Start + new Vector3(0,0,.24f);
@@ -51,7 +52,7 @@ namespace Neuralife.Rehab
         {
             Target=Side<0?"left":"right";
             Raw=Display=new Pose(Start,Quaternion.Identity); Other=Raw.Reflect(Plane);
-            Holding=confirmed=opened=turned=contact=released=false; Assist=0; curl=0; State="neutral";
+            Holding=confirmed=opened=turned=contact=released=false; Assist=0; rawGrip=oppositeGrip=curl=0; State="neutral";
         }
         // Convert an observed source-local bone into the destination bind frame, then limit.
         public static Quaternion Bone(Quaternion source,Quaternion sourceBind,Quaternion targetBind,bool thumb)
@@ -70,6 +71,7 @@ namespace Neuralife.Rehab
             { Missing=true; Halt("tracking");return; }
             if (side!=Side) { Halt("side_changed");return; }
             Raw=active; Other=opposite;
+            rawGrip=grip; oppositeGrip=otherGrip;
             float w=Condition=="mirror"?1:Condition=="blend"?weight:Condition=="intent" && confirmed?weight:0;
             Assist=w;
             var mirrored=Other.Reflect(Plane);
@@ -116,9 +118,15 @@ namespace Neuralife.Rehab
         {
             c.Line(400,20,400,410,Ink); c.Label(24,12,"身体中线  /  蓝 · 原始   绿 · 输出   黄 · 目标");
             c.Dot(400+Cup.X*950,380-Cup.Z*800,34,Gold);
-            void Hand(Pose p,int s,string color)
+            void Hand(Pose p,int s,string color,float observed)
             {
                 double x=400+p.P.X*950,y=380-p.P.Z*800;
+                if (c.HandModels)
+                {
+                    c.Hand(x,y,99,s,p.Q,observed,color);
+                    c.Dot(x,y,5,color);
+                    return;
+                }
                 c.Dot(x,y,22,color);
                 for (int i=0;i<5;i++)
                 {
@@ -128,7 +136,9 @@ namespace Neuralife.Rehab
                     c.Line(x,y,x+v.X*75,y-v.Y*75,color,7);
                 }
             }
-            Hand(Raw,Side,Blue); Hand(Other,-Side,Blue); Hand(Display,Side,Mint);
+            Hand(Raw,Side,Blue,rawGrip); Hand(Other,-Side,Blue,oppositeGrip); Hand(Display,Side,Mint,curl);
+            if (c.HandModels)
+                c.Label(25,356,Side < 0 ? "输出左手 · 蓝为双侧输入" : "输出右手 · 蓝为双侧输入",Mint,16);
             c.Label(25,388,"输入 "+Condition+"   辅助 "+Num(Assist)+"   主动 "+Num(Metrics.TryGetValue("rawDeg",out var deg)?deg:null)+"°");
         }
     }

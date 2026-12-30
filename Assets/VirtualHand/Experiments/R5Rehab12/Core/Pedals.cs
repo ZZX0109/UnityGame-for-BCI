@@ -13,10 +13,12 @@ namespace Neuralife.Rehab
         public sealed class Contact
         {
             public bool Down, Qualified;
+            internal double? HeightM { get; private set; }
             public double StartX,Slip;
             public int Start,Duration;
             public string Feed(int ms,double height,double x)
             {
+                HeightM=height;
                 if(!Down)
                 {
                     if(height>.004) return "swing";
@@ -27,7 +29,7 @@ namespace Neuralife.Rehab
                 if(Duration>=90 && Slip<=.025) Qualified=true;
                 return Qualified?"hold":"down";
             }
-            public void Reset() {Down=Qualified=false;}
+            public void Reset() {Down=Qualified=false;HeightM=null;}
         }
         public readonly Contact[] Front={new Contact(),new Contact()},Heel={new Contact(),new Contact()};
         public int Hits,Errors,Required=2,Expected,Attempts;
