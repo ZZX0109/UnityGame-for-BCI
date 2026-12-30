@@ -174,10 +174,34 @@ namespace Neuralife.Integration
             }
             catch{Dispose();throw;}
         }
+        Quaternion savedThumb,savedLittle;
+        bool opposed;
+        void ResetOpposition()
+        {
+            if(!opposed)return;
+            Linkage.Fingers[4,0].parent.localRotation=savedThumb;
+            Linkage.Fingers[3,0].localRotation=savedLittle;
+            opposed=false;
+        }
+        // Extra opposition degrees of freedom for the B private demonstration only.
+        // Rotate about the existing thumb saddle and little MCP. Do not scale digits,
+        // change the source avatar, override a user trace or translate the tips.
+        public void Oppose(float blend)
+        {
+            ResetOpposition();
+            if(blend<=0)return;
+            var thumb=Linkage.Fingers[4,0].parent;
+            var little=Linkage.Fingers[3,0];
+            savedThumb=thumb.localRotation;savedLittle=little.localRotation;opposed=true;
+            var normal=Linkage.Frame*Vector3.forward*(Left?-1:1);
+            float angle=15f*Mathf.SmoothStep(0,1,blend);
+            thumb.rotation=Quaternion.AngleAxis(angle,normal)*thumb.rotation;
+            little.rotation=Quaternion.AngleAxis(-.5f*angle,normal)*little.rotation;
+        }
         // Only the independent hand controls are driven here. The hardware reads the settled transforms.
         public void Pose(float[] controls,Quaternion turn)
         {
-            BHandRig.Check(controls);
+            ResetOpposition();BHandRig.Check(controls);
             var rotation=frame*turn*Quaternion.Inverse(frame);
             wrist.localRotation=Quaternion.Inverse(wrist.parent.rotation)*rotation*wrist.parent.rotation*rest;
             driver.SetControls(controls);

@@ -115,6 +115,7 @@ namespace Neuralife.Integration
                 if(side==2){partner=new BWearPreview(true,0,fit,true);partner.Linkage.Detail=true;}
             }
             var p=preview;
+            float opposition=0;
             if(tab==2){
                 var t=trial.paths[policy][index];
                 p.Animate(0,0,0,t.q,t.wrist);
@@ -124,6 +125,7 @@ namespace Neuralife.Integration
                 float u=Mathf.SmoothStep(0,1,Mathf.Min(index,Count-1-index)*2.65f/Mathf.Max(1,Count-1));
                 for(int i=0;i<20;i++)q[i]=Mathf.Lerp(from[i],to[i],u);
                 if(tab==0)p.ReplayArm(Frame,q);else p.Animate(0,0,0,q,H39Motion.Wrist(gesture));
+                if(gesture==8){opposition=u;p.Oppose(u);}
                 p.ShapeByPose(1,areas,true,q,0);
             }
             p.Station=views[view];p.Exploded=explode;p.OnlyStock=explode;p.HideSkin=!skin;
@@ -135,6 +137,7 @@ namespace Neuralife.Integration
                     var f=new Arm7.Frame{side=1,q_rad=Frame.q_rad};
                     partner.ReplayArm(f,q);
                 }else partner.Animate(0,0,0,q,Quaternion.identity);
+                if(opposition>0)partner.Oppose(opposition);
                 p.PairView(partner,mode>=2);return;
             }
             int render=mode==0?0:mode==1?1:mode==2?(inspect?6:5):(inspect?8:7);

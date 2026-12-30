@@ -89,6 +89,7 @@ public class Arm7ContactTests
                         float blend=Mathf.SmoothStep(0,1,Mathf.Min(i,200-i)*2.65f/200f);
                         for(int j=0;j<20;j++)q[j]=Mathf.Lerp(from[j],to[j],blend);
                         p.Animate(0,0,0,q,H39Motion.Wrist(id));
+                        if(id==8)p.Oppose(blend);
                         p.ShapeByPose(1,areas,true,q,0);
                         m.Update(5);if(m.Fault!="")faults++;
                         if(Environment.GetEnvironmentVariable("ARM7_VERIFY_CABLES")=="1"&&i%5==0&&i<=80){
