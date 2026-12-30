@@ -87,7 +87,11 @@ public class H39FilmTests
             }
             Shoot(p,"Pair",i);
             CollectionAssert.AreEqual(r0,p.BoneState());CollectionAssert.AreEqual(l0,left.BoneState());
-            Assert.AreNotEqual(p.Linkage.Palm,left.Linkage.Palm);
+            Assert.AreNotSame(p.Linkage.Palm,left.Linkage.Palm);
+            Assert.AreNotEqual(p.Linkage.Palm.GetInstanceID(),left.Linkage.Palm.GetInstanceID());
+            Assert.True(p.Linkage.Palm.IsChildOf(p.Linkage.Upper));
+            Assert.True(left.Linkage.Palm.IsChildOf(left.Linkage.Upper));
+            Assert.False(left.Linkage.Palm.IsChildOf(p.Linkage.Upper));
         }
     }
     [Test]

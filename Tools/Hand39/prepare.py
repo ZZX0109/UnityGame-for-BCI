@@ -53,6 +53,9 @@ for finger,g in enumerate(groups):
         assert all(abs(abs(cur[a]-cur[b])-abs(points[a]-points[b]))<.03 for a,b in edges)
 v,f=ps[3]
 f=f[v[f,1].min(axis=1)>-.01]
+# Remove the unused tall mounting ear above the little-finger slot.
+c=v[f].mean(axis=1)
+f=f[~((c[:,0]>29)&(c[:,1]>3.5)&(c[:,2]<-10))]
 # Remove orphan faces at the cut strap tabs.
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components

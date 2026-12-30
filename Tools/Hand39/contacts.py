@@ -23,6 +23,7 @@ def load(file):
 
 def site(a):
     if a.startswith('D'):return a[:2]
+    if a.startswith('Thumb'):return 'thumb'
     if a.startswith('Cable'):return 'thumb'
     if a.startswith('H39_'):
         i=int(a[4:])
