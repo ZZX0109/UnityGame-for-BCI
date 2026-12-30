@@ -147,22 +147,33 @@ namespace Neuralife.Integration
             return dir;
         }
         void OnGUI(){if(owner==null&&run!=null)Draw();}
-        void Box(Rect r,Color c){var old=GUI.color;GUI.color=c;GUI.DrawTexture(r,Texture2D.whiteTexture);GUI.color=old;}
+        Arm7Canvas capture;
+        void Box(Rect r,Color c){if(capture!=null){capture.Fill(r,c);return;}var old=GUI.color;GUI.color=c;GUI.DrawTexture(r,Texture2D.whiteTexture);GUI.color=old;}
         GUIStyle Style(int size,Color c,bool bold=false){
             var style=new GUIStyle(GUI.skin.label){font=font,fontSize=size,fontStyle=bold?FontStyle.Bold:FontStyle.Normal,alignment=TextAnchor.MiddleLeft,clipping=TextClipping.Clip,wordWrap=false};
             style.normal.textColor=c;return style;
         }
         void T(float x,float y,string s,int size=15,Color? c=null,float w=1220,bool strong=false)
-            =>GUI.Label(new Rect(x,y,w,27),s,Style(size,c??Pale,strong));
+        {
+            var rect=new Rect(x,y,w,27);
+            if(capture!=null)capture.Label(rect,s,size,c??Pale,false,strong);
+            else GUI.Label(rect,s,Style(size,c??Pale,strong));
+        }
         bool B(float x,float y,float w,string s,bool on=false)
         {
             var rect=new Rect(x,y,w,30);
+            if(capture!=null){
+                capture.Fill(rect,on?Aqua:new Color(.133f,.204f,.28f));
+                capture.Label(rect,s,14,on?Ink:Color.white,true,on);return false;
+            }
             Box(rect,on?Aqua:rect.Contains(Event.current.mousePosition)?new Color(.2f,.32f,.45f):new Color(.133f,.204f,.28f));
             var st=Style(14,on?Ink:Color.white,on);st.alignment=TextAnchor.MiddleCenter;
             GUI.Label(rect,s,st);return GUI.Button(rect,"",GUIStyle.none);
         }
         void Line(Vector2 p,Vector2 q,float width,Color col){
-            var old=GUI.matrix;var d=q-p;
+            var d=q-p;
+            if(capture!=null){capture.Fill(new Rect(p.x,p.y,d.magnitude,width),col,null,-Mathf.Atan2(d.y,d.x)*Mathf.Rad2Deg);return;}
+            var old=GUI.matrix;
             GUIUtility.RotateAroundPivot(Mathf.Atan2(d.y,d.x)*Mathf.Rad2Deg,p);
             Box(new Rect(p.x,p.y,d.magnitude,width),col);GUI.matrix=old;
         }
@@ -179,7 +190,7 @@ namespace Neuralife.Integration
                 return metric==0?f.activation[n]:metric==1?f.fatigue[n]:metric==2?f.force_n[n]/400:
                     k==0?f.unassisted_nm[axis]/12:f.required_nm[axis]/12;
             }
-            if(Event.current.type!=EventType.Repaint)return;
+            if(capture==null&&Event.current.type!=EventType.Repaint)return;
             for(int k=0;k<2;k++)for(int i=lo+1;i<=hi;i++)
                 Line(new Vector2(X(i-1),Y(Value(i-1,k))),new Vector2(X(i),Y(Value(i,k))),2,k==0?Gold:Aqua);
             Box(new Rect(X(index),574,2,95),Color.white);
@@ -244,9 +255,9 @@ namespace Neuralife.Integration
         public void Draw()
         {
             if(disposed||run==null)return;
-            var matrix=GUI.matrix;
+            var matrix=capture!=null?Matrix4x4.identity:GUI.matrix;
             float scale=Mathf.Min(Screen.width/1280f,Screen.height/800f);
-            GUI.matrix=Matrix4x4.TRS(new Vector3((Screen.width-scale*1280)/2,(Screen.height-scale*800)/2,0),Quaternion.identity,Vector3.one*scale);
+            if(capture==null)GUI.matrix=Matrix4x4.TRS(new Vector3((Screen.width-scale*1280)/2,(Screen.height-scale*800)/2,0),Quaternion.identity,Vector3.one*scale);
             try{
                 Box(new Rect(0,0,1280,800),Ink);
                 T(28,14,"NEURALIFE    /    ARM 7",21,Color.white,300,true);
@@ -278,10 +289,11 @@ namespace Neuralife.Integration
                     if(B(1074,60,175,"跳到终止帧"))Seek(Count-1);
                 }
                 Box(new Rect(26,104,728,415),Card);Box(new Rect(766,104,486,415),Card);
-                if(Event.current.type==EventType.Repaint&&seen!=Time.frameCount){seen=Time.frameCount;Guard(BuildPose);}
+                if(capture!=null)BuildPose();
+                else if(Event.current.type==EventType.Repaint&&seen!=Time.frameCount){seen=Time.frameCount;Guard(BuildPose);}
                 var region=new Rect(28,106,724,392);
                 if(quality!=2&&preview!=null){
-                    GUI.DrawTexture(region,preview.Image);
+                    if(capture==null)GUI.DrawTexture(region,preview.Image);else capture.Fill(region,Color.white,preview.Image);
                     if(labels&&tab==1&&mode>=2&&side!=2){
                         foreach(var item in preview.Linkage.Items){
                             if(!item.Key.StartsWith("H39_"))continue;
@@ -319,19 +331,23 @@ namespace Neuralife.Integration
                 if(B(240,685,85,"2.00 s"))Seek(tab==2?200:Array.FindIndex(run.Rows,f=>f.t_s>=2));
                 float sec=tab==2?index*.01f:(float)Frame.t_s;
                 T(347,686,$"{sec:F2} s   /   {index+1} · {Count}",15,Color.white);
-                int next=Mathf.RoundToInt(GUI.HorizontalSlider(new Rect(523,693,504,22),index,0,Count-1));
+                if(capture!=null){
+                    Box(new Rect(523,698,504,3),Dim);
+                    Box(new Rect(523+500f*index/(Count-1),693,5,14),Aqua);
+                }
+                int next=capture!=null?index:Mathf.RoundToInt(GUI.HorizontalSlider(new Rect(523,693,504,22),index,0,Count-1));
                 if(next!=index)Seek(next);
                 if(B(1046,685,86,"截图")){Directory.CreateDirectory(Output);ScreenCapture.CaptureScreenshot(Path.Combine(Output,DateTime.Now.ToString("yyyyMMdd-HHmmssfff")+".png"));}
                 if(B(1141,685,109,"本机导出"))Guard(()=>note=Export());
                 if(tab==0){
                     T(29,727,"L1 文件",14,Dim);
-                    importPath=GUI.TextField(new Rect(109,726,639,28),importPath);
+                    if(capture!=null)T(109,726,Path.GetFileName(importPath),14);else importPath=GUI.TextField(new Rect(109,726,639,28),importPath);
                     if(B(758,725,112,"导入结果"))Guard(()=>Import(importPath.Trim('"')));
                     if(B(879,725,130,"清空并复位")){Source(0);Seek(100);}
                     if(B(1018,725,230,"打开本地数据目录")){Directory.CreateDirectory(Output);Application.OpenURL(new Uri(Output).AbsoluteUri);}
                 }
                 T(28,762,string.IsNullOrEmpty(note)?"B    /    合成轨迹与工程参数    ·    上臂和前臂按角色重定向    ·    不代表实测肌电或康复效果":note,14,Dim);
-            }finally{GUI.matrix=matrix;}
+            }finally{if(capture==null)GUI.matrix=matrix;}
         }
         public IEnumerator Film(string folder)
         {
@@ -340,12 +356,17 @@ namespace Neuralife.Integration
             Debug.Log("[Arm7] recording "+folder);
             Application.runInBackground=true;
             yield return null;yield return null;
+            using var recorder=new Arm7Canvas(font);
             IEnumerator Shot(string name){
                 if(disposed){Debug.LogError("[Arm7] recording interrupted");Application.Quit(2);yield break;}
-                yield return new WaitForEndOfFrame();
-                var image=ScreenCapture.CaptureScreenshotAsTexture();
-                File.WriteAllBytes(Path.Combine(folder,name+".png"),image.EncodeToPNG());
-                BWearPreview.Release(image);yield return null;
+                // A minimized player has no usable swap-chain pixels. Render the same
+                // controls and the live camera texture to a private Unity canvas instead.
+                capture=recorder;
+                try{
+                    capture.Begin();Draw();
+                    capture.Save(Path.Combine(folder,name+".png"));
+                }finally{capture=null;}
+                yield return null;
             }
             Source(0);Tab(0);Seek(100);
             yield return Shot("at-2s");
@@ -377,8 +398,11 @@ namespace Neuralife.Integration
             for(int i=0;i<42;i++){Seek(i*4);yield return Shot($"both-{i:D3}");}
             Source(0);Tab(0);axis=0;metric=0;
             for(int i=0;i<50;i++){Seek(i*4);yield return Shot($"arm-{i:D3}");}
+            Seek(100);bare=false;yield return Shot("support");bare=true;yield return Shot("without");bare=false;
             var saved=Export();Debug.Log("[Arm7] fixed shoulder export "+saved);
-            Tab(2);Compare(1);policy=3;
+            Tab(2);Compare(1);
+            for(int k=0;k<4;k++){policy=k;Seek(Math.Min(235,Count-1));yield return Shot("policy-"+k);}
+            policy=3;
             for(int i=0;i<56;i++){Seek(i*10);yield return Shot($"flow-{i:D3}");}
             Seek(225);yield return Shot("v2");Debug.Log("[Arm7] trial export "+Export());
             Debug.Log("[Arm7] film complete");Application.Quit(0);
