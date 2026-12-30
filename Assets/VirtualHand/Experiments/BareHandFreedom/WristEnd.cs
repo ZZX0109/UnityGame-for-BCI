@@ -41,10 +41,16 @@ namespace Neuralife.VirtualHand
                     var v=local.MultiplyPoint3x4(vertices[i])-origin;
                     float d=Vector3.Dot(v,axis);
                     if(d<=-.027f)continue;
-                    float t=Mathf.Clamp01((d+.027f)/.038f);
-                    float s=Mathf.Clamp01((d-.007f)/.040f);
+                    // Finish narrowing at the wrist joint. A slow taper
+                    // beyond it keeps the heel from swelling above the stem.
+                    const float heelSpan=.026f, wristSpan=.042f;
+                    const float heelWidth=.258f, heelDepth=.316f;
+                    const float endWidth=.022f, endDepth=.143f;
+                    float t=Mathf.Clamp01((d+.027f)/heelSpan);
+                    float s=Mathf.Clamp01((d-.005f)/wristSpan);
                     float q=t*t*(3-2*t), r=s*s*(3-2*s);
-                    float a=1-q*(.218f+.042f*r), b=1-q*(.282f+.176f*r);
+                    float dw=heelWidth+endWidth*r, dh=heelDepth+endDepth*r;
+                    float a=1-q*dw, b=1-q*dh;
                     float x=Vector3.Dot(v,width), y=Vector3.Dot(v,depth);
                     float z=cap && d>.034f ? 12f/37f : 1f;
                     var shift=(a-1)*x*width+(b-1)*y*depth+(z-1)*(d-.034f)*axis;
@@ -54,9 +60,9 @@ namespace Neuralife.VirtualHand
                     // Keep the imported smooth normals on both UV islands.
                     var n=normalIn.MultiplyVector(normals[i]);
                     float nx=Vector3.Dot(n,width)/a, ny=Vector3.Dot(n,depth)/b;
-                    float dq=6*t*(1-t)/.038f, dr=6*s*(1-s)/.040f;
-                    float da=-dq*(.218f+.042f*r)-q*.042f*dr;
-                    float db=-dq*(.282f+.176f*r)-q*.176f*dr;
+                    float dq=6*t*(1-t)/heelSpan, dr=6*s*(1-s)/wristSpan;
+                    float da=-dq*dw-q*endWidth*dr;
+                    float db=-dq*dh-q*endDepth*dr;
                     float nz=(Vector3.Dot(n,axis)-x*da*nx-y*db*ny)/z;
                     normals[i]=normalOut.MultiplyVector(width*nx+depth*ny+axis*nz).normalized;
                 }

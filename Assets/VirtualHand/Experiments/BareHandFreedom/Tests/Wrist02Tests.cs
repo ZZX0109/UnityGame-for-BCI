@@ -257,6 +257,11 @@ namespace Neuralife.VirtualHand.Tests
                         Debug.Log($"[WristContour] left={left} mm={mm} size={section:F3} palmVerticesChanged={changed}");
                         Assert.That(section.x,Is.InRange(32f,62f));
                         Assert.That(section.y,Is.InRange(21f,38f));
+                        if(mm==0)
+                        {
+                            Assert.Less(section.x,55f,"Wrist root is still too wide.");
+                            Assert.Less(section.y,33f,"Wrist root is still too thick.");
+                        }
                         Assert.Less(section.x,last.x);
                         Assert.Less(section.y,last.y);
                         last=section;
