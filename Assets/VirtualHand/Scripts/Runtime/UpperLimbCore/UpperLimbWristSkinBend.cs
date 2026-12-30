@@ -126,10 +126,12 @@ namespace Neuralife.VirtualHand.UpperLimb
             trackedFrame = Time.frameCount;
         }
 
-        void LateUpdate()
+        internal void RefreshInitialBend()
         {
             if (IsBound && trackedFrame != Time.frameCount) UpdateBendBones();
         }
+
+        void LateUpdate() => RefreshInitialBend();
 
         void UpdateBendBones()
         {

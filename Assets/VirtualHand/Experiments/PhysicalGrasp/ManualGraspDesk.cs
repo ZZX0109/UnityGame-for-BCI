@@ -257,7 +257,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 sampler.handDriver = driver;
                 Samplers[i] = sampler;
             }
-            BindForearmSkin(rig);
+            BindForearmSkin(rig, out var leftBend, out var rightBend);
 
             _acrossBox=exchangeProp==2;
             Bodies = taskBodies ?? new PhysicalGraspBody[Props.Length];
@@ -322,16 +322,22 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             WorkArea=area;
             Root.SetActive(true);
+            Arms.PrepareInitialPose();
+            leftBend.RefreshInitialBend();
+            rightBend.RefreshInitialBend();
         }
 
-        void BindForearmSkin(GameObject rig)
+        void BindForearmSkin(GameObject rig, out UpperLimbWristSkinBend leftBend,
+            out UpperLimbWristSkinBend rightBend)
         {
             var skins = rig.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             var left = skins.Single(value => value.name == "Bare forearm skin L");
             var right = skins.Single(value => value.name == "Bare forearm skin R");
             var proximal = skins.Single(value => value.name == "Body");
-            left.gameObject.AddComponent<UpperLimbWristSkinBend>().Configure(Wrists[0]);
-            right.gameObject.AddComponent<UpperLimbWristSkinBend>().Configure(Wrists[1]);
+            leftBend = left.gameObject.AddComponent<UpperLimbWristSkinBend>();
+            rightBend = right.gameObject.AddComponent<UpperLimbWristSkinBend>();
+            leftBend.Configure(Wrists[0]);
+            rightBend.Configure(Wrists[1]);
             var twist = rig.AddComponent<UpperLimbForearmSkinTwist>();
             twist.controller = Arms;
             twist.leftForearmSkin = left;

@@ -283,11 +283,20 @@ namespace Neuralife.VirtualHand.UpperLimb
             romProfile = romProfile.UpgradeLegacy();
         }
 
+        // A desk may be rebuilt in the middle of a frame. Seed the same
+        // seated pose once, after Awake has cached the authored rest bones
+        // and before the new skin is rendered. No grant or input is advanced.
+        bool initialPoseApplied;
+        internal void PrepareInitialPose()
+        {
+            if (!initialPoseApplied && applyNaturalSeatedPoseOnStart && bodyController)
+                initialPoseApplied = bodyController.ApplyPose(FullBodyPoseController.PoseNaturalSeated);
+        }
+
         void Start()
         {
             ResolveReferences();
-            if (applyNaturalSeatedPoseOnStart && bodyController)
-                bodyController.ApplyPose(FullBodyPoseController.PoseNaturalSeated);
+            PrepareInitialPose();
             EnsureHandControlArrays();
             ResolveHandRoots();
             if (bodySpace)
