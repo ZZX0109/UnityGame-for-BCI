@@ -65,6 +65,8 @@ public class Arm7ContactTests
         string home=Arm7Tests.Root;
         using var manifest=new StreamWriter(Path.Combine(home,"contact-samples.csv"));
         manifest.WriteLine("side,size,pose,frame,alpha,otherDigit,proxyMm,cmc,mcp,ip,wire0,wire1,wire2,stroke4mm,fault");
+        using var anchors=new StreamWriter(Path.Combine(home,"saddle.csv"));
+        anchors.WriteLine("side,size,bone,x,y,z,rightX,rightY,rightZ,upX,upY,upZ,forwardX,forwardY,forwardZ");
         int faults=0;
         var areas=new[]{true,true,true};
         var skin=new Mesh();
@@ -89,7 +91,13 @@ public class Arm7ContactTests
                         float blend=Mathf.SmoothStep(0,1,Mathf.Min(i,200-i)*2.65f/200f);
                         for(int j=0;j<20;j++)q[j]=Mathf.Lerp(from[j],to[j],blend);
                         p.Animate(0,0,0,q,H39Motion.Wrist(id));
-                        if(id==8)p.Oppose(blend);
+                        if(id==8){
+                            p.Oppose(blend);
+                            if(i==100)foreach(var node in new[]{m.Fingers[4,0].parent,m.Fingers[4,0],m.Fingers[3,0],m.Fingers[4,3],m.Fingers[3,3]}){
+                                var pos=1000*node.position;var x=m.Frame*Vector3.right;var y=m.Frame*Vector3.up;var z=m.Frame*Vector3.forward;
+                                anchors.WriteLine(Invariant($"{side},{"SML"[size]},{node.name},{pos.x:R},{pos.y:R},{pos.z:R},{x.x:R},{x.y:R},{x.z:R},{y.x:R},{y.y:R},{y.z:R},{z.x:R},{z.y:R},{z.z:R}"));
+                            }
+                        }
                         p.ShapeByPose(1,areas,true,q,0);
                         m.Update(5);if(m.Fault!="")faults++;
                         if(Environment.GetEnvironmentVariable("ARM7_VERIFY_CABLES")=="1"&&i%5==0&&i<=80){

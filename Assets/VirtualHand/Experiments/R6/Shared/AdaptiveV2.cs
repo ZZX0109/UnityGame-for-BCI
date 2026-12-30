@@ -29,6 +29,7 @@ namespace Neuralife.Integration
         bool allow,held,opening;
         int phase,nearPlane;
         bool settle;
+        float descentRate;
         float elevation;
         public void Halt(string reason){foreach(var a in axes)a.Reset(reason);Limited=allow=false;}
         public static Vector3 Project(Vector3 active,Vector3 separation,float slip,bool recovery)
@@ -57,7 +58,7 @@ namespace Neuralife.Integration
             // The spring sees the new wrist before the cup moves. Anticipate its
             // separation with the same 0.18 integrator and the existing 3.5 mm warning.
             float imminent=(separation+desired*.18f).magnitude-.005f;
-            projected=allow&&held&&Stage>=4?Project(desired,separation,Mathf.Max(slip,imminent),recovering):desired;
+            projected=allow&&held&&Stage>=4?Project(desired,separation,Mathf.Max(slip,imminent>=.00390f?imminent:0),recovering):desired;
             // Only in BCup, after transport and with confirmed support. The wrist
             // sensor can be offset from the grip anchor. The surface is y=0 in this
             // sandbox. No access to future rows, scores, ownership writes or table flags.
@@ -72,17 +73,29 @@ namespace Neuralife.Integration
         {
             var a=axes[j];float error=goal-actual,d=Mathf.Abs(error);
             float entry=j<3?.0018f:.017f,exit=j<3?.0007f:.006f;
+            if(Stage>=2&&j>=3)exit=.012f;
+            if(Stage>=2&&j<3)exit=.001f;
             if(Stage>=1)entry=Mathf.Max(entry,3*Noise[j]);
             active=raw;aid=0;
-            if(settle&&j==1&&permitted&&error*previous>=0&&elevation>.00004f){
+            // Estimate voluntary descent from the actual unassisted signal. Use the
+            // predicted residual to avoid continuous intervention for fast, quiet trials.
+            if(j==1&&Mathf.Abs(error)>.0007f)descentRate=raw/error;
+            bool needsContact=descentRate<.56f || Mathf.Abs(elevation+error)>.00005f;
+            if(settle&&j==1&&permitted&&error*previous>=0&&needsContact&&elevation>.00004f){
                 // Damped vertical correction, bounded by both remaining travel and
                 // the ordinary velocity budget. User reversal and release always win.
                 a.own=moved-a.delivered;a.raw=raw;a.removed=0;
                 a.gain=Mathf.MoveTowards(a.gain,Mathf.Clamp(Cap,0,.55f),.12f);
+                // A sub-mm positive fluctuation after a settled downward approach
+                // is damped only while the goal stays in its calibrated noise band.
+                // Report rejected effort separately, never modify the input sample.
+                if(raw>0&&raw<.0007f){
+                    active=0;a.removed=raw*.18f;Limited=true;
+                }
                 a.demand=-elevation*a.gain;
                 aid=-Mathf.Min(-a.demand,Mathf.Max(0,Budget-Mathf.Abs(raw)));
-                float ownStep=Mathf.Clamp(raw*.18f,-d,d);
-                float step=Mathf.Max(-elevation,ownStep+aid*.18f);
+                float ownStep=Mathf.Clamp(active*.18f,-d,d);
+                float step=Mathf.Min(ownStep,Mathf.Max(-elevation,ownStep+aid*.18f));
                 aid=(step-ownStep)/.18f;
                 a.request=aid;a.delivered=step-ownStep;a.why="surface";a.on=true;
                 return actual+step;
