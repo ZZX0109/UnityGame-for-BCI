@@ -1,0 +1,14 @@
+{
+    "name": "Neuralife.LL01H02.Performance.Editor",
+    "rootNamespace": "Neuralife.LowerLimb.Editor",
+    "references": [
+        "Neuralife.LL01H02.Performance",
+        "Neuralife.VirtualHand.PhysicalGrasp",
+        "Unity.XR.Management",
+        "Unity.XR.Management.Editor",
+        "Unity.XR.OpenXR",
+        "Unity.XR.OpenXR.Features.PICOSupport"
+    ],
+    "includePlatforms": ["Editor"],
+    "autoReferenced": true
+}

@@ -145,7 +145,10 @@ namespace Neuralife.LowerLimb
             }
         }
 
-        Vector3 Step(float t)
+        Vector3 Step(float t)=>TreadmillStep(t,lift,stride,blend);
+
+        // Shared by the LL01 player and the H02 reproducible motion suite.
+        internal static Vector3 TreadmillStep(float t,float lift,float stride,float blend)
         {
             // Treadmill frame. Stance velocity exactly matches the moving grid.
             // Swing joins stance at the same velocity, with zero vertical takeoff speed.

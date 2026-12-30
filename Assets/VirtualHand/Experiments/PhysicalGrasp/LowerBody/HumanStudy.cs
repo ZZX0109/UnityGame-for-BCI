@@ -17,6 +17,18 @@ namespace Neuralife.LowerLimb
         readonly Quaternion[] previous=new Quaternion[2];
         readonly float[] timings=new float[360];
         static readonly string[] Trials={"stand","seated","lift","flex","extend","ankle","squat","walk","rise","ik","calibrated","limit","contact","cross","source","loss"};
+        // Keep the original columns, including left geometric knee angle and left
+        // limited flag. FK commands use the standing reference, not the bone angle.
+        internal const string StudyHeader="body,trial,frames,minSole_mm,maxSupportGap_mm,maxIKError_mm,maxThighStep_deg,maxKneeMismatch_deg,overlapFrames,knee_deg,limited,"+
+            "solver,kneeRequestedL_deg,kneeAppliedL_deg,kneeRequestedR_deg,kneeAppliedR_deg,limitMaskL,limitMaskR,limitedR,kneeGeometryR_deg";
+        internal static string StudyLegFields(LegChain left,LegChain right)
+        {
+            string F(float value)=>value.ToString("R",CultureInfo.InvariantCulture);
+            string Knee(LegChain leg)=>leg.hasFkSample?F(leg.requested[3])+","+F(leg.angles[3]):",";
+            string Mask(LegChain leg)=>leg.hasFkSample?leg.limitMask.ToString(CultureInfo.InvariantCulture):"";
+            var solver=left.hasFkSample==right.hasFkSample?(left.hasFkSample?"FK":"IK"):"mixed";
+            return FormattableString.Invariant($"{left.KneeFlexion:F3},{left.limited},{solver},{Knee(left)},{Knee(right)},{Mask(left)},{Mask(right)},{right.limited},{right.KneeFlexion:F3}");
+        }
         sealed class Probe : IBodySource
         {
             public bool valid;
@@ -48,7 +60,7 @@ namespace Neuralife.LowerLimb
             if(!recording)return;
             Directory.CreateDirectory(output);
             CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
-            File.WriteAllText(Path.Combine(output,"motion.csv"),"body,trial,frames,minSole_mm,maxSupportGap_mm,maxIKError_mm,maxThighStep_deg,maxKneeMismatch_deg,overlapFrames,knee_deg,limited\n");
+            File.WriteAllText(Path.Combine(output,"motion.csv"),StudyHeader+"\n");
             if(onHeadset)sequence=ShotCount+Trials.Length*2;
             QualitySettings.vSyncCount=0;
             if(!onHeadset)Application.targetFrameRate=-1;
@@ -145,7 +157,7 @@ namespace Neuralife.LowerLimb
             }
             if(LegsOverlap)overlapFrames++;
             if(frame!=60)return;
-            File.AppendAllText(Path.Combine(output,"motion.csv"),$"{variant},{task},61,{minFloor*1000:F3},{maxDrift*1000:F3},{maxError*1000:F3},{maxDelta:F3},{maxMismatch:F3},{overlapFrames},{legs[0].KneeFlexion:F3},{legs[0].limited}\n");
+            File.AppendAllText(Path.Combine(output,"motion.csv"),FormattableString.Invariant($"{variant},{task},61,{minFloor*1000:F3},{maxDrift*1000:F3},{maxError*1000:F3},{maxDelta:F3},{maxMismatch:F3},{overlapFrames},{StudyLegFields(legs[0],legs[1])}\n"));
             Advance();
         }
     }

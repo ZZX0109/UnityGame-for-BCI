@@ -1,0 +1,9 @@
+{
+    "name": "Neuralife.LL01H02.Performance",
+    "rootNamespace": "Neuralife.LowerLimb",
+    "references": [
+        "Neuralife.VirtualHand.PhysicalGrasp",
+        "UnityEngine.SpatialTracking"
+    ],
+    "autoReferenced": true
+}

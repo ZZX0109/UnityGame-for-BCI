@@ -31,6 +31,11 @@ namespace Neuralife.LowerLimb
     public class LegBinding
     {
         public Transform hip,knee,ankle,toe;
+        // Imported rigs can retain their authored names and axes.
+        public LegBinding(Transform hip, Transform knee, Transform ankle, Transform toe)
+        {
+            this.hip=hip; this.knee=knee; this.ankle=ankle; this.toe=toe;
+        }
         public LegBinding(Transform[] rig,int side)
         {
             Transform Bone(string name)=>rig.Single(t=>t.name==name+(side<0?"_l":"_r"));
@@ -49,10 +54,11 @@ namespace Neuralife.LowerLimb
         public void SetView(HumanView mode)
         {
             suit ??= surface.sharedMaterials;
-            gaze ??= eyes.sharedMaterials;
+            // Some FBXs pack eyes into the same multi-material skin.
+            if(eyes && eyes!=surface) gaze ??= eyes.sharedMaterials;
             var tint=mode==HumanView.Porcelain?matte:graphite;
             surface.sharedMaterials=mode==HumanView.Training?suit:Enumerable.Repeat(tint,suit.Length).ToArray();
-            eyes.sharedMaterials=mode==HumanView.Training?gaze:Enumerable.Repeat(tint,gaze.Length).ToArray();
+            if(eyes && eyes!=surface)eyes.sharedMaterials=mode==HumanView.Training?gaze:Enumerable.Repeat(tint,gaze.Length).ToArray();
         }
     }
 

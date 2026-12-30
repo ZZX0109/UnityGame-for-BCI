@@ -1,0 +1,630 @@
+{
+  "release": "LL01-H02",
+  "legacy": "f4c68351d2f2f33ead0650d0aa91c57c7f0977d4",
+  "vitruvian": {
+    "url": "https://github.com/Upliner/CharMorph-Vitruvian",
+    "commit": "c252d1fc7f00ba59d87b66b3d32fa3471fc6ee44",
+    "license": "CC0-1.0",
+    "licenseURL": "https://github.com/Upliner/CharMorph-Vitruvian/blob/c252d1fc7f00ba59d87b66b3d32fa3471fc6ee44/config.yaml",
+    "authors": "Sean Buckley (Shape,Morphs, Blendshapes, UVs, Textures, Rigging), Olaf Delgado-Friedrichs (Original Antonia Version, Topology), SirMaxim (Skin LUT), Upliner (Original Antonia Rigging), AgentA1CR (Node help, Eyebrows conversion), Benjamin McDonnell (Feedback), Mindfront (Orginal Eyebrow Geometry)",
+    "files": [
+      {
+        "file": "char.blend",
+        "bytes": 27534400,
+        "sha256": "7e9581c30b48f1409dfeec4a5ec0736014318fc8825ca6d4728f2b543bb02126"
+      },
+      {
+        "file": "config.yaml",
+        "bytes": 2477,
+        "sha256": "3a09ac1ba030d39fa90e67690bb280e5c85f2d623a170640720493b624bb92d6"
+      },
+      {
+        "file": "joints/Mixamo.npz",
+        "bytes": 11255,
+        "sha256": "e16ec46c8b0ed3975dd4d520554e2c84b6507c74433732e59b5029d8151a13a7"
+      },
+      {
+        "file": "morphs/L1/Default.npy",
+        "bytes": 898592,
+        "sha256": "88f288ccd5dddbfbde440993eeb120967e0b5702579c300548cd35ca985a42c4"
+      },
+      {
+        "file": "morphs/L2/Arms_Armpit_Loc_Z.npz",
+        "bytes": 35394,
+        "sha256": "ee26ddfa04b0961063bea153f1cbfb13c7b3d97bf29d41811ac930b21b43f45c"
+      },
+      {
+        "file": "morphs/L2/Arms_BicepSize.npz",
+        "bytes": 15088,
+        "sha256": "5de5c2c57197539d58e93cbafd1696ff502d7bac1c0efb83c9f30e165f190e72"
+      },
+      {
+        "file": "morphs/L2/Arms_Forearm_Girth.npz",
+        "bytes": 44806,
+        "sha256": "7bf0a3e63022251a74230bc78e6a8f426fb9bc0cf84ab08ce7522d37ae140c3e"
+      },
+      {
+        "file": "morphs/L2/Arms_TricepSize.npz",
+        "bytes": 18780,
+        "sha256": "4fb2582029d2f9f3aab9e1978eb302fff99806e596946028ca8789404b0e2f40"
+      },
+      {
+        "file": "morphs/L2/BodyType_EctoMorph.npz",
+        "bytes": 135546,
+        "sha256": "ac296a1e88b1484b25ad79663ed28cca7b86a5c1e67073ceeafd0c03b4cef6c6"
+      },
+      {
+        "file": "morphs/L2/BodyType_Lean.npz",
+        "bytes": 80638,
+        "sha256": "53b3e9b2f345a4bca11191909b89673c0ab1a444d042faec3e44aee108cbb2a9"
+      },
+      {
+        "file": "morphs/L2/BodyType_MesoMorph.npz",
+        "bytes": 154474,
+        "sha256": "eea4a400645490394f9ad858384f5663fda2b031fc702f2d68ea0f9c83d61870"
+      },
+      {
+        "file": "morphs/L2/BodyType_Muscular.npz",
+        "bytes": 595512,
+        "sha256": "ea03dbbe2e05567102b266b85534f3f5dd96cf6ef68e350c1963a2d1281841fb"
+      },
+      {
+        "file": "morphs/L2/Cheeks_BoneDefinition.npz",
+        "bytes": 45118,
+        "sha256": "2b145767afd9bfdf38b1ccecb4911746ea4b46c1a202d338f2f644e185c22b0c"
+      },
+      {
+        "file": "morphs/L2/Cheeks_BuccalFat.npz",
+        "bytes": 5542,
+        "sha256": "a54b8d7a7c64af6d733c405fe290f44226a00560ae5191062e2f80ab994b8793"
+      },
+      {
+        "file": "morphs/L2/Cheeks_UpperCheek_Bone.npz",
+        "bytes": 17272,
+        "sha256": "6bb4ae7222f73e7e85a72f67630318da89fa9b2d89d7f535713ec06e94a62b8d"
+      },
+      {
+        "file": "morphs/L2/Chest_Breast_Size.npz",
+        "bytes": 23350,
+        "sha256": "9175e421f45a8c79b6dde720108c0c8d749d33c5d0e9bead128efe6b01694159"
+      },
+      {
+        "file": "morphs/L2/Chin_ChinCleft.npz",
+        "bytes": 3102,
+        "sha256": "3dd0fe877b2b4981dcdae4274c5415a72294fcd6bf51cd796c197cb729a92b13"
+      },
+      {
+        "file": "morphs/L2/Chin_Portrusion.npz",
+        "bytes": 4818,
+        "sha256": "97fce8c0fe610995007d5a5f3386f0680a7a0b2d48c39cef1765ac1526fbc57a"
+      },
+      {
+        "file": "morphs/L2/Chin_Width.npz",
+        "bytes": 6170,
+        "sha256": "e91624b3a28ad86a5b576ddd1e991a896bbae9b04ee016f2b48b4fa492b9913b"
+      },
+      {
+        "file": "morphs/L2/Eyes_EyelidsAngle2.npz",
+        "bytes": 3622,
+        "sha256": "9382a6b1322d76e2fadf45d7e00a62154cc0bfa2716bef3bb9d42d512902244b"
+      },
+      {
+        "file": "morphs/L2/Gender_Female.npz",
+        "bytes": 633264,
+        "sha256": "883839f31ebd0a8454bbae1e5a15ec767ba86741a0b51194f0527bb1b74e34a7"
+      },
+      {
+        "file": "morphs/L2/Gender_Male.npz",
+        "bytes": 633264,
+        "sha256": "46ca3edfd25c9fa7c8f3aca66f155dc8868a024dd7cb8cf13f677c25c568c64c"
+      },
+      {
+        "file": "morphs/L2/Hands_Girth.npz",
+        "bytes": 149872,
+        "sha256": "8a1184433f84a4b9bb4e193a469a561439962fde65f354b214a31790b51aa2ec"
+      },
+      {
+        "file": "morphs/L2/Hands_Size.npz",
+        "bytes": 194462,
+        "sha256": "62abade6bb012a8e616a2995430069a608eb0e3b537fd1ef1352708cac1e06c8"
+      },
+      {
+        "file": "morphs/L2/Jaw_Definition.npz",
+        "bytes": 8042,
+        "sha256": "37f90dfb70c3d47daf99712669381f4204bdf51262587d0b089b5fb6b6567bdc"
+      },
+      {
+        "file": "morphs/L2/Jaw_Mandible.npz",
+        "bytes": 44104,
+        "sha256": "76040dd8e39fc7d0761bdcb381c1838322a81887854f34db50396d3b82b9f83d"
+      },
+      {
+        "file": "morphs/L2/Jaw_Width.npz",
+        "bytes": 4618,
+        "sha256": "2e085cf1c787169cc761a2bd84a30876292ea5f9bbe30e76598cfd9b760e0166"
+      },
+      {
+        "file": "morphs/L2/Legs_Calves_Size.npz",
+        "bytes": 26346,
+        "sha256": "300e77c77ea73a14e52091da5628b2a26a0b60e7b6e5b4e15e6d0a06ed1c54d1"
+      },
+      {
+        "file": "morphs/L2/Legs_FeetSize.npz",
+        "bytes": 140304,
+        "sha256": "1c47ff30b26f76d89452e4f7f35eae91e9cda41ee7a2a570758920ec7faeb05e"
+      },
+      {
+        "file": "morphs/L2/Legs_Hamstring_Size.npz",
+        "bytes": 31026,
+        "sha256": "7b6a7b2c3b51c6f5f7ccf9c5cd64b9a026472ed4c07ca1312ed784298910d3c4"
+      },
+      {
+        "file": "morphs/L2/Legs_Quad_Size.npz",
+        "bytes": 26684,
+        "sha256": "aca9acdacd75d0f28d4090a2b1afad6c8e6f41060077047a5f30ae162d3c734f"
+      },
+      {
+        "file": "morphs/L2/Legs_Thigh_Size.npz",
+        "bytes": 23278,
+        "sha256": "79181ab935dd3404ed0e307ed276fbba8ebcca15ca21b7d042657d936241ba05"
+      },
+      {
+        "file": "morphs/L2/Mouth_Lips_Length.npz",
+        "bytes": 121142,
+        "sha256": "70ef26acc2b3edb64c9c136f0cfdfc74d344f9320577c405eb90cfbcbcdf32ce"
+      },
+      {
+        "file": "morphs/L2/Mouth_Lips_UpperLipArch.npz",
+        "bytes": 6066,
+        "sha256": "9ae57d9f8d28b623b0d8db65c55e28d9381b464a2e10cd996bf48db400f76c1c"
+      },
+      {
+        "file": "morphs/L2/Neck_Length.npz",
+        "bytes": 442424,
+        "sha256": "1e24ec60693f6dc575ad55005be2c85847bd2596569eccb28a4205ae6115fb16"
+      },
+      {
+        "file": "morphs/L2/Nose_NasalBone.npz",
+        "bytes": 3024,
+        "sha256": "e50bd018e8946bc9622ac8fbaf3b4ecd325c0512c527a4c5d406c0b45d11dcce"
+      },
+      {
+        "file": "morphs/L2/Nose_Potrusion.npz",
+        "bytes": 9924,
+        "sha256": "e9d2529318a95a82560568b51ac7f6481d49e6cd5f81409befb4e14a354e8a31"
+      },
+      {
+        "file": "morphs/L2/Race_EastAsian.npz",
+        "bytes": 90436,
+        "sha256": "7c6096dbbf9618d618dc89a26cad27e4f2fff551e98ac6678b8a418a428d63af"
+      },
+      {
+        "file": "morphs/L2/Race_MiddleEastern.npz",
+        "bytes": 25358,
+        "sha256": "cbb863b2ef7125937c15d41e3ad3b3739e3e08d6f111722fa0363ce9e9d66ded"
+      },
+      {
+        "file": "morphs/L2/Shoulders_ShoulderTrapeziusSize.npz",
+        "bytes": 22758,
+        "sha256": "08cf54bc0adc69cbe227b4511b6d5eae2c5fdc36062760d3d09e96193766d9bb"
+      },
+      {
+        "file": "morphs/L2/Shoulders_ShoulderWidth.npz",
+        "bytes": 36382,
+        "sha256": "fd1b350ef612cd1c085bc6b72da95339d36295708c249cce9966683b57ed71e5"
+      },
+      {
+        "file": "morphs/L2/Waist_GluteSize.npz",
+        "bytes": 24734,
+        "sha256": "c1265c438adcc81a2082ec8b59c86a688572fe3f8231d027fef1ff626f237e86"
+      },
+      {
+        "file": "morphs/L2/Waist_Hips_Width.npz",
+        "bytes": 53204,
+        "sha256": "efc0a8164fb2ce0370cb2c79eb55b9b186d961a89e5274750ba91cb710029fdb"
+      },
+      {
+        "file": "morphs/L2/Waist_Width.npz",
+        "bytes": 9910,
+        "sha256": "c5b405b68e45cbae0f62c6b7e369112b10e6ec51aa622a932b938e164c3d4878"
+      },
+      {
+        "file": "morphs/L3/Cheeks_Puffed.npz",
+        "bytes": 29048,
+        "sha256": "70983148172f35c55b23b16005819cf71435ef10c6c0d5c4825a3db503f12954"
+      },
+      {
+        "file": "morphs/L3/Eyebrows_Raised_Left.npz",
+        "bytes": 9084,
+        "sha256": "416ee52a542ab8a1f8bf5e8d54bcf5084a1cbfc30eb9d4a7a38e874b9181d5d6"
+      },
+      {
+        "file": "morphs/L3/Eyebrows_Raised_Right.npz",
+        "bytes": 9084,
+        "sha256": "f81f445fc26501f0db0c8bbb0a43a7eaa6794a4eed36582fe65921b82f0fb231"
+      },
+      {
+        "file": "morphs/L3/Eyes_Closed_Left.npz",
+        "bytes": 20214,
+        "sha256": "79898e8c332845a4294155b49497ca8710fca93908b477ba766bced812f5aa91"
+      },
+      {
+        "file": "morphs/L3/Eyes_Closed_Right.npz",
+        "bytes": 20214,
+        "sha256": "32df4f19de741bce69cc57b4e2ea2b0c624d9671698d66a911de99992d304bff"
+      },
+      {
+        "file": "morphs/L3/Eyes_Squint.npz",
+        "bytes": 42194,
+        "sha256": "1d65056b8b6d3d07142d1aac5375c1505f17f54b143834ee911943ceb52b68d2"
+      },
+      {
+        "file": "morphs/L3/Frown_Left.npz",
+        "bytes": 23770,
+        "sha256": "035e95780fb88456d42003eee45ea76d61b8968ef21443ce17f46ea23d27049f"
+      },
+      {
+        "file": "morphs/L3/Frown_Right.npz",
+        "bytes": 27844,
+        "sha256": "ba79d972e9cd855cb162854a1dfe395fdbffa3f071a9df8447a048a68c5e4641"
+      },
+      {
+        "file": "morphs/L3/Happy.npz",
+        "bytes": 159346,
+        "sha256": "5ba840aa7fb8f65157874ea18b1f64c0533aa4b38b9d5e1d7e78c412167f4871"
+      },
+      {
+        "file": "morphs/L3/Jaw_Lower.npz",
+        "bytes": 95100,
+        "sha256": "ab3ad2eee20f3dad180caecc5bfdf72407cacd0b3ea582d5635333ec6e319c0e"
+      },
+      {
+        "file": "morphs/L3/Sad.npz",
+        "bytes": 102506,
+        "sha256": "5aa2175a1198c67b17f826d1141d1b014078086f2d2c1b4fbdf241978a82f0d6"
+      },
+      {
+        "file": "morphs/L3/Smile_Lips_Closed.npz",
+        "bytes": 30630,
+        "sha256": "8af63fc497823cc669d5c1fa7e59bd8e39417a6e42ea4d1ded91bb96ba8f292a"
+      },
+      {
+        "file": "rigs.blend",
+        "bytes": 2731110,
+        "sha256": "7d4cb80660f2ad1a3319fd7a0783f1069e79094fc466cec15e78f5769cf1ee79"
+      },
+      {
+        "file": "textures/4K/Light_Skin_Color.1001.exr",
+        "bytes": 36971766,
+        "sha256": "fc24dc691865d28f142bd6d01c50ae7a4c1b084aa62199fd0a313fb553147bc5"
+      },
+      {
+        "file": "textures/4K/Light_Skin_Color.1002.exr",
+        "bytes": 32520067,
+        "sha256": "1c4f8afda9f11dcd24371236bf9d8bea05df5cfcc497cf11ee3c5f6cfb55f5a3"
+      },
+      {
+        "file": "textures/4K/Light_Skin_Color.1003.exr",
+        "bytes": 34827574,
+        "sha256": "ea55a824794288a46a4cf10368c8d75707a83565b46a3e1139ead392c8d6a81e"
+      },
+      {
+        "file": "textures/4K/Light_Skin_Color.1004.exr",
+        "bytes": 38731973,
+        "sha256": "013afd7e6a4d27cfdf0ca2c76bc40cfdeca78da726b396314c6e5035ed1afc65"
+      },
+      {
+        "file": "textures/4K/Skin_Height.1001.exr",
+        "bytes": 14588519,
+        "sha256": "98ce6827bcb036b5a2d7d40957c40760e49745e3d988331e65fd1a46b1195660"
+      },
+      {
+        "file": "textures/4K/Skin_Height.1002.exr",
+        "bytes": 10570173,
+        "sha256": "4c1dc8c1520ac94893a176e255c062a9c30111b91f530703e1bbe684ce032748"
+      },
+      {
+        "file": "textures/4K/Skin_Height.1003.exr",
+        "bytes": 11991172,
+        "sha256": "c108aeb4cfdb44504905c8072c6b0db39a21fcfa7b280ecf74a903d7964d7a24"
+      },
+      {
+        "file": "textures/4K/Skin_Height.1004.exr",
+        "bytes": 12080297,
+        "sha256": "617aaf47dbfb940f7e0f2c2355b0c28d8e8453ce5b5d86612f1153b7be70cf1a"
+      },
+      {
+        "file": "textures/4K/Skin_Roughness.1001.exr",
+        "bytes": 22502069,
+        "sha256": "e85a51efca7f420c4343d1c09dd365bc8b3b1a8e0de9f93f40bd1ffc238bbc5c"
+      },
+      {
+        "file": "textures/4K/Skin_Roughness.1002.exr",
+        "bytes": 14917237,
+        "sha256": "14c39c758d77db08daa14f157373cab2079440b7a82be1d674dc75992b1349f7"
+      },
+      {
+        "file": "textures/4K/Skin_Roughness.1003.exr",
+        "bytes": 16208573,
+        "sha256": "f1cda10ceb0e8b10017e9626c2ef057b1b6db8f67cb81d3d4e6fe8fe79a39bdc"
+      },
+      {
+        "file": "textures/4K/Skin_Roughness.1004.exr",
+        "bytes": 19038429,
+        "sha256": "6554f65d0c84c346d38d41dfa1ea4dd1755e26a27d2c3d6d9067c2ad90544a00"
+      },
+      {
+        "file": "weights/mixamo.npz",
+        "bytes": 543981,
+        "sha256": "033480db2b269cdaf8cd839e11848e9155d1b77cd103aa1f7873c3c90be1eb8c"
+      }
+    ]
+  },
+  "tools": {
+    "Blender": "5.2.3 LTS (GPL, external DCC only)",
+    "Unity": "2022.3.62f3c1 (target platform)",
+    "Ara": "0.34.0 MIT, candidate only. See Tools/H02/Ara/README.md"
+  },
+  "variants": {
+    "Male": {
+      "height_m": 1.76,
+      "recipe": {
+        "Gender_Male": 0.99,
+        "BodyType_MesoMorph": 0.43,
+        "BodyType_Muscular": 0.18,
+        "Shoulders_ShoulderWidth": 0.28,
+        "Shoulders_ShoulderTrapeziusSize": 0.23,
+        "Arms_Armpit_Loc_Z": 0.1,
+        "Arms_BicepSize": 0.35,
+        "Arms_TricepSize": 0.24,
+        "Arms_Forearm_Girth": 0.28,
+        "Cheeks_BoneDefinition": 0.11,
+        "Legs_Calves_Size": 0.24,
+        "Legs_Hamstring_Size": 0.23,
+        "Legs_Quad_Size": 0.32,
+        "Legs_Thigh_Size": 0.22,
+        "Jaw_Mandible": 0.25,
+        "Jaw_Width": 0.3,
+        "Jaw_Definition": 0.18,
+        "Nose_NasalBone": 0.15,
+        "Chin_Portrusion": 0.17,
+        "Chin_ChinCleft": 0.16,
+        "Race_MiddleEastern": 0.22,
+        "Hands_Girth": 0.22,
+        "Waist_Width": 0.16,
+        "Mouth_Lips_Length": 0.09
+      },
+      "groom": "Swept crop",
+      "kit": "Marine raglan"
+    },
+    "Female": {
+      "height_m": 1.65,
+      "recipe": {
+        "Gender_Female": 0.94,
+        "BodyType_EctoMorph": 0.32,
+        "BodyType_Lean": 0.11,
+        "Chest_Breast_Size": 0.06,
+        "Waist_Hips_Width": 0.18,
+        "Waist_Width": -0.12,
+        "Waist_GluteSize": 0.12,
+        "Legs_Quad_Size": 0.16,
+        "Legs_Calves_Size": 0.16,
+        "Legs_Thigh_Size": 0.08,
+        "Neck_Length": 0.1,
+        "Jaw_Width": -0.16,
+        "Cheeks_UpperCheek_Bone": 0.23,
+        "Cheeks_BuccalFat": 0.19,
+        "Nose_Potrusion": -0.18,
+        "Mouth_Lips_UpperLipArch": 0.16,
+        "Eyes_EyelidsAngle2": 0.17,
+        "Race_EastAsian": 0.36,
+        "Chin_Width": -0.1,
+        "Hands_Size": -0.08,
+        "Legs_FeetSize": -0.08
+      },
+      "groom": "Gathered knot",
+      "kit": "Jade raglan"
+    }
+  },
+  "expressions": {
+    "Blink.L": "Eyes_Closed_Left",
+    "Blink.R": "Eyes_Closed_Right",
+    "Smile": "Smile_Lips_Closed",
+    "JawOpen": "Jaw_Lower",
+    "BrowUp.L": "Eyebrows_Raised_Left",
+    "BrowUp.R": "Eyebrows_Raised_Right",
+    "Frown.L": "Frown_Left",
+    "Frown.R": "Frown_Right",
+    "Cheeks": "Cheeks_Puffed",
+    "Squint": "Eyes_Squint",
+    "Sad": "Sad",
+    "Happy": "Happy"
+  },
+  "sourceCode": {
+    "build.py": "6e20cc33660059246420edccbf1d4249c4654ba7bf85017f5ce1f97d8c05ceac",
+    "features.py": "be776e1f6df212a682df7c7ac05ccda20e8bdfe260dd9c841a6d000ca933d0bc",
+    "groom.py": "fd1556813b9f755fbd3eb1da87ee406cc0f6c92f7df82cbe8ef30c87946839c3",
+    "portable_fbx.py": "2967ba078bd5ba4c327891058dfe2df71cd5d065b779f99488c74fe2aa1fef00",
+    "portable_source.py": "20078be7dea41d48489a0bd073e1f3deba7bf25f3864172a1eeaeb0d095e4173",
+    "publish.py": "0dfe42ea7d42ea75b36c039574ddb783dd8b3e71613e16e2795e4f5a7860adf9",
+    "tailor.py": "cc7dacb9200518e7dc5ce5bc10189b8fa2e2c7b3dfaecda35896e86ca7d0476c",
+    "textures.py": "8f0d7858fd626578c4b4592e40866d72b4252125aeb9d0a98fc53d0f71f118ce"
+  },
+  "rights": "Upstream Vitruvian inputs CC0. New designs, modifications, FBX and scripts are project work. No unrelated CharMorph assets. No grant of new licenses on behalf of project owner.",
+  "components": {
+    "Body": "Vitruvian CC0, new proportions and asymmetric facial detail, rest and sole fit, L3 expression deltas plus corrective shapes. features.py adds original lashes and brows.",
+    "Shirt/Shorts": "tailor.py, new patterns fitted to CC0 base, independent meshes, bindings, UV and shape keys. All textile images generated by textures.py.",
+    "Hair": "groom.py generated card paths, strand curves and skull fit to CC0 base. Original fibre signals in textures.py.",
+    "Rig": "CC0 mixamo_vitruvian from rigs.blend. Preserved chain topology, rest centers refitted, LL01 aliases, local weighting and 4 influences at export. No Adobe animation files.",
+    "Skin": "CC0 4x4K UDIM per input map. Per-person tint, height-derived normal and cavity AO, modified roughness, packed into 2K atlases.",
+    "Iris": "Procedural radial pigment, pupillary aperture and ring, independent color for each avatar. Shading in build.py and H02Build.cs."
+  },
+  "comparisonLight": {
+    "asset": "Small Empty Room 1",
+    "rights": "CC0-1.0",
+    "url": "https://polyhaven.com/a/small_empty_room_1",
+    "licenseURL": "https://polyhaven.com/license",
+    "download": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/small_empty_room_1_2k.hdr",
+    "use": "External Cycles illumination only. Unmodified 2K HDR, excluded from project.",
+    "sha256": "274262c219cfa2af7a3a0126aa8791479d54fc21bd97c1d1c2200704ced67f30"
+  },
+  "portableSourceChecks": {
+    "Female": {
+      "before": "ceb405c6927063638dd7818defe52f95a4f2233fd3f57d36a775d17c3bdeca13",
+      "after": "a9062cbc493ab5ddeb5f31a95f2951cff98d80dd6d515655de3f992cdf18ac60",
+      "geometryUvWeightsShapesBonesCurvesImages": "1b8a4610a776b862ac22869acd015c480d69d11fbef6ad350b46e813ea61c249"
+    },
+    "Male": {
+      "before": "a127b95f26756c76ec4140c1d88760d9075a1da4c2b17b3a40d7f021198c31ad",
+      "after": "879e7133c9b0a3ed9fd5b3aef7e7e434fcec9554ad4e1b8cbdfac5005ae5ff63",
+      "geometryUvWeightsShapesBonesCurvesImages": "c4008bc5e7a37111c83ec64a17f89a1c4bb6a5d8a9d6e47d5b9d6eb377ca7b2f"
+    }
+  },
+  "baked": [
+    {
+      "path": "ArtSource/H02/Female.blend",
+      "bytes": 23081872,
+      "sha256": "a9062cbc493ab5ddeb5f31a95f2951cff98d80dd6d515655de3f992cdf18ac60"
+    },
+    {
+      "path": "ArtSource/H02/Male.blend",
+      "bytes": 22373914,
+      "sha256": "879e7133c9b0a3ed9fd5b3aef7e7e434fcec9554ad4e1b8cbdfac5005ae5ff63"
+    },
+    {
+      "path": "Assets/LL01H02/Models/Female.fbx",
+      "bytes": 9422540,
+      "sha256": "0b148b2ad0859e887ef170598a6e60fc28a5903a2c23b79702b00cec504c5e12"
+    },
+    {
+      "path": "Assets/LL01H02/Models/Male.fbx",
+      "bytes": 9442972,
+      "sha256": "e2cab6589209149e3ede738994a6398c6f120d1331e125530731ed84679a5fd3"
+    },
+    {
+      "path": "Assets/LL01H02/Textures/FemaleHair_BaseColor.png",
+      "bytes": 492146,
+      "sha256": "72d12b30347500ceb288fb3e84e6eff88a5aa4eacd9dd73b8de295fa0d36adb2"
+    },
+    {
+      "path": "Assets/LL01H02/Textures/FemaleHair_Normal.png",
+      "bytes": 702349,
+      "sha256": "61a0a53d67abd79e3c6234d81d823d1dcdcf7d596dae00bb61142ff57b136d3b"
+    },
+    {
+      "path": "Assets/LL01H02/Textures/FemaleHair_Roughness.png",
+      "bytes": 179426,
+      "sha256": "ca70b19a70f6d3da68efbed3baace2384f52a962be5244cf1673d21bc18581d3"
+    },
+    {
+      "path": "Assets/LL01H02/Textures/FemaleIris_BaseColor.png",
+      "bytes": 253687,
+      "sha256": "e0cc3b9afde5acc232b84cc8631cee08e0fe65852eae0937bddb197a9ef28117"
+    },
+    {
+      "path": "Assets/LL01H02/Textures/FemaleShirt_BaseColor.png",
+      "bytes": 355671,
+      "sha256": "f3f66694b76acb920fc5b8caf1cef226802720869c916ef72c3430beb11f63fc"
+    },
+    {
+      "path": "Assets/LL01H02/Textures/FemaleShirt_Normal.png",
+      "bytes": 385006,
+      "sha256": "5c9632bd4ceeba7b4b0aca555197ef11cdb1afd552ada71635a321092bab1d95"
+    },
+    {
+      "path": "Assets/LL01H02/Textures/FemaleShirt_Roughness.png",
+      "bytes": 175975,
+      "sha256": "20ad18eb57ec898d84fca3e3f8935dfe212caeef1d1836623ab8e761c73e043c"
+    },
+    {
+      "path": "Assets/LL01H02/Textures/FemaleSkin_AO.png",
+      "bytes": 1030892,
+      "sha256": "8e8c90bdfb7005d41888057a6c02c337f8347ff5277635f68b728bfbee0f0566"
+    },
+    {
+      "path": "Assets/LL01H02/Textures/FemaleSkin_BaseColor.png",
+      "bytes": 5984870,
+      "sha256": "39fd28e70e14f65348d8fa26fd1809410890c906cbe7138c901302000ec363cb"
+    },
+    {
+      "path": "Assets/LL01H02/Textures/FemaleSkin_Normal.png",
+      "bytes": 2720345,
+      "sha256": "47d76bfd17ee81b58238d3b44b9f00a361797829827096b1d864154b524e2efb"
+    },
+    {
+      "path": "Assets/LL01H02/Textures/FemaleSkin_Roughness.png",
+      "bytes": 2974304,
+      "sha256": "4a5b35cf9e5be4d50cd7ba02f3ae3eeaad56be843add37667f6c641c70d81319"
+    },
+    {
+      "path": "Assets/LL01H02/Textures/MaleHair_BaseColor.png",
+      "bytes": 429220,
+      "sha256": "9d4746ca23611a0e89a7d3ce020334b9a917095c494bf767fdf76ed5e21f312c"
+    },
+    {
+      "path": "Assets/LL01H02/Textures/MaleHair_Normal.png",
+      "bytes": 702349,
+      "sha256": "61a0a53d67abd79e3c6234d81d823d1dcdcf7d596dae00bb61142ff57b136d3b"
+    },
+    {
+      "path": "Assets/LL01H02/Textures/MaleHair_Roughness.png",
+      "bytes": 179426,
+      "sha256": "ca70b19a70f6d3da68efbed3baace2384f52a962be5244cf1673d21bc18581d3"
+    },
+    {
+      "path": "Assets/LL01H02/Textures/MaleIris_BaseColor.png",
+      "bytes": 227071,
+      "sha256": "c05b776c54e92eadbaca7d8a33884112b55143e5f1363ba29950bde51a67cc02"
+    },
+    {
+      "path": "Assets/LL01H02/Textures/MaleShirt_BaseColor.png",
+      "bytes": 335882,
+      "sha256": "c1cf2bcc2f16189dbb0da5b920292f2622b2c976409b8cb30259b1bfac3b4fd5"
+    },
+    {
+      "path": "Assets/LL01H02/Textures/MaleShirt_Normal.png",
+      "bytes": 385006,
+      "sha256": "5c9632bd4ceeba7b4b0aca555197ef11cdb1afd552ada71635a321092bab1d95"
+    },
+    {
+      "path": "Assets/LL01H02/Textures/MaleShirt_Roughness.png",
+      "bytes": 175975,
+      "sha256": "20ad18eb57ec898d84fca3e3f8935dfe212caeef1d1836623ab8e761c73e043c"
+    },
+    {
+      "path": "Assets/LL01H02/Textures/MaleSkin_AO.png",
+      "bytes": 1030892,
+      "sha256": "8e8c90bdfb7005d41888057a6c02c337f8347ff5277635f68b728bfbee0f0566"
+    },
+    {
+      "path": "Assets/LL01H02/Textures/MaleSkin_BaseColor.png",
+      "bytes": 5252184,
+      "sha256": "00746ff5430208148d4113f57f45352657d891240bb9f403e6ce531db31efe1f"
+    },
+    {
+      "path": "Assets/LL01H02/Textures/MaleSkin_Normal.png",
+      "bytes": 2720649,
+      "sha256": "9150dafd81d8863216ae342b34d0b9b6cef3c65dc5829d102d068880a3b031d5"
+    },
+    {
+      "path": "Assets/LL01H02/Textures/MaleSkin_Roughness.png",
+      "bytes": 2962388,
+      "sha256": "17d02a0512cf923f99fe02e82eefd6533ca5f4d3f0788427b4de9560e8b9af6e"
+    },
+    {
+      "path": "Assets/LL01H02/Textures/Shorts_BaseColor.png",
+      "bytes": 279830,
+      "sha256": "9bc27c583292f0308cbd65242837795217ce76b46b9ba997c2becabae403de0f"
+    },
+    {
+      "path": "Assets/LL01H02/Textures/Shorts_Normal.png",
+      "bytes": 385006,
+      "sha256": "5c9632bd4ceeba7b4b0aca555197ef11cdb1afd552ada71635a321092bab1d95"
+    },
+    {
+      "path": "Assets/LL01H02/Textures/Shorts_Roughness.png",
+      "bytes": 175975,
+      "sha256": "20ad18eb57ec898d84fca3e3f8935dfe212caeef1d1836623ab8e761c73e043c"
+    }
+  ]
+}

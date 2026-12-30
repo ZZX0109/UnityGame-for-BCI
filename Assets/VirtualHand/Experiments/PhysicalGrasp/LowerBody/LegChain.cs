@@ -1,6 +1,10 @@
 using System;
-using System.Linq;
 using UnityEngine;
+
+#if UNITY_EDITOR
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Neuralife.VirtualHand.Tests")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Neuralife.VirtualHand.PlayTests")]
+#endif
 
 namespace Neuralife.LowerLimb
 {
@@ -15,7 +19,11 @@ namespace Neuralife.LowerLimb
         internal readonly Transform hip,knee,ankle,toe;
         internal readonly Vector3 restAnkle;
         internal readonly float upper,lower;
-        internal readonly float[] angles=new float[7];
+        // Preserve the original in/out API. Each FK solve snapshots its inputs before
+        // replacing the command buffer with the applied angles, relative to rest.
+        internal readonly float[] angles=new float[7], requested=new float[7];
+        internal int limitMask {get;private set;}
+        internal bool hasFkSample {get;private set;}
         internal Vector3 offset;
         internal float floor, error;
         internal bool limited;
@@ -39,11 +47,18 @@ namespace Neuralife.LowerLimb
         internal void Reset()
         {
             Array.Clear(angles,0,angles.Length);offset=Vector3.zero;
+            Array.Clear(requested,0,requested.Length);
+            hasFkSample=false;limitMask=0;limited=false;error=0;
         }
 
         internal void Forward()
         {
-            for(int i=0;i<angles.Length;i++)angles[i]=Mathf.Clamp(angles[i],Min[i],Max[i]);
+            limitMask=0;
+            for(int i=0;i<angles.Length;i++){
+                float command=requested[i]=angles[i];
+                angles[i]=float.IsFinite(command)?Mathf.Clamp(command,Min[i],Max[i]):0;
+                if(angles[i]!=command)limitMask|=1<<i;
+            }
             Quaternion thigh=Quaternion.AngleAxis(sign*angles[1],Vector3.forward)*
                 Quaternion.AngleAxis(-angles[0],Vector3.right)*Quaternion.AngleAxis(sign*angles[2],-a.normalized);
             Quaternion calf=thigh*Quaternion.AngleAxis(angles[3],Vector3.right);
@@ -51,7 +66,7 @@ namespace Neuralife.LowerLimb
                 Quaternion.AngleAxis(-sign*angles[5],Vector3.forward);
             hip.rotation=thigh*hipRest;knee.rotation=calf*kneeRest;
             ankle.rotation=foot*ankleRest;toe.rotation=foot*Quaternion.AngleAxis(-angles[6],Vector3.right)*toeRest;
-            limited=false;error=0;
+            hasFkSample=true;limited=limitMask!=0;error=0;
         }
 
         // Pelvis may descend to keep both feet anchored, but bones never stretch.
@@ -66,6 +81,8 @@ namespace Neuralife.LowerLimb
 
         internal void Inverse(Vector3 target)
         {
+            // IK reports reach error independently. There is no requested FK vector here.
+            hasFkSample=false;limitMask=0;
             Vector3 d=target-hip.position;
             float radius=d.magnitude;
             Vector3 down=radius>1e-5f?d/radius:Vector3.down;
