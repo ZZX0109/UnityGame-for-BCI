@@ -33,7 +33,7 @@ def report(home,folder):
         if title=='保护':
             assert not any(y['success']=='True' for y in q)
             for x in q:
-                ticks=[json.loads(line) for line in (dev/(x['id']+'-3.ndjson')).read_text().splitlines()]
+                ticks=[json.loads(line) for line in (dev/(x['id']+'-3.ndjson')).read_text(encoding='utf-8-sig').splitlines()]
                 for t in ticks:
                     if t['fault'] or t['open'] or x['kind']=='zero':
                         assert not any(t['aid'].values()) and not any(t['assist']) and t['reason']!='recovery_limit'

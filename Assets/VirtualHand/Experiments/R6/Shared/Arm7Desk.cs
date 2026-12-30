@@ -71,12 +71,16 @@ namespace Neuralife.Integration
         public void Tab(int value)
         {
             tab=value;mode=tab==1?2:3;view=tab==0?0:1;quality=0;explode=labels=inspect=false;
-            if(tab==2){mode=2;side=0;fit=1;ReleaseRig();}
+            if(tab==2){mode=2;side=trial.Side;fit=trial.Size;ReleaseRig();}
             else if(side!=2&&side!=Arm7.BSide(run.Side))Source(side);
             Seek(tab==2?235:100);
         }
+        public void SetVerified(ArmTrials next){
+            trial=next;kind="verified";Tab(2);policy=2;Seek(0);
+        }
         public void Compare(int scenario)
         {
+            if(tab==2&&(side!=0||fit!=1)){side=0;fit=1;ReleaseRig();}
             kind=new[]{"normal","pause","release","timeout","tracking","side","stop","zero"}[scenario];
             var raw=BWearSample.Capture(scenario==2);
             if(scenario==3||scenario==5||scenario==6){
@@ -138,7 +142,7 @@ namespace Neuralife.Integration
             if(tab==2){
                 Directory.CreateDirectory(dir);
                 for(int k=0;k<4;k++)File.WriteAllLines(Path.Combine(dir,ArmTrials.Policies[k]+".ndjson"),trial.paths[k].Select(t=>JsonUtility.ToJson(t)));
-                File.WriteAllText(Path.Combine(dir,"source.txt"),trial.Hash+"\n"+kind+"\nSIM ONLY");
+                File.WriteAllText(Path.Combine(dir,"source.txt"),trial.Hash+"\n"+kind+"\nSIM ONLY\nstrength="+trial.Strength+" side="+trial.Side+" size="+trial.Size);
             }else{
                 if(quality!=0)throw new InvalidOperationException("请先恢复有效工况");
                 if(run.Mode.StartsWith("L3"))Arm7Export.Write(run,dir);else Directory.CreateDirectory(dir);
@@ -236,7 +240,7 @@ namespace Neuralife.Integration
         }
         void Policies()
         {
-            T(783,112,$"EX06    /    {kind}     ·     合成输入     {trial.Hash.Substring(0,10)}",16,Color.white);
+            T(783,112,$"EX06    /    {kind}     ·     {(kind=="verified"?"本机核验":"合成输入")}     {trial.Hash.Substring(0,10)}",16,Color.white);
             T(783,144,"策略                 结果          干预并集       峰值偏差",14,Dim);
             for(int i=0;i<4;i++){
                 var s=trial.scores[i];int y=176+i*41;
@@ -248,6 +252,15 @@ namespace Neuralife.Integration
             T(783,340,$"第 {index} 步     {BCup.Stages[tick.phase]}     滑移 {tick.slip*1000:F2} mm    ID {tick.holdId}");
             T(783,369,$"腕主动 Δ {tick.active.magnitude*180:F2} mm    辅助 Δ {tick.aid.magnitude*180:F2} mm    {tick.reason}",15,Gold);
             T(783,398,$"终止   {m.outcome}      辅助 {m.totalMs} ms     限速 {m.limitMs} ms");
+            // Simulated item coordinates, independent of the pose-only hand above.
+            var cup=new Vector2(118+tick.item.x*670,409-tick.item.y*670);
+            var wrist=new Vector2(118+tick.hand.x*670,409-tick.hand.y*670);
+            Box(new Rect(48,284,190,167),Ink);
+            T(56,287,tick.held?"持杯  /  XY":"未持有  /  XY",14,Aqua);
+            Box(new Rect(58,427,168,2),Dim);
+            Box(new Rect(cup.x-12,cup.y-18,24,36),tick.held?Aqua:Dim);
+            Box(new Rect(wrist.x-5,wrist.y-5,10,10),Gold);
+            T(48,727,$"实际输入  {tick.sourceMs} ms     腕目标 X {tick.goal.x*1000:F1} mm    主动量 {tick.active.x*180:F3} mm    辅助量 {tick.aid.x*180:F3} mm    限速 {(tick.reason=="recovery_limit"?"启用":"关闭")}    {tick.fault}",14,Dim);
             string[] scenario={"正常","停滞","提前张手","断流","失追","错侧","STOP","零能力"};
             for(int i=0;i<8;i++)if(B(783+i%4*115,435+i/4*37,108,scenario[i])){Compare(i);Seek(235);}
         }
@@ -295,11 +308,16 @@ namespace Neuralife.Integration
                 if(quality!=2&&preview!=null){
                     if(capture==null)GUI.DrawTexture(region,preview.Image);else capture.Fill(region,Color.white,preview.Image);
                     if(labels&&tab==1&&mode>=2&&side!=2){
-                        foreach(var item in preview.Linkage.Items){
+                        int label=0;
+                        foreach(var item in preview.Linkage.Items.OrderBy(pair=>pair.Key)){
                             if(!item.Key.StartsWith("H39_"))continue;
                             var v=preview.Lens.WorldToViewportPoint(item.Value.bounds.center);
                             if(v.z>0&&v.x>0&&v.x<1&&v.y>0&&v.y<1)
-                                T(region.x+v.x*region.width,region.y+(1-v.y)*region.height,item.Key.Substring(4),13,Gold,40,true);
+                            {
+                                float x=label<18?52:695,y=182+16*(label%18);
+                                Line(new Vector2(x+(label<18?21:-2),y+13),new Vector2(region.x+v.x*region.width,region.y+(1-v.y)*region.height),1,new Color(.9f,.74f,.44f,.5f));
+                                T(x,y,item.Key.Substring(4),13,Gold,40,true);label++;
+                            }
                         }
                     }
                 }
@@ -316,7 +334,7 @@ namespace Neuralife.Integration
                 if(tab!=2){
                     var names=new[]{"整臂","手背","掌侧","拇侧","小指","指端","斜上","肘侧","坐姿"};
                     for(int i=0;i<9;i++)if(B(38+79*i,477,73,names[i],view==i))view=i;
-                }else T(45,472,"独立手姿回放    /    非七轴运动学记录    /    参考手型 M",14,Dim);
+                }else T(45,472,"独立手姿回放    /    腕位与杯心见左侧 XY 示意    /    无肌力推断",14,Dim);
                 Box(new Rect(26,530,1226,146),Card);
                 if(tab==0){
                     for(int i=0;i<4;i++)if(B(38+i*110,538,104,new[]{"激活 0–1","疲劳 0–1","张力 400 N","力矩 ±12 N·m"}[i],metric==i))metric=i;
@@ -370,6 +388,7 @@ namespace Neuralife.Integration
             }
             Source(0);Tab(0);Seek(100);
             yield return Shot("at-2s");
+            if(!string.IsNullOrEmpty(preview.Linkage.Fault))throw new IOException(preview.Linkage.Fault);
             axis=3;yield return Shot("elbow");axis=5;yield return Shot("wrist");
             bare=true;yield return Shot("zero");bare=false;
             Seek(Array.FindIndex(run.Rows,f=>!f.balanced));yield return Shot("quality");

@@ -99,17 +99,25 @@ namespace Neuralife.Integration
         public readonly List<BCup.Tick>[] paths=Policies.Select(_=>new List<BCup.Tick>()).ToArray();
         public readonly BStudy.Stats[] scores=new BStudy.Stats[4];
         public string Hash;
+        public int Side,Size=1;
+        public float Strength;
+        public static ArmTrials Verified(BCup.Comparison record,byte[] raw){
+            var pair=BCup.ReadVerified(record,raw);
+            return Run(raw,pair.strength,"verified",-1,-1,null,null,pair.fit);
+        }
         public static ArmTrials Run(byte[] input,float strength,string kind,int start,int end,
-            Action<BCup.Tick,AdaptiveV2> log=null,AdaptiveV2 v2=null)
+            Action<BCup.Tick,AdaptiveV2> log=null,AdaptiveV2 v2=null,BFit fit=null)
         {
-            var result=new ArmTrials{Hash=BCup.Digest(input)};
+            if(fit==null)fit=new BFit{subject="B.demo.M"};
+            var result=new ArmTrials{Hash=BCup.Digest(input),Side=fit.side,Size=fit.size,Strength=strength};
             for(int k=0;k<4;k++){
                 var rows=JsonUtility.FromJson<DualPanel.Snapshot>(System.Text.Encoding.UTF8.GetString(input)).recorded;
                 if(rows==null||rows.Count==0)throw new ArgumentException("no motion");
-                var cup=BCup.Study(new BFit{subject="B.demo.M"},strength,k==3?1:k,60);
+                var cup=BCup.Study(fit,strength,k==3?1:k,60);
                 if(k==3)cup.adaptive=v2??new AdaptiveV2();
                 int i=0;
-                for(int t=0;t<=5500;t+=10){
+                int duration=kind=="verified"?rows[rows.Count-1].ms:5500;
+                for(int t=0;t<=duration;t+=10){
                     while(i+1<rows.Count&&rows[i+1].ms<=t)i++;
                     var tick=cup.ReplayStep(rows[i],t,kind=="pause"&&t>=start&&t<end,kind!="tracking"||t<start);
                     result.paths[k].Add(tick);if(k==3)log?.Invoke(tick,cup.adaptive);

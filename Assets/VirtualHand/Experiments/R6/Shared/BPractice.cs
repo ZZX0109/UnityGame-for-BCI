@@ -363,6 +363,10 @@ namespace Neuralife.Integration
                     if(GUILayout.Button("载入最近一次重算 · 只读"))Load(Latest(".pair.json"));
                     if(GUILayout.Button("内置合成抓杯 · 不覆盖记录"))Demo();
                     }
+                    if(p.Page==5&&verified!=null&&!string.IsNullOrEmpty(inputPath)&&synthetic==null&&GUILayout.Button("核验本机采样并打开四路对照")){
+                        var trial=ArmTrials.Verified(verified,File.ReadAllBytes(inputPath));
+                        OpenArm7().SetVerified(trial);
+                    }
                     if(p.Page==5)Experiments();
                     if(p.Page==6&&verified!=null&&GUILayout.Button("跳到双路离桌")){
                         int n=verified.none.FindIndex(t=>t.held&&!t.table&&t.item.y>.025f&&
