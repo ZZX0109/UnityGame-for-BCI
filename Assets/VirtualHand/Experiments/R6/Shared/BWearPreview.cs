@@ -22,6 +22,10 @@ namespace Neuralife.Integration
         readonly Vector3 restOrigin;
         readonly Transform[] tracked;
         readonly Transform source;
+#if UNITY_EDITOR
+        public Transform ReferenceRoot=>root.transform;
+        public Quaternion NeutralBasis=>frame;
+#endif
         public readonly BBrace Brace;
         public readonly RenderTexture Image;
         public const int Layer=31;
