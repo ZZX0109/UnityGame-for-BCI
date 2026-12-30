@@ -79,7 +79,7 @@ namespace Neuralife.Integration
             a.why=a.on?(prior?"lag":"60ms"):prior?"recovered":a.gain>0?"fade":"observe";
             float cap=Mathf.Clamp(Cap,0,.55f);
             if(Stage>=3&&j<3&&OffMm>1&&Mathf.Abs(tangent[j])<.1f)cap*=.75f;
-            a.gain=Mathf.MoveTowards(a.gain,a.on?cap:0,a.on?(stationary?.135f:.085f):.13f);
+            a.gain=d<exit?0:Mathf.MoveTowards(a.gain,a.on?cap:0,a.on?(stationary?.15f:.12f):.17f);
             if(j<3)active=projected[j];
             a.removed=(raw-active)*.18f;
             if(Mathf.Abs(a.removed)>1e-9f){Limited=true;a.why="outward";}
