@@ -95,7 +95,7 @@ namespace Neuralife.VirtualHand.Tests
             finally { File.Delete(path); }
         }
 
-        static Vector2 Section(Mesh mesh, Vector3 origin, Vector3 axis, Vector3 x, Vector3 y)
+        static Vector2 Section(Mesh mesh, Vector3 origin, Vector3 axis, Vector3 x, Vector3 y,float at=.04f)
         {
             var triangles=mesh.triangles;
             var p=mesh.vertices;
@@ -105,8 +105,8 @@ namespace Neuralife.VirtualHand.Tests
                 var a=p[triangles[i]]-origin;
                 var b=p[triangles[i%3==2?i-2:i+1]]-origin;
                 float da=Vector3.Dot(a,axis),db=Vector3.Dot(b,axis);
-                if((da<.04f)==(db<.04f))continue;
-                var v=Vector3.Lerp(a,b,Mathf.InverseLerp(da,db,.04f));
+                if((da<at)==(db<at))continue;
+                var v=Vector3.Lerp(a,b,Mathf.InverseLerp(da,db,at));
                 var q=new Vector2(Vector3.Dot(v,x),Vector3.Dot(v,y));
                 lo=Vector2.Min(lo,q);hi=Vector2.Max(hi,q);
             }
@@ -178,6 +178,91 @@ namespace Neuralife.VirtualHand.Tests
                     }
                 }
                 finally { Object.DestroyImmediate(mesh); }
+            }
+            yield return new ExitPlayMode();
+        }
+
+        static void CheckFaces(Mesh mesh, Vector3[] old)
+        {
+            var points=mesh.vertices;
+            var tri=mesh.triangles;
+            for(int k=0;k<tri.Length;k+=3)
+            {
+                int a=tri[k],b=tri[k+1],c=tri[k+2];
+                var n=Vector3.Cross(old[b]-old[a],old[c]-old[a]);
+                if(n.sqrMagnitude>1e-16f && Vector3.Dot(n,Vector3.Cross(points[b]-points[a],points[c]-points[a]))<=0)
+                    Assert.Fail("Folded wrist or palm face "+k/3);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ContourNarrowsTheHeelAndPreservesTheDistalSkin()
+        {
+            yield return new EnterPlayMode();
+            EditorSceneManager.LoadSceneInPlayMode(
+                "Assets/VirtualHand/Experiments/BareHandFreedom/BareHandDualArmsLab.unity",
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var rig=Object.FindObjectOfType<BareHandDualArmRig>();
+            var body=rig.GetComponent<FullBodyPoseController>();
+            var twist=rig.GetComponentInChildren<UpperLimbForearmSkinTwist>();
+            foreach(bool left in new[]{true,false})
+            {
+                var elbow=left?body.leftElbow:body.rightElbow;
+                var wrist=left?body.leftWrist:body.rightWrist;
+                var arm=left?twist.leftForearmSkin:twist.rightForearmSkin;
+                var hand=wrist.GetComponentInChildren<HandRigDriver>(true).GetComponentInChildren<SkinnedMeshRenderer>(true);
+                var cuff=Object.Instantiate(arm.sharedMesh);
+                var palm=Object.Instantiate(hand.sharedMesh);
+                cuff.name=arm.sharedMesh.name;
+                palm.name=hand.sharedMesh.name;
+                try
+                {
+                    var bones=wrist.GetComponentsInChildren<Transform>(true);
+                    var across=BareHandSkin.FindBone(bones,XRHandJointID.LittleProximal).position -
+                        BareHandSkin.FindBone(bones,XRHandJointID.IndexProximal).position;
+                    var from=cuff.bindposes[0].inverse;
+                    var origin=from.MultiplyPoint3x4(elbow.InverseTransformPoint(wrist.position));
+                    var axis=(from.MultiplyPoint3x4(Vector3.zero)-origin).normalized;
+                    var y=Vector3.Cross(axis,from.MultiplyVector(elbow.InverseTransformVector(across))).normalized;
+                    var x=Vector3.Cross(y,axis);
+                    int index=System.Array.IndexOf(hand.bones,arm.bones[0]);
+                    Assert.GreaterOrEqual(index,0);
+                    var toArm=from*palm.bindposes[index];
+                    WristEnd.Build(cuff,origin,axis);
+                    var oldArm=cuff.vertices;
+                    var oldHand=palm.vertices;
+                    var oldRoot=Section(cuff,origin,axis,x,y,0);
+                    WristEnd.Taper(cuff,palm,index,elbow,wrist,across);
+                    CheckFaces(cuff,oldArm);
+                    CheckFaces(palm,oldHand);
+                    var next=palm.vertices;
+                    int changed=0;
+                    for(int i=0;i<next.Length;i++)
+                    {
+                        if(oldHand[i].Equals(next[i]))continue;
+                        changed++;
+                        if(Vector3.Dot(toArm.MultiplyPoint3x4(oldHand[i])-origin,axis)<=-.027f)
+                            Assert.Fail("Changed a vertex outside the palm heel");
+                    }
+                    Assert.Greater(changed,100);
+                    CollectionAssert.AreEqual(arm.sharedMesh.boneWeights,cuff.boneWeights);
+                    CollectionAssert.AreEqual(hand.sharedMesh.boneWeights,palm.boneWeights);
+                    CollectionAssert.AreEqual(hand.sharedMesh.bindposes,palm.bindposes);
+                    CollectionAssert.AreEqual(arm.sharedMesh.bindposes,cuff.bindposes);
+                    var last=oldRoot;
+                    foreach(int mm in new[]{0,5,10,15,20,25,30,35,40})
+                    {
+                        var section=Section(cuff,origin,axis,x,y,mm*.001f);
+                        Debug.Log($"[WristContour] left={left} mm={mm} size={section:F3} palmVerticesChanged={changed}");
+                        Assert.That(section.x,Is.InRange(32f,62f));
+                        Assert.That(section.y,Is.InRange(21f,38f));
+                        Assert.Less(section.x,last.x);
+                        Assert.Less(section.y,last.y);
+                        last=section;
+                    }
+                }
+                finally { Object.DestroyImmediate(cuff);Object.DestroyImmediate(palm); }
             }
             yield return new ExitPlayMode();
         }

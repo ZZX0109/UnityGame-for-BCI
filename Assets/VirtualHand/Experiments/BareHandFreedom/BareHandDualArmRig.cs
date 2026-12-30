@@ -32,6 +32,7 @@ namespace Neuralife.VirtualHand
         }
 
         internal bool CompactWrist = true;
+        internal bool TaperWrist = true;
         internal float MappingMs { get; private set; }
         internal int Calibration(bool left) => (left ? _left : _right)?.Samples ?? 0;
 
@@ -170,9 +171,9 @@ namespace Neuralife.VirtualHand
                 throw new InvalidOperationException("The release mesh must contain both arms.");
 
             _left = new Arm(transform, trackingSpace, forearmTwist, body.leftUpperArm, body.leftElbow,
-                            body.leftWrist, AddArmRenderer(proximal, _leftProximal, "Left upper arm skin"), true, CompactWrist);
+                            body.leftWrist, AddArmRenderer(proximal, _leftProximal, "Left upper arm skin"), true, CompactWrist, TaperWrist);
             _right = new Arm(transform, trackingSpace, forearmTwist, body.rightUpperArm, body.rightElbow,
-                             body.rightWrist, AddArmRenderer(proximal, _rightProximal, "Right upper arm skin"), false, CompactWrist);
+                             body.rightWrist, AddArmRenderer(proximal, _rightProximal, "Right upper arm skin"), false, CompactWrist, TaperWrist);
             Debug.Log("[Game04 Dual Arms] Released bilateral skin bound to the tracking rig.");
         }
 
@@ -219,7 +220,7 @@ namespace Neuralife.VirtualHand
             bool _reported;
 
             internal Arm(Transform rig, Transform space, UpperLimbForearmSkinTwist twist, Transform shoulder,
-                         Transform elbow, Transform wrist, SkinnedMeshRenderer upperSkin, bool left, bool compactWrist)
+                         Transform elbow, Transform wrist, SkinnedMeshRenderer upperSkin, bool left, bool compactWrist, bool taperWrist)
             {
                 _rig = rig;
                 _space = space;
@@ -256,7 +257,14 @@ namespace Neuralife.VirtualHand
                 var across = little.position - index.position;
                 bool measured = WristCalibration.ApplyLocal(_forearmSkin.sharedMesh, elbow, wrist, across, left);
                 if (shortWrist && compactWrist && !measured)
-                    WristEnd.FitUncalibrated(_forearmSkin.sharedMesh, elbow, wrist, across);
+                {
+                    if (taperWrist)
+                    {
+                        int common = Array.IndexOf(_palmSkin.bones, _forearmSkin.bones[0]);
+                        WristEnd.Taper(_forearmSkin.sharedMesh, _palmSkin.sharedMesh, common, elbow, wrist, across);
+                    }
+                    else WristEnd.FitUncalibrated(_forearmSkin.sharedMesh, elbow, wrist, across);
+                }
                 if (!BareHandSkin.TryPalmRotation(middle.position - palm.position, little.position - index.position,
                                                   left, out Quaternion palmRotation))
                     throw new InvalidOperationException("The released hand has a degenerate palm.");

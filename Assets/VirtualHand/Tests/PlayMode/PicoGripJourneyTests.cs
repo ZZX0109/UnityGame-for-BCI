@@ -914,7 +914,7 @@ namespace Neuralife.VirtualHand.PlayTests
             }
         }
 
-        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false,bool priorOpening=false,string study=null,bool align=false,string landing=null,string driveTrial=null,float? padding=null,bool palmProbe=false,bool? retire=null,bool palmEnabled=false,bool safety=false,int capDigits=-1,float rolling=-1,bool pulse=false,bool? fullScan=null,bool stallHost=false,bool? skinFit=null)
+        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false,bool priorOpening=false,string study=null,bool align=false,string landing=null,string driveTrial=null,float? padding=null,bool palmProbe=false,bool? retire=null,bool palmEnabled=false,bool safety=false,int capDigits=-1,float rolling=-1,bool pulse=false,bool? fullScan=null,bool stallHost=false,bool? skinFit=null,bool? tapered=null)
         {
             var path=Path.Combine(dest,action+"-"+attempt);
             Directory.CreateDirectory(path);
@@ -943,6 +943,8 @@ namespace Neuralife.VirtualHand.PlayTests
                     var arms=Get(lab,"arms");
                     if(!skinFit.Value)arms.GetType().GetField("CompactWrist",Fields).SetValue(arms,false);
                     Assert.AreEqual(skinFit.Value,(bool)Get(arms,"CompactWrist"));
+                    if(tapered==false)arms.GetType().GetField("TaperWrist",Fields).SetValue(arms,false);
+                    Assert.AreEqual(tapered!=false,(bool)Get(arms,"TaperWrist"));
                     Assert.AreEqual(0,(int)Get(lab,"practiceRecoveryMs"));
                 }
                 if(action==Action.SwitchFinger || action==Action.BandProbe)Lab.GetField("practiceRecoveryMs").SetValue(lab,50);
@@ -1167,7 +1169,7 @@ namespace Neuralife.VirtualHand.PlayTests
                             {
                                 if(tags[k]!=Vector2.right)continue;
                                 ++endCount;
-                                Assert.AreEqual(skinFit.Value ? .051f : .071f,
+                                Assert.AreEqual(!skinFit.Value ? .071f : tapered==false ? .051f : .046f,
                                     Vector3.Dot(vertices[k]-origin,axis),.00001f,
                                     "Unexpected cuff end. Check for a local W02 profile.");
                             }
@@ -1738,7 +1740,8 @@ namespace Neuralife.VirtualHand.PlayTests
                     legacy?"Legacy":"Reference","PicoGrip"):destination;
                 bool compareLanding=study=="Sector4" || study=="Sector2" || study=="Base12" || study=="Base16" || study=="Velocity12";
                 bool motion=study=="Step" || study=="Smooth" || study=="Sync" || study=="Turn" || study=="Preload";
-                bool shape=study=="Shape";
+                bool contour=study=="Contour";
+                bool shape=study=="Shape" || contour;
                 bool skinStudy=study=="Skin" || study=="Palm" || study=="Palm51" || study=="SamePalm";
                 bool rolling=study=="P8Roll" || study=="P8Pulse";
                 bool cap=study=="P8Tip" || study=="P8Edge";
@@ -1754,9 +1757,10 @@ namespace Neuralife.VirtualHand.PlayTests
                     study=="Palm51" ? .0051f : study=="Palm" ? .0042f : .0015f;
                 yield return Once(action,root,i,legacy,priorOpening,drive,align,landing,
                     motion?(reference?(study=="Turn"?"TurnRaw":study=="Preload"?"PreloadRaw":"Raw"):study):null,padding,study=="Palm" || study=="Palm51" || study=="SamePalm",
-                    retirement ? (rolling || !reference) : (bool?)null,cap || ((palmPair || shape) && !reference),safetyPair && !reference,
+                    retirement ? (rolling || !reference) : (bool?)null,cap || contour || ((palmPair || shape) && !reference),safetyPair && !reference,
                     study=="P8Tip" && !reference ? 31 : (study=="V7Palm" || cap && reference ? 0 : -1),
-                    rolling ? (reference?0f:6f) : -1f,study=="P8Pulse",study=="Surface"?reference:(bool?)null,stallHost,shape?!reference:(bool?)null);
+                    rolling ? (reference?0f:6f) : -1f,study=="P8Pulse",study=="Surface"?reference:(bool?)null,stallHost,shape?(contour || !reference):(bool?)null,
+                    contour?!reference:(bool?)null);
                 if(align && order==1)
                 {
                     var key=action+"-"+i;
@@ -1792,6 +1796,11 @@ namespace Neuralife.VirtualHand.PlayTests
         [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceSwitchFinger()=>Run(Action.SwitchFinger,"Surface");
         [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceSpike()=>Run(Action.Spike,"Surface");
         [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceSustained()=>Run(Action.Sustained,"Surface");
+        [UnityTest,Explicit("Compare only the ADL wrist contour"),Timeout(900000)] public IEnumerator ContourBottleReturn()=>Run(Action.BottleReturn,"Contour");
+        [UnityTest,Explicit("Compare only the ADL wrist contour"),Timeout(900000)] public IEnumerator ContourRotate()=>Run(Action.Rotate,"Contour");
+        [UnityTest,Explicit("Compare only the ADL wrist contour"),Timeout(900000)] public IEnumerator ContourLift()=>Run(Action.Lift,"Contour");
+        [UnityTest,Explicit("Compare only the ADL wrist contour"),Timeout(900000)] public IEnumerator ContourReverseOpen()=>Run(Action.ReverseOpen,"Contour");
+        [UnityTest,Explicit("Compare only the ADL wrist contour"),Timeout(900000)] public IEnumerator ContourTiltedRelease()=>Run(Action.TiltedRelease,"Contour");
         [UnityTest,Explicit("Skinned default vessels"),Timeout(900000)] public IEnumerator ShapeLift()=>Run(Action.Lift,"Shape");
         [UnityTest,Explicit("Skinned default vessels"),Timeout(900000)] public IEnumerator ShapeRotate()=>Run(Action.Rotate,"Shape");
         [UnityTest,Explicit("Skinned default vessels"),Timeout(900000)] public IEnumerator ShapeReverseOpen()=>Run(Action.ReverseOpen,"Shape");

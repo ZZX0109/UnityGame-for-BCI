@@ -6,6 +6,68 @@ namespace Neuralife.VirtualHand
 {
     internal static class WristEnd
     {
+        // Both private skins must use the same bind-space deformation at
+        // the shared rim. Moving only the forearm leaves the palm heel proud.
+        internal static void Taper(Mesh cuff, Mesh palm, int palmElbowIndex,
+                                   Transform elbow, Transform wrist, Vector3 across)
+        {
+            if (!cuff.name.EndsWith(" (wrist bend skin)", StringComparison.Ordinal) ||
+                !palm.name.EndsWith(" (wrist bend skin)", StringComparison.Ordinal))
+                throw new InvalidOperationException("Wrist contour requires private bend skins.");
+            var fromElbow = cuff.bindposes[0].inverse;
+            var binds = palm.bindposes;
+            if ((uint)palmElbowIndex >= (uint)binds.Length)
+                throw new InvalidOperationException("Missing common forearm binding.");
+            var toCuff = fromElbow * binds[palmElbowIndex];
+            var origin = fromElbow.MultiplyPoint3x4(elbow.InverseTransformPoint(wrist.position));
+            var axis = (fromElbow.MultiplyPoint3x4(Vector3.zero) - origin).normalized;
+            var depth = Vector3.Cross(axis,fromElbow.MultiplyVector(elbow.InverseTransformVector(across))).normalized;
+            if (!(depth.sqrMagnitude > .99f))
+                throw new InvalidOperationException("Degenerate wrist contour axes.");
+            var width = Vector3.Cross(depth,axis);
+
+            // Start within the heel of the palm, before the seam at -10..-3 mm.
+            // A second slope prevents the original round end bulging back out.
+            // This runs once at binding. Axial shortening starts past the bend.
+            void Fit(Mesh mesh, Matrix4x4 local, bool cap)
+            {
+                var vertices=mesh.vertices;
+                var normals=mesh.normals;
+                var inverse=local.inverse;
+                var normalIn=inverse.transpose;
+                var normalOut=local.transpose;
+                for(int i=0;i<vertices.Length;i++)
+                {
+                    var v=local.MultiplyPoint3x4(vertices[i])-origin;
+                    float d=Vector3.Dot(v,axis);
+                    if(d<=-.027f)continue;
+                    float t=Mathf.Clamp01((d+.027f)/.038f);
+                    float s=Mathf.Clamp01((d-.007f)/.040f);
+                    float q=t*t*(3-2*t), r=s*s*(3-2*s);
+                    float a=1-q*(.218f+.042f*r), b=1-q*(.282f+.176f*r);
+                    float x=Vector3.Dot(v,width), y=Vector3.Dot(v,depth);
+                    float z=cap && d>.034f ? 12f/37f : 1f;
+                    var shift=(a-1)*x*width+(b-1)*y*depth+(z-1)*(d-.034f)*axis;
+                    vertices[i]+=inverse.MultiplyVector(shift);
+
+                    // Inverse transpose of the local deformation gradient.
+                    // Keep the imported smooth normals on both UV islands.
+                    var n=normalIn.MultiplyVector(normals[i]);
+                    float nx=Vector3.Dot(n,width)/a, ny=Vector3.Dot(n,depth)/b;
+                    float dq=6*t*(1-t)/.038f, dr=6*s*(1-s)/.040f;
+                    float da=-dq*(.218f+.042f*r)-q*.042f*dr;
+                    float db=-dq*(.282f+.176f*r)-q*.176f*dr;
+                    float nz=(Vector3.Dot(n,axis)-x*da*nx-y*db*ny)/z;
+                    normals[i]=normalOut.MultiplyVector(width*nx+depth*ny+axis*nz).normalized;
+                }
+                mesh.vertices=vertices;
+                mesh.normals=normals;
+                mesh.RecalculateBounds();
+            }
+            Fit(cuff,Matrix4x4.identity,true);
+            Fit(palm,toCuff,false);
+        }
+
         // ADL shows a detached short cuff. Shape only the runtime graft, once,
         // in its bind space. Never scale the wrist transform, its hand or its
         // seam. A valid measured section always takes precedence over this fit.
