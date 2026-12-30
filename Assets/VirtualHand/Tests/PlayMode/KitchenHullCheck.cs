@@ -491,6 +491,26 @@ namespace Neuralife.VirtualHand.PlayTests
             }
             string folder=System.Environment.GetEnvironmentVariable("NEURALIFE_FINE_PINCH_EVIDENCE_DIR");
             if(string.IsNullOrEmpty(folder))return;
+            System.IO.Directory.CreateDirectory(folder);
+            using(var file=new System.IO.BinaryWriter(System.IO.File.Create(System.IO.Path.Combine(folder,"slice-mesh.bin"))))
+            {
+                file.Write(pieces.Length);
+                foreach(var piece in pieces)
+                {
+                    var mesh=piece.sharedMesh;
+                    var points=mesh.vertices;
+                    var faces=mesh.triangles;
+                    file.Write(mesh.bounds.max.z*1000f);
+                    file.Write(points.Length);
+                    file.Write(faces.Length);
+                    foreach(var v in points)
+                    {
+                        var point=board.InverseTransformDirection(piece.transform.TransformPoint(v)-board.position)*1000f;
+                        file.Write(point.x);file.Write(point.y);file.Write(point.z);
+                    }
+                    foreach(int index in faces) file.Write(index);
+                }
+            }
             var eye=new GameObject("Slice observation").AddComponent<Camera>();
             try
             {
@@ -506,12 +526,14 @@ namespace Neuralife.VirtualHand.PlayTests
                 eye.ResetProjectionMatrix();
                 void View(string label,Vector3 from)
                 {
-                    eye.transform.SetPositionAndRotation(bounds.center+from.normalized*.18f,
+                    eye.transform.SetPositionAndRotation(bounds.center+from.normalized*.45f,
                         Quaternion.LookRotation(-from,board.up));
                     R19.PhysicalGraspLabScenePlayModeTests.CaptureScene(eye,folder,label+".png");
                 }
                 View("stack-front",board.up*.27f-board.forward);
-                View("stack-side",board.up*.27f+board.right);
+                View("stack-side",board.up*.45f-board.right-board.forward*.4f);
+                View("stack-top",board.up*3f-board.forward);
+                View("stack-cut",board.up*.7f+board.forward*.9f+board.right);
                 View("stack-rear",board.up*.32f+board.forward-board.right*.72f);
             }
             finally {Object.Destroy(eye.gameObject);}
