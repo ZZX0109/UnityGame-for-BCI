@@ -561,6 +561,7 @@ namespace Neuralife.VirtualHand.PlayTests
             internal Rigidbody cup;
             internal Collider table;
             internal Collider[] colliders;
+            internal float diameter;
             long consumed;
             double stamp;
             ulong generation;
@@ -600,7 +601,18 @@ namespace Neuralife.VirtualHand.PlayTests
                 // at most 90% of weight, 5% of the drive budget and 1 mm.
                 float u=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.005f,.020f,log.clearance));
                 float load=Mathf.Min(-gravity.y*cup.mass*.90f,limit*.05f);
-                float offset=Mathf.Min(.001f,load/k)*u;
+                float maximum=Mathf.Min(.001f,load/k);
+                if(!(diameter>0f && maximum>0f))return;
+                // A tilted rim spans a height range of diameter * sin(tilt).
+                // Fade the upright-only preload before this exceeds its stroke.
+                // Look at BOTH the accepted intent and the still-lagging body.
+                Vector3 requested=b.DesiredWorldRotationXyzw*Vector3.up;
+                Vector3 actual=cup.rotation*Vector3.up;
+                if(!(requested.y>0f))return;
+                float span=diameter*Mathf.Max(Vector3.Cross(requested,Vector3.up).magnitude,
+                    Vector3.Cross(actual,Vector3.up).magnitude);
+                float upright=1f-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.25f*maximum,maximum,span));
+                float offset=maximum*u*upright;
                 if(!(offset>0 && offset<=.001f))return;
                 log.available=offset;
                 if(!enable)return;
@@ -963,6 +975,10 @@ namespace Neuralife.VirtualHand.PlayTests
                     {
                         probe.turns.load=new VesselPreloadStudy{cup=bodies[1],table=(Collider)Get(world,"Table"),
                             colliders=bodies[1].GetComponentsInChildren<Collider>()};
+                        var bottom=Array.Find(probe.turns.load.colliders,c=>c is MeshCollider && c.name=="Base") as MeshCollider;
+                        Assert.NotNull(bottom);
+                        probe.turns.load.diameter=bottom.transform.TransformVector(
+                            Vector3.right*bottom.sharedMesh.bounds.size.x).magnitude;
                     }
                     var slot=Interaction.GetProperty("TestSkin",Fields);
                     Assert.IsNull(slot.GetValue(interaction));
