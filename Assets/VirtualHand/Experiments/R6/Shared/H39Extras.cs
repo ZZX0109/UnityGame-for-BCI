@@ -61,7 +61,9 @@ namespace Neuralife.Integration
                 // Fixed lateral outrigger on the palm bracket clears the folded thumb.
                 float offset=Detail?(ShortSocket?.017f:LongSocket?.048f:.028f):0;
                 var eye=Centre+Frame*new Vector3(S*(-.060f-offset+k*.0015f),.012f,.005f+k*.004f);
-                var guide=socket+q*new Vector3(S*(k-1)*.006f,.013f,0);
+                // Stagger the outer small-size fairlead along the local saddle.
+                // This clears the middle cable through the full opposition arc.
+                var guide=socket+q*new Vector3(S*(k-1)*.006f,.013f,Detail&&ShortSocket&&k==2?-.002f:0);
                 var ferrule=cap+r*new Vector3(S*(k-1)*.006f,.011f,0);
                 float length=1000*((feed-eye).magnitude+(eye-guide).magnitude+(guide-ferrule).magnitude);
                 if(!draw){neutralCable[k]=length;continue;}

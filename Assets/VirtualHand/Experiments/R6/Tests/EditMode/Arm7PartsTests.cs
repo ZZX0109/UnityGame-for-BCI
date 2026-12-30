@@ -43,6 +43,7 @@ public class Arm7PartsTests
                     if(i<6)foreach(var id in parts)Assert.IsTrue(all.Add(id),id);
                     else{
                         CollectionAssert.AreEquivalent(all,parts);
+                        Assert.LessOrEqual(m.Triangles+added,80000);
                         Assert.AreEqual(1,parts.Count(x=>x=="A39 single wrist"));
                         Assert.AreEqual(6,parts.Count(x=>x.StartsWith("A39 shoulder vent")));
                         Assert.IsTrue(m.Items["A39 elbow bearing"].enabled);

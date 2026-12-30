@@ -30,11 +30,11 @@ namespace Neuralife.Integration
         void BeforeCamera(Camera camera)
         {
             if(!fineHand||(!replayScene&&!taskScene)||(camera!=lens&&camera!=Camera.main))return;
-            for(int i=0;i<2;i++)if(Visible(i))surfaces[i]?.Show(true);
+            for(int i=0;i<2;i++)if(Visible(i))surfaces[i]?.BeginCamera();
         }
         void AfterCamera(Camera camera)
         {
-            for(int i=0;i<2;i++)surfaces[i]?.Show(false);
+            for(int i=0;i<2;i++)surfaces[i]?.EndCamera();
         }
         readonly string[] states={"",""};
         readonly string[] modes={"裸手","五指","整臂"};
@@ -148,6 +148,7 @@ namespace Neuralife.Integration
                 mounts[i].Detail=true;
                 try{
                     surfaces[i]=new Arm7Surface(skin);
+                    surfaces[i].BindReplica();
                     Debug.Log($"[BReplay] visual detail {i} {surfaces[i].Original} -> {surfaces[i].Fine.vertexCount}");
                 }catch(Exception problem){Debug.LogWarning("[BReplay] original skin only "+problem.Message);}
                 Debug.Log($"[BReplay] bind {i} {hand.name} {skin.sharedMesh.name} vertices={skin.sharedMesh.vertexCount} layer={skin.gameObject.layer}");
@@ -169,6 +170,7 @@ namespace Neuralife.Integration
                 var wrist=Wrist(i);
                 if(!wrist){if(mounts[i]!=null||wrists[i])Release(i);states[i]="未绑定";continue;}
                 if(wrists[i]!=wrist)Bind(i,wrist);
+                surfaces[i]?.EndCamera();surfaces[i]?.Follow(fineHand&&Visible(i));
                 var m=mounts[i];if(m==null)continue;
                 if(!Visible(i)||mode==0||(side!=2&&side!=i))
                 {

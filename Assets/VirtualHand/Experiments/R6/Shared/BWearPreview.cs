@@ -317,7 +317,8 @@ namespace Neuralife.Integration
             {
                 var dir=Station==0?Vector3.up:Station==1?Vector3.down:Station==2?Vector3.left:Vector3.right;
                 var a=elena.position+Linkage.Frame*Vector3.forward*.095f;
-                camera.transform.position=a+Linkage.Frame*dir*.49f;
+                camera.transform.position=a+Linkage.Frame*dir*(Linkage.LongSocket?.65f:Linkage.ShortSocket?.51f:.576f);
+                camera.fieldOfView=32;
                 camera.transform.rotation=Quaternion.LookRotation(a-camera.transform.position,Linkage.Frame*(Station<2?Vector3.forward:Vector3.up));
             }
             try

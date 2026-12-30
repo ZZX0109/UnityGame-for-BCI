@@ -30,7 +30,7 @@ public class Arm7FitTests
         var q=new float[20];int failed=0;
         foreach(bool left in new[]{false,true})for(int size=0;size<3;size++){
             string tag=(left?"L":"R")+","+"SML"[size];
-            using var p=new BWearPreview(left,0,size,true);
+            using var p=new BWearPreview(left,0,size,true);p.FineHand(true);
             var m=p.Linkage;m.Detail=true;
             foreach(int id in Poses){
                 int invalid=0;float max=0,step=0;Vector3 start=default;float length=0;

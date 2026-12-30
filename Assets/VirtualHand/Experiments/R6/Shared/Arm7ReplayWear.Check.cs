@@ -66,7 +66,7 @@ namespace Neuralife.Integration
             if(!p||!p.TryLoad(out _)){Debug.LogError("[BReplay] missing demo");Application.Quit(2);yield break;}
             Expect(p.FrameCount==12&&p.HandControlFrameCount==0,"original records="+p.FrameCount+" hand="+p.HandControlFrameCount);
             yield return end;Capture("01-original",true);
-            Expect(surfaces.All(s=>s!=null&&s.Fine.vertexCount>s.Original&&!s.Active),"refined mesh restored after camera");
+            Expect(surfaces.All(s=>s!=null&&s.Fine.vertexCount>s.Original&&!s.Active&&s.CameraReady),"refined mesh restored after camera");
             mode=0;fineHand=false;yield return null;yield return end;Capture("00-original-skin",false);
             fineHand=true;yield return null;yield return end;Capture("00-fine-skin",false);
             mode=2;

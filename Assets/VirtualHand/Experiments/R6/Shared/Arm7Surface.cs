@@ -14,6 +14,40 @@ namespace Neuralife.Integration
         readonly Mesh source;
         readonly Material donor;
         readonly Material finish;
+        SkinnedMeshRenderer replica;
+        bool suppressing;
+        public bool CameraReady=>replica&&replica.enabled&&!suppressing;
+        // The scene keeps its original mesh, material and bones. Keep a second,
+        // pre-skinned visual renderer so a camera never requests skinning too late.
+        public void BindReplica()
+        {
+            var go=new GameObject("B · 精细掌指显示"){layer=target.gameObject.layer};
+            go.transform.SetParent(target.transform,false);
+            replica=go.AddComponent<SkinnedMeshRenderer>();
+            replica.sharedMesh=Fine;replica.sharedMaterial=finish;
+            replica.bones=target.bones;replica.rootBone=target.rootBone;
+            replica.localBounds=target.localBounds;replica.updateWhenOffscreen=true;
+            replica.quality=SkinQuality.Bone4;
+            replica.shadowCastingMode=ShadowCastingMode.Off;
+        }
+        public void Follow(bool visible)
+        {
+            if(!replica)return;
+            replica.enabled=visible&&target&&target.sharedMesh==source;
+            if(!replica.enabled)return;
+            for(int i=0;i<Fine.blendShapeCount;i++)replica.SetBlendShapeWeight(i,target.GetBlendShapeWeight(i));
+        }
+        public void BeginCamera()
+        {
+            if(!target||!CameraReady||target.forceRenderingOff)return;
+            suppressing=true;
+            target.forceRenderingOff=true;
+        }
+        public void EndCamera()
+        {
+            if(suppressing&&target)target.forceRenderingOff=false;
+            suppressing=false;
+        }
         public readonly Mesh Fine;
         public readonly int Original;
         public bool Active=>target&&target.sharedMesh==Fine;
@@ -51,10 +85,23 @@ namespace Neuralife.Integration
                 spans.Add((at,dir));
             }
             var edges=new Dictionary<long,int>();var split=new List<(int i,int j)>();
+            // Rank by chord sagitta. Reserve room for the large arm and keep
+            // combined incremental L0 below 80k triangles even with all armour.
+            var triangles=src.triangles;
+            var benefit=new Dictionary<long,float>();
+            for(int i=0;i<triangles.Length;i+=3)for(int j=0;j<3;j++){
+                int a=triangles[i+j],b=triangles[i+(j+1)%3];
+                if(a>b){int t=a;a=b;b=t;}
+                if(weights[a].boneIndex0!=weights[b].boneIndex0||weights[a].weight0<.99999f||
+                    weights[b].weight0<.99999f||Vector3.Dot(n[a],n[b])<.72f)continue;
+                benefit[((long)a<<32)|(uint)b]=Mathf.Abs(Vector3.Dot(n[b]-n[a],v[b]-v[a]));
+            }
+            var selected=new HashSet<long>(benefit.OrderByDescending(x=>x.Value).ThenBy(x=>x.Key).Take(4850).Select(x=>x.Key));
             int Mid(int a,int b){
                 if(a>b){int t=a;a=b;b=t;}
                 long key=((long)a<<32)|(uint)b;
                 if(edges.TryGetValue(key,out int old))return old;
+                if(!selected.Contains(key))return -1;
                 var wa=weights[a];var wb=weights[b];
                 if(wa.boneIndex0!=wb.boneIndex0||wa.weight0<.99999f||wb.weight0<.99999f||
                     Vector3.Dot(n[a],n[b])<.72f)return -1;
@@ -67,7 +114,7 @@ namespace Neuralife.Integration
                 n.Add(normal);uv.Add((uv[a]+uv[b])*.5f);weights.Add(wa);
                 return i;
             }
-            var triangles=src.triangles;var faces=new List<int>(triangles.Length*3);
+            var faces=new List<int>(triangles.Length*3);
             void Face(int i,int j,int k){faces.Add(i);faces.Add(j);faces.Add(k);}
             void Cut(int a,int b,int c,int ab,int bc,int ca){
                 if(ab<0&&bc<0&&ca<0){Face(a,b,c);return;}
@@ -120,6 +167,8 @@ namespace Neuralife.Integration
             target.sharedMesh=fine?Fine:source;
             if(target.sharedMaterial==(fine?donor:finish))target.sharedMaterial=fine?finish:donor;
         }
-        public void Dispose(){Show(false);BWearPreview.Release(Fine);BWearPreview.Release(finish);}
+        public void Dispose(){
+            EndCamera();if(replica){replica.enabled=false;BWearPreview.Release(replica.gameObject);}
+            Show(false);BWearPreview.Release(Fine);BWearPreview.Release(finish);}
     }
 }
