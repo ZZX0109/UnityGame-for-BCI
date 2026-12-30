@@ -23,7 +23,9 @@ public class Arm7PinchSearch
                 gap=1000*Vector3.Distance(thumb,other);tip=1000*Vector3.Distance(m.Fingers[f,3].position,m.Fingers[4,3].position);
                 var u=(thumb-m.Fingers[4,2].position).normalized;var v=(other-m.Fingers[f,2].position).normalized;
                 opposition=Vector3.Dot(u,v);
-                float dist=0;
+                var dir=m.Fingers[f,1].position-m.Fingers[f,0].position;
+                var angle=Vector3.Angle(dir,m.Fingers[f,2].position-m.Fingers[f,1].position);
+                float dist=Mathf.Max(0,angle-74)*100;
                 for(int j=0;j<20;j++)dist+=Mathf.Pow(q[j]-target[j],2);
                 return Mathf.Abs(gap-12)+Mathf.Max(0,opposition+(lateral?0:.27f))*4+dist*.45f+Mathf.Max(0,9-tip)*2;
             }
@@ -32,12 +34,13 @@ public class Arm7PinchSearch
             for(int seed=0;seed<20;seed++){
                 target.CopyTo(q,0);
                 if(seed>0)foreach(int j in channels)q[j]=(float)rng.NextDouble();
+                q[5+4*f]=Mathf.Min(.68f,q[5+4*f]);
                 float score=Score();
                 for(float delta=.25f;delta>.0009f;delta*=.5f)
                     for(int rep=0;rep<4;rep++)foreach(int j in channels){
                         float start=q[j],opt=start;
                         foreach(int sign in new[]{-1,1}){
-                            q[j]=Mathf.Clamp01(start+delta*sign);float cost=Score();
+                            q[j]=Mathf.Clamp(start+delta*sign,0,j==5+4*f?.68f:1);float cost=Score();
                             if(cost<score){score=cost;opt=q[j];}
                         }
                         q[j]=opt;
