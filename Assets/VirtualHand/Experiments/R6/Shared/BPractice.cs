@@ -14,7 +14,7 @@ namespace Neuralife.Integration
         byte[] synthetic;
         void WearButton()
         {
-            if(GUILayout.Button(wearable?"关闭三维穿戴预览":"打开三维穿戴预览  ·  Elena 右臂  /  代理件",GUILayout.Height(30)))
+            if(GUILayout.Button(wearable?"关闭三维穿戴预览":"打开三维穿戴预览  ·  Elena  /  Hand39",GUILayout.Height(30)))
             {
                 if(wearable){wearable.Close();wearable=null;}
                 else wearable=BWearPanel.Open(p);
@@ -60,8 +60,20 @@ namespace Neuralife.Integration
                 var a=study.measures[k];
                 GUILayout.Label($"{BStudy.Methods[k]}      {a.enter} / {a.exit}           {a.totalMs} / {a.limitMs}          {a.peakMm:F2} mm            {a.losses}             {a.outcome}");
             }
-            int next=1+GUILayout.Toolbar(method-1,new[]{"无助力  /  原计时","无助力  /  进展按需"});
-            if(next!=method){method=next;pair=study.View(method);Seek(cursor);}
+            int next=GUILayout.Toolbar(need?method:0,BStudy.Methods);
+            if(next!=(need?method:0))
+            {
+                need=next>0;
+                if(need){method=next;pair=study.View(method);}
+                Seek(cursor);
+            }
+            using(new GUILayout.HorizontalScope())
+            {
+                var s=study.measures[method];
+                GUILayout.Label($"同源 {study.Hash.Substring(0,10)}   ·   {BStudy.Methods[method]}   /   {cursor} 帧");
+                if(GUILayout.Button(s.enter<0?"未介入":"首入 "+s.enter)&&s.enter>=0)Seek(s.enter);
+                if(GUILayout.Button(s.exit<0?"无首退":"首退 "+s.exit)&&s.exit>=0)Seek(s.exit);
+            }
         }
         readonly DualPanel p;
         readonly BView view=new BView();
@@ -368,7 +380,7 @@ namespace Neuralife.Integration
                 }
                 if(active||pair!=null){
                     using(new GUILayout.HorizontalScope()){Show(x,"无助力");Show(y,study!=null?BStudy.Methods[method]:"按需");}
-                    need=GUILayout.Toolbar(need?1:0,new[]{"显示无助力","显示按需"})==1;
+                    if(study==null)need=GUILayout.Toolbar(need?1:0,new[]{"显示无助力","显示按需"})==1;
                 }
                 var t=need?y:x;
                 if(p.Page>=5&&t!=null&&pair!=null){

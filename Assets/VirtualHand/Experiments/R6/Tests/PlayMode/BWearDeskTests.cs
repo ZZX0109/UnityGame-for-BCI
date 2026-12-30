@@ -14,7 +14,7 @@ public class BWearDeskTests
         var desk=go.AddComponent<UnifiedDesk>();
         try
         {
-            foreach(int page in new[]{1,5,6,1})
+            foreach(int page in new[]{1,5,6,1,5,1,6,1,5,1})
             {
                 desk.OpenDual(page);
                 var practice=(BPractice)typeof(DualPanel).GetField("practice",flags).GetValue(desk.Panel);
@@ -22,6 +22,7 @@ public class BWearDeskTests
                 if(page>=5)typeof(BPractice).GetMethod("Demo",flags).Invoke(practice,null);
                 var ui=BWearPanel.Open(desk.Panel);
                 typeof(BPractice).GetField("wearable",flags).SetValue(practice,ui);
+                ui.SelectSide(true);ui.SelectSide(false);
                 if(page==5)
                 {
                     var study=BStudy.Example(1);

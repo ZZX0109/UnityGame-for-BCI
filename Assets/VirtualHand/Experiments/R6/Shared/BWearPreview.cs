@@ -55,7 +55,17 @@ namespace Neuralife.Integration
 #endif
         public readonly BBrace Brace;
         public readonly H39Mount Linkage;
-        public int Station=-1;
+        public int Station=-1,Prop;
+        public void ShapeByPose(float amount,bool[] active,bool follow,float[] q,float roll)
+        {
+            Shape(amount);
+            var joint=Vector3.Angle(forearm.position-Linkage.Upper.position,wrist.position-forearm.position);
+            for(int i=0;i<3;i++)
+            {
+                float factor=i==0?joint/108:i==1?Mathf.Abs(roll)/150:Mathf.Max(q[0],q[4]);
+                Visuals[i].Weight(active[i]?amount*(follow?Mathf.Clamp01(factor):1):0);
+            }
+        }
         public readonly RenderTexture Image;
         public const int Layer=31;
         public const string Label="Elena FF   /   右臂   ·   代理件   ·   仅仿真";
@@ -199,9 +209,9 @@ namespace Neuralife.Integration
             }
             if(Station==7)
             {
-                var z=restOrigin+frame*Vector3.forward*.103f;
-                camera.transform.position=z+frame*new Vector3(-.27f,.255f,.28f);
-                camera.transform.rotation=Quaternion.LookRotation(z-camera.transform.position,frame*Vector3.up);
+                var z=elena.position+Linkage.Frame*Vector3.forward*.103f;
+                camera.transform.position=z+Linkage.Frame*new Vector3(-.26f,-.13f,.31f);
+                camera.transform.rotation=Quaternion.LookRotation(z-camera.transform.position,Linkage.Frame*Vector3.up);
                 camera.fieldOfView=37;
             }
             if(Station>=0&&Station<4)
@@ -217,6 +227,7 @@ namespace Neuralife.Integration
                 armBody.enabled=wide;
                 Brace.Visible(mode==1||mode==2,mode==2);
                 if(mode>=3)Linkage.Update(mode>=5?5:1,mode==4||mode==6||mode==8,mode>=7);
+                if(Prop!=0)Linkage.DrawReference(Prop);
                 camera.Render();
             }
             finally

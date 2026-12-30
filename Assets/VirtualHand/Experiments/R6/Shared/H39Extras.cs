@@ -66,6 +66,25 @@ namespace Neuralife.Integration
                 Rod(id+" clamp",ferrule,ferrule-r*Vector3.up*.005f,.0028f,teal);
             }
         }
+        // Synthetic hand-relative targets. No ownership state or physics.
+        public void DrawReference(int kind)
+        {
+            var x=Frame*Vector3.right;
+            if(kind==1)
+            {
+                var q=Vector3.Lerp(Fingers[4,3].position,Fingers[0,3].position,.5f);
+                var pen=(x*S+Frame*new Vector3(0,.4f,-.38f)).normalized;
+                Rod("Q39 ink",q-.053f*pen,q+.074f*pen,.009f,teal);
+                Rod("Q39 nib",q-.061f*pen,q-.053f*pen,.004f,amber);
+                return;
+            }
+            var c=Palm.position+Frame*new Vector3(0,-.047f,.098f);
+            var a=c-.060f*x;var b=c+.060f*x;
+            Rod("Q39 cup",a,b,.062f,shell);
+            Rod("Q39 rim",b,b+.004f*x,.066f,teal);
+            Rod("Q39 inside",b+.004f*x,b+.0045f*x,.058f,ink);
+            Rod("Q39 base",a-.004f*x,a,.060f,teal);
+        }
         partial void Extras(int count,bool arm)
         {
             if(count>=5)Thumb(true);
