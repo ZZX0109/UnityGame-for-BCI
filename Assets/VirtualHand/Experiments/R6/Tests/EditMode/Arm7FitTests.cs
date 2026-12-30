@@ -127,7 +127,7 @@ public class Arm7FitTests
             var prefab=UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(folder+paths[0]);
             Assert.IsNotNull(prefab.GetComponent<Arm7Desk>());
             using var p=new BWearPreview(playerFit:true);
-            p.Sample(0);p.Render(5,false);
+            p.Sample(0);p.Linkage.Detail=true;p.Linkage.Update(5,false,true);
             var active=p.Linkage.Items.Where(x=>x.Value.enabled).OrderBy(x=>x.Key).ToArray();
             Assert.Greater(active.Length,100);
             var current=active.Select(x=>x.Key+" "+x.Value.transform.localToWorldMatrix.ToString("F6")+" "+
