@@ -58,6 +58,10 @@ def verify(root):
     poses = list(read(root / "poses.csv"))
     require(len(poses) == 78 and all(x["count"] == "101" and x["failedFrames"] == "0" for x in poses), "six fits")
     pairs = {}
+    lanes = {"H39_34": 0, "H39_36": 1, "H39_38": 2}
+    def lane(name):
+        return int(name[5]) if name.startswith("Cable") else lanes.get(name)
+
     for folder, count in ((root,162), (root / "Pinch",552)):
         seen = {x["pose"] for x in read(folder / "distances.csv")}
         require(len(seen) == count, "mesh sample count")
@@ -66,9 +70,6 @@ def verify(root):
             require(x["pose"] in seen, "mismatched pose")
             require(not (x["a"].startswith("H39_") and x["b"].startswith("H39_")),
                     f"source CAD clash {x['pose']} {x['a']} {x['b']}")
-            lanes = {"H39_34": 0, "H39_36": 1, "H39_38": 2}
-            def lane(name):
-                return int(name[5]) if name.startswith("Cable") else lanes.get(name)
             a, b = lane(x["a"]), lane(x["b"])
             require(a is None or b is None or a == b,
                     f"crossed lane {x['pose']} {x['a']} {x['b']}")

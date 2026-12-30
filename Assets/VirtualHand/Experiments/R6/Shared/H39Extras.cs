@@ -85,7 +85,9 @@ namespace Neuralife.Integration
                 Pin(id+" hub",drum,axle,Detail?.0046f:.006f,.0016f);
                 Rod(id+" riser",drum,drum-above*(.009f+step),.003f,ink);
                 Rod(id+" route",feed,eye,.00125f,amber);
-                var post=Detail?eye-above*.005f:eye;
+                // The angled root keeps the return cable outside both neighbouring
+                // posts, including the large glove under full opposition.
+                var post=Detail?eye+Frame*new Vector3(.003f*S,-.002f,0):eye;
                 if(Detail)Rod(id+" post",eye,post,.0032f,ink);
                 Rod(id+" fairlead",post,eye+Frame*new Vector3((.024f+offset)*S,-.009f,0),.0032f,ink);
                 Rod(id+" exit",eye,guide,.0013f,amber);
