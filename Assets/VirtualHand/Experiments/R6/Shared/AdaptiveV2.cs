@@ -111,7 +111,8 @@ namespace Neuralife.Integration
                     return actual+active*.18f;
                 }
             }
-            bool needsContact=descentRate<.56f || noiseEnvelope>.00004f;
+            bool needsContact=noiseEnvelope>.00004f ||
+                (nearPlane>=16 && descentRate<.56f && elevation>.00012f);
             if(settle&&j==1&&permitted&&error*previous>=0&&needsContact&&elevation>.00006f){
                 // Damped vertical correction, bounded by both remaining travel and
                 // the ordinary velocity budget. User reversal and release always win.
@@ -144,13 +145,13 @@ namespace Neuralife.Integration
             // During finger pre-shaping, let voluntary closure continue if the
             // previous movement alone is already reducing the remaining error.
             bool shaping=Stage>=2&&j>=3;
-            float slow=shaping?.045f:lowering?.090f:.078f;
+            float slow=shaping?.030f:lowering?.090f:.078f;
             bool delayed=d>entry&&a.progress<slow||stationary&&d>exit;
             if(Stage>=2&&j>=3&&phase>=5)delayed=false;
             a.behind=delayed?a.behind+1:0;
             bool prior=a.on;
             if(a.behind>=6&&d>entry)a.on=true;
-            if((Stage>=2&&j>=3&&phase>=5)||d<exit||a.progress>(shaping?.055f:lowering?.097f:.09f))a.on=false;
+            if((Stage>=2&&j>=3&&phase>=5)||d<exit||a.progress>(shaping?.040f:lowering?.097f:.09f))a.on=false;
             a.why=a.on?(prior?"lag":"60ms"):prior?"recovered":a.gain>0?"fade":"observe";
             float cap=Mathf.Clamp(Cap,0,.55f);
             if(Stage>=3&&j<3&&OffMm>1&&Mathf.Abs(tangent[j])<.1f)cap*=.75f;
