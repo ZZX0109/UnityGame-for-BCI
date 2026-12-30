@@ -58,6 +58,18 @@ namespace Neuralife.VirtualHand.UpperLimb
         internal bool IsCarryLimited(SeatedHandSide side) => _carryLimited[side==SeatedHandSide.Left ? 0 : 1];
         readonly bool[] _graspTableLimited = new bool[2];
         readonly GraspArmCheck?[] _graspArmChecks = new GraspArmCheck?[2];
+        readonly GraspGeometryTarget[] _guidedRim = new GraspGeometryTarget[2];
+
+        bool CoordinateApproach(int index)
+        {
+            var rim = _guidedRim[index];
+            if (!rim) return false;
+            if (_graspExecutor && _graspSkin != null && _graspSkin[index] &&
+                _graspSkin[index].UnloadedDeskHand() && !_graspExecutor.TryGetBinding(rim.objectId, out _))
+                return true;
+            _guidedRim[index] = null;
+            return false;
+        }
 
         struct GraspArmCheck
         {
@@ -394,6 +406,16 @@ namespace Neuralife.VirtualHand.UpperLimb
                     leftMotionTarget = CoordinateLift(_leftCurrent,leftMotionTarget,maxAcceleration,dt);
                 if (_rightHasIkTarget && IsLiftingVessel(1, _rightReachableIkTarget))
                     rightMotionTarget = CoordinateLift(_rightCurrent,rightMotionTarget,maxAcceleration,dt);
+            }
+            // Keep the forearm turn in phase with shoulder and elbow descent.
+            // Independent saturation used to lower the hand into the rim before
+            // the wrist could rotate away. Leave all sweeps and joint limits on.
+            if (!_motionPaused)
+            {
+                if (_leftHasIkTarget && CoordinateApproach(0))
+                    leftMotionTarget = CoordinateLift(_leftCurrent, leftMotionTarget, maxAcceleration, dt);
+                if (_rightHasIkTarget && CoordinateApproach(1))
+                    rightMotionTarget = CoordinateLift(_rightCurrent, rightMotionTarget, maxAcceleration, dt);
             }
             UpperLimbJointAngles stepStartLeft = _leftCurrent;
             UpperLimbJointAngles stepStartRight = _rightCurrent;
@@ -1135,6 +1157,7 @@ namespace Neuralife.VirtualHand.UpperLimb
                 _upperLimbRuntime.WristPosePredictor.Reset(side);
             if (side == SeatedHandSide.Left)
             {
+                _guidedRim[0] = null;
                 _leftHasWristInputMetadata = false;
                 _leftWristInputProvenance = UpperLimbInputProvenance.Unknown;
                 _leftWristInputSourceId = string.Empty;
@@ -1143,6 +1166,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             }
             else if (side == SeatedHandSide.Right)
             {
+                _guidedRim[1] = null;
                 _rightHasWristInputMetadata = false;
                 _rightWristInputProvenance = UpperLimbInputProvenance.Unknown;
                 _rightWristInputSourceId = string.Empty;
@@ -1234,8 +1258,10 @@ namespace Neuralife.VirtualHand.UpperLimb
 
             if(!TryPrepareWristTarget(side,targetReferenceM,targetReferenceRotation,
                    out var targetCurrentBodyM,out var targetCurrentBodyRotation,out var request))return false;
+            GraspGeometryTarget rim = null;
             if(origin.HasValue)
             {
+                TryGetStoppedRim(side, out rim);
                 // A rejected optional approach must not publish a failed wrist input.
                 if(!origin.Value.IsFinite() || !(maxTurnDeg>0f) ||
                    !_upperLimbRuntime.TrySolveWristTarget(request,romProfile,ikOptions,out var solution,out _))return false;
@@ -1250,6 +1276,7 @@ namespace Neuralife.VirtualHand.UpperLimb
             bool assistanceChanged = StoreWristTarget(side, targetReferenceM,
                 targetReferenceRotation.normalized, targetCurrentBodyM,
                 targetCurrentBodyRotation, result, true);
+            _guidedRim[side == SeatedHandSide.Left ? 0 : 1] = rim;
             if (assistanceChanged) EmitAssistanceChanged(side);
             RecoverInputIfNeeded(side);
             double arrivalTimeS = Time.realtimeSinceStartupAsDouble;
