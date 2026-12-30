@@ -463,6 +463,60 @@ namespace Neuralife.VirtualHand.PlayTests
             return gap;
         }
 
+        // Only after the scored trajectory and the unmodified rest probes,
+        // look behind the top slice. Keep the player camera and all bodies intact.
+        static void ObserveStack(MeshFilter[] pieces,Transform board,Camera source)
+        {
+            Assert.AreEqual(3,pieces.Length);
+            Assert.AreEqual(3,pieces.Select(p=>p.GetComponentInParent<Rigidbody>()).Distinct().Count());
+            var bounds=pieces[0].GetComponent<Renderer>().bounds;
+            for(int i=0;i<pieces.Length;i++)
+            {
+                var piece=pieces[i];
+                var rb=piece.GetComponentInParent<Rigidbody>();
+                var skin=piece.GetComponent<Renderer>();
+                Assert.True(skin.enabled && skin.gameObject.activeInHierarchy);
+                var center=board.InverseTransformDirection(skin.bounds.center-board.position);
+                Debug.Log($"[SliceView] piece={i} endMm={piece.sharedMesh.bounds.max.z*1000:F3} centerMm={center*1000:F3} sleeping={rb.IsSleeping()}");
+                bounds.Encapsulate(skin.bounds);
+                var a=rb.GetComponentInChildren<MeshCollider>();
+                for(int j=0;j<i;j++)
+                {
+                    var b=pieces[j].GetComponentInParent<Rigidbody>().GetComponentInChildren<MeshCollider>();
+                    bool overlap=UnityEngine.Physics.ComputePenetration(
+                        a,a.transform.position,a.transform.rotation,b,b.transform.position,b.transform.rotation,
+                        out _,out float depth);
+                    Debug.Log($"[SlicePair] pair={j}-{i} hullDepthMm={(overlap?depth*1000:0):F5}");
+                }
+            }
+            string folder=System.Environment.GetEnvironmentVariable("NEURALIFE_FINE_PINCH_EVIDENCE_DIR");
+            if(string.IsNullOrEmpty(folder))return;
+            var eye=new GameObject("Slice observation").AddComponent<Camera>();
+            try
+            {
+                eye.enabled=false;
+                eye.CopyFrom(source);
+                eye.enabled=false;
+                eye.targetTexture=null;
+                eye.aspect=1440f/810f;
+                eye.orthographic=true;
+                eye.nearClipPlane=.002f;
+                eye.farClipPlane=2f;
+                eye.orthographicSize=bounds.extents.magnitude*1.12f;
+                eye.ResetProjectionMatrix();
+                void View(string label,Vector3 from)
+                {
+                    eye.transform.SetPositionAndRotation(bounds.center+from.normalized*.18f,
+                        Quaternion.LookRotation(-from,board.up));
+                    R19.PhysicalGraspLabScenePlayModeTests.CaptureScene(eye,folder,label+".png");
+                }
+                View("stack-front",board.up*.27f-board.forward);
+                View("stack-side",board.up*.27f+board.right);
+                View("stack-rear",board.up*.32f+board.forward-board.right*.72f);
+            }
+            finally {Object.Destroy(eye.gameObject);}
+        }
+
         static IEnumerator Run(bool rays,bool rest=false,bool chords=false)
         {
             yield return EditorSceneManager.LoadSceneInPlayMode("Assets/VirtualHand/Experiments/PhysicalGrasp/PhysicalGraspLab.unity",
@@ -582,6 +636,7 @@ namespace Neuralife.VirtualHand.PlayTests
                         Debug.Log($"[SliceSupport] zEndMm={piece.sharedMesh.bounds.max.z*1000:F4} sleeping={c.attachedRigidbody.IsSleeping()} downwardProbeMm=0.5 contacts={string.Join(" / ",supports)}");
                     }
                 }
+                if(rest)ObserveStack(piecesAtRest,board,menu.lab.experimentCamera);
                 R19.PhysicalGraspLabScenePlayModeTests.CaptureScene(menu.lab.experimentCamera,
                     System.Environment.GetEnvironmentVariable("NEURALIFE_FINE_PINCH_EVIDENCE_DIR"),
                     chords?"cut-chord-final.png":rays?"cut-ray-final.png":"cut-point-final.png");
