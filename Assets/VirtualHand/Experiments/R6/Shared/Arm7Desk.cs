@@ -302,7 +302,7 @@ namespace Neuralife.Integration
                     var m0=i==0?partner.Linkage:preview.Linkage;
                     string label=i==0?"左":"右";
                     T(783,421+32*i,off?label+"   失追    /    无输出":
-                        $"{label}   第 {f.index:D3} 帧    肘力矩 {f.required_nm[3]:F2} N·m    "+(m0.Fault==""?"正常":m0.Fault),15,off?Red:Aqua);
+                        $"{label}   第 {f.index:D3} 帧    肘力矩 {f.required_nm[3]:F2} N·m    "+(m0.Fault==""?(f.balanced?"可用":"残差超限"):m0.Fault),15,off?Red:Aqua);
                 }
                 T(783,486,"各自源帧的模型估计    /    仅合成展示",14,Dim);return;
             }
@@ -445,6 +445,10 @@ namespace Neuralife.Integration
                 }else if(tab==2){T(44,538,"腕目标偏差   /   50 mm",15,Gold);T(320,538,"滑移   /   4 mm",15,Aqua);}
                 else T(44,538,"装配检查    /    模拟几何    ·    无负荷推断    ·    不驱动原生手",15,Dim);
                 if(tab!=1&&quality==0)Chart();
+                if(tab==1&&side==2&&mode>=2&&partner!=null&&preview!=null){
+                    string Size(BWearPreview p,int id)=>MissingSide==id?"–":p.Linkage.Triangles.ToString("N0");
+                    T(44,588,$"左侧机构  {Size(partner,1)} 面     ·     右侧机构  {Size(preview,2)} 面     ·     单侧失追时隐藏该侧，恢复后按当前帧重新绑定",16);
+                }
                 if(tab==1&&side!=2&&mode>=2&&preview!=null)T(44,596,$"当前网格  {preview.Linkage.Triangles:N0} 三角面     ·    {preview.Linkage.Draws} 渲染器     ·    点击拆解复位检查各独立部件",17);
                 if(tab==1&&mode==3&&!explode){
                     for(int z=0;z<6;z++){

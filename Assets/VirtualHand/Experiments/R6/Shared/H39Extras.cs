@@ -65,7 +65,10 @@ namespace Neuralife.Integration
             }
             for(int k=0;k<3;k++)
             {
-                var drum=Centre+Frame*new Vector3(S*(-.028f+k*.008f),.013f,-.024f);
+                // Stagger the three guide drums without moving their bases.
+                // A line from the inside guide otherwise cuts through its neighbour.
+                float step=Detail?k*.00225f:0;
+                var drum=Centre+Frame*new Vector3(S*(-.028f+k*.008f),.013f+step,-.024f);
                 var feed=drum+above*.0061f;
                 // Fixed lateral outrigger on the palm bracket clears the folded thumb.
                 float offset=Detail?(ShortSocket?.017f:LongSocket?.048f:.028f):0;
@@ -79,10 +82,12 @@ namespace Neuralife.Integration
                 CableMm[k]=length;CableTravelMm[k]=length-neutralCable[k];
                 string id="Cable"+k;
                 Cad(pulleys[k],k==1?ink:amber,drum,Frame,.34f);
-                Pin(id+" hub",drum,axle,.006f,.0016f);
-                Rod(id+" riser",drum,drum-above*.009f,.003f,ink);
+                Pin(id+" hub",drum,axle,Detail?.0046f:.006f,.0016f);
+                Rod(id+" riser",drum,drum-above*(.009f+step),.003f,ink);
                 Rod(id+" route",feed,eye,.00125f,amber);
-                Rod(id+" fairlead",eye,eye+Frame*new Vector3((.024f+offset)*S,-.009f,0),.0032f,ink);
+                var post=Detail?eye-above*.005f:eye;
+                if(Detail)Rod(id+" post",eye,post,.0032f,ink);
+                Rod(id+" fairlead",post,eye+Frame*new Vector3((.024f+offset)*S,-.009f,0),.0032f,ink);
                 Rod(id+" exit",eye,guide,.0013f,amber);
                 Rod(id+" end",guide,ferrule,.0013f,amber);
                 Rod(id+" guide",guide,guide-q*Vector3.up*.005f,.0028f,ink);

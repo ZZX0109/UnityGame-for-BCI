@@ -66,6 +66,12 @@ def verify(root):
             require(x["pose"] in seen, "mismatched pose")
             require(not (x["a"].startswith("H39_") and x["b"].startswith("H39_")),
                     f"source CAD clash {x['pose']} {x['a']} {x['b']}")
+            lanes = {"H39_34": 0, "H39_36": 1, "H39_38": 2}
+            def lane(name):
+                return int(name[5]) if name.startswith("Cable") else lanes.get(name)
+            a, b = lane(x["a"]), lane(x["b"])
+            require(a is None or b is None or a == b,
+                    f"crossed lane {x['pose']} {x['a']} {x['b']}")
             k = x["kind"]
             hits[k] += 1
             pair = k, x["a"], x["b"]
