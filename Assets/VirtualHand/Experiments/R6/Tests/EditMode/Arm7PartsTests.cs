@@ -8,6 +8,41 @@ using UnityEngine;
 
 public class Arm7PartsTests
 {
+    [Test]
+    public void IndependentArmsKeepTheHealthySourceWhenTrackingDrops()
+    {
+        var obj=new GameObject("B paired fixture");
+        var board=obj.AddComponent<Arm7Desk>();
+        try
+        {
+            board.Source(2);board.Tab(1);board.mode=3;
+            Assert.AreEqual(1,board.LeftRun.Side);Assert.AreEqual(0,board.run.Side);
+            Assert.AreNotEqual(board.LeftRun.SourceHash,board.run.SourceHash);
+            board.Seek(37);Assert.AreEqual(74,board.RightTick);Assert.AreEqual(0,board.LeftTick);
+            board.Seek(72);Assert.AreEqual(100,board.RightTick);Assert.AreEqual(44,board.LeftTick);
+            for(int n=0;n<3;n++){
+                board.fit=n;board.Source(2);board.Seek(128);board.BuildPose();
+                Assert.AreEqual(128,board.LeftTick);Assert.AreEqual(128,board.RightTick);
+                for(int k=1;k<=2;k++){
+                    var other=k==1?board.preview:board.partner;
+                    var watch=k==1?board.run:board.LeftRun;
+                    string raw=JsonUtility.ToJson(watch.Rows[128]);
+                    var state=other.BoneState();
+                    board.Tracking(k);board.BuildPose();
+                    Assert.AreSame(other,k==1?board.preview:board.partner);
+                    var next=other.BoneState();
+                    Assert.AreEqual(state.Length,next.Length);
+                    for(int i=0;i<state.Length;i++)for(int j=0;j<16;j++)
+                        Assert.AreEqual(state[i][j],next[i][j],1e-5f);
+                    Assert.AreEqual(raw,JsonUtility.ToJson(watch.Rows[128]));
+                    board.Seek(149);board.BuildPose();Assert.AreEqual("",other.Linkage.Fault);
+                    var moved=other.BoneState();Assert.IsTrue(next.Where((m,i)=>m!=moved[i]).Any());
+                    board.Tracking(0);board.Seek(128);board.BuildPose();
+                }
+            }
+        }
+        finally{UnityEngine.Object.DestroyImmediate(obj);}
+    }
     [TestCase(false)][TestCase(true)]
     public void InspectLayers(bool left)
     {

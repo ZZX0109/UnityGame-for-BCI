@@ -245,15 +245,16 @@ namespace Neuralife.Integration
             var upper=Linkage.Upper;
             upper.rotation=Quaternion.AngleAxis(Left?degrees:-degrees,Vector3.up)*upper.rotation;
         }
-        public void PairView(BWearPreview partner,bool worn)
+        public void PairView(BWearPreview partner,bool worn,bool showRight=true,bool showLeft=true)
         {
             if(partner.Left==Left)throw new System.ArgumentException("Two distinct sides required");
             try
             {
                 foreach(var p in new[]{this,partner})
                 {
-                    foreach(var s in p.skin)s.enabled=true;
-                    p.armBody.enabled=true;
+                    if(p.Left?!showLeft:!showRight){p.Linkage.Clear();continue;}
+                    foreach(var s in p.skin)s.enabled=!p.HideSkin;
+                    p.armBody.enabled=!p.HideSkin;
                     if(worn)p.Linkage.Update(5,false,true);
                     if(p.Prop>0)p.Linkage.DrawReference(p.Prop);
                 }

@@ -12,6 +12,32 @@ namespace Neuralife.Integration
         public int tab,index,axis,metric,quality,fit=1,side,view,gesture=11,mode=3,policy=2;
         public bool playing,groups=true,skin=true,inspect,explode,labels,bare,zoom,experimental,padMarks;
         public Arm7Run run;
+        public Arm7Run LeftRun{get;private set;}
+        public int MissingSide{get;private set;}
+        public int RightTick=>Mathf.Min(index,50)*2+Mathf.Max(0,index-100);
+        public int LeftTick=>Mathf.Clamp(index-50,0,50)*2+Mathf.Max(0,index-100);
+        public void Tracking(int lost)
+        {
+            if(lost<0||lost>2||side!=2||tab!=1)throw new InvalidOperationException("dual tracking");
+            if(lost==MissingSide)return;
+            MissingSide=lost;
+            // Recreate just the affected rig before its next valid observation.
+            if(lost==1&&partner!=null){partner.Dispose();partner=null;}
+            if(lost==2&&preview!=null){preview.Dispose();preview=null;}
+        }
+        readonly float[] leftQ=new float[20];
+        void Independent(BWearPreview p,bool left)
+        {
+            int n=left?LeftTick:RightTick;
+            var f=left?LeftRun.Rows[n]:run.Rows[n];
+            var dst=left?leftQ:q;
+            H39Motion.Demonstration(left?7:gesture,to);H39Motion.Pose(0,from);
+            float blend=Mathf.SmoothStep(0,1,Mathf.Min(n,200-n)*2.65f/200);
+            for(int i=0;i<20;i++)dst[i]=Mathf.Lerp(from[i],to[i],blend);
+            p.ReplayArm(f,dst);
+            if(!left&&gesture==8)p.Oppose(blend);
+            p.ShapeByPose(1,areas,true,dst,0);
+        }
         public ArmTrials trial;
         public BWearPreview preview,partner;
         public string note="";
@@ -77,17 +103,18 @@ namespace Neuralife.Integration
         {
             var key=s==1?"left":"right";
             var next=Arm7Run.Solve(key,Arm7Run.Resource(key),Arm7Run.Resource("profile"),experimental);
-            side=s;run=next;quality=0;bare=false;ReleaseRig();Seek(0);note="";
+            LeftRun=s==2?Arm7Run.Solve("left",Arm7Run.Resource("left"),Arm7Run.Resource("profile"),experimental):null;
+            MissingSide=0;if(s==2){explode=labels=false;if(mode==1)mode=2;}side=s;run=next;quality=0;bare=false;ReleaseRig();Seek(0);note="";
         }
         public void Import(string path)
         {
             var next=Arm7Run.Import("import",path);
-            run=next;side=Arm7.BSide(run.Side);quality=0;bare=experimental=false;ReleaseRig();Seek(0);
+            LeftRun=null;MissingSide=0;run=next;side=Arm7.BSide(run.Side);quality=0;bare=experimental=false;ReleaseRig();Seek(0);
             note="L1   "+Path.GetFileName(path)+"     "+run.SourceHash.Substring(0,16);
         }
         public void Tab(int value)
         {
-            tab=value;mode=tab==1?2:3;view=tab==0?0:1;quality=0;explode=labels=inspect=false;
+            MissingSide=0;tab=value;mode=tab==1?2:3;view=tab==0?0:1;quality=0;explode=labels=inspect=false;
             if(tab==2){mode=2;side=trial.Side;fit=trial.Size;ReleaseRig();}
             else if(side!=2&&side!=Arm7.BSide(run.Side))Source(side);
             Seek(tab==2?235:100);
@@ -114,12 +141,21 @@ namespace Neuralife.Integration
             if(quality==2||disposed)return;
             if(preview==null){
                 preview=new BWearPreview(side==1,0,fit,true);preview.Linkage.Detail=true;
-                if(side==2){partner=new BWearPreview(true,0,fit,true);partner.Linkage.Detail=true;}
             }
+            if(side==2&&partner==null){partner=new BWearPreview(true,0,fit,true);partner.Linkage.Detail=true;}
             var p=preview;
             p.FineHand(fineHand);partner?.FineHand(fineHand);
             p.Linkage.VisibleZones=tab==1&&!explode&&mode==3?zones:H39Mount.Zone.All;
             if(partner!=null)partner.Linkage.VisibleZones=p.Linkage.VisibleZones;
+            if(tab==1&&side==2)
+            {
+                p.HideSkin=partner.HideSkin=!skin;
+                p.Linkage.ShowRuler=partner.Linkage.ShowRuler=inspect;
+                if(MissingSide!=2)Independent(p,false);
+                if(MissingSide!=1)Independent(partner,true);
+                p.PairView(partner,mode>=2,MissingSide!=2,MissingSide!=1);
+                return;
+            }
             float opposition=0;
             if(tab==2){
                 var t=trial.paths[policy][index];
@@ -139,11 +175,11 @@ namespace Neuralife.Integration
             p.Groups=tab==0&&quality==0&&groups?Frame:null;p.GroupChannel=metric;
             if(partner!=null){
                 if(tab==0){
-                    var f=new Arm7.Frame{side=1,q_rad=Frame.q_rad};
+                    var f=(bare?LeftRun.Bare:LeftRun.Rows)[index];
                     partner.ReplayArm(f,q);
                 }else partner.Animate(0,0,0,q,Quaternion.identity);
                 if(opposition>0)partner.Oppose(opposition);
-                p.PairView(partner,mode>=2);return;
+                partner.HideSkin=p.HideSkin;p.PairView(partner,mode>=2);return;
             }
             int render=mode==0?0:mode==1?1:mode==2?(inspect?6:5):(inspect?8:7);
             p.Render(render,view==8);
@@ -249,16 +285,27 @@ namespace Neuralife.Integration
         {
             T(784,115,"独立装配   /   固定尺寸机械件",20,Color.white);
             if(B(1090,110,148,fineHand?"手部 · 精细":"手部 · 原版",fineHand))fineHand=!fineHand;
-            for(int i=0;i<4;i++)if(B(783+115*i,152,108,new[]{"裸手","旧食指","五指","整臂"}[i],mode==i))mode=i;
+            for(int i=0;i<4;i++)if(!(side==2&&i==1)&&B(783+115*i,152,108,new[]{"裸手","旧食指","五指","整臂"}[i],mode==i))mode=i;
             for(int i=0;i<3;i++)if(B(783+76*i,192,70,new[]{"S","M","L"}[i],fit==i)){fit=i;ReleaseRig();}
-            if(B(1019,192,106,"显示编号",labels))labels=!labels;
-            if(B(1133,192,106,"拆解复位",explode)){explode=!explode;labels=explode;}
-            T(783,230,"合成动作    /    切换手势后播放，查看正程与回程",14,Dim);
+            if(side!=2&&B(1019,192,106,"显示编号",labels))labels=!labels;
+            if(side!=2&&B(1133,192,106,"拆解复位",explode)){explode=!explode;labels=explode;}
+            T(783,230,side==2?"右手选动作    /    左手拇中捏    ·    独动后协同":"合成动作    /    切换手势后播放，查看正程与回程",14,Dim);
             for(int i=0;i<16;i++)if(B(783+i%4*115,264+i/4*37,108,i==9?"侧捏":H39Motion.Poses[i],gesture==i)){
                 gesture=i;Seek(100);
             }
-            if(preview==null)return;
+            if(preview==null||(side==2&&partner==null))return;
             if(mode<2){T(783,420,"对照模式    /    选择五指或整臂查看机械读数",15,Dim);return;}
+            if(side==2){
+                for(int i=0;i<2;i++){
+                    bool off=MissingSide==i+1;
+                    var f=i==0?LeftRun.Rows[LeftTick]:run.Rows[RightTick];
+                    var m0=i==0?partner.Linkage:preview.Linkage;
+                    string label=i==0?"左":"右";
+                    T(783,421+32*i,off?label+"   失追    /    无输出":
+                        $"{label}   第 {f.index:D3} 帧    肘力矩 {f.required_nm[3]:F2} N·m    "+(m0.Fault==""?"正常":m0.Fault),15,off?Red:Aqua);
+                }
+                T(783,486,"各自源帧的模型估计    /    仅合成展示",14,Dim);return;
+            }
             var m=preview.Linkage;
             T(783,420,$"滑座  mm      {string.Join("     ",m.Chains.Select(x=>x.Valid?x.Stroke.ToString("F2"):"超限"))}");
             T(783,448,$"拇指  °        CMC {m.ThumbSpread:F1}     MCP {m.ThumbMcp:F1}     IP {m.ThumbFlex:F1}");
@@ -321,7 +368,10 @@ namespace Neuralife.Integration
                         if(B(677,60,116,"因果 B",experimental)){int at=index;experimental=!experimental;Source(side);Seek(at);}
                         for(int i=0;i<3;i++)if(B(805+i*112,60,104,new[]{"有效","缺载荷","失追"}[i],quality==i)){quality=i;playing=false;}
                         if(B(1144,60,105,"首个超限"))Seek(Array.FindIndex(bare?run.Bare:run.Rows,f=>!f.balanced));
-                    }else T(480,61,side==2?"双侧合成姿态 · 独立骨架":"M 为原始角色   /   S 与 L 为合成比例，独立滑座",16,Dim);
+                    }else if(side==2){
+                        for(int i=0;i<3;i++)if(B(480+i*122,60,112,new[]{"正常双侧","左侧失追","右侧失追"}[i],MissingSide==i))Tracking(i);
+                        T(866,61,"0–1 秒右动    1–2 秒左动    2–4 秒协同",15,Dim);
+                    }else T(480,61,"M 为原始角色   /   S 与 L 为合成比例，独立滑座",16,Dim);
                 }else{
                     T(28,62,"EX06  /  10 ms",15,Aqua);
                     if(B(145,60,128,"仿真触点",padMarks))padMarks=!padMarks;
@@ -381,9 +431,10 @@ namespace Neuralife.Integration
                     T(789,184,quality==1?"缺少载荷  /  仅姿态":"追踪失效  /  机构已隐藏",22,Red);
                     T(789,230,"已停止显示力矩和驱动估计。恢复有效输入后重算。",15);
                 }
-                T(44,116,tab==2?"BCup    /    "+ArmTrials.Policies[policy]:run.Mode+"    /    "+run.Origin+"    /    "+(side==2?"R  +  mirrored L":side==1?"L":"R"),15,Aqua);
+                T(44,116,tab==2?"BCup    /    "+ArmTrials.Policies[policy]:run.Mode+"    /    "+run.Origin+"    /    "+(side==2?"R  +  L":side==1?"L":"R"),15,Aqua);
                 if(preview!=null&&quality!=2&&!string.IsNullOrEmpty(preview.Linkage.Fault))T(45,174,preview.Linkage.Fault,15,Red);
-                if(tab!=2){
+                if(tab!=2&&side==2)T(48,477,tab==1?"双侧合成输入   /   各侧独立骨架、滑座和跟踪状态":"双侧合成输入    /    曲线与数值显示右侧",14,Dim);
+                else if(tab!=2){
                     var names=new[]{"整臂","手背","掌侧","拇侧","小指","指端","斜上","肘侧","坐姿"};
                     for(int i=0;i<9;i++)if(B(38+79*i,477,73,names[i],view==i))view=i;
                 }else T(45,472,"独立手姿回放    /    腕位与杯心见左侧 XY 示意    /    无肌力推断",14,Dim);
@@ -394,7 +445,7 @@ namespace Neuralife.Integration
                 }else if(tab==2){T(44,538,"腕目标偏差   /   50 mm",15,Gold);T(320,538,"滑移   /   4 mm",15,Aqua);}
                 else T(44,538,"装配检查    /    模拟几何    ·    无负荷推断    ·    不驱动原生手",15,Dim);
                 if(tab!=1&&quality==0)Chart();
-                if(tab==1&&mode>=2&&preview!=null)T(44,596,$"当前网格  {preview.Linkage.Triangles:N0} 三角面     ·    {preview.Linkage.Draws} 渲染器     ·    点击拆解复位检查各独立部件",17);
+                if(tab==1&&side!=2&&mode>=2&&preview!=null)T(44,596,$"当前网格  {preview.Linkage.Triangles:N0} 三角面     ·    {preview.Linkage.Draws} 渲染器     ·    点击拆解复位检查各独立部件",17);
                 if(tab==1&&mode==3&&!explode){
                     for(int z=0;z<6;z++){
                         var zone=(H39Mount.Zone)(1<<z);
@@ -480,6 +531,21 @@ namespace Neuralife.Integration
             view=3;
             for(int i=0;i<96;i++){
                 gesture=6+i/24;Seek(Mathf.RoundToInt((i%24)*200f/23));yield return Shot($"thumb-{i:D3}");
+            }
+            Source(2);Tab(1);mode=3;gesture=11;
+            using(var log=new StreamWriter(Path.Combine(folder,"two-arms.csv"))){
+                log.WriteLine("index,missingSide,leftSource,rightSource,leftNm,rightNm,leftFault,rightFault");
+                for(int i=0;i<=80;i++){
+                    Seek(Mathf.RoundToInt(i*2.5f));
+                    Tracking(i>=48&&i<56?1:i>=64&&i<72?2:0);
+                    yield return Shot($"pair-{i:D3}");
+                    string Arm(bool left){
+                        if(MissingSide==(left?1:2))return "";
+                        var f=left?LeftRun.Rows[LeftTick]:run.Rows[RightTick];
+                        return f.required_nm[3].ToString("R",System.Globalization.CultureInfo.InvariantCulture);
+                    }
+                    log.WriteLine($"{index},{MissingSide},{LeftTick},{RightTick},{Arm(true)},{Arm(false)},{partner.Linkage.Fault},{preview.Linkage.Fault}");
+                }
             }
             Source(2);Tab(0);
             for(int i=0;i<42;i++){Seek(i*4);yield return Shot($"both-{i:D3}");}
