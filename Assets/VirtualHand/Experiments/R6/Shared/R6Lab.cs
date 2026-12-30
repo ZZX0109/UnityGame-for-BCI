@@ -435,7 +435,7 @@ namespace Neuralife.R6
         void Update()
         {
             PlaceView();
-            labKey.intensity=Page==0 ? .76f : (Page>=4 ? 1.05f : 1.45f);
+            labKey.intensity=Page==0 ? .94f : (Page>=4 ? 1.05f : 1.45f);
             if(Page!=0 || railPanel)handView.Hide();
             if(Page<4 || railPanel)seatedView?.Hide();
             if(railPanel){UpdateRail();return;}
@@ -494,7 +494,13 @@ namespace Neuralife.R6
         void Hand()
         {
             float curl=local?(live!=null&&live.Decision==2?1:0):(float)signal.Closure;
-            handView.Show(curl,link==1 ? .30f : 0f);
+            float offset=link==1 ? .30f : 0f;
+            handView.Show(curl,offset);
+            if(handView.Ready){
+                var wrist=new Vector3(offset,.40f,0);
+                Rod(wrist-Vector3.up*.112f,wrist-Vector3.up*.022f,.331f,Ink);
+                Rod(wrist-Vector3.up*.059f,wrist-Vector3.up*.032f,.334f,Enamel);
+            }
             for(int i=0;i<8;i++)
             {
                 float value=local?(live==null?0:Mathf.Min(.5f,(float)live.Features[i]*10)):(float)signal.Rms[i]*4800;
@@ -797,7 +803,7 @@ namespace Neuralife.R6
             Vector3 neck=Page==4?Vector3.Lerp(hip,head,.76f):hip+Vector3.up*.5f;
             if(Page==4&&level>0&&measured)Box(hip,Vector3.one*.045f,Gold,Quaternion.identity);
             R6SeatedView.Limb negativeLeg=default,positiveLeg=default;
-            Box(hip-Vector3.up*.09f,new Vector3(.5f,.05f,.5f),Slate,Quaternion.identity);
+            Seat(hip);
             for(int i=-1;i<=1;i+=2)
             {
                 var h=hip+Vector3.right*(i*.095f);
@@ -833,9 +839,7 @@ namespace Neuralife.R6
                 var fore=Quaternion.Euler((float)(coupled.Shoulder+coupled.Elbow)*Mathf.Rad2Deg,0,0);
                 e=shoulder+upper*Vector3.down*(float)coupled.Upper;
                 w=e+fore*Vector3.down*(float)coupled.Fore;
-                var off=Vector3.right*.075f;
-                Bar(shoulder+off,e+off,.04f,Aqua);Bar(e+off,w+off,.04f,Aqua);
-                Bar(e-off,e+off,.045f,Gold);
+                Brace(shoulder,e,w);
                 status="2 joint "+coupled.Mode+"  wrist "+coupled.ErrorMm.ToString("F1")+" mm  W+ "+
                     coupled.Positive.ToString("F3")+" J  "+coupled.ActiveMs+" ms"+
                     (coupled.Samples<301?"":coupled.Reached?"  reached":"  missed");
@@ -844,11 +848,7 @@ namespace Neuralife.R6
             {
                 e=shoulder-Vector3.up*.30f;
                 w=e+Quaternion.Euler((float)exo.Angle*Mathf.Rad2Deg,0,0)*Vector3.down*.26f;
-                var off=Vector3.right*.075f;
-                Bar(shoulder+off,e+off,.055f,Aqua);Bar(e+off,w+off,.055f,Aqua);
-                Bar(e-off,e+off,.05f,Gold);
-                Box((shoulder+e)*.5f,new Vector3(.18f,.05f,.14f),Slate,Quaternion.identity);
-                Box((e+w)*.5f,new Vector3(.18f,.05f,.14f),Slate,Quaternion.Euler((float)exo.Angle*Mathf.Rad2Deg,0,0));
+                Brace(shoulder,e,w);
                 for(int i=0;i<3;i++)
                     {
                         var hinge=e+Vector3.right*(.025f*i);

@@ -9,10 +9,10 @@ namespace Neuralife.R6.Tests
 {
     public class LabPresentationTests
     {
-        static void Record(Camera camera,string name)
+        static Color32[] Record(Camera camera,string name)
         {
             string root=System.Environment.GetEnvironmentVariable("NL_HAND_OUTPUT");
-            if(string.IsNullOrEmpty(root))return;
+            if(string.IsNullOrEmpty(root))return null;
             string folder=Path.Combine(root,"R6");
             Directory.CreateDirectory(folder);
             var rt=RenderTexture.GetTemporary(Screen.width,Screen.height,24);
@@ -38,6 +38,7 @@ namespace Neuralife.R6.Tests
                         if(Mathf.Abs(c.r-pixels[0].r)+Mathf.Abs(c.g-pixels[0].g)+Mathf.Abs(c.b-pixels[0].b)>40)count++;
                     }
                 Assert.Greater(count,rt.width*rt.height/16000,"Empty model area on "+name);
+                return pixels;
             }finally{
                 camera.targetTexture=target;
                 RenderTexture.active=prior;
@@ -70,7 +71,7 @@ namespace Neuralife.R6.Tests
                 Assert.IsTrue(skin && skin.enabled && skin.sharedMesh && skin.sharedMesh.vertexCount>1000);
                 skin.BakeMesh(mesh);
                 var open=mesh.vertices;
-                Record(cam,"EMG-Open");
+                var openImage=Record(cam,"EMG-Open");
                 hand.Show(1);
                 yield return null;
                 skin.BakeMesh(mesh);
@@ -79,7 +80,16 @@ namespace Neuralife.R6.Tests
                 float delta=0;
                 for(int i=0;i<open.Length;i++)delta=Mathf.Max(delta,(closed[i]-open[i]).sqrMagnitude);
                 Assert.Greater(delta,1e-10f,"The skin stayed in the same pose");
-                Record(cam,"EMG-Fist");
+                var closedImage=Record(cam,"EMG-Fist");
+                if(openImage!=null){
+                    int changed=0;
+                    Assert.AreEqual(openImage.Length,closedImage.Length);
+                    for(int i=0;i<openImage.Length;++i){
+                        var a=openImage[i];var b=closedImage[i];
+                        if(Mathf.Abs(a.r-b.r)+Mathf.Abs(a.g-b.g)+Mathf.Abs(a.b-b.b)>64)changed++;
+                    }
+                    Assert.Greater(changed,openImage.Length/500,"Rendered hand did not close");
+                }
                 Assert.AreEqual(tick,lab.Ticks);
                 lab.enabled=true;
                 foreach(int page in new[]{1,2,3,4,5,0}){

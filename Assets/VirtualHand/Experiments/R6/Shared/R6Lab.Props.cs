@@ -110,6 +110,38 @@ namespace Neuralife.R6
                 Box(new Vector3(0,1.12f+.027f*i,-.049f),new Vector3(i%4==0?.058f:.032f,.004f,.004f),Ink,Quaternion.identity);
         }
 
+        void Seat(Vector3 hip){
+            Vector3 center=hip+new Vector3(0,-.108f,-.043f);
+            Box(center,new Vector3(.49f,.066f,.458f),Slate,Quaternion.identity);
+            Box(center-Vector3.up*.040f,new Vector3(.48f,.023f,.45f),Ink,Quaternion.identity);
+            for(int i=-1;i<=1;i+=2){
+                var back=center+new Vector3(i*.202f,0,.189f);
+                var front=back-Vector3.forward*.378f;
+                var rearFoot=back+new Vector3(0,-.4f,.012f);
+                var foreFoot=front+new Vector3(0,-.4f,-.012f);
+                Rod(rearFoot,back+Vector3.up*.416f,.032f,Steel);
+                Rod(foreFoot,front,.032f,Steel);
+                Rod(rearFoot,foreFoot,.031f,Ink);
+            }
+            Box(center+new Vector3(0,.306f,.189f),new Vector3(.45f,.245f,.046f),Slate,Quaternion.identity);
+        }
+        void Brace(Vector3 shoulder,Vector3 e,Vector3 w){
+            var side=Vector3.right;
+            Vector3 off=side*.085f,axis=e+off;
+            Rod(shoulder+off,axis,.042f,Enamel);
+            Rod(axis,w+off,.042f,Enamel);
+            Rod(axis-side*.025f,axis+side*.025f,.108f,Ink);
+            Rod(axis+side*.025f,axis+side*.038f,.086f,Steel);
+            Rod(axis+side*.037f,axis+side*.044f,.036f,Brass);
+            for(int i=0;i<2;i++){
+                var center=i==0 ? (shoulder+e)*.5f : (e+w)*.5f;
+                var along=(i==0 ? e-shoulder : w-e).normalized;
+                Rod(center+side*.05f,center+off,.052f,Steel);
+                Rod(center-along*.026f,center+along*.026f,i==0 ? .137f : .118f,Slate);
+                Rod(center-along*.009f,center+along*.009f,i==0 ? .14f : .121f,Ink);
+            }
+        }
+
         // Keep the subject to the right of the live control panel. Uniformly
         // scale the controls on small displays instead of hiding the model.
         float PanelScale=>Mathf.Min(1f,Mathf.Min(Screen.width*.46f/704f,Screen.height/499f));
@@ -119,7 +151,8 @@ namespace Neuralife.R6
             float panel=704f*PanelScale;
             float aspect=Mathf.Max(.1f,(Screen.width-panel)/Screen.height);
             float half=close ? .65f : 1.04f;
-            view.orthographicSize=Mathf.Max(half,(close ? .72f : (Page==0 && link==1 ? 1.38f : 1.07f))/aspect);
+            float width=close || Page>=4 ? .75f : (Page==0 && link==1 ? 1.38f : 1.07f);
+            view.orthographicSize=Mathf.Max(half,width/aspect);
             var center=new Vector3(Page==0 && link!=1 ? .16f : 0,close ? .62f : .76f,0);
             view.transform.position=center-view.transform.forward*3.5f
                 -view.transform.right*(panel/Screen.height*view.orthographicSize);
