@@ -24,9 +24,9 @@ namespace Neuralife.Integration
         static Vector2 Turn(Vector2 p,float angle)
         {
             float a=angle*Mathf.Deg2Rad,s=Mathf.Sin(a),c=Mathf.Cos(a);
-            return new Vector2(c*p.x+s*p.y,-s*p.x+c*p.y);
+            return new Vector2(c*p.x-s*p.y,s*p.x+c*p.y);
         }
-        float Rotation(int a,int b)=>-Vector2.SignedAngle(Rest[b]-Rest[a],work[b]-work[a]);
+        float Rotation(int a,int b)=>Vector2.SignedAngle(Rest[b]-Rest[a],work[b]-work[a]);
         Vector2 Map(int a,int b,int t)=>work[a]+Turn(Rest[t]-Rest[a],Rotation(a,b));
         bool Close(int a,int b,int t)
         {

@@ -52,6 +52,14 @@ public class H39Tests
             {
                 Assert.IsTrue(chain.Solve(i*.5f),chain.Fault);
                 Assert.Less(chain.LengthError,.1f);
+                Assert.AreEqual(i*.5f,chain.TurnDegrees(1),.001f);
+                if(i>10)Assert.Less(chain.Solved[8].x,chain.Rest[8].x);
+                for(int k=0;k<7;k++)
+                {
+                    int a=H39Chain.First[k],b=H39Chain.Last[k];
+                    var v=Quaternion.AngleAxis(chain.TurnDegrees(k),Vector3.right)*H39Chain.Point(chain.Rest[b]-chain.Rest[a]);
+                    Assert.Less((v-H39Chain.Point(chain.Solved[b]-chain.Solved[a])).magnitude,.0001f);
+                }
                 Assert.Less(chain.HoleError,.5f);
                 Assert.Less(Mathf.Abs(Mathf.DeltaAngle(last,chain.TurnDegrees(0))),2);
                 last=chain.TurnDegrees(0);
