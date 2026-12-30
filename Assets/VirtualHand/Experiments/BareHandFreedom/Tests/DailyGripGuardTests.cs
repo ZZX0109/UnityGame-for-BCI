@@ -10,6 +10,25 @@ namespace Neuralife.VirtualHand
 {
     public sealed class DailyGripGuardTests
     {
+        [TestCase(1,0,2,1,"左手杯子已脱手 · 目标偏差过大")]
+        [TestCase(2,1,1,0,"右手奶壶已脱手 · 目标偏差过大")]
+        public void OtherHandReleasePreservesCauseAndDeadline(int id,int side,int other,int peer,string expected)
+        {
+            var loss=new VesselLossNotice();
+            Assert.IsNull(loss.Read(0));
+            loss.Set(id,side,"SlipExceeded",null,5);
+            loss.ClearFor(other,peer);
+            Assert.AreEqual(expected,loss.Read(6.49));
+            Assert.IsNull(loss.Read(6.5));
+            loss.Set(id,side,null,"腕部失追",7);
+            loss.ClearFor(id,peer);
+            Assert.IsNull(loss.Read(7));
+            loss.Set(id,side,"RecoveryTimeout",null,8);
+            StringAssert.EndsWith("支撑超时",loss.Read(8));
+            loss.ClearFor(other,side);
+            Assert.IsNull(loss.Read(8));
+        }
+
         [TestCase(true,true,true,0,false)]
         [TestCase(true,true,true,49,false)]
         [TestCase(false,true,true,50,false)]

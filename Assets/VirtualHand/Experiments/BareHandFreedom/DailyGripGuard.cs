@@ -56,6 +56,36 @@ namespace Neuralife.VirtualHand
             Finite(Quaternion.Dot(p.rotation,p.rotation)) && Quaternion.Dot(p.rotation,p.rotation)>1e-8f;
     }
 
+    // UI-only. A release by the unaffected hand must not hide the failure,
+    // regardless of the order in which the host delivered the two transitions.
+    internal struct VesselLossNotice
+    {
+        int hand;
+        public int Vessel { get; private set; }
+        string text;
+        double until;
+
+        public string Read(double now) => now<until ? text : null;
+        public void ClearFor(int id,int side)
+        {
+            if(Vessel==id || hand==side)text=null;
+        }
+        public void Set(int id,int side,string refusal,string tracking,double now)
+        {
+            string issue=refusal switch
+            {
+                "SlipDropped"=>"物理滑脱",
+                "SlipExceeded"=>"目标偏差过大",
+                "RecoveryTimeout"=>"支撑超时",
+                _=>tracking??"接触中断"
+            };
+            hand=side;
+            Vessel=id;
+            text=(side==0?"左手":"右手")+(id==1?"杯子":"奶壶")+"已脱手 · "+issue;
+            until=now+1.5;
+        }
+    }
+
     internal sealed partial class DailyInteraction
     {
         // The old complete-frame contract remains in DailyInput. The experimental gap
@@ -65,35 +95,25 @@ namespace Neuralife.VirtualHand
         internal bool replay;
         internal string Feedback { get; private set; }
         internal DailyInput noticeInput;
-        string vesselNotice;
-        int lostSide, lostVessel;
-        double noticeUntil;
-        internal string VesselNotice => vesselNotice!=null && Time.unscaledTimeAsDouble<noticeUntil
-            ? vesselNotice : null;
+        VesselLossNotice loss;
+        internal string VesselNotice => loss.Read(Time.unscaledTimeAsDouble);
 
-        // Display only. Remember the original evidence, not a later recovered
-        // frame. Never renew a notice on a maintained grip or a stale sample.
         void NoteVesselTransition(int id,int side,bool owned,bool released,string refusal)
         {
             if(!protection || !world.Vessels)return;
             if(owned || released)
             {
-                if(lostVessel==id || lostSide==side || released)vesselNotice=null;
+                loss.ClearFor(id,side);
                 return;
             }
             if(!bound.Contains(id) || (id!=1 && id!=2))return;
-            var issue=refusal=="SlipDropped"?"物理滑脱":noticeInput?.TrackingIssue(side);
-            if(issue==null)issue=refusal=="RecoveryTimeout"?"支撑超时":"接触中断";
-            lostSide=side;
-            lostVessel=id;
-            vesselNotice=(side==0?"左手":"右手")+(id==1?"杯子":"奶壶")+"已脱手 · "+issue;
-            noticeUntil=Time.unscaledTimeAsDouble+1.5;
+            loss.Set(id,side,refusal,noticeInput?.TrackingIssue(side),Time.unscaledTimeAsDouble);
         }
 
         internal string PanelFeedback()
         {
             if(VesselNotice==null || Feedback=="抓握不稳")return Feedback;
-            int peer=lostVessel==1?2:1;
+            int peer=loss.Vessel==1?2:1;
             if(!world.Executor.TryGetBinding(peer,out var binding) || !binding.Valid)return "未持物";
             return binding.OwnerHand==FingerContactHand.Left
                 ? (peer==1?"左手持杯":"左手持壶")

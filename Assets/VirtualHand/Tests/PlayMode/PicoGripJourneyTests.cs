@@ -1254,7 +1254,7 @@ namespace Neuralife.VirtualHand.PlayTests
                     }
                     ticks.Add(frame);
                     if(Environment.GetEnvironmentVariable("NEURALIFE_GRIP_IMAGES")=="1" &&
-                        attempt==1 && ((padding.HasValue && (k==154 || k==open+4 || k==226)) || k==69 || k==90 || k==111 || k==open+30 || (fullScan.HasValue && k==95 && Interruption(action)) || ((Roll(action)!=0||bottle!=null) && k==open+2)))
+                        attempt==1 && ((padding.HasValue && (k==154 || k==open+4 || k==226)) || k==69 || k==90 || k==111 || k==open+30 || (fullScan.HasValue && k==95 && (Interruption(action)||action==Action.Sustained)) || ((Roll(action)!=0||bottle!=null) && k==open+2)))
                     {
                         var cam=(Camera)Get(lab,"view");
                         var previous=cam.targetTexture;var active=RenderTexture.active;
@@ -1495,21 +1495,22 @@ namespace Neuralife.VirtualHand.PlayTests
                     check.Add("peer-lost");
                 if(action==Action.Spike&&strikes!=1)check.Add("injection-count");
             }
+            if(fullScan.HasValue && (missing || action==Action.Impact || action==Action.Sustained))
+            {
+                var shown=ticks.Find(t=>t.frame==95);
+                string reason=action==Action.Impact?"物理滑脱":action==Action.Sustained?"目标偏差过大":
+                    action==Action.Little?"小指缺失":action==Action.Thumb?"拇指缺失":
+                    action==Action.Wrist?"腕部失追":"整手失追";
+                if(shown==null || shown.panelHint!="左手杯子已脱手 · "+reason ||
+                    shown.panelState==null || !shown.panelState.Contains("右手持壶") ||
+                    shown.panelState.Contains("已抓稳"))check.Add("wrong-interruption-notice");
+                var later=ticks.Find(t=>t.frame==length-1);
+                if(later==null || string.IsNullOrEmpty(later.panelHint) ||
+                    later.panelHint.Contains("已脱手"))check.Add("stale-interruption-notice");
+            }
             if(Interruption(action))
             {
                 if(drop==null || drop.frame<89 || drop.frame>98 || drop.released)check.Add("missing-cancel");
-                if(fullScan.HasValue && missing)
-                {
-                    var shown=ticks.Find(t=>t.frame==95);
-                    string reason=action==Action.Little?"小指缺失":action==Action.Thumb?"拇指缺失":
-                        action==Action.Wrist?"腕部失追":"整手失追";
-                    if(shown==null || shown.panelHint!="左手杯子已脱手 · "+reason ||
-                        shown.panelState==null || !shown.panelState.Contains("右手持壶") ||
-                        shown.panelState.Contains("已抓稳"))check.Add("wrong-interruption-notice");
-                    var later=ticks.Find(t=>t.frame==length-1);
-                    if(later==null || string.IsNullOrEmpty(later.panelHint) ||
-                        later.panelHint.Contains("已脱手"))check.Add("stale-interruption-notice");
-                }
                 if(action==Action.Focus && (last==null || last.other || last.bound || last.fault==null ||
                     !last.fault.Contains("SessionLost")))check.Add("session-retained");
                 if(action==Action.Impact && !File.ReadAllText(Path.Combine(path,"executor.ndjson")).Contains("SlipDropped"))
