@@ -60,7 +60,11 @@ namespace Neuralife.R6.Tests
                 Assert.NotNull(hand);
                 lab.Paused=true;
                 int tick=lab.Ticks;
+                // Pause the page while testing the view directly so its EMG input cannot
+                // overwrite the forced display pose. Let skinning update before capture.
+                lab.enabled=false;
                 hand.Show(0);
+                yield return null;
                 Assert.IsTrue(hand.Ready);
                 var skin=hand.GetComponentInChildren<SkinnedMeshRenderer>();
                 Assert.IsTrue(skin && skin.enabled && skin.sharedMesh && skin.sharedMesh.vertexCount>1000);
@@ -68,6 +72,7 @@ namespace Neuralife.R6.Tests
                 var open=mesh.vertices;
                 Record(cam,"EMG-Open");
                 hand.Show(1);
+                yield return null;
                 skin.BakeMesh(mesh);
                 var closed=mesh.vertices;
                 Assert.AreEqual(open.Length,closed.Length);
@@ -76,7 +81,8 @@ namespace Neuralife.R6.Tests
                 Assert.Greater(delta,1e-10f,"The skin stayed in the same pose");
                 Record(cam,"EMG-Fist");
                 Assert.AreEqual(tick,lab.Ticks);
-                foreach(int page in new[]{1,2,3,0}){
+                lab.enabled=true;
+                foreach(int page in new[]{1,2,3,4,5,0}){
                     lab.ResetLab(page);
                     lab.Paused=true;
                     yield return null;
@@ -84,6 +90,12 @@ namespace Neuralife.R6.Tests
                     Assert.AreEqual(0,lab.Ticks);
                     Assert.AreEqual(page==0,skin.gameObject.activeInHierarchy);
                     Record(cam,"Page-"+page);
+                    if(page>=4){
+                        bool body=false;
+                        foreach(var r in root.GetComponentsInChildren<SkinnedMeshRenderer>())
+                            if(r.enabled && r.sharedMesh && r.sharedMesh.vertexCount>1000)body=true;
+                        Assert.IsTrue(body,"No seated avatar on page "+page);
+                    }
                 }
             }
             finally{

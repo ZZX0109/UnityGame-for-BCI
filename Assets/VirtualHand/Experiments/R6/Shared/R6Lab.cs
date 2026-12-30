@@ -16,7 +16,9 @@ namespace Neuralife.R6
             Slate=new Color(.25f,.42f,.52f), White=new Color(.83f,.95f,1);
         readonly List<Transform> shapes=new List<Transform>();
         readonly List<Material> materials=new List<Material>();
+        Light labKey;
         R6HandView handView;
+        R6SeatedView seatedView;
         int used,tick,material=1;
         float input,flexion;
         LabClock clock=new LabClock();
@@ -248,7 +250,7 @@ namespace Neuralife.R6
             view.clearFlags=CameraClearFlags.SolidColor;view.backgroundColor=new Color(.045f,.13f,.16f);
             var lightSource=new GameObject("Lab light").AddComponent<Light>();
             lightSource.transform.SetParent(transform,false);
-            lightSource.type=LightType.Directional;lightSource.intensity=1.45f;
+            lightSource.type=LightType.Directional;labKey=lightSource;
             lightSource.transform.rotation=Quaternion.Euler(44,-30,0);
             surface=new GameObject("XPBD top");
             surface.transform.SetParent(transform,false);
@@ -311,6 +313,7 @@ namespace Neuralife.R6
             if(baked)Destroy(baked);
             if(mesh) Destroy(mesh);
             foreach(var item in labMeshes)if(item)Destroy(item);
+            seatedView?.Dispose();
             foreach(var mat in materials) if(mat) Destroy(mat);
         }
         public void Advance()
@@ -432,7 +435,9 @@ namespace Neuralife.R6
         void Update()
         {
             PlaceView();
+            labKey.intensity=Page==0 ? .76f : (Page>=4 ? 1.05f : 1.45f);
             if(Page!=0 || railPanel)handView.Hide();
+            if(Page<4 || railPanel)seatedView?.Hide();
             if(railPanel){UpdateRail();return;}
             if(Input.GetKeyDown(KeyCode.Escape))Halt();
             else if(Input.GetKeyDown(KeyCode.R))ResetLab(Page);
@@ -791,8 +796,7 @@ namespace Neuralife.R6
             if(Page==4&&level==0)hip=head-Vector3.up*.66f;
             Vector3 neck=Page==4?Vector3.Lerp(hip,head,.76f):hip+Vector3.up*.5f;
             if(Page==4&&level>0&&measured)Box(hip,Vector3.one*.045f,Gold,Quaternion.identity);
-            Bar(hip,neck,.24f,Slate);
-            Box(neck+Vector3.up*.16f,Vector3.one*.18f,White,Quaternion.identity);
+            R6SeatedView.Limb negativeLeg=default,positiveLeg=default;
             Box(hip-Vector3.up*.09f,new Vector3(.5f,.05f,.5f),Slate,Quaternion.identity);
             for(int i=-1;i<=1;i+=2)
             {
@@ -802,17 +806,15 @@ namespace Neuralife.R6
                 if(Page==4&&level==2)foot+=new Vector3(.03f*i*flexion,0,-.09f*flexion);
                 Arm.Solve(h,foot,Vector3.back,.42f,.43f,out knee,out ankle);
                 if(Page==4&&level==2&&measured)Box(ankle,Vector3.one*.09f,Gold,Quaternion.identity);
-                Bar(h,knee,.1f,White);Bar(knee,ankle,.08f,White);
-                Bar(ankle,ankle-Vector3.forward*.18f,.06f,Slate);
+                var leg=new R6SeatedView.Limb(h,knee,ankle);
+                if(i<0)negativeLeg=leg;else positiveLeg=leg;
             }
             float sign=Page==4&&source==1&&left?-1:1;
             var shoulder=neck+Vector3.right*(sign*.19f);
             var other=neck-Vector3.right*(sign*.19f);
-            Bar(other,shoulder,.11f,Slate);
             var restTarget=hip-Vector3.right*(sign*.25f)-Vector3.forward*.16f;
             Vector3 otherElbow,otherWrist;
             Arm.Solve(other,restTarget,new Vector3(-sign,-1,0),.3f,.26f,out otherElbow,out otherWrist);
-            Bar(other,otherElbow,.072f,White);Bar(otherElbow,otherWrist,.066f,White);
             if(Page==4&&measured)Box(restTarget,Vector3.one*.045f,Gold,Quaternion.identity);
             Vector3 e,w;
             if(Page==4)
@@ -823,7 +825,7 @@ namespace Neuralife.R6
 
                 status=(ok?"Estimated":"Unreachable")+"  residual mm "+(1000*Vector3.Distance(w,target)).ToString("F1");
                 Wrist(target,w);
-                if(!bones)return;
+                if(!skinLayer){seatedView?.Hide();return;}
             }
             else if(coupled!=null)
             {
@@ -855,7 +857,10 @@ namespace Neuralife.R6
                     }
                     status=mode+" virtual elbow  |  aid Nm "+exo.Aid.ToString("F2")+"  W+ J "+exo.Positive.ToString("F2");
             }
-            Bar(shoulder,e,.07f,White);Bar(e,w,.065f,White);Box(w,Vector3.one*.075f,Aqua,Quaternion.identity);
+            if(seatedView==null)seatedView=new R6SeatedView(transform);
+            if(!seatedView.Show(hip,neck,new R6SeatedView.Limb(shoulder,e,w),
+                new R6SeatedView.Limb(other,otherElbow,otherWrist),negativeLeg,positiveLeg))
+                status+=" | body model unavailable";
         }
         Vector2 panelScroll;
         NativeTransfer rail;
