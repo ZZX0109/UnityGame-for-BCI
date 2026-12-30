@@ -92,4 +92,27 @@ public class Arm7Tests
             }
         }
     }
+    [Test] public void EstimatedCupSegment()
+    {
+        var home=Environment.GetEnvironmentVariable("ARM7_HOME");
+        if(string.IsNullOrEmpty(home)||!File.Exists(Path.Combine(home,"Cup","results","results.json")))
+            Assert.Ignore("requires generated synthetic cup segment");
+        var receipt=Arm7Run.Import("cup",Path.Combine(home,"Cup","results","results.json"));
+        var trial=File.ReadAllText(Path.Combine(home,"Cup","trial.json"));
+        var local=Arm7Run.Solve("cup",trial,Arm7Run.Resource("profile"));
+        var forecast=Arm7Run.Solve("cup",trial,Arm7Run.Resource("profile"),true);
+        using var file=new StreamWriter(Path.Combine(Root,"cup-replay.csv"));
+        file.WriteLine("i,t,peakTorqueDiff,peakForceDiff,peakResidualA,peakResidualB,balancedA,balancedB");
+        Assert.AreEqual(receipt.Rows.Length,local.Rows.Length);
+        Assert.AreEqual(260,local.Rows.Length);
+        double Diff(double[] x,double[] y)=>x.Zip(y,(m,n)=>Math.Abs(m-n)).Max();
+        for(int i=0;i<local.Rows.Length;i++){
+            var f=local.Rows[i];var g=receipt.Rows[i];var alt=forecast.Rows[i];
+            double nm=Diff(f.required_nm,g.required_nm),muscle=Diff(f.force_n,g.force_n);
+            file.WriteLine(FormattableString.Invariant($"{i},{f.t_s:R},{nm:R},{muscle:R},{f.residual_nm.Max(x=>Math.Abs(x)):R},{alt.residual_nm.Max(x=>Math.Abs(x)):R},{f.balanced},{alt.balanced}"));
+            Assert.Less(nm,1e-8);Assert.Less(muscle,1e-6);Assert.AreEqual(f.balanced,g.balanced);
+        }
+        receipt.Audit(Path.Combine(Root,"cup-l1.ndjson"));
+        local.Audit(Path.Combine(Root,"cup-l3.ndjson"));
+    }
 }
