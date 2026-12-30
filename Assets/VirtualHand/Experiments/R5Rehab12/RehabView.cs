@@ -109,9 +109,17 @@ namespace Neuralife.Rehab
                 case "line":
                     var original=GUI.matrix;
                     Vector2 v=new Vector2(w+24-x,h+104-y);
-                    GUIUtility.RotateAroundPivot(Mathf.Atan2(v.y,v.x)*Mathf.Rad2Deg,new Vector2(x,y));
-                    RectFill(new Rect(x,y-(float)m.Size/2,v.magnitude,(float)m.Size),m.Tint);
-                    GUI.matrix=original;break;
+                    // Keep the line in canvas coordinates, including nested
+                    // diagram scales. RotateAroundPivot uses a screen pivot.
+                    if (v.sqrMagnitude < .000001f) break;
+                    try
+                    {
+                        GUI.matrix=original * Matrix4x4.TRS(new Vector3(x,y,0),
+                            Quaternion.AngleAxis(Mathf.Atan2(v.y,v.x)*Mathf.Rad2Deg,Vector3.forward),Vector3.one);
+                        RectFill(new Rect(0,-(float)m.Size/2,v.magnitude,(float)m.Size),m.Tint);
+                    }
+                    finally { GUI.matrix=original; }
+                    break;
             }
         }
         void OnGUI()
