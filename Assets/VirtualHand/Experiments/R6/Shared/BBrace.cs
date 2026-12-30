@@ -39,7 +39,7 @@ namespace Neuralife.Integration
         }
 
         // Sweep a chamfered rectangle, a round axle or a split annular band along Z.
-        static Mesh Section(int shape)
+        internal static Mesh Section(int shape)
         {
             var loop=new List<Vector2>();
             if(shape==0)

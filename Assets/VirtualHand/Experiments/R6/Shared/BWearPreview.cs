@@ -27,11 +27,12 @@ namespace Neuralife.Integration
         public Quaternion NeutralBasis=>frame;
 #endif
         public readonly BBrace Brace;
+        public readonly H39Mount Linkage;
         public readonly RenderTexture Image;
         public const int Layer=31;
         public const string Label="Elena FF   /   右臂   ·   代理件   ·   仅仿真";
         public static readonly string[] Gestures={"张手","转腕","食指弯曲","柱握","松开"};
-        public static readonly string[] Modes={"裸手","支具","机构检查"};
+        public static readonly string[] Modes={"裸手","旧代理","旧轴线","实件食指","检查食指"};
 
         Transform Copy(Transform t)
         {
@@ -101,6 +102,7 @@ namespace Neuralife.Integration
                 rest=wrist.localRotation;
                 restOrigin=wrist.position;
                 Transform Find(string id)=>Copy(Bone(hand,id));
+                Linkage=new H39Mount(Copy(Bone(source,"upperarm_r")),forearm,Copy(hand));
                 var index=Find("index_01.R_017");
                 var forward=Find("middle_01.R_025").position-elena.position;
                 var dorsal=Vector3.Cross(index.position-Find("pinky_01.R_041").position,forward);
@@ -139,13 +141,14 @@ namespace Neuralife.Integration
             try
             {
                 foreach(var r in skin)r.enabled=mode!=2;
-                Brace.Visible(mode>0,mode==2);
+                Brace.Visible(mode==1||mode==2,mode==2);
+                if(mode>=3)Linkage.Update(1,mode==4);
                 camera.Render();
             }
             finally
             {
                 foreach(var r in skin)r.enabled=false;
-                Brace.Visible(false,false);
+                Brace.Visible(false,false);Linkage.Clear();
             }
         }
         public Matrix4x4 BakeHand(Mesh baked)
@@ -185,7 +188,7 @@ namespace Neuralife.Integration
             if(camera)camera.targetTexture=null;
             if(Image){Image.Release();Release(Image);}
             foreach(var mat in skinMaterials)Release(mat);
-            Brace?.Dispose();Release(root);
+            Linkage?.Dispose();Brace?.Dispose();Release(root);
         }
     }
 }

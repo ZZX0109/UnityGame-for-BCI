@@ -1,0 +1,203 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using UnityEngine;
+using Object=UnityEngine.Object;
+
+namespace Neuralife.Integration
+{
+    // The sole input is a read-only snapshot of solved bones. All parts live under
+    // an independent unit-scale root. No physics components, scores or input providers.
+    public sealed partial class H39Mount : IDisposable
+    {
+        public readonly H39Chain[] Chains=new H39Chain[4];
+        public readonly Transform[,] Fingers=new Transform[5,4];
+        public readonly Transform Palm,Fore,Upper;
+        public readonly bool Left;
+        public readonly int Level;
+        public Quaternion Frame=>Palm.rotation*basis;
+        public Vector3 Centre=>Palm.position+Frame*new Vector3(S*.007f,.022f,.051f);
+        public readonly Dictionary<string,MeshRenderer> Items=new Dictionary<string,MeshRenderer>();
+        readonly Dictionary<int,Mesh> stock=new Dictionary<int,Mesh>();
+        readonly Dictionary<string,Mesh> sections=new Dictionary<string,Mesh>();
+        readonly HashSet<string> hidden=new HashSet<string>();
+        readonly List<Material> finishes=new List<Material>();
+        readonly GameObject rig;
+        readonly Quaternion basis;
+        readonly Material shell,steel,ink,amber,teal,red,pad;
+        readonly float S;
+        int layer;
+        bool debug;
+        public string Fault{get;private set;}
+        public int Triangles{get;private set;}
+        public int Draws{get;private set;}
+        public Vector3[] Anchors=new Vector3[4];
+        public static Transform Find(Transform root,string name)
+        {
+            foreach(var t in root.GetComponentsInChildren<Transform>(true))if(t.name==name)return t;
+            throw new InvalidDataException("缺少骨点 "+name);
+        }
+        Material Mat(string name,Color c,float sheen)
+        {
+            var shader=Resources.Load<Shader>("BWearStudio");
+            if(!shader)throw new InvalidDataException("BWearStudio");
+            var m=new Material(shader){name="H39 "+name,color=c};finishes.Add(m);
+            m.SetFloat("_Metallic",sheen);m.SetFloat("_Glossiness",.22f+.5f*sheen);return m;
+        }
+        public H39Mount(Transform upper,Transform fore,Transform hand,bool left=false,int lod=0,int layerIndex=31)
+        {
+            Level=lod;Left=left;S=left?-1:1;Upper=upper;Fore=fore;layer=layerIndex;
+            Palm=Find(hand,"hand.R_02");
+            var all=hand.GetComponentsInChildren<Transform>(true);
+            string[] names={"index","middle","ring","pinky","thumb"};
+            for(int i=0;i<5;i++)for(int j=0;j<4;j++)
+            {
+                string prefix=names[i]+"_0"+(j==3?"3.R_end_":(j+1)+".R_");
+                Fingers[i,j]=all.FirstOrDefault(t=>t.name.StartsWith(prefix,StringComparison.Ordinal));
+                if(!Fingers[i,j])throw new InvalidDataException("缺少右/左手绑定 "+prefix);
+            }
+            var f=(Fingers[1,0].position-Palm.position).normalized;
+            var u=Vector3.Cross(S*(Fingers[0,0].position-Fingers[3,0].position),f).normalized;
+            basis=Quaternion.Inverse(Palm.rotation)*Quaternion.LookRotation(f,u);
+            rig=new GameObject(left?"B39 Left":"B39 Right");
+            try
+            {
+                shell=Mat("ceramic",new Color(.83f,.88f,.9f),.14f);
+                steel=Mat("alloy",new Color(.61f,.72f,.82f),.85f);
+                ink=Mat("graphite",new Color(.115f,.18f,.235f),.34f);
+                amber=Mat("brass",new Color(1,.62f,.17f),.55f);
+                teal=Mat("blue",new Color(.04f,.59f,.62f),.47f);
+                pad=Mat("liner",new Color(.07f,.096f,.145f),.02f);
+                red=Mat("inspect",new Color(1,.14f,.05f),0);
+                var blob=Resources.Load<TextAsset>("H39L"+lod);
+                if(!blob)throw new InvalidDataException("缺少 Hand39 模型 "+lod);
+                using var br=new BinaryReader(new MemoryStream(blob.bytes));
+                if(br.ReadInt32()!=3901||br.ReadInt32()!=4||br.ReadInt32()!=35)throw new InvalidDataException("Hand39 版本");
+                for(int i=0;i<4;i++)Chains[i]=new H39Chain(br);
+                for(int i=0;i<35;i++)
+                {
+                    int id=br.ReadInt32(),n=br.ReadInt32(),k=br.ReadInt32();
+                    var v=new Vector3[n];var ids=new int[k*3];
+                    for(int j=0;j<n;j++)v[j]=new Vector3(S*br.ReadSingle(),br.ReadSingle(),br.ReadSingle());
+                    for(int j=0;j<ids.Length;j++)ids[j]=br.ReadInt32();
+                    if(left)Array.Reverse(ids);
+                    var m=new Mesh{name="H39_"+id.ToString("00"),vertices=v,triangles=ids};
+                    m.RecalculateNormals();m.RecalculateBounds();stock.Add(id,m);
+                }
+                if(br.BaseStream.Position!=br.BaseStream.Length)throw new InvalidDataException("Hand39 尾部");
+            }
+            catch{Dispose();throw;}
+        }
+        public void Hide(string name,bool value){if(value)hidden.Add(name);else hidden.Remove(name);}
+        public void Clear(){foreach(var item in Items.Values)item.enabled=false;}
+        void Part(string id,Mesh m,Material mat,Vector3 p,Quaternion rot,Vector3 size)
+        {
+            if(hidden.Contains(id))return;
+            if(!Items.TryGetValue(id,out var r))
+            {
+                var obj=new GameObject(id){layer=layer};obj.transform.SetParent(rig.transform,false);
+                obj.AddComponent<MeshFilter>().sharedMesh=m;
+                r=obj.AddComponent<MeshRenderer>();r.sharedMaterial=mat;
+                r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                Items.Add(id,r);
+            }
+            var t=r.transform;t.SetPositionAndRotation(p,rot);t.localScale=size;
+            r.enabled=true;Draws++;Triangles+=(int)m.GetIndexCount(0)/3;
+        }
+        void Cad(int id,Material mat,Vector3 p,Quaternion rot,float scale=1)
+            =>Part(stock[id].name,stock[id],mat,p,rot,Vector3.one*scale);
+        Mesh Shape(string name)
+        {
+            if(!sections.TryGetValue(name,out var m))
+            {
+                m=BBrace.Section(name=="pin"?1:name=="cuff"?2:0);
+                sections.Add(name,m);
+            }
+            return m;
+        }
+        void Rod(string id,Vector3 a,Vector3 b,float d,Material mat)
+        {
+            var axis=b-a;float length=axis.magnitude;
+            if(length<.00001f)return;
+            Part(id,Shape("pin"),mat,(a+b)/2,Quaternion.FromToRotation(Vector3.forward,axis),new Vector3(d,d,length));
+        }
+        void Box(string id,Vector3 a,Vector3 b,float w,float h,Vector3 up,Material m)
+        {
+            var axis=b-a;
+            if(axis.sqrMagnitude<1e-10f)return;
+            Part(id,Shape("box"),m,(a+b)/2,Quaternion.LookRotation(axis,up),new Vector3(w,h,axis.magnitude));
+        }
+        void Pin(string name,Vector3 position,Vector3 axis,float width,float diameter)
+        {
+            float span=width*.5f;
+            Rod(name,position-axis*span,position+axis*span,diameter,steel);
+            for(int sign=-1;sign<=1;sign+=2)
+                Rod(name+sign,position+sign*axis*span,position+sign*axis*(span+.0013f),diameter*1.65f,amber);
+            if(debug)Rod(name+" axis",position-axis*(span+.009f),position+axis*(span+.009f),.0015f,red);
+        }
+        public void Update(int count,bool inspect=false,bool arm=false)
+        {
+            Clear();Draws=Triangles=0;debug=inspect;Fault="";
+            Cad(3,ink,Centre,Frame);
+            for(int i=0;i<Math.Min(count,4);i++)Fit(i);
+            Extras(count,arm);
+        }
+        partial void Extras(int count,bool arm);
+        void Fit(int index)
+        {
+            var chain=Chains[index];var m=Fingers[index,0].position;
+            var b=Fingers[index,1].position;var c=Fingers[index,2].position;
+            var dir=(b-m).normalized;var normal=Vector3.Cross(dir,Frame*Vector3.right).normalized;
+            var bone=Quaternion.LookRotation(dir,normal);
+            var axis=bone*Vector3.right;
+            float demand=Vector3.SignedAngle(dir,c-b,axis);
+            if(!chain.Solve(Mathf.Max(0,demand)))
+            {Fault="超出适配范围 · "+(index+1)+" / "+chain.Fault;return;}
+            var basisNow=bone*Quaternion.AngleAxis(-chain.Angle,Vector3.right);
+            var origin=b+normal*.007f-basisNow*H39Chain.Point(chain.Solved[8]);
+            Vector3 PinAt(int j)=>origin+basisNow*H39Chain.Point(chain.Solved[j]);
+            int[] ids=chain.Ids;
+            for(int k=0;k<7;k++)
+            {
+                int pivot=H39Chain.First[k];
+                var q=basisNow*Quaternion.AngleAxis(chain.TurnDegrees(k),Vector3.right);
+                var where=PinAt(pivot)-q*H39Chain.Point(chain.Rest[pivot]);
+                Cad(ids[k],k==0||k==5?shell:k==1||k==6?teal:k==4?amber:steel,where,q);
+            }
+            var tag="D"+index+" ";
+            var original=Frame*Quaternion.AngleAxis(-S*chain.Yaw,Vector3.up);
+            chain.Stroke=0;
+            for(int j=0;j<2;j++)
+            {
+                var a=Centre+original*(H39Chain.Point(chain.Rest[j])+Vector3.right*(S*chain.Lateral));
+                var p=PinAt(j);
+                var mid=Vector3.Lerp(a,p,.58f);
+                Rod(tag+"socket"+j,a,mid,.0065f,ink);
+                Rod(tag+"slide"+j,mid,p,.004f,steel);
+                chain.Stroke=Mathf.Max(chain.Stroke,1000*(a-p).magnitude);
+                Pin(tag+"base"+j,a,original*Vector3.right,.012f,.0028f);
+            }
+            Anchors[index]=PinAt(0);
+            for(int j=0;j<10;j++)
+            {
+                var pos=PinAt(j);
+                if(j==7||j==9)pos+=axis*(S*.006f);
+                Pin(tag+"P"+j,pos,axis,j==8?.029f:j==7||j==9?.006f:.012f,j==8?.0017f:.003f);
+            }
+            chain.Residual=Vector3.Angle(c-b,basisNow*Quaternion.AngleAxis(chain.TurnDegrees(0),Vector3.right)*Vector3.forward);
+            chain.AnatomyError=1000*Vector3.Distance(b,PinAt(8));
+            chain.Gap=float.NaN;
+            if(chain.Stroke>55)Fault="超出适配范围 · 滑座 "+(index+1);
+        }
+        public void Dispose()
+        {
+            if(!rig)return;
+            rig.SetActive(false);BWearPreview.Release(rig);
+            foreach(var x in stock.Values)BWearPreview.Release(x);
+            foreach(var x in sections.Values)BWearPreview.Release(x);
+            foreach(var x in finishes)BWearPreview.Release(x);
+            Items.Clear();stock.Clear();sections.Clear();finishes.Clear();
+        }
+    }
+}
