@@ -64,7 +64,8 @@ public class Arm7ContactTests
         if(Environment.GetEnvironmentVariable("ARM7_CONTACTS")!="1")Assert.Ignore("Opt in for the full EX02 surface export");
         string home=Arm7Tests.Root;
         using var manifest=new StreamWriter(Path.Combine(home,"contact-samples.csv"));
-        manifest.WriteLine("side,size,pose,frame,alpha,otherDigit,proxyMm,cmc,mcp,ip,wire0,wire1,wire2");
+        manifest.WriteLine("side,size,pose,frame,alpha,otherDigit,proxyMm,cmc,mcp,ip,wire0,wire1,wire2,stroke4mm,fault");
+        int faults=0;
         var areas=new[]{true,true,true};
         var skin=new Mesh();
         try{
@@ -88,7 +89,7 @@ public class Arm7ContactTests
                         for(int j=0;j<20;j++)q[j]=Mathf.Lerp(from[j],to[j],blend);
                         p.Animate(0,0,0,q,H39Motion.Wrist(id));
                         p.ShapeByPose(1,areas,true,q,0);
-                        m.Update(5);Assert.IsEmpty(m.Fault,tag+" "+id+" "+i);
+                        m.Update(5);if(m.Fault!="")faults++;
                         target.BakeMesh(skin,false);
                         var verts=skin.vertices;
                         var mat=target.transform.localToWorldMatrix;
@@ -114,10 +115,11 @@ public class Arm7ContactTests
                         if(i==200)CollectionAssert.AreEqual(first,sample,tag+" "+id+" return");
                         Vector3 Pad(int j)=>Vector3.Lerp(m.Fingers[j,2].position,m.Fingers[j,3].position,id==9&&j==0?.25f:.82f);
                         var gap=Vector3.Distance(Pad(4),Pad(other))*1000;
-                        manifest.WriteLine(Invariant($"{side},{"SML"[size]},{id},{i},{blend:R},{other},{gap:R},{m.ThumbSpread:R},{m.ThumbMcp:R},{m.ThumbFlex:R},{m.CableMm[0]:R},{m.CableMm[1]:R},{m.CableMm[2]:R}"));
+                        manifest.WriteLine(Invariant($"{side},{"SML"[size]},{id},{i},{blend:R},{other},{gap:R},{m.ThumbSpread:R},{m.ThumbMcp:R},{m.ThumbFlex:R},{m.CableMm[0]:R},{m.CableMm[1]:R},{m.CableMm[2]:R},{m.Chains[3].Stroke:R},{m.Fault}"));
                     }
                 }
             }
         }finally{BWearPreview.Release(skin);}
+        Assert.Zero(faults,"See contact-samples.csv for every individual mechanism fault.");
     }
 }
