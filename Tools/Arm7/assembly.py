@@ -54,7 +54,21 @@ print('Arm7 100 mm',ruler.dimensions.x*1000)
 cam=bpy.data.objects.new('Side inspection',bpy.data.cameras.new('Arm'));scene.collection.objects.link(cam)
 cam.location=(1.45,-.34,1.60)
 cam.rotation_euler=(Vector((.353,.15,1.22))-cam.location).to_track_quat('-Z','Y').to_euler()
-cam.data.type='ORTHO';cam.data.ortho_scale=1.02;scene.camera=cam
+# Fit the complete visible assembly including fingertips and the ruler.
+cam.data.type='ORTHO'
+scene.camera=cam
+bpy.context.view_layer.update()
+inverse=cam.matrix_world.inverted()
+coords=[inverse @ (obj.matrix_world @ Vector(corner))
+        for obj in bpy.context.view_layer.objects if obj.type=='MESH' and obj.visible_get()
+        for corner in obj.bound_box]
+if not coords:
+    raise RuntimeError('empty review layer')
+xmin,xmax=min(p.x for p in coords),max(p.x for p in coords)
+ymin,ymax=min(p.y for p in coords),max(p.y for p in coords)
+cam.location+=cam.matrix_world.to_quaternion() @ Vector(((xmin+xmax)/2,(ymin+ymax)/2,0))
+aspect=scene.render.resolution_x/scene.render.resolution_y
+cam.data.ortho_scale=max(xmax-xmin,(ymax-ymin)*aspect)*1.10
 scene.render.filepath=str(out/'arm-source.png')
 bpy.ops.render.render(write_still=True)
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'Arm7Assembly.blend'))
