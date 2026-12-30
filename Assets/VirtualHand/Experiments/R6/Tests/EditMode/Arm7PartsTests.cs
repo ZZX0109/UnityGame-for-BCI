@@ -16,7 +16,8 @@ public class Arm7PartsTests
         try
         {
             board.Source(2);board.Tab(1);board.mode=3;
-            Assert.AreEqual(1,board.LeftRun.Side);Assert.AreEqual(0,board.run.Side);
+            Assert.AreEqual(1,board.LeftRun.Side);Assert.AreEqual(2,board.run.Side);
+            Assert.AreEqual(0,Arm7.BSide(board.run.Side));
             Assert.AreNotEqual(board.LeftRun.SourceHash,board.run.SourceHash);
             board.Seek(37);Assert.AreEqual(74,board.RightTick);Assert.AreEqual(0,board.LeftTick);
             board.Seek(72);Assert.AreEqual(100,board.RightTick);Assert.AreEqual(44,board.LeftTick);
