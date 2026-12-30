@@ -191,6 +191,27 @@ public class BStudyTests
             if(t.open){Assert.Zero(t.aid.sqrMagnitude);Assert.IsTrue(t.assist.All(a=>a==0));}
         }
     }
+    [Test] public void UnseenStrengthsAcrossAllFourCadences()
+    {
+        var rows=new List<string>{"sampleMs,strength,scenario,method,inputSha256,fitSha256,enter,exit,assistMs,limitMs,interventionMs,maxErrorMm,padLossOutsideOpen,complete,result"};
+        foreach(int cadence in new[]{10,20,25,50})
+        foreach(float s in new[]{.195f,.285f,.375f,.465f,.555f,.645f,.735f,.825f,.915f,.995f})
+        for(int i=0;i<2;i++)
+        {
+            var d=BStudy.Example(i,60,s,cadence);
+            for(int k=0;k<3;k++)
+            {
+                var m=d.measures[k];var path=d.paths[k];
+                int loss=path.Count(t=>t.lost!=0&&!t.open);
+                rows.Add(FormattableString.Invariant($"{cadence},{s},{i},{k},{d.Hash},{d.FitHash},{m.enter},{m.exit},{m.totalMs},{m.limitMs},{m.interventionMs},{m.peakMm:F4},{loss},{m.complete},{m.outcome}"));
+                if(k!=2)continue;
+                Assert.True(path.All(t=>!t.open||(t.aid==Vector3.zero&&t.assist.All(a=>a==0)&&t.reason!="recovery_limit")));
+                Assert.That(path.Last().complete,Is.EqualTo(m.complete));
+                if(m.complete)Assert.True(path.Last().released&&path.Last().table&&path.Last().settled>=400);
+            }
+        }
+        Write("holdout.csv",string.Join("\n",rows)+"\n");
+    }
     [Test] public void CoarseInputGuardOnlySlowsOutwardMotionUnderSupport()
     {
         var c=new BProgressAid(60);

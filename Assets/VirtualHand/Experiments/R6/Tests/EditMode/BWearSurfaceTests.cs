@@ -69,6 +69,8 @@ public class BWearSurfaceTests
         string where="";
         void Measure(string input,int frame)
         {
+            // Place the linkage from the final hand pose just as the camera does.
+            preview.Render(1,false,false);
             var world=preview.BakeHand(mesh);
             Assert.AreEqual(1,mesh.subMeshCount);
             mesh.GetVertices(vertices);

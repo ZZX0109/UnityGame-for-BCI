@@ -68,8 +68,8 @@ namespace Neuralife.Integration
             if(i<3&&carrying&&engaged[i])recovery[i]=true;
             return level[i];
         }
-        // Keep the simulated wrist inside the existing per-axis slew budget during
-        // catch-up. Only after sustained lag while carrying, never during withdrawal.
+        // Use the existing slew budget during catch-up or outward motion close
+        // to support loss. Neither limit may persist into a release.
         public bool LimitRecovery(int i,float active)
         {
             if(i>=3||!carrying||!permitted)return false;
