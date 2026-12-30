@@ -17,7 +17,7 @@ namespace Neuralife.Integration
         public readonly bool Left;
         public readonly int Level;
         public Quaternion Frame=>Palm.rotation*basis;
-        public Vector3 Centre=>Palm.position+Frame*new Vector3(S*.007f,.022f,.051f);
+        public Vector3 Centre=>Palm.position+Frame*new Vector3(S*.007f,.029f,.053f);
         public readonly Dictionary<string,MeshRenderer> Items=new Dictionary<string,MeshRenderer>();
         readonly Dictionary<int,Mesh> stock=new Dictionary<int,Mesh>();
         readonly Dictionary<string,Mesh> sections=new Dictionary<string,Mesh>();
@@ -133,6 +133,7 @@ namespace Neuralife.Integration
         {
             float span=width*.5f;
             Rod(name,position-axis*span,position+axis*span,diameter,steel);
+            if(Level==2&&!debug)return;
             for(int sign=-1;sign<=1;sign+=2)
                 Rod(name+sign,position+sign*axis*span,position+sign*axis*(span+.0013f),diameter*1.65f,amber);
             if(debug)Rod(name+" axis",position-axis*(span+.009f),position+axis*(span+.009f),.0015f,red);
@@ -156,7 +157,7 @@ namespace Neuralife.Integration
             if(!chain.Solve(Mathf.Max(0,demand)))
             {Fault="超出适配范围 · "+(index+1)+" / "+chain.Fault;return;}
             var basisNow=bone*Quaternion.AngleAxis(-chain.Angle,Vector3.right);
-            var origin=b+normal*.007f-basisNow*H39Chain.Point(chain.Solved[8]);
+            var origin=b+normal*.012f-basisNow*H39Chain.Point(chain.Solved[8]);
             Vector3 PinAt(int j)=>origin+basisNow*H39Chain.Point(chain.Solved[j]);
             int[] ids=chain.Ids;
             for(int k=0;k<7;k++)
@@ -184,7 +185,7 @@ namespace Neuralife.Integration
             {
                 var pos=PinAt(j);
                 if(j==7||j==9)pos+=axis*(S*.006f);
-                Pin(tag+"P"+j,pos,axis,j==8?.029f:j==7||j==9?.006f:.012f,j==8?.0017f:.003f);
+                Pin(tag+"P"+j,pos,axis,j==8?.018f:j==7||j==9?.006f:.012f,j==8?.0017f:.003f);
             }
             chain.Residual=Vector3.Angle(c-b,basisNow*Quaternion.AngleAxis(chain.TurnDegrees(0),Vector3.right)*Vector3.forward);
             chain.AnatomyError=1000*Vector3.Distance(b,PinAt(8));

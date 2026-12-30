@@ -38,6 +38,11 @@ for finger,g in enumerate(groups):
         if k in (0,5):
             # Keep the CAD pin bosses and bridge. Replace the undersized closed walls below
             # the hinge with an open, padded saddle on the visual finger.
+            # Re-space the two cheek plates along their common pin, keeping
+            # every bore on its YZ circle. Only the centre bridge is shortened.
+            width=np.max(abs(w[np.unique(f),0]))
+            dx=max(0.,width-[9.2,9.0,8.5,8.0][finger])
+            w[:,0]-=dx*np.clip(w[:,0]/(dx+3.),-1,1)
             lower=points[8].real-2.0
             f=f[w[f,1].min(axis=1)>=lower]
         shapes[id]=(w,f)
@@ -124,7 +129,12 @@ for lod,ratio in enumerate([.39,.135,.045]):
         ids,f=np.unique(f.flatten(),return_inverse=True)
         v=np.ascontiguousarray(v[ids]);f=np.ascontiguousarray(f.reshape(-1,3),dtype=np.int32)
         qty=min(len(f),max([174,88,48][lod],int(len(f)*ratio)))
-        if qty<len(f):v,f=simplify.simplify(v,f,target_count=qty)
+        if qty<len(f):
+            v,f=simplify.simplify(v,f,target_count=qty)
+            if lod==2 and len(f)>qty*1.5:
+                import trimesh
+                m=trimesh.Trimesh(v,f,process=True)
+                v,f=simplify.simplify(np.asarray(m.vertices).copy(),np.array(m.faces,dtype='i'),target_count=qty)
         assert np.all(np.isfinite(v)) and f.min()>=0 and f.max()<len(v)
         counts.append([id,lod,len(v),len(f)])
         write('iii',id,len(v),len(f))

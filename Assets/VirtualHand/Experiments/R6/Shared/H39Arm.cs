@@ -68,9 +68,9 @@ namespace Neuralife.Integration
             var lowerQ=Quaternion.LookRotation(v,x);
             var hinge=ElbowPin=e+x*.058f;
             var shoulder=ShoulderAnchor=s+x*.086f;
-            Part("A39 acromion",ShoulderCup(),ink,s,upperQ,new Vector3(.077f,.081f,.070f));
-            Shell("shoulder pad",s+u*.032f,upperQ,.147f,.151f,.021f,pad);
-            Shell("shoulder trim",s+u*.030f,upperQ,.150f,.154f,.009f,teal);
+            Part("A39 acromion",ShoulderCup(),ink,s,upperQ,new Vector3(.093f,.094f,.081f));
+            Shell("shoulder pad",s+u*.032f,upperQ,.181f,.181f,.021f,pad);
+            Shell("shoulder trim",s+u*.030f,upperQ,.192f,.192f,.009f,teal);
             var chest=Upper.parent?Upper.parent.position:s-x*.15f;
             // The proximal anchor belongs to the torso. The lateral frame follows the humerus.
             var padTop=chest+Vector3.up*.045f+x*.062f;
@@ -80,15 +80,15 @@ namespace Neuralife.Integration
             Rod("A39 pivot base",shoulder-x*.015f,shoulder+x*.012f,.05f,ink);
             Rod("A39 joint",shoulder+x*.012f,shoulder+x*.017f,.04f,teal);
             Pin("A39 proximal",shoulder,x,.04f,.011f);
-            Sleeve("humerus",Vector3.Lerp(s,e,.48f),upperQ,.057f,.099f);
+            Sleeve("humerus",Vector3.Lerp(s,e,.48f),upperQ,.069f,.098f);
             Box("A39 upper bar",shoulder,hinge,.03f,.014f,x,ink);
             Box("A39 upper inlay",shoulder+x*.008f,hinge+x*.008f,.017f,.003f,x,steel);
             var sleeve=Vector3.Lerp(e,w,.42f);
-            Sleeve("forearm",sleeve,lowerQ,.048f,.076f);
+            Sleeve("forearm",sleeve,lowerQ,.054f,.076f);
             var distal=w-v*.028f;
             Shell("wrist lining",distal,lowerQ,.075f,.071f,.034f,pad);
             Shell("single wrist",distal,lowerQ,.081f,.077f,.028f,teal);
-            var end=distal+x*.041f;
+            var end=distal+x*.053f;
             var channel=hinge+x*.014f;
             var slider=channel+(end-channel).normalized*.129f;
             Box("A39 rail",channel,slider,.029f,.014f,x,ink);

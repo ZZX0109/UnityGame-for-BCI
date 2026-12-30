@@ -78,12 +78,12 @@ namespace Neuralife.Integration
                 Rod("Q39 nib",q-.061f*pen,q-.053f*pen,.004f,amber);
                 return;
             }
-            var c=Palm.position+Frame*new Vector3(0,-.047f,.098f);
-            var a=c-.060f*x;var b=c+.060f*x;
-            Rod("Q39 cup",a,b,.062f,shell);
-            Rod("Q39 rim",b,b+.004f*x,.066f,teal);
-            Rod("Q39 inside",b+.004f*x,b+.0045f*x,.058f,ink);
-            Rod("Q39 base",a-.004f*x,a,.060f,teal);
+            var c=Palm.position+Frame*new Vector3(S*.010f,-.048f,.089f);
+            var a=c-.052f*x;var b=c+.052f*x;
+            Rod("Q39 cup",a,b,.047f,shell);
+            Rod("Q39 rim",b,b+.004f*x,.050f,teal);
+            Rod("Q39 inside",b+.004f*x,b+.0045f*x,.043f,ink);
+            Rod("Q39 base",a-.004f*x,a,.045f,teal);
         }
         partial void Extras(int count,bool arm)
         {
