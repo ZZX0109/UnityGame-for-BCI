@@ -22,7 +22,7 @@ public class Arm7FitTests
     {
         using var tips=new StreamWriter(Path.Combine(Root,"tips.csv"));
         tips.WriteLine("side,size,pose,index,thumbIndexMm,thumbMiddleMm,thumbLittleMm,padCenterMm,cable0,cable1,cable2");
-        using var log=new StreamWriter(Path.Combine(Root,"joints.csv"));
+        using var log=new StreamWriter(Path.Combine(Root,"arm7-joints.csv"));
         using var summary=new StreamWriter(Path.Combine(Root,"poses.csv"));
         summary.WriteLine("side,size,pose,count,failedFrames,peakCableDeltaMm,handMm,returnMm,peakStepUs");
         log.WriteLine("side,size,pose,i,finger,valid,reason,inputDeg,lengthErrMm,closureMm,axisDeg,slideMm,padDeg,spreadDeg,mcpDeg,ipDeg,cableMm");
@@ -110,5 +110,33 @@ public class Arm7FitTests
         Assert.Greater(Vector3.Distance(pos,m.Items["H39_03"].transform.position),.01f);
         p.Exploded=p.OnlyStock=false;p.Render(5,false);
         Assert.Less(Vector3.Distance(pos,m.Items["H39_03"].transform.position),1e-6);
+    }
+    [Test] public void ReimportRetainsPivotsMaterialsAndReferences()
+    {
+        const string folder="Assets/VirtualHand/Experiments/R6/";
+        var paths=new[]{"Arm7Review.prefab","Resources/H39Fit.bytes","Resources/H39L0.bytes",
+            "Resources/H39L1.bytes","Resources/H39L2.bytes","Resources/BWearStudio.shader","Resources/BWearRig.asset"};
+        var ids=paths.Select(x=>UnityEditor.AssetDatabase.AssetPathToGUID(folder+x)).ToArray();
+        Assert.True(ids.All(x=>!string.IsNullOrWhiteSpace(x)));
+        using var file=new StreamWriter(Path.Combine(Root,"reimport.csv"));
+        file.WriteLine("pass,resource,guid,activeObjects");
+        string[] original=null;
+        for(int step=0;step<3;step++){
+            if(step>0)foreach(var path in paths)
+                UnityEditor.AssetDatabase.ImportAsset(folder+path,UnityEditor.ImportAssetOptions.ForceUpdate);
+            var prefab=UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(folder+paths[0]);
+            Assert.IsNotNull(prefab.GetComponent<Arm7Desk>());
+            using var p=new BWearPreview(playerFit:true);
+            p.Sample(0);p.Render(5,false);
+            var active=p.Linkage.Items.Where(x=>x.Value.enabled).OrderBy(x=>x.Key).ToArray();
+            Assert.Greater(active.Length,100);
+            var current=active.Select(x=>x.Key+" "+x.Value.transform.localToWorldMatrix.ToString("F6")+" "+
+                x.Value.sharedMaterial.shader.name+" "+x.Value.sharedMaterial.color.ToString("F4")).ToArray();
+            if(step==0)original=current;else CollectionAssert.AreEqual(original,current);
+            for(int i=0;i<paths.Length;i++){
+                Assert.AreEqual(ids[i],UnityEditor.AssetDatabase.AssetPathToGUID(folder+paths[i]));
+                file.WriteLine($"{step},{paths[i]},{ids[i]},{current.Length}");
+            }
+        }
     }
 }

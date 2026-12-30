@@ -58,4 +58,38 @@ public class Arm7Tests
         run.Audit(Path.Combine(Root,"l1-"+key+".ndjson"));
         Assert.AreEqual(201,run.Rows.Length);Assert.AreEqual(44,run.Rows.Count(f=>f.balanced));
     }
+    [Test] public void IndependentUnityAxes()
+    {
+        using var file=new StreamWriter(Path.Combine(Root,"axis-poses.csv"));
+        file.WriteLine("side,axis,angleDeg,maxJointErrorMm");
+        foreach(int side in new[]{1,2}){
+            var p=Arm7Run.Solve(side==2?"right":"left").Profile;
+            var signed=side==2?1f:-1f;
+            var axes=new[]{Vector3.left,signed*Vector3.forward,signed*Vector3.down,
+                           Vector3.left,signed*Vector3.down,Vector3.left,signed*Vector3.forward};
+            // Start with a flexed elbow so both signs remain within its range.
+            for(int axis=-1;axis<7;axis++)foreach(int sign in new[]{-1,1}){
+                if(axis==-1&&sign<0)continue;
+                var deg=new float[7];
+                if(axis>=0)deg[axis]=sign*12+(axis==3?20:0);
+                var s=new Sample{q_rad=deg.Select(x=>x*System.Math.PI/180).ToArray(),
+                    dq_rad_s=new double[7],ddq_rad_s2=new double[7]};
+                var f=new Solver("axis",p,side,0).Step(s);
+                var q=Quaternion.identity;
+                var tip=Vector3.zero;
+                float worst=0;
+                foreach(int j in new[]{1,0,2,3,4,5,6}){
+                    q*=Quaternion.AngleAxis(deg[j],axes[j]);
+                    int k=j==2?0:j==4?1:j==6?2:-1;
+                    if(k<0)continue;
+                    tip+=q*Vector3.down*(float)p.lengths_m[k];
+                    var v=f.Joint(k+1);
+                    var expected=new Vector3((float)v.z,(float)v.y,(float)v.x);
+                    worst=Mathf.Max(worst,1000*Vector3.Distance(tip,expected));
+                }
+                file.WriteLine(System.FormattableString.Invariant($"{side},{axis},{(axis<0?0:deg[axis])},{worst:R}"));
+                Assert.Less(worst,.001f);
+            }
+        }
+    }
 }
