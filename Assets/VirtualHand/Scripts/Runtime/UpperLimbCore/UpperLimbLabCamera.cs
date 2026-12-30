@@ -128,7 +128,9 @@ namespace Neuralife.VirtualHand.UpperLimb
                     // a metric eye offset; never multiply it by FBX unit scale.
                     var head = firstPersonAnchor.parent;
                     if (head) eye = head.position + head.TransformDirection(firstPersonAnchor.localPosition);
-                    Vector3 gaze = target - eye;
+                    // Aim at the working area of the palms, beyond the wrist pivots.
+                    Transform space = orbitArmFocus.bodySpace ? orbitArmFocus.bodySpace : orbitArmFocus.transform;
+                    Vector3 gaze = target + space.forward * .075f - eye;
                     if (gaze.sqrMagnitude > .01f && Vector3.Cross(gaze, Vector3.up).sqrMagnitude > .0001f)
                         rotation = Quaternion.LookRotation(gaze, Vector3.up);
                     controlledCamera.fieldOfView = 64f;

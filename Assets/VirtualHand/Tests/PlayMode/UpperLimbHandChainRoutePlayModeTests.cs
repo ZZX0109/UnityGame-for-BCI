@@ -708,6 +708,28 @@ namespace Neuralife.VirtualHand.PlayTests
                     Debug.Log($"[Observer] {anchor.parent.name} head={anchor.parent.position:F3} scale={anchor.parent.lossyScale:F2} anchor={anchor.position:F3} eye={eye:F3} hands={body.leftWrist.position:F3}/{body.rightWrist.position:F3}");
                     CaptureFist("observer-first.png");
                     Assert.That(Vector3.Distance(eye, anchor.parent.position), Is.EqualTo(anchor.localPosition.magnitude).Within(.0001f));
+                    var baked = new Mesh();
+                    try
+                    {
+                        foreach (var side in new[] { SeatedHandSide.Left, SeatedHandSide.Right })
+                        {
+                            var hand = roll.controller.handHost.GetHand(side);
+                            var renderer = hand.GetComponentInChildren<SkinnedMeshRenderer>();
+                            renderer.BakeMesh(baked, true);
+                            Vector3 min = Vector3.one, max = Vector3.zero;
+                            foreach (var vertex in baked.vertices)
+                            {
+                                var uv = view.controlledCamera.WorldToViewportPoint(renderer.transform.TransformPoint(vertex));
+                                min = Vector3.Min(min, uv);
+                                max = Vector3.Max(max, uv);
+                            }
+                            Debug.Log($"[Observer] {side} min={min:F3} max={max:F3}");
+                            Assert.Greater(min.z, view.controlledCamera.nearClipPlane);
+                            Assert.Greater(Mathf.Min(min.x, min.y), .01f, side.ToString());
+                            Assert.Less(Mathf.Max(max.x, max.y), .99f, side.ToString());
+                        }
+                    }
+                    finally { Object.Destroy(baked); }
                     foreach (var wrist in new[] {roll.controller.bodyController.leftWrist, roll.controller.bodyController.rightWrist})
                     {
                         var point = view.controlledCamera.WorldToViewportPoint(wrist.position);
