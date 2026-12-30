@@ -29,7 +29,7 @@ namespace Neuralife.Integration
         bool allow,held,opening;
         int phase,nearPlane;
         bool settle;
-        float descentRate;
+        float descentRate,noiseEnvelope;
         float elevation;
         public void Halt(string reason){foreach(var a in axes)a.Reset(reason);Limited=allow=false;}
         public static Vector3 Project(Vector3 active,Vector3 separation,float slip,bool recovery)
@@ -65,7 +65,12 @@ namespace Neuralife.Integration
             bool low=Stage>=4&&owner&&(pads&1)!=0&&fingers>=3&&!opening&&(state==7||state==8)
                 &&Mathf.Abs(goal.y)<=.00035f&&Mathf.Abs(anchorY)<.012f;
             nearPlane=low?nearPlane+1:0;
-            elevation=anchorY;
+            // Bound the simulated spring compression by the observed jitter in
+            // the resting wrist command. Only the hand can move, never the item.
+            // Reset on departure, active release, or loss of support.
+            noiseEnvelope=low?Mathf.Max(noiseEnvelope,Mathf.Abs(goal.y)):0;
+            float uncertainty=noiseEnvelope>.00004f?Mathf.Min(.0005f,2*noiseEnvelope):0;
+            elevation=anchorY+uncertainty;
             settle=nearPlane>=6;
         }
         public float Next(int j,float actual,float goal,float previous,float moved,float raw,bool permitted,
@@ -80,7 +85,7 @@ namespace Neuralife.Integration
             // Estimate voluntary descent from the actual unassisted signal. Use the
             // predicted residual to avoid continuous intervention for fast, quiet trials.
             if(j==1&&Mathf.Abs(error)>.0007f)descentRate=raw/error;
-            bool needsContact=descentRate<.56f || Mathf.Abs(elevation+error)>.00005f;
+            bool needsContact=descentRate<.56f || noiseEnvelope>.00004f;
             if(settle&&j==1&&permitted&&error*previous>=0&&needsContact&&elevation>.00004f){
                 // Damped vertical correction, bounded by both remaining travel and
                 // the ordinary velocity budget. User reversal and release always win.
@@ -89,7 +94,7 @@ namespace Neuralife.Integration
                 // A sub-mm positive fluctuation after a settled downward approach
                 // is damped only while the goal stays in its calibrated noise band.
                 // Report rejected effort separately, never modify the input sample.
-                if(raw>0&&raw<.0007f){
+                if(raw>0&&raw<.001f){
                     active=0;a.removed=raw*.18f;Limited=true;
                 }
                 a.demand=-elevation*a.gain;
@@ -111,10 +116,11 @@ namespace Neuralife.Integration
             bool lowering=Stage>=2&&held&&j==1&&error<0;
             bool stationary=held&&j<3&&a.progress<.025f;
             bool delayed=d>entry&&a.progress<(lowering?.090f:.078f)||stationary&&d>exit;
+            if(Stage>=2&&j>=3&&phase>=5)delayed=false;
             a.behind=delayed?a.behind+1:0;
             bool prior=a.on;
             if(a.behind>=6&&d>entry)a.on=true;
-            if(d<exit||a.progress>(lowering?.097f:.09f))a.on=false;
+            if((Stage>=2&&j>=3&&phase>=5)||d<exit||a.progress>(lowering?.097f:.09f))a.on=false;
             a.why=a.on?(prior?"lag":"60ms"):prior?"recovered":a.gain>0?"fade":"observe";
             float cap=Mathf.Clamp(Cap,0,.55f);
             if(Stage>=3&&j<3&&OffMm>1&&Mathf.Abs(tangent[j])<.1f)cap*=.75f;

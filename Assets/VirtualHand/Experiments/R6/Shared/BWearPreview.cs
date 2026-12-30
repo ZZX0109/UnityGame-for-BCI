@@ -194,9 +194,11 @@ namespace Neuralife.Integration
             var little=Linkage.Fingers[3,0];
             savedThumb=thumb.localRotation;savedLittle=little.localRotation;opposed=true;
             var normal=Linkage.Frame*Vector3.forward*(Left?-1:1);
-            float angle=21f*Mathf.SmoothStep(0,1,blend);
-            thumb.rotation=Quaternion.AngleAxis(angle,normal)*thumb.rotation;
-            little.rotation=Quaternion.AngleAxis(-.35f*angle,normal)*little.rotation;
+            float w=Mathf.SmoothStep(0,1,blend);
+            float angle=22f*w;
+            thumb.rotation=Quaternion.AngleAxis(-1.105f*w,Linkage.Frame*Vector3.right)*
+                           Quaternion.AngleAxis(angle,normal)*thumb.rotation;
+            little.rotation=Quaternion.AngleAxis(-7.35f*w,normal)*little.rotation;
         }
         // Only the independent hand controls are driven here. The hardware reads the settled transforms.
         public void Pose(float[] controls,Quaternion turn)
