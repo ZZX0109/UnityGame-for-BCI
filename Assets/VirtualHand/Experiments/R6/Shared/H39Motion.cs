@@ -28,10 +28,10 @@ namespace Neuralife.Integration
         // B-only synthetic examples from the deterministic pad-centre search.
         // These controls never replace a tracked or recorded pose.
         static readonly float[][] Pinches={
-            new[]{.7412823f,.5971605f,.29767558f,.724124849f,1f,.5472767f,.9707031f,.468125224f},
-            new[]{1f,.875f,.8144531f,.491266f,1f,.80793196f,.554677367f,0f},
-            new[]{1f,1f,.655273438f,.272349477f,1f,1f,.208635569f,1f},
-            new[]{1f,.6393515f,.3628753f,.343350768f,.9941406f,.8740865f,.387761027f,.4365396f}
+            new[]{0.5672412f,0.5971657f,0.32491833f,0.8629558f,1f,0.68f,1f,0.537538946f},
+            new[]{0.9375f,1f,0.22800988f,0.535123467f,0.9375f,0.68f,0.780296147f,0.419043422f},
+            new[]{1f,1f,0.5539616f,0.288472533f,1f,0.68f,0.7397273f,1f},
+            new[]{0.740871131f,0.4360692f,0.493134439f,0.886969f,1f,0.68f,1f,0.382428735f}
         };
         public static void Demonstration(int id,float[] q){
             Pose(id,q);
