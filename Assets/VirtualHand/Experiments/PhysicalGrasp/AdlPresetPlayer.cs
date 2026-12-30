@@ -59,9 +59,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 }
             }catch(Exception e){Message="轨迹不可用 "+e.Message;Clean();return false;}
             }
-            // SelectSource already restarts the active task. Preserve the manual desk camera and diagnostics filter.
             string source=menu.RightSource;
-            bool ready=source=="MANUAL"?menu.BeginTask(task,false,false):menu.SelectSource(0);
+            bool ready=Guided ? (source=="MANUAL" ? menu.BeginTask(task) : menu.SelectSource(0))
+                              : menu.BeginRecordedPour();
             if(!ready || !Active || menu.Selected!=task || menu.RightSource!="MANUAL"){
                 Clean();Message="未能切回当前任务的桌面输入";return false;
             }

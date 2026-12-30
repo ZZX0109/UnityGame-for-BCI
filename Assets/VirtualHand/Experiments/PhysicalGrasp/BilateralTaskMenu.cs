@@ -82,9 +82,11 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         }
         void OnApplicationPause(bool pause) { if(pause) StopIntent(); }
         void OnApplicationFocus(bool focus) { if(!focus) StopIntent(); }
+        bool CanSelectSource(int index) => index>=0 && index<SourceNames.Length && !HasAnyBinding &&
+            !(lab && (lab.HoiPlayback || lab.TrialRunning || lab.PresetPlaying));
         public bool SelectSource(int index)
         {
-            if(index<0 || index>=SourceNames.Length || HasAnyBinding || (lab && (lab.HoiPlayback || lab.TrialRunning || lab.PresetPlaying))) return false;
+            if(!CanSelectSource(index)) return false;
             source=index;
             if(_suite!=null && !FreeCup) RestartTask();
             return true;
@@ -93,7 +95,20 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
         public bool BeginTask(BilateralTaskId id,bool freeCup=false,bool practice=false)
         => BeginAssessmentDesk(id,freeCup,practice,null);
 
-        internal bool BeginAssessmentDesk(BilateralTaskId id,bool freeCup,bool practice,Func<BilateralTaskSuite,IEnumerable<BilateralProp>> configure)
+        // Recorded joints already contain the approach. Keep the original hand
+        // mapping and collision sweeps, without applying the manual wrist solver
+        // or its coupled finger remapping a second time. ResetDesk uses BeginTask.
+        internal bool BeginRecordedPour()
+        {
+            if(Selected!=BilateralTaskId.PourMilk || !CanSelectSource(0))return false;
+            int previous=source;
+            source=0;
+            if(BeginAssessmentDesk(Selected,false,false,null,recordedJoints:true))return true;
+            source=previous;
+            return false;
+        }
+
+        internal bool BeginAssessmentDesk(BilateralTaskId id,bool freeCup,bool practice,Func<BilateralTaskSuite,IEnumerable<BilateralProp>> configure,bool recordedJoints=false)
         {
             if(!lab || lab.PresetPlaying || (configure==null && lab.TrialRunning) || !deskTable || !Enum.IsDefined(typeof(BilateralTaskId),id)) return false;
             if(lab.ManualMode) lab.UsePresetMode();
@@ -120,7 +135,7 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             }
             _error="";
             lab.ManualArms.ProtectCarriedVessels=!freeCup && id==BilateralTaskId.PourMilk;
-            if(_suite.SideGripDesk) lab.ConfigureSideGripApproach(_suite.Cup.Id);
+            if(_suite.SideGripDesk && !recordedJoints) lab.ConfigureSideGripApproach(_suite.Cup.Id);
             if(_suite.DirectCutDesk)_suite.ProtectBlade(lab);
             if(cutDesk || _suite.BottleDesk)
             {
