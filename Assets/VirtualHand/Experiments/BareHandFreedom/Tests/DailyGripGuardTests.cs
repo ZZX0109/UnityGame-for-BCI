@@ -42,6 +42,8 @@ namespace Neuralife.VirtualHand
                     var row=JsonUtility.FromJson<DailyInteraction.Snapshot>(line);
                     int serial=(int)row.dyn*2+row.side;
                     if(count==0)Assert.AreEqual(128,serial,"First cause pre-roll lost");
+                    Assert.AreEqual(serial+1,row.captureSequence);
+                    Assert.AreEqual(sustained?2*(end-64+1)-4096:0,row.omittedRows);
                     if(previous>=0)
                     {
                         Assert.Greater(serial,previous,"Repeated or reordered capture");

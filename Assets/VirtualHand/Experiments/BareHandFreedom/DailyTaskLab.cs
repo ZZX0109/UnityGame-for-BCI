@@ -56,7 +56,10 @@ namespace Neuralife.VirtualHand
         void Capture(string phase,string terminal=null)
         {
             if (trace==null || Interaction==null || World==null || !World.Executor) return;
-            double now=Offline?Time.unscaledTimeAsDouble:Time.realtimeSinceStartupAsDouble;
+            // FixedUpdate and Update can expose different unscaled times.
+            // Index offline diagnostics by the same validated input clock
+            // as the provider. A physics observation is not a new input.
+            double now=Offline ? replayClock.Now : Time.realtimeSinceStartupAsDouble;
             for(int i=0;i<2;i++)
             {
                 var f=Offline?(i==0?left:right):(i==0?source.Left:source.Right);

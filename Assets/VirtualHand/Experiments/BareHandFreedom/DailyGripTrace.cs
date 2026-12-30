@@ -23,6 +23,10 @@ namespace Neuralife.VirtualHand
         {
             public double now, received, ageMs, stamp, anchorTime;
             public long dyn, sourceEpoch, epoch, revision, interrupts;
+            // Sequence counts captures, including both hands at one timestamp.
+            // Omitted rows count actual capacity loss in this file only.
+            public long captureSequence;
+            public int omittedRows;
             public int recoveryMs, weakMask, causeSide, causeObject;
             public bool protection, collateral, firmVessels, preserveReleasePose, protectVesselPalm;
             public string recovery, observation;
@@ -41,18 +45,32 @@ namespace Neuralife.VirtualHand
         internal sealed class Trace
         {
             // Dynamic + physical samples, two sides. Keep pre-roll even after a window ends.
-            readonly Snapshot[] rows = new Snapshot[2048];
+            const int Capacity=2048;
+            readonly Snapshot[] rows = new Snapshot[Capacity];
             readonly string prefix;
             // Freeze completed windows in bounded memory. Avoid disk IO and
             // serializing the executor while the user is moving a held body.
-            readonly Snapshot[] saved = new Snapshot[2048];
+            readonly Snapshot[] saved = new Snapshot[Capacity];
+            // Mark completed windows in place. Spill only when overwriting
+            // a required slot, so adjacent windows share their overlap once.
+            readonly bool[] retained = new bool[Capacity];
             int next, count, sequence, stored, clipped;
+            long captureSequence;
             double start = -1, latest = -1;
             bool off;
             internal Trace(string path) { prefix=path; }
             internal void Add(Snapshot row)
             {
                 if (off) return;
+                if(count==rows.Length && (retained[next] || (start>=0 && rows[next].now>=start-.5)))
+                {
+                    // Even an unbroken stream of signals cannot overwrite
+                    // the first event. Keep the newest window in the ring.
+                    if(stored<saved.Length) saved[stored++]=rows[next];
+                    else clipped++;
+                }
+                retained[next]=false;
+                row.captureSequence=++captureSequence;
                 rows[next]=row;
                 next=(next+1)%rows.Length;
                 count=Math.Min(count+1,rows.Length);
@@ -70,10 +88,8 @@ namespace Neuralife.VirtualHand
                 // Preserve a full first-cause window even in a long static hold.
                 for(int j=0;j<count;j++)
                 {
-                    var r=rows[(next+rows.Length-count+j)%rows.Length];
-                    if(r.now<start-.5)continue;
-                    if(stored<saved.Length) saved[stored++]=r;
-                    else clipped++;
+                    int slot=(next+rows.Length-count+j)%rows.Length;
+                    if(rows[slot].now>=start-.5)retained[slot]=true;
                 }
                 start=latest=-1;
             }
@@ -86,11 +102,18 @@ namespace Neuralife.VirtualHand
                 {
                     using (var file=new StreamWriter(path+".jsonl",false))
                     {
-                        for (int j=0;j<stored;j++) file.WriteLine(JsonUtility.ToJson(saved[j]));
+                        void Emit(Snapshot row)
+                        {
+                            row.omittedRows=clipped;
+                            file.WriteLine(JsonUtility.ToJson(row));
+                        }
+                        for (int j=0;j<stored;j++) Emit(saved[j]);
                         for (int j=0;j<count;j++)
                         {
-                            var r=rows[(next+rows.Length-count+j)%rows.Length];
-                            if (r.now>=mark-.5 && r.now<=now) file.WriteLine(JsonUtility.ToJson(r));
+                            int slot=(next+rows.Length-count+j)%rows.Length;
+                            var r=rows[slot];
+                            if (retained[slot] || (r.now>=mark-.5 && r.now<=now)) Emit(r);
+                            retained[slot]=false;
                         }
                     }
                     if (executor && executor.Records.Count!=0)
