@@ -12,6 +12,20 @@ using NUnit.Framework;
 using Neuralife.VirtualHand.Experiments.PhysicalGrasp;
 namespace Neuralife.VirtualHand.PlayTests
 {
+ // Observe the same frame as DemoCapture after lab framing and skin
+ // updates. WaitForEndOfFrame is unavailable in the batch editor.
+ [DefaultExecutionOrder(32000)]
+ public sealed class DeskFrameObserver : MonoBehaviour
+ {
+   public System.Action Sample;
+   void LateUpdate()
+   {
+     var action=Sample;
+     Sample=null;
+     action?.Invoke();
+   }
+ }
+
  public class AdlPresetChecks
  {
   [UnityTest,Timeout(120000)]
@@ -22,14 +36,16 @@ namespace Neuralife.VirtualHand.PlayTests
    yield return null;
    var menu=Object.FindObjectOfType<BilateralTaskMenu>();
    Assert.True(menu.BeginTask(BilateralTaskId.CutPotato));
+   var observer=menu.gameObject.AddComponent<DeskFrameObserver>();
    yield return new WaitForSeconds(1.2f);
    var app=menu.GetComponent<AdlPresetPlayer>();
    var lab=menu.lab;
    var camera=lab.experimentCamera;
    Assert.True(app.Play(),app.Message);
-   // Play rebuilds the desk. Take the first image synchronously, before
-   // Unity can advance a frame, using the same 1440 x 900 capture camera.
-   int SidePixels(string label){
+   // The playing scene uses automatic aspect. Frame the same area as
+   // the 1440 x 900 player even when the editor Game view is narrower.
+   camera.aspect=1440f/900f;
+   (int side,int left,int right) Measure(string label){
      var target=RenderTexture.GetTemporary(1440,900,24,RenderTextureFormat.ARGB32);
      var buffer=new Texture2D(1440,900,TextureFormat.RGB24,false);
      var old=camera.targetTexture;
@@ -57,9 +73,7 @@ namespace Neuralife.VirtualHand.PlayTests
        int left=Count(220,440,720,860),right=Count(1000,1220,720,860);
        int l=Count(440,674,684,842),r=Count(766,1000,684,842);
        Debug.Log($"[CutStart] {label} left={left} right={right} center={l}/{r} input={app.Frame} step={lab.ManualStep}");
-       Assert.Greater(l,900,label+" left forearm missing");
-       Assert.Greater(r,900,label+" right forearm missing");
-       return left+right;
+       return (left+right,l,r);
      } finally {
        camera.targetTexture=old;RenderTexture.active=active;
        RenderTexture.ReleaseTemporary(target);Object.Destroy(buffer);
@@ -68,13 +82,36 @@ namespace Neuralife.VirtualHand.PlayTests
    try {
      Assert.Zero(app.Frame);
      Assert.Zero(lab.executor.ActiveBindingCount);
-     int first=SidePixels("cut-initial");
+     int launched=Time.frameCount,captured=-1,input=-1,step=-1;
+     CameraClearFlags startupBackground=default;
+     (int side,int left,int right) first=default,next=default;
+     observer.Sample=()=>{
+       captured=Time.frameCount;
+       startupBackground=camera.clearFlags;
+       input=app.Frame;
+       step=lab.ManualStep;
+       first=Measure("cut-initial");
+     };
      yield return null;
      yield return null;
-     int next=SidePixels("cut-next");
-     Assert.Zero(next,"Forearm outside the seated corridor after startup");
-     Assert.Zero(first,"Forearm outside the seated corridor on the first render");
-   } finally {if(app.Running)app.ResetDesk(false);}
+     observer.Sample=()=>next=Measure("cut-next");
+     yield return null;
+     Assert.AreEqual(launched,captured,"The startup frame must not be skipped");
+     Assert.Zero(input);
+     Assert.Zero(step);
+     Assert.AreEqual(CameraClearFlags.SolidColor,startupBackground,"Missing desk camera framing");
+     Assert.Greater(first.left,900,"First left forearm missing");
+     Assert.Greater(first.right,900,"First right forearm missing");
+     Assert.Greater(next.left,900,"Next left forearm missing");
+     Assert.Greater(next.right,900,"Next right forearm missing");
+     Assert.Zero(next.side,"Forearm outside the seated corridor after startup");
+     Assert.Zero(first.side,"Forearm outside the seated corridor on the first render");
+   } finally {
+     observer.Sample=null;
+     camera.ResetAspect();
+     Object.Destroy(observer);
+     if(app.Running)app.ResetDesk(false);
+   }
   }
 
   // Compare the production selector with a full vertex scan of the
