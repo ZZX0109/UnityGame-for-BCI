@@ -29,6 +29,29 @@ namespace Neuralife.VirtualHand
             Assert.IsNull(loss.Read(8));
         }
 
+        [TestCase(true,true,true)]
+        [TestCase(true,false,false)]
+        [TestCase(false,true,false)]
+        public void AssessmentDisplayCannotEnableHoldOrReleaseAids(bool guard,bool requested,bool expected)
+        {
+            var root=new GameObject("Displayed vessel fit");
+            try
+            {
+                var w=new DailyWorld(root.transform);
+                w.Table=w.Part(root.transform,PrimitiveType.Cube,"Work surface",Vector3.down*.022f,
+                    new Vector3(.86f,.044f,.52f),Color.gray).GetComponent<Collider>();
+                new PourTask().Build(w);
+                w.BindPhysics(guard,true,0,true,requested,allowAssessmentDisplay:true);
+                Assert.AreEqual(expected,w.ProtectPalm);
+                Assert.AreEqual(expected?18:0,w.Surfaces.VesselTipMask);
+                Assert.False(w.FirmVessels || w.PreserveReleasePose);
+                var point=w.Bodies[1].position+new Vector3(0,.095f,.059f);
+                Assert.AreEqual(expected?.0041f:0,w.Surfaces.Push(point,.013f,point,true).z,.00001f);
+                Assert.AreEqual(Vector3.zero,w.Surfaces.Push(point,.013f,point));
+            }
+            finally {UnityEngine.Object.DestroyImmediate(root);}
+        }
+
         [TestCase(true,true,true,0,false)]
         [TestCase(true,true,true,49,false)]
         [TestCase(false,true,true,50,false)]

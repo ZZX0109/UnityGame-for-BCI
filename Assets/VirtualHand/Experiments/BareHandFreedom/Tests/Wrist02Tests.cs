@@ -95,6 +95,93 @@ namespace Neuralife.VirtualHand.Tests
             finally { File.Delete(path); }
         }
 
+        static Vector2 Section(Mesh mesh, Vector3 origin, Vector3 axis, Vector3 x, Vector3 y)
+        {
+            var triangles=mesh.triangles;
+            var p=mesh.vertices;
+            Vector2 hi=Vector2.negativeInfinity,lo=Vector2.positiveInfinity;
+            for(int i=0;i<triangles.Length;i++)
+            {
+                var a=p[triangles[i]]-origin;
+                var b=p[triangles[i%3==2?i-2:i+1]]-origin;
+                float da=Vector3.Dot(a,axis),db=Vector3.Dot(b,axis);
+                if((da<.04f)==(db<.04f))continue;
+                var v=Vector3.Lerp(a,b,Mathf.InverseLerp(da,db,.04f));
+                var q=new Vector2(Vector3.Dot(v,x),Vector3.Dot(v,y));
+                lo=Vector2.Min(lo,q);hi=Vector2.Max(hi,q);
+            }
+            return 1000*(hi-lo);
+        }
+
+        [UnityTest]
+        public IEnumerator CuffUsesTheReleasedWristWithoutChangingItsRimOrWeights()
+        {
+            yield return new EnterPlayMode();
+            EditorSceneManager.LoadSceneInPlayMode(
+                "Assets/VirtualHand/Experiments/BareHandFreedom/BareHandDualArmsLab.unity",
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var rig=Object.FindObjectOfType<BareHandDualArmRig>();
+            var body=rig.GetComponent<FullBodyPoseController>();
+            var twist=rig.GetComponentInChildren<UpperLimbForearmSkinTwist>();
+            foreach(bool left in new[]{true,false})
+            {
+                var src=(left?twist.leftForearmSkin:twist.rightForearmSkin).sharedMesh;
+                var mesh=Object.Instantiate(src);
+                mesh.name=src.name;
+                try
+                {
+                    var elbow=left?body.leftElbow:body.rightElbow;
+                    var wrist=left?body.leftWrist:body.rightWrist;
+                    var bones=wrist.GetComponentsInChildren<Transform>(true);
+                    var across=BareHandSkin.FindBone(bones,XRHandJointID.LittleProximal).position -
+                        BareHandSkin.FindBone(bones,XRHandJointID.IndexProximal).position;
+                    var from=mesh.bindposes[0].inverse;
+                    var root=from.MultiplyPoint3x4(elbow.InverseTransformPoint(wrist.position));
+                    var axis=(from.MultiplyPoint3x4(Vector3.zero)-root).normalized;
+                    var y=Vector3.Cross(axis,from.MultiplyVector(elbow.InverseTransformVector(across))).normalized;
+                    var x=Vector3.Cross(y,axis);
+                    WristEnd.Build(mesh,root,axis);
+                    var old=mesh.vertices;
+                    var tags=mesh.uv3;
+                    var tri=mesh.triangles;
+                    var before=Section(mesh,root,axis,x,y);
+                    WristEnd.FitUncalibrated(mesh,elbow,wrist,across);
+                    var after=Section(mesh,root,axis,x,y);
+                    var p=mesh.vertices;
+                    Debug.Log($"[Cuff] left={left} section40mm={before:F3} -> {after:F3} vertices={p.Length}");
+                    Assert.Greater(before.x,40);Assert.Greater(before.y,30);
+                    Assert.That(after.x/before.x,Is.InRange(.84f,.95f));
+                    Assert.That(after.y/before.y,Is.InRange(.68f,.82f));
+                    Assert.Greater(after.x,after.y);
+                    CollectionAssert.AreEqual(src.boneWeights,mesh.boneWeights);
+                    CollectionAssert.AreEqual(src.bindposes,mesh.bindposes);
+                    CollectionAssert.AreEqual(tags,mesh.uv3);
+                    CollectionAssert.AreEqual(tri,mesh.triangles);
+                    Assert.Greater(tags.Count(v=>v==Vector2.up),24);
+                    Assert.AreEqual(40,tags.Count(v=>v==Vector2.right));
+                    for(int i=0;i<p.Length;i++)
+                    {
+                        if(tags[i]==Vector2.up)Assert.AreEqual(old[i],p[i]);
+                        float d=Vector3.Dot(old[i]-root,axis);
+                        float pos=Vector3.Dot(p[i]-root,axis);
+                        if(d<=.034f)Assert.AreEqual(d,pos,.000001f);
+                        if(tags[i]==Vector2.right)Assert.AreEqual(.051f,pos,.00001f);
+                    }
+                    for(int i=0;i<tri.Length;i+=3)
+                    {
+                        int a=tri[i], b=tri[i+1], c=tri[i+2];
+                        var normal=Vector3.Cross(old[b]-old[a],old[c]-old[a]);
+                        if(normal.sqrMagnitude>1e-16f)
+                            Assert.Greater(Vector3.Dot(normal,Vector3.Cross(p[b]-p[a],p[c]-p[a])),0f,
+                                "Collapsed or inverted face "+(i/3));
+                    }
+                }
+                finally { Object.DestroyImmediate(mesh); }
+            }
+            yield return new ExitPlayMode();
+        }
+
         // The actual Elena runtime skin must retain bind poses, weights and both boundaries.
         [UnityTest]
         public IEnumerator ReleasedRigAppliesMeasuredSideOnly()

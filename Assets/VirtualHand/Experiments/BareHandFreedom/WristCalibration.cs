@@ -88,13 +88,15 @@ namespace Neuralife.VirtualHand
 
         // Opt in independently per side, only while binding the private display mesh.
         // Never consume an older project's local settings without an explicit import.
-        internal static void ApplyLocal(Mesh mesh, Transform elbow, Transform wrist, Vector3 across, bool left)
+        internal static bool ApplyLocal(Mesh mesh, Transform elbow, Transform wrist, Vector3 across, bool left)
         {
-            if (!File.Exists(LocalPath)) return;
+            if (!File.Exists(LocalPath)) return false;
             var profile = Load(LocalPath);
             var side = left ? profile.left : profile.right;
-            if (side.confirm40mm && !profile.Apply(mesh, elbow, wrist, across, left))
-                Debug.LogWarning($"[W02] {(left ? "左" : "右")}腕截面未通过校验，保留原网格。");
+            if (!side.confirm40mm) return false;
+            if (profile.Apply(mesh, elbow, wrist, across, left)) return true;
+            Debug.LogWarning($"[W02] {(left ? "左" : "右")}腕截面未通过校验，使用默认腕形。");
+            return false;
         }
 
         internal bool Apply(Mesh mesh, Transform elbow, Transform wrist, Vector3 across, bool isLeft)

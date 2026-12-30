@@ -404,9 +404,63 @@ namespace Neuralife.VirtualHand.PlayTests
             readonly List<SkinLine> history=new List<SkinLine>();
             bool[] visible;
             string[] labels;
+            internal bool includeApproach;
+            internal string exportPrefix;
+            internal SkinnedMeshRenderer cuff;
+            // Save the two actual skinned surfaces and the unmodified colliders
+            // in the same world frame for independent face/box clipping.
+            void ExportSkin(long revision)
+            {
+                using var b=new BinaryWriter(File.Open(exportPrefix+"-"+revision+".skinbin",FileMode.CreateNew));
+                void V(Vector3 v){b.Write(v.x);b.Write(v.y);b.Write(v.z);}
+                void Box(BoxCollider c)
+                {
+                    var inverse=c.transform.worldToLocalMatrix;
+                    for(int r=0;r<3;r++)for(int k=0;k<4;k++)b.Write(inverse[r,k]);
+                    V(c.center);V(c.size*.5f);
+                    var s=c.transform.lossyScale;
+                    V(new Vector3(Mathf.Abs(s.x),Mathf.Abs(s.y),Mathf.Abs(s.z)));
+                }
+                void Geometry(SkinnedMeshRenderer skin,List<Vector3> vertices)
+                {
+                    b.Write(vertices.Count);
+                    var matrix=skin.transform.localToWorldMatrix;
+                    foreach(var v in vertices)V(matrix.MultiplyPoint3x4(v));
+                    var triangles=skin.sharedMesh.triangles;
+                    b.Write(triangles.Length);
+                    foreach(int i in triangles)b.Write(i);
+                }
+                b.Write(1416);b.Write((int)revision);b.Write(walls.Length+1);
+                foreach(var wall in walls)Box(wall);
+                Box(worktop);
+                Geometry(renderer,points);
+                Assert.True(cuff && cuff.enabled && !cuff.forceRenderingOff);
+                cuff.BakeMesh(baked,true);
+                baked.GetVertices(compare);
+                Geometry(cuff,compare);
+                if(revision!=33 && revision!=111 && revision!=226)return;
+                var tags=cuff.sharedMesh.uv3;
+                var active=new List<Vector3>();
+                for(int i=0;i<points.Count;i++)if(visible[i])
+                    active.Add(renderer.transform.TransformPoint(points[i]));
+                float maxGap=0;
+                int rim=0;
+                for(int i=0;i<tags.Length;i++)
+                {
+                    if(tags[i]!=Vector2.up)continue;
+                    ++rim;
+                    float best=float.PositiveInfinity;
+                    var v=cuff.transform.TransformPoint(compare[i]);
+                    foreach(var u in active)best=Mathf.Min(best,(v-u).sqrMagnitude);
+                    maxGap=Mathf.Max(maxGap,Mathf.Sqrt(best));
+                }
+                Debug.Log(FormattableString.Invariant($"[WristRim] {exportPrefix} revision={revision} vertices={rim} maxMm={1000*maxGap:F6}"));
+                Assert.Greater(rim,24);
+                Assert.Less(maxGap,.001f,"Open seam between wrist and palm");
+            }
             public void Observe(long revision,bool display)
             {
-                if(revision<25 || !renderer.enabled)return;
+                if(revision<(includeApproach?1:25) || !renderer.enabled)return;
                 if(visible==null)
                 {
                     var model=renderer.sharedMesh;
@@ -521,6 +575,10 @@ namespace Neuralife.VirtualHand.PlayTests
                     row.atDepth=pos;
                 }
                 history.Add(row);
+                if(display && exportPrefix!=null &&
+                    (revision==12 || revision==25 || revision==33 || revision==69 || revision==90 ||
+                     revision==111 || revision==154 || revision==226 || revision==242 || revision==270))
+                    ExportSkin(revision);
             }
 
             public bool HasDisplayOverlap => !history.Exists(x=>x.display) ||
@@ -856,7 +914,7 @@ namespace Neuralife.VirtualHand.PlayTests
             }
         }
 
-        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false,bool priorOpening=false,string study=null,bool align=false,string landing=null,string driveTrial=null,float? padding=null,bool palmProbe=false,bool? retire=null,bool palmEnabled=false,bool safety=false,int capDigits=-1,float rolling=-1,bool pulse=false,bool? fullScan=null,bool stallHost=false)
+        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false,bool priorOpening=false,string study=null,bool align=false,string landing=null,string driveTrial=null,float? padding=null,bool palmProbe=false,bool? retire=null,bool palmEnabled=false,bool safety=false,int capDigits=-1,float rolling=-1,bool pulse=false,bool? fullScan=null,bool stallHost=false,bool? skinFit=null)
         {
             var path=Path.Combine(dest,action+"-"+attempt);
             Directory.CreateDirectory(path);
@@ -877,7 +935,16 @@ namespace Neuralife.VirtualHand.PlayTests
                 Lab.GetField("replayPath").SetValue(lab,source);
                 if(legacy)Lab.GetField("guardGrip").SetValue(lab,false);
                 Lab.GetField("preserveReleasePose").SetValue(lab,retire==true || safety);
-                Lab.GetField("protectVesselPalm").SetValue(lab,palmEnabled || safety);
+                // The candidate uses scene defaults. Only the control arm
+                // requests the former independent wrist and palm settings.
+                if(skinFit!=true) Lab.GetField("protectVesselPalm").SetValue(lab,palmEnabled || safety);
+                if(skinFit.HasValue)
+                {
+                    var arms=Get(lab,"arms");
+                    if(!skinFit.Value)arms.GetType().GetField("CompactWrist",Fields).SetValue(arms,false);
+                    Assert.AreEqual(skinFit.Value,(bool)Get(arms,"CompactWrist"));
+                    Assert.AreEqual(0,(int)Get(lab,"practiceRecoveryMs"));
+                }
                 if(action==Action.SwitchFinger || action==Action.BandProbe)Lab.GetField("practiceRecoveryMs").SetValue(lab,50);
                 if(study=="Firm"||study=="Normal")
                 {
@@ -1082,6 +1149,35 @@ namespace Neuralife.VirtualHand.PlayTests
                             digit=(IReadOnlyList<int>)Get(rightSkin,"DistalFingerByVertex"),
                             body=bodies[2].transform,walls=otherWalls,worktop=(BoxCollider)table};
                     }
+                    if(skinFit.HasValue)
+                    {
+                        var twist=Get(Get(lab,"arms"),"forearmTwist");
+                        void ConfigureProbe(SkinStudy s,string side)
+                        {
+                            if(s==null)return;
+                            s.includeApproach=true;
+                            s.cuff=(SkinnedMeshRenderer)Get(twist,side+"ForearmSkin");
+                            var bend=Get(Get(Get(lab,"arms"),"_"+side),"wristBend");
+                            var origin=(Vector3)Get(bend,"bindWrist");
+                            var axis=-(Vector3)Get(bend,"bindAxis");
+                            var vertices=s.cuff.sharedMesh.vertices;
+                            var tags=s.cuff.sharedMesh.uv3;
+                            int endCount=0;
+                            for(int k=0;k<vertices.Length;k++)
+                            {
+                                if(tags[k]!=Vector2.right)continue;
+                                ++endCount;
+                                Assert.AreEqual(skinFit.Value ? .051f : .071f,
+                                    Vector3.Dot(vertices[k]-origin,axis),.00001f,
+                                    "Unexpected cuff end. Check for a local W02 profile.");
+                            }
+                            Assert.AreEqual(40,endCount);
+                            if(attempt==1 && Environment.GetEnvironmentVariable("NEURALIFE_GRIP_IMAGES")=="1")
+                                s.exportPrefix=Path.Combine(path,side);
+                        }
+                        ConfigureProbe(meshProbe,"left");
+                        ConfigureProbe(rightProbe,"right");
+                    }
                     Interaction.GetProperty("TestSkin",Fields).SetValue(interaction,(System.Action<long,bool>)((seq,display)=>{
                         meshProbe.Observe(seq,display);
                         if(rightProbe!=null)
@@ -1279,7 +1375,7 @@ namespace Neuralife.VirtualHand.PlayTests
                                 // Synthetic heads can be level while both hands sit below
                                 // the task camera. Keep that original render and record a
                                 // second view from the very same head position and slot.
-                                if(fullScan.HasValue)
+                                if(fullScan.HasValue || skinFit.HasValue)
                                 {
                                     inspection.transform.SetPositionAndRotation(cam.transform.position,
                                         cam.transform.rotation*Quaternion.Euler(28,0,0));
@@ -1642,24 +1738,25 @@ namespace Neuralife.VirtualHand.PlayTests
                     legacy?"Legacy":"Reference","PicoGrip"):destination;
                 bool compareLanding=study=="Sector4" || study=="Sector2" || study=="Base12" || study=="Base16" || study=="Velocity12";
                 bool motion=study=="Step" || study=="Smooth" || study=="Sync" || study=="Turn" || study=="Preload";
+                bool shape=study=="Shape";
                 bool skinStudy=study=="Skin" || study=="Palm" || study=="Palm51" || study=="SamePalm";
                 bool rolling=study=="P8Roll" || study=="P8Pulse";
                 bool cap=study=="P8Tip" || study=="P8Edge";
                 bool retirement=study=="Retire" || rolling;
                 bool palmPair=study=="V7Palm" || cap,safetyPair=study=="V7Safety";
                 skinStudy|=palmPair;
-                bool align=study=="Cadence" || study=="Surface" || compareLanding || motion || skinStudy || retirement || safetyPair;
+                bool align=shape || study=="Cadence" || study=="Surface" || compareLanding || motion || skinStudy || retirement || safetyPair;
                 string arm=study=="Cadence"?"Firm":study;
                 string landing=compareLanding?(reference?"Stock":study):null;
                 string drive=study=="Surface"||compareLanding||motion||skinStudy||retirement||safetyPair?"Normal":reference?(arm=="Firm"?"Normal":null):arm;
-                float? padding=null;
+                float? padding=shape?0f:(float?)null;
                 if(skinStudy)padding=reference || palmPair || study=="SamePalm" ? 0f :
                     study=="Palm51" ? .0051f : study=="Palm" ? .0042f : .0015f;
                 yield return Once(action,root,i,legacy,priorOpening,drive,align,landing,
                     motion?(reference?(study=="Turn"?"TurnRaw":study=="Preload"?"PreloadRaw":"Raw"):study):null,padding,study=="Palm" || study=="Palm51" || study=="SamePalm",
-                    retirement ? (rolling || !reference) : (bool?)null,cap || (palmPair && !reference),safetyPair && !reference,
+                    retirement ? (rolling || !reference) : (bool?)null,cap || ((palmPair || shape) && !reference),safetyPair && !reference,
                     study=="P8Tip" && !reference ? 31 : (study=="V7Palm" || cap && reference ? 0 : -1),
-                    rolling ? (reference?0f:6f) : -1f,study=="P8Pulse",study=="Surface"?reference:(bool?)null,stallHost);
+                    rolling ? (reference?0f:6f) : -1f,study=="P8Pulse",study=="Surface"?reference:(bool?)null,stallHost,shape?!reference:(bool?)null);
                 if(align && order==1)
                 {
                     var key=action+"-"+i;
@@ -1695,6 +1792,11 @@ namespace Neuralife.VirtualHand.PlayTests
         [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceSwitchFinger()=>Run(Action.SwitchFinger,"Surface");
         [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceSpike()=>Run(Action.Spike,"Surface");
         [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceSustained()=>Run(Action.Sustained,"Surface");
+        [UnityTest,Explicit("Skinned default vessels"),Timeout(900000)] public IEnumerator ShapeLift()=>Run(Action.Lift,"Shape");
+        [UnityTest,Explicit("Skinned default vessels"),Timeout(900000)] public IEnumerator ShapeRotate()=>Run(Action.Rotate,"Shape");
+        [UnityTest,Explicit("Skinned default vessels"),Timeout(900000)] public IEnumerator ShapeReverseOpen()=>Run(Action.ReverseOpen,"Shape");
+        [UnityTest,Explicit("Skinned default vessels"),Timeout(900000)] public IEnumerator ShapeBottleReturn()=>Run(Action.BottleReturn,"Shape");
+        [UnityTest,Explicit("Skinned default vessels"),Timeout(900000)] public IEnumerator ShapeTiltedRelease()=>Run(Action.TiltedRelease,"Shape");
         [UnityTest,Explicit("Offline replay paused after impact"),Timeout(900000)] public IEnumerator ReplayHostPause()=>Run(Action.Impact,"Surface",true);
         [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceImpact()=>Run(Action.Impact,"Surface");
         [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceLittle()=>Run(Action.Little,"Surface");

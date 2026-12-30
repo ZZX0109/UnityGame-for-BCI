@@ -31,6 +31,7 @@ namespace Neuralife.VirtualHand
             forearmTwist = twist;
         }
 
+        internal bool CompactWrist = true;
         internal float MappingMs { get; private set; }
         internal int Calibration(bool left) => (left ? _left : _right)?.Samples ?? 0;
 
@@ -169,9 +170,9 @@ namespace Neuralife.VirtualHand
                 throw new InvalidOperationException("The release mesh must contain both arms.");
 
             _left = new Arm(transform, trackingSpace, forearmTwist, body.leftUpperArm, body.leftElbow,
-                            body.leftWrist, AddArmRenderer(proximal, _leftProximal, "Left upper arm skin"), true);
+                            body.leftWrist, AddArmRenderer(proximal, _leftProximal, "Left upper arm skin"), true, CompactWrist);
             _right = new Arm(transform, trackingSpace, forearmTwist, body.rightUpperArm, body.rightElbow,
-                             body.rightWrist, AddArmRenderer(proximal, _rightProximal, "Right upper arm skin"), false);
+                             body.rightWrist, AddArmRenderer(proximal, _rightProximal, "Right upper arm skin"), false, CompactWrist);
             Debug.Log("[Game04 Dual Arms] Released bilateral skin bound to the tracking rig.");
         }
 
@@ -218,7 +219,7 @@ namespace Neuralife.VirtualHand
             bool _reported;
 
             internal Arm(Transform rig, Transform space, UpperLimbForearmSkinTwist twist, Transform shoulder,
-                         Transform elbow, Transform wrist, SkinnedMeshRenderer upperSkin, bool left)
+                         Transform elbow, Transform wrist, SkinnedMeshRenderer upperSkin, bool left, bool compactWrist)
             {
                 _rig = rig;
                 _space = space;
@@ -237,7 +238,8 @@ namespace Neuralife.VirtualHand
                 _palmSkin = hand.GetComponentInChildren<SkinnedMeshRenderer>();
                 // Daily tasks use only the Elena wrist/hand surface. Keep arm skinning,
                 // IK and the forearm wrist binding alive for contact tracking.
-                if (rig.gameObject.scene.name == "DailyTaskLab")
+                bool shortWrist = rig.gameObject.scene.name == "DailyTaskLab";
+                if (shortWrist)
                 {
                     _upperSkin.forceRenderingOff = true;
                     var mesh = _forearmSkin.sharedMesh;
@@ -251,7 +253,10 @@ namespace Neuralife.VirtualHand
                 var middle = BareHandSkin.FindBone(bones, XRHandJointID.MiddleProximal);
                 var index = BareHandSkin.FindBone(bones, XRHandJointID.IndexProximal);
                 var little = BareHandSkin.FindBone(bones, XRHandJointID.LittleProximal);
-                WristCalibration.ApplyLocal(_forearmSkin.sharedMesh, elbow, wrist, little.position - index.position, left);
+                var across = little.position - index.position;
+                bool measured = WristCalibration.ApplyLocal(_forearmSkin.sharedMesh, elbow, wrist, across, left);
+                if (shortWrist && compactWrist && !measured)
+                    WristEnd.FitUncalibrated(_forearmSkin.sharedMesh, elbow, wrist, across);
                 if (!BareHandSkin.TryPalmRotation(middle.position - palm.position, little.position - index.position,
                                                   left, out Quaternion palmRotation))
                     throw new InvalidOperationException("The released hand has a degenerate palm.");

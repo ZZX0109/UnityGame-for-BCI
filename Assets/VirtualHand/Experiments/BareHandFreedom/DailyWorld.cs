@@ -111,11 +111,14 @@ namespace Neuralife.VirtualHand
             UseVesselOption(vessels,guarded,requested,practiceMs);
 
         internal void BindPhysics(bool guardVesselBase=false,bool firmRequested=false,int practiceMs=0,
-            bool releaseRequested=false,bool palmRequested=false)
+            bool releaseRequested=false,bool palmRequested=false,bool allowAssessmentDisplay=false)
         {
             FirmVessels=UseFirmDrive(Vessels,guardVesselBase,firmRequested,practiceMs);
             PreserveReleasePose=UseVesselOption(Vessels,guardVesselBase,releaseRequested,practiceMs);
-            ProtectPalm=UseVesselOption(Vessels,guardVesselBase,palmRequested,practiceMs);
+            // This is a post-sampling skin correction, independent of grip
+            // recovery. Never enable practice springs or release aids with it.
+            ProtectPalm=Vessels && guardVesselBase && palmRequested &&
+                (allowAssessmentDisplay || DailyGripGuard.Window(practiceMs)>0);
             Surfaces.Build(this);
             var profiles = new PhysicalGraspBody[2];
             for (int id = 1; id <= 2; ++id)

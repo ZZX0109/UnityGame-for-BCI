@@ -6,6 +6,54 @@ namespace Neuralife.VirtualHand
 {
     internal static class WristEnd
     {
+        // ADL shows a detached short cuff. Shape only the runtime graft, once,
+        // in its bind space. Never scale the wrist transform, its hand or its
+        // seam. A valid measured section always takes precedence over this fit.
+        internal static void FitUncalibrated(Mesh mesh, Transform elbow, Transform wrist, Vector3 across)
+        {
+            if (!mesh.name.EndsWith(" (wrist bend skin)", StringComparison.Ordinal))
+                throw new InvalidOperationException("Expected a private wrist skin.");
+            var fromElbow = mesh.bindposes[0].inverse;
+            Vector3 origin = fromElbow.MultiplyPoint3x4(elbow.InverseTransformPoint(wrist.position));
+            Vector3 axis = (fromElbow.MultiplyPoint3x4(Vector3.zero) - origin).normalized;
+            Vector3 wide = fromElbow.MultiplyVector(elbow.InverseTransformVector(across));
+            Vector3 normal = Vector3.Cross(axis, wide).normalized;
+            if (!(normal.sqrMagnitude > .99f)) return;
+            wide = Vector3.Cross(normal, axis);
+
+            // The original 40 mm section is almost round. Ease towards an
+            // oval over the carpal region. Preserve axial positions throughout
+            // the 34 mm bend span and finish the closed cap at 51 mm.
+            var vertices = mesh.vertices;
+            var tags = mesh.uv3;
+            var original = mesh.normals;
+            for (int i = 0; i < vertices.Length; ++i)
+            {
+                if (tags[i] == Vector2.up) continue;
+                Vector3 v = vertices[i] - origin;
+                float d = Vector3.Dot(v, axis);
+                if (d <= .002f) continue;
+                float blend = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.002f, .027f, d));
+                vertices[i] -= blend * (.10f * Vector3.Dot(v, wide) * wide +
+                                         .25f * Vector3.Dot(v, normal) * normal);
+                if (d > .034f)
+                    vertices[i] -= axis * ((d - .034f) * (20f / 37f));
+            }
+            mesh.vertices = vertices;
+            mesh.RecalculateNormals();
+            var updated = mesh.normals;
+            for (int i = 0; i < vertices.Length; ++i)
+            {
+                float d = Vector3.Dot(vertices[i] - origin, axis);
+                if (tags[i] == Vector2.up || d <= .002f) updated[i] = original[i];
+                else if (tags[i] == Vector2.right) updated[i] = axis;
+                else if (d < .011f)
+                    updated[i] = Vector3.Lerp(original[i], updated[i], Mathf.InverseLerp(.002f, .011f, d)).normalized;
+            }
+            mesh.normals = updated;
+            mesh.RecalculateBounds();
+        }
+
         // The Elena graft has one open proximal boundary. Keep all vertices and all weights.
         internal static void Build(Mesh mesh,Vector3 wrist,Vector3 axis)
         {

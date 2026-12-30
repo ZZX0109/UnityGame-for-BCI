@@ -30,8 +30,8 @@ namespace Neuralife.VirtualHand
         public bool firmVessels;
         [Tooltip("Pour practice only. Retire unloaded free joints without reconnecting them to the world.")]
         public bool preserveReleasePose;
-        [Tooltip("Pour practice only. Additional display clearance at the palm, never a grip signal.")]
-        public bool protectVesselPalm;
+        [Tooltip("Fit the displayed palm and outer fingertips to the cup and jug. No grip assistance.")]
+        public bool protectVesselPalm = true;
         internal bool Practice => guardGrip && DailyGripGuard.Window(practiceRecoveryMs)>0;
 
         internal DailyWorld World { get; private set; }
@@ -91,6 +91,7 @@ namespace Neuralife.VirtualHand
                 firmVessels=intent.Call<bool>("getBooleanExtra","dailyFirmVessels",firmVessels);
                 preserveReleasePose=intent.Call<bool>("getBooleanExtra","dailyPreserveReleasePose",preserveReleasePose);
                 protectVesselPalm=intent.Call<bool>("getBooleanExtra","dailyProtectVesselPalm",protectVesselPalm);
+                arms.CompactWrist=intent.Call<bool>("getBooleanExtra","dailyCompactWrist",arms.CompactWrist);
                 traceEnabled = intent.Call<bool>("getBooleanExtra","dailyGripTrace",false);
                 recordMetrics = intent.Call<bool>("getBooleanExtra","dailyMetrics",recordMetrics);
             }
@@ -205,7 +206,8 @@ namespace Neuralife.VirtualHand
             World.Table = World.Part(table,PrimitiveType.Cube,"Work surface",Vector3.down*.022f,
                 new Vector3(.86f,.044f,.52f),new Color(.28f,.35f,.40f)).GetComponent<Collider>();
             task.Build(World);
-            World.BindPhysics(guardGrip,firmVessels,practiceRecoveryMs,preserveReleasePose,protectVesselPalm);
+            World.BindPhysics(guardGrip,firmVessels,practiceRecoveryMs,preserveReleasePose,
+                protectVesselPalm, allowAssessmentDisplay:true);
             Host.ConfigureVesselContinuation(Practice && World.Vessels);
             Interaction = new DailyInteraction(Host,World,leftSkin,rightSkin) {
                 protection=guardGrip,practiceMs=Practice?practiceRecoveryMs:0,replay=Offline,noticeInput=input
