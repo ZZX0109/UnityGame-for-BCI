@@ -536,7 +536,8 @@ namespace Neuralife.VirtualHand.PlayTests
             public long revision;
             public bool active,window,reversal;
             public long peakRevision;
-            public float clearance,available;
+            public float clearance,available,riseFraction,riseMps;
+            public bool risingOnly;
             public Vector3 preload;
             public Quaternion relative;
             public Pose raw, drive, palm, filtered, actual;
@@ -562,19 +563,29 @@ namespace Neuralife.VirtualHand.PlayTests
             internal Collider table;
             internal Collider[] colliders;
             internal float diameter;
+            internal bool risingOnly;
+            float previousHeight,remaining;
             long consumed;
             double stamp;
             ulong generation;
             long epoch;
             bool ready;
 
-            public void Apply(PhysicalGraspBindingSnapshot b, bool eligible, bool enable, DriveRecord log)
+            public void Apply(PhysicalGraspBindingSnapshot b, bool eligible, bool enable, float dt, DriveRecord log)
             {
                 var joint=b.Joint;
                 bool fresh=eligible && b.SourceRevision>consumed;
                 bool continuous=ready && fresh && b.SourceRevision-consumed<=2 &&
                     b.AnchorTimestampS>stamp && b.AnchorTimestampS-stamp<.030 &&
                     b.BindingGeneration==generation && b.SourceEpoch==epoch;
+                log.risingOnly=risingOnly;
+                float height=b.DesiredWorldPositionM.y;
+                float rise=continuous?(float)((height-previousHeight)/(b.AnchorTimestampS-stamp)):0f;
+                previousHeight=height;
+                float prior=remaining;
+                // All invalidations, including a change of owner or loss of fresh
+                // support, cancel the decay as well as the requested load.
+                remaining=0;
                 ready=fresh;
                 consumed=b.SourceRevision; stamp=b.AnchorTimestampS;
                 generation=b.BindingGeneration; epoch=b.SourceEpoch;
@@ -614,6 +625,18 @@ namespace Neuralife.VirtualHand.PlayTests
                 float upright=1f-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.25f*maximum,maximum,span));
                 float offset=maximum*u*upright;
                 if(!(offset>0 && offset<=.001f))return;
+                if(risingOnly)
+                {
+                    // Explicit editor trial. Infer ascent only from successive
+                    // accepted targets. Never consult the future opening frame.
+                    if(float.IsNaN(rise) || float.IsInfinity(rise))return;
+                    log.riseMps=rise;
+                    float fraction=rise*dt>maximum?1f:prior;
+                    log.riseFraction=Mathf.SmoothStep(0f,1f,fraction);
+                    remaining=rise*dt>maximum?1f:Mathf.Max(0f,fraction-dt/.08f);
+                    offset*=log.riseFraction;
+                    if(!(offset>0f))return;
+                }
                 log.available=offset;
                 if(!enable)return;
                 log.active=true;
@@ -657,7 +680,7 @@ namespace Neuralife.VirtualHand.PlayTests
                     b.BindingGeneration==end.generation && b.AnchorTimestampS==end.time;
                 if(load!=null)
                 {
-                    load.Apply(b,usable && dt>0f && dt<=.025f,enable,log);
+                    load.Apply(b,usable && dt>0f && dt<=.025f,enable,dt,log);
                     return raw;
                 }
                 bool window=usable && lastEligible && start.valid && peak.valid &&
@@ -974,6 +997,7 @@ namespace Neuralife.VirtualHand.PlayTests
                     if(driveTrial=="Preload" || driveTrial=="PreloadRaw")
                     {
                         probe.turns.load=new VesselPreloadStudy{cup=bodies[1],table=(Collider)Get(world,"Table"),
+                            risingOnly=System.Environment.GetEnvironmentVariable("NEURALIFE_GRIP_RISE_ONLY")=="1",
                             colliders=bodies[1].GetComponentsInChildren<Collider>()};
                         var bottom=Array.Find(probe.turns.load.colliders,c=>c is MeshCollider && c.name=="Base") as MeshCollider;
                         Assert.NotNull(bottom);
