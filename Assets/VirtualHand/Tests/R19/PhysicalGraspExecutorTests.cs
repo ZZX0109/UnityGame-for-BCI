@@ -207,6 +207,33 @@ namespace Neuralife.VirtualHand.Tests.R19
             Assert.That(body.GetComponents<ConfigurableJoint>(), Has.Length.EqualTo(1));
         }
 
+        [TestCase(0f, false)]
+        [TestCase(.01927f, false)]
+        [TestCase(.01927f, true)]
+        [TestCase(-.005f, false)]
+        [TestCase(.125f, false)]
+        [TestCase(45f, true)]
+        [TestCase(179.98f, false)]
+        public void PhysicsStep_ReportsActualAngularErrorWithoutRoundingSmallTurnsToZero(float degrees, bool antipode)
+        {
+            var body = CreateBody(230, Vector3.zero);
+            RegisterOrFail(body);
+            AssertAccepted(Execute(Command(GraspPreviewCommandType.Attach, 230,
+                FingerContactHand.Left, null, PoseOf(body.transform), Pose.identity, 1, 1, 1)));
+            var initial = BindingOrFail(230);
+            var q = Quaternion.AngleAxis(degrees, new Vector3(1f, -2f, .5f).normalized);
+            if (antipode) q = new Quaternion(-q.x, -q.y, -q.z, -q.w);
+            AssertAccepted(UpdateAnchor(new GraspObservationIdentity(FingerContactHand.Left, 1, 2),
+                new Pose(Vector3.zero, q), .02d));
+            Assert.That(StepPhysics(1, .02f), Is.True);
+            var snapshot = BindingOrFail(230);
+            Assert.That(ReadMember<float>(snapshot, "AngularErrorDeg", "angularErrorDeg"),
+                Is.EqualTo(Mathf.Abs(degrees)).Within(.00005f), "error before the solver advances");
+            Assert.That(ReadMember<ulong>(snapshot, "BindingGeneration", "bindingGeneration"),
+                Is.EqualTo(ReadMember<ulong>(initial, "BindingGeneration", "bindingGeneration")));
+            Assert.That(ReadMember<float>(snapshot, "SlipM", "slipM"), Is.Zero);
+        }
+
         [Test]
         public void TwentyNewerTargetsBeforeOnePhysicsStep_CommitOnceAndClampOnce()
         {
