@@ -138,6 +138,8 @@ public class BStudyTests
             for(int k=0;k<3;k++)
             {
                 var m=d.measures[k];var path=d.paths[k];
+                if(s==.97f&&cadence==50&&i==0)
+                    Write($"coarse-policy{k}.ndjson",string.Join("\n",path.Select(t=>JsonUtility.ToJson(t))));
                 int loss=path.Count(t=>t.lost!=0&&!t.open);
                 int peak=path.OrderByDescending(t=>(t.goal-t.hand).sqrMagnitude).First().ms/10;
                 rows.Add(FormattableString.Invariant($"{cadence},{s},{i},{k},{d.Hash},{d.FitHash},{m.enter},{m.exit},{m.totalMs},{m.limitMs},{m.interventionMs},{m.peakMm:F4},{peak},{loss},{m.complete},{m.outcome}"));
