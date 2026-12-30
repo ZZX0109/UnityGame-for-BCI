@@ -8,7 +8,8 @@ namespace Neuralife.Integration
     {
         public static byte[] Capture(bool earlyOpen=false,int sampleMs=25)
         {
-            if(sampleMs!=20&&sampleMs!=25)throw new System.ArgumentOutOfRangeException(nameof(sampleMs));
+            if(sampleMs!=10&&sampleMs!=20&&sampleMs!=25&&sampleMs!=50)
+                throw new System.ArgumentOutOfRangeException(nameof(sampleMs));
             var doc=new DualPanel.Snapshot{session=earlyOpen?"B.synthetic.early":"B.synthetic.carry",
                 revision="B.synthetic/1",source="synthetic",sealedPath=true,size=1,strap=.58f};
             float Ramp(int t,int a,int b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));

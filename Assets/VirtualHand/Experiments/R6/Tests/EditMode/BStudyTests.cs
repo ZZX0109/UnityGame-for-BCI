@@ -127,6 +127,43 @@ public class BStudyTests
         }
         Write("heldout20.csv",string.Join("\n",rows)+"\n");
     }
+    [Test] public void IndependentCadencesAndStopBoundaries()
+    {
+        var rows=new List<string>{"sampleMs,strength,scenario,method,inputSha256,fitSha256,enter,exit,assistMs,limitMs,interventionMs,maxErrorMm,peakFrame,padLossOutsideOpen,complete,result"};
+        foreach(int cadence in new[]{10,50})
+        foreach(float s in new[]{.20f,.30f,.39f,.47f,.50f,.56f,.66f,.76f,.86f,.97f})
+        for(int i=0;i<2;i++)
+        {
+            var d=BStudy.Example(i,60,s,cadence);
+            for(int k=0;k<3;k++)
+            {
+                var m=d.measures[k];var path=d.paths[k];
+                int loss=path.Count(t=>t.lost!=0&&!t.open);
+                int peak=path.OrderByDescending(t=>(t.goal-t.hand).sqrMagnitude).First().ms/10;
+                rows.Add(FormattableString.Invariant($"{cadence},{s},{i},{k},{d.Hash},{d.FitHash},{m.enter},{m.exit},{m.totalMs},{m.limitMs},{m.interventionMs},{m.peakMm:F4},{peak},{loss},{m.complete},{m.outcome}"));
+                Assert.That(path.All(t=>t.sourceMs<=t.ms&&t.ms-t.sourceMs<cadence));
+                if(k!=2)continue;
+                foreach(var t in path)
+                {
+                    if(t.open)Assert.That(t.aid==Vector3.zero&&t.assist.All(a=>a==0));
+                    for(int axis=0;axis<3;axis++)
+                        Assert.LessOrEqual(Mathf.Abs(t.aid[axis]),Mathf.Max(0,.16f/18-Mathf.Abs(t.active[axis]))+1e-7f);
+                }
+            }
+        }
+        Write("cadences.csv",string.Join("\n",rows)+"\n");
+        foreach(int cadence in new[]{10,50})
+        {
+            var study=BStudy.Example(3,60,.20f,cadence);
+            var path=study.paths[2];
+            var stop=path.Last();
+            Assert.AreEqual("timeout",stop.fault);
+            Assert.AreEqual(260,stop.ms-stop.sourceMs);
+            Assert.Zero(stop.request.Length);
+            Assert.Zero(stop.aid.sqrMagnitude);
+            Assert.That(stop.assist.All(a=>a==0));
+        }
+    }
     [TestCase(0)][TestCase(1)]
     public void DescentDoesNotOverrideVoluntaryRelease(int scenario)
     {
