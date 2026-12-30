@@ -1,0 +1,11 @@
+mutation,decision,reason
+absent,pose only,'payload_kg'
+unknown,pose only,payload_kg must be a finite number
+nan,pose only,support_n must be a finite number
+duplicated_q,pose only,ambiguous pose or contact forces
+revisionMismatch,pose only,mismatched load sample
+noSupport,pose only,'support_n'
+shared,pose only,unsupported payload or contact model
+unknownTip,pose only,unsupported payload or contact model
+secondHand,pose only,unsupported shared load
+table,pose only,ambiguous pose or contact forces

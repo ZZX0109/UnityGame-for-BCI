@@ -1,0 +1,13 @@
+case,frame,recomputed,otherSide
+left,200,true,2
+left,57,true,2
+left,0,true,2
+left,100,true,2
+zero,200,true,2
+zero,57,true,2
+zero,0,true,2
+zero,100,true,2
+right,200,true,1
+right,57,true,1
+right,0,true,1
+right,100,true,1

@@ -1,0 +1,1 @@
+{"V1":{"enter":225,"exit":248,"totalMs":300,"losses":4,"limitMs":340,"interventionMs":640,"peakMm":27.618690490722658,"peakChannel":0.30029529333114626,"outcome":"complete","complete":true},"V2":{"enter":225,"exit":248,"totalMs":600,"losses":4,"limitMs":340,"interventionMs":610,"peakMm":27.433507919311525,"peakChannel":0.30029529333114626,"outcome":"complete","complete":true}}

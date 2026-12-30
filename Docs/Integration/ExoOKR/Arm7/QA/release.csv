@@ -1,0 +1,11 @@
+requestedMs,firstInputMs,observedMs,phase,held,aid,limit,outcome,activeReverse
+150,150,150,1,False,0,open,unfinished_stage_2,-0.02
+750,750,750,2,False,0,open,unfinished_stage_2,-0.02
+950,950,950,4,False,0,open,unfinished_stage_4,-0.02
+1250,1250,1250,5,True,0,open,unfinished_stage_5,-0.02
+1600,1600,1600,5,True,0,open,early_release,-0.02
+2250,2250,2250,6,True,0,open,early_release,-0.02
+2870,2875,2880,7,True,0,open,early_release,-0.02
+3380,3400,3400,7,True,0,open,early_release,-0.02
+3870,3875,3880,7,True,0,open,early_release,-0.02
+4400,4400,4400,8,True,0,open,complete,-0.02

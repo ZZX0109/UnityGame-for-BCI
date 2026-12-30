@@ -1,0 +1,12 @@
+mutation,decision,reason
+prediction,pose only,"invalid, stale or incompatible Unity pose"
+noPose,pose only,"invalid, stale or incompatible Unity pose"
+trunk,pose only,"invalid, stale or incompatible Unity pose"
+invalid,pose only,"invalid, stale or incompatible Unity pose"
+degrees,pose only,schema 5/6 requires rad
+shoulder,pose only,shoulder moved relative to the body
+wrongAxis,pose only,Unity reference pose differs from fixed-base model
+clavicle,pose only,ambiguous pose or moving base
+nan,pose only,dq_rad_s must be a finite number
+absentRate,pose only,'jointAccelerationRadS2'
+oldSchema,pose only,outside B synthetic export

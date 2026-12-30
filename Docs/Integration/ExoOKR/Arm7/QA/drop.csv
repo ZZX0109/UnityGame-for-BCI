@@ -1,0 +1,17 @@
+case,assist,bindMs,firstLostPadMs,firstFailureMs,result,peakLiftMm,maxSlipMm,maxHeldShiftMm,endMs,held,released
+immediate,False,1050,-1,-1,retained,68.446,0.846,4.386,6500,True,False
+immediate,True,1030,-1,-1,retained,69.133,0.958,4.478,6500,True,False
+confirmed,False,1050,-1,-1,retained,99.954,0.872,4.404,6500,True,False
+confirmed,True,1030,-1,-1,retained,99.956,0.975,4.490,6500,True,False
+hold10,False,1050,-1,-1,retained,99.954,0.872,4.404,12600,True,False
+hold10,True,1030,-1,-1,retained,99.956,0.975,4.490,12600,True,False
+translate20,False,1050,-1,-1,retained,99.954,0.872,4.404,6500,True,False
+translate20,True,1030,-1,-1,retained,99.956,0.975,4.490,6500,True,False
+roll45,False,1050,-1,-1,retained,99.954,0.872,4.404,6500,True,False
+roll45,True,1030,-1,-1,retained,99.956,0.975,4.490,6500,True,False
+combined,False,1050,-1,-1,retained,99.954,0.872,4.404,6500,True,False
+combined,True,1030,-1,-1,retained,99.956,0.975,4.490,6500,True,False
+open_in_air,False,1050,-1,3100,early_release,99.948,0.872,4.404,3100,True,False
+open_in_air,True,1030,-1,3100,early_release,99.951,0.975,4.490,3100,True,False
+release_on_table,False,1050,5170,-1,released,99.954,0.872,4.404,6500,False,True
+release_on_table,True,1030,5170,-1,released,99.956,0.975,4.490,6500,False,True

@@ -1,0 +1,449 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="80" result="Passed" total="80" passed="80" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-30 04:39:09Z" end-time="2026-12-30 04:40:01Z" duration="51.4299671">
+  <test-suite type="TestSuite" id="2533" name="Game04-VirtualHand" fullname="Game04-VirtualHand" runstate="Runnable" testcasecount="1248" result="Passed" start-time="2026-12-30 04:39:09Z" end-time="2026-12-30 04:40:01Z" duration="51.429967" total="80" passed="80" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="3023" name="Neuralife.R6.EditMode.dll" fullname="C:/Users/Ait/Desktop/Brain-computer Rehabilitation/DualWin/Library/ScriptAssemblies/Neuralife.R6.EditMode.dll" runstate="Runnable" testcasecount="114" result="Passed" start-time="2026-12-30 04:39:10Z" end-time="2026-12-30 04:40:01Z" duration="51.180571" total="80" passed="80" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="22956" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestFixture" id="2867" name="Arm7ArmTests" fullname="Arm7ArmTests" classname="Arm7ArmTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-30 04:39:10Z" end-time="2026-12-30 04:39:13Z" duration="2.887606" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="ParameterizedMethod" id="2871" name="ShoulderToHand" fullname="Arm7ArmTests.ShoulderToHand" classname="Arm7ArmTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-30 04:39:10Z" end-time="2026-12-30 04:39:13Z" duration="2.882471" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-case id="2868" name="ShoulderToHand(0)" fullname="Arm7ArmTests.ShoulderToHand(0)" methodname="ShoulderToHand" classname="Arm7ArmTests" runstate="Runnable" seed="861348609" result="Passed" start-time="2026-12-30 04:39:10Z" end-time="2026-12-30 04:39:11Z" duration="1.165795" asserts="0">
+            <properties />
+            <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+          </test-case>
+          <test-case id="2869" name="ShoulderToHand(1)" fullname="Arm7ArmTests.ShoulderToHand(1)" methodname="ShoulderToHand" classname="Arm7ArmTests" runstate="Runnable" seed="189647211" result="Passed" start-time="2026-12-30 04:39:11Z" end-time="2026-12-30 04:39:12Z" duration="0.863124" asserts="0">
+            <properties />
+            <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+          </test-case>
+          <test-case id="2870" name="ShoulderToHand(2)" fullname="Arm7ArmTests.ShoulderToHand(2)" methodname="ShoulderToHand" classname="Arm7ArmTests" runstate="Runnable" seed="701288500" result="Passed" start-time="2026-12-30 04:39:12Z" end-time="2026-12-30 04:39:13Z" duration="0.843887" asserts="0">
+            <properties />
+            <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+          </test-case>
+        </test-suite>
+      </test-suite>
+      <test-suite type="TestFixture" id="2872" name="Arm7FitTests" fullname="Arm7FitTests" classname="Arm7FitTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-30 04:39:13Z" end-time="2026-12-30 04:39:19Z" duration="6.504598" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="2875" name="Inspection" fullname="Arm7FitTests.Inspection" methodname="Inspection" classname="Arm7FitTests" runstate="Runnable" seed="449558591" result="Passed" start-time="2026-12-30 04:39:13Z" end-time="2026-12-30 04:39:13Z" duration="0.432445" asserts="0">
+          <properties />
+          <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+        </test-case>
+        <test-case id="2876" name="ReimportRetainsPivotsMaterialsAndReferences" fullname="Arm7FitTests.ReimportRetainsPivotsMaterialsAndReferences" methodname="ReimportRetainsPivotsMaterialsAndReferences" classname="Arm7FitTests" runstate="Runnable" seed="1395806084" result="Passed" start-time="2026-12-30 04:39:13Z" end-time="2026-12-30 04:39:14Z" duration="0.843463" asserts="0">
+          <properties />
+          <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+        </test-case>
+        <test-case id="2873" name="SixFits" fullname="Arm7FitTests.SixFits" methodname="SixFits" classname="Arm7FitTests" runstate="Runnable" seed="1809230179" result="Passed" start-time="2026-12-30 04:39:14Z" end-time="2026-12-30 04:39:17Z" duration="2.881690" asserts="0">
+          <properties />
+          <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+        </test-case>
+        <test-case id="2874" name="Wear551" fullname="Arm7FitTests.Wear551" methodname="Wear551" classname="Arm7FitTests" runstate="Runnable" seed="385263962" result="Passed" start-time="2026-12-30 04:39:17Z" end-time="2026-12-30 04:39:19Z" duration="2.342909" asserts="0">
+          <properties />
+          <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="2879" name="Arm7PinchSearch" fullname="Arm7PinchSearch" classname="Arm7PinchSearch" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-30 04:39:19Z" end-time="2026-12-30 04:39:20Z" duration="0.546963" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="2880" name="EstimateSeparateDemonstrations" fullname="Arm7PinchSearch.EstimateSeparateDemonstrations" methodname="EstimateSeparateDemonstrations" classname="Arm7PinchSearch" runstate="Runnable" seed="84824663" result="Passed" start-time="2026-12-30 04:39:19Z" end-time="2026-12-30 04:39:20Z" duration="0.540329" asserts="0">
+          <properties />
+          <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="2881" name="Arm7ProtectionTests" fullname="Arm7ProtectionTests" classname="Arm7ProtectionTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-30 04:39:20Z" end-time="2026-12-30 04:39:20Z" duration="0.171912" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="2883" name="OpenAndReverse" fullname="Arm7ProtectionTests.OpenAndReverse" methodname="OpenAndReverse" classname="Arm7ProtectionTests" runstate="Runnable" seed="1406918522" result="Passed" start-time="2026-12-30 04:39:20Z" end-time="2026-12-30 04:39:20Z" duration="0.138281" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="2882" name="VerifiedInputOnly" fullname="Arm7ProtectionTests.VerifiedInputOnly" methodname="VerifiedInputOnly" classname="Arm7ProtectionTests" runstate="Runnable" seed="1573112059" result="Passed" start-time="2026-12-30 04:39:20Z" end-time="2026-12-30 04:39:20Z" duration="0.030797" asserts="0">
+          <properties />
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="2884" name="Arm7SceneTests" fullname="Arm7SceneTests" classname="Arm7SceneTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-30 04:39:20Z" end-time="2026-12-30 04:39:20Z" duration="0.206269" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="2885" name="Standalone" fullname="Arm7SceneTests.Standalone" methodname="Standalone" classname="Arm7SceneTests" runstate="Runnable" seed="1477386346" result="Passed" start-time="2026-12-30 04:39:20Z" end-time="2026-12-30 04:39:20Z" duration="0.205227" asserts="0">
+          <properties />
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="2886" name="Arm7Tests" fullname="Arm7Tests" classname="Arm7Tests" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-12-30 04:39:20Z" end-time="2026-12-30 04:39:21Z" duration="0.653379" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="2897" name="EstimatedCupSegment" fullname="Arm7Tests.EstimatedCupSegment" methodname="EstimatedCupSegment" classname="Arm7Tests" runstate="Runnable" seed="1319012784" result="Passed" start-time="2026-12-30 04:39:20Z" end-time="2026-12-30 04:39:20Z" duration="0.104266" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="2896" name="IndependentUnityAxes" fullname="Arm7Tests.IndependentUnityAxes" methodname="IndependentUnityAxes" classname="Arm7Tests" runstate="Runnable" seed="555217912" result="Passed" start-time="2026-12-30 04:39:20Z" end-time="2026-12-30 04:39:20Z" duration="0.017077" asserts="0">
+          <properties />
+        </test-case>
+        <test-suite type="ParameterizedMethod" id="2895" name="Playback" fullname="Arm7Tests.Playback" classname="Arm7Tests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-30 04:39:20Z" end-time="2026-12-30 04:39:21Z" duration="0.404329" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-case id="2892" name="Playback(&quot;right&quot;)" fullname="Arm7Tests.Playback(&quot;right&quot;)" methodname="Playback" classname="Arm7Tests" runstate="Runnable" seed="242714888" result="Passed" start-time="2026-12-30 04:39:20Z" end-time="2026-12-30 04:39:20Z" duration="0.063404" asserts="0">
+            <properties />
+          </test-case>
+          <test-case id="2893" name="Playback(&quot;left&quot;)" fullname="Arm7Tests.Playback(&quot;left&quot;)" methodname="Playback" classname="Arm7Tests" runstate="Runnable" seed="1318663706" result="Passed" start-time="2026-12-30 04:39:20Z" end-time="2026-12-30 04:39:20Z" duration="0.249515" asserts="0">
+            <properties />
+          </test-case>
+          <test-case id="2894" name="Playback(&quot;zero&quot;)" fullname="Arm7Tests.Playback(&quot;zero&quot;)" methodname="Playback" classname="Arm7Tests" runstate="Runnable" seed="840651202" result="Passed" start-time="2026-12-30 04:39:20Z" end-time="2026-12-30 04:39:21Z" duration="0.089344" asserts="0">
+            <properties />
+          </test-case>
+        </test-suite>
+        <test-suite type="ParameterizedMethod" id="2891" name="PureSolver" fullname="Arm7Tests.PureSolver" classname="Arm7Tests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-30 04:39:21Z" end-time="2026-12-30 04:39:21Z" duration="0.120480" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-case id="2888" name="PureSolver(&quot;right&quot;)" fullname="Arm7Tests.PureSolver(&quot;right&quot;)" methodname="PureSolver" classname="Arm7Tests" runstate="Runnable" seed="503623030" result="Passed" start-time="2026-12-30 04:39:21Z" end-time="2026-12-30 04:39:21Z" duration="0.048313" asserts="0">
+            <properties />
+          </test-case>
+          <test-case id="2889" name="PureSolver(&quot;left&quot;)" fullname="Arm7Tests.PureSolver(&quot;left&quot;)" methodname="PureSolver" classname="Arm7Tests" runstate="Runnable" seed="1195336243" result="Passed" start-time="2026-12-30 04:39:21Z" end-time="2026-12-30 04:39:21Z" duration="0.034782" asserts="0">
+            <properties />
+          </test-case>
+          <test-case id="2890" name="PureSolver(&quot;zero&quot;)" fullname="Arm7Tests.PureSolver(&quot;zero&quot;)" methodname="PureSolver" classname="Arm7Tests" runstate="Runnable" seed="1587169485" result="Passed" start-time="2026-12-30 04:39:21Z" end-time="2026-12-30 04:39:21Z" duration="0.035163" asserts="0">
+            <properties />
+          </test-case>
+        </test-suite>
+        <test-case id="2887" name="SemanticSidesAndAxes" fullname="Arm7Tests.SemanticSidesAndAxes" methodname="SemanticSidesAndAxes" classname="Arm7Tests" runstate="Runnable" seed="382957625" result="Passed" start-time="2026-12-30 04:39:21Z" end-time="2026-12-30 04:39:21Z" duration="0.002802" asserts="0">
+          <properties />
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="2898" name="ArmAidTests" fullname="ArmAidTests" classname="ArmAidTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-30 04:39:21Z" end-time="2026-12-30 04:39:21Z" duration="0.032182" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="2899" name="OutwardOnly" fullname="ArmAidTests.OutwardOnly" methodname="OutwardOnly" classname="ArmAidTests" runstate="Runnable" seed="1672882562" result="Passed" start-time="2026-12-30 04:39:21Z" end-time="2026-12-30 04:39:21Z" duration="0.000567" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="2900" name="PriorOnly" fullname="ArmAidTests.PriorOnly" methodname="PriorOnly" classname="ArmAidTests" runstate="Runnable" seed="538302977" result="Passed" start-time="2026-12-30 04:39:21Z" end-time="2026-12-30 04:39:21Z" duration="0.030293" asserts="0">
+          <properties />
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="2901" name="ArmCapacityTests" fullname="ArmCapacityTests" classname="ArmCapacityTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-30 04:39:21Z" end-time="2026-12-30 04:39:22Z" duration="1.079086" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="2902" name="ReplayProfilesAndAblate" fullname="ArmCapacityTests.ReplayProfilesAndAblate" methodname="ReplayProfilesAndAblate" classname="ArmCapacityTests" runstate="Runnable" seed="1464338435" result="Passed" start-time="2026-12-30 04:39:21Z" end-time="2026-12-30 04:39:22Z" duration="1.077886" asserts="0">
+          <properties />
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="2903" name="ArmClockTests" fullname="ArmClockTests" classname="ArmClockTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-30 04:39:22Z" end-time="2026-12-30 04:39:22Z" duration="0.011480" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="2904" name="OncePerFreshDynamicPerSide" fullname="ArmClockTests.OncePerFreshDynamicPerSide" methodname="OncePerFreshDynamicPerSide" classname="ArmClockTests" runstate="Runnable" seed="682503818" result="Passed" start-time="2026-12-30 04:39:22Z" end-time="2026-12-30 04:39:22Z" duration="0.009655" asserts="0">
+          <properties />
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="2905" name="ArmCompareTests" fullname="ArmCompareTests" classname="ArmCompareTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-30 04:39:22Z" end-time="2026-12-30 04:39:39Z" duration="17.214748" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="2908" name="Contribution" fullname="ArmCompareTests.Contribution" methodname="Contribution" classname="ArmCompareTests" runstate="Runnable" seed="622922491" result="Passed" start-time="2026-12-30 04:39:22Z" end-time="2026-12-30 04:39:22Z" duration="0.094636" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="2907" name="Frozen" fullname="ArmCompareTests.Frozen" methodname="Frozen" classname="ArmCompareTests" runstate="Runnable" seed="1401031402" result="Passed" start-time="2026-12-30 04:39:22Z" end-time="2026-12-30 04:39:31Z" duration="8.831567" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="2906" name="Historical" fullname="ArmCompareTests.Historical" methodname="Historical" classname="ArmCompareTests" runstate="Runnable" seed="142575704" result="Passed" start-time="2026-12-30 04:39:31Z" end-time="2026-12-30 04:39:39Z" duration="8.286792" asserts="0">
+          <properties />
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="2909" name="ArmResidualTests" fullname="ArmResidualTests" classname="ArmResidualTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-30 04:39:39Z" end-time="2026-12-30 04:39:39Z" duration="0.167973" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="2910" name="FrozenTrialsAndOverload" fullname="ArmResidualTests.FrozenTrialsAndOverload" methodname="FrozenTrialsAndOverload" classname="ArmResidualTests" runstate="Runnable" seed="1221820680" result="Passed" start-time="2026-12-30 04:39:39Z" end-time="2026-12-30 04:39:39Z" duration="0.166476" asserts="0">
+          <properties />
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="2911" name="BPracticeTests" fullname="BPracticeTests" classname="BPracticeTests" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-12-30 04:39:39Z" end-time="2026-12-30 04:39:39Z" duration="0.187440" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="2924" name="BrokenTimeStopsCaptureAndGuardRejectsBadConfiguration" fullname="BPracticeTests.BrokenTimeStopsCaptureAndGuardRejectsBadConfiguration" methodname="BrokenTimeStopsCaptureAndGuardRejectsBadConfiguration" classname="BPracticeTests" runstate="Runnable" seed="1103329218" result="Passed" start-time="2026-12-30 04:39:39Z" end-time="2026-12-30 04:39:39Z" duration="0.009757" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="2914" name="EarlyOpenCannotPass" fullname="BPracticeTests.EarlyOpenCannotPass" methodname="EarlyOpenCannotPass" classname="BPracticeTests" runstate="Runnable" seed="1380575439" result="Passed" start-time="2026-12-30 04:39:39Z" end-time="2026-12-30 04:39:39Z" duration="0.004747" asserts="0">
+          <properties />
+        </test-case>
+        <test-suite type="ParameterizedMethod" id="2923" name="FaultCopiesCannotIssueOrScore" fullname="BPracticeTests.FaultCopiesCannotIssueOrScore" classname="BPracticeTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-30 04:39:39Z" end-time="2026-12-30 04:39:39Z" duration="0.060147" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-case id="2919" name="FaultCopiesCannotIssueOrScore(0)" fullname="BPracticeTests.FaultCopiesCannotIssueOrScore(0)" methodname="FaultCopiesCannotIssueOrScore" classname="BPracticeTests" runstate="Runnable" seed="1987886878" result="Passed" start-time="2026-12-30 04:39:39Z" end-time="2026-12-30 04:39:39Z" duration="0.016785" asserts="0">
+            <properties />
+          </test-case>
+          <test-case id="2920" name="FaultCopiesCannotIssueOrScore(1)" fullname="BPracticeTests.FaultCopiesCannotIssueOrScore(1)" methodname="FaultCopiesCannotIssueOrScore" classname="BPracticeTests" runstate="Runnable" seed="588199901" result="Passed" start-time="2026-12-30 04:39:39Z" end-time="2026-12-30 04:39:39Z" duration="0.012782" asserts="0">
+            <properties />
+          </test-case>
+          <test-case id="2921" name="FaultCopiesCannotIssueOrScore(2)" fullname="BPracticeTests.FaultCopiesCannotIssueOrScore(2)" methodname="FaultCopiesCannotIssueOrScore" classname="BPracticeTests" runstate="Runnable" seed="1932059273" result="Passed" start-time="2026-12-30 04:39:39Z" end-time="2026-12-30 04:39:39Z" duration="0.013679" asserts="0">
+            <properties />
+          </test-case>
+          <test-case id="2922" name="FaultCopiesCannotIssueOrScore(3)" fullname="BPracticeTests.FaultCopiesCannotIssueOrScore(3)" methodname="FaultCopiesCannotIssueOrScore" classname="BPracticeTests" runstate="Runnable" seed="832294562" result="Passed" start-time="2026-12-30 04:39:39Z" end-time="2026-12-30 04:39:39Z" duration="0.015180" asserts="0">
+            <properties />
+          </test-case>
+        </test-suite>
+        <test-case id="2915" name="GeometryMatchesPythonAndFixedLengths" fullname="BPracticeTests.GeometryMatchesPythonAndFixedLengths" methodname="GeometryMatchesPythonAndFixedLengths" classname="BPracticeTests" runstate="Runnable" seed="1675170685" result="Passed" start-time="2026-12-30 04:39:39Z" end-time="2026-12-30 04:39:39Z" duration="0.004048" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="2916" name="ParallelAndCrossingCapsules" fullname="BPracticeTests.ParallelAndCrossingCapsules" methodname="ParallelAndCrossingCapsules" classname="BPracticeTests" runstate="Runnable" seed="1147854919" result="Passed" start-time="2026-12-30 04:39:39Z" end-time="2026-12-30 04:39:39Z" duration="0.000533" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="2913" name="RejectSideGapStopAndInvalid" fullname="BPracticeTests.RejectSideGapStopAndInvalid" methodname="RejectSideGapStopAndInvalid" classname="BPracticeTests" runstate="Runnable" seed="546101145" result="Passed" start-time="2026-12-30 04:39:39Z" end-time="2026-12-30 04:39:39Z" duration="0.012411" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="2917" name="ReportRowAndThreeGloveHypotheses" fullname="BPracticeTests.ReportRowAndThreeGloveHypotheses" methodname="ReportRowAndThreeGloveHypotheses" classname="BPracticeTests" runstate="Runnable" seed="1804951690" result="Passed" start-time="2026-12-30 04:39:39Z" end-time="2026-12-30 04:39:39Z" duration="0.001670" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="2912" name="SameInputAndNoLookahead" fullname="BPracticeTests.SameInputAndNoLookahead" methodname="SameInputAndNoLookahead" classname="BPracticeTests" runstate="Runnable" seed="1981432606" result="Passed" start-time="2026-12-30 04:39:39Z" end-time="2026-12-30 04:39:39Z" duration="0.048915" asserts="0">
+          <properties />
+          <output><![CDATA[B3 5500 stage 10 loss 0 fault  slip 0 completed=True
+B3 5500 stage 10 loss 0 fault  slip 0 completed=True
+]]></output>
+        </test-case>
+        <test-case id="2918" name="VerifySourceBeforeLoadingResults" fullname="BPracticeTests.VerifySourceBeforeLoadingResults" methodname="VerifySourceBeforeLoadingResults" classname="BPracticeTests" runstate="Runnable" seed="431317444" result="Passed" start-time="2026-12-30 04:39:39Z" end-time="2026-12-30 04:39:39Z" duration="0.042168" asserts="0">
+          <properties />
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="2925" name="BStudyTests" fullname="BStudyTests" classname="BStudyTests" runstate="Runnable" testcasecount="18" result="Passed" start-time="2026-12-30 04:39:39Z" end-time="2026-12-30 04:39:42Z" duration="2.851221" total="18" passed="18" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="2936" name="AlternateSamplingIntervalAndHeldOutStrengths" fullname="BStudyTests.AlternateSamplingIntervalAndHeldOutStrengths" methodname="AlternateSamplingIntervalAndHeldOutStrengths" classname="BStudyTests" runstate="Runnable" seed="377566347" result="Passed" start-time="2026-12-30 04:39:39Z" end-time="2026-12-30 04:39:40Z" duration="0.351094" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="2943" name="CoarseInputGuardOnlySlowsOutwardMotionUnderSupport" fullname="BStudyTests.CoarseInputGuardOnlySlowsOutwardMotionUnderSupport" methodname="CoarseInputGuardOnlySlowsOutwardMotionUnderSupport" classname="BStudyTests" runstate="Runnable" seed="433702705" result="Passed" start-time="2026-12-30 04:39:40Z" end-time="2026-12-30 04:39:40Z" duration="0.007554" asserts="0">
+          <properties />
+        </test-case>
+        <test-suite type="ParameterizedMethod" id="2940" name="DescentDoesNotOverrideVoluntaryRelease" fullname="BStudyTests.DescentDoesNotOverrideVoluntaryRelease" classname="BStudyTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-30 04:39:40Z" end-time="2026-12-30 04:39:40Z" duration="0.021023" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-case id="2938" name="DescentDoesNotOverrideVoluntaryRelease(0)" fullname="BStudyTests.DescentDoesNotOverrideVoluntaryRelease(0)" methodname="DescentDoesNotOverrideVoluntaryRelease" classname="BStudyTests" runstate="Runnable" seed="1553141274" result="Passed" start-time="2026-12-30 04:39:40Z" end-time="2026-12-30 04:39:40Z" duration="0.010220" asserts="0">
+            <properties />
+          </test-case>
+          <test-case id="2939" name="DescentDoesNotOverrideVoluntaryRelease(1)" fullname="BStudyTests.DescentDoesNotOverrideVoluntaryRelease(1)" methodname="DescentDoesNotOverrideVoluntaryRelease" classname="BStudyTests" runstate="Runnable" seed="1336531202" result="Passed" start-time="2026-12-30 04:39:40Z" end-time="2026-12-30 04:39:40Z" duration="0.009436" asserts="0">
+            <properties />
+          </test-case>
+        </test-suite>
+        <test-case id="2926" name="FourCasesWithTwoAdditionalInterruptions" fullname="BStudyTests.FourCasesWithTwoAdditionalInterruptions" methodname="FourCasesWithTwoAdditionalInterruptions" classname="BStudyTests" runstate="Runnable" seed="2036510532" result="Passed" start-time="2026-12-30 04:39:40Z" end-time="2026-12-30 04:39:40Z" duration="0.148939" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="2934" name="FrozenValidationSetAndBoundedRecovery" fullname="BStudyTests.FrozenValidationSetAndBoundedRecovery" methodname="FrozenValidationSetAndBoundedRecovery" classname="BStudyTests" runstate="Runnable" seed="27000565" result="Passed" start-time="2026-12-30 04:39:40Z" end-time="2026-12-30 04:39:40Z" duration="0.125624" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="2937" name="IndependentCadencesAndStopBoundaries" fullname="BStudyTests.IndependentCadencesAndStopBoundaries" methodname="IndependentCadencesAndStopBoundaries" classname="BStudyTests" runstate="Runnable" seed="202615135" result="Passed" start-time="2026-12-30 04:39:40Z" end-time="2026-12-30 04:39:41Z" duration="0.589923" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="2941" name="LagNeedsDwellAndSelfRecoveryReducesAssistance" fullname="BStudyTests.LagNeedsDwellAndSelfRecoveryReducesAssistance" methodname="LagNeedsDwellAndSelfRecoveryReducesAssistance" classname="BStudyTests" runstate="Runnable" seed="1273402129" result="Passed" start-time="2026-12-30 04:39:41Z" end-time="2026-12-30 04:39:41Z" duration="0.023393" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="2935" name="NoForcedOutcomeWhenStrengthOrTrackingIsMissing" fullname="BStudyTests.NoForcedOutcomeWhenStrengthOrTrackingIsMissing" methodname="NoForcedOutcomeWhenStrengthOrTrackingIsMissing" classname="BStudyTests" runstate="Runnable" seed="1812772029" result="Passed" start-time="2026-12-30 04:39:41Z" end-time="2026-12-30 04:39:41Z" duration="0.016682" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="2927" name="OldPoliciesReproduceExactlyAndNeverReadBackAssistance" fullname="BStudyTests.OldPoliciesReproduceExactlyAndNeverReadBackAssistance" methodname="OldPoliciesReproduceExactlyAndNeverReadBackAssistance" classname="BStudyTests" runstate="Runnable" seed="2055809279" result="Passed" start-time="2026-12-30 04:39:41Z" end-time="2026-12-30 04:39:41Z" duration="0.131633" asserts="0">
+          <properties />
+        </test-case>
+        <test-suite type="ParameterizedMethod" id="2932" name="RejectInvalidBeforeNextCommand" fullname="BStudyTests.RejectInvalidBeforeNextCommand" classname="BStudyTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-30 04:39:41Z" end-time="2026-12-30 04:39:41Z" duration="0.025048" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-case id="2928" name="RejectInvalidBeforeNextCommand(2,&quot;early_release&quot;)" fullname="BStudyTests.RejectInvalidBeforeNextCommand(2,&quot;early_release&quot;)" methodname="RejectInvalidBeforeNextCommand" classname="BStudyTests" runstate="Runnable" seed="1173760293" result="Passed" start-time="2026-12-30 04:39:41Z" end-time="2026-12-30 04:39:41Z" duration="0.005949" asserts="0">
+            <properties />
+          </test-case>
+          <test-case id="2929" name="RejectInvalidBeforeNextCommand(3,&quot;timeout&quot;)" fullname="BStudyTests.RejectInvalidBeforeNextCommand(3,&quot;timeout&quot;)" methodname="RejectInvalidBeforeNextCommand" classname="BStudyTests" runstate="Runnable" seed="1557722758" result="Passed" start-time="2026-12-30 04:39:41Z" end-time="2026-12-30 04:39:41Z" duration="0.005552" asserts="0">
+            <properties />
+          </test-case>
+          <test-case id="2930" name="RejectInvalidBeforeNextCommand(4,&quot;tracking_lost&quot;)" fullname="BStudyTests.RejectInvalidBeforeNextCommand(4,&quot;tracking_lost&quot;)" methodname="RejectInvalidBeforeNextCommand" classname="BStudyTests" runstate="Runnable" seed="330349189" result="Passed" start-time="2026-12-30 04:39:41Z" end-time="2026-12-30 04:39:41Z" duration="0.006271" asserts="0">
+            <properties />
+          </test-case>
+          <test-case id="2931" name="RejectInvalidBeforeNextCommand(5,&quot;side&quot;)" fullname="BStudyTests.RejectInvalidBeforeNextCommand(5,&quot;side&quot;)" methodname="RejectInvalidBeforeNextCommand" classname="BStudyTests" runstate="Runnable" seed="1573272943" result="Passed" start-time="2026-12-30 04:39:41Z" end-time="2026-12-30 04:39:41Z" duration="0.005604" asserts="0">
+            <properties />
+          </test-case>
+        </test-suite>
+        <test-case id="2933" name="SensitivityOverDistinctStrengthsAndDelays" fullname="BStudyTests.SensitivityOverDistinctStrengthsAndDelays" methodname="SensitivityOverDistinctStrengthsAndDelays" classname="BStudyTests" runstate="Runnable" seed="861523925" result="Passed" start-time="2026-12-30 04:39:41Z" end-time="2026-12-30 04:39:41Z" duration="0.600587" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="2944" name="StationaryWristRequiresSupportDwellAndEntryError" fullname="BStudyTests.StationaryWristRequiresSupportDwellAndEntryError" methodname="StationaryWristRequiresSupportDwellAndEntryError" classname="BStudyTests" runstate="Runnable" seed="785026801" result="Passed" start-time="2026-12-30 04:39:41Z" end-time="2026-12-30 04:39:41Z" duration="0.000752" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="2945" name="SupportAndVoluntaryOpenOverrideAnActiveRamp" fullname="BStudyTests.SupportAndVoluntaryOpenOverrideAnActiveRamp" methodname="SupportAndVoluntaryOpenOverrideAnActiveRamp" classname="BStudyTests" runstate="Runnable" seed="1806824478" result="Passed" start-time="2026-12-30 04:39:41Z" end-time="2026-12-30 04:39:41Z" duration="0.000494" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="2942" name="UnseenStrengthsAcrossAllFourCadences" fullname="BStudyTests.UnseenStrengthsAcrossAllFourCadences" methodname="UnseenStrengthsAcrossAllFourCadences" classname="BStudyTests" runstate="Runnable" seed="1249371616" result="Passed" start-time="2026-12-30 04:39:41Z" end-time="2026-12-30 04:39:42Z" duration="0.804388" asserts="0">
+          <properties />
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="2946" name="BWearBaselineTests" fullname="BWearBaselineTests" classname="BWearBaselineTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-30 04:39:42Z" end-time="2026-12-30 04:39:42Z" duration="0.129451" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="2947" name="FitAndFrozenInput" fullname="BWearBaselineTests.FitAndFrozenInput" methodname="FitAndFrozenInput" classname="BWearBaselineTests" runstate="Runnable" seed="1276608404" result="Passed" start-time="2026-12-30 04:39:42Z" end-time="2026-12-30 04:39:42Z" duration="0.077003" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="2948" name="RightArmInventory" fullname="BWearBaselineTests.RightArmInventory" methodname="RightArmInventory" classname="BWearBaselineTests" runstate="Runnable" seed="457875926" result="Passed" start-time="2026-12-30 04:39:42Z" end-time="2026-12-30 04:39:42Z" duration="0.051168" asserts="0">
+          <properties />
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="2949" name="BWearPreviewTests" fullname="BWearPreviewTests" classname="BWearPreviewTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-30 04:39:42Z" end-time="2026-12-30 04:39:46Z" duration="3.660624" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="2950" name="BothCamerasAndFivePoses" fullname="BWearPreviewTests.BothCamerasAndFivePoses" methodname="BothCamerasAndFivePoses" classname="BWearPreviewTests" runstate="Runnable" seed="139185967" result="Passed" start-time="2026-12-30 04:39:42Z" end-time="2026-12-30 04:39:43Z" duration="0.693097" asserts="0">
+          <properties />
+          <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+        </test-case>
+        <test-case id="2951" name="OffAndOnUseIdenticalInput" fullname="BWearPreviewTests.OffAndOnUseIdenticalInput" methodname="OffAndOnUseIdenticalInput" classname="BWearPreviewTests" runstate="Runnable" seed="2027855724" result="Passed" start-time="2026-12-30 04:39:43Z" end-time="2026-12-30 04:39:46Z" duration="2.966345" asserts="0">
+          <properties />
+          <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="2952" name="BWearReturnTests" fullname="BWearReturnTests" classname="BWearReturnTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-30 04:39:46Z" end-time="2026-12-30 04:39:46Z" duration="0.233565" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="2953" name="MeasureFirstFixedWristObstruction" fullname="BWearReturnTests.MeasureFirstFixedWristObstruction" methodname="MeasureFirstFixedWristObstruction" classname="BWearReturnTests" runstate="Runnable" seed="693003909" result="Passed" start-time="2026-12-30 04:39:46Z" end-time="2026-12-30 04:39:46Z" duration="0.231457" asserts="0">
+          <properties />
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="2954" name="BWearSurfaceTests" fullname="BWearSurfaceTests" classname="BWearSurfaceTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-30 04:39:46Z" end-time="2026-12-30 04:39:52Z" duration="5.584226" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="2955" name="DetectTriangleWithAllVerticesOutsideAndGrazingContact" fullname="BWearSurfaceTests.DetectTriangleWithAllVerticesOutsideAndGrazingContact" methodname="DetectTriangleWithAllVerticesOutsideAndGrazingContact" classname="BWearSurfaceTests" runstate="Runnable" seed="446210728" result="Passed" start-time="2026-12-30 04:39:46Z" end-time="2026-12-30 04:39:46Z" duration="0.001346" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="2956" name="ThreeBarsAndBakedHandAtEveryFrameAndFivePoses" fullname="BWearSurfaceTests.ThreeBarsAndBakedHandAtEveryFrameAndFivePoses" methodname="ThreeBarsAndBakedHandAtEveryFrameAndFivePoses" classname="BWearSurfaceTests" runstate="Runnable" seed="538529377" result="Passed" start-time="2026-12-30 04:39:46Z" end-time="2026-12-30 04:39:52Z" duration="5.581101" asserts="0">
+          <properties />
+          <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="2962" name="H39ArmTests" fullname="H39ArmTests" classname="H39ArmTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-30 04:39:52Z" end-time="2026-12-30 04:39:52Z" duration="0.585010" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="ParameterizedMethod" id="2965" name="ShoulderToWrist" fullname="H39ArmTests.ShoulderToWrist" classname="H39ArmTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-30 04:39:52Z" end-time="2026-12-30 04:39:52Z" duration="0.583008" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-case id="2963" name="ShoulderToWrist(False)" fullname="H39ArmTests.ShoulderToWrist(False)" methodname="ShoulderToWrist" classname="H39ArmTests" runstate="Runnable" seed="602241829" result="Passed" start-time="2026-12-30 04:39:52Z" end-time="2026-12-30 04:39:52Z" duration="0.307726" asserts="0">
+            <properties />
+            <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+B39 R B39 fit Avatar body with Elena wrist joins peak 2.999999
+B39 R B39 fit ElenaForearmAvatar_R peak 1.197655
+B39 R B39 fit Elena palms · original finger skin peak 0.7999986
+]]></output>
+          </test-case>
+          <test-case id="2964" name="ShoulderToWrist(True)" fullname="H39ArmTests.ShoulderToWrist(True)" methodname="ShoulderToWrist" classname="H39ArmTests" runstate="Runnable" seed="485602277" result="Passed" start-time="2026-12-30 04:39:52Z" end-time="2026-12-30 04:39:52Z" duration="0.272367" asserts="0">
+            <properties />
+            <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+B39 L B39 fit Avatar body with Elena wrist joins peak 2.999999
+B39 L B39 fit ElenaForearmAvatar_L peak 1.197655
+B39 L B39 fit Elena palms · original finger skin peak 0.7999986
+]]></output>
+          </test-case>
+        </test-suite>
+      </test-suite>
+      <test-suite type="TestFixture" id="2966" name="H39ClockTests" fullname="H39ClockTests" classname="H39ClockTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-30 04:39:52Z" end-time="2026-12-30 04:39:52Z" duration="0.002701" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="2968" name="FocusPauseSwitchRecenterAndLateCallbacks" fullname="H39ClockTests.FocusPauseSwitchRecenterAndLateCallbacks" methodname="FocusPauseSwitchRecenterAndLateCallbacks" classname="H39ClockTests" runstate="Runnable" seed="730956555" result="Passed" start-time="2026-12-30 04:39:52Z" end-time="2026-12-30 04:39:52Z" duration="0.000374" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="2967" name="LossDoesNotTransferAcrossHands" fullname="H39ClockTests.LossDoesNotTransferAcrossHands" methodname="LossDoesNotTransferAcrossHands" classname="H39ClockTests" runstate="Runnable" seed="1969195191" result="Passed" start-time="2026-12-30 04:39:52Z" end-time="2026-12-30 04:39:52Z" duration="0.000204" asserts="0">
+          <properties />
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="2969" name="H39DeliveryTests" fullname="H39DeliveryTests" classname="H39DeliveryTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-30 04:39:52Z" end-time="2026-12-30 04:39:55Z" duration="2.845688" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="2973" name="Appearance" fullname="H39DeliveryTests.Appearance" methodname="Appearance" classname="H39DeliveryTests" runstate="Runnable" seed="299715485" result="Passed" start-time="2026-12-30 04:39:52Z" end-time="2026-12-30 04:39:53Z" duration="0.375631" asserts="0">
+          <properties />
+          <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+        </test-case>
+        <test-case id="2975" name="DeterministicReplay" fullname="H39DeliveryTests.DeterministicReplay" methodname="DeterministicReplay" classname="H39DeliveryTests" runstate="Runnable" seed="364375382" result="Passed" start-time="2026-12-30 04:39:53Z" end-time="2026-12-30 04:39:54Z" duration="1.670211" asserts="0">
+          <properties />
+          <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+B39 renders=1102 rangeFaults=0
+]]></output>
+        </test-case>
+        <test-case id="2974" name="MobileComparison" fullname="H39DeliveryTests.MobileComparison" methodname="MobileComparison" classname="H39DeliveryTests" runstate="Runnable" seed="1231563127" result="Passed" start-time="2026-12-30 04:39:54Z" end-time="2026-12-30 04:39:55Z" duration="0.565990" asserts="0">
+          <properties />
+          <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+        </test-case>
+        <test-suite type="ParameterizedMethod" id="2972" name="Sweep" fullname="H39DeliveryTests.Sweep" classname="H39DeliveryTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-30 04:39:55Z" end-time="2026-12-30 04:39:55Z" duration="0.231599" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-case id="2970" name="Sweep(False)" fullname="H39DeliveryTests.Sweep(False)" methodname="Sweep" classname="H39DeliveryTests" runstate="Runnable" seed="1794152985" result="Passed" start-time="2026-12-30 04:39:55Z" end-time="2026-12-30 04:39:55Z" duration="0.101867" asserts="0">
+            <properties />
+            <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+          </test-case>
+          <test-case id="2971" name="Sweep(True)" fullname="H39DeliveryTests.Sweep(True)" methodname="Sweep" classname="H39DeliveryTests" runstate="Runnable" seed="781111438" result="Passed" start-time="2026-12-30 04:39:55Z" end-time="2026-12-30 04:39:55Z" duration="0.125917" asserts="0">
+            <properties />
+            <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+          </test-case>
+        </test-suite>
+      </test-suite>
+      <test-suite type="TestFixture" id="2976" name="H39DropTests" fullname="H39DropTests" classname="H39DropTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-30 04:39:55Z" end-time="2026-12-30 04:39:59Z" duration="4.162462" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="2977" name="OfflineDropMatrix" fullname="H39DropTests.OfflineDropMatrix" methodname="OfflineDropMatrix" classname="H39DropTests" runstate="Runnable" seed="1308404329" result="Passed" start-time="2026-12-30 04:39:55Z" end-time="2026-12-30 04:39:59Z" duration="4.159190" asserts="0">
+          <properties />
+          <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="2981" name="H39MotionTests" fullname="H39MotionTests" classname="H39MotionTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-30 04:39:59Z" end-time="2026-12-30 04:40:00Z" duration="0.799787" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="2982" name="FiveIndependentDrivesAndCable" fullname="H39MotionTests.FiveIndependentDrivesAndCable" methodname="FiveIndependentDrivesAndCable" classname="H39MotionTests" runstate="Runnable" seed="1826335916" result="Passed" start-time="2026-12-30 04:39:59Z" end-time="2026-12-30 04:40:00Z" duration="0.797681" asserts="0">
+          <properties />
+          <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="2983" name="H39ReferenceTests" fullname="H39ReferenceTests" classname="H39ReferenceTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-30 04:40:00Z" end-time="2026-12-30 04:40:00Z" duration="0.076035" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="2984" name="NeutralAndFlexionLandmarks" fullname="H39ReferenceTests.NeutralAndFlexionLandmarks" methodname="NeutralAndFlexionLandmarks" classname="H39ReferenceTests" runstate="Runnable" seed="1298916556" result="Passed" start-time="2026-12-30 04:40:00Z" end-time="2026-12-30 04:40:00Z" duration="0.074301" asserts="0">
+          <properties />
+          <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="2985" name="H39SceneTests" fullname="H39SceneTests" classname="H39SceneTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-30 04:40:00Z" end-time="2026-12-30 04:40:00Z" duration="0.107987" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="2986" name="PublishedArmsBindWithoutAdditionalProviders" fullname="H39SceneTests.PublishedArmsBindWithoutAdditionalProviders" methodname="PublishedArmsBindWithoutAdditionalProviders" classname="H39SceneTests" runstate="Runnable" seed="906778162" result="Passed" start-time="2026-12-30 04:40:00Z" end-time="2026-12-30 04:40:00Z" duration="0.106115" asserts="0">
+          <properties />
+          <output><![CDATA[[Arm7] 1.0 / System Product Name (ASUS) / Windows 11  (10.0.26300) 64bit / XR= / 60 Hz / shoulder and elbow estimated / no EMG
+[B39] seated calibration / origin mode=0 t=40.28564
+[B39] select RIGHT mode=1 t=40.28564
+[B39] select LEFT mode=2 t=40.28564
+[B39] select BOTH mode=3 t=40.28564
+[B39] select AXES mode=3 t=40.28564
+[B39] seated calibration / origin mode=3 t=40.28564
+[B39] select SEAT mode=3 t=40.28564
+[B39] select SIM mode=3 t=40.28564
+[B39] seated calibration / origin mode=0 t=40.28564
+[B39] select RESET mode=0 t=40.28564
+[B39] select BARE mode=0 t=40.28564
+[B39] disabled mode=0 t=40.28564
+]]></output>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="2987" name="H39Tests" fullname="H39Tests" classname="H39Tests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-30 04:40:00Z" end-time="2026-12-30 04:40:01Z" duration="0.460418" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="2989" name="FourClosuresSweepAndRejectUnreachable" fullname="H39Tests.FourClosuresSweepAndRejectUnreachable" methodname="FourClosuresSweepAndRejectUnreachable" classname="H39Tests" runstate="Runnable" seed="637686337" result="Passed" start-time="2026-12-30 04:40:00Z" end-time="2026-12-30 04:40:00Z" duration="0.070737" asserts="0">
+          <properties />
+          <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+        </test-case>
+        <test-case id="2988" name="PlateAndIndex" fullname="H39Tests.PlateAndIndex" methodname="PlateAndIndex" classname="H39Tests" runstate="Runnable" seed="33604670" result="Passed" start-time="2026-12-30 04:40:00Z" end-time="2026-12-30 04:40:01Z" duration="0.386239" asserts="0">
+          <properties />
+          <output><![CDATA[[HandRigDriver] native profile active (69 bones, 21 control bindings).
+]]></output>
+        </test-case>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -1,0 +1,12 @@
+mutation,decision,reason
+duplicate,pose only,"split trace at source, segment or assistance change"
+gap,pose only,non-contiguous sampling
+stale,pose only,"invalid, stale or incompatible Unity pose"
+epoch,pose only,"split trace at source, segment or assistance change"
+source,pose only,outside B synthetic export
+mixed,pose only,mismatched load sample
+retrograde,pose only,non-contiguous sampling
+assist,pose only,"split trace at source, segment or assistance change"
+missing,pose only,mismatched load sample
+digest,pose only,need finalized matching fixed-base Unity trace
+empty,pose only,unmatched trial samples

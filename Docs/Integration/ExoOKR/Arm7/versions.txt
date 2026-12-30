@@ -1,0 +1,117 @@
+B before = 8a666625deeadbcd8a9e5b05b8c623287f57e439
+initial status clean, 25 local commits ahead of origin
+C:/Users/Ait/Desktop/Brain-computer Rehabilitation/Dual        4f804572 [feature/exo-okr-offline]
+C:/Users/Ait/Desktop/Brain-computer Rehabilitation/DualBase    dd37fb1d (detached HEAD)
+C:/Users/Ait/Desktop/Brain-computer Rehabilitation/DualPublish 7f8c39fa (detached HEAD)
+6cee4d00e4958bd50eecedc4593da89eef9db958	refs/heads/codex/upper-limb-musculoskeletal
+d5ea28d4f7bf98f87a3080d7d5a65a96c622d4cf	refs/heads/feature/exo-okr-offline
+acf6108b3e04351d50fe06b4ecd54db3ea63145a	refs/heads/optimization/hands-unified-1228
+
+Lab tree at import 8f382478d6a95d6526aa6be53aaea0ddd90d96d2
+Lab tree remote 8f382478d6a95d6526aa6be53aaea0ddd90d96d2
+Python 3.12.14 / numpy 2.5.5 / MuJoCo 3.17.0 / Unity 2022.3.62f3c1 / Blender 5.2.3 LTS
+DevKit 1887905fcc38c42a0f1f2c6982d131cea97f471b04d37634225fb6515ea9582f
+Hand39 e9d76d8348dde3e621011487131d119f490e8b0012cb35e12218193ae4680d66
+
+4f804572 M2 separate fitted thumb-index, thumb-middle and lateral demonstrations from old pen pose
+6ed30775 M2 measure native opposition and search bounded synthetic controls for pad contact
+06eea719 M6 expose reversible opt-in capacity profiles, record fingertip and cable sweeps and pin delivery tooling
+00652ec6 M4 check release on first consumed sample across 25 ms input and 10 ms fluid simulation clocks
+e35e6c89 M3 isolate short-hand plate from moving levers and bind cable zero after sizing
+c9562ac8 M6 verify local EX03 samples before four-way EX06 replay and add independent wrist and cup position view
+d62c1e3d M3 reproduce player hand proportions in edit fixtures and size native carriage barrels independently of CAD
+74fae63f M5 render actual camera and shared desktop layout on a private Unity canvas, add prefab and cup segments
+e0737cac M5 defer B quick launch until initial focus and scene registration, instrument frame capture
+4ffa18f4 M5 deliver self-contained Arm7Review scene and cover resource disposal on repeated B desk sessions
+51338827 M5 build standalone review scene only in an explicit isolated fixture
+f511091a M5 wire independent 3D review, signed comparison and four-policy desk into B EX02 and EX06
+77f2535e M6 isolate PICO preview identity and add world-space Arm7 synthetic replay with per-side epoch checks
+b09cd7cd M5 retain baseline drive, expose pathway diagnostics and test bounded causal extrapolation separately
+20568875 M4 lock V2 at historical 80 of 80 and add reversible role-specific calibration before holdout
+bcaa0148 M4 withdraw inside exit band and bound recovery ramps on disclosed development traces
+435f750d M4 introduce opt-in per-axis AdaptiveV2, delivered delta accounting and paired replay harness
+79dc1967 M3 move dorsal deviation pivot outside lining and correct radial seat handedness
+f6240900 M3 separate compact finger pin seats, widen L wrist shell and calibrate palm-relative inspection prop
+a63d9b65 M3 add calibrated shoulder, medial stop, rotating sleeve, wrist relief, support marker and signed muscle paths
+cbc378ba M2 fit L shoe barrels without extending slide travel and compare actual cloned forearm bones
+59a96b3a M2 calibrate bilateral synthetic hand sizes, add replay, exploded inspection and independent linkage sweeps
+a452f413 M1 verify raw byte joins, fixed-base reference and 28 invalid motion and load cases
+33d21d18 M1 implement independent double Arm7 solver, strict L1 importer and L2 fixed-shoulder export
+9f82f42e M0 pin 150 per-trial digests and isolate synthetic Arm7 inputs from reference outputs
+9358b1e8 M0 freeze independent AdaptiveV2 command generator and evaluation gates
+533c5f45 M0 import isolated biomechanics lab verbatim from 6cee4d00
+8a666625 B document offline acceptance, A integration boundaries and verified capture directories
+567d0e18 B separate shared pin cheeks and shim coaxial CAD lever layers without changing bore radii
+362afb2f B sample every wrist stress pose for triangle review and export editable arm snapshots
+7efe6ab0 B isolate the distal thumb saddle, reject excess stroke before drawing and report missing display resources
+aedd9ae7 B M5 add analytical drop matrix and PlayMode profiling, retain reproducible silent footage tools
+1991aafe B trim the unused pinky bracket and check bilateral ownership by identity and ancestry
+cf5b2c77 B M4 record fixed-camera comparisons, bilateral crossing and time-aligned policy frames
+4dcad7ff B M4 offset thumb cap, add independent distal liners and reduce visual-only mobile LODs
+7f1f96ec B M4 add bilateral display and finger spacers, classify flexible liners separately
+d2f71438 B M5 validate dual arms scene and track renderer visibility, open thumb saddles
+ea8471d6 B M5 add an isolated stereo preview with per-hand clocks, gaze selection and separate simulated replay
+5aeca8e8 B M4 narrow finger cheeks, space the cuffs and audit world-space triangle contacts
+3309fe62 B M4 measure three display budgets, export swept surfaces and guard replay parity
+281d9418 B M4 verify FBX against local mesh samples before pose changes and lighten mobile shells
+a93ffcf1 B M4 enable EX02 hand and arm modes, three EX06 paths and ten preview reopenings
+c2055e34 B M3 replay verified Blender FBX keys on display-only skin meshes
+eb393866 B M3 refine shoulder socket, split cuffs and wire guides, export six corrective shape keys
+eef470ec M3 extend private Elena skins to both shoulders with articulated rails, straps and local fit shapes
+2e3a3fc3 Use invariant formatting for the mechanical replay ledger
+a88bd429 M2 animate four independent calibrated linkages, thumb sleeves and three illustrative cable routes
+2a3fc6a2 Align CAD positive flexion with Unity joint rotation and verify hole transforms independently
+b22b335f M1 drive real H39 dorsal and index components with three fixed-length closed loops
+a4843bb7 M0 register 39 source instances, derive hinge axes and import calibrated mesh levels with MIT notice
+21052907 Keep the offline landmark exporter independent of the runtime driver assembly
+91b9c566 M0 export metric Elena landmarks and verify the pinned hand source axes
+
+Release source = 52d3d5b6458ab544b258da9605094610f5c24452
+EditMode additive tests = cdeb74b821cc3b2ca69454bffc43657bd11e7d7e
+Trees (source, Assets, Packages, ProjectSettings)
+52d3d5b6458ab544b258da9605094610f5c24452
+5a9ec58235d95edb2a8d01800bcaa4f5ff0710c4
+b2074ed899a27df2d4656f7c0fb58c50ecf8743b
+a77b1e6c985ad71c1db51a2f4af06d14ed89f22a
+
+Remote recheck
+6cee4d00e4958bd50eecedc4593da89eef9db958	refs/heads/codex/upper-limb-musculoskeletal
+d5ea28d4f7bf98f87a3080d7d5a65a96c622d4cf	refs/heads/feature/exo-okr-offline
+acf6108b3e04351d50fe06b4ecd54db3ea63145a	refs/heads/optimization/hands-unified-1228
+
+533c5f45217c0431033a7928775bb8d5564a212b M0 import isolated biomechanics lab verbatim from 6cee4d00
+9358b1e85b3d73f5144a7897521a5e503609d680 M0 freeze independent AdaptiveV2 command generator and evaluation gates
+9f82f42e15b52e0b780e465cea0d173a81302ccb M0 pin 150 per-trial digests and isolate synthetic Arm7 inputs from reference outputs
+33d21d18d9e76fd25e36a76baad726ac05b877f0 M1 implement independent double Arm7 solver, strict L1 importer and L2 fixed-shoulder export
+a452f413090d84d9db5f1ed550136ca0e3ee0af5 M1 verify raw byte joins, fixed-base reference and 28 invalid motion and load cases
+59a96b3a0130dc924a2c46bbb3fb8e352f711c6c M2 calibrate bilateral synthetic hand sizes, add replay, exploded inspection and independent linkage sweeps
+cbc378ba1b666f36f76dcc1650f40e45e0b28ca9 M2 fit L shoe barrels without extending slide travel and compare actual cloned forearm bones
+a63d9b65520a5f4b9960d0c09dfb2e00eb814bb5 M3 add calibrated shoulder, medial stop, rotating sleeve, wrist relief, support marker and signed muscle paths
+f62409001af1b136a0771cc7f3e4d628c5fdc3bd M3 separate compact finger pin seats, widen L wrist shell and calibrate palm-relative inspection prop
+79dc1967811f1e0ee52d39e2cb1eae9c0bf08762 M3 move dorsal deviation pivot outside lining and correct radial seat handedness
+435f750d7ca74193659569412fe8e6cc728c46c0 M4 introduce opt-in per-axis AdaptiveV2, delivered delta accounting and paired replay harness
+bcaa01480f200e52458141e1c2da59149bf5e15b M4 withdraw inside exit band and bound recovery ramps on disclosed development traces
+20568875ae519069647e49ab0eae68a581ae72f6 M4 lock V2 at historical 80 of 80 and add reversible role-specific calibration before holdout
+b09cd7cdc4fc0a82f91c8b0f1df202be62770e12 M5 retain baseline drive, expose pathway diagnostics and test bounded causal extrapolation separately
+77f2535ee8e64f5659332b9a69413a1092da10d8 M6 isolate PICO preview identity and add world-space Arm7 synthetic replay with per-side epoch checks
+f511091a0658c57d13c2250b78df93c82d3b600e M5 wire independent 3D review, signed comparison and four-policy desk into B EX02 and EX06
+51338827764302971cb87dc22a37cac11de96fda M5 build standalone review scene only in an explicit isolated fixture
+4ffa18f40942c16320536958e4eb2a4fc79c07f5 M5 deliver self-contained Arm7Review scene and cover resource disposal on repeated B desk sessions
+e0737cacd0df04be9cf6dd7d5ac826e8359a7651 M5 defer B quick launch until initial focus and scene registration, instrument frame capture
+74fae63f2b1a9d95016ec7be4ba9257194be2f5f M5 render actual camera and shared desktop layout on a private Unity canvas, add prefab and cup segments
+d62c1e3d1c8253ab33fcef3cdc7102caa10cce2a M3 reproduce player hand proportions in edit fixtures and size native carriage barrels independently of CAD
+c9562ac8fe1aa6120155e0ab064f3fc1593c7820 M6 verify local EX03 samples before four-way EX06 replay and add independent wrist and cup position view
+e35e6c89cea4f3318b5094d2a622bde63d83b1bb M3 isolate short-hand plate from moving levers and bind cable zero after sizing
+00652ec6dd34485f2bc7232912b878254c2af5a4 M4 check release on first consumed sample across 25 ms input and 10 ms fluid simulation clocks
+06eea719a1f5de23167a3967f067ea808c75a728 M6 expose reversible opt-in capacity profiles, record fingertip and cable sweeps and pin delivery tooling
+6ed307750f10e2d2c0630ba3cb82d1b320a70d15 M2 measure native opposition and search bounded synthetic controls for pad contact
+4f80457284b282fa3e85bb21b9ffe4639fa518b4 M2 separate fitted thumb-index, thumb-middle and lateral demonstrations from old pen pose
+929b405856e15f290bc1b4133276ab0d24072de3 M2 constrain synthetic pad optimisation to the existing linkage input envelope
+52d3d5b6458ab544b258da9605094610f5c24452 M2 bind angle-constrained synthetic demonstrations without changing native hand or grasp limits
+41d5bcae8625ec804cc347f8e1a094f22d8dbb2e M6 verify repeated asset imports and independent Unity rotations, isolate mechanism logs from legacy preview
+cdeb74b821cc3b2ca69454bffc43657bd11e7d7e M6 inspect active pivots before preview teardown on each forced import
+
+Extended verification
+9e6a1f8fec12d39d07545df297e74625432b60c8 M6 exercise S M L on the full torso chain and compare imported cup results against independent C sharp drives
+093912c39322c008815c72d5fdf419e582572a78 M1 reject unsupported shared loads before the pinned lab and confirm unchanged synthetic returns
+Same runtime files in Certification and WindowsBuild. Only editor tests and Tools change.

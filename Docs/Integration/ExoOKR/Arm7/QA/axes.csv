@@ -1,0 +1,15 @@
+side,index,name,order,x,y,z
+1,0,shoulderFlexion,1,-1,0,0
+1,1,shoulderAbduction,0,0,0,-1
+1,2,shoulderRotation,2,0,1,0
+1,3,elbowFlexion,3,-1,0,0
+1,4,forearmPronation,4,0,1,0
+1,5,wristFlexion,5,-1,0,0
+1,6,wristDeviation,6,0,0,-1
+2,0,shoulderFlexion,1,-1,0,0
+2,1,shoulderAbduction,0,0,0,1
+2,2,shoulderRotation,2,0,-1,0
+2,3,elbowFlexion,3,-1,0,0
+2,4,forearmPronation,4,0,-1,0
+2,5,wristFlexion,5,-1,0,0
+2,6,wristDeviation,6,0,0,1

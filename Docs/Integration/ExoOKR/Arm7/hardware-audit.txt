@@ -1,0 +1,23 @@
+52d3d5b6458ab544b258da9605094610f5c24452
+B 软件仿真。无驱动连接、未访问真实设备。仅审查本轮变更的非测试 C#。只读消费项目 XR 快照，渲染、记录、本地文件导入导出，无致动器注入接口。未安装硬件替身，计数未测。静态检查无法覆盖底层厂商二进制。
+(?i)\b(SerialPort|NetworkStream|UdpClient|TcpClient|DllImport|Socket|WebSocket|HttpClient|UnityWebRequest|SendHapticImpulse|ConnectDevice|SetMotor|WriteMotor|SetTorque|WriteRegister|SendCommand|CANopen|extern|SendHaptics)\b
+Matched [('H39Arm.cs', 72, 'socket'), ('H39Arm.cs', 100, 'socket'), ('H39Extras.cs', 41, 'socket'), ('H39Extras.cs', 47, 'socket'), ('H39Extras.cs', 48, 'socket'), ('H39Extras.cs', 57, 'socket'), ('H39Mount.cs', 208, 'socket')]
+b4ed6445c9e04ae1bd2f821cf0fe716410c4c198e85901ed7f1fd6633771ba81  Dual/Assets/VirtualHand/Experiments/R6/Editor/H39Build.cs
+1b5f388b0411342b16efa14a50bf12651749ce471f57ed525765170f2bc4062d  Dual/Assets/VirtualHand/Experiments/R6/H39XR/H39Ghost.cs
+33280b580d7d17f8d803b90e7cbffdf2b079b35d5b7a636c614df75805c94cbd  Dual/Assets/VirtualHand/Experiments/R6/H39XR/H39XR.cs
+4753186e7cdd5539bdf38bcee29274a8a411ad982242384739e608c9eddc6c44  Dual/Assets/VirtualHand/Experiments/R6/Shared/AdaptiveV2.cs
+32da11976f7b1e212b05229d759d7d6f1eb26f08151d9f57690f6ca9a02add09  Dual/Assets/VirtualHand/Experiments/R6/Shared/Arm7.cs
+a687050c07c8f0da712744bb60581216f0466f061cb3e8aed98514cd1dee8475  Dual/Assets/VirtualHand/Experiments/R6/Shared/Arm7Canvas.cs
+d07257e7452554885344b5ddbcb101e61b0bbf31bf76f0b56c78cd66ff9676da  Dual/Assets/VirtualHand/Experiments/R6/Shared/Arm7Desk.cs
+43b810f63954e6265e555b4ed4e6be10c7eb5d749288673728c8b0f258699e49  Dual/Assets/VirtualHand/Experiments/R6/Shared/Arm7Export.cs
+3025966043d2937df4769aa5cae1cf85a8dc8518ee633f06d9073716dfda4c45  Dual/Assets/VirtualHand/Experiments/R6/Shared/Arm7IO.cs
+097b0c75c1d843bd55dd2bc513b354ae0a9fe4a578fb7e32aba7b9e09a86e1ad  Dual/Assets/VirtualHand/Experiments/R6/Shared/ArmCapacity.cs
+c416a16735ac80b5df60d54bc4fb8d872c9c6cd650fd1ea911700c3e23ab0bce  Dual/Assets/VirtualHand/Experiments/R6/Shared/BCup.cs
+b6d37518389b76cf8d767690af99a2b308804bb251aebde0385c03718044b267  Dual/Assets/VirtualHand/Experiments/R6/Shared/BPractice.cs
+873cc7a629987cebec8255e837012cb44e5d3424f36e7d0601a45649b91039cb  Dual/Assets/VirtualHand/Experiments/R6/Shared/BWearPreview.cs
+d7fb71c82ebfd0470936c46476c4181c477bc3ebdccc0f58839f1d469a707ec5  Dual/Assets/VirtualHand/Experiments/R6/Shared/DualPanel.cs
+6cef03f6559f29e8791a9c3669c95e630bf0879fa8954e778bf3278ca1107b32  Dual/Assets/VirtualHand/Experiments/R6/Shared/H39Arm.cs
+9d00236c0a192932b7601b6d5290b024f0888c9a6efd4df10956ba6c43308de1  Dual/Assets/VirtualHand/Experiments/R6/Shared/H39Extras.cs
+b6c2d51b027a6b92818401d45513730a930637609438da5b5a5d0c694277584e  Dual/Assets/VirtualHand/Experiments/R6/Shared/H39Motion.cs
+c11c0877a564e60f82831a8e23f7c10af9ddecf9d741f1f0b8248bf2badffa73  Dual/Assets/VirtualHand/Experiments/R6/Shared/H39Mount.cs
+人工核对命中 7 行均为机械套座变量或网格名。未发现通信 API 调用。
