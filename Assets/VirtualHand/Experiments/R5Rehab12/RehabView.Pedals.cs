@@ -268,7 +268,9 @@ namespace Neuralife.Rehab
                     changed=true;
                     // Center the shoe between the two sampled contact points.
                     // Use the same 72.5 mm sole height and 69 mm offset as SeatedRider.
-                    float f=(float)(front.HeightM??.03),h=(float)(heel.HeightM??.03);
+                    // Before the first sample match Pedals.Act's raised foot.
+                    // A first press must not also move the untouched side.
+                    float f=(float)(front.HeightM??.06),h=(float)(heel.HeightM??.03);
                     float sine=(f-h)/ShoeSpan;
                     if(!(Mathf.Abs(sine)<=1)) throw new InvalidOperationException("Invalid foot slope.");
                     var pitch=Quaternion.AngleAxis(Mathf.Asin(sine)*Mathf.Rad2Deg,Vector3.right);

@@ -30,13 +30,15 @@ namespace Neuralife.Rehab.Tests
                     output.Write(data,0,data.Length);
                 }
                 var pixels = image.GetPixels32();
-                int skin = 0, pink = 0;
+                int skin = 0, pink = 0, white = 0;
                 foreach (var pixel in pixels)
                 {
                     if (pixel.a > 128 && pixel.r > 40 && pixel.g > 20) skin++;
+                    if (pixel.a > 128 && pixel.r >= 245 && pixel.g >= 245 && pixel.b >= 245) white++;
                     if (pixel.r > 220 && pixel.b > 220 && pixel.g < 40) pink++;
                 }
                 Assert.Greater(skin, 1800, name+" empty skin");
+                Assert.Less(white, skin / 10, name+" clipped highlights");
                 Assert.Less(pink, 40, name+" unsupported shader");
                 return pixels;
             }
