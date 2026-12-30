@@ -55,10 +55,16 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
             // Match the original PourMilk / CutPotato / UnscrewLid balance.
             RenderSettings.reflectionIntensity = .12f;
             RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(.34f * .12f, .38f * .12f, .44f * .12f);
+            // The upper-limb lab starts at a 164-degree orbit. Its palms face
+            // away from the desk key. Keep the reflection cap and two lights,
+            // but distribute a little more light into the finger shadows.
+            bool arms = scene.path == Arms;
+            RenderSettings.ambientLight = arms
+                ? new Color(.14f, .15f, .16f)
+                : new Color(.34f * .12f, .38f * .12f, .44f * .12f);
             key.transform.rotation = Quaternion.Euler(45f, -35f, 0f);
             key.color = Color.white;
-            key.intensity = 1f;
+            key.intensity = arms ? .96f : 1f;
 
             // Reuse the upper-limb fill instead of adding a second light over it.
             if (!fill)
@@ -67,7 +73,9 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                 fill.transform.SetParent(key.transform, false);
             }
             fill.type = LightType.Directional;
-            fill.transform.rotation = Quaternion.LookRotation(new Vector3(-.48f, -.24f, -1f));
+            fill.transform.rotation = Quaternion.LookRotation(arms
+                ? new Vector3(.28f, -.18f, -1f)
+                : new Vector3(-.48f, -.24f, -1f));
             fill.color = new Color(.92f, .96f, 1f);
             fill.intensity = .72f;
             fill.shadows = LightShadows.None;
