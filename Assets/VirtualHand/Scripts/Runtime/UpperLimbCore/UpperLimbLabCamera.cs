@@ -17,6 +17,41 @@ namespace Neuralife.VirtualHand.UpperLimb
         [Range(1f, 6f)] public float distanceMeters = 3.2f;
         public bool startInFirstPerson;
         [SerializeField] FullBodyPoseController orbitArmFocus;
+        [SerializeField] UpperLimbLabPanel armPanel;
+        [SerializeField] SkinnedMeshRenderer bodyTemplate;
+        SkinnedMeshRenderer[] heads;
+        bool? headVisible;
+
+        // Replace only the desktop observer's visual shell. The source scene's
+        // arm-only mesh remains available to the offline PICO rig builder.
+        internal void PrepareBody(FullBodyPoseController body, SkinnedMeshRenderer skin)
+        {
+            if (!bodyTemplate || body != orbitArmFocus || !bodyTemplate.sharedMesh || heads != null) return;
+            var visibility = body.GetComponent<FirstPersonVisibility>();
+            if (!visibility || visibility.isActiveAndEnabled || visibility.HiddenRenderers.Length == 0 ||
+                bodyTemplate.sharedMesh.bindposes.Length != skin.bones.Length) return;
+            SkinnedMeshRenderer top = null, clothing = null, shoes = null;
+            foreach (var r in body.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (r.name == "Torso garment") top = r;
+                if (r.name == "Clothing") clothing = r;
+                if (r.name == "Shoes") shoes = r;
+            }
+            if (!top || !clothing || !shoes || !top.sharedMesh || !clothing.sharedMesh || !shoes.sharedMesh)
+                return;
+            top.enabled = clothing.enabled = shoes.enabled = true;
+            skin.sharedMaterials = bodyTemplate.sharedMaterials;
+            skin.sharedMesh = bodyTemplate.sharedMesh;
+            skin.localBounds = bodyTemplate.localBounds;
+            heads = visibility.HiddenRenderers;
+        }
+
+        void ShowHead(bool show)
+        {
+            if (heads == null || headVisible == show) return;
+            foreach (var head in heads) if (head) head.enabled = show;
+            headVisible = show;
+        }
 
         bool _hasArmCenter;
         Vector3 _armCenter;
@@ -78,6 +113,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         {
             if (!controlledCamera)
                 return;
+            ShowHead(!IsFirstPerson || !firstPersonAnchor);
             Transform cameraTransform = controlledCamera.transform;
             if (IsFirstPerson && firstPersonAnchor)
             {
@@ -92,6 +128,14 @@ namespace Neuralife.VirtualHand.UpperLimb
             Vector3 offset = orbit * (Vector3.back * Mathf.Max(1f, distanceMeters));
             cameraTransform.position = lookAt + offset;
             cameraTransform.rotation = Quaternion.LookRotation(lookAt - cameraTransform.position, Vector3.up);
+            // Leave an expanded control panel to the left of both hands.
+            // No displacement for the uncluttered view or narrow windows.
+            if (armPanel && armPanel.OccupiedWidth > 0 && Screen.width >= 1100)
+            {
+                float extent = offset.magnitude * Mathf.Tan(.5f * controlledCamera.fieldOfView * Mathf.Deg2Rad);
+                float shift = extent * armPanel.OccupiedWidth / Mathf.Max(1, Screen.height);
+                cameraTransform.position -= cameraTransform.right * shift;
+            }
         }
     }
 }

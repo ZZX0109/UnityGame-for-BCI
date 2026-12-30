@@ -870,6 +870,7 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   controller: {fileID: 394500349}
+  labView: {fileID: 515107565}
   proximalSkin: {fileID: 543057410}
   leftForearmSkin: {fileID: 543057409}
   rightForearmSkin: {fileID: 543057408}
@@ -995,6 +996,8 @@ MonoBehaviour:
   distanceMeters: 1.3
   startInFirstPerson: 0
   orbitArmFocus: {fileID: 394500341}
+  armPanel: {fileID: 1942573356}
+  bodyTemplate: {fileID: 547521092853242520, guid: a48935113e7af7840b0d62fac438835e, type: 3}
 --- !u!20 &515107566
 Camera:
   m_ObjectHideFlags: 0

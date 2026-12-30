@@ -675,6 +675,36 @@ namespace Neuralife.VirtualHand.PlayTests
             finally { Time.captureFramerate = fps; }
         }
 
+        [UnityTest]
+        public IEnumerator UpperLimbObserverShowsClothedBodyAndHidesOnlyHeadInFirstPerson()
+        {
+            yield return EditorSceneManager.LoadSceneInPlayMode(LabScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+            StopSceneTraceRecorders();
+            yield return WaitFrames(5);
+            var view = Object.FindObjectOfType<UpperLimbLabCamera>();
+            var roll = Object.FindObjectOfType<UpperLimbForearmSkinTwist>();
+            var vis = Object.FindObjectOfType<FirstPersonVisibility>();
+            Assert.IsTrue(view && roll && vis && roll.IsBound);
+            var skin = roll.proximalSkin;
+            Assert.Greater(skin.sharedMesh.GetIndexCount(0), 20000u, "Only the cropped arm is visible");
+            Assert.AreEqual(4, vis.HiddenRenderers.Length);
+            foreach (bool first in new[] { false, true, false })
+            {
+                view.SetView(first);
+                yield return WaitFrames(2);
+                Assert.AreEqual(first, view.IsFirstPerson);
+                foreach (var head in vis.HiddenRenderers) Assert.AreEqual(!first, head.enabled);
+                foreach (var name in new[] { "Clothing", "Torso garment", "Shoes" })
+                {
+                    var item = System.Array.Find(vis.GetComponentsInChildren<SkinnedMeshRenderer>(true), r => r.name == name);
+                    Assert.IsTrue(item && item.enabled && item.sharedMesh, name);
+                }
+                Assert.IsTrue(skin.enabled && roll.IsBound);
+                if (first) CaptureFist("observer-first.png");
+            }
+            CaptureFist("observer-orbit.png");
+        }
+
         // Diagnostic capture only. A successful recording says nothing about
         // triangle intersections. Run sweepmesh.py on the resulting streams.
         [UnityTest]

@@ -15,6 +15,7 @@ namespace Neuralife.VirtualHand.UpperLimb
         const float ElbowStationaryFraction = 0.10f;
         const float SeamMarginFraction = 0.035f;
         public BilateralUpperLimbController controller;
+        [SerializeField] UpperLimbLabCamera labView;
         public SkinnedMeshRenderer proximalSkin;
         public SkinnedMeshRenderer leftForearmSkin;
         public SkinnedMeshRenderer rightForearmSkin;
@@ -40,6 +41,10 @@ namespace Neuralife.VirtualHand.UpperLimb
             var body = controller ? controller.bodyController : displayBody;
             if (!body || !proximalSkin || !proximalSkin.sharedMesh)
                 return;
+            // The desktop observer may request the clothed skin before roll
+            // weights are distributed. Arm-only rigs keep their own mesh.
+            if (controller && labView && Application.isPlaying)
+                labView.PrepareBody(body, proximalSkin);
             originalMesh = proximalSkin.sharedMesh;
             originalBones = proximalSkin.bones;
             originalQuality = proximalSkin.quality;

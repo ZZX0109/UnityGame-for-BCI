@@ -52,6 +52,8 @@ namespace Neuralife.VirtualHand.UpperLimb
         bool _bimanualIndependentTargets;
         bool _targetsInitialized;
         bool _panelCollapsed = true;
+        internal float OccupiedWidth => _panelCollapsed || !isActiveAndEnabled || !controller
+            ? 0f : Mathf.Min(720f, Screen.width - 24f) + 12f;
         string _notice = "";
 
         void Start()
