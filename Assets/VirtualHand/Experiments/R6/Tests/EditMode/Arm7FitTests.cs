@@ -13,8 +13,7 @@ public class Arm7FitTests
     public static void Set(BWearPreview p,int id,float t,float[] q)
     {
         var a=new float[20];var b=new float[20];
-        H39Motion.Pose(id==13?11:0,a);H39Motion.Pose(id,b);
-        if(id==9){H39Motion.Pose(1,b);b[0]=.65f;b[1]=.42f;b[2]=.44f;b[3]=.32f;}
+        H39Motion.Pose(id==13?11:0,a);H39Motion.Demonstration(id,b);
         float u=Mathf.SmoothStep(0,1,Mathf.Min(t,1-t)*2.5f);
         for(int j=0;j<20;j++)q[j]=Mathf.Lerp(a[j],b[j],u);
         p.Animate(0,0,0,q,Quaternion.identity);
@@ -22,7 +21,7 @@ public class Arm7FitTests
     [Test] public void SixFits()
     {
         using var tips=new StreamWriter(Path.Combine(Root,"tips.csv"));
-        tips.WriteLine("side,size,pose,index,thumbIndexMm,thumbMiddleMm,thumbLittleMm,cable0,cable1,cable2");
+        tips.WriteLine("side,size,pose,index,thumbIndexMm,thumbMiddleMm,thumbLittleMm,padCenterMm,cable0,cable1,cable2");
         using var log=new StreamWriter(Path.Combine(Root,"joints.csv"));
         using var summary=new StreamWriter(Path.Combine(Root,"poses.csv"));
         summary.WriteLine("side,size,pose,count,failedFrames,peakCableDeltaMm,handMm,returnMm,peakStepUs");
@@ -42,7 +41,12 @@ public class Arm7FitTests
                     if(i==0){start=m.Fingers[1,3].position;length=1000*Vector3.Distance(start,m.Palm.position);}
                     if(m.Fault!="")invalid++;
                     float Distance(int f)=>Vector3.Distance(m.Fingers[f,3].position,m.Fingers[4,3].position)*1000;
-                    tips.WriteLine(Invariant($"{tag},{id},{i},{Distance(0):R},{Distance(1):R},{Distance(3):R},{m.CableMm[0]:R},{m.CableMm[1]:R},{m.CableMm[2]:R}"));
+                    float PadMm(){
+                        int target=id==7?1:0;
+                        Vector3 Pad(int f)=>Vector3.Lerp(m.Fingers[f,2].position,m.Fingers[f,3].position,id==9&&f==0?.25f:.82f);
+                        return 1000*Vector3.Distance(Pad(4),Pad(target));
+                    }
+                    tips.WriteLine(Invariant($"{tag},{id},{i},{Distance(0):R},{Distance(1):R},{Distance(3):R},{PadMm():R},{m.CableMm[0]:R},{m.CableMm[1]:R},{m.CableMm[2]:R}"));
                     foreach(float d in m.CableTravelMm)max=Mathf.Max(max,Mathf.Abs(d));
                     for(int j=0;j<4;j++){
                         var ch=m.Chains[j];float axis=0;
@@ -56,7 +60,7 @@ public class Arm7FitTests
                         log.WriteLine(Invariant($"{tag},{id},{i},{j},{ch.Valid},{ch.Fault},{ch.Angle:R},{ch.LengthError:R},{ch.HoleError:R},{axis:R},{ch.Stroke:R},{ch.Residual:R},{m.ThumbSpread:R},{m.ThumbMcp:R},{m.ThumbFlex:R},{m.CableMm[0]:R}"));
                     }
                     if(Environment.GetEnvironmentVariable("ARM7_MESH")=="1"&&(i==20||i==50||i==0&&id==0)){
-                        p.Prop=id==11?2:id==9?1:0;
+                        p.Prop=id==11?2:0;
                         H39DeliveryTests.Geometry(p,$"{tag.Replace(",","")}-{id:D2}-{i:D3}");
                     }
                     m.Clear();

@@ -25,6 +25,21 @@ namespace Neuralife.Integration
                 q[3]=.39f;
             }
         }
+        // B-only synthetic examples from the deterministic pad-centre search.
+        // These controls never replace a tracked or recorded pose.
+        static readonly float[][] Pinches={
+            new[]{.7412823f,.5971605f,.29767558f,.724124849f,1f,.5472767f,.9707031f,.468125224f},
+            new[]{1f,.875f,.8144531f,.491266f,1f,.80793196f,.554677367f,0f},
+            new[]{1f,1f,.655273438f,.272349477f,1f,1f,.208635569f,1f},
+            new[]{1f,.6393515f,.3628753f,.343350768f,.9941406f,.8740865f,.387761027f,.4365396f}
+        };
+        public static void Demonstration(int id,float[] q){
+            Pose(id,q);
+            if(id<6||id>9)return;
+            var pinch=Pinches[id-6];
+            System.Array.Copy(pinch,0,q,0,4);
+            System.Array.Copy(pinch,4,q,id==7?8:id==8?16:4,4);
+        }
         public static Quaternion Wrist(int id)=>id==14?Quaternion.Euler(0,0,155):Quaternion.identity;
         public static int Cycle(float t,float[] q,float[] a,float[] b,out Quaternion wrist)
         {

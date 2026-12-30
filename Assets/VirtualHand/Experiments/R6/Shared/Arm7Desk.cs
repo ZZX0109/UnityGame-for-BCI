@@ -120,7 +120,7 @@ namespace Neuralife.Integration
                 p.Animate(0,0,0,t.q,t.wrist);
                 p.ShapeByPose(1,areas,true,t.q,0);
             }else{
-                H39Motion.Pose(gesture,to);H39Motion.Pose(0,from);
+                H39Motion.Demonstration(gesture,to);H39Motion.Pose(0,from);
                 float u=Mathf.SmoothStep(0,1,Mathf.Min(index,Count-1-index)*2.65f/Mathf.Max(1,Count-1));
                 for(int i=0;i<20;i++)q[i]=Mathf.Lerp(from[i],to[i],u);
                 if(tab==0)p.ReplayArm(Frame,q);else p.Animate(0,0,0,q,H39Motion.Wrist(gesture));
@@ -245,7 +245,7 @@ namespace Neuralife.Integration
             if(B(1019,192,106,"显示编号",labels))labels=!labels;
             if(B(1133,192,106,"拆解复位",explode)){explode=!explode;labels=explode;}
             T(783,230,"合成动作    /    切换手势后播放，查看正程与回程",14,Dim);
-            for(int i=0;i<16;i++)if(B(783+i%4*115,264+i/4*37,108,H39Motion.Poses[i],gesture==i)){
+            for(int i=0;i<16;i++)if(B(783+i%4*115,264+i/4*37,108,i==9?"侧捏":H39Motion.Poses[i],gesture==i)){
                 gesture=i;Seek(100);
             }
             if(preview==null)return;
@@ -438,7 +438,7 @@ namespace Neuralife.Integration
             }
             view=3;
             for(int i=0;i<72;i++){
-                gesture=6+i/24;Seek(i%24*8);yield return Shot($"thumb-{i:D3}");
+                gesture=i>=48?9:6+i/24;Seek(i%24*8);yield return Shot($"thumb-{i:D3}");
             }
             Source(2);Tab(0);
             for(int i=0;i<42;i++){Seek(i*4);yield return Shot($"both-{i:D3}");}
