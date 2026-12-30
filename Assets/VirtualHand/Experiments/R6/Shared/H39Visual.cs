@@ -14,7 +14,7 @@ namespace Neuralife.Integration
         public readonly int Slot;
         public readonly Vector3[] Change;
         public float PeakMm{get;private set;}
-        public H39Visual(SkinnedMeshRenderer target,Transform start,Transform end,int region)
+        public H39Visual(SkinnedMeshRenderer target,Transform start,Transform end,int region,bool left)
         {
             Target=target;
             var src=target.sharedMesh;
@@ -58,6 +58,24 @@ namespace Neuralife.Integration
                         if(keep[tris[i]]&&keep[tris[i+1]]&&keep[tris[i+2]])
                         {list.Add(tris[i]);list.Add(tris[i+1]);list.Add(tris[i+2]);}
                     Mesh.SetTriangles(list,j,false);
+                }
+            }
+            var transport=Resources.Load<TextAsset>("H39Fit");
+            if(!transport)throw new InvalidDataException("缺失 FBX 修形数据");
+            using(var reader=new BinaryReader(new MemoryStream(transport.bytes)))
+            {
+                if(reader.ReadInt32()!=3902)throw new InvalidDataException("修形版本不符");
+                int slot=region+(left?3:0);
+                for(int j=0;j<=slot;j++)
+                {
+                    int count=reader.ReadInt32(),n=reader.ReadInt32();
+                    if(j!=slot){reader.BaseStream.Seek(n*16,SeekOrigin.Current);continue;}
+                    if(count!=verts.Length)throw new InvalidDataException("修形拓扑不符");
+                    var actual=new Vector3[count];
+                    for(int k=0;k<n;k++)actual[reader.ReadInt32()]=new Vector3(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
+                    for(int k=0;k<count;k++)if((actual[k]-delta[k]).magnitude>1e-5f)
+                        throw new InvalidDataException("修形与原始绑定不一致 "+region);
+                    delta=actual;
                 }
             }
             Slot=Mesh.blendShapeCount;Change=delta;
