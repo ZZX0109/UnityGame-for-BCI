@@ -300,6 +300,8 @@ namespace Neuralife.VirtualHand.PlayTests
             public bool success,protection;
             public long revision,scoredRevision;
             public double fixedTime,sampleUs,executorUs;
+            public double readSkinUs,contactUs;
+            public int walls,narrow,skippedVertices;
             public long sampleBytes,executorBytes,editorFrameBytes;
             public ulong physicsStep;
             public bool bound,other,released;
@@ -853,7 +855,7 @@ namespace Neuralife.VirtualHand.PlayTests
             }
         }
 
-        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false,bool priorOpening=false,string study=null,bool align=false,string landing=null,string driveTrial=null,float? padding=null,bool palmProbe=false,bool? retire=null,bool palmEnabled=false,bool safety=false,int capDigits=-1,float rolling=-1,bool pulse=false)
+        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false,bool priorOpening=false,string study=null,bool align=false,string landing=null,string driveTrial=null,float? padding=null,bool palmProbe=false,bool? retire=null,bool palmEnabled=false,bool safety=false,int capDigits=-1,float rolling=-1,bool pulse=false,bool? fullScan=null)
         {
             var path=Path.Combine(dest,action+"-"+attempt);
             Directory.CreateDirectory(path);
@@ -1041,6 +1043,15 @@ namespace Neuralife.VirtualHand.PlayTests
                     Assert.AreEqual(.0008f,table.contactOffset,1e-7f);
                 }
                 var surfaces=Get(world,"Surfaces");
+                if(fullScan.HasValue)
+                {
+                    Assert.IsTrue((bool)Get(lab,"guardGrip"));
+                    var flag=surfaces.GetType().GetProperty("TestFullScan",Fields);
+                    Assert.NotNull(flag);
+                    flag.SetValue(surfaces,fullScan.Value);
+                    Assert.AreEqual(fullScan.Value,(bool)flag.GetValue(surfaces));
+                    File.WriteAllText(Path.Combine(path,"query.txt"),fullScan.Value?"FullScan":"Grouped");
+                }
                 int actualDigits=(int)Get(surfaces,"VesselTipMask");
                 Assert.AreEqual(palmOption ? 18 : 0,actualDigits);
                 if(padding.HasValue)
@@ -1196,6 +1207,15 @@ namespace Neuralife.VirtualHand.PlayTests
                     }
                     frame.editorFrameBytes=gc.Valid&&gc.Count>0?gc.LastValue:-1;
                     frame.sampleUs=(double)Get(lab,"sampleUs");
+                    if(fullScan.HasValue)
+                    {
+                        double us=1000000d/System.Diagnostics.Stopwatch.Frequency;
+                        frame.readSkinUs=us*((long)Get(leftState,"readTicks")+(long)Get(rightState,"readTicks"));
+                        frame.contactUs=us*((long)Get(leftState,"contactTicks")+(long)Get(rightState,"contactTicks"));
+                        frame.walls=(int)Get(leftState,"wallQueries")+(int)Get(rightState,"wallQueries");
+                        frame.narrow=(int)Get(leftState,"narrowQueries")+(int)Get(rightState,"narrowQueries");
+                        frame.skippedVertices=(int)Get(leftState,"skippedVertices")+(int)Get(rightState,"skippedVertices");
+                    }
                     frame.executorUs=(double)Get(lab,"executorUs");
                     frame.sampleBytes=(long)Get(lab,"sampleBytes");
                     frame.executorBytes=(long)Get(lab,"executorBytes");
@@ -1249,6 +1269,21 @@ namespace Neuralife.VirtualHand.PlayTests
                                 inspection.enabled=false;
                                 inspection.stereoTargetEye=StereoTargetEyeMask.None;
                                 inspection.targetTexture=rt;
+                                // Synthetic heads can be level while both hands sit below
+                                // the task camera. Keep that original render and record a
+                                // second view from the very same head position and slot.
+                                if(fullScan.HasValue)
+                                {
+                                    inspection.transform.SetPositionAndRotation(cam.transform.position,
+                                        cam.transform.rotation*Quaternion.Euler(28,0,0));
+                                    inspection.aspect=(float)rt.width/rt.height;
+                                    inspection.fieldOfView=70;
+                                    inspection.Render();
+                                    RenderTexture.active=rt;
+                                    image.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
+                                    image.Apply();
+                                    File.WriteAllBytes(Path.Combine(path,"overview-"+k+".png"),image.EncodeToPNG());
+                                }
                                 inspection.transform.position=new Vector3(.045f,.14f,-.064f);
                                 inspection.transform.LookAt(new Vector3(0,-.25f,.392f));
                                 inspection.fieldOfView=42;
@@ -1257,7 +1292,7 @@ namespace Neuralife.VirtualHand.PlayTests
                                 image.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
                                 image.Apply();
                                 File.WriteAllBytes(Path.Combine(path,"hands-"+k+".png"),image.EncodeToPNG());
-                                if(padding.HasValue && (k==111 || k==226 || k==open+4))
+                                if((padding.HasValue || fullScan.HasValue) && (k==111 || k==226 || k==open+4))
                                 {
                                     var center=bodies[1].transform.TransformPoint(Vector3.up*.094f);
                                     inspection.transform.position=center+new Vector3(-.135f,.056f,.315f);
@@ -1582,10 +1617,10 @@ namespace Neuralife.VirtualHand.PlayTests
                 bool retirement=study=="Retire" || rolling;
                 bool palmPair=study=="V7Palm" || cap,safetyPair=study=="V7Safety";
                 skinStudy|=palmPair;
-                bool align=study=="Cadence" || compareLanding || motion || skinStudy || retirement || safetyPair;
+                bool align=study=="Cadence" || study=="Surface" || compareLanding || motion || skinStudy || retirement || safetyPair;
                 string arm=study=="Cadence"?"Firm":study;
                 string landing=compareLanding?(reference?"Stock":study):null;
-                string drive=compareLanding||motion||skinStudy||retirement||safetyPair?"Normal":reference?(arm=="Firm"?"Normal":null):arm;
+                string drive=study=="Surface"||compareLanding||motion||skinStudy||retirement||safetyPair?"Normal":reference?(arm=="Firm"?"Normal":null):arm;
                 float? padding=null;
                 if(skinStudy)padding=reference || palmPair || study=="SamePalm" ? 0f :
                     study=="Palm51" ? .0051f : study=="Palm" ? .0042f : .0015f;
@@ -1593,7 +1628,7 @@ namespace Neuralife.VirtualHand.PlayTests
                     motion?(reference?(study=="Turn"?"TurnRaw":study=="Preload"?"PreloadRaw":"Raw"):study):null,padding,study=="Palm" || study=="Palm51" || study=="SamePalm",
                     retirement ? (rolling || !reference) : (bool?)null,cap || (palmPair && !reference),safetyPair && !reference,
                     study=="P8Tip" && !reference ? 31 : (study=="V7Palm" || cap && reference ? 0 : -1),
-                    rolling ? (reference?0f:6f) : -1f,study=="P8Pulse");
+                    rolling ? (reference?0f:6f) : -1f,study=="P8Pulse",study=="Surface"?reference:(bool?)null);
                 if(align && order==1)
                 {
                     var key=action+"-"+i;
@@ -1615,6 +1650,30 @@ namespace Neuralife.VirtualHand.PlayTests
             }
             Assert.IsEmpty(failures,string.Join("\n",failures));
         }
+
+        [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceLift()=>Run(Action.Lift,"Surface");
+        [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceImmediateLift()=>Run(Action.ImmediateLift,"Surface");
+        [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceReverseOpen()=>Run(Action.ReverseOpen,"Surface");
+        [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceRollOpen()=>Run(Action.RollOpen,"Surface");
+        [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceTiltedRelease()=>Run(Action.TiltedRelease,"Surface");
+        [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceStationary()=>Run(Action.Stationary,"Surface");
+        [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceTranslate()=>Run(Action.Translate,"Surface");
+        [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceSlowTranslate()=>Run(Action.SlowTranslate,"Surface");
+        [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceRotate()=>Run(Action.Rotate,"Surface");
+        [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceTableRelease()=>Run(Action.TableRelease,"Surface");
+        [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceSwitchFinger()=>Run(Action.SwitchFinger,"Surface");
+        [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceSpike()=>Run(Action.Spike,"Surface");
+        [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceSustained()=>Run(Action.Sustained,"Surface");
+        [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceImpact()=>Run(Action.Impact,"Surface");
+        [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceLittle()=>Run(Action.Little,"Surface");
+        [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceThumb()=>Run(Action.Thumb,"Surface");
+        [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceWrist()=>Run(Action.Wrist,"Surface");
+        [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceWhole()=>Run(Action.Whole,"Surface");
+        [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceFocus()=>Run(Action.Focus,"Surface");
+        [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceBand0()=>Run(Action.Band0,"Surface");
+        [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceBand30()=>Run(Action.Band30,"Surface");
+        [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceBand50()=>Run(Action.Band50,"Surface");
+        [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceBand65()=>Run(Action.Band65,"Surface");
 
         [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator V7SafetySpike()=>Run(Action.Spike,"V7Safety");
         [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator V7SafetySustained()=>Run(Action.Sustained,"V7Safety");

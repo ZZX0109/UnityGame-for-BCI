@@ -129,31 +129,58 @@ namespace Neuralife.VirtualHand
             return true;
         }
 
-        internal bool Grip(Collider c, Vector3 p, out float gap, out Vector3 q, out Vector3 normal)
+        // One query per enabled collider and pass, never retained across a
+        // transform update. Wall segments share an envelope but not a PhysX gap.
+        internal readonly struct GripQuery
         {
-            q = c.ClosestPoint(p);
-            gap = Vector3.Distance(p,q);
-            normal = gap > .00001f ? (p-q)/gap : (p-c.bounds.center).normalized;
-            if (!grips.TryGetValue(c,out var s))
+            readonly Collider shape;
+            readonly Surface surface;
+            readonly bool compound;
+
+            internal GripQuery(Collider c, Surface s)
             {
-                // A compound's separate spherical pads face away from the
-                // common body, not from the arbitrary first interior vertex.
-                if (c is SphereCollider && c.attachedRigidbody)
+                shape=c;
+                surface=s;
+                compound=s!=null && s.frame!=c.transform;
+            }
+
+            internal bool Sample(Vector3 p,out float gap,out Vector3 q,out Vector3 normal)
+            {
+                q=shape.ClosestPoint(p);
+                gap=Vector3.Distance(p,q);
+                if(surface==null)
                 {
-                    Vector3 axis = c.bounds.center-c.attachedRigidbody.position;
-                    if (axis.sqrMagnitude > 1e-8f) normal = axis.normalized;
+                    normal=gap>.00001f ? (p-q)/gap : (p-shape.bounds.center).normalized;
+                    // Spherical pads face away from the common rigid body.
+                    if(shape is SphereCollider && shape.attachedRigidbody)
+                    {
+                        Vector3 axis=shape.bounds.center-shape.attachedRigidbody.position;
+                        if(axis.sqrMagnitude>1e-8f) normal=axis.normalized;
+                    }
+                    return true;
                 }
+                float d=surface.Distance(p,out normal);
+                if(d<-.007f || d>.001f && gap==0) return false;
+                // Exclude end faces, inner walls and deep interior samples.
+                if(surface.round && Mathf.Abs((surface.inverse*normal).y)>.5f) return false;
+                if(compound && d<-.0015f) return false;
+                q=p-normal*d;
                 return true;
             }
-            float d = s.Distance(p,out normal);
-            if (d < -.007f || d > .001f && gap == 0) return false;
-            // An end face, a vessel's inner wall and a finger deep inside a
-            // solid are not opposed side contacts. Keep the exact PhysX gate.
-            if (s.round && Mathf.Abs((s.inverse*normal).y) > .5f) return false;
-            if (s.frame != c.transform && d < -.0015f) return false;
-            q = p-normal*d;
-            return true;
         }
+
+        internal GripQuery PrepareGrip(Collider c)
+        {
+            grips.TryGetValue(c,out var surface);
+            return new GripQuery(c,surface);
+        }
+
+        internal bool Grip(Collider c,Vector3 p,out float gap,out Vector3 q,out Vector3 normal)
+            => PrepareGrip(c).Sample(p,out gap,out q,out normal);
+
+#if UNITY_EDITOR
+        internal bool TestFullScan { get; set; }
+#endif
 
 #if UNITY_EDITOR
         internal float TestVesselPadding { get; set; }

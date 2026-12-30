@@ -31,6 +31,60 @@ namespace Neuralife.VirtualHand
         }
 
         [Test]
+        public void PreparedVesselQueriesKeepPerWallGapAndRefreshAfterTurn()
+        {
+            var root=new GameObject("Prepared vessel");
+            try
+            {
+                var w=new DailyWorld(root.transform);
+                new PourTask().Build(w);
+                w.Surfaces.Build(w);
+                var jug=w.Bodies[2].transform;
+                foreach(float angle in new[]{0f,45f,-45f})
+                {
+                    jug.SetPositionAndRotation(new Vector3(.3f,.4f,.2f),Quaternion.Euler(0,angle,angle));
+                    Physics.SyncTransforms();
+                    w.Surfaces.Refresh();
+                    var near=w.Surfaces.PrepareGrip(w.Grips[16]);
+                    var far=w.Surfaces.PrepareGrip(w.Grips[24]);
+                    Vector3 p=jug.TransformPoint(0,.09f,.0448f);
+                    Assert.True(near.Sample(p,out float a,out var q,out var n));
+                    Assert.True(far.Sample(p,out float b,out _,out _));
+                    Assert.Less(a,.00001f);
+                    Assert.Greater(b,.06f);
+                    Assert.Greater(Vector3.Dot(n,jug.forward),.99f);
+                    Assert.Less(Vector3.Distance(q,jug.TransformPoint(0,.09f,.045f)),.00001f);
+                    Assert.False(near.Sample(jug.TransformPoint(0,.09f,.0422f),out _,out _,out _));
+                    Assert.False(near.Sample(jug.TransformPoint(0,.189f,0),out _,out _,out _));
+                }
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
+        [Test]
+        public void UnmappedGripStillUsesTheCompoundSphereAxis()
+        {
+            var root=new GameObject("Unmapped sphere");
+            try
+            {
+                root.AddComponent<Rigidbody>().isKinematic=true;
+                var sphere=root.AddComponent<SphereCollider>();
+                sphere.center=.03f*Vector3.right;
+                sphere.radius=.01f;
+                Physics.SyncTransforms();
+                var probe=new DailySurfaces().PrepareGrip(sphere);
+                Assert.True(probe.Sample(sphere.center+.02f*Vector3.up,out float gap,out var q,out var n));
+                Assert.AreEqual(.01f,gap,.00001f);
+                Assert.Greater(Vector3.Dot(n,Vector3.right),.999f);
+                Assert.Less(Vector3.Distance(q,sphere.center+.01f*Vector3.up),.00001f);
+                Assert.True(probe.Sample(sphere.center,out gap,out _,out n));
+                Assert.AreEqual(0f,gap);
+                Assert.Greater(Vector3.Dot(n,Vector3.right),.999f);
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
+        [Test]
         public void TrayFingerCannotSwitchFacesThroughDeckAndTopOnlyContactCannotPinch()
         {
             var root = new GameObject("Tray");

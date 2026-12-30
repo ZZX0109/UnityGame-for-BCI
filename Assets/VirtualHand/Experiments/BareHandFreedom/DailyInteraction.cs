@@ -57,6 +57,10 @@ namespace Neuralife.VirtualHand
             for (int i=0; i<2; ++i)
             {
                 var h = hands[i];
+#if UNITY_EDITOR
+                h.readTicks=h.contactTicks=0;
+                h.wallQueries=h.narrowQueries=h.skippedVertices=0;
+#endif
                 h.weakMask=0;
                 h.maintained=false;
                 h.motion = "idle";
@@ -368,18 +372,33 @@ namespace Neuralife.VirtualHand
             // The same 32 vessel wall boxes used to scan every distal vertex
             // twice. Keep vertex/shape order and the exact PhysX narrow phase.
             readonly Vector3[] lower=new Vector3[5], upper=new Vector3[5];
-            void BoundDigits()
+            // Preserve mesh order, including interleaved fingers. Adjacent
+            // vertices mapped to the same digit can be skipped as a run when
+            // the existing broad phase has rejected that entire digit.
+#if UNITY_EDITOR
+            internal long readTicks,contactTicks;
+            internal int wallQueries,narrowQueries,skippedVertices;
+#endif
+            int[] nextRun=Array.Empty<int>();
+            void BoundDigits(bool grouped)
             {
+                if(grouped && nextRun.Length<points.Count)nextRun=new int[points.Count];
                 for(int j=0;j<5;j++)
                 {
                     lower[j]=Vector3.positiveInfinity;
                     upper[j]=Vector3.negativeInfinity;
                 }
+                int first=0;
                 for(int j=0;j<points.Count;j++)
                 {
                     int i=fingers[j];
                     lower[i]=Vector3.Min(lower[i],points[j]);
                     upper[i]=Vector3.Max(upper[i],points[j]);
+                    if(grouped && (j+1==points.Count || fingers[j+1]!=i))
+                    {
+                        nextRun[first]=j+1;
+                        first=j+1;
+                    }
                 }
             }
 
@@ -400,7 +419,14 @@ namespace Neuralife.VirtualHand
             internal void Observe(VirtualHandHost host, DailyWorld w, bool visible,int ms,double now,bool protectedVessel)
             {
                 ReadTrend();
+#if UNITY_EDITOR
+                long started=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
                 bool valid = visible && skin.ReadDistalSkin(points, fingers);
+#if UNITY_EDITOR
+                long sampled=System.Diagnostics.Stopwatch.GetTimestamp();
+                readTicks=sampled-started;
+#endif
                 if (valid) palm = new Pose(skin.PalmReference.position, skin.PalmReference.rotation);
                 for (int i=0; i<5; ++i)
                     best[i] = new FingerContactSample { Hand = skin.hand, Finger = (FingerContactFinger)i,
@@ -411,7 +437,11 @@ namespace Neuralife.VirtualHand
                     // The thumb stays on the rail while the other digits roll
                     // underneath it. Moving the index must not drag the tray.
                     if (w.Tray) palm = new Pose(tipBones[0].position,Quaternion.identity);
-                    if(protectedVessel)BoundDigits();
+                    bool grouped=protectedVessel;
+#if UNITY_EDITOR
+                    grouped &= !w.Surfaces.TestFullScan;
+#endif
+                    if(protectedVessel)BoundDigits(grouped);
                     // Evaluate the thumb first. Among equally close skin vertices
                     // prefer shallow, opposed surface contact in either mesh order.
                     for (int pass=0; pass<2; pass++)
@@ -425,15 +455,35 @@ namespace Neuralife.VirtualHand
                         bounds.Expand(.012f);
                         int relevant=protectedVessel?IntersectingDigits(bounds,pass):31;
                         if(relevant==0)continue;
+#if UNITY_EDITOR
+                        ++wallQueries;
+#endif
+                        var query=grouped?w.Surfaces.PrepareGrip(col):default;
+                        bool precision=w.Fine[id];
                         for (int j=0; j<points.Count; ++j)
                         {
                             int finger = fingers[j];
-                            if ((finger==0) != (pass==0) || (relevant & (1<<finger))==0) continue;
-                            if (w.Fine[id] && finger > 1) continue;
+                            if ((finger==0)!=(pass==0) || (relevant & (1<<finger))==0 ||
+                                precision && finger>1)
+                            {
+                                // Every vertex in the run has the same eligibility.
+                                if(grouped)
+                                {
+#if UNITY_EDITOR
+                                    skippedVertices+=nextRun[j]-j-1;
+#endif
+                                    j=nextRun[j]-1;
+                                }
+                                continue;
+                            }
                             Vector3 p = points[j];
                             if (!bounds.Contains(p)) continue;
                             ref var candidate = ref best[finger];
-                            if (!w.Surfaces.Grip(col,p,out float gap,out var q,out var normal)) continue;
+#if UNITY_EDITOR
+                            ++narrowQueries;
+#endif
+                            var contact=grouped?query:w.Surfaces.PrepareGrip(col);
+                            if (!contact.Sample(p,out float gap,out var q,out var normal)) continue;
                             if (finger!=0 && !(w.Knife && id==1))
                             {
                                 if(best[0].ObjectId!=id || !Opposed(best[0].Normal,normal)) continue;
@@ -452,6 +502,9 @@ namespace Neuralife.VirtualHand
                             measured |= 1<<finger;
                         }
                     }
+#if UNITY_EDITOR
+                    contactTicks=System.Diagnostics.Stopwatch.GetTimestamp()-sampled;
+#endif
                     int rail = best[0].ObjectId;
                     if (w.Tray && rail!=0 && best[0].SignedDistance < .004f &&
                         w.Executor.TryGetBinding(rail,out var owner) && owner.OwnerHand == skin.hand)
