@@ -21,6 +21,8 @@ public class Arm7FitTests
     }
     [Test] public void SixFits()
     {
+        using var tips=new StreamWriter(Path.Combine(Root,"tips.csv"));
+        tips.WriteLine("side,size,pose,index,thumbIndexMm,thumbMiddleMm,thumbLittleMm,cable0,cable1,cable2");
         using var log=new StreamWriter(Path.Combine(Root,"joints.csv"));
         using var summary=new StreamWriter(Path.Combine(Root,"poses.csv"));
         summary.WriteLine("side,size,pose,count,failedFrames,peakCableDeltaMm,handMm,returnMm,peakStepUs");
@@ -39,6 +41,8 @@ public class Arm7FitTests
                     step=Mathf.Max(step,(float)watch.Elapsed.TotalMilliseconds*1000);
                     if(i==0){start=m.Fingers[1,3].position;length=1000*Vector3.Distance(start,m.Palm.position);}
                     if(m.Fault!="")invalid++;
+                    float Distance(int f)=>Vector3.Distance(m.Fingers[f,3].position,m.Fingers[4,3].position)*1000;
+                    tips.WriteLine(Invariant($"{tag},{id},{i},{Distance(0):R},{Distance(1):R},{Distance(3):R},{m.CableMm[0]:R},{m.CableMm[1]:R},{m.CableMm[2]:R}"));
                     foreach(float d in m.CableTravelMm)max=Mathf.Max(max,Mathf.Abs(d));
                     for(int j=0;j<4;j++){
                         var ch=m.Chains[j];float axis=0;

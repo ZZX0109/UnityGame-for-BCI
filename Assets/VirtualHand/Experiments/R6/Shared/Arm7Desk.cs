@@ -16,6 +16,21 @@ namespace Neuralife.Integration
         public BWearPreview preview,partner;
         public string note="";
         string importPath="",kind="pause";
+        readonly ArmCapacity capacity=new ArmCapacity{task="cup",side=0,ability="synthetic-055",posture="seat"};
+        LearningMode learning;
+        int example;
+        bool learned;
+        void Learn()
+        {
+            var unaided=trial.paths[0];
+            if(kind!="normal"||learned||learning!=LearningMode.Adaptive)return;
+            var result=trial.scores[0];
+            var last=unaided.Last();
+            float prior=capacity.cap;
+            var reason=capacity.Commit(learning,capacity.Key,last.fault=="",true,last.ms==5500,result.complete,result.peakMm<25,false);
+            learned=true;
+            note=$"仅无助力副本   /   {reason}   /   v{capacity.version}   {prior:F3} → {capacity.cap:F3}    下一试次生效";
+        }
         float time,rate=1;
         int seen=-1;
         int[] views={4,0,1,2,3,8,9,5,6};
@@ -82,6 +97,7 @@ namespace Neuralife.Integration
         {
             if(tab==2&&(side!=0||fit!=1)){side=0;fit=1;ReleaseRig();}
             kind=new[]{"normal","pause","release","timeout","tracking","side","stop","zero"}[scenario];
+            example=scenario;learned=false;
             var raw=BWearSample.Capture(scenario==2);
             if(scenario==3||scenario==5||scenario==6){
                 var d=JsonUtility.FromJson<DualPanel.Snapshot>(System.Text.Encoding.UTF8.GetString(raw));
@@ -89,7 +105,7 @@ namespace Neuralife.Integration
                 foreach(var r in d.recorded)if(r.ms>=2340){if(scenario==5)r.side=1;if(scenario==6)r.command="STOP";}
                 raw=System.Text.Encoding.UTF8.GetBytes(JsonUtility.ToJson(d));
             }
-            trial=ArmTrials.Run(raw,scenario==7?0:.55f,kind,scenario==1?2170:2340,2480);
+            trial=ArmTrials.Run(raw,scenario==7?0:.55f,kind,scenario==1?2170:2340,2480,null,capacity.Start(learning));
         }
         public void BuildPose()
         {
@@ -297,7 +313,18 @@ namespace Neuralife.Integration
                         if(B(1144,60,105,"首个超限"))Seek(Array.FindIndex(bare?run.Bare:run.Rows,f=>!f.balanced));
                     }else T(480,61,side==2?"双侧合成姿态 · 独立骨架":"M 为原始角色   /   S 与 L 为合成比例，独立滑座",16,Dim);
                 }else{
-                    T(28,62,"EX06    /    10 ms 固定仿真步   ·   腕位与手控量单独回放   ·   不换算肌力",16,Aqua);
+                    T(28,62,"EX06   /   10 ms   ·   仅运动代理",15,Aqua);
+                    if(kind!="verified"){
+                        if(B(285,60,145,"画像   "+new[]{"关闭","固定","可适应"}[(int)learning])){
+                            learning=(LearningMode)(((int)learning+1)%3);
+                            if(learning!=LearningMode.Off)capacity.Calibrate(BStudy.Example(0,60,.995f).paths[0],0,true,true);
+                            Compare(example);Seek(235);
+                        }
+                        if(B(438,60,147,"记录正常无助力",learning==LearningMode.Adaptive&&kind=="normal"&&!learned))Learn();
+                        if(B(593,60,85,"回退")){capacity.Undo();Compare(example);Seek(235);}
+                        if(B(686,60,98,"重置画像")){capacity.Reset();learning=LearningMode.Off;Compare(example);Seek(235);}
+                        T(793,61,$"上限 {capacity.cap:F3}",14,Dim);
+                    }
                     if(B(909,60,155,"首次介入"))Seek(Math.Max(0,trial.scores[policy].enter));
                     if(B(1074,60,175,"跳到终止帧"))Seek(Count-1);
                 }
