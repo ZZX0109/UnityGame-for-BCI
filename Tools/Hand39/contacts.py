@@ -80,7 +80,9 @@ def main(folder):
     with (folder/'hits.csv').open('w',newline='') as fp,(folder/'distances.csv').open('w',newline='') as fout:
         log=csv.writer(fp);log.writerow(['pose','kind','a','b','trianglePairsCapped1024'])
         gap=csv.writer(fout);gap.writerow(['pose','kind','surfaceGapMm','a','b'])
-        for file in names:
-            hits,gaps=inspect(file);log.writerows(hits);gap.writerows(gaps);fp.flush()
+        from concurrent.futures import ProcessPoolExecutor
+        with ProcessPoolExecutor(max_workers=4) as pool:
+            for hits,gaps in pool.map(inspect,names):
+                log.writerows(hits);gap.writerows(gaps);fp.flush()
     print('frames',len(names))
 if __name__=='__main__':main(Path(sys.argv[1]))

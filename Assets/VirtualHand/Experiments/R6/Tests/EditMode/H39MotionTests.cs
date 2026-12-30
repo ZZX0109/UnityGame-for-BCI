@@ -15,6 +15,15 @@ public class H39MotionTests
         {
             int pose=H39Motion.Cycle(i/12f,q,a,b,out var wrist);
             p.Pose(q,wrist);
+            if(System.Environment.GetEnvironmentVariable("B39_CHECK_EVERY_POSE")=="1"&&!string.IsNullOrEmpty(H39Tests.Output))
+            {
+                // Preserve this original hand-only wrist stress series (including extreme wrist roll).
+                // Save every frame of the actual dropped-arm wrist test separately from the full-arm turn.
+                p.Prop=pose==9?1:pose==11?2:0;
+                H39DeliveryTests.Geometry(p,"F"+i.ToString("D3"));
+                p.Render(7,false);H39Tests.Photo(p,"F"+i.ToString("D3"));
+                p.Prop=0;
+            }
             var before=p.BoneState();p.Render(5,false);
             CollectionAssert.AreEqual(before,p.BoneState());
             var rig=p.Linkage;
