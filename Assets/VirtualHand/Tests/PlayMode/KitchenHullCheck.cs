@@ -463,6 +463,48 @@ namespace Neuralife.VirtualHand.PlayTests
             return gap;
         }
 
+        // Strict segment / triangle crossings on the unmodified render mesh.
+        // Ignore tangencies and coplanar contacts. A separating support plane
+        // is checked independently in the offline raw mesh report.
+        static int Crossings(MeshFilter source,MeshFilter target)
+        {
+            var p=source.sharedMesh.vertices;
+            var q=target.sharedMesh.vertices;
+            var a=source.sharedMesh.triangles;
+            var b=target.sharedMesh.triangles;
+            for(int i=0;i<p.Length;i++)p[i]=source.transform.TransformPoint(p[i])*1000;
+            for(int j=0;j<q.Length;j++)q[j]=target.transform.TransformPoint(q[j])*1000;
+            var edges=new System.Collections.Generic.HashSet<(int,int)>();
+            for(int i=0;i<a.Length;i++)
+            {
+                int u=a[i],v=a[i%3==2?i-2:i+1];
+                edges.Add(u<v?(u,v):(v,u));
+            }
+            int hits=0;
+            foreach(var (u,v) in edges)
+            {
+                var from=p[u];var dir=p[v]-from;
+                var lo=Vector3.Min(from,p[v]);var hi=Vector3.Max(from,p[v]);
+                for(int j=0;j<b.Length;j+=3)
+                {
+                    var origin=q[b[j]];var one=q[b[j+1]];var two=q[b[j+2]];
+                    if((origin.y<lo.y && one.y<lo.y && two.y<lo.y) ||
+                       (origin.y>hi.y && one.y>hi.y && two.y>hi.y))continue;
+                    var e=one-origin;var f=two-origin;
+                    var n=Vector3.Cross(e,f);
+                    float denom=Vector3.Dot(n,dir);
+                    if(Mathf.Abs(denom)<1e-10f || n.sqrMagnitude<1e-16f)continue;
+                    float t=Vector3.Dot(n,origin-from)/denom;
+                    if(t<=1e-7f || t>=1f-1e-7f)continue;
+                    var d=from-origin+t*dir;
+                    float x=Vector3.Dot(Vector3.Cross(d,f),n)/n.sqrMagnitude;
+                    float y=Vector3.Dot(Vector3.Cross(e,d),n)/n.sqrMagnitude;
+                    if(x>1e-7f && y>1e-7f && x+y<1f-1e-7f)hits++;
+                }
+            }
+            return hits;
+        }
+
         // Only after the scored trajectory and the unmodified rest probes,
         // look behind the top slice. Keep the player camera and all bodies intact.
         static void ObserveStack(MeshFilter[] pieces,Transform board,Camera source)
@@ -658,7 +700,16 @@ namespace Neuralife.VirtualHand.PlayTests
                         Debug.Log($"[SliceSupport] zEndMm={piece.sharedMesh.bounds.max.z*1000:F4} sleeping={c.attachedRigidbody.IsSleeping()} downwardProbeMm=0.5 contacts={string.Join(" / ",supports)}");
                     }
                 }
-                if(rest)ObserveStack(piecesAtRest,board,menu.lab.experimentCamera);
+                if(rest)
+                {
+                    ObserveStack(piecesAtRest,board,menu.lab.experimentCamera);
+                    int hits=0;
+                    foreach(var x in piecesAtRest)
+                    foreach(var y in piecesAtRest)
+                        if(x!=y)hits+=Crossings(x,y);
+                    Debug.Log($"[SliceSkin] strictEdgeCrossings={hits}");
+                    Assert.Zero(hits,"Detached slice meshes intersect at rest");
+                }
                 R19.PhysicalGraspLabScenePlayModeTests.CaptureScene(menu.lab.experimentCamera,
                     System.Environment.GetEnvironmentVariable("NEURALIFE_FINE_PINCH_EVIDENCE_DIR"),
                     chords?"cut-chord-final.png":rays?"cut-ray-final.png":"cut-point-final.png");
