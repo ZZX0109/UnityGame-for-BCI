@@ -10,6 +10,101 @@ namespace Neuralife.VirtualHand
 {
     public sealed class DailyGripGuardTests
     {
+        // A pair can share the timestamp, dynamic update and revision.
+        // Windows are unions of observed rows, never a sort by clock alone.
+        [TestCase(208, false, false)]
+        [TestCase(320, true, false)]
+        [TestCase(2560, true, true)]
+        public void CaptureKeepsFirstAndLastCauseOnce(int end, bool second, bool sustained)
+        {
+            string prefix=System.IO.Path.Combine(System.IO.Path.GetTempPath(),Guid.NewGuid().ToString("N"));
+            string file=prefix+"-0001.jsonl";
+            var trace=new DailyInteraction.Trace(prefix);
+            try
+            {
+                for (int i=0;i<=end;i++)
+                {
+                    double now=i/128d;
+                    for (int side=0;side<2;side++)
+                    {
+                        bool initial=i==128 && side==0;
+                        bool other=second && side==1 && (sustained?i>=224 && i<=end-64:i==224);
+                        trace.Add(new DailyInteraction.Snapshot {now=now,dyn=i,side=side,
+                            phase="sample",revision=i,signal=initial?"Partial":other?"SupportWeak":null});
+                    }
+                    trace.Poll(now,null,true);
+                }
+                Assert.False(System.IO.File.Exists(file),"Writing during a hold");
+                trace.Write(end/128d,null,"stop");
+                int previous=-1,count=0,first=0,last=0,missing=0;
+                foreach(var line in System.IO.File.ReadLines(file))
+                {
+                    var row=JsonUtility.FromJson<DailyInteraction.Snapshot>(line);
+                    int serial=(int)row.dyn*2+row.side;
+                    if(count==0)Assert.AreEqual(128,serial,"First cause pre-roll lost");
+                    if(previous>=0)
+                    {
+                        Assert.Greater(serial,previous,"Repeated or reordered capture");
+                        if(serial>previous+1)
+                        {
+                            Assert.True(sustained && previous>=192*2+1 && serial<=(end-128)*2);
+                            missing+=serial-previous-1;
+                        }
+                    }
+                    if(row.signal=="Partial")first++;
+                    if(row.signal=="SupportWeak" && row.dyn==(sustained?end-64:224))last++;
+                    previous=serial;
+                    count++;
+                }
+                Assert.AreEqual(1,first);
+                Assert.AreEqual(second?1:0,last);
+                Assert.AreEqual(end*2+1,previous);
+                Assert.AreEqual(2*(end-64+1),count+missing);
+                if(sustained)Assert.Greater(missing,0);
+                else Assert.Zero(missing);
+            }
+            finally { if(System.IO.File.Exists(file))System.IO.File.Delete(file); }
+        }
+
+        [Test]
+        public void WindowRetainsDistinctPhasesAndSubsequentPreRoll()
+        {
+            string prefix=System.IO.Path.Combine(System.IO.Path.GetTempPath(),Guid.NewGuid().ToString("N"));
+            var trace=new DailyInteraction.Trace(prefix);
+            try
+            {
+                for(int i=0;i<=12;i++)
+                {
+                    double now=i/8d;
+                    foreach(var phase in new[]{"physics","sample"})
+                        trace.Add(new DailyInteraction.Snapshot {now=now,dyn=i,phase=phase,
+                            signal=phase=="sample" && (i==4 || i==8)?"Bound":null});
+                    // Flush before the next signal at the same clock value.
+                    if(i==7)trace.Poll(1,null,false);
+                    if(i==12)trace.Poll(now,null,false);
+                }
+                foreach(string tag in new[]{"0001","0002"})
+                {
+                    var rows=System.IO.File.ReadAllLines(prefix+"-"+tag+".jsonl");
+                    Assert.AreEqual(tag=="0001"?16:18,rows.Length);
+                    var a=JsonUtility.FromJson<DailyInteraction.Snapshot>(rows[0]);
+                    var b=JsonUtility.FromJson<DailyInteraction.Snapshot>(rows[1]);
+                    Assert.AreEqual(tag=="0001"?0:4,a.dyn);
+                    Assert.AreEqual(a.dyn,b.dyn);
+                    Assert.AreEqual("physics",a.phase);
+                    Assert.AreEqual("sample",b.phase);
+                }
+            }
+            finally
+            {
+                foreach(string tag in new[]{"0001","0002"})
+                {
+                    var file=prefix+"-"+tag+".jsonl";
+                    if(System.IO.File.Exists(file))System.IO.File.Delete(file);
+                }
+            }
+        }
+
         [TestCase(1,0,2,1,"左手杯子已脱手 · 目标偏差过大")]
         [TestCase(2,1,1,0,"右手奶壶已脱手 · 目标偏差过大")]
         public void OtherHandReleasePreservesCauseAndDeadline(int id,int side,int other,int peer,string expected)
