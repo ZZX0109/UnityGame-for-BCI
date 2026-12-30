@@ -65,9 +65,16 @@ namespace Neuralife.Rehab.Tests
                 var stage=camera.transform.parent;
                 Assert.IsEmpty(stage.GetComponentsInChildren<Collider>(true));
                 Assert.IsEmpty(stage.GetComponentsInChildren<Rigidbody>(true));
-                var skins=stage.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                // Atlas is skinned. The chair's open-pose Elena hands use
+                // MeshFilter and MeshRenderer, just as on the original rider.
+                var renderers=stage.GetComponentsInChildren<Renderer>(true);
                 foreach (var label in new[]{"Performance","Portrait","Elena_L","Elena_R"})
-                    Assert.True(skins.Any(s=>s.name==label && s.enabled && s.sharedMesh && s.sharedMesh.vertexCount>1000),label);
+                {
+                    var item=renderers.Single(r=>r.name==label);
+                    var mesh=item is SkinnedMeshRenderer body ? body.sharedMesh : item.GetComponent<MeshFilter>().sharedMesh;
+                    Assert.True(item.enabled && item.gameObject.activeInHierarchy && mesh && mesh.vertexCount>1000,label);
+                    Debug.Log($"[M01] {label} {item.GetType().Name} vertices={mesh.vertexCount}");
+                }
                 Transform Bone(string name)=>stage.GetComponentsInChildren<Transform>(true).Single(t=>t.name==name);
                 var left=Bone("foot_l");
                 var right=Bone("foot_r");

@@ -138,7 +138,7 @@ namespace Neuralife.Rehab
             handLight = lamp.AddComponent<Light>();
             handLight.type = LightType.Directional;
             handLight.cullingMask = handCamera.cullingMask;
-            handLight.intensity = 1.38f;
+            handLight.intensity = .60f;
             handLight.enabled = false;
         }
 
