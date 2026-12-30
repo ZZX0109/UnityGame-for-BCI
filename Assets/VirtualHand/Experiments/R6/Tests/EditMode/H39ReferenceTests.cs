@@ -4,7 +4,7 @@ using System.Linq;
 using UnityEngine;
 using NUnit.Framework;
 using Neuralife.Integration;
-using Neuralife.VirtualHand;
+
 
 public class H39ReferenceTests
 {

@@ -1,3 +1,4 @@
+import math
 from pathlib import Path
 import numpy as np
 def parts(path):
@@ -52,3 +53,38 @@ def circles(v,f):
             if not len(pts):break
         if len(pts)>=10:out.append([y,z,rad,pts[:,0].min(),pts[:,0].max(),len(pts)])
     return np.array(out)
+def pinset(ps,g):
+    B=basis(*ps[g[1]])
+    fits=[]
+    for id in g:
+        v,f=ps[id]
+        fits.append(circles(v@B,f))
+    def near(j,y,z,r=1.6):
+        cand=[a for a in fits[j] if abs(a[2]-r)<.06]
+        return min(cand,key=lambda a:np.linalg.norm(a[:2]-[y,z]))
+    def pt(j,y,z,r=1.6):
+        a=near(j,y,z,r);return complex(*a[:2])
+    P=pt(1,21,-35);Q=pt(3,9,-37)
+    b=pt(1,35,-45);c=pt(3,24,-45)
+    D=pt(3,36,-51);E=pt(4,3,-54);F=pt(5,15,-57)
+    G=pt(2,4,-54)
+    H=pt(5,-10,-91,.95)
+    I=pt(6,5,-100)
+    x=np.mean(near(1,21,-35)[3:5])
+    return B,x,[P,Q,b,c,D,E,F,G,H,I],fits
+
+def circle(a,b,r,s,sign):
+    u=(b-a)/abs(b-a)
+    x=(r*r-s*s+abs(b-a)**2)/(2*abs(b-a))
+    return a+u*(x+1j*np.sign(sign)*math.sqrt(max(0,r*r-x*x)))
+def solve(points,degrees):
+    p,q,b,c,d,e,f,g,h,i=points
+    def close(a,b,t,u,v):return circle(u,v,abs(t-a),abs(t-b),((t-a)/(b-a)).imag)
+    k=np.exp(1j*math.radians(degrees))
+    B=p+k*(b-p)
+    C=close(b,q,c,B,q)
+    D=q+(d-q)*(C-q)/(c-q);E=B+(e-b)*(C-B)/(c-b)
+    F=close(d,e,f,D,E)
+    G=D+(g-d)*(F-D)/(f-d);H=E+(h-e)*(F-E)/(f-e)
+    I=close(g,h,i,G,H)
+    return [p,q,B,C,D,E,F,G,H,I]
