@@ -468,8 +468,14 @@ namespace Neuralife.VirtualHand.Experiments.PhysicalGrasp
                     break;
                 default:return false;
             }
-            return arms.TrySetJointAngles(side,a,out _,out _) &&
-                (cue!=SideCue.Upright || arms.TrySetHandControls(side,OpenSide));
+            if(!arms.TrySetJointAngles(side,a,out _,out _))return false;
+            if(cue!=SideCue.Upright)return true;
+            if(!arms.TrySetHandControls(side,OpenSide))return false;
+            // Choose the calibrated mapping only after both commands are
+            // admitted. Subsequent wrist updates must retain it through release.
+            var sampler=lab.ManualSampler(side);
+            if(sampler && sampler.handDriver) sampler.handDriver.BeginCalibratedSideGrip();
+            return true;
         }
 
         void DrawCues(SeatedHandSide side)

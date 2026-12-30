@@ -533,6 +533,23 @@ namespace Neuralife.VirtualHand
         internal bool RetryBlockedPad { get; set; }
         internal bool FreeWrapJoints { get; set; }
         internal bool SideGripWrap { get; set; }
+        // A side-cue sequence is authored against the live index. Free wrist
+        // approaches instead keep a stable, open index reference. Keep the
+        // wrist sweep enabled in both modes, independently for each hand.
+        bool calibratedSideGrip;
+        bool FreeSideWrap => SideGripWrap && !calibratedSideGrip;
+
+        internal void BeginCalibratedSideGrip()
+        {
+            // Changing the opposition frame under load would move a pad without
+            // a sweep. Enter only from the unloaded neutral pose of this desk.
+            if (!SideGripWrap || calibratedSideGrip || SlidingSurface || loadedArch.HasValue ||
+                _nativeOppositionControl < 0 || _current[_nativeOppositionControl] != .5f ||
+                (wrapArch.HasValue && wrapArch.Value != MeanArch(_current))) return;
+            calibratedSideGrip = true;
+            wrapArch = null;
+            _blockedFingerGeometry = null;
+        }
         internal const float DesktopGraspPenetrationToleranceM = 0.00035f;
         internal ElenaSkinContactSampler GraspDeskSampler { get; set; }
         internal GraspGeometryTarget SlidingSurface { get; set; }
@@ -820,7 +837,7 @@ namespace Neuralife.VirtualHand
                 return;
             // An MCP drives both a finger and the shared palm arch. Resolve
             // the digits first so a loaded web does not lock all four MCPs.
-            if (SideGripWrap && !loadedArch.HasValue)
+            if (FreeSideWrap && !loadedArch.HasValue)
                 wrapArch ??= MeanArch(_current);
             Array.Copy(_current, _target, _current.Length);
             for (int first = 0; first < _current.Length; first += 4)
@@ -871,7 +888,7 @@ namespace Neuralife.VirtualHand
                 // On the formal pouring desk, the web can reach the rim before
                 // a distal pad. Let each unblocked channel use only the remaining
                 // requested excursion, subject to the same full-skin sweep.
-                if (safe < 1f && (SideGripWrap || tripod || closingWrap || (hasPadOffsets && SlidingSurface && !rolling)))
+                if (safe < 1f && (FreeSideWrap || tripod || closingWrap || (hasPadOffsets && SlidingSurface && !rolling)))
                     MoveAlongFreeJoints(first, requested, clearance);
                 else if (SlidingSurface && (safe < 1f || rolling))
                     SlideAtContact(first, requested, clearance, rolling);
@@ -883,7 +900,7 @@ namespace Neuralife.VirtualHand
                     MoveAlongFreeJoints(first, requested, clearance);
                 // Only an unloaded cylindrical approach can share the web
                 // between thumb and index. No new controls during release.
-                if (first == 4 && SideGripWrap && requested[4] > _target[4] &&
+                if (first == 4 && FreeSideWrap && requested[4] > _target[4] &&
                     requested[0] >= _current[0] && requested[1] >= _current[1] &&
                     requested[3] <= _target[3] && _target[3] < .5f &&
                     GraspDeskSampler.UnloadedDeskHand())
@@ -896,7 +913,7 @@ namespace Neuralife.VirtualHand
                 inputArc = 0;
             }
             bool moved = !_current.SequenceEqual(_target);
-            if (wrapArch.HasValue && SideGripWrap && !loadedArch.HasValue)
+            if (wrapArch.HasValue && FreeSideWrap && !loadedArch.HasValue)
             {
                 float prior = wrapArch.Value;
                 float desiredArch = MeanArch(_target);
@@ -1494,7 +1511,7 @@ namespace Neuralife.VirtualHand
             // In a cylindrical wrap the index moves independently around the
             // object. Keep the index reference stable while still evaluating
             // the live thumb chain, including its CMC/MCP/IP controls.
-            Vector3 indexVector = (SideGripWrap && _hasNativeThumbOppositionReference
+            Vector3 indexVector = (FreeSideWrap && _hasNativeThumbOppositionReference
                 ? _openIndexInThumbBasis : basis.InverseTransformPoint(_nativeIndexEndpoint.position)) - pivot;
             if (thumbVector.sqrMagnitude < 1e-8f || indexVector.sqrMagnitude < 1e-8f) return;
 
