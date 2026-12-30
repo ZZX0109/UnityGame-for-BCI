@@ -79,7 +79,8 @@ namespace Neuralife.VirtualHand
         }
 
         internal static bool ReadPair(TextReader reader, BareHandJointFrame left,
-                                      BareHandJointFrame right, out Pose head)
+                                      BareHandJointFrame right, out Pose head,
+                                      StreamTime.ManualHandStreamClock clock = null)
         {
             head = default;
             string a = reader.ReadLine(), b = reader.ReadLine();
@@ -88,7 +89,7 @@ namespace Neuralife.VirtualHand
             var l = JsonUtility.FromJson<BareHandDualArmRig.ContactFrame>(a);
             var r = JsonUtility.FromJson<BareHandDualArmRig.ContactFrame>(b);
             if (l == null || r == null || l.side != "Left" || r.side != "Right" ||
-                l.frame != r.frame || l.time != r.time || l.time < 0 || double.IsInfinity(l.time) ||
+                l.frame != r.frame || l.time != r.time || l.time < 0 || !DailyGripGuard.Finite(l.time) ||
                 l.time <= left.UpdatedAt || !Valid(l) || !Valid(r))
                 throw new InvalidDataException("Mismatched or non-monotone hand pair");
             head = l.head;
@@ -96,6 +97,9 @@ namespace Neuralife.VirtualHand
             if (!(head.position.sqrMagnitude < float.PositiveInfinity && norm > 1e-8f && norm < float.PositiveInfinity))
                 throw new InvalidDataException("Invalid head pose");
             head.rotation = Quaternion.Normalize(head.rotation);
+            // Advance only on a validated pair and before the provider polls.
+            // Use the raw interval, never the clamped display interval.
+            clock?.Advance(l.time);
             Load(l, left);
             Load(r, right);
             return true;

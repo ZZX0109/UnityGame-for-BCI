@@ -112,6 +112,37 @@ namespace Neuralife.VirtualHand
             Assert.AreEqual(26,b.ValidJointCount);
         }
 
+        [Test]
+        public void ReplayClockExpiresOnRecordedGapOnly()
+        {
+            var clock=new StreamTime.ManualHandStreamClock();
+            var stream=new StreamTime.SegmentController(clock,.25);
+            var l=new BareHandJointFrame();
+            var r=new BareHandJointFrame();
+            void Pair(double at)
+            {
+                var f=new BareHandDualArmRig.ContactFrame
+                {
+                    head=Pose.identity, time=at, side="Left",
+                    valid=new bool[26], tracked=new Pose[26]
+                };
+                var left=JsonUtility.ToJson(f);
+                f.side="Right";
+                using var reader=new StringReader(left+"\n"+JsonUtility.ToJson(f));
+                Assert.True(DailyInput.ReadPair(reader,l,r,out _,clock));
+                Assert.AreEqual(at,clock.Now,1e-9);
+            }
+            Pair(1);
+            Assert.True(stream.TryOpen("test","replay"));
+            Pair(1.02);
+            Assert.AreEqual(StreamTime.SegmentState.Open,stream.CheckTimeout());
+            Assert.True(stream.Touch());
+            Assert.Throws<InvalidDataException>(()=>Pair(1.01));
+            Assert.AreEqual(1.02,clock.Now,1e-9);
+            Pair(1.32);
+            Assert.AreEqual(StreamTime.SegmentState.TimedOut,stream.CheckTimeout());
+        }
+
         static string Recording()
         {
             var file = Environment.GetEnvironmentVariable("NEURALIFE_CONTACT_REPLAY");

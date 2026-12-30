@@ -72,6 +72,7 @@ namespace Neuralife.VirtualHand
         int variant, steps;
         float originalDelta;
         double previousTime = double.NaN;
+        StreamTime.ManualHandStreamClock replayClock;
         bool paused, positioned;
         bool playbackStopped;
 
@@ -155,6 +156,14 @@ namespace Neuralife.VirtualHand
             Host = pipeline.AddComponent<VirtualHandHost>();
             Host.UseColliderSurfaceContacts();
             input = new DailyInput(Offline ? left : source.Left, Offline ? right : source.Right, Offline);
+            // A blocked renderer must not introduce a gap in an offline stream.
+            // A gap in the recording itself must still expire the provider.
+            // Live XR continues to use the provider's monotonic system clock.
+            if (Offline)
+            {
+                replayClock = new StreamTime.ManualHandStreamClock();
+                provider.SetStreamClock(replayClock);
+            }
             Host.AuthorizeDeterministicReplayContacts(Offline);
             Host.SetTrackedSource(input, trustedDevice: !Offline);
             // Defer the initial bench until the first head pose, even for small
@@ -220,7 +229,7 @@ namespace Neuralife.VirtualHand
             {
                 try
                 {
-                    if (DailyInput.ReadPair(reader,left,right,out var pose))
+                    if (DailyInput.ReadPair(reader,left,right,out var pose,replayClock))
                     {
                         head = pose;
                         // Pace offline simulation by the source interval, independent
