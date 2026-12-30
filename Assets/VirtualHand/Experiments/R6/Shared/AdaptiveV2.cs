@@ -34,7 +34,12 @@ namespace Neuralife.Integration
         bool approach;
         float quietLo,quietHi;
         float elevation;
-        public void Halt(string reason){foreach(var a in axes)a.Reset(reason);Limited=allow=false;}
+        public void Halt(string reason){
+            foreach(var a in axes)a.Reset(reason);
+            Limited=allow=approach=settle=held=false;
+            nearPlane=observed=0;descentRate=noiseEnvelope=quietLo=quietHi=0;
+            lastGoal=tangent=projected=Vector3.zero;
+        }
         public static Vector3 Project(Vector3 active,Vector3 separation,float slip,bool recovery)
         {
             if(slip<.0035f&&!recovery)return active;
@@ -136,12 +141,16 @@ namespace Neuralife.Integration
                 Mathf.Lerp(a.progress,Mathf.Clamp(a.own/previous,-.2f,.25f),.45f):0;
             bool lowering=Stage>=2&&held&&j==1&&error<0;
             bool stationary=held&&j<3&&a.progress<.025f;
-            bool delayed=d>entry&&a.progress<(lowering?.090f:.078f)||stationary&&d>exit;
+            // During finger pre-shaping, let voluntary closure continue if the
+            // previous movement alone is already reducing the remaining error.
+            bool shaping=Stage>=2&&j>=3;
+            float slow=shaping?.045f:lowering?.090f:.078f;
+            bool delayed=d>entry&&a.progress<slow||stationary&&d>exit;
             if(Stage>=2&&j>=3&&phase>=5)delayed=false;
             a.behind=delayed?a.behind+1:0;
             bool prior=a.on;
             if(a.behind>=6&&d>entry)a.on=true;
-            if((Stage>=2&&j>=3&&phase>=5)||d<exit||a.progress>(lowering?.097f:.09f))a.on=false;
+            if((Stage>=2&&j>=3&&phase>=5)||d<exit||a.progress>(shaping?.055f:lowering?.097f:.09f))a.on=false;
             a.why=a.on?(prior?"lag":"60ms"):prior?"recovered":a.gain>0?"fade":"observe";
             float cap=Mathf.Clamp(Cap,0,.55f);
             if(Stage>=3&&j<3&&OffMm>1&&Mathf.Abs(tangent[j])<.1f)cap*=.75f;
