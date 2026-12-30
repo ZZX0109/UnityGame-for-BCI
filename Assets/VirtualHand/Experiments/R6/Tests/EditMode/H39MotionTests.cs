@@ -21,7 +21,7 @@ public class H39MotionTests
             for(int k=0;k<4;k++)
             {
                 var s=rig.Chains[k];range[k]=Mathf.Max(range[k],s.Angle);
-                stats.AppendLine(FormattableString.Invariant($"{i},{pose},{k},{s.Angle:F4},{s.Residual:F4},{s.HoleError:F6},{s.LengthError:F6},{s.Stroke:F3},{s.Valid},{rig.CableMm[0]:F3},{rig.CableMm[1]:F3},{rig.CableMm[2]:F3},{rig.Triangles},{rig.Draws}"));
+                stats.AppendLine(System.FormattableString.Invariant($"{i},{pose},{k},{s.Angle:F4},{s.Residual:F4},{s.HoleError:F6},{s.LengthError:F6},{s.Stroke:F3},{s.Valid},{rig.CableMm[0]:F3},{rig.CableMm[1]:F3},{rig.CableMm[2]:F3},{rig.Triangles},{rig.Draws}"));
             }
             travel=Mathf.Max(travel,Mathf.Abs(rig.CableTravelMm[0]));
             if(i%12==11)
