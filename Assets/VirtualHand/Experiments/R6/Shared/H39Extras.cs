@@ -1,0 +1,81 @@
+using UnityEngine;
+
+namespace Neuralife.Integration
+{
+    public sealed partial class H39Mount
+    {
+        public float[] CableMm=new float[3];
+        public float[] CableTravelMm=new float[3];
+        public float ThumbSpread,ThumbFlex;
+        readonly float[] neutralCable=new float[3];
+        public bool ShowRuler;
+        Mesh RoundSection()
+        {
+            int n=Level==0?10:Level==1?7:5;
+            var v=new Vector3[2*n];var f=new int[12*n-12];int k=0;
+            for(int i=0;i<n;i++)
+            {
+                var a=i*2*Mathf.PI/n;
+                v[i]=new Vector3(.5f*Mathf.Cos(a),.5f*Mathf.Sin(a),-.5f);v[i+n]=v[i]+Vector3.forward;
+                int j=(i+1)%n;
+                f[k++]=i;f[k++]=j;f[k++]=j+n;f[k++]=i;f[k++]=j+n;f[k++]=i+n;
+                if(i>0&&i<n-1){f[k++]=0;f[k++]=j;f[k++]=i;f[k++]=n;f[k++]=i+n;f[k++]=j+n;}
+            }
+            var mesh=new Mesh{name="H39 axle",vertices=v,triangles=f};
+            mesh.RecalculateNormals();return mesh;
+        }
+        static readonly int[] pulleys={34,36,38};
+        void Thumb(bool draw)
+        {
+            var a=Fingers[4,0].position;var b=Fingers[4,1].position;var c=Fingers[4,2].position;
+            var tip=Fingers[4,3].position;
+            var radial=Frame*Vector3.left*S;
+            var above=Frame*Vector3.up;
+            var outward=(radial+.32f*above).normalized;
+            var q=Quaternion.LookRotation(c-b,outward);
+            var r=Quaternion.LookRotation(tip-c,outward);
+            ThumbSpread=Vector3.SignedAngle(Frame*Vector3.forward,b-a,above)*S;
+            ThumbFlex=Vector3.Angle(c-b,tip-c);
+            var socket=(b+c)/2;
+            var cap=c+(tip-c)*.49f+r*Vector3.up*.006f;
+            var axle=Frame*Vector3.right;
+            if(draw)
+            {
+                Cad(35,teal,socket,q,.95f);Cad(39,steel,socket,q,.95f);
+                Cad(32,shell,cap,r,.96f);
+            }
+            for(int k=0;k<3;k++)
+            {
+                var drum=Centre+Frame*new Vector3(S*(-.028f+k*.008f),.013f,-.024f);
+                var feed=drum+above*.0061f;
+                var eye=Centre+Frame*new Vector3(S*(-.038f+k*.003f),.008f,.005f+k*.004f);
+                var guide=socket+q*new Vector3(S*(k-1)*.006f,.013f,0);
+                var ferrule=cap+r*new Vector3(S*(k-1)*.006f,.011f,0);
+                float length=1000*((feed-eye).magnitude+(eye-guide).magnitude+(guide-ferrule).magnitude);
+                if(!draw){neutralCable[k]=length;continue;}
+                CableMm[k]=length;CableTravelMm[k]=length-neutralCable[k];
+                string id="Cable"+k;
+                Cad(pulleys[k],k==1?ink:amber,drum,Frame*Quaternion.AngleAxis(S*CableTravelMm[k]/6.1f*Mathf.Rad2Deg,Vector3.right),.34f);
+                Pin(id+" hub",drum,axle,.006f,.0016f);
+                Rod(id+" riser",drum,drum-above*.009f,.003f,ink);
+                Rod(id+" route",feed,eye,.00125f,amber);
+                Rod(id+" exit",eye,guide,.0013f,amber);
+                Rod(id+" end",guide,ferrule,.0013f,amber);
+                Rod(id+" guide",guide,guide-q*Vector3.up*.005f,.0028f,ink);
+                Rod(id+" clamp",ferrule,ferrule-r*Vector3.up*.005f,.0028f,teal);
+            }
+        }
+        partial void Extras(int count,bool arm)
+        {
+            if(count>=5)Thumb(true);
+            if(arm)Arm();
+            if(!ShowRuler)return;
+            for(int i=0;i<10;i++)
+            {
+                var start=Palm.position+Frame*new Vector3(-.095f,0,.04f+i*.01f);
+                Box("10mm "+i,start,start+Frame*Vector3.forward*.01f,.006f,.002f,Frame*Vector3.up,i%2==0?teal:shell);
+            }
+        }
+        partial void Arm();
+    }
+}

@@ -60,6 +60,7 @@ namespace Neuralife.Integration
             var f=(Fingers[1,0].position-Palm.position).normalized;
             var u=Vector3.Cross(S*(Fingers[0,0].position-Fingers[3,0].position),f).normalized;
             basis=Quaternion.Inverse(Palm.rotation)*Quaternion.LookRotation(f,u);
+            Thumb(false);
             rig=new GameObject(left?"B39 Left":"B39 Right");
             try
             {
@@ -111,7 +112,7 @@ namespace Neuralife.Integration
         {
             if(!sections.TryGetValue(name,out var m))
             {
-                m=BBrace.Section(name=="pin"?1:name=="cuff"?2:0);
+                m=name=="pin"?RoundSection():BBrace.Section(name=="cuff"?2:0);
                 sections.Add(name,m);
             }
             return m;

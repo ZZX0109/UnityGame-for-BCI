@@ -28,11 +28,12 @@ namespace Neuralife.Integration
 #endif
         public readonly BBrace Brace;
         public readonly H39Mount Linkage;
+        public int Station=-1;
         public readonly RenderTexture Image;
         public const int Layer=31;
         public const string Label="Elena FF   /   右臂   ·   代理件   ·   仅仿真";
         public static readonly string[] Gestures={"张手","转腕","食指弯曲","柱握","松开"};
-        public static readonly string[] Modes={"裸手","旧代理","旧轴线","实件食指","检查食指"};
+        public static readonly string[] Modes={"裸手","旧代理","旧轴线","实件食指","检查食指","五指","五指检查"};
 
         Transform Copy(Transform t)
         {
@@ -138,11 +139,18 @@ namespace Neuralife.Integration
             camera.transform.rotation=Quaternion.LookRotation(focus-camera.transform.position,
                 frame*(seated?Vector3.forward:Vector3.up));
             camera.fieldOfView=seated?35:31;
+            if(Station>=0&&Station<4)
+            {
+                var dir=Station==0?Vector3.up:Station==1?Vector3.down:Station==2?Vector3.left:Vector3.right;
+                var a=elena.position+Linkage.Frame*Vector3.forward*.095f;
+                camera.transform.position=a+Linkage.Frame*dir*.49f;
+                camera.transform.rotation=Quaternion.LookRotation(a-camera.transform.position,Linkage.Frame*(Station<2?Vector3.forward:Vector3.up));
+            }
             try
             {
                 foreach(var r in skin)r.enabled=mode!=2;
                 Brace.Visible(mode==1||mode==2,mode==2);
-                if(mode>=3)Linkage.Update(1,mode==4);
+                if(mode>=3)Linkage.Update(mode>=5?5:1,mode==4||mode==6);
                 camera.Render();
             }
             finally
