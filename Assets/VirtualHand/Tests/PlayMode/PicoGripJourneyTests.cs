@@ -1332,7 +1332,11 @@ namespace Neuralife.VirtualHand.PlayTests
                     }
                     // Only the explicit host-stall test delays the runner. Keep
                     // every recorded timestamp, applied impulse and pose unchanged.
-                    if(stallHost && k==91)System.Threading.Thread.Sleep(300);
+                    if(stallHost && k==91)
+                    {
+                        stallHost=false;
+                        System.Threading.Thread.Sleep(300);
+                    }
                     if(k==89 && strikes==0 && (action==Action.Focus || action==Action.Impact || action==Action.ModerateImpact))
                     {
                         strikes=1;firstStrike=k;
