@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using Neuralife.VirtualHand.Interaction;
 using Neuralife.VirtualHand.Interaction.Grasp.Preview;
+using Neuralife.VirtualHand.Interaction.Manipulation;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -1163,7 +1164,9 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
                     binding.AnchorBody.MovePosition(drive.position);
                     binding.AnchorBody.MoveRotation(drive.rotation);
                     binding.PositionErrorM = Vector3.Distance(body.position, desired.position);
-                    binding.AngularErrorDeg = Quaternion.Angle(body.rotation, desired.rotation);
+                    // Keep small physical tracking errors visible, using the same shortest arc
+                    // as the palm diagnostics even for opposite quaternion signs.
+                    binding.AngularErrorDeg = PalmRelativePoseSample.GeodesicAngleRad(body.rotation, desired.rotation) * Mathf.Rad2Deg;
                     binding.SlipM = binding.PositionErrorM;
                     binding.MaxObservedSlipM = Mathf.Max(binding.MaxObservedSlipM, binding.SlipM);
 
@@ -1240,7 +1243,7 @@ namespace Neuralife.VirtualHand.Interaction.Grasp.Physics
             if(distance<=b.Profile.maxSlipM)return true;
             b.SlipM=b.PositionErrorM=distance;
             b.MaxObservedSlipM=Mathf.Max(b.MaxObservedSlipM,distance);
-            b.AngularErrorDeg=Quaternion.Angle(b.Profile.body.rotation,b.DesiredPose.rotation);
+            b.AngularErrorDeg=PalmRelativePoseSample.GeodesicAngleRad(b.Profile.body.rotation,b.DesiredPose.rotation)*Mathf.Rad2Deg;
             DropBinding(b,Finite(distance)?PhysicalGraspTerminal.SlipDropped:PhysicalGraspTerminal.InvalidPhysicsDropped,
                 Finite(distance)?PhysicalGraspRefusal.SlipExceeded:PhysicalGraspRefusal.PhysicsStateInvalid,
                 "post-solver body outside last committed target");
