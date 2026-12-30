@@ -36,7 +36,7 @@ def classify(a,b):
     if a.startswith('skin') or b.startswith('skin'):
         hardware=b if a.startswith('skin') else a
         if hardware.startswith(('Q39','skin')):return None
-        return 'lining' if any(k in hardware for k in ('liner','pad','lining','strap')) else 'skin'
+        return 'lining' if any(k in hardware for k in ('liner','pad','lining','strap','soft')) else 'skin'
     if a.startswith('Q39') or b.startswith('Q39'):
         return 'target' if not (a.startswith('Q39') and b.startswith('Q39')) else None
     if site(a)==site(b):return 'local_joint_review'

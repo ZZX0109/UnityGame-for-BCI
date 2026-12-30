@@ -37,7 +37,7 @@ namespace Neuralife.Integration
             ThumbSpread=Vector3.SignedAngle(Frame*Vector3.forward,b-a,above)*S;
             ThumbFlex=Vector3.Angle(c-b,tip-c);
             var socket=(b+c)/2+q*Vector3.up*.008f;
-            var cap=c+(tip-c)*.49f+r*Vector3.up*.014f;
+            var cap=c+(tip-c)*.49f+r*Vector3.up*.0175f;
             var axle=Frame*Vector3.right;
             if(draw)
             {

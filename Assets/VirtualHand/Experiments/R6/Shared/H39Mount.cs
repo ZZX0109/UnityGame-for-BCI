@@ -157,7 +157,16 @@ namespace Neuralife.Integration
             if(!chain.Solve(Mathf.Max(0,demand)))
             {Fault="超出适配范围 · "+(index+1)+" / "+chain.Fault;return;}
             var basisNow=bone*Quaternion.AngleAxis(-chain.Angle,Vector3.right);
-            var origin=b+normal*(index==3?.0175f:index==2?.0165f:.015f)-basisNow*H39Chain.Point(chain.Solved[8]);
+            // Separate the pinky from the ring link when it bends alone.
+            float lateral=index==3?.004f:index==1?-.002f:index==2?.001f:0;
+            float spacer=index==3?.020f:index==2?.0205f:.015f;
+            if(index==3)
+            {
+                var other=Fingers[2,1].position-Fingers[2,0].position;
+                lateral+=.007f*Mathf.InverseLerp(18,42,Vector3.Angle(other,dir));
+            }
+            var seat=b+normal*spacer+S*lateral*(Frame*Vector3.right);
+            var origin=seat-basisNow*H39Chain.Point(chain.Solved[8]);
             Vector3 PinAt(int j)=>origin+basisNow*H39Chain.Point(chain.Solved[j]);
             int[] ids=chain.Ids;
             for(int k=0;k<7;k++)
@@ -168,6 +177,7 @@ namespace Neuralife.Integration
                 Cad(ids[k],k==0||k==5?shell:k==1||k==6?teal:k==4?amber:steel,where,q);
             }
             var tag="D"+index+" ";
+            Box(tag+"liner",b+normal*.008f,seat,.012f,.010f,dir,pad);
             var original=Frame*Quaternion.AngleAxis(-S*chain.Yaw,Vector3.up);
             chain.Stroke=0;
             for(int j=0;j<2;j++)

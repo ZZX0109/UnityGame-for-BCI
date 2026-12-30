@@ -179,6 +179,37 @@ namespace Neuralife.Integration
         }
         public Matrix4x4[] BoneState()=>tracked.Select(t=>t.localToWorldMatrix).ToArray();
 
+        public void ReachAcross(float degrees)
+        {
+            var upper=Linkage.Upper;
+            upper.rotation=Quaternion.AngleAxis(Left?degrees:-degrees,Vector3.up)*upper.rotation;
+        }
+        public void PairView(BWearPreview partner,bool worn)
+        {
+            if(partner.Left==Left)throw new System.ArgumentException("Two distinct sides required");
+            try
+            {
+                foreach(var p in new[]{this,partner})
+                {
+                    foreach(var s in p.skin)s.enabled=true;
+                    p.armBody.enabled=true;
+                    if(worn)p.Linkage.Update(5,false,true);
+                    if(p.Prop>0)p.Linkage.DrawReference(p.Prop);
+                }
+                var c=(Linkage.Upper.position+partner.Linkage.Upper.position)/2+new Vector3(0,-.10f,.22f);
+                camera.transform.position=c+new Vector3(.14f,.64f,1.08f);
+                camera.transform.rotation=Quaternion.LookRotation(c-camera.transform.position,Vector3.up);
+                camera.fieldOfView=40;camera.Render();
+            }
+            finally
+            {
+                foreach(var p in new[]{this,partner})
+                {
+                    foreach(var s in p.skin)s.enabled=false;
+                    p.armBody.enabled=false;p.Linkage.Clear();
+                }
+            }
+        }
         public void Render(int mode,bool seated,bool draw=true)
         {
             Brace.Follow();

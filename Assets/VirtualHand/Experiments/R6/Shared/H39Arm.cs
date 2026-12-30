@@ -70,7 +70,7 @@ namespace Neuralife.Integration
             var shoulder=ShoulderAnchor=s+x*.086f;
             Part("A39 acromion",ShoulderCup(),ink,s,upperQ,new Vector3(.096f,.097f,.084f));
             Shell("shoulder pad",s+u*.032f,upperQ,.181f,.181f,.021f,pad);
-            Shell("shoulder trim",s+u*.030f,upperQ,.192f,.192f,.009f,teal);
+            Shell("shoulder trim",s+u*.030f,upperQ,.198f,.198f,.009f,teal);
             var chest=Upper.parent?Upper.parent.position:s-x*.15f;
             // The proximal anchor belongs to the torso. The lateral frame follows the humerus.
             var padTop=chest+Vector3.up*.045f+x*.062f;

@@ -54,7 +54,7 @@ public class H39DeliveryTests
     [TestCase(false)][TestCase(true)]
     public void Sweep(bool left)
     {
-        var q=new float[20];var a=new float[20];var b=new float[20];
+        var q=new float[20];var a=new float[20];var b=new float[20];H39Motion.Pose(0,a);
         using var p=new BWearPreview(left);
         string side=left?"L":"R";
         var areas=new[]{true,true,true};
