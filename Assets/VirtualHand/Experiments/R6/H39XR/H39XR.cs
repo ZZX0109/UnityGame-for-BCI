@@ -142,7 +142,7 @@ namespace Neuralife.VirtualHand
             for(int i=0;i<2;i++)
             {
                 var c=clocks[i];var m=mounts[i];bool before=c.Visible;
-                bool valid=(side&(1<<i))!=0&&hands[i].isActiveAndEnabled&&H39Observation.Current(s,i==1);
+                bool valid=(side&(1<<i))!=0&&hands[i].enabled&&hands[i].gameObject.activeInHierarchy&&H39Observation.Current(s,i==1);
                 if(c.Read(epoch,seq,valid))m.Update(5,inspect,true);
                 if(!c.Visible)m.Clear();
                 if(before!=c.Visible)Debug.Log($"[B39] side={i} tracking={c.Visible} epoch={epoch} seq={seq}");
@@ -167,10 +167,14 @@ namespace Neuralife.VirtualHand
             if(board)board.gameObject.SetActive(false);
             ghost?.Release();ghost=null;
         }
+        public void Release()
+        {
+            OnDisable();OnDestroy();started=false;
+        }
         void OnDestroy()
         {
             foreach(var m in mounts)m?.Dispose();
-            if(board)Destroy(board.gameObject);
+            if(board)BWearPreview.Release(board.gameObject);
         }
     }
 }

@@ -68,7 +68,7 @@ namespace Neuralife.Integration
             var lowerQ=Quaternion.LookRotation(v,x);
             var hinge=ElbowPin=e+x*.058f;
             var shoulder=ShoulderAnchor=s+x*.086f;
-            Part("A39 acromion",ShoulderCup(),ink,s,upperQ,new Vector3(.093f,.094f,.081f));
+            Part("A39 acromion",ShoulderCup(),ink,s,upperQ,new Vector3(.096f,.097f,.084f));
             Shell("shoulder pad",s+u*.032f,upperQ,.181f,.181f,.021f,pad);
             Shell("shoulder trim",s+u*.030f,upperQ,.192f,.192f,.009f,teal);
             var chest=Upper.parent?Upper.parent.position:s-x*.15f;
@@ -76,7 +76,7 @@ namespace Neuralife.Integration
             var padTop=chest+Vector3.up*.045f+x*.062f;
             Box("A39 yoke",padTop,s+Vector3.up*.073f,.054f,.014f,Vector3.up,pad);
             Box("A39 shoulder belt",padTop+Vector3.up*.01f,s+Vector3.up*.082f,.042f,.008f,Vector3.up,ink);
-            Box("A39 socket",s+Vector3.up*.070f,shoulder,.045f,.02f,Vector3.forward,teal);
+            Box("A39 socket",s+Vector3.up*.088f,shoulder,.045f,.02f,Vector3.forward,teal);
             Rod("A39 pivot base",shoulder-x*.015f,shoulder+x*.012f,.05f,ink);
             Rod("A39 joint",shoulder+x*.012f,shoulder+x*.017f,.04f,teal);
             Pin("A39 proximal",shoulder,x,.04f,.011f);

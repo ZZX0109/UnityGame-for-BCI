@@ -32,6 +32,6 @@ namespace Neuralife.VirtualHand
             for(int i=0;i<5;i++)for(int j=0;j<=4;j++)
                 lines[i].SetPosition(j,tick.hand+tick.wrist*BHandRig.Basis*(points[j==0?0:BHandRig.Root[i]+j-1]-BHandRig.Grip));
         }
-        public void Release(){Root.SetActive(false);Object.Destroy(Root);Object.Destroy(material);}
+        public void Release(){Root.SetActive(false);BWearPreview.Release(Root);BWearPreview.Release(material);}
     }
 }

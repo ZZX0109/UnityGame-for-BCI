@@ -157,7 +157,7 @@ namespace Neuralife.Integration
             if(!chain.Solve(Mathf.Max(0,demand)))
             {Fault="超出适配范围 · "+(index+1)+" / "+chain.Fault;return;}
             var basisNow=bone*Quaternion.AngleAxis(-chain.Angle,Vector3.right);
-            var origin=b+normal*.012f-basisNow*H39Chain.Point(chain.Solved[8]);
+            var origin=b+normal*(index==3?.0175f:index==2?.0165f:.015f)-basisNow*H39Chain.Point(chain.Solved[8]);
             Vector3 PinAt(int j)=>origin+basisNow*H39Chain.Point(chain.Solved[j]);
             int[] ids=chain.Ids;
             for(int k=0;k<7;k++)
@@ -185,7 +185,7 @@ namespace Neuralife.Integration
             {
                 var pos=PinAt(j);
                 if(j==7||j==9)pos+=axis*(S*.006f);
-                Pin(tag+"P"+j,pos,axis,j==8?.018f:j==7||j==9?.006f:.012f,j==8?.0017f:.003f);
+                Pin(tag+"P"+j,pos,axis,j==8?.015f:j==7||j==9?.006f:.012f,j==8?.0017f:.003f);
             }
             chain.Residual=Vector3.Angle(c-b,basisNow*Quaternion.AngleAxis(chain.TurnDegrees(0),Vector3.right)*Vector3.forward);
             chain.AnatomyError=1000*Vector3.Distance(b,PinAt(8));
