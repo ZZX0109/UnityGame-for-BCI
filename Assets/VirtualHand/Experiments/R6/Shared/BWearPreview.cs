@@ -174,6 +174,8 @@ namespace Neuralife.Integration
             wrist.localRotation=Quaternion.Inverse(wrist.parent.rotation)*rotation*wrist.parent.rotation*rest;
             driver.SetControls(controls);
         }
+        public Arm7.Frame Groups;
+        public int GroupChannel;
         public bool Exploded,HideSkin,OnlyStock;
         public void ReplayArm(Arm7.Frame sample,float[] controls)
         {
@@ -285,6 +287,7 @@ namespace Neuralife.Integration
                 Brace.Visible(mode==1||mode==2,mode==2);
                 if(mode>=3)Linkage.Update(mode>=5?5:1,mode==4||mode==6||mode==8,mode>=7);
                 if(Prop!=0)Linkage.DrawReference(Prop);
+                if(Groups!=null&&wide)Linkage.Groups(Groups,GroupChannel);
                 if(OnlyStock||Exploded)Linkage.Inspect(Exploded,OnlyStock);
                 camera.Render();
             }

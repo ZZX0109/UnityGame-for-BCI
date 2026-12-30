@@ -4,6 +4,27 @@ namespace Neuralife.Integration
 {
     public sealed partial class H39Mount
     {
+        public bool Detail;
+        public float SupportFraction=.8f;
+        // Display-only actuator pairs on the replica. No anatomical attachment claims.
+        public void Groups(Arm7.Frame f,int channel)
+        {
+            for(int j=0;j<7;j++){
+                var a=j<3?Upper.position:j<5?Fore.position:Palm.position;
+                var b=j<3?Fore.position:j<5?Palm.position:Fingers[1,0].position;
+                var along=(b-a).normalized;
+                var across=Vector3.ProjectOnPlane(ElbowAxis,along).normalized;
+                if(across.sqrMagnitude<.5f)across=Vector3.Cross(along,Frame*Vector3.up).normalized;
+                for(int k=0;k<2;k++){
+                    int i=2*j+k;
+                    var n=Quaternion.AngleAxis((j<3?j-1:j<5?j-3.5f:j-5.5f)*24,along)*across;
+                    var off=n*((k==0?1:-1)*(j<3?.097f:j<5?.081f:.046f));
+                    float value=channel==1?(float)f.fatigue[i]:channel==2?(float)f.force_n[i]/300:(float)f.activation[i];
+                    Rod("group"+i,Vector3.Lerp(a,b,.12f)+off,Vector3.Lerp(a,b,.87f)+off,
+                        .004f+.018f*Mathf.Clamp01(value),k==0?amber:teal);
+                }
+            }
+        }
         public Vector3 ElbowAxis{get;private set;}
         public float ElbowAngle{get;private set;}
         public float RailStroke{get;private set;}
@@ -107,6 +128,32 @@ namespace Neuralife.Integration
             Box("A39 wrist bridge",wristTop,port,.023f,.009f,Frame*Vector3.up,steel);
             Pin("A39 wrist",wristTop,Frame*Vector3.right,.031f,.011f);
             Pin("A39 palm",port,Frame*Vector3.right,.028f,.008f);
+            if(Detail)
+            {
+                // Independent bearing layers. The support marker follows the forearm, never the headset.
+                var mid=Vector3.Lerp(s,e,.33f)+x*.086f;
+                Pad("upper lock",mid,upperQ,.039f,.022f,.027f,teal);
+                Pin("A39 upper lock screw",mid,x,.028f,.006f);
+                Pin("A39 medial",e-x*.055f,x,.021f,.018f);
+                Shell("elbow guard",e-u*.039f,upperQ,.115f,.122f,.022f,pad);
+                var neutral=Vector3.ProjectOnPlane(Frame*Vector3.up,v).normalized;
+                var spin=Quaternion.LookRotation(v,neutral);
+                Shell("rotation core",w-v*.077f,lowerQ,.095f,.094f,.03f,ink);
+                Shell("rotation dial",w-v*.077f,spin,.098f,.097f,.017f,steel);
+                Pad("pronation index",w-v*.077f+neutral*.049f,spin,.017f,.006f,.009f,amber);
+                var contact=Vector3.Lerp(e,w,SupportFraction);
+                Pad("support",contact-x*.053f,lowerQ,.043f,.014f,.058f,teal);
+                Rod("A39 support bolt",contact-x*.052f,contact-x*.063f,.011f,steel);
+                var bend=Vector3.Lerp(wristTop,port,.48f)+neutral*.014f;
+                Rod("A39 cable flex",wristTop,bend,.004f,ink);
+                Rod("A39 cable relief",bend,port,.004f,ink);
+                Pin("A39 deviation",port,Frame*Vector3.up,.018f,.006f);
+                if(debug){
+                    Rod("A39 shoulder flex",s-x*.11f,s+x*.11f,.004f,red);
+                    Rod("A39 shoulder swing",s-upperQ*Vector3.right*.10f,s+upperQ*Vector3.right*.10f,.004f,teal);
+                    Rod("A39 shoulder twist",s-u*.11f,s+u*.11f,.004f,amber);
+                }
+            }
             if(debug)
             {
                 Rod("A39 anatomical axis",e-x*.076f,e+x*.095f,.002f,red);
