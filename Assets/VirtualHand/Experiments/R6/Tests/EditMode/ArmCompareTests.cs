@@ -71,8 +71,9 @@ public class ArmCompareTests
     [Test] public void Frozen()
     {
         if(Environment.GetEnvironmentVariable("ARM7_SCORE")!="1")Assert.Ignore("Separate sealed holdout run");
-        string folder=Path.Combine(Environment.GetEnvironmentVariable("ARM7_HOME"),"Frozen");
-        Assert.AreEqual("5bfb908e19a8302965280ea18649cae6803ce80478b7b109c6e03748e95af477",BCup.Digest(File.ReadAllBytes(Path.Combine(folder,"manifest.csv"))));
+        bool second=Environment.GetEnvironmentVariable("ARM7_BANK")=="2";
+        string folder=Path.Combine(Environment.GetEnvironmentVariable("ARM7_HOME"),second?"Bank2":"Frozen");
+        Assert.AreEqual(second?"92a56e3138d50cf11827c0f549804afd13c290bd8a7dd0aec5f219094cb31eaa":"5bfb908e19a8302965280ea18649cae6803ce80478b7b109c6e03748e95af477",BCup.Digest(File.ReadAllBytes(Path.Combine(folder,"manifest.csv"))));
         using var file=new StreamWriter(Path.Combine(Root,"holdout-new.csv"));file.WriteLine(Header);
         using var fault=new StreamWriter(Path.Combine(Root,"fault.csv"));fault.WriteLine(Header);
         int count=0;
