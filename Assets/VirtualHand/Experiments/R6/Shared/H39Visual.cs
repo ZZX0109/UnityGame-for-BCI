@@ -40,7 +40,7 @@ namespace Neuralife.Integration
                 float along=Vector3.Dot(local,axis)/length;
                 var radial=Vector3.ProjectOnPlane(local,axis);
                 float radius=radial.magnitude*m/length;
-                keep[i]=along>-.26f&&along<1.54f&&radius<.123f;
+                keep[i]=along>-.055f&&along<1.54f&&radius<.084f;
                 float bell=region==0?Mathf.Exp(-Mathf.Pow((along-.54f)/.30f,2)):
                     region==1?Mathf.Exp(-Mathf.Pow((along-.71f)/.14f,2)):Mathf.Exp(-Mathf.Pow((along-.6f)/.21f,2));
                 float edge=Mathf.Clamp01(Mathf.Min(along,1-along)*9);

@@ -179,23 +179,30 @@ namespace Neuralife.Integration
             camera.transform.rotation=Quaternion.LookRotation(focus-camera.transform.position,
                 frame*(seated?Vector3.forward:Vector3.up));
             camera.fieldOfView=seated?35:31;
-            bool wide=mode>=7||Station>=4;
+            bool wide=mode>=7||(Station>=4&&Station<=6);
             if(wide)
             {
                 float s=Left?-1:1;
                 var joint=Linkage.Upper.position;
                 var end=elena.position+Linkage.Frame*Vector3.forward*.13f;
                 var target=Vector3.Lerp(joint,end,.54f);
-                Vector3 offset=Station==5?new Vector3(s,.13f,.12f):new Vector3(.72f*s,.42f,-.34f);
+                Vector3 offset=Station==5?new Vector3(s,.13f,.12f):new Vector3(.91f*s,.33f,-.18f);
                 camera.transform.position=target+offset.normalized*1.03f;
                 camera.transform.rotation=Quaternion.LookRotation(target-camera.transform.position,Vector3.up);
-                camera.fieldOfView=41;
+                camera.fieldOfView=46;
                 if(Station==6||seated)
                 {
-                    camera.transform.position=joint+new Vector3(-s*.16f,.20f,-.08f);
+                    camera.transform.position=joint+new Vector3(-s*.175f,.16f,.10f);
                     camera.transform.rotation=Quaternion.LookRotation(Vector3.Lerp(forearm.position,end,.64f)-camera.transform.position,Vector3.up);
                     camera.fieldOfView=72;
                 }
+            }
+            if(Station==7)
+            {
+                var z=restOrigin+frame*Vector3.forward*.103f;
+                camera.transform.position=z+frame*new Vector3(-.27f,.255f,.28f);
+                camera.transform.rotation=Quaternion.LookRotation(z-camera.transform.position,frame*Vector3.up);
+                camera.fieldOfView=37;
             }
             if(Station>=0&&Station<4)
             {

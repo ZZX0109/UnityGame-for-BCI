@@ -48,7 +48,7 @@ namespace Neuralife.Integration
             {
                 var drum=Centre+Frame*new Vector3(S*(-.028f+k*.008f),.013f,-.024f);
                 var feed=drum+above*.0061f;
-                var eye=Centre+Frame*new Vector3(S*(-.038f+k*.003f),.008f,.005f+k*.004f);
+                var eye=Centre+Frame*new Vector3(S*(-.050f+k*.0015f),.012f,.005f+k*.004f);
                 var guide=socket+q*new Vector3(S*(k-1)*.006f,.013f,0);
                 var ferrule=cap+r*new Vector3(S*(k-1)*.006f,.011f,0);
                 float length=1000*((feed-eye).magnitude+(eye-guide).magnitude+(guide-ferrule).magnitude);
@@ -59,6 +59,7 @@ namespace Neuralife.Integration
                 Pin(id+" hub",drum,axle,.006f,.0016f);
                 Rod(id+" riser",drum,drum-above*.009f,.003f,ink);
                 Rod(id+" route",feed,eye,.00125f,amber);
+                Rod(id+" fairlead",eye,eye+Frame*new Vector3(.015f*S,-.009f,0),.0032f,ink);
                 Rod(id+" exit",eye,guide,.0013f,amber);
                 Rod(id+" end",guide,ferrule,.0013f,amber);
                 Rod(id+" guide",guide,guide-q*Vector3.up*.005f,.0028f,ink);

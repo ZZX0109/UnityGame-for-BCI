@@ -29,6 +29,28 @@ namespace Neuralife.Integration
                 Pad(id+" catch"+k,latch+back*.005f,rot,.013f,.003f,.012f,steel);
             }
         }
+        Mesh ShoulderCup()
+        {
+            if(sections.TryGetValue("shoulder",out var found))return found;
+            int around=Level==0?32:16,rings=Level==0?9:5;
+            var points=new Vector3[around*(rings+1)];
+            var tris=new int[around*rings*6];int k=0;
+            for(int j=0;j<=rings;j++)
+            {
+                float a=.01f+Mathf.PI*.645f*j/rings;
+                for(int i=0;i<around;i++)
+                {
+                    float t=2*Mathf.PI*i/around;
+                    int index=j*around+i,adj=j*around+(i+1)%around;
+                    points[index]=new Vector3(Mathf.Cos(t)*Mathf.Sin(a),Mathf.Sin(t)*Mathf.Sin(a),-Mathf.Cos(a));
+                    if(j==rings)continue;
+                    tris[k++]=index;tris[k++]=adj;tris[k++]=index+around;
+                    tris[k++]=adj;tris[k++]=adj+around;tris[k++]=index+around;
+                }
+            }
+            var mesh=new Mesh{name="A39 socket",vertices=points,triangles=tris};
+            mesh.RecalculateNormals();sections.Add("shoulder",mesh);return mesh;
+        }
         partial void Arm()
         {
             Vector3 s=Upper.position,e=Fore.position,w=Palm.position;
@@ -45,14 +67,19 @@ namespace Neuralife.Integration
             var upperQ=Quaternion.LookRotation(u,x);
             var lowerQ=Quaternion.LookRotation(v,x);
             var hinge=ElbowPin=e+x*.058f;
-            var shoulder=ShoulderAnchor=s+x*.063f;
+            var shoulder=ShoulderAnchor=s+x*.086f;
+            Part("A39 acromion",ShoulderCup(),ink,s,upperQ,new Vector3(.077f,.081f,.070f));
+            Shell("shoulder pad",s+u*.032f,upperQ,.147f,.151f,.021f,pad);
+            Shell("shoulder trim",s+u*.030f,upperQ,.150f,.154f,.009f,teal);
             var chest=Upper.parent?Upper.parent.position:s-x*.15f;
             // The proximal anchor belongs to the torso. The lateral frame follows the humerus.
             var padTop=chest+Vector3.up*.045f+x*.062f;
-            Box("A39 yoke",padTop,s+Vector3.up*.052f,.054f,.014f,Vector3.up,pad);
-            Box("A39 shoulder belt",padTop+Vector3.up*.01f,s+Vector3.up*.062f,.042f,.008f,Vector3.up,ink);
-            Box("A39 socket",s+Vector3.up*.055f,shoulder,.045f,.02f,Vector3.forward,teal);
-            Pin("A39 proximal",shoulder,x,.025f,.03f);
+            Box("A39 yoke",padTop,s+Vector3.up*.073f,.054f,.014f,Vector3.up,pad);
+            Box("A39 shoulder belt",padTop+Vector3.up*.01f,s+Vector3.up*.082f,.042f,.008f,Vector3.up,ink);
+            Box("A39 socket",s+Vector3.up*.070f,shoulder,.045f,.02f,Vector3.forward,teal);
+            Rod("A39 pivot base",shoulder-x*.015f,shoulder+x*.012f,.05f,ink);
+            Rod("A39 joint",shoulder+x*.012f,shoulder+x*.017f,.04f,teal);
+            Pin("A39 proximal",shoulder,x,.04f,.011f);
             Sleeve("humerus",Vector3.Lerp(s,e,.48f),upperQ,.057f,.099f);
             Box("A39 upper bar",shoulder,hinge,.03f,.014f,x,ink);
             Box("A39 upper inlay",shoulder+x*.008f,hinge+x*.008f,.017f,.003f,x,steel);
@@ -63,7 +90,7 @@ namespace Neuralife.Integration
             Shell("single wrist",distal,lowerQ,.081f,.077f,.028f,teal);
             var end=distal+x*.041f;
             var channel=hinge+x*.014f;
-            var slider=Vector3.Lerp(channel,end,.57f);
+            var slider=channel+(end-channel).normalized*.129f;
             Box("A39 rail",channel,slider,.029f,.014f,x,ink);
             Box("A39 moving rail",slider,end,.018f,.01f,x,steel);
             Box("A39 cable guide",channel+x*.008f,slider+x*.008f,.006f,.004f,x,teal);
