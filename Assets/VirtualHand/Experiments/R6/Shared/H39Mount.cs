@@ -17,7 +17,7 @@ namespace Neuralife.Integration
         public readonly bool Left;
         public readonly int Level;
         public Quaternion Frame=>Palm.rotation*basis;
-        public Vector3 Centre=>Palm.position+Frame*new Vector3(S*.007f,.029f,.053f);
+        public Vector3 Centre=>Palm.position+Frame*new Vector3(S*.007f,.0265f,.043f);
         public readonly Dictionary<string,MeshRenderer> Items=new Dictionary<string,MeshRenderer>();
         readonly Dictionary<int,Mesh> stock=new Dictionary<int,Mesh>();
         readonly Dictionary<string,Mesh> sections=new Dictionary<string,Mesh>();
@@ -178,6 +178,9 @@ namespace Neuralife.Integration
             }
             var tag="D"+index+" ";
             Box(tag+"liner",b+normal*.008f,seat,.012f,.010f,dir,pad);
+            var tipNormal=Vector3.Cross((c-b).normalized,axis).normalized;
+            var under=Vector3.Lerp(b,c,.45f)+tipNormal*.007f;
+            Box(tag+"distal liner",under,Vector3.Lerp(PinAt(8),PinAt(9),.64f),.0115f,.012f,(c-b).normalized,pad);
             var original=Frame*Quaternion.AngleAxis(-S*chain.Yaw,Vector3.up);
             chain.Stroke=0;
             for(int j=0;j<2;j++)

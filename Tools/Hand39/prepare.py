@@ -120,6 +120,16 @@ for id,t in enumerate(table,1):
     ledger.append([name,t['instance'].split('_')[-1],t['sourceLabel'],'R source; L offline reflection',t['regionHypothesis'],role,parent,signal,pivot,axis,round(zero,6),1,limit,stroke,'desktop/near/far' if id in shapes else 'source only',t['previewMaterial'],contact,status,verified])
 csvout(docs/'Hand39Mapping.csv',ledger)
 counts=[['id','level','vertices','triangles']]
+def clustered(v,f,pitch):
+    # Coarse visual LOD only. Preserve winding after clustering, average original
+    # points in each cell. Never use a simplified surface for contact reports.
+    _,idx=np.unique(np.rint(v/pitch),axis=0,return_inverse=True)
+    idx=idx.ravel()
+    points=np.column_stack([np.bincount(idx,weights=x)/np.bincount(idx) for x in v.T])
+    tri=idx[f]
+    tri=tri[(tri[:,0]!=tri[:,1])&(tri[:,0]!=tri[:,2])&(tri[:,1]!=tri[:,2])]
+    _,first=np.unique(np.sort(tri,axis=1),axis=0,return_index=True)
+    return points,tri[first]
 for lod,ratio in enumerate([.39,.135,.045]):
     stream=(assets/('H39L'+str(lod)+'.bytes')).open('wb')
     def write(fmt,*data):stream.write(struct.pack('<'+fmt,*data))
@@ -131,10 +141,9 @@ for lod,ratio in enumerate([.39,.135,.045]):
         qty=min(len(f),max([174,88,48][lod],int(len(f)*ratio)))
         if qty<len(f):
             v,f=simplify.simplify(v,f,target_count=qty)
-            if lod==2 and len(f)>qty*1.5:
-                import trimesh
-                m=trimesh.Trimesh(v,f,process=True)
-                v,f=simplify.simplify(np.asarray(m.vertices).copy(),np.array(m.faces,dtype='i'),target_count=qty)
+            if lod==2 and id>=32:
+                v,f=clustered(v,f,4 if id in (34,36,38) else 2)
+            if lod==1 and id in (34,36,38):v,f=clustered(v,f,2)
         assert np.all(np.isfinite(v)) and f.min()>=0 and f.max()<len(v)
         counts.append([id,lod,len(v),len(f)])
         write('iii',id,len(v),len(f))

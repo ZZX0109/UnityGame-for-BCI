@@ -37,7 +37,7 @@ namespace Neuralife.Integration
             ThumbSpread=Vector3.SignedAngle(Frame*Vector3.forward,b-a,above)*S;
             ThumbFlex=Vector3.Angle(c-b,tip-c);
             var socket=(b+c)/2+q*Vector3.up*.008f;
-            var cap=c+(tip-c)*.49f+r*Vector3.up*.0175f;
+            var cap=c+(tip-c)*.49f+r*new Vector3(0,.0175f,-.0085f);
             var axle=Frame*Vector3.right;
             if(draw)
             {
@@ -45,6 +45,7 @@ namespace Neuralife.Integration
                 Cad(35,teal,socket-q*Vector3.forward*.006f,q*Quaternion.AngleAxis(180,Vector3.forward),.82f);
                 Cad(39,steel,socket+q*Vector3.forward*.006f,q,.82f);
                 Cad(32,shell,cap,r,.83f);
+                Box("Thumb liner",cap-r*Vector3.up*.010f,cap+r*Vector3.up*.002f,.014f,.015f,r*Vector3.forward,pad);
             }
             for(int k=0;k<3;k++)
             {
