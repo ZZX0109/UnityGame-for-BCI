@@ -29,7 +29,7 @@ namespace Neuralife.Integration
         // These controls never replace a tracked or recorded pose.
         static readonly float[][] Pinches={
             new[]{0.5672412f,0.5971657f,0.32491833f,0.8629558f,1f,0.68f,1f,0.537538946f},
-            new[]{0.9375f,1f,0.22800988f,0.535123467f,0.9375f,0.68f,0.780296147f,0.419043422f},
+            new[]{0.9375f,1f,0.22800988f,0.535123467f,0.9375f,0.68f,0.846f,0.419043422f},
             new[]{1f,1f,0.5539616f,0.288472533f,1f,0.68f,0.7397273f,1f},
             new[]{0.740871131f,0.4360692f,0.493134439f,0.886969f,1f,0.68f,1f,0.382428735f}
         };

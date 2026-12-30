@@ -32,7 +32,8 @@ both=group('both')
 groups=group('groups')
 layers=group('layers')
 flow=group('flow')
-assert [len(x) for x in (fingers,thumb,arm,both,groups,layers,flow)]==[96,72,50,42,63,40,56]
+assert [len(x) for x in (fingers,arm,both,groups,layers,flow)]==[96,50,42,63,40,56]
+assert len(thumb) in (72,96)  # Original release and four-motion contact revision.
 movie('assembly',models+hold('parts',18)+fingers+thumb+arm+both+flow,10)
 movie('assistance',sum([hold('policy-'+str(i),22) for i in range(4)],[])+flow+hold('v2',25)+
       hold('without',26)+hold('support',26)+groups+hold('quality',25)+hold('missing',25)+hold('lost',25)+hold('restored',25),8)

@@ -17,6 +17,7 @@ public class Arm7FitTests
         float u=Mathf.SmoothStep(0,1,Mathf.Min(t,1-t)*2.5f);
         for(int j=0;j<20;j++)q[j]=Mathf.Lerp(a[j],b[j],u);
         p.Animate(0,0,0,q,Quaternion.identity);
+        p.ShapeByPose(1,new[]{true,true,true},true,q,0);
     }
     [Test] public void SixFits()
     {

@@ -18,7 +18,7 @@ public static class H39Build
         var host=new GameObject("Hand39 visual observer").AddComponent<H39XR>();
         host.lab=lab;
         if(!EditorSceneManager.SaveScene(scene,Candidate,true))throw new InvalidOperationException(Candidate);
-        PlayerSettings.Android.bundleVersionCode=70;PlayerSettings.bundleVersion="0.7.0";
+        PlayerSettings.Android.bundleVersionCode=71;PlayerSettings.bundleVersion="0.7.1";
         BareHandFreedomLabBuilder.BuildPicoScene(Candidate,"com.neuralife.arm7.preview","Neuralife Arm7","Arm7.apk");
     }
 }

@@ -171,7 +171,8 @@ namespace Neuralife.Integration
             // L uses solid shims at the base and a longer lining. Both ends
             // move by the same offset, preserving the calibrated 55 mm travel.
             float lift=Detail&&LongSocket?(index==0?.005f:index==1?.007f:index==2?.009f:0):0;
-            var shim=Frame*Vector3.up*lift;
+            // The index standoff is also raked forward to clear the folded tip.
+            var shim=Frame*new Vector3(0,lift,index==0&&lift>0?.0025f:0);
             var seat=b+shim+normal*spacer+S*lateral*(Frame*Vector3.right);
             var origin=seat-basisNow*H39Chain.Point(chain.Solved[8]);
             Vector3 PinAt(int j)=>origin+basisNow*H39Chain.Point(chain.Solved[j]);

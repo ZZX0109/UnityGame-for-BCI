@@ -437,8 +437,8 @@ namespace Neuralife.Integration
                 gesture=1+i/24;Seek(i%24*8);yield return Shot($"fingers-{i:D3}");
             }
             view=3;
-            for(int i=0;i<72;i++){
-                gesture=i>=48?9:6+i/24;Seek(i%24*8);yield return Shot($"thumb-{i:D3}");
+            for(int i=0;i<96;i++){
+                gesture=6+i/24;Seek(Mathf.RoundToInt((i%24)*200f/23));yield return Shot($"thumb-{i:D3}");
             }
             Source(2);Tab(0);
             for(int i=0;i<42;i++){Seek(i*4);yield return Shot($"both-{i:D3}");}
