@@ -28,7 +28,7 @@ public class Arm7FitTests
         var q=new float[20];int failed=0;
         foreach(bool left in new[]{false,true})for(int size=0;size<3;size++){
             string tag=(left?"L":"R")+","+"SML"[size];
-            using var p=new BWearPreview(left,0,size);
+            using var p=new BWearPreview(left,0,size,true);
             var m=p.Linkage;m.Detail=true;
             foreach(int id in Poses){
                 int invalid=0;float max=0,step=0;Vector3 start=default;float length=0;
@@ -65,7 +65,7 @@ public class Arm7FitTests
     }
     [Test] public void Wear551()
     {
-        using var p=new BWearPreview();
+        using var p=new BWearPreview(playerFit:true);
         using var log=new StreamWriter(Path.Combine(Root,"wear551.csv"));
         log.WriteLine("ms,pads,holdId,outcome,oldBoneDeltaMm,newBoneDeltaMm,oldGapMm,newClosureMm,valid");
         var path=BStudy.Example(0).paths[2];Assert.AreEqual(551,path.Count);
@@ -84,7 +84,7 @@ public class Arm7FitTests
     }
     [Test] public void Inspection()
     {
-        using var p=new BWearPreview();p.Sample(0);
+        using var p=new BWearPreview(playerFit:true);p.Sample(0);
         foreach(int station in new[]{0,1,2,3,8,9}){
             p.Station=station;
             foreach(int mode in new[]{0,1,5}){

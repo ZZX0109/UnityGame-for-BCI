@@ -18,7 +18,7 @@ public class Arm7ArmTests
         foreach(string side in new[]{"left","right"}){
             var run=Arm7Run.Solve(side);
             for(int lod=2;lod>=0;lod--){
-                using var p=new BWearPreview(side=="left",lod);
+                using var p=new BWearPreview(side=="left",lod,1,true);
                 p.Linkage.Detail=true;
                 var m=p.Linkage;Vector3 prev=default;
                 foreach(var f in run.Rows){
@@ -45,6 +45,7 @@ public class Arm7ArmTests
                     }
                     CollectionAssert.AreEqual(before,p.BoneState());
                     Assert.Greater(dot,.8f);Assert.Less(Mathf.Max(a,b,c),2);Assert.Less(Mathf.Max(up,low),.1f);
+                    Assert.IsEmpty(m.Fault);
                     m.Clear();
                 }
             }

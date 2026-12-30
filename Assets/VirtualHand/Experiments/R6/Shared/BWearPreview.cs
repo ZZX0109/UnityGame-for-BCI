@@ -102,7 +102,7 @@ namespace Neuralife.Integration
             r.gameObject.layer=Layer;r.enabled=false;
             return r;
         }
-        public BWearPreview(bool left=false,int lod=0,int size=1)
+        public BWearPreview(bool left=false,int lod=0,int size=1,bool playerFit=false)
         {
             var data=Resources.Load<BWearRig>("BWearRig");
             if(!data||!data.avatar)throw new InvalidOperationException("缺少 Elena 右臂资源");
@@ -139,6 +139,13 @@ namespace Neuralife.Integration
                 camera.stereoTargetEye=StereoTargetEyeMask.None;
                 Image=new RenderTexture(960,520,24,RenderTextureFormat.ARGB32){antiAliasing=4};
                 camera.targetTexture=Image;
+                // Awake applies the project HandProportions on a player. Mirror it once in
+                // the editor fixture before CacheBones so the acceptance rig matches the player.
+                if(playerFit&&!Application.isPlaying){
+                    var config=Resources.Load<HandProportions>("Rig/ElenaFF/HandProportions");
+                    if(config&&!config.IsIdentity)foreach(var part in driver.GetComponentsInChildren<Transform>(true))
+                        part.localPosition*=config.ScaleFor(part.name);
+                }
                 root.SetActive(true);
                 if(!driver.HasNativeProfileBindings&&!driver.CacheBones())throw new InvalidOperationException("右手通道未绑定");
                 var q=new float[20];BHandRig.Gesture(0,q);driver.SetControls(q);
@@ -149,7 +156,7 @@ namespace Neuralife.Integration
                 if(size<0||size>2)throw new ArgumentOutOfRangeException(nameof(size));
                 // Synthetic hand proportions are selected once at binding, never adjusted to close a linkage.
                 Copy(hand).localScale*=new BFit{size=size}.Scale;
-                Linkage=new H39Mount(upper,forearm,Copy(hand),left,lod){LongSocket=size==2,ShortSocket=size==0};
+                Linkage=new H39Mount(upper,forearm,Copy(hand),left,lod){LongSocket=size==2,ShortSocket=size==0,NativeFit=playerFit||Application.isPlaying};
                 upperRest=upper.localRotation;lowerRest=forearm.localRotation;
                 var body=Bone(source,"Body").GetComponent<SkinnedMeshRenderer>();
                 armBody=Skin(body);

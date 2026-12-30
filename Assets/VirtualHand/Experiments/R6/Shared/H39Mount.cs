@@ -147,6 +147,7 @@ namespace Neuralife.Integration
         }
         partial void Extras(int count,bool arm);
         public bool LongSocket,ShortSocket;
+        public bool NativeFit=Application.isPlaying;
         void Fit(int index)
         {
             var chain=Chains[index];var m=Fingers[index,0].position;
@@ -173,7 +174,7 @@ namespace Neuralife.Integration
             var original=Frame*Quaternion.AngleAxis(-S*chain.Yaw,Vector3.up);
             Vector3 BaseAt(int j)=>Centre+original*(H39Chain.Point(chain.Rest[j])+Vector3.right*(S*chain.Lateral));
             // L has an extra rigid 20 mm barrel on each rotating shoe, ahead of the same 55 mm slide.
-            float barrel=LongSocket?.020f:0;
+            float barrel=(LongSocket?.020f:0)+(NativeFit&&!ShortSocket?(index==3?.009f:.015f):0);
             float d0=Vector3.Distance(BaseAt(0),PinAt(0)),d1=Vector3.Distance(BaseAt(1),PinAt(1));
             chain.Stroke=1000*(Mathf.Max(d0,d1)-barrel);
             if(!(chain.Stroke<=55&&Mathf.Min(d0,d1)>=barrel))
@@ -199,7 +200,7 @@ namespace Neuralife.Integration
                 var a=BaseAt(j);
                 var p=PinAt(j);
                 var end=a+barrel*(p-a).normalized;
-                if(LongSocket){
+                if(barrel>0){
                     Rod(tag+"extension"+j,a,end,.0072f,teal);
                     Rod(tag+"ferrule"+j,end-.002f*(p-a).normalized,end,.0078f,steel);
                 }

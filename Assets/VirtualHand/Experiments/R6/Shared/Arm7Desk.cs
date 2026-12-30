@@ -91,8 +91,8 @@ namespace Neuralife.Integration
         {
             if(quality==2||disposed)return;
             if(preview==null){
-                preview=new BWearPreview(side==1,0,fit);preview.Linkage.Detail=true;
-                if(side==2){partner=new BWearPreview(true,0,fit);partner.Linkage.Detail=true;}
+                preview=new BWearPreview(side==1,0,fit,true);preview.Linkage.Detail=true;
+                if(side==2){partner=new BWearPreview(true,0,fit,true);partner.Linkage.Detail=true;}
             }
             var p=preview;
             if(tab==2){
@@ -312,7 +312,7 @@ namespace Neuralife.Integration
                     T(789,230,"已停止显示力矩和驱动估计。恢复有效输入后重算。",15);
                 }
                 T(44,116,tab==2?"BCup    /    "+ArmTrials.Policies[policy]:run.Mode+"    /    "+run.Origin+"    /    "+(side==2?"R  +  mirrored L":side==1?"L":"R"),15,Aqua);
-                if(preview!=null&&quality!=2&&!string.IsNullOrEmpty(preview.Linkage.Fault))T(45,153,preview.Linkage.Fault,15,Red);
+                if(preview!=null&&quality!=2&&!string.IsNullOrEmpty(preview.Linkage.Fault))T(45,174,preview.Linkage.Fault,15,Red);
                 if(tab!=2){
                     var names=new[]{"整臂","手背","掌侧","拇侧","小指","指端","斜上","肘侧","坐姿"};
                     for(int i=0;i<9;i++)if(B(38+79*i,477,73,names[i],view==i))view=i;
