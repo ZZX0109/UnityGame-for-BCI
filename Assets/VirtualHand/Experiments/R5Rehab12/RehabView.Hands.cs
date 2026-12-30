@@ -22,6 +22,8 @@ namespace Neuralife.Rehab
             readonly HandRigDriver driver;
             readonly SkinnedMeshRenderer mesh;
             readonly Transform pivot;
+            readonly Material portrait;
+            public bool UsesSceneLight => !portrait;
             readonly float[] controls = new float[20];
 
             public HandModel(HandRigDriver prefab, Transform stage, int side)
@@ -66,6 +68,25 @@ namespace Neuralife.Rehab
                 hand.localScale *= 1f / length;
                 hand.localRotation = frame * hand.localRotation;
                 hand.localPosition = -(frame * (wrist + up * .56f)) / length;
+
+                // The portrait camera filters meshes, not lights. A desk light
+                // left in the scene can otherwise clip the hand highlights.
+                // Use the shared view-space shader on the portrait clone only.
+                var original = mesh.sharedMaterial;
+                var texture = original.HasProperty("baseColorTexture")
+                    ? original.GetTexture("baseColorTexture") : null;
+                var studio = Resources.Load<Shader>("BWearStudio");
+                if (texture && studio && studio.isSupported)
+                {
+                    portrait = new Material(studio) { name = "R5 Elena portrait" };
+                    portrait.SetTexture("_Skin", texture);
+                    mesh.sharedMaterial = portrait;
+                }
+            }
+
+            public void Release()
+            {
+                if (portrait) Destroy(portrait);
             }
 
             public void Render(Camera camera, Quaternion orientation, float closed)
@@ -188,7 +209,7 @@ namespace Neuralife.Rehab
                     try
                     {
                         handCamera.targetTexture = frame.image;
-                        handLight.enabled = true;
+                        handLight.enabled = selected.UsesSceneLight;
                         selected.Render(handCamera, rotation, closed);
                     }
                     finally
@@ -226,6 +247,8 @@ namespace Neuralife.Rehab
                     if (frame.image) { frame.image.Release(); Destroy(frame.image); }
             }
             handFrames = null;
+            handLeft?.Release();
+            handRight?.Release();
             handLeft = handRight = null;
         }
     }
