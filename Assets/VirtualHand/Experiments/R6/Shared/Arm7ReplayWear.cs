@@ -31,7 +31,7 @@ namespace Neuralife.Integration
         UpperLimbLabPanel panel;
         PhysicalGraspLabDriver desk;
         int mode=2,side=2;
-        bool closeUp=true,expanded=true;
+        bool closeUp=true,expanded=true,hasDetail;
         Camera lens;
         RenderTexture detail;
         Font font;
@@ -139,6 +139,7 @@ namespace Neuralife.Integration
         bool Visible(int i)=>skins[i]&&skins[i].enabled&&!skins[i].forceRenderingOff&&skins[i].gameObject.activeInHierarchy;
         void LateUpdate()
         {
+            hasDetail=false;
             if(!replayScene&&!taskScene)return;
             if(taskScene&&!desk&&Time.frameCount%12==0)desk=FindObjectOfType<PhysicalGraspLabDriver>();
             for(int i=0;i<2;i++)
@@ -152,7 +153,7 @@ namespace Neuralife.Integration
                     m.Clear();states[i]=Visible(i)?"裸手":"已隐藏";continue;
                 }
                 m.Update(5,false,mode==2);
-                states[i]=m.Fault==""?m.Draws+" 件":m.Fault;
+                states[i]=m.Fault==""?m.Draws+" 网格":m.Fault;
                 if(m.Fault!="")m.Clear();
             }
             int pick=side==0?0:1;
@@ -175,7 +176,7 @@ namespace Neuralife.Integration
             var aim=h.Palm.position+h.Frame*new Vector3(0,.018f,.075f);
             var v=h.Frame*new Vector3(pick==0?-.55f:.55f,.96f,.36f).normalized;
             lens.transform.SetPositionAndRotation(aim+v*.44f,Quaternion.LookRotation(-v,h.Frame*Vector3.up));
-            lens.Render();
+            lens.Render();hasDetail=true;
         }
 
         void OnGUI()
@@ -213,7 +214,7 @@ namespace Neuralife.Integration
                     GUILayout.Label("F1 目录   ·   左栏加载原始记录");
                 }
                 GUILayout.EndArea();
-                if(replayScene&&closeUp&&detail&&Visible(side==0?0:1))
+                if(replayScene&&closeUp&&hasDetail&&detail&&Visible(side==0?0:1))
                     GUI.DrawTexture(new Rect(x,y+210,width,width*.625f),detail);
             }
             GUI.depth=depth;GUI.skin.font=old;

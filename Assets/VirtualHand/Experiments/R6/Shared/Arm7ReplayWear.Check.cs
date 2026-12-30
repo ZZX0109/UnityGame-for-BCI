@@ -12,9 +12,37 @@ namespace Neuralife.Integration
     public sealed partial class Arm7ReplayWear
     {
         // Automated evidence is opt-in and restricted to the bundled Windows simulation.
+        static void SaveView(string path,Camera camera,RenderTexture image=null)
+        {
+            if(!camera)throw new InvalidDataException("No simulation camera "+path);
+            var previous=RenderTexture.active;
+            var target=camera.targetTexture;
+            var rt=image?image:RenderTexture.GetTemporary(1280,800,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Default,2);
+            var pixels=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
+            try
+            {
+                if(!image){camera.targetTexture=rt;camera.Render();}
+                RenderTexture.active=rt;
+                pixels.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);pixels.Apply();
+                var data=pixels.GetRawTextureData<byte>();
+                bool varied=false;
+                for(int k=3;k<data.Length;k+=921)if(Math.Abs(data[k]-data[0])>10){varied=true;break;}
+                if(!varied)throw new InvalidDataException("Blank render "+path);
+                File.WriteAllBytes(path,pixels.EncodeToPNG());
+            }
+            finally
+            {
+                camera.targetTexture=target;RenderTexture.active=previous;
+                if(!image)RenderTexture.ReleaseTemporary(rt);
+                Destroy(pixels);
+            }
+        }
+
         IEnumerator Check(string dir)
         {
             bool ok=true;
+            bool film=Environment.GetCommandLineArgs().Contains("-arm7WearFilm");
+            if(film)Directory.CreateDirectory(Path.Combine(dir,"motion"));
             Directory.CreateDirectory(dir);
             void Expect(bool pass,string note)
             {
@@ -26,8 +54,12 @@ namespace Neuralife.Integration
             {
                 Debug.Log($"[BReplay] {name} {states[0]} / {states[1]} active={Count(0)},{Count(1)}");
                 Expect(active?Count(0)>0&&Count(1)>0:Count(0)+Count(1)==0,name);
-                var shot=ScreenCapture.CaptureScreenshotAsTexture();
-                File.WriteAllBytes(Path.Combine(dir,name+".png"),shot.EncodeToPNG());Destroy(shot);
+                try
+                {
+                    SaveView(Path.Combine(dir,name+".png"),Camera.main?Camera.main:Camera.allCameras.FirstOrDefault());
+                    if(replayScene)SaveView(Path.Combine(dir,name+"-zoom.png"),lens,detail);
+                }
+                catch(Exception ex){Expect(false,ex.Message);}
             }
             var end=new WaitForEndOfFrame();
             var p=Player;
@@ -60,6 +92,15 @@ namespace Neuralife.Integration
                     if(tick==0)angle[i]=joint;
                     excursion[i]=Mathf.Max(excursion[i],Quaternion.Angle(angle[i],joint));
                 }
+                if(film)
+                {
+                    try
+                    {
+                        SaveView(Path.Combine(dir,"motion","wide-"+tick.ToString("000")+".png"),Camera.main);
+                        SaveView(Path.Combine(dir,"motion","hand-"+tick.ToString("000")+".png"),lens,detail);
+                    }
+                    catch(Exception ex){Expect(false,ex.Message);film=false;}
+                }
                 if(tick%Arm7HandSample.Rate==0)Capture("04-pose-"+(tick/Arm7HandSample.Rate).ToString("00"),true);
                 if(tick==0)
                 {
@@ -71,6 +112,10 @@ namespace Neuralife.Integration
             }
             Expect(lost==0&&p.NextFrameIndex==Arm7HandSample.Pairs*2,"trace cursor="+p.NextFrameIndex+" invalid pairs="+lost);
             Expect(excursion.Min()>5,"index bend L/R degrees="+excursion[0]+"/"+excursion[1]);
+            bool live=p.TryLoadJsonl(sample,out _)&&p.Play();
+            for(int i=0;i<12&&live&&p.NextFrameIndex==0;i++)yield return null;
+            Expect(live&&p.NextFrameIndex>0,"play via original player");
+            p.Stop();
             yield return SceneManager.LoadSceneAsync(UnifiedDesk.Paths[0],LoadSceneMode.Single);
             for(int i=0;i<8;i++)yield return null;
             var shelf=FindObjectOfType<HandTaskShelf>();
