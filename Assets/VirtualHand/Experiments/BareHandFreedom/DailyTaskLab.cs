@@ -199,7 +199,7 @@ namespace Neuralife.VirtualHand
             World.BindPhysics(guardGrip,firmVessels,practiceRecoveryMs,preserveReleasePose,protectVesselPalm);
             Host.ConfigureVesselContinuation(Practice && World.Vessels);
             Interaction = new DailyInteraction(Host,World,leftSkin,rightSkin) {
-                protection=guardGrip,practiceMs=Practice?practiceRecoveryMs:0,replay=Offline
+                protection=guardGrip,practiceMs=Practice?practiceRecoveryMs:0,replay=Offline,noticeInput=input
             };
             Result = task.Tick(World,0f);
             panel = new DailyPanel(table,view,font);
@@ -291,7 +291,8 @@ namespace Neuralife.VirtualHand
                 catch (InvalidOperationException e) { Fail(e.Message); }
             }
             if (Error!=null) Capture("after-failure");
-            panel.Show(Current,Result,World,Offline,Error,Interaction.Feedback,Practice && World.Vessels);
+            panel.Show(Current,Result,World,Offline,Error,Interaction.PanelFeedback(),
+                Practice && World.Vessels,Interaction.VesselNotice);
         }
 
 #if UNITY_EDITOR

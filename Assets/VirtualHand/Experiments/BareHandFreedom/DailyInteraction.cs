@@ -267,6 +267,9 @@ namespace Neuralife.VirtualHand
                     BlockScore=true;
                     if(world.Tray && protection) { Stop("Tray support lost",t.ObjectId,(int)t.OwnerHand); return; }
                 }
+                if(t.Type!=GraspTransitionType.GraspMaintained)
+                    NoteVesselTransition(t.ObjectId,(int)t.OwnerHand,t.HasOwner,
+                        t.Type==GraspTransitionType.GraspReleased,h.refusal);
                 if (t.HasOwner) bound.Add(t.ObjectId);
                 else bound.Remove(t.ObjectId);
                 if(t.Type!=GraspTransitionType.GraspMaintained)

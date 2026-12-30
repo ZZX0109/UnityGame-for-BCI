@@ -279,6 +279,7 @@ namespace Neuralife.VirtualHand.PlayTests
         [Serializable] sealed class Tick
         {
             public int frame,mask,target,scoredSteps;
+            public string panelHint,panelState;
             public float tablePenetrationMm,bodyPenetrationMm,baseDepthMm,wallDepthMm,tableTopY;
             public float baseContactOffset;
             public int velocityIterations,basePieces,distalMask,rollingSteps;
@@ -1225,6 +1226,12 @@ namespace Neuralife.VirtualHand.PlayTests
                     frame.scoredSteps=(int)Get(lab,"steps");
                     frame.scoredRevision=(long)Get(leftState,"scoredRevision");
                     frame.originalOpening=(bool)Get(interaction,"TestOriginalOpening");
+                    if(fullScan.HasValue && (k==95 || k==length-1))
+                    {
+                        var panel=Get(lab,"panel");
+                        frame.panelHint=(string)Get(Get(panel,"hint"),"text");
+                        frame.panelState=(string)Get(Get(panel,"state"),"text");
+                    }
                     frame.drive=(string)Get(leftState,"motion");
                     frame.cupTiltDeg=Vector3.Angle(frame.rotation*Vector3.up,Vector3.up);
                     frame.ccd=bodies[1].collisionDetectionMode.ToString();
@@ -1247,7 +1254,7 @@ namespace Neuralife.VirtualHand.PlayTests
                     }
                     ticks.Add(frame);
                     if(Environment.GetEnvironmentVariable("NEURALIFE_GRIP_IMAGES")=="1" &&
-                        attempt==1 && ((padding.HasValue && (k==154 || k==open+4 || k==226)) || k==69 || k==90 || k==111 || k==open+30 || ((Roll(action)!=0||bottle!=null) && k==open+2)))
+                        attempt==1 && ((padding.HasValue && (k==154 || k==open+4 || k==226)) || k==69 || k==90 || k==111 || k==open+30 || (fullScan.HasValue && k==95 && Interruption(action)) || ((Roll(action)!=0||bottle!=null) && k==open+2)))
                     {
                         var cam=(Camera)Get(lab,"view");
                         var previous=cam.targetTexture;var active=RenderTexture.active;
@@ -1378,12 +1385,12 @@ namespace Neuralife.VirtualHand.PlayTests
                 if(study=="Clock")Time.fixedDeltaTime=oldStep;
                 Time.captureDeltaTime=oldDelta;
             }
+            bool missing=action==Action.Little || action==Action.Thumb || action==Action.Wrist || action==Action.Whole;
             if(align)
             {
                 // Compare every input slot and physics step including revoked
                 // input. A tracking sample may legitimately have no new identity.
                 bool focusStop=action==Action.Focus;
-                bool missing=action==Action.Little || action==Action.Thumb || action==Action.Wrist || action==Action.Whole;
                 Assert.AreEqual(focusStop ? 90 : length,ticks.Count);
                 var cadence=new StringBuilder(length);
                 for(int i=0;i<ticks.Count;i++)
@@ -1491,6 +1498,18 @@ namespace Neuralife.VirtualHand.PlayTests
             if(Interruption(action))
             {
                 if(drop==null || drop.frame<89 || drop.frame>98 || drop.released)check.Add("missing-cancel");
+                if(fullScan.HasValue && missing)
+                {
+                    var shown=ticks.Find(t=>t.frame==95);
+                    string reason=action==Action.Little?"小指缺失":action==Action.Thumb?"拇指缺失":
+                        action==Action.Wrist?"腕部失追":"整手失追";
+                    if(shown==null || shown.panelHint!="左手杯子已脱手 · "+reason ||
+                        shown.panelState==null || !shown.panelState.Contains("右手持壶") ||
+                        shown.panelState.Contains("已抓稳"))check.Add("wrong-interruption-notice");
+                    var later=ticks.Find(t=>t.frame==length-1);
+                    if(later==null || string.IsNullOrEmpty(later.panelHint) ||
+                        later.panelHint.Contains("已脱手"))check.Add("stale-interruption-notice");
+                }
                 if(action==Action.Focus && (last==null || last.other || last.bound || last.fault==null ||
                     !last.fault.Contains("SessionLost")))check.Add("session-retained");
                 if(action==Action.Impact && !File.ReadAllText(Path.Combine(path,"executor.ndjson")).Contains("SlipDropped"))

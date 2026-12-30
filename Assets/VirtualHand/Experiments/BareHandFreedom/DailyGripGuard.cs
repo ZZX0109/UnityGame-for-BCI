@@ -64,6 +64,41 @@ namespace Neuralife.VirtualHand
         internal int practiceMs;
         internal bool replay;
         internal string Feedback { get; private set; }
+        internal DailyInput noticeInput;
+        string vesselNotice;
+        int lostSide, lostVessel;
+        double noticeUntil;
+        internal string VesselNotice => vesselNotice!=null && Time.unscaledTimeAsDouble<noticeUntil
+            ? vesselNotice : null;
+
+        // Display only. Remember the original evidence, not a later recovered
+        // frame. Never renew a notice on a maintained grip or a stale sample.
+        void NoteVesselTransition(int id,int side,bool owned,bool released,string refusal)
+        {
+            if(!protection || !world.Vessels)return;
+            if(owned || released)
+            {
+                if(lostVessel==id || lostSide==side || released)vesselNotice=null;
+                return;
+            }
+            if(!bound.Contains(id) || (id!=1 && id!=2))return;
+            var issue=refusal=="SlipDropped"?"物理滑脱":noticeInput?.TrackingIssue(side);
+            if(issue==null)issue=refusal=="RecoveryTimeout"?"支撑超时":"接触中断";
+            lostSide=side;
+            lostVessel=id;
+            vesselNotice=(side==0?"左手":"右手")+(id==1?"杯子":"奶壶")+"已脱手 · "+issue;
+            noticeUntil=Time.unscaledTimeAsDouble+1.5;
+        }
+
+        internal string PanelFeedback()
+        {
+            if(VesselNotice==null || Feedback=="抓握不稳")return Feedback;
+            int peer=lostVessel==1?2:1;
+            if(!world.Executor.TryGetBinding(peer,out var binding) || !binding.Valid)return "未持物";
+            return binding.OwnerHand==FingerContactHand.Left
+                ? (peer==1?"左手持杯":"左手持壶")
+                : (peer==1?"右手持杯":"右手持壶");
+        }
         internal bool BlockScore { get; private set; }
         internal int FaultObject { get; private set; }
         internal int FaultSide { get; private set; }=-1;

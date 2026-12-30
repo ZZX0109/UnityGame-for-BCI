@@ -27,6 +27,26 @@ namespace Neuralife.VirtualHand
             InputSource = replay ? "replay" : "device";
         }
 
+        // UI only. Read the original frame at cancellation, before the next
+        // update. Never feed a partial observation back into the joint router.
+        internal string TrackingIssue(int side)
+        {
+            var f=frames[side];
+            if(!IsRunning)return "追踪暂停";
+            if(f.ValidJointCount==BareHandJointFrame.JointCount)return null;
+            if(f.ValidJointCount==0)return "整手失追";
+            if(!f.IsTracked)return "腕部失追";
+            switch(DailyInteraction.DigitMask(DailyInteraction.JointMask(f)))
+            {
+                case 30:return "拇指缺失";
+                case 29:return "食指缺失";
+                case 27:return "中指缺失";
+                case 23:return "无名指缺失";
+                case 15:return "小指缺失";
+                default:return "关节缺失";
+            }
+        }
+
         public long GetSourceEpoch(SeatedHandSide side) => epochs[side == SeatedHandSide.Left ? 0 : 1];
 
         public bool TryGetJoints(SeatedHandSide side, out TrackedJointSample[] samples)

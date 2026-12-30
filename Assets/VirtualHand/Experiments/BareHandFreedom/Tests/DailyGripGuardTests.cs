@@ -180,6 +180,11 @@ namespace Neuralife.VirtualHand
                 long before=source.GetSourceEpoch(SeatedHandSide.Left);
                 Feed(l,1.02+i*2,true);
                 Assert.AreEqual(fingers,DailyInteraction.DigitMask(DailyInteraction.JointMask(l)));
+                Assert.AreEqual(missing==XRHandJointID.LittleTip?"小指缺失":
+                    missing==XRHandJointID.ThumbTip?"拇指缺失":
+                    missing==XRHandJointID.Wrist?"腕部失追":"整手失追",source.TrackingIssue(0));
+                Assert.IsNull(source.TrackingIssue(1));
+                Assert.AreEqual(before,source.GetSourceEpoch(SeatedHandSide.Left));
                 Assert.False(source.TryGetJoints(SeatedHandSide.Left,out _));
                 Assert.AreEqual(before+1,source.GetSourceEpoch(SeatedHandSide.Left));
                 Assert.AreEqual(1,source.GetSourceEpoch(SeatedHandSide.Right));

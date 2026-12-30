@@ -84,13 +84,14 @@ namespace Neuralife.VirtualHand
             return before<1.3f && dwell>=1.3f ? idx : -1;
         }
 
-        public void Show(DailyTaskLab.Activity activity,TaskResult result,DailyWorld world,bool offline,string error,string feedback=null,bool practice=false)
+        public void Show(DailyTaskLab.Activity activity,TaskResult result,DailyWorld world,bool offline,string error,string feedback=null,bool practice=false,string notice=null)
         {
             for (int i=0; i<6; i++)
                 tabs[i].color = i==hovered ? new Color(.14f,.37f,.6f) :
                     i==(int)activity ? Active : new Color(.12f,.21f,.30f);
-            hint.text = error ?? result.hint;
-            hint.color = result.success ? Color.cyan : Color.white;
+            hint.text = error ?? notice ?? result.hint;
+            hint.color = error==null && notice!=null ? new Color(1f,.8f,.42f) :
+                result.success ? Color.cyan : Color.white;
             int status=(offline?1:0)|(world.Tracked(true)?2:0)|(world.Tracked(false)?4:0)|
                 (world.Held(1)?8:0)|(world.Held(2)?16:0)|(world.Tray?32:0)|(practice?64:0);
             if(status==lastStatus && lastFeedback==feedback)return;
