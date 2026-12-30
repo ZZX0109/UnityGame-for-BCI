@@ -104,6 +104,7 @@ namespace Neuralife.Integration
                         Debug.LogError("[Dual] EX05 arm mode missing");
                     else {
                         Debug.Log("[Dual] EX05 manual, planned sweep, seven finite axes");
+                        yield return CapturePlayer(output,"EX05-view");
                         CaptureCamera(Path.Combine(output,"EX05.png"));
                     }
                 }else{
@@ -115,6 +116,7 @@ namespace Neuralife.Integration
                     var id=Panel.State.session;
                     Panel.Seek(250);Panel.Stop();Panel.Seek(450);
                     if(Panel.State.ms!=250||!Panel.State.stopped)Debug.LogError("stop");
+                    yield return CapturePlayer(output,"EX0"+(n+1));
                     Panel.Export(output);OpenDual(n);
                     if(Panel.Page!=n || Panel.State.session==id || Panel.State.stopped || Panel.State.ms!=0)
                         Debug.LogError("restart");
@@ -187,10 +189,13 @@ namespace Neuralife.Integration
                 yield return new WaitForSecondsRealtime(1.2f);
                 if(current!=requested||loading||Camera.allCamerasCount==0)
                     Debug.LogError("[Unified] scene not ready "+requested);
-                // A hidden Windows player can return an empty swap chain. Capture
-                // camera content independently of the desktop and IMGUI.
-                if(Camera.allCamerasCount>0)
-                    CaptureCamera(Path.Combine(output,i.ToString("00")+".png"));
+                // Record the actual composed player, including IMGUI and secondary
+                // cameras. Keep the camera-only render as a separate diagnostic.
+                if(Camera.allCamerasCount>0){
+                    string stem=i.ToString("00");
+                    yield return CapturePlayer(output,stem);
+                    CaptureCamera(Path.Combine(output,stem+"-camera.png"));
+                }
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
                 if(requested==1 && current==1 && !loading)yield return CheckTasks(output);
 #endif
@@ -275,6 +280,44 @@ namespace Neuralife.Integration
             }
         }
 #endif
+        // Only used during explicit Windows smoke runs. A valid PNG can be an
+        // entirely flat clear colour, so check the rendered content too.
+        static bool HasVisibleContent(Texture2D texture){
+            if(!texture || texture.width<32 || texture.height<32)return false;
+            var data=texture.GetPixels32();
+            var first=data[0];
+            int changed=0;
+            for(int i=1;i<data.Length;i+=8){
+                var pixel=data[i];
+                if(Math.Abs(first.r-pixel.r)+Math.Abs(first.g-pixel.g)+Math.Abs(first.b-pixel.b)>32 &&
+                   ++changed>=Math.Max(16,data.Length/1600))return true;
+            }
+            return false;
+        }
+
+        static System.Collections.IEnumerator CapturePlayer(string output,string stem){
+            for(int attempt=0;attempt<3;attempt++){
+                yield return new WaitForEndOfFrame();
+                var frame=ScreenCapture.CaptureScreenshotAsTexture();
+                bool visible=false;
+                try{
+                    visible=HasVisibleContent(frame);
+                    if(frame){
+                        string file=stem+(visible?"":"-empty-"+attempt)+".png";
+                        File.WriteAllBytes(Path.Combine(output,file),frame.EncodeToPNG());
+                    }
+                }finally{
+                    if(frame)Destroy(frame);
+                }
+                if(visible){
+                    Debug.Log("[Unified] composed "+stem+" scene="+SceneManager.GetActiveScene().name);
+                    yield break;
+                }
+                yield return null;
+            }
+            Debug.LogError("[Unified] missing or blank player output "+stem+" scene="+SceneManager.GetActiveScene().name);
+        }
+
         static void CaptureCamera(string path){
             var cam=Camera.main;
             if(!cam)cam=Camera.allCameras[0];
