@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from mathutils import Vector
 base=Path(sys.argv[-1]).resolve()
-out=base/'Model';out.mkdir(exist_ok=True)
+out=base/'Assembly';out.mkdir(exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
 scene.unit_settings.system='METRIC'
@@ -23,7 +23,7 @@ def group(parent,name):
 def mirror(v):
     return np.stack((v[:,0],v[:,2],v[:,1]),axis=1)
 def snapshot(side,frame):
-    data=(base/'FitD'/f'{side}-{frame:02}-050.geo').read_bytes();k=0
+    data=(base/'PlayerFit'/f'{side}-{frame:02}-050.geo').read_bytes();k=0
     assembly=group(scene.collection,f'{side} / {frame:03}')
     collections={key:group(assembly,f'{side} {key}') for key in ['Body','A39','CAD','Guides','Targets']}
     while k<len(data):

@@ -25,6 +25,7 @@ namespace Neuralife.Integration
             mesh.RecalculateNormals();return mesh;
         }
         static readonly int[] pulleys={34,36,38};
+        public void BindCableZero()=>Thumb(false);
         void Thumb(bool draw)
         {
             var a=Fingers[4,0].position;var b=Fingers[4,1].position;var c=Fingers[4,2].position;

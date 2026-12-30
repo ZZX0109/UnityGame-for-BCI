@@ -17,7 +17,7 @@ namespace Neuralife.Integration
         public readonly bool Left;
         public readonly int Level;
         public Quaternion Frame=>Palm.rotation*basis;
-        public Vector3 Centre=>Palm.position+Frame*new Vector3(S*.007f,.0265f,.043f);
+        public Vector3 Centre=>Palm.position+Frame*new Vector3(S*.007f,.0265f,ShortSocket?.031f:.043f);
         public readonly Dictionary<string,MeshRenderer> Items=new Dictionary<string,MeshRenderer>();
         readonly Dictionary<int,Mesh> stock=new Dictionary<int,Mesh>();
         readonly Dictionary<string,Mesh> sections=new Dictionary<string,Mesh>();
@@ -174,7 +174,7 @@ namespace Neuralife.Integration
             var original=Frame*Quaternion.AngleAxis(-S*chain.Yaw,Vector3.up);
             Vector3 BaseAt(int j)=>Centre+original*(H39Chain.Point(chain.Rest[j])+Vector3.right*(S*chain.Lateral));
             // L has an extra rigid 20 mm barrel on each rotating shoe, ahead of the same 55 mm slide.
-            float barrel=(LongSocket?.020f:0)+(NativeFit&&!ShortSocket?(index==3?.009f:.015f):0);
+            float barrel=(ShortSocket?.005f:LongSocket?.020f:0)+(NativeFit&&!ShortSocket?(index==3?.009f:.015f):0);
             float d0=Vector3.Distance(BaseAt(0),PinAt(0)),d1=Vector3.Distance(BaseAt(1),PinAt(1));
             chain.Stroke=1000*(Mathf.Max(d0,d1)-barrel);
             if(!(chain.Stroke<=55&&Mathf.Min(d0,d1)>=barrel))

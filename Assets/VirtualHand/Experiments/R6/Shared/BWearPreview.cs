@@ -157,6 +157,7 @@ namespace Neuralife.Integration
                 // Synthetic hand proportions are selected once at binding, never adjusted to close a linkage.
                 Copy(hand).localScale*=new BFit{size=size}.Scale;
                 Linkage=new H39Mount(upper,forearm,Copy(hand),left,lod){LongSocket=size==2,ShortSocket=size==0,NativeFit=playerFit||Application.isPlaying};
+                Linkage.BindCableZero();
                 upperRest=upper.localRotation;lowerRest=forearm.localRotation;
                 var body=Bone(source,"Body").GetComponent<SkinnedMeshRenderer>();
                 armBody=Skin(body);
