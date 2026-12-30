@@ -147,7 +147,7 @@ namespace Neuralife.Integration
                 var bend=Vector3.Lerp(wristTop,port,.48f)+neutral*.014f;
                 Rod("A39 cable flex",wristTop,bend,.004f,ink);
                 Rod("A39 cable relief",bend,port,.004f,ink);
-                Pin("A39 deviation",port,Frame*Vector3.up,.018f,.006f);
+                Pin("A39 deviation",port+Frame*Vector3.up*.0065f,Frame*Vector3.up,.012f,.006f);
                 if(debug){
                     Rod("A39 shoulder flex",s-x*.11f,s+x*.11f,.004f,red);
                     Rod("A39 shoulder swing",s-upperQ*Vector3.right*.10f,s+upperQ*Vector3.right*.10f,.004f,teal);

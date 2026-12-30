@@ -161,7 +161,7 @@ namespace Neuralife.Integration
             // Separate the pinky from the ring link when it bends alone.
             float lateral=index==3?.004f:index==1?-.002f:index==2?.001f:0;
             float spacer=index==3?.020f:index==2?.0205f:.015f;
-            if(ShortSocket){lateral+=index==0?.0032f:index==2?-.002f:index==3?-.0025f:0;}
+            if(ShortSocket){lateral+=index==0?-.0026f:index==2?.0014f:index==3?.0019f:0;}
             if(index==3)
             {
                 var other=Fingers[2,1].position-Fingers[2,0].position;
