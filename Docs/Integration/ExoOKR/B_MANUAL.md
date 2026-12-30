@@ -1,3 +1,17 @@
+# 本周三维穿戴与助力操作 · 3b9a11c6
+
+工作站打开 B-Wear-1230/Launch-Neuralife.cmd，确保同目录保留 Windows-3b9a11c6。也可在匹配源码中打开 Neuralife → 00. Project Dashboard。选「外骨骼与遥操作」，F1 返回，F5 新建。禁止实体运动。旧版 8e51be20 位于 B-Wear-1229。
+
+1. EX02 → 专项 → 打开三维穿戴预览。右手 M。切换侧面和坐姿、裸手和支具，定格张手、转腕、食指弯曲、柱握和松开。机构检查可看轴孔，模拟失追应暂停。关闭后原装配错例 right-L-link-open-+0--0.04 仍是负间隙。
+2. EX03 手动仿真沿用原入口，稳定持杯后抬起和移放，落稳再张手、撤回，结束记录并重算。使用者自行操作。原始记录和合成试验分离。
+3. EX06 → 专项 → 助力策略实验 → 动作停滞，持续落后 60 ms，重算合成场景。候选第 225 帧首次辅助，248 帧首次退出。可另载入已核对的 EX03 记录复算。原始策略仍可独立使用。
+4. EX07 → 专项 → 内置合成抓杯，跳到双路离桌，注入断流超时，1730 ms 副本锁止。恢复原始对照。
+5. 工作站 Wear.html 可比较 30 张证据图与七条合成场景。低频采样例仅在复核页和自动化提供。第 256 帧原计时滑移 4.058 mm，进展按需限速后为 3.118 mm。
+
+在独立干净副本运行 Unity EditMode，选择 BStudyTests、BWearSurfaceTests、BWearPreviewTests、BWearBaselineTests 和 BWearReturnTests。将 B_WEAR_OUT 指向本机新目录，并设 B_WEAR_DRAW_ALL=1 执行逐拍实际相机绘制。PlayMode 用 BWearDeskTests 和 DualDeskTests 核对页面切换。操作与体验结论留给使用者。
+
+---
+
 # B 专项操作卡 · 软件仿真 · a1d56b28
 
 打开 Dual（Unity 2022.3.62f3c1）→ Neuralife → 00. Project Dashboard → 外骨骼与遥操作。桌面版从同名菜单进入。F1 返回，F5 新建，换页前先保存。旧 EX03、06、07 的五指聚合样例保留。专项独立计算，原生抓取、实体反馈和人工体验均未签收。

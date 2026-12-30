@@ -1,5 +1,9 @@
 # 北京时间 · 里程碑及小时自检
 
+## 2026-12-30 10:11 · 本周 B 组
+
+8e51be20 最初 70/70，交接相关定向 PlayMode 20/21。09:50 核对本机和 GitHub 同一提交。dba34f5e 到 c0eec9b5 记录并修复强度 0.97、50 ms 的失撑反例。3dd31afe 初次面检查在随动前测量导致失败，3b9a11c6 修正检查顺序，最终专项 76/76、定向 21/21、原长方盒单独 3/3、Windows 独立临时目录 31 场景零错误。见工作站 B-Wear-1230/Progress.md、Review.md 和 [操作卡](B_MANUAL.md)。不改共享场景，外部记录及体验未签收。
+
 ## 2026-12-28 14:26 开工，14:37 接手核对
 S01 原统一版 dd37fb1d 预检通过 1488 路径，专属分支 ebcae2e9 新增 4 项检查通过。仓库 324 分支，对旧矩阵新增统一分支，变更两条 R4 来源。关联仓库 16 分支 main 6b1bc2f0。未动其他本地未推送提交，工作树与引用详见 status.txt、worktrees.txt、branches.txt、github.txt。R/T 未启动，P 登记历史 42 失败和 8 跳过，未重新计分。S06 在 ebcae2e9 加入 ab85acb6 测试，重握释放 72/128 旧确认，4e1ec846 的源码结果 0/128，141 检查全通过，复握证据 108 例无计时差。见 motor-red.log、motor-fixed.log。R4 原报告缺 penetration，interaction-short.log。Unity 在线取包停滞，锁文件核对相同后用统一版 Library 中 3aa3e62bff 缓存，独立 DualBase 执行五个杯测试。下项核实结果与原断言。
 
