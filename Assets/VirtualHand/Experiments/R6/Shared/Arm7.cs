@@ -61,6 +61,7 @@ namespace Neuralife.Integration
             public int side,index;
             public double payload_kg;
             public double[] joints_m,support_point_m,unassisted_nm,required_nm,residual_nm,activation,fatigue,force_n;
+            [NonSerialized] public double[] h,length,speed,passive,capacity,excite;
             public bool feasible,balanced;
             public V Joint(int i)=>new V(joints_m[i*3],joints_m[i*3+1],joints_m[i*3+2]);
         }
@@ -78,7 +79,7 @@ namespace Neuralife.Integration
             var axes=Local(f.side);var origins=new V[7];var tip=new V();
             var omega=new V();var alpha=new V();var acc=new V();var down=new V(0,-1,0);
             var gravity=9.80665*down;var dir=down;
-            var tau=f.unassisted_nm=new double[7];var lever=new double[7];
+            var tau=f.unassisted_nm=new double[7];var lever=f.h=new double[7];
             f.joints_m=new double[12];
             int active=0;
             void Project(V point,V force,V moment)
@@ -120,6 +121,8 @@ namespace Neuralife.Integration
             static readonly double[] Radius={.030,.026,.018,.026,.012,.014,.010},Length={.18,.15,.14,.14,.11,.10,.09},
                 MaxForce={1100,900,1000,900,650,650,1050,900,420,380,460,410,400,360};
             readonly double[] excitation=new double[14],a=new double[14],fatigue=new double[14];
+            readonly double[] previous=new double[14];
+            public bool Forecast;
             int count;
             double last;
             public Solver(string label,Profile p,int side,double payload)
@@ -137,7 +140,8 @@ namespace Neuralife.Integration
                     ddq_rad_s2=(double[])s.ddq_rad_s2.Clone(),residual_nm=new double[7],force_n=new double[14],
                     feasible=true,balanced=true};
                 Load(f,p);
-                var capacity=new double[14];var passive=new double[14];
+                var capacity=f.capacity=new double[14];var passive=f.passive=new double[14];
+                f.length=new double[14];f.speed=new double[14];
                 for(int i=0;i<14;i++)
                 {
                     int j=i/2;
@@ -148,6 +152,7 @@ namespace Neuralife.Integration
                     double m=(i%2==0?1:-1)*Radius[j];
                     double stretch=-m*(s.q_rad[j]-(Lo[j]+Hi[j])*PI/360)/Length[j];
                     double v=-m*s.dq_rad_s[j]/(10*Length[j]);
+                    f.length[i]=Length[j]*(1+stretch);f.speed[i]=v*10*Length[j];
                     double fv=v<=0?Max(0,1+v)/(1-4*v):1+.4*v/(.1+v);
                     double max=MaxForce[i]*p.strength_scale[j];
                     capacity[i]=max*Exp(-Pow(stretch/.45,2))*fv*(1-fatigue[i]);
@@ -160,13 +165,19 @@ namespace Neuralife.Integration
                     {
                         double want=Max(0,i==b?gap:-gap),available=r*capacity[i];
                         f.feasible&=want<=available+1e-9;
-                        excitation[i]=Min(1,want/Max(1e-12,available));
+                        double target=Min(1,want/Max(1e-12,available));
+                        // Research only. Extrapolate from the last two desired activations, never the next sample.
+                        double delta=target-previous[i];
+                        double lead=Forecast&&count>0&&f.feasible?Min(2.5,(delta>=0?.030:.055)/dt):0;
+                        excitation[i]=Max(0,Min(1,target+Max(-.055,Min(.055,lead*delta))));
+                        previous[i]=target;
                         if(count==0)a[i]=excitation[i];
                         f.force_n[i]=passive[i]+capacity[i]*a[i];
                     }
                     f.residual_nm[j]=f.required_nm[j]-r*(f.force_n[b]-f.force_n[b+1]);
                     f.balanced&=Abs(f.residual_nm[j])<=.05;
                 }
+                f.excite=(double[])excitation.Clone();
                 f.activation=(double[])a.Clone();f.fatigue=(double[])fatigue.Clone();
                 last=s.t_s;count++;return f;
             }

@@ -113,14 +113,15 @@ namespace Neuralife.Integration
             s.q_rad=d["q_rad"].Vec(7);s.dq_rad_s=d["dq_rad_s"].Vec(7);s.ddq_rad_s2=d["ddq_rad_s2"].Vec(7);s.Check();
         }
         public static Arm7Run Solve(string key)=>Solve(key,Resource(key),Resource("profile"));
-        public static Arm7Run Solve(string key,string raw,string profile)
+        public static Arm7Run Solve(string key,string raw,string profile,bool forecast=false)
         {
             var doc=ArmValue.Read(raw);int side=ReadSide(doc);var p=Config(ArmValue.Read(profile));
             Require(doc["schema"].Text=="arm7-trial/1"&&doc["origin"].Text=="synthetic","synthetic only");
             var solver=new Solver(key,p,side,doc["payload_kg"].Num);
             var zero=new Solver("zero",p,side,doc["payload_kg"].Num);
+            solver.Forecast=zero.Forecast=forecast;
             var frames=doc["frames"].List();Require(frames.Length>0,"empty");
-            var result=new Arm7Run{Label=key,Origin="synthetic",Mode="L3 C# causal",Profile=p,
+            var result=new Arm7Run{Label=key,Origin="synthetic",Mode=forecast?"L3 B experimental":"L3 C# causal",Profile=p,
                 SourceHash=BCup.Digest(Encoding.UTF8.GetBytes(raw)),Rows=new Frame[frames.Length],Bare=new Frame[frames.Length]};
             for(int i=0;i<frames.Length;i++){
                 var s=new Sample();SampleFields(frames[i],s);
@@ -153,6 +154,10 @@ namespace Neuralife.Integration
                 SampleFields(v,f);
                 Require(f.payload_kg==run.Rows[0].payload_kg&&f.balanced==f.residual_nm.All(x=>Math.Abs(x)<=.05),"load or balance");
                 var m=v["muscles"].List(14);
+                f.h=v["support_moment_arm_m"].Vec(7);
+                f.excite=m.Select(x=>x["excitation"].Num).ToArray();f.length=m.Select(x=>x["length_m"].Num).ToArray();
+                f.speed=m.Select(x=>x["speed_m_s"].Num).ToArray();f.passive=m.Select(x=>x["passive_n"].Num).ToArray();
+                f.capacity=m.Select(x=>x["capacity_n"].Num).ToArray();
                 for(int j=0;j<14;j++){
                     Require(m[j]["name"].Text==Names[j/2]+(j%2==0?"+":"-")&&m[j]["joint"].Num==j/2,"muscle order");
                     f.activation[j]=m[j]["activation"].Num;f.fatigue[j]=m[j]["fatigue"].Num;f.force_n[j]=m[j]["force_n"].Num;

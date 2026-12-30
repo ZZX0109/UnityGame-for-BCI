@@ -16,7 +16,7 @@ public class ArmCapacityTests
                 var p=new ArmCapacity{task="cup",ability="engineering",posture="seat",side=0};
                 string trace="";
                 for(int i=0;i<8;i++){
-                    float strength=.71f+direction*(i-3)*.074f;float old=p.cap;
+                    float strength=.71f+direction*(i-3)*.070f;float old=p.cap;
                     var observed=BStudy.Example(0,60,strength,20);
                     var score=observed.measures[0];
                     string why=p.Commit(LearningMode.Adaptive,p.Key,true,true,true,score.complete,score.peakMm<21,false);
