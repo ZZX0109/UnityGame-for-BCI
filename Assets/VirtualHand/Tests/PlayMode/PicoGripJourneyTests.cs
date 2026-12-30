@@ -856,7 +856,7 @@ namespace Neuralife.VirtualHand.PlayTests
             }
         }
 
-        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false,bool priorOpening=false,string study=null,bool align=false,string landing=null,string driveTrial=null,float? padding=null,bool palmProbe=false,bool? retire=null,bool palmEnabled=false,bool safety=false,int capDigits=-1,float rolling=-1,bool pulse=false,bool? fullScan=null)
+        static IEnumerator Once(Action action,string dest,int attempt,bool legacy=false,bool priorOpening=false,string study=null,bool align=false,string landing=null,string driveTrial=null,float? padding=null,bool palmProbe=false,bool? retire=null,bool palmEnabled=false,bool safety=false,int capDigits=-1,float rolling=-1,bool pulse=false,bool? fullScan=null,bool stallHost=false)
         {
             var path=Path.Combine(dest,action+"-"+attempt);
             Directory.CreateDirectory(path);
@@ -1330,6 +1330,9 @@ namespace Neuralife.VirtualHand.PlayTests
                             RenderTexture.ReleaseTemporary(rt);Object.DestroyImmediate(image);
                         }
                     }
+                    // Only the explicit host-stall test delays the runner. Keep
+                    // every recorded timestamp, applied impulse and pose unchanged.
+                    if(stallHost && k==91)System.Threading.Thread.Sleep(300);
                     if(k==89 && strikes==0 && (action==Action.Focus || action==Action.Impact || action==Action.ModerateImpact))
                     {
                         strikes=1;firstStrike=k;
@@ -1600,7 +1603,7 @@ namespace Neuralife.VirtualHand.PlayTests
             Debug.Log(result);
         }
 
-        IEnumerator Run(Action action,string study=null)
+        IEnumerator Run(Action action,string study=null,bool stallHost=false)
         {
             string destination=Environment.GetEnvironmentVariable("NEURALIFE_DAILY_OUTPUT");
             if(string.IsNullOrWhiteSpace(destination))Assert.Ignore("Requires NEURALIFE_DAILY_OUTPUT for synthetic-only observations");
@@ -1652,7 +1655,7 @@ namespace Neuralife.VirtualHand.PlayTests
                     motion?(reference?(study=="Turn"?"TurnRaw":study=="Preload"?"PreloadRaw":"Raw"):study):null,padding,study=="Palm" || study=="Palm51" || study=="SamePalm",
                     retirement ? (rolling || !reference) : (bool?)null,cap || (palmPair && !reference),safetyPair && !reference,
                     study=="P8Tip" && !reference ? 31 : (study=="V7Palm" || cap && reference ? 0 : -1),
-                    rolling ? (reference?0f:6f) : -1f,study=="P8Pulse",study=="Surface"?reference:(bool?)null);
+                    rolling ? (reference?0f:6f) : -1f,study=="P8Pulse",study=="Surface"?reference:(bool?)null,stallHost);
                 if(align && order==1)
                 {
                     var key=action+"-"+i;
@@ -1688,6 +1691,7 @@ namespace Neuralife.VirtualHand.PlayTests
         [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceSwitchFinger()=>Run(Action.SwitchFinger,"Surface");
         [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceSpike()=>Run(Action.Spike,"Surface");
         [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceSustained()=>Run(Action.Sustained,"Surface");
+        [UnityTest,Explicit("Offline replay paused after impact"),Timeout(900000)] public IEnumerator ReplayHostPause()=>Run(Action.Impact,"Surface",true);
         [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceImpact()=>Run(Action.Impact,"Surface");
         [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceLittle()=>Run(Action.Little,"Surface");
         [UnityTest,Explicit("Matched vessel query replay"),Timeout(900000)] public IEnumerator SurfaceThumb()=>Run(Action.Thumb,"Surface");
