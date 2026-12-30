@@ -118,7 +118,7 @@ namespace Neuralife.Integration
                 new Quaternion(f.rotation[0],f.rotation[1],f.rotation[2],f.rotation[3]);
             bool open=f.command=="OPEN",withdraw=held&&open;
             limited=false;
-            progress?.Begin(phase,pads,held,open,released);
+            progress?.Begin(phase,pads,held,open,released,lastObservation?.slip??0,hand+offset-position);
             var a=Vector3.zero;var b=Vector3.zero;
             for(int k=0;k<3;k++){
                 hand[k]=Response(k,hand[k],goal[k],withdraw||released,out float active,out float aid);

@@ -191,6 +191,27 @@ public class BStudyTests
             if(t.open){Assert.Zero(t.aid.sqrMagnitude);Assert.IsTrue(t.assist.All(a=>a==0));}
         }
     }
+    [Test] public void CoarseInputGuardOnlySlowsOutwardMotionUnderSupport()
+    {
+        var c=new BProgressAid(60);
+        c.Begin(7,31,true,false,false,.0034f,Vector3.right);
+        Assert.False(c.LimitRecovery(0,.015f));
+        c.Begin(7,31,true,false,false,.0036f,Vector3.right);
+        Assert.True(c.LimitRecovery(0,.015f));
+        Assert.False(c.LimitRecovery(0,-.015f));
+        Assert.False(c.LimitRecovery(1,.015f));
+        Assert.False(c.LimitRecovery(0,.005f));
+        c.Begin(7,31,true,true,false,.0036f,Vector3.right);
+        Assert.False(c.LimitRecovery(0,.015f));
+        c.Begin(7,7,true,false,false,.0036f,Vector3.right);
+        Assert.False(c.LimitRecovery(0,.015f));
+        var run=BStudy.Example(0,60,.97f,50);
+        Assert.AreEqual("lost_support",run.measures[0].outcome);
+        Assert.AreEqual("lost_support",run.measures[1].outcome);
+        Assert.Zero(run.measures[2].totalMs);
+        Assert.Greater(run.measures[2].limitMs,0);
+        Assert.True(run.measures[2].complete);
+    }
     [Test] public void StationaryWristRequiresSupportDwellAndEntryError()
     {
         var c=new BProgressAid(60);

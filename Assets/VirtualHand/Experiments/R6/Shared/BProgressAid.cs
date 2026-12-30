@@ -13,18 +13,24 @@ namespace Neuralife.Integration
         readonly bool[] engaged=new bool[23];
         readonly bool[] recovery=new bool[3];
         bool permitted,carrying;
+        Vector3 separation;
         public BProgressAid(int dwellMs)
         {
             if(dwellMs<20||dwellMs>500||dwellMs%10!=0)throw new ArgumentOutOfRangeException(nameof(dwellMs));
             delay=dwellMs/10;
         }
-        public void Begin(int phase,int pads,bool held,bool open,bool released)
+        public void Begin(int phase,int pads,bool held,bool open,bool released,
+                          float previousSlip=0,Vector3 previousSeparation=default)
         {
             int fingers=0;
             for(int i=1;i<5;i++)fingers+=(pads>>i)&1;
             bool support=held&&(pads&1)!=0&&fingers>=3;
             carrying=phase>=5&&phase<=7&&support;
             permitted=!open&&!released&&phase>=2&&phase<=7&&(phase<5||support);
+            // Near the 4 mm loss boundary, a new coarse input can pull the wrist
+            // farther than the cup can follow. Only slow outward motion, never
+            // add a force, constrain an opening command or overwrite the cup.
+            separation=carrying&&permitted&&previousSlip>=.0035f?previousSeparation:Vector3.zero;
         }
         public float Gain(int i,float error,float lastError,float moved,bool allow)
         {
@@ -66,7 +72,8 @@ namespace Neuralife.Integration
         // catch-up. Only after sustained lag while carrying, never during withdrawal.
         public bool LimitRecovery(int i,float active)
         {
-            if(i>=3||!carrying||!permitted||!recovery[i])return false;
+            if(i>=3||!carrying||!permitted)return false;
+            if(!recovery[i]&&active*separation[i]<=0)return false;
             if(Mathf.Abs(active)>.16f/18)return true;
             if(!engaged[i]&&level[i]<=0&&Mathf.Abs(active)<.08f/18)recovery[i]=false;
             return false;
