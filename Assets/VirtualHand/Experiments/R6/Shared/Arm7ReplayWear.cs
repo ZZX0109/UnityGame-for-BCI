@@ -33,6 +33,7 @@ namespace Neuralife.Integration
         int mode=2,side=2;
         bool closeUp=true,expanded=true,hasDetail;
         Camera lens;
+        Light fill;
         RenderTexture detail;
         Font font;
         string notice="";
@@ -86,6 +87,7 @@ namespace Neuralife.Integration
         void ReleaseAll()
         {
             Release(0);Release(1);
+            if(fill){fill.enabled=false;Destroy(fill.gameObject);fill=null;}
             if(lens){lens.targetTexture=null;Destroy(lens.gameObject);}
             if(detail){detail.Release();Destroy(detail);}
             lens=null;detail=null;
@@ -156,10 +158,20 @@ namespace Neuralife.Integration
                 states[i]=m.Fault==""?m.Draws+" 网格":m.Fault;
                 if(m.Fault!="")m.Clear();
             }
-            int pick=side==0?0:1;
-            if(!expanded||!closeUp||!replayScene||!Visible(pick)||mounts[pick]==null)return;
+            if(!replayScene)return;
             var src=Camera.main;
-            if(!src||((1<<skins[pick].gameObject.layer)&src.cullingMask)==0)return;
+            if(!src)return;
+            if(!fill)
+            {
+                fill=new GameObject("B · 回放补光").AddComponent<Light>();
+                fill.transform.SetParent(transform,false);
+                fill.type=LightType.Directional;fill.shadows=LightShadows.None;
+                fill.intensity=.61f;fill.color=new Color(.9f,.95f,1f);
+            }
+            fill.transform.rotation=src.transform.rotation*Quaternion.Euler(12,-16,0);
+            int pick=side==0?0:1;
+            if(!expanded||!closeUp||!Visible(pick)||mounts[pick]==null)return;
+            if(((1<<skins[pick].gameObject.layer)&src.cullingMask)==0)return;
             if(!lens)
             {
                 lens=new GameObject("B · 手背近景").AddComponent<Camera>();
@@ -173,9 +185,9 @@ namespace Neuralife.Integration
             }
             lens.cullingMask=src.cullingMask;
             var h=mounts[pick];
-            var aim=h.Palm.position+h.Frame*new Vector3(0,.018f,.075f);
+            var aim=h.Palm.position+h.Frame*new Vector3(0,.004f,.086f);
             var v=h.Frame*new Vector3(pick==0?-.55f:.55f,.96f,.36f).normalized;
-            lens.transform.SetPositionAndRotation(aim+v*.44f,Quaternion.LookRotation(-v,h.Frame*Vector3.up));
+            lens.transform.SetPositionAndRotation(aim+v*.47f,Quaternion.LookRotation(-v,h.Frame*new Vector3(0,1,.217f)));
             lens.Render();hasDetail=true;
         }
 

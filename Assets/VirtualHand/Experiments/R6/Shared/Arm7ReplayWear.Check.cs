@@ -80,7 +80,8 @@ namespace Neuralife.Integration
             Expect(loaded&&p.HandControlFrameCount==Arm7HandSample.Pairs*2,"synthetic hand="+p.HandControlFrameCount+" "+fault);
             var angle=new Quaternion[2];
             var excursion=new float[2];
-            int lost=0;
+            int lost=0,outside=0;
+            float margin=1;
             for(int tick=0;loaded&&tick<Arm7HandSample.Pairs;tick++)
             {
                 if(!p.Step()||!p.Step()){Expect(false,p.Status);break;}
@@ -92,6 +93,17 @@ namespace Neuralife.Integration
                     if(tick==0)angle[i]=joint;
                     excursion[i]=Mathf.Max(excursion[i],Quaternion.Angle(angle[i],joint));
                 }
+                if(hasDetail&&mounts[1]!=null)
+                {
+                    for(int i=0;i<5;i++)
+                    {
+                        var tip=lens.WorldToViewportPoint(mounts[1].Fingers[i,3].position);
+                        float edge=Mathf.Min(Mathf.Min(tip.x,1-tip.x),Mathf.Min(tip.y,1-tip.y));
+                        margin=Mathf.Min(margin,edge);
+                        if(edge<0||tip.z<lens.nearClipPlane||tip.z>lens.farClipPlane)outside++;
+                    }
+                }
+                else outside++;
                 if(film)
                 {
                     try
@@ -110,6 +122,7 @@ namespace Neuralife.Integration
                     mode=2;side=2;
                 }
             }
+            Expect(outside==0,"tip clipping="+outside+" viewport margin="+margin);
             Expect(lost==0&&p.NextFrameIndex==Arm7HandSample.Pairs*2,"trace cursor="+p.NextFrameIndex+" invalid pairs="+lost);
             Expect(excursion.Min()>5,"index bend L/R degrees="+excursion[0]+"/"+excursion[1]);
             bool live=p.TryLoadJsonl(sample,out _)&&p.Play();
@@ -133,7 +146,7 @@ namespace Neuralife.Integration
             else Expect(false,"task shelf");
             yield return SceneManager.LoadSceneAsync(0,LoadSceneMode.Single);
             for(int i=0;i<5;i++)yield return null;
-            Expect(!GameObject.Find("B39 Left")&&!GameObject.Find("B39 Right")&&!lens&&mounts.All(x=>x==null),"menu cleanup");
+            Expect(!GameObject.Find("B39 Left")&&!GameObject.Find("B39 Right")&&!lens&&!fill&&mounts.All(x=>x==null),"menu cleanup");
             Debug.Log("[BReplay] complete "+ok);Application.Quit(ok?0:1);
         }
     }
