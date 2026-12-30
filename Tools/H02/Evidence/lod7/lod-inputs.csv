@@ -1,0 +1,13 @@
+body,level,foot,prefab,prefabDependencyHash,meshAsset,meshDependencyHash,renderer,vertices,triangles,footVertices,standingLowVertex,heelVertex,forefootVertex,unity
+Female,0,L,"Assets/LL01H02/Prefabs/Female.prefab",d129f63082f3f7b0d92e5de9899ab320,"Assets/LL01H02/Models/Female.fbx",ebe4a90ae15ef500341c2e4c52ac845f,"Body_LOD0",37757,66252,2749,22400,22400,8640,2022.3.62f3c1
+Female,0,R,"Assets/LL01H02/Prefabs/Female.prefab",d129f63082f3f7b0d92e5de9899ab320,"Assets/LL01H02/Models/Female.fbx",ebe4a90ae15ef500341c2e4c52ac845f,"Body_LOD0",37757,66252,2742,5950,5950,5758,2022.3.62f3c1
+Female,1,L,"Assets/LL01H02/Prefabs/Female.prefab",d129f63082f3f7b0d92e5de9899ab320,"Assets/LL01H02/Models/Female.fbx",ebe4a90ae15ef500341c2e4c52ac845f,"Body_LOD1",17359,30600,2541,5566,5566,5429,2022.3.62f3c1
+Female,1,R,"Assets/LL01H02/Prefabs/Female.prefab",d129f63082f3f7b0d92e5de9899ab320,"Assets/LL01H02/Models/Female.fbx",ebe4a90ae15ef500341c2e4c52ac845f,"Body_LOD1",17359,30600,2535,7093,7093,8125,2022.3.62f3c1
+Female,2,L,"Assets/LL01H02/Prefabs/Female.prefab",d129f63082f3f7b0d92e5de9899ab320,"Assets/LL01H02/Models/Female.fbx",ebe4a90ae15ef500341c2e4c52ac845f,"Body_LOD2",7536,12899,1585,4244,4244,3793,2022.3.62f3c1
+Female,2,R,"Assets/LL01H02/Prefabs/Female.prefab",d129f63082f3f7b0d92e5de9899ab320,"Assets/LL01H02/Models/Female.fbx",ebe4a90ae15ef500341c2e4c52ac845f,"Body_LOD2",7536,12899,1591,5848,5848,4864,2022.3.62f3c1
+Male,0,L,"Assets/LL01H02/Prefabs/Male.prefab",939b080a13b6830a2ff68f886ff3a15b,"Assets/LL01H02/Models/Male.fbx",ecebb41591788c0af8f7328460fa3abe,"Body_LOD0",37770,66372,2749,7950,7590,7950,2022.3.62f3c1
+Male,0,R,"Assets/LL01H02/Prefabs/Male.prefab",939b080a13b6830a2ff68f886ff3a15b,"Assets/LL01H02/Models/Male.fbx",ecebb41591788c0af8f7328460fa3abe,"Body_LOD0",37770,66372,2742,14783,15727,14783,2022.3.62f3c1
+Male,1,L,"Assets/LL01H02/Prefabs/Male.prefab",939b080a13b6830a2ff68f886ff3a15b,"Assets/LL01H02/Models/Male.fbx",ecebb41591788c0af8f7328460fa3abe,"Body_LOD1",17410,30600,2458,3464,3464,4220,2022.3.62f3c1
+Male,1,R,"Assets/LL01H02/Prefabs/Male.prefab",939b080a13b6830a2ff68f886ff3a15b,"Assets/LL01H02/Models/Male.fbx",ecebb41591788c0af8f7328460fa3abe,"Body_LOD1",17410,30600,2456,5553,5553,7358,2022.3.62f3c1
+Male,2,L,"Assets/LL01H02/Prefabs/Male.prefab",939b080a13b6830a2ff68f886ff3a15b,"Assets/LL01H02/Models/Male.fbx",ecebb41591788c0af8f7328460fa3abe,"Body_LOD2",7584,12900,1591,3179,2777,3179,2022.3.62f3c1
+Male,2,R,"Assets/LL01H02/Prefabs/Male.prefab",939b080a13b6830a2ff68f886ff3a15b,"Assets/LL01H02/Models/Male.fbx",ecebb41591788c0af8f7328460fa3abe,"Body_LOD2",7584,12900,1589,4057,3908,4057,2022.3.62f3c1

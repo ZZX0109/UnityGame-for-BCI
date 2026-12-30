@@ -1,0 +1,1323 @@
+{
+  "generator": {
+    "name": "ara3d@0.34.0",
+    "commit": "860062a710b096785cf5077000e9c61dfe62ff05",
+    "license": "MIT",
+    "url": "https://github.com/olatunde85/3d-gen/blob/860062a710b096785cf5077000e9c61dfe62ff05/LICENSE",
+    "notice": "Generator-License.txt",
+    "noticeSHA256": "eb7c553424755856c7003c126019fe05bb3647e8d09e4b53cadff40edfe5739b",
+    "npmIntegrity": "sha512-yIatgg9PXUxPFhTkxszIYEMRnjq+paj7ed5Ukk9CqDDIeD19h9bkhgWrfUbwZ/YhIQAa0eYFBDB6HKIIHBeVRw=="
+  },
+  "sources": {
+    "data": {
+      "version": "eb83ce99dc8f",
+      "url": "https://github.com/olatunde85/3d-gen/releases/download/cli-data/ara3d-data-eb83ce99dc8f.zip",
+      "sha256ExpectedByGenerator": "eb83ce99dc8f047c1eeb746a1f032b01be6523aaf1a1b4790c9e70816197e213",
+      "license": "CC0-1.0 MakeHuman character assets. No animation data exported.",
+      "notice": "Data-License.txt",
+      "noticeSHA256": "be48c8a008d5e7c4e7d6a4a8c8155cbf65c417af4dc02c89014640bb1e975dc1",
+      "changes": "Character recipes drive shape, rig, materials and hair tint. Texture bytes verified unchanged."
+    },
+    "generated": {
+      "version": "ara3d@0.34.0",
+      "license": "Generator output permission per license footer",
+      "url": "https://github.com/olatunde85/3d-gen/blob/860062a710b096785cf5077000e9c61dfe62ff05/LICENSE",
+      "changes": "Recipe-driven clothing, patterns, normal maps, surface details. No external packs."
+    }
+  },
+  "derivatives": {
+    "glb": "Direct generator output. No animation clips.",
+    "parts": "Same binary buffer, grouped primitives on nine mesh nodes, empty shape sets removed.",
+    "fbx": "Independent export from same recipe. No animations. Not used for side-by-side renders."
+  },
+  "items": [
+    {
+      "id": "Ara_F1",
+      "artifacts": {
+        "Ara_F1.glb": "2f0a447795e1eda4e9651be30e7f1d087241e61761ee792111c43f3284941415",
+        "parts/Ara_F1.glb": "fb4234da89478449a8da2d0f3573eec3f5fab1452eddc2842e588f9c9f4d3993",
+        "fbx/Ara_F1.fbx": "f87893cd26c8a1777e50d59c12eb5ddc1a41b0fe2f9500a5f876a04ece3fc186"
+      },
+      "recipe": {
+        "file": "recipes/Ara_F1.json",
+        "sha256": "e4cdb0a18aca0bbbe0fe2204c833a766c67bac37b793c7953ad0c37cfd394d1d",
+        "params": {
+          "detail": "high",
+          "rig": "game",
+          "restPose": "A",
+          "faceBones": true,
+          "faceShapes": true,
+          "speechShapes": true,
+          "expression": "neutral",
+          "teeth": "teeth_base",
+          "tongue": true,
+          "eyelashes": "eyelashes02",
+          "facialHair": "none",
+          "makeup": 0,
+          "outfit": "none",
+          "jacket": "none",
+          "hat": "none",
+          "shoes": "none",
+          "underwear": true,
+          "accessories": [],
+          "earrings": "none",
+          "tattoos": [],
+          "animations": false,
+          "weapon": "none",
+          "vehicle": "none",
+          "carry": "none",
+          "name": "Ara_F1",
+          "seed": 8071,
+          "ageYears": 30,
+          "gender": 0,
+          "muscle": 0.49,
+          "weight": 0.48,
+          "height": 0.65,
+          "proportions": 0.54,
+          "attractiveness": 0.6,
+          "african": 0.06,
+          "asian": 0.81,
+          "caucasian": 0.13,
+          "skin": "young_asian_female",
+          "eyes": "darkbrown",
+          "eyebrows": "eyebrow005",
+          "hair": "ponytail01",
+          "hairTint": "#312521",
+          "top": "oversized_tee",
+          "bottom": "resort_shorts",
+          "modifiers": {
+            "head/head-oval": 0.15,
+            "eyes/eye-eyefold-angle": 0.04,
+            "nose/nose-point-width": -0.04,
+            "cheek/cheek-volume": 0.11,
+            "mouth/mouth-angles": 0.06,
+            "chin/chin-width": -0.09,
+            "torso/torso-scale-depth": 0.03,
+            "hip/hip-scale-horiz": 0.04,
+            "armslegs/lowerlegs-height": 0.06,
+            "armslegs/upperleg-muscle": 0.06
+          },
+          "garmentStyles": {
+            "oversized_tee": {
+              "pattern": "jersey",
+              "color": "#107875",
+              "color2": "#deefec"
+            },
+            "resort_shorts": {
+              "pattern": "solid",
+              "color": "#24344b",
+              "color2": "#172938"
+            }
+          }
+        }
+      },
+      "meshSources": {
+        "Body": {
+          "source": "data",
+          "files": {
+            "base.pack": "5601a457a91e76c20ae11e02623724bcbf4d81dce58a3e039ae50decd67f296e",
+            "targets.pack": "295500ca4d477cf74f0d2e39a85f2b090543005c591459032a1bf4384191ab12"
+          },
+          "materials": [
+            "Skin",
+            "Mouth",
+            "Skin details"
+          ]
+        },
+        "Eyes": {
+          "source": "data",
+          "files": {
+            "proxies/eyes_high-poly.pack": "fbe835490285106d3bd967de213fec80b557cd2e2c8ad3e384a4a0ecb4e3fb3b"
+          },
+          "materials": [
+            "Eyes"
+          ]
+        },
+        "Tongue": {
+          "source": "data",
+          "files": {
+            "proxies/tongue_tongue01.pack": "48822841b806225c00bffab332604893baf97730e740b9e3b638a7cd5440678d"
+          },
+          "materials": [
+            "Tongue"
+          ]
+        },
+        "Top": {
+          "source": "generated",
+          "id": "oversized_tee",
+          "materials": [
+            "Oversized tee",
+            "Tee rib"
+          ]
+        },
+        "Shorts": {
+          "source": "generated",
+          "id": "resort_shorts",
+          "materials": [
+            "Loose shorts fabric",
+            "Loose shorts elastic waistband",
+            "Loose shorts gathered stitching",
+            "Loose shorts white drawstring"
+          ]
+        },
+        "Hair": {
+          "source": "data",
+          "files": {
+            "proxies/hair_ponytail01.pack": "6135700274c2eb0595c4195c836819e193406901a986edcf105d546ab316d122"
+          },
+          "materials": [
+            "Hair"
+          ]
+        },
+        "Eyebrows": {
+          "source": "data",
+          "files": {
+            "proxies/eyebrows_eyebrow005.pack": "572c45787afc5cbbc8d95ba8be54888f255bd389a57258378ed6f11f2b0bebb3"
+          },
+          "materials": [
+            "Eyebrows"
+          ]
+        },
+        "Eyelashes": {
+          "source": "data",
+          "files": {
+            "proxies/eyelashes_eyelashes02.pack": "b7184f5f8c14f1389559876be98e423a32bdbe655cce45b177e06b17fcf20918"
+          },
+          "materials": [
+            "Eyelashes"
+          ]
+        },
+        "Teeth": {
+          "source": "data",
+          "files": {
+            "proxies/teeth_teeth_base.pack": "47bd8e7acbac5bf62647bb967d13c3172227c691b535a7f5a61ddbd6cd60524e"
+          },
+          "materials": [
+            "Teeth"
+          ]
+        }
+      },
+      "embeddedGLBImages": {
+        "skin_young_asian_female.jpg": {
+          "sha256": "e17ba0a86f4a2c37f118dcf00a272da614109eae4ff1a337260a07d8f89f5314",
+          "source": "data",
+          "usage": [
+            [
+              "Skin",
+              "baseColorTexture"
+            ],
+            [
+              "Mouth",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "skin_roughness.png": {
+          "sha256": "5b93bdfbfe2b5d407c8989a0357aa63f836a60255a4c6aaf55d028fdceebee12",
+          "source": "generated",
+          "usage": [
+            [
+              "Skin",
+              "metallicRoughnessTexture"
+            ],
+            [
+              "Mouth",
+              "metallicRoughnessTexture"
+            ]
+          ]
+        },
+        "look_15glstf.png": {
+          "sha256": "c50b91a647872e433796d141960f3c632a4eeaf334d2b3d68b2be8c8a7df71f0",
+          "source": "generated",
+          "usage": [
+            [
+              "Skin details",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "eyes_darkbrown.png": {
+          "sha256": "3734cf4ffc82a973ea8798a66c50bb6f441a2f7daf99264c33eede6b1282f04d",
+          "source": "data",
+          "usage": [
+            [
+              "Eyes",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "eyebrows_eyebrow005.png": {
+          "sha256": "f2af2403397ac2e70ac6b11e5bc2d612e75233fb51d7b2bec2e79a5bfb73bc13",
+          "source": "data",
+          "usage": [
+            [
+              "Eyebrows",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "eyelashes_eyelashes02.png": {
+          "sha256": "734eb95306430cec81219553b0c2a16868dae85c0daddc308136defd7e033fd8",
+          "source": "data",
+          "usage": [
+            [
+              "Eyelashes",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "teeth_teeth_base.png": {
+          "sha256": "4531a346641fe517e2503e69d32156e78ccc615679fdbe6532b128a5c2451833",
+          "source": "data",
+          "usage": [
+            [
+              "Teeth",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "tongue_tongue01.jpg": {
+          "sha256": "295c683ee7e13b012880e10cd663e79f7b163d0ee6e78a088069a9ccd87b8a14",
+          "source": "data",
+          "usage": [
+            [
+              "Tongue",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "gen_i40fi5.png": {
+          "sha256": "a5da1cf19c7b1d0fce366edeef2ec54129dd203020a1d1203e38cc52340bad0d",
+          "source": "generated",
+          "usage": [
+            [
+              "Loose shorts fabric",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "gen_i40fi5_n.png": {
+          "sha256": "dbd763bf8a13007964ea82f1fc4255ab3be887004a9f452665faeafc4afb8206",
+          "source": "generated",
+          "usage": [
+            [
+              "Loose shorts fabric",
+              "normalTexture"
+            ]
+          ]
+        },
+        "gen_w6l3zj.png": {
+          "sha256": "768ba47eed5000b3a577da685ebcbe6363ef43df6f0cd14141d0af580e082b69",
+          "source": "generated",
+          "usage": [
+            [
+              "Oversized tee",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "gen_w6l3zj_n.png": {
+          "sha256": "58858a3d9da13ac1a01a997990260d44da0b1e26a9f3340a6b7d2de1ababbef1",
+          "source": "generated",
+          "usage": [
+            [
+              "Oversized tee",
+              "normalTexture"
+            ]
+          ]
+        },
+        "gen_1vf9r3s.png": {
+          "sha256": "0190f3a1ddff90fe9896524c9cee2f8dee39b11115fda1791ad0f9cfcafd064f",
+          "source": "generated",
+          "usage": [
+            [
+              "Tee rib",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "gen_1vf9r3s_n.png": {
+          "sha256": "821ea9e7afbf2fe78f74e3a027db4f160e906169321be8e602881333cc368889",
+          "source": "generated",
+          "usage": [
+            [
+              "Tee rib",
+              "normalTexture"
+            ]
+          ]
+        },
+        "hair_ponytail01_dye.png": {
+          "sha256": "d96d17c3f7a17e5b2e9f008cdcaedcd338162c5964d43dd6727b31b07ed7564b",
+          "source": "data",
+          "usage": [
+            [
+              "Hair",
+              "baseColorTexture"
+            ]
+          ]
+        }
+      },
+      "imagesMissingByNameOnFBXImport": [
+        "skin_roughness.png"
+      ]
+    },
+    {
+      "id": "Ara_M1",
+      "artifacts": {
+        "Ara_M1.glb": "8043ff99665e5da452794503dfda23493916177befe6a49a90875dad3deb3fa8",
+        "parts/Ara_M1.glb": "e030776c761b676cabecd4b4ac2011647a0eaa2ffabf2e51f7b5bd175100102b",
+        "fbx/Ara_M1.fbx": "5c180c5c773c8a4bb09f060834eb2c3ad8295d64be9a67c3260da4a3389cd309"
+      },
+      "recipe": {
+        "file": "recipes/Ara_M1.json",
+        "sha256": "97e0d6e4e4190057cc6056b939c7e9355cba4292634a5df1ab2f8d4a68753be2",
+        "params": {
+          "detail": "high",
+          "rig": "game",
+          "restPose": "A",
+          "faceBones": true,
+          "faceShapes": true,
+          "speechShapes": true,
+          "expression": "neutral",
+          "teeth": "teeth_base",
+          "tongue": true,
+          "eyelashes": "eyelashes02",
+          "facialHair": "none",
+          "makeup": 0,
+          "outfit": "none",
+          "jacket": "none",
+          "hat": "none",
+          "shoes": "none",
+          "underwear": true,
+          "accessories": [],
+          "earrings": "none",
+          "tattoos": [],
+          "animations": false,
+          "weapon": "none",
+          "vehicle": "none",
+          "carry": "none",
+          "name": "Ara_M1",
+          "seed": 6234,
+          "ageYears": 35,
+          "gender": 1,
+          "muscle": 0.58,
+          "weight": 0.54,
+          "height": 0.59,
+          "proportions": 0.49,
+          "attractiveness": 0.56,
+          "african": 0.11,
+          "asian": 0.67,
+          "caucasian": 0.22,
+          "skin": "young_asian_male",
+          "eyes": "blackbrown",
+          "eyebrows": "eyebrow002",
+          "hair": "short02",
+          "hairTint": "#281f1d",
+          "top": "oversized_tee",
+          "bottom": "resort_shorts",
+          "modifiers": {
+            "head/head-rectangular": 0.17,
+            "chin/chin-width": 0.14,
+            "chin/chin-prominent": 0.08,
+            "nose/nose-point": 0.04,
+            "eyes/eye-scale": -0.03,
+            "cheek/cheek-bones": 0.16,
+            "neck/neck-scale-horiz": 0.1,
+            "torso/torso-vshape": 0.14,
+            "armslegs/upperarm-shoulder-muscle": 0.08,
+            "armslegs/lowerleg-muscle": 0.1
+          },
+          "garmentStyles": {
+            "oversized_tee": {
+              "pattern": "jersey",
+              "color": "#107875",
+              "color2": "#deefec"
+            },
+            "resort_shorts": {
+              "pattern": "solid",
+              "color": "#24344b",
+              "color2": "#172938"
+            }
+          }
+        }
+      },
+      "meshSources": {
+        "Body": {
+          "source": "data",
+          "files": {
+            "base.pack": "5601a457a91e76c20ae11e02623724bcbf4d81dce58a3e039ae50decd67f296e",
+            "targets.pack": "295500ca4d477cf74f0d2e39a85f2b090543005c591459032a1bf4384191ab12"
+          },
+          "materials": [
+            "Skin",
+            "Mouth",
+            "Skin details"
+          ]
+        },
+        "Eyes": {
+          "source": "data",
+          "files": {
+            "proxies/eyes_high-poly.pack": "fbe835490285106d3bd967de213fec80b557cd2e2c8ad3e384a4a0ecb4e3fb3b"
+          },
+          "materials": [
+            "Eyes"
+          ]
+        },
+        "Tongue": {
+          "source": "data",
+          "files": {
+            "proxies/tongue_tongue01.pack": "48822841b806225c00bffab332604893baf97730e740b9e3b638a7cd5440678d"
+          },
+          "materials": [
+            "Tongue"
+          ]
+        },
+        "Top": {
+          "source": "generated",
+          "id": "oversized_tee",
+          "materials": [
+            "Oversized tee",
+            "Tee rib"
+          ]
+        },
+        "Shorts": {
+          "source": "generated",
+          "id": "resort_shorts",
+          "materials": [
+            "Loose shorts fabric",
+            "Loose shorts elastic waistband",
+            "Loose shorts gathered stitching",
+            "Loose shorts white drawstring"
+          ]
+        },
+        "Hair": {
+          "source": "data",
+          "files": {
+            "proxies/hair_short02.pack": "9cae5be24e97806d57b24ba7e0fb3f71058d921cb46543432cb0c5cc67399e78"
+          },
+          "materials": [
+            "Hair"
+          ]
+        },
+        "Eyebrows": {
+          "source": "data",
+          "files": {
+            "proxies/eyebrows_eyebrow002.pack": "ac66b82603294806e5a8dc83643e2288aa21cbbc482043341df91d321a0c1ab2"
+          },
+          "materials": [
+            "Eyebrows"
+          ]
+        },
+        "Eyelashes": {
+          "source": "data",
+          "files": {
+            "proxies/eyelashes_eyelashes02.pack": "b7184f5f8c14f1389559876be98e423a32bdbe655cce45b177e06b17fcf20918"
+          },
+          "materials": [
+            "Eyelashes"
+          ]
+        },
+        "Teeth": {
+          "source": "data",
+          "files": {
+            "proxies/teeth_teeth_base.pack": "47bd8e7acbac5bf62647bb967d13c3172227c691b535a7f5a61ddbd6cd60524e"
+          },
+          "materials": [
+            "Teeth"
+          ]
+        }
+      },
+      "embeddedGLBImages": {
+        "skin_young_asian_male.jpg": {
+          "sha256": "23d0496c7894c7add36bcb96bbb7d597503efa878042125623523f3d42c1f192",
+          "source": "data",
+          "usage": [
+            [
+              "Skin",
+              "baseColorTexture"
+            ],
+            [
+              "Mouth",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "skin_roughness.png": {
+          "sha256": "5b93bdfbfe2b5d407c8989a0357aa63f836a60255a4c6aaf55d028fdceebee12",
+          "source": "generated",
+          "usage": [
+            [
+              "Skin",
+              "metallicRoughnessTexture"
+            ],
+            [
+              "Mouth",
+              "metallicRoughnessTexture"
+            ]
+          ]
+        },
+        "look_15glstf.png": {
+          "sha256": "c50b91a647872e433796d141960f3c632a4eeaf334d2b3d68b2be8c8a7df71f0",
+          "source": "generated",
+          "usage": [
+            [
+              "Skin details",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "eyes_blackbrown.png": {
+          "sha256": "1dbd418ac8840adc109993d723a2b80d2a6c10e72c68be33a7bc78cdabd12e3a",
+          "source": "data",
+          "usage": [
+            [
+              "Eyes",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "eyebrows_eyebrow002.png": {
+          "sha256": "8f41cb0fefb2efe6b90d58d0216b24fc3a59ab8512a9be2d518ad27733d467e9",
+          "source": "data",
+          "usage": [
+            [
+              "Eyebrows",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "eyelashes_eyelashes02.png": {
+          "sha256": "734eb95306430cec81219553b0c2a16868dae85c0daddc308136defd7e033fd8",
+          "source": "data",
+          "usage": [
+            [
+              "Eyelashes",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "teeth_teeth_base.png": {
+          "sha256": "4531a346641fe517e2503e69d32156e78ccc615679fdbe6532b128a5c2451833",
+          "source": "data",
+          "usage": [
+            [
+              "Teeth",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "tongue_tongue01.jpg": {
+          "sha256": "295c683ee7e13b012880e10cd663e79f7b163d0ee6e78a088069a9ccd87b8a14",
+          "source": "data",
+          "usage": [
+            [
+              "Tongue",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "gen_i40fi5.png": {
+          "sha256": "a5da1cf19c7b1d0fce366edeef2ec54129dd203020a1d1203e38cc52340bad0d",
+          "source": "generated",
+          "usage": [
+            [
+              "Loose shorts fabric",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "gen_i40fi5_n.png": {
+          "sha256": "dbd763bf8a13007964ea82f1fc4255ab3be887004a9f452665faeafc4afb8206",
+          "source": "generated",
+          "usage": [
+            [
+              "Loose shorts fabric",
+              "normalTexture"
+            ]
+          ]
+        },
+        "gen_w6l3zj.png": {
+          "sha256": "768ba47eed5000b3a577da685ebcbe6363ef43df6f0cd14141d0af580e082b69",
+          "source": "generated",
+          "usage": [
+            [
+              "Oversized tee",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "gen_w6l3zj_n.png": {
+          "sha256": "58858a3d9da13ac1a01a997990260d44da0b1e26a9f3340a6b7d2de1ababbef1",
+          "source": "generated",
+          "usage": [
+            [
+              "Oversized tee",
+              "normalTexture"
+            ]
+          ]
+        },
+        "gen_1vf9r3s.png": {
+          "sha256": "0190f3a1ddff90fe9896524c9cee2f8dee39b11115fda1791ad0f9cfcafd064f",
+          "source": "generated",
+          "usage": [
+            [
+              "Tee rib",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "gen_1vf9r3s_n.png": {
+          "sha256": "821ea9e7afbf2fe78f74e3a027db4f160e906169321be8e602881333cc368889",
+          "source": "generated",
+          "usage": [
+            [
+              "Tee rib",
+              "normalTexture"
+            ]
+          ]
+        },
+        "hair_short02_dye.png": {
+          "sha256": "04d4cda9dfd1c8c41d3ec55604f3635e063e4ef2b28d21e7c9eb88975e77f3fc",
+          "source": "data",
+          "usage": [
+            [
+              "Hair",
+              "baseColorTexture"
+            ]
+          ]
+        }
+      },
+      "imagesMissingByNameOnFBXImport": [
+        "skin_roughness.png"
+      ]
+    },
+    {
+      "id": "Ara_F2",
+      "artifacts": {
+        "Ara_F2.glb": "7189a11e97e48ebc037771585ef7d79237d715cccd9c7ed49258ea56eddb0390",
+        "parts/Ara_F2.glb": "368b36dddf980d47ba9c91285673dfa21276bdc1a69fc06b8ab28d8f9654f4d7",
+        "fbx/Ara_F2.fbx": "41ca1434768c4695e3de634aaea32f01ac76e920811a594011167bac69f51b7e"
+      },
+      "recipe": {
+        "file": "recipes/Ara_F2.json",
+        "sha256": "84a46e6f570a208e64f40e324380df45d09d71dec3d07d498983273b7bfeba79",
+        "params": {
+          "detail": "high",
+          "rig": "game",
+          "restPose": "A",
+          "faceBones": true,
+          "faceShapes": true,
+          "speechShapes": true,
+          "expression": "neutral",
+          "teeth": "teeth_base",
+          "tongue": true,
+          "eyelashes": "eyelashes02",
+          "facialHair": "none",
+          "makeup": 0,
+          "outfit": "none",
+          "jacket": "none",
+          "hat": "none",
+          "shoes": "none",
+          "underwear": true,
+          "accessories": [],
+          "earrings": "none",
+          "tattoos": [],
+          "animations": false,
+          "weapon": "none",
+          "vehicle": "none",
+          "carry": "none",
+          "name": "Ara_F2",
+          "seed": 6130,
+          "ageYears": 41,
+          "gender": 0,
+          "muscle": 0.42,
+          "weight": 0.57,
+          "height": 0.49,
+          "proportions": 0.47,
+          "attractiveness": 0.55,
+          "african": 0.16,
+          "asian": 0.19,
+          "caucasian": 0.65,
+          "skin": "middleage_caucasian_female",
+          "eyes": "brown",
+          "eyebrows": "eyebrow004",
+          "hair": "toigo_blunt_bob",
+          "hairTint": "#684632",
+          "top": "tank_top",
+          "bottom": "resort_shorts",
+          "modifiers": {
+            "head/head-round": 0.16,
+            "forehead/forehead-scale-vert": 0.08,
+            "nose/nose-volume": 0.06,
+            "eyes/eye-bag": 0.04,
+            "mouth/mouth-scale-horiz": 0.05,
+            "cheek/cheek-volume": 0.12,
+            "ears/ear-lobe": 0.07,
+            "hip/hip-scale-depth": 0.09,
+            "armslegs/upperlegs-height": -0.04,
+            "armslegs/lowerleg-scale-depth": 0.09
+          },
+          "garmentStyles": {
+            "tank_top": {
+              "pattern": "solid",
+              "color": "#107875",
+              "color2": "#deefec"
+            },
+            "resort_shorts": {
+              "pattern": "solid",
+              "color": "#24344b",
+              "color2": "#172938"
+            }
+          }
+        }
+      },
+      "meshSources": {
+        "Body": {
+          "source": "data",
+          "files": {
+            "base.pack": "5601a457a91e76c20ae11e02623724bcbf4d81dce58a3e039ae50decd67f296e",
+            "targets.pack": "295500ca4d477cf74f0d2e39a85f2b090543005c591459032a1bf4384191ab12"
+          },
+          "materials": [
+            "Skin",
+            "Mouth",
+            "Skin details"
+          ]
+        },
+        "Eyes": {
+          "source": "data",
+          "files": {
+            "proxies/eyes_high-poly.pack": "fbe835490285106d3bd967de213fec80b557cd2e2c8ad3e384a4a0ecb4e3fb3b"
+          },
+          "materials": [
+            "Eyes"
+          ]
+        },
+        "Tongue": {
+          "source": "data",
+          "files": {
+            "proxies/tongue_tongue01.pack": "48822841b806225c00bffab332604893baf97730e740b9e3b638a7cd5440678d"
+          },
+          "materials": [
+            "Tongue"
+          ]
+        },
+        "Top": {
+          "source": "generated",
+          "id": "tank_top",
+          "materials": [
+            "Tank top"
+          ]
+        },
+        "Shorts": {
+          "source": "generated",
+          "id": "resort_shorts",
+          "materials": [
+            "Loose shorts fabric",
+            "Loose shorts elastic waistband",
+            "Loose shorts gathered stitching",
+            "Loose shorts white drawstring"
+          ]
+        },
+        "Hair": {
+          "source": "data",
+          "files": {
+            "proxies/hair_toigo_blunt_bob.pack": "2352a8461bac8b7def1f972cb6d6e648a03cd0afcb8651fee94cc0bb2b53984b"
+          },
+          "materials": [
+            "Hair"
+          ]
+        },
+        "Eyebrows": {
+          "source": "data",
+          "files": {
+            "proxies/eyebrows_eyebrow004.pack": "11f0f02e0204d77e621e63988e88a07159d07b4a50bb7f1523d1c04864d9b298"
+          },
+          "materials": [
+            "Eyebrows"
+          ]
+        },
+        "Eyelashes": {
+          "source": "data",
+          "files": {
+            "proxies/eyelashes_eyelashes02.pack": "b7184f5f8c14f1389559876be98e423a32bdbe655cce45b177e06b17fcf20918"
+          },
+          "materials": [
+            "Eyelashes"
+          ]
+        },
+        "Teeth": {
+          "source": "data",
+          "files": {
+            "proxies/teeth_teeth_base.pack": "47bd8e7acbac5bf62647bb967d13c3172227c691b535a7f5a61ddbd6cd60524e"
+          },
+          "materials": [
+            "Teeth"
+          ]
+        }
+      },
+      "embeddedGLBImages": {
+        "skin_middleage_caucasian_female.jpg": {
+          "sha256": "2f3e9c71fd861175282d6c6241d92f37a6cdd7ffcb17406ab6f04ca7702736cd",
+          "source": "data",
+          "usage": [
+            [
+              "Skin",
+              "baseColorTexture"
+            ],
+            [
+              "Mouth",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "skin_roughness.png": {
+          "sha256": "5b93bdfbfe2b5d407c8989a0357aa63f836a60255a4c6aaf55d028fdceebee12",
+          "source": "generated",
+          "usage": [
+            [
+              "Skin",
+              "metallicRoughnessTexture"
+            ],
+            [
+              "Mouth",
+              "metallicRoughnessTexture"
+            ]
+          ]
+        },
+        "look_15glstf.png": {
+          "sha256": "c50b91a647872e433796d141960f3c632a4eeaf334d2b3d68b2be8c8a7df71f0",
+          "source": "generated",
+          "usage": [
+            [
+              "Skin details",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "eyes_brown.png": {
+          "sha256": "c8ecd09d33c3950fa82b85f448e1628dcbc90dff4ea55016a33b61f4f0a3b78a",
+          "source": "data",
+          "usage": [
+            [
+              "Eyes",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "eyebrows_eyebrow004.png": {
+          "sha256": "ae51397a646600cf21d0b0c642b667ba30740d1f624f1ce9097ff26d277789a4",
+          "source": "data",
+          "usage": [
+            [
+              "Eyebrows",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "eyelashes_eyelashes02.png": {
+          "sha256": "734eb95306430cec81219553b0c2a16868dae85c0daddc308136defd7e033fd8",
+          "source": "data",
+          "usage": [
+            [
+              "Eyelashes",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "teeth_teeth_base.png": {
+          "sha256": "4531a346641fe517e2503e69d32156e78ccc615679fdbe6532b128a5c2451833",
+          "source": "data",
+          "usage": [
+            [
+              "Teeth",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "tongue_tongue01.jpg": {
+          "sha256": "295c683ee7e13b012880e10cd663e79f7b163d0ee6e78a088069a9ccd87b8a14",
+          "source": "data",
+          "usage": [
+            [
+              "Tongue",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "gen_i40fi5.png": {
+          "sha256": "a5da1cf19c7b1d0fce366edeef2ec54129dd203020a1d1203e38cc52340bad0d",
+          "source": "generated",
+          "usage": [
+            [
+              "Loose shorts fabric",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "gen_i40fi5_n.png": {
+          "sha256": "dbd763bf8a13007964ea82f1fc4255ab3be887004a9f452665faeafc4afb8206",
+          "source": "generated",
+          "usage": [
+            [
+              "Loose shorts fabric",
+              "normalTexture"
+            ]
+          ]
+        },
+        "gen_hqoyiy.png": {
+          "sha256": "b357666519ddee86d194017be905292a4759f26b5b1f9b98c8e9362241a7dffa",
+          "source": "generated",
+          "usage": [
+            [
+              "Tank top",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "gen_hqoyiy_n.png": {
+          "sha256": "dbd763bf8a13007964ea82f1fc4255ab3be887004a9f452665faeafc4afb8206",
+          "source": "generated",
+          "usage": [
+            [
+              "Tank top",
+              "normalTexture"
+            ]
+          ]
+        },
+        "hair_toigo_blunt_bob_dye.png": {
+          "sha256": "1ffac6d9291fc60368ca9aa062c2e9df759e034990a9e52a0c89b781ab787f7c",
+          "source": "data",
+          "usage": [
+            [
+              "Hair",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "hair_toigo_blunt_bob_normal.jpg": {
+          "sha256": "ba3a5948cae778acc65e6d75a06da9f51b0299242abe4515c8065aeeece6d684",
+          "source": "data",
+          "usage": [
+            [
+              "Hair",
+              "normalTexture"
+            ]
+          ]
+        }
+      },
+      "imagesMissingByNameOnFBXImport": [
+        "skin_roughness.png"
+      ]
+    },
+    {
+      "id": "Ara_M2",
+      "artifacts": {
+        "Ara_M2.glb": "9824d606743a8d9010b4b647f78f79ab7c142bf272287add396181ad4241c43f",
+        "parts/Ara_M2.glb": "78b528f4b209aa13c312594f712838b524611131a08bb6cf2d138a375777f61a",
+        "fbx/Ara_M2.fbx": "6e4b9de38fee68bd0c692779e67ec1d562683fa09a3222d050b91ed290b2c62c"
+      },
+      "recipe": {
+        "file": "recipes/Ara_M2.json",
+        "sha256": "62570f6af5da49f5eb53d215e01a8813d9008cacf3b9b1085c6acee92dc9558c",
+        "params": {
+          "detail": "high",
+          "rig": "game",
+          "restPose": "A",
+          "faceBones": true,
+          "faceShapes": true,
+          "speechShapes": true,
+          "expression": "neutral",
+          "teeth": "teeth_base",
+          "tongue": true,
+          "eyelashes": "eyelashes02",
+          "facialHair": "none",
+          "makeup": 0,
+          "outfit": "none",
+          "jacket": "none",
+          "hat": "none",
+          "shoes": "none",
+          "underwear": true,
+          "accessories": [],
+          "earrings": "none",
+          "tattoos": [],
+          "animations": false,
+          "weapon": "none",
+          "vehicle": "none",
+          "carry": "none",
+          "name": "Ara_M2",
+          "seed": 3608,
+          "ageYears": 29,
+          "gender": 1,
+          "muscle": 0.54,
+          "weight": 0.48,
+          "height": 0.5,
+          "proportions": 0.57,
+          "attractiveness": 0.58,
+          "african": 0.78,
+          "asian": 0.05,
+          "caucasian": 0.17,
+          "skin": "young_african_male",
+          "eyes": "brown",
+          "eyebrows": "eyebrow003",
+          "hair": "short04",
+          "hairTint": "#221c18",
+          "top": "tank_top",
+          "bottom": "resort_shorts",
+          "modifiers": {
+            "head/head-oval": 0.08,
+            "chin/chin-height": 0.06,
+            "cheek/cheek-volume": 0.04,
+            "nose/nose-base": 0.04,
+            "mouth/mouth-upperlip-height": 0.05,
+            "torso/torso-scale-horiz": 0.08,
+            "torso/torso-muscle-dorsi": 0.05,
+            "armslegs/upperlegs-height": 0.06,
+            "armslegs/lowerlegs-height": 0.03,
+            "armslegs/lowerleg-muscle": 0.08
+          },
+          "garmentStyles": {
+            "tank_top": {
+              "pattern": "solid",
+              "color": "#107875",
+              "color2": "#deefec"
+            },
+            "resort_shorts": {
+              "pattern": "solid",
+              "color": "#24344b",
+              "color2": "#172938"
+            }
+          }
+        }
+      },
+      "meshSources": {
+        "Body": {
+          "source": "data",
+          "files": {
+            "base.pack": "5601a457a91e76c20ae11e02623724bcbf4d81dce58a3e039ae50decd67f296e",
+            "targets.pack": "295500ca4d477cf74f0d2e39a85f2b090543005c591459032a1bf4384191ab12"
+          },
+          "materials": [
+            "Skin",
+            "Mouth",
+            "Skin details"
+          ]
+        },
+        "Eyes": {
+          "source": "data",
+          "files": {
+            "proxies/eyes_high-poly.pack": "fbe835490285106d3bd967de213fec80b557cd2e2c8ad3e384a4a0ecb4e3fb3b"
+          },
+          "materials": [
+            "Eyes"
+          ]
+        },
+        "Tongue": {
+          "source": "data",
+          "files": {
+            "proxies/tongue_tongue01.pack": "48822841b806225c00bffab332604893baf97730e740b9e3b638a7cd5440678d"
+          },
+          "materials": [
+            "Tongue"
+          ]
+        },
+        "Top": {
+          "source": "generated",
+          "id": "tank_top",
+          "materials": [
+            "Tank top"
+          ]
+        },
+        "Shorts": {
+          "source": "generated",
+          "id": "resort_shorts",
+          "materials": [
+            "Loose shorts fabric",
+            "Loose shorts elastic waistband",
+            "Loose shorts gathered stitching",
+            "Loose shorts white drawstring"
+          ]
+        },
+        "Hair": {
+          "source": "data",
+          "files": {
+            "proxies/hair_short04.pack": "ba34d9a1e9333dd0c0d8b33cd6514ea8a55967cafd5ee8644528065ae01923d5"
+          },
+          "materials": [
+            "Hair"
+          ]
+        },
+        "Eyebrows": {
+          "source": "data",
+          "files": {
+            "proxies/eyebrows_eyebrow003.pack": "02d37d6dd502998d163ad1a9c84a2f2c1878844a7d06b5f99c14edf2f8175416"
+          },
+          "materials": [
+            "Eyebrows"
+          ]
+        },
+        "Eyelashes": {
+          "source": "data",
+          "files": {
+            "proxies/eyelashes_eyelashes02.pack": "b7184f5f8c14f1389559876be98e423a32bdbe655cce45b177e06b17fcf20918"
+          },
+          "materials": [
+            "Eyelashes"
+          ]
+        },
+        "Teeth": {
+          "source": "data",
+          "files": {
+            "proxies/teeth_teeth_base.pack": "47bd8e7acbac5bf62647bb967d13c3172227c691b535a7f5a61ddbd6cd60524e"
+          },
+          "materials": [
+            "Teeth"
+          ]
+        }
+      },
+      "embeddedGLBImages": {
+        "skin_young_african_male.jpg": {
+          "sha256": "0f2c15798eac2e8d787bc0387eca7077a929c524a60f9dbac913f74dcc64db1b",
+          "source": "data",
+          "usage": [
+            [
+              "Skin",
+              "baseColorTexture"
+            ],
+            [
+              "Mouth",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "skin_roughness.png": {
+          "sha256": "5b93bdfbfe2b5d407c8989a0357aa63f836a60255a4c6aaf55d028fdceebee12",
+          "source": "generated",
+          "usage": [
+            [
+              "Skin",
+              "metallicRoughnessTexture"
+            ],
+            [
+              "Mouth",
+              "metallicRoughnessTexture"
+            ]
+          ]
+        },
+        "look_15glstf.png": {
+          "sha256": "c50b91a647872e433796d141960f3c632a4eeaf334d2b3d68b2be8c8a7df71f0",
+          "source": "generated",
+          "usage": [
+            [
+              "Skin details",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "eyes_brown.png": {
+          "sha256": "c8ecd09d33c3950fa82b85f448e1628dcbc90dff4ea55016a33b61f4f0a3b78a",
+          "source": "data",
+          "usage": [
+            [
+              "Eyes",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "eyebrows_eyebrow003.png": {
+          "sha256": "49c06e77574fa110f2cc1409cb3d322253ed852c81347179e2eb8179bae04f4e",
+          "source": "data",
+          "usage": [
+            [
+              "Eyebrows",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "eyelashes_eyelashes02.png": {
+          "sha256": "734eb95306430cec81219553b0c2a16868dae85c0daddc308136defd7e033fd8",
+          "source": "data",
+          "usage": [
+            [
+              "Eyelashes",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "teeth_teeth_base.png": {
+          "sha256": "4531a346641fe517e2503e69d32156e78ccc615679fdbe6532b128a5c2451833",
+          "source": "data",
+          "usage": [
+            [
+              "Teeth",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "tongue_tongue01.jpg": {
+          "sha256": "295c683ee7e13b012880e10cd663e79f7b163d0ee6e78a088069a9ccd87b8a14",
+          "source": "data",
+          "usage": [
+            [
+              "Tongue",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "gen_i40fi5.png": {
+          "sha256": "a5da1cf19c7b1d0fce366edeef2ec54129dd203020a1d1203e38cc52340bad0d",
+          "source": "generated",
+          "usage": [
+            [
+              "Loose shorts fabric",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "gen_i40fi5_n.png": {
+          "sha256": "dbd763bf8a13007964ea82f1fc4255ab3be887004a9f452665faeafc4afb8206",
+          "source": "generated",
+          "usage": [
+            [
+              "Loose shorts fabric",
+              "normalTexture"
+            ]
+          ]
+        },
+        "gen_hqoyiy.png": {
+          "sha256": "b357666519ddee86d194017be905292a4759f26b5b1f9b98c8e9362241a7dffa",
+          "source": "generated",
+          "usage": [
+            [
+              "Tank top",
+              "baseColorTexture"
+            ]
+          ]
+        },
+        "gen_hqoyiy_n.png": {
+          "sha256": "dbd763bf8a13007964ea82f1fc4255ab3be887004a9f452665faeafc4afb8206",
+          "source": "generated",
+          "usage": [
+            [
+              "Tank top",
+              "normalTexture"
+            ]
+          ]
+        },
+        "hair_short04_dye.png": {
+          "sha256": "d129351dd93bc721ebcc449c6dd9d8e8e796df9757bb9a0cb373e9cf36fe3c7a",
+          "source": "data",
+          "usage": [
+            [
+              "Hair",
+              "baseColorTexture"
+            ]
+          ]
+        }
+      },
+      "imagesMissingByNameOnFBXImport": [
+        "skin_roughness.png"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+mode,case,result,duration_s,start_utc
+EditMode,"Neuralife.LowerLimb.H02.Tests.H02AvatarTests.CalibratedChainsRemainInTheAnchorsFrame(""Female"")",Passed,0.096918,2026-12-30 04:37:31Z
+EditMode,"Neuralife.LowerLimb.H02.Tests.H02AvatarTests.CalibratedChainsRemainInTheAnchorsFrame(""Male"")",Passed,0.063869,2026-12-30 04:37:31Z
+EditMode,"Neuralife.LowerLimb.H02.Tests.H02AvatarTests.CommandsCorrectivesAndLossAreIsolated(""Female"")",Passed,0.019718,2026-12-30 04:37:31Z
+EditMode,"Neuralife.LowerLimb.H02.Tests.H02AvatarTests.CommandsCorrectivesAndLossAreIsolated(""Male"")",Passed,0.015924,2026-12-30 04:37:31Z
+EditMode,"Neuralife.LowerLimb.H02.Tests.H02AvatarTests.ImportedMeshesUseSharedSkeletonAndCompleteLodGroups(""Female"")",Passed,0.041523,2026-12-30 04:37:31Z
+EditMode,"Neuralife.LowerLimb.H02.Tests.H02AvatarTests.ImportedMeshesUseSharedSkeletonAndCompleteLodGroups(""Male"")",Passed,0.033050,2026-12-30 04:37:31Z
+EditMode,Neuralife.LowerLimb.H02.Tests.H02LegChainTests.BothSidesClampOnlyOutsideInclusiveBounds(0),Passed,0.003674,2026-12-30 04:37:31Z
+EditMode,Neuralife.LowerLimb.H02.Tests.H02LegChainTests.BothSidesClampOnlyOutsideInclusiveBounds(1),Passed,0.000457,2026-12-30 04:37:31Z
+EditMode,Neuralife.LowerLimb.H02.Tests.H02LegChainTests.BothSidesClampOnlyOutsideInclusiveBounds(2),Passed,0.000311,2026-12-30 04:37:31Z
+EditMode,Neuralife.LowerLimb.H02.Tests.H02LegChainTests.BothSidesClampOnlyOutsideInclusiveBounds(3),Passed,0.000293,2026-12-30 04:37:31Z
+EditMode,Neuralife.LowerLimb.H02.Tests.H02LegChainTests.BothSidesClampOnlyOutsideInclusiveBounds(4),Passed,0.000332,2026-12-30 04:37:31Z
+EditMode,Neuralife.LowerLimb.H02.Tests.H02LegChainTests.BothSidesClampOnlyOutsideInclusiveBounds(5),Passed,0.000306,2026-12-30 04:37:31Z
+EditMode,Neuralife.LowerLimb.H02.Tests.H02LegChainTests.BothSidesClampOnlyOutsideInclusiveBounds(6),Passed,0.000335,2026-12-30 04:37:31Z
+EditMode,Neuralife.LowerLimb.H02.Tests.H02LegChainTests.BothThighAndKneeViolationsSurviveAValidLastChannel,Passed,0.005158,2026-12-30 04:37:31Z
+EditMode,Neuralife.LowerLimb.H02.Tests.H02LegChainTests.InvalidDirectFkDoesNotPoisonTransforms,Passed,0.000513,2026-12-30 04:37:31Z
+EditMode,Neuralife.LowerLimb.H02.Tests.H02LegChainTests.InverseReachAndForwardLimitsHaveIndependentLifetimes,Passed,0.001009,2026-12-30 04:37:31Z
+EditMode,Neuralife.LowerLimb.H02.Tests.H02LegChainTests.MirrorSignsAndJointOrderMatchStandingFrame,Passed,0.001584,2026-12-30 04:37:31Z
+EditMode,Neuralife.LowerLimb.H02.Tests.H02LegChainTests.ReproducibleBodySamplesAndRunwayAnchors,Passed,0.004806,2026-12-30 04:37:31Z
+PlayMode,Neuralife.LowerLimb.H02.Tests.H02AvatarPlayTests.StudioSwitchesAvatarsAndKeepsBothFeetTrackedAcrossMotions,Passed,0.840448,2026-12-30 04:37:52Z
+PlayMode,Neuralife.LowerLimb.H02.Tests.H02BaselineMotionTests.FourteenMotionsMeasureBakedBaselineFeetInEachSupportWindow,Passed,1.597597,2026-12-30 04:37:53Z
+PlayMode,Neuralife.LowerLimb.H02.Tests.H02BaselineMotionTests.OriginalStudySamplesAll32TrialsAndRecordsBothKneeFrames,Passed,0.569411,2026-12-30 04:37:54Z

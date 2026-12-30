@@ -1,0 +1,561 @@
+[
+  {
+    "id": "Ara_F1",
+    "originalSHA256": "2f0a447795e1eda4e9651be30e7f1d087241e61761ee792111c43f3284941415",
+    "splitSHA256": "fb4234da89478449a8da2d0f3573eec3f5fab1452eddc2842e588f9c9f4d3993",
+    "binaryBufferSHA256": "13319fe6428b9db0a37273781b04f4988ef25cd18266346080fe9c6d97726e70",
+    "joints": 69,
+    "faceControls": [
+      "eyeBlinkLeft",
+      "eyeBlinkRight",
+      "eyeWideLeft",
+      "eyeWideRight",
+      "eyeSquintLeft",
+      "eyeSquintRight",
+      "browDownLeft",
+      "browDownRight",
+      "browInnerUp",
+      "browOuterUpLeft",
+      "browOuterUpRight",
+      "jawOpen",
+      "mouthSmile",
+      "mouthFrown",
+      "mouthPucker",
+      "mouthPress",
+      "mouthStretch",
+      "noseSneerLeft",
+      "noseSneerRight",
+      "mouthUpperUp",
+      "viseme_PP",
+      "viseme_FF",
+      "viseme_TH",
+      "viseme_DD",
+      "viseme_kk",
+      "viseme_CH",
+      "viseme_SS",
+      "viseme_nn",
+      "viseme_RR",
+      "viseme_aa",
+      "viseme_E",
+      "viseme_I",
+      "viseme_O",
+      "viseme_U"
+    ],
+    "embeddedTextures": [
+      "skin_young_asian_female.jpg",
+      "skin_roughness.png",
+      "look_15glstf.png",
+      "eyes_darkbrown.png",
+      "eyebrows_eyebrow005.png",
+      "eyelashes_eyelashes02.png",
+      "teeth_teeth_base.png",
+      "tongue_tongue01.jpg",
+      "gen_i40fi5.png",
+      "gen_i40fi5_n.png",
+      "gen_w6l3zj.png",
+      "gen_w6l3zj_n.png",
+      "gen_1vf9r3s.png",
+      "gen_1vf9r3s_n.png",
+      "hair_ponytail01_dye.png"
+    ],
+    "triangleCount": 142556,
+    "items": {
+      "Body": {
+        "vertices": 49042,
+        "triangles": 93024,
+        "morphs": 34,
+        "materials": [
+          "Skin",
+          "Mouth",
+          "Skin details"
+        ]
+      },
+      "Eyes": {
+        "vertices": 552,
+        "triangles": 1060,
+        "morphs": 0,
+        "materials": [
+          "Eyes"
+        ]
+      },
+      "Eyebrows": {
+        "vertices": 126,
+        "triangles": 192,
+        "morphs": 34,
+        "materials": [
+          "Eyebrows"
+        ]
+      },
+      "Eyelashes": {
+        "vertices": 250,
+        "triangles": 368,
+        "morphs": 34,
+        "materials": [
+          "Eyelashes"
+        ]
+      },
+      "Teeth": {
+        "vertices": 4754,
+        "triangles": 7120,
+        "morphs": 34,
+        "materials": [
+          "Teeth"
+        ]
+      },
+      "Tongue": {
+        "vertices": 264,
+        "triangles": 448,
+        "morphs": 34,
+        "materials": [
+          "Tongue"
+        ]
+      },
+      "Shorts": {
+        "vertices": 8263,
+        "triangles": 14976,
+        "morphs": 0,
+        "materials": [
+          "Loose shorts fabric",
+          "Loose shorts elastic waistband",
+          "Loose shorts gathered stitching",
+          "Loose shorts white drawstring"
+        ]
+      },
+      "Top": {
+        "vertices": 10433,
+        "triangles": 20016,
+        "morphs": 0,
+        "materials": [
+          "Oversized tee",
+          "Tee rib"
+        ]
+      },
+      "Hair": {
+        "vertices": 4049,
+        "triangles": 5352,
+        "morphs": 34,
+        "materials": [
+          "Hair"
+        ]
+      }
+    }
+  },
+  {
+    "id": "Ara_M1",
+    "originalSHA256": "8043ff99665e5da452794503dfda23493916177befe6a49a90875dad3deb3fa8",
+    "splitSHA256": "e030776c761b676cabecd4b4ac2011647a0eaa2ffabf2e51f7b5bd175100102b",
+    "binaryBufferSHA256": "35ce605974b7f7e6e6568b85908d2900aba779f74b8ae983f2a9f03a17d100e9",
+    "joints": 69,
+    "faceControls": [
+      "eyeBlinkLeft",
+      "eyeBlinkRight",
+      "eyeWideLeft",
+      "eyeWideRight",
+      "eyeSquintLeft",
+      "eyeSquintRight",
+      "browDownLeft",
+      "browDownRight",
+      "browInnerUp",
+      "browOuterUpLeft",
+      "browOuterUpRight",
+      "jawOpen",
+      "mouthSmile",
+      "mouthFrown",
+      "mouthPucker",
+      "mouthPress",
+      "mouthStretch",
+      "noseSneerLeft",
+      "noseSneerRight",
+      "mouthUpperUp",
+      "viseme_PP",
+      "viseme_FF",
+      "viseme_TH",
+      "viseme_DD",
+      "viseme_kk",
+      "viseme_CH",
+      "viseme_SS",
+      "viseme_nn",
+      "viseme_RR",
+      "viseme_aa",
+      "viseme_E",
+      "viseme_I",
+      "viseme_O",
+      "viseme_U"
+    ],
+    "embeddedTextures": [
+      "skin_young_asian_male.jpg",
+      "skin_roughness.png",
+      "look_15glstf.png",
+      "eyes_blackbrown.png",
+      "eyebrows_eyebrow002.png",
+      "eyelashes_eyelashes02.png",
+      "teeth_teeth_base.png",
+      "tongue_tongue01.jpg",
+      "gen_i40fi5.png",
+      "gen_i40fi5_n.png",
+      "gen_w6l3zj.png",
+      "gen_w6l3zj_n.png",
+      "gen_1vf9r3s.png",
+      "gen_1vf9r3s_n.png",
+      "hair_short02_dye.png"
+    ],
+    "triangleCount": 139924,
+    "items": {
+      "Body": {
+        "vertices": 48512,
+        "triangles": 91984,
+        "morphs": 34,
+        "materials": [
+          "Skin",
+          "Mouth",
+          "Skin details"
+        ]
+      },
+      "Eyes": {
+        "vertices": 552,
+        "triangles": 1060,
+        "morphs": 0,
+        "materials": [
+          "Eyes"
+        ]
+      },
+      "Eyebrows": {
+        "vertices": 126,
+        "triangles": 192,
+        "morphs": 34,
+        "materials": [
+          "Eyebrows"
+        ]
+      },
+      "Eyelashes": {
+        "vertices": 250,
+        "triangles": 368,
+        "morphs": 34,
+        "materials": [
+          "Eyelashes"
+        ]
+      },
+      "Teeth": {
+        "vertices": 4788,
+        "triangles": 7120,
+        "morphs": 34,
+        "materials": [
+          "Teeth"
+        ]
+      },
+      "Tongue": {
+        "vertices": 264,
+        "triangles": 448,
+        "morphs": 34,
+        "materials": [
+          "Tongue"
+        ]
+      },
+      "Shorts": {
+        "vertices": 8146,
+        "triangles": 14816,
+        "morphs": 0,
+        "materials": [
+          "Loose shorts fabric",
+          "Loose shorts elastic waistband",
+          "Loose shorts gathered stitching",
+          "Loose shorts white drawstring"
+        ]
+      },
+      "Top": {
+        "vertices": 10742,
+        "triangles": 20592,
+        "morphs": 0,
+        "materials": [
+          "Oversized tee",
+          "Tee rib"
+        ]
+      },
+      "Hair": {
+        "vertices": 2061,
+        "triangles": 3344,
+        "morphs": 34,
+        "materials": [
+          "Hair"
+        ]
+      }
+    }
+  },
+  {
+    "id": "Ara_F2",
+    "originalSHA256": "7189a11e97e48ebc037771585ef7d79237d715cccd9c7ed49258ea56eddb0390",
+    "splitSHA256": "368b36dddf980d47ba9c91285673dfa21276bdc1a69fc06b8ab28d8f9654f4d7",
+    "binaryBufferSHA256": "8d2f43eaa39ea809a382207ff016bb799b852bb274438704caa88fbf1e98c50f",
+    "joints": 69,
+    "faceControls": [
+      "eyeBlinkLeft",
+      "eyeBlinkRight",
+      "eyeWideLeft",
+      "eyeWideRight",
+      "eyeSquintLeft",
+      "eyeSquintRight",
+      "browDownLeft",
+      "browDownRight",
+      "browInnerUp",
+      "browOuterUpLeft",
+      "browOuterUpRight",
+      "jawOpen",
+      "mouthSmile",
+      "mouthFrown",
+      "mouthPucker",
+      "mouthPress",
+      "mouthStretch",
+      "noseSneerLeft",
+      "noseSneerRight",
+      "mouthUpperUp",
+      "viseme_PP",
+      "viseme_FF",
+      "viseme_TH",
+      "viseme_DD",
+      "viseme_kk",
+      "viseme_CH",
+      "viseme_SS",
+      "viseme_nn",
+      "viseme_RR",
+      "viseme_aa",
+      "viseme_E",
+      "viseme_I",
+      "viseme_O",
+      "viseme_U"
+    ],
+    "embeddedTextures": [
+      "skin_middleage_caucasian_female.jpg",
+      "skin_roughness.png",
+      "look_15glstf.png",
+      "eyes_brown.png",
+      "eyebrows_eyebrow004.png",
+      "eyelashes_eyelashes02.png",
+      "teeth_teeth_base.png",
+      "tongue_tongue01.jpg",
+      "gen_i40fi5.png",
+      "gen_i40fi5_n.png",
+      "gen_hqoyiy.png",
+      "gen_hqoyiy_n.png",
+      "hair_toigo_blunt_bob_dye.png",
+      "hair_toigo_blunt_bob_normal.jpg"
+    ],
+    "triangleCount": 137454,
+    "items": {
+      "Body": {
+        "vertices": 52678,
+        "triangles": 100000,
+        "morphs": 34,
+        "materials": [
+          "Skin",
+          "Mouth",
+          "Skin details"
+        ]
+      },
+      "Eyes": {
+        "vertices": 552,
+        "triangles": 1060,
+        "morphs": 0,
+        "materials": [
+          "Eyes"
+        ]
+      },
+      "Eyebrows": {
+        "vertices": 126,
+        "triangles": 192,
+        "morphs": 34,
+        "materials": [
+          "Eyebrows"
+        ]
+      },
+      "Eyelashes": {
+        "vertices": 250,
+        "triangles": 368,
+        "morphs": 34,
+        "materials": [
+          "Eyelashes"
+        ]
+      },
+      "Teeth": {
+        "vertices": 4794,
+        "triangles": 7120,
+        "morphs": 34,
+        "materials": [
+          "Teeth"
+        ]
+      },
+      "Tongue": {
+        "vertices": 264,
+        "triangles": 448,
+        "morphs": 34,
+        "materials": [
+          "Tongue"
+        ]
+      },
+      "Shorts": {
+        "vertices": 8228,
+        "triangles": 14912,
+        "morphs": 0,
+        "materials": [
+          "Loose shorts fabric",
+          "Loose shorts elastic waistband",
+          "Loose shorts gathered stitching",
+          "Loose shorts white drawstring"
+        ]
+      },
+      "Top": {
+        "vertices": 5605,
+        "triangles": 10496,
+        "morphs": 0,
+        "materials": [
+          "Tank top"
+        ]
+      },
+      "Hair": {
+        "vertices": 1837,
+        "triangles": 2858,
+        "morphs": 34,
+        "materials": [
+          "Hair"
+        ]
+      }
+    }
+  },
+  {
+    "id": "Ara_M2",
+    "originalSHA256": "9824d606743a8d9010b4b647f78f79ab7c142bf272287add396181ad4241c43f",
+    "splitSHA256": "78b528f4b209aa13c312594f712838b524611131a08bb6cf2d138a375777f61a",
+    "binaryBufferSHA256": "df5b54723c8bfe7e593e34280bdcd4369064801dbc2a68089cf5bc1810d05d5a",
+    "joints": 69,
+    "faceControls": [
+      "eyeBlinkLeft",
+      "eyeBlinkRight",
+      "eyeWideLeft",
+      "eyeWideRight",
+      "eyeSquintLeft",
+      "eyeSquintRight",
+      "browDownLeft",
+      "browDownRight",
+      "browInnerUp",
+      "browOuterUpLeft",
+      "browOuterUpRight",
+      "jawOpen",
+      "mouthSmile",
+      "mouthFrown",
+      "mouthPucker",
+      "mouthPress",
+      "mouthStretch",
+      "noseSneerLeft",
+      "noseSneerRight",
+      "mouthUpperUp",
+      "viseme_PP",
+      "viseme_FF",
+      "viseme_TH",
+      "viseme_DD",
+      "viseme_kk",
+      "viseme_CH",
+      "viseme_SS",
+      "viseme_nn",
+      "viseme_RR",
+      "viseme_aa",
+      "viseme_E",
+      "viseme_I",
+      "viseme_O",
+      "viseme_U"
+    ],
+    "embeddedTextures": [
+      "skin_young_african_male.jpg",
+      "skin_roughness.png",
+      "look_15glstf.png",
+      "eyes_brown.png",
+      "eyebrows_eyebrow003.png",
+      "eyelashes_eyelashes02.png",
+      "teeth_teeth_base.png",
+      "tongue_tongue01.jpg",
+      "gen_i40fi5.png",
+      "gen_i40fi5_n.png",
+      "gen_hqoyiy.png",
+      "gen_hqoyiy_n.png",
+      "hair_short04_dye.png"
+    ],
+    "triangleCount": 135546,
+    "items": {
+      "Body": {
+        "vertices": 52140,
+        "triangles": 98928,
+        "morphs": 34,
+        "materials": [
+          "Skin",
+          "Mouth",
+          "Skin details"
+        ]
+      },
+      "Eyes": {
+        "vertices": 552,
+        "triangles": 1060,
+        "morphs": 0,
+        "materials": [
+          "Eyes"
+        ]
+      },
+      "Eyebrows": {
+        "vertices": 126,
+        "triangles": 192,
+        "morphs": 34,
+        "materials": [
+          "Eyebrows"
+        ]
+      },
+      "Eyelashes": {
+        "vertices": 250,
+        "triangles": 368,
+        "morphs": 34,
+        "materials": [
+          "Eyelashes"
+        ]
+      },
+      "Teeth": {
+        "vertices": 4756,
+        "triangles": 7120,
+        "morphs": 34,
+        "materials": [
+          "Teeth"
+        ]
+      },
+      "Tongue": {
+        "vertices": 264,
+        "triangles": 448,
+        "morphs": 34,
+        "materials": [
+          "Tongue"
+        ]
+      },
+      "Shorts": {
+        "vertices": 8721,
+        "triangles": 15856,
+        "morphs": 0,
+        "materials": [
+          "Loose shorts fabric",
+          "Loose shorts elastic waistband",
+          "Loose shorts gathered stitching",
+          "Loose shorts white drawstring"
+        ]
+      },
+      "Top": {
+        "vertices": 5625,
+        "triangles": 10524,
+        "morphs": 0,
+        "materials": [
+          "Tank top"
+        ]
+      },
+      "Hair": {
+        "vertices": 991,
+        "triangles": 1050,
+        "morphs": 34,
+        "materials": [
+          "Hair"
+        ]
+      }
+    }
+  }
+]
