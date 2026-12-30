@@ -25,6 +25,17 @@ namespace Neuralife.Integration
         readonly Transform[] wrists=new Transform[2];
         readonly SkinnedMeshRenderer[] skins=new SkinnedMeshRenderer[2];
         readonly H39Mount[] mounts=new H39Mount[2];
+        readonly Arm7Surface[] surfaces=new Arm7Surface[2];
+        bool fineHand=true;
+        void BeforeCamera(Camera camera)
+        {
+            if(!fineHand||(!replayScene&&!taskScene)||(camera!=lens&&camera!=Camera.main))return;
+            for(int i=0;i<2;i++)if(Visible(i))surfaces[i]?.Show(true);
+        }
+        void AfterCamera(Camera camera)
+        {
+            for(int i=0;i<2;i++)surfaces[i]?.Show(false);
+        }
         readonly string[] states={"",""};
         readonly string[] modes={"裸手","五指","整臂"};
         readonly string[] sides={"左","右","双侧"};
@@ -56,6 +67,8 @@ namespace Neuralife.Integration
         IEnumerator Start()
         {
             SceneManager.sceneLoaded+=Loaded;
+            Camera.onPreCull+=BeforeCamera;
+            Camera.onPostRender+=AfterCamera;
             font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei UI","Microsoft YaHei","SimHei","Arial"},16);
             var args=Environment.GetCommandLineArgs();
             if(!args.Contains("-arm7Replay"))yield break;
@@ -82,6 +95,7 @@ namespace Neuralife.Integration
 
         void Release(int i)
         {
+            surfaces[i]?.Dispose();surfaces[i]=null;
             mounts[i]?.Dispose();mounts[i]=null;skins[i]=null;wrists[i]=null;states[i]="";
         }
         void ReleaseAll()
@@ -94,6 +108,8 @@ namespace Neuralife.Integration
         }
         void OnDestroy()
         {
+            Camera.onPreCull-=BeforeCamera;
+            Camera.onPostRender-=AfterCamera;
             SceneManager.sceneLoaded-=Loaded;ReleaseAll();if(font)Destroy(font);
         }
         void OnDisable(){ReleaseAll();}
@@ -130,6 +146,10 @@ namespace Neuralife.Integration
                 mounts[i]=new H39Mount(upper,fore,hand,i==0,0,skin.gameObject.layer);
                 mounts[i].AttachReplica(transform);
                 mounts[i].Detail=true;
+                try{
+                    surfaces[i]=new Arm7Surface(skin);
+                    Debug.Log($"[BReplay] visual detail {i} {surfaces[i].Original} -> {surfaces[i].Fine.vertexCount}");
+                }catch(Exception problem){Debug.LogWarning("[BReplay] original skin only "+problem.Message);}
                 Debug.Log($"[BReplay] bind {i} {hand.name} {skin.sharedMesh.name} vertices={skin.sharedMesh.vertexCount} layer={skin.gameObject.layer}");
             }
             catch(Exception ex)
@@ -207,7 +227,10 @@ namespace Neuralife.Integration
                 GUILayout.BeginArea(new Rect(x,y+32,width,replayScene?176:94),GUI.skin.box);
                 mode=GUILayout.Toolbar(mode,modes,GUILayout.Height(26));
                 side=GUILayout.Toolbar(side,sides,GUILayout.Height(26));
-                GUILayout.Label("左 "+states[0]+"   /   右 "+states[1]);
+                GUILayout.BeginHorizontal();
+                if(GUILayout.Button(fineHand?"精细手":"原手",GUILayout.Width(70)))fineHand=!fineHand;
+                GUILayout.Label("左 "+states[0]+"   右 "+states[1]);
+                GUILayout.EndHorizontal();
                 if(Player)
                 {
                     GUILayout.BeginHorizontal();

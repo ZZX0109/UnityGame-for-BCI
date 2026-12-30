@@ -72,7 +72,7 @@ public class Arm7ContactTests
         var skin=new Mesh();
         try{
             foreach(bool left in new[]{false,true})for(int size=0;size<3;size++){
-                using var p=new BWearPreview(left,0,size,true);
+                using var p=new BWearPreview(left,0,size,true);p.FineHand(true);
                 var m=p.Linkage;m.Detail=true;
                 var target=p.Visuals[2].Target;
                 string side=left?"L":"R",tag=side+"SML"[size];
@@ -174,7 +174,7 @@ public class Arm7ContactTests
         float worst=0;
         try{
             foreach(bool left in new[]{false,true})for(int size=0;size<3;size++){
-                using var p=new BWearPreview(left,0,size,true);
+                using var p=new BWearPreview(left,0,size,true);p.FineHand(true);
                 foreach(int id in new[]{0,6,7,8,9}){
                     var q=new float[20];H39Motion.Demonstration(id,q);
                     p.Animate(0,0,0,q,H39Motion.Wrist(id));

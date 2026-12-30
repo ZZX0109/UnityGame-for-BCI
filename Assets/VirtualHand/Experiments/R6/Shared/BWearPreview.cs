@@ -66,6 +66,12 @@ namespace Neuralife.Integration
                 Visuals[i].Weight(active[i]?amount*(follow?Mathf.Clamp01(factor):1):0);
             }
         }
+        Arm7Surface fine;
+        public void FineHand(bool enabled)
+        {
+            if(enabled&&fine==null)fine=new Arm7Surface((SkinnedMeshRenderer)skin[1]);
+            fine?.Show(enabled);
+        }
         public readonly RenderTexture Image;
         public const int Layer=31;
         public const string Label="Elena FF   /   右臂   ·   代理件   ·   仅仿真";
@@ -367,6 +373,7 @@ namespace Neuralife.Integration
             if(root)root.SetActive(false);
             if(camera)camera.targetTexture=null;
             if(Image){Image.Release();Release(Image);}
+            fine?.Dispose();fine=null;
             foreach(var mat in skinMaterials)Release(mat);
             foreach(var v in Visuals)v?.Dispose();
             Linkage?.Dispose();Brace?.Dispose();Release(root);

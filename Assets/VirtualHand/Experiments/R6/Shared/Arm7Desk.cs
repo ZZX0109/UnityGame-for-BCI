@@ -19,7 +19,7 @@ namespace Neuralife.Integration
         readonly ArmCapacity capacity=new ArmCapacity{task="cup",side=0,ability="synthetic-055",posture="seat"};
         LearningMode learning;
         int example;
-        bool learned;
+        bool learned,fineHand=true;
         void Learn()
         {
             var unaided=trial.paths[0];
@@ -115,6 +115,7 @@ namespace Neuralife.Integration
                 if(side==2){partner=new BWearPreview(true,0,fit,true);partner.Linkage.Detail=true;}
             }
             var p=preview;
+            p.FineHand(fineHand);partner?.FineHand(fineHand);
             float opposition=0;
             if(tab==2){
                 var t=trial.paths[policy][index];
@@ -243,6 +244,7 @@ namespace Neuralife.Integration
         void Assembly()
         {
             T(784,115,"独立装配   /   固定尺寸机械件",20,Color.white);
+            if(B(1090,110,148,fineHand?"手部 · 精细":"手部 · 原版",fineHand))fineHand=!fineHand;
             for(int i=0;i<4;i++)if(B(783+115*i,152,108,new[]{"裸手","旧食指","五指","整臂"}[i],mode==i))mode=i;
             for(int i=0;i<3;i++)if(B(783+76*i,192,70,new[]{"S","M","L"}[i],fit==i)){fit=i;ReleaseRig();}
             if(B(1019,192,106,"显示编号",labels))labels=!labels;
@@ -432,7 +434,12 @@ namespace Neuralife.Integration
                 Seek(i*5);groups=i>=20;inspect=i>=30;mode=i/10;skin=i<30;
                 yield return Shot($"layers-{i:D3}");
             }
-            skin=true;Tab(1);view=6;Seek(100);
+            skin=true;Tab(1);view=1;Seek(100);
+            mode=0;gesture=0;fineHand=false;yield return Shot("skin-original");
+            fineHand=true;yield return Shot("skin-refined");
+            gesture=8;mode=2;view=5;yield return Shot("saddle-tip");
+            mode=0;yield return Shot("saddle-bare");
+            gesture=11;view=6;
             foreach(int n in new[]{0,1,2,3}){mode=n;yield return Shot($"model-{n}");}
             labels=explode=true;yield return Shot("parts");
             labels=explode=false;mode=2;view=1;
