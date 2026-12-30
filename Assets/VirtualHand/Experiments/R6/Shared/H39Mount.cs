@@ -94,7 +94,7 @@ namespace Neuralife.Integration
         public void Clear(){foreach(var item in Items.Values)item.enabled=false;}
         void Part(string id,Mesh m,Material mat,Vector3 p,Quaternion rot,Vector3 size)
         {
-            if(hidden.Contains(id))return;
+            if(hidden.Contains(id)||(VisibleZones!=Zone.All&&(VisibleZones&Region(id))==0))return;
             if(!Items.TryGetValue(id,out var r))
             {
                 var obj=new GameObject(id){layer=layer};obj.transform.SetParent(rig.transform,false);

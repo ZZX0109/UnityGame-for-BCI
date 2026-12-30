@@ -152,6 +152,7 @@ namespace Neuralife.Integration
                 Rod("A39 cable flex",wristTop,bend,.004f,ink);
                 Rod("A39 cable relief",bend,port,.004f,ink);
                 Pin("A39 deviation",port+Frame*Vector3.up*.0065f,Frame*Vector3.up,.012f,.006f);
+                Armor(s,upperQ,shoulder,hinge,x,channel,slider,end,v,neutral,w);
                 if(debug){
                     Rod("A39 shoulder flex",s-x*.11f,s+x*.11f,.004f,red);
                     Rod("A39 shoulder swing",s-upperQ*Vector3.right*.10f,s+upperQ*Vector3.right*.10f,.004f,teal);

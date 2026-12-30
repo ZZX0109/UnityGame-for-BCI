@@ -20,6 +20,8 @@ namespace Neuralife.Integration
         LearningMode learning;
         int example;
         bool learned,fineHand=true;
+        H39Mount.Zone zones=H39Mount.Zone.All;
+        static readonly string[] ZoneNames={"肩架","上臂","肘轴","前臂","腕托","手指"};
         void Learn()
         {
             var unaided=trial.paths[0];
@@ -116,6 +118,8 @@ namespace Neuralife.Integration
             }
             var p=preview;
             p.FineHand(fineHand);partner?.FineHand(fineHand);
+            p.Linkage.VisibleZones=tab==1&&!explode&&mode==3?zones:H39Mount.Zone.All;
+            if(partner!=null)partner.Linkage.VisibleZones=p.Linkage.VisibleZones;
             float opposition=0;
             if(tab==2){
                 var t=trial.paths[policy][index];
@@ -375,7 +379,15 @@ namespace Neuralife.Integration
                 else T(44,538,"装配检查    /    模拟几何    ·    无负荷推断    ·    不驱动原生手",15,Dim);
                 if(tab!=1&&quality==0)Chart();
                 if(tab==1&&preview!=null)T(44,596,$"当前网格  {preview.Linkage.Triangles:N0} 三角面     ·    {preview.Linkage.Draws} 渲染器     ·    点击拆解复位检查各独立部件",17);
-                if(B(1122,538,114,zoom?"完整曲线":"选区放大",zoom))zoom=!zoom;
+                if(tab==1&&mode==3&&!explode){
+                    for(int z=0;z<6;z++){
+                        var zone=(H39Mount.Zone)(1<<z);
+                        if(B(43+z*118,634,106,ZoneNames[z],(zones&zone)!=0))zones^=zone;
+                    }
+                    if(B(755,634,116,"显示全部"))zones=H39Mount.Zone.All;
+                    T(892,635,"独立显示层    /    无设备输出",14,Dim);
+                }
+                if(tab!=1&&B(1122,538,114,zoom?"完整曲线":"选区放大",zoom))zoom=!zoom;
                 if(B(28,685,82,playing?"暂停":"播放",playing))playing=!playing;
                 if(B(119,685,53,"−1"))Seek(index-1);if(B(179,685,53,"+1"))Seek(index+1);
                 if(B(240,685,85,"2.00 s"))Seek(tab==2?200:Array.FindIndex(run.Rows,f=>f.t_s>=2));
@@ -441,7 +453,10 @@ namespace Neuralife.Integration
             mode=0;yield return Shot("saddle-bare");
             gesture=11;view=6;
             foreach(int n in new[]{0,1,2,3}){mode=n;yield return Shot($"model-{n}");}
-            labels=explode=true;yield return Shot("parts");
+            view=0;
+            for(int z=0;z<6;z++){zones=(H39Mount.Zone)(1<<z);yield return Shot($"zone-{z}");}
+            zones=H39Mount.Zone.All;yield return Shot("arm-complete");
+            view=6;labels=explode=true;yield return Shot("parts");
             labels=explode=false;mode=2;view=1;
             for(int i=0;i<96;i++){
                 gesture=1+i/24;Seek(i%24*8);yield return Shot($"fingers-{i:D3}");

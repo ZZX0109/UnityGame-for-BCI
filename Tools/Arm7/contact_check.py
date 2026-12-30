@@ -50,8 +50,7 @@ def verify(root):
             require(all(int(x["intersection"]) == 0 and float(x["gapMm"]) > 0 for x in patch), key + " crossing")
             dist.append(min(float(x["gapMm"]) for x in patch))
         # This is a visual near-contact target, not physical contact or a scoring tolerance.
-        if pose != "8":
-            require(dist[1] <= .2, key + " visual gap")
+        require(dist[1] <= .2, key + " visual gap")
         lanes = [x for x in wires if x["case"] == key]
         require(len(lanes) == 63 and all(int(x["overlapSamples"]) == 0 for x in lanes), key + " wire overlap")
         summary.append([side,size,pose,len(samples),*dist,min(float(x["minCapsuleGapMm"]) for x in lanes),
