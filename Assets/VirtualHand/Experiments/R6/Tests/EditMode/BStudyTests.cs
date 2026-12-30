@@ -189,6 +189,19 @@ public class BStudyTests
             if(t.open){Assert.Zero(t.aid.sqrMagnitude);Assert.IsTrue(t.assist.All(a=>a==0));}
         }
     }
+    [Test] public void StationaryWristRequiresSupportDwellAndEntryError()
+    {
+        var c=new BProgressAid(60);
+        c.Begin(6,15,true,false,false);
+        for(int i=0;i<20;i++)Assert.Zero(c.Gain(0,.001f,.001f,0,true));
+        Assert.Zero(c.Gain(0,.0005f,.001f,0,true));
+        for(int i=0;i<5;i++)Assert.Zero(c.Gain(0,.003f,.003f,0,true));
+        Assert.AreEqual(.055f,c.Gain(0,.003f,.003f,0,true),1e-6);
+        Assert.AreEqual(.165f,c.Gain(0,.003f,.003f,0,true),1e-6);
+        for(int i=0;i<20;i++)Assert.LessOrEqual(c.Gain(0,.003f,.003f,0,true),.55f);
+        Assert.Zero(c.Gain(0,-.003f,.003f,0,true));
+        Assert.Zero(c.Gain(0,-.003f,-.003f,0,true));
+    }
     [Test] public void SupportAndVoluntaryOpenOverrideAnActiveRamp()
     {
         var c=new BProgressAid(60);

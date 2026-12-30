@@ -46,11 +46,19 @@ namespace Neuralife.Integration
             // A descending wrist with confirmed support has less time to settle than
             // unconstrained reaching. Never delay or override a release command.
             bool lowering=carrying&&i==1&&error<0;
-            bool lag=distance>enter&&motion[i]<(lowering?.090f:.078f);
+            // With support, a near-stationary wrist may lag a moving target before
+            // crossing the entry threshold. Count only sustained error outside the
+            // exit band. A small residual alone must never turn assistance on.
+            bool stationaryWrist=carrying&&i<3&&motion[i]<.025f;
+            bool lag=(distance>enter&&motion[i]<(lowering?.090f:.078f))||
+                     (stationaryWrist&&distance>exit);
             behind[i]=lag?behind[i]+1:0;
-            if(behind[i]>=delay)engaged[i]=true;
+            if(behind[i]>=delay&&distance>enter)engaged[i]=true;
             if(distance<exit||motion[i]>(lowering?.097f:.09f))engaged[i]=false;
-            level[i]=Mathf.MoveTowards(level[i],engaged[i]?.55f:0f,engaged[i]?.055f:.09f);
+            // Keep the first increment gentle. With continued lack of voluntary
+            // progress, reach the same cap faster, within BCup's axis budget.
+            float rise=stationaryWrist&&level[i]>0?.11f:.055f;
+            level[i]=Mathf.MoveTowards(level[i],engaged[i]?.55f:0f,engaged[i]?rise:.09f);
             if(i<3&&carrying&&engaged[i])recovery[i]=true;
             return level[i];
         }
