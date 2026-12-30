@@ -482,6 +482,12 @@ namespace Neuralife.VirtualHand.PlayTests
             }
             public void Observe(long revision,bool display)
             {
+                if(proximal)
+                {
+                    Assert.AreEqual(renderer.enabled,proximal.enabled,"Proximal arm visibility");
+                    if(revision>=1)Assert.True(proximal.enabled && proximal.gameObject.activeInHierarchy &&
+                        !proximal.forceRenderingOff,"Hidden proximal arm at tracked slot "+revision);
+                }
                 if(revision<(includeApproach?1:25) || !renderer.enabled)return;
                 if(visible==null)
                 {
@@ -1193,7 +1199,8 @@ namespace Neuralife.VirtualHand.PlayTests
                             Assert.AreEqual(!fullArm,upper.forceRenderingOff);
                             if(fullArm)
                             {
-                                Assert.True(upper.enabled && upper.gameObject.activeInHierarchy,"Hidden proximal arm");
+                                // Setup runs after the untracked bind pose, before slot 1.
+                                Assert.AreEqual(s.renderer.enabled,upper.enabled,"Initial tracking visibility");
                                 var palm=(SkinnedMeshRenderer)Get(arm,"_palmSkin");
                                 void CheckPublished(string key, Mesh mesh)
                                 {
@@ -1211,8 +1218,7 @@ namespace Neuralife.VirtualHand.PlayTests
                             {
                                 if(tags[k]!=Vector2.right)continue;
                                 ++endCount;
-                                if(fullArm)continue; // Native donor rim has uneven axial coordinates.
-                                Assert.AreEqual(!skinFit.Value ? .071f : tapered==false ? .051f : .046f,
+                                Assert.AreEqual(fullArm ? .085f : !skinFit.Value ? .071f : tapered==false ? .051f : .046f,
                                     Vector3.Dot(vertices[k]-origin,axis),.00001f,
                                     "Unexpected cuff end. Check for a local W02 profile.");
                             }
@@ -1431,6 +1437,17 @@ namespace Neuralife.VirtualHand.PlayTests
                                     image.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
                                     image.Apply();
                                     File.WriteAllBytes(Path.Combine(path,"overview-"+k+".png"),image.EncodeToPNG());
+                                }
+                                if(skinFit.HasValue && (k==111 || k==226))
+                                {
+                                    inspection.transform.position=new Vector3(0,.18f,-.38f);
+                                    inspection.transform.LookAt(new Vector3(0,-.32f,.16f));
+                                    inspection.fieldOfView=56;
+                                    inspection.Render();
+                                    RenderTexture.active=rt;
+                                    image.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
+                                    image.Apply();
+                                    File.WriteAllBytes(Path.Combine(path,"arms-"+k+".png"),image.EncodeToPNG());
                                 }
                                 inspection.transform.position=new Vector3(.045f,.14f,-.064f);
                                 inspection.transform.LookAt(new Vector3(0,-.25f,.392f));
