@@ -9,6 +9,8 @@ namespace Neuralife.Integration
         BWearPreview preview;
         UnifiedDesk desk;
         DualPanel owner;
+        static readonly string[] ViewNames={"侧面","坐姿第一人称"};
+        static readonly string[] PlayNames={"定格","循环 20 s","跟随下方手动通道"};
         int seen,mode=1,cam,pose;
         float seconds;
         bool autoPlay=true,tracking=true,manual;
@@ -44,12 +46,12 @@ namespace Neuralife.Integration
                 using(new GUILayout.HorizontalScope())
                 {
                     mode=GUILayout.Toolbar(mode,BWearPreview.Modes);
-                    cam=GUILayout.Toolbar(cam,new[]{"侧面","坐姿第一人称"});
+                    cam=GUILayout.Toolbar(cam,ViewNames);
                 }
                 if(side!=0){GUILayout.Label("缺少左侧支具映射。请选择右手，左手仍可使用原装配面板。");return;}
                 if(!replay)
                 {
-                    int choice=GUILayout.Toolbar(manual?2:autoPlay?1:0,new[]{"定格","循环 20 s","跟随下方手动通道"});
+                    int choice=GUILayout.Toolbar(manual?2:autoPlay?1:0,PlayNames);
                     manual=choice==2;autoPlay=choice==1;
                     if(!manual)
                     {
@@ -63,7 +65,10 @@ namespace Neuralife.Integration
                     GUILayout.Label("坐姿视角仅供桌面预览。失追暂停显示，原始记录保持只读。");
                 }
                 if(!tracking){GUILayout.Label("已失追 · 停止显示旧姿态");return;}
-                var r=GUILayoutUtility.GetRect(160,920,170,Mathf.Min(484,Screen.height*.50f),GUILayout.ExpandWidth(true));
+                // A vertical scroll view otherwise negotiates only the minimum
+                // height, leaving most of the 960 x 520 preview unused.
+                float height=Mathf.Clamp(Screen.height*.41f,192,448);
+                var r=GUILayoutUtility.GetRect(160,920,height,height,GUILayout.ExpandWidth(true));
                 if(Event.current.type==EventType.Repaint)
                 {
                     if(replay||manual)preview.Pose(input,wrist);
