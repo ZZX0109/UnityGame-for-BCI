@@ -45,6 +45,10 @@ for finger,g in enumerate(groups):
             w[:,0]-=dx*np.clip(w[:,0]/(dx+3.),-1,1)
             lower=points[8].real-2.0
             f=f[w[f,1].min(axis=1)>=lower]
+        # Separate cheek faces and shim the nested lever layers along the pin.
+        # No changes to Y/Z, hole diameters, centres, zero angles or bar lengths.
+        if k==0:w[:,0]-=1.8*np.clip(w[:,0]/5,-1,1)
+        else:w[:,0]+=[0,0,.06,0,-.06,0,.12][k]
         shapes[id]=(w,f)
         first,last=edges[k]
         mappings[id]=(roles[k],joint[first],f'chain {finger+1} / ' + 'PQBCDEFGHI'[first],f'closure {first}-{last}',angle)
@@ -106,7 +110,7 @@ for id,t in enumerate(table,1):
         role,pt,parent,signal,zero=mappings[id]
         axis='1 0 0';pivot='0 %.7f %.7f'%(pt[0]*.001,pt[1]*.001)
         limit='input 0..76 deg; dependent links solved'
-        verified='paired bore fit, linkage residuals in replay'
+        verified='paired bore fit; axial offset mm '+str(['cheeks inward 1.8',0,.06,0,-.06,0,.12][next(group.index(id) for group in groups if id in group)])
         if 'socket' in role:status='upper bosses retained, lower walls replaced by open saddle'
         else:status='retained'
     elif id in [30,31,33,37]:
