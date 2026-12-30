@@ -534,8 +534,81 @@ namespace Neuralife.VirtualHand.PlayTests
         [Serializable] sealed class DriveRecord
         {
             public long revision;
-            public bool active;
+            public bool active,window,reversal;
+            public long peakRevision;
+            public Quaternion relative;
             public Pose raw, drive, palm, filtered, actual;
+        }
+
+        // Editor-only: compare a genuine unconsumed reversal with the normal
+        // last-sample drive. Never change the input, the authority or translation.
+        [Serializable] struct TurnObservation
+        {
+            public long revision,epoch;
+            public ulong generation,step;
+            public double time;
+            public bool valid;
+            public Quaternion palm;
+        }
+
+        sealed class TurnStudy
+        {
+            internal readonly List<TurnObservation> samples=new List<TurnObservation>(512);
+            TurnObservation start,peak,end;
+            long consumed;
+            bool lastEligible;
+
+            public void Observe(long revision,PhysicalGraspExecutor executor,object left)
+            {
+                bool bound=executor.TryGetBinding(1,out var b);
+                bool valid=bound && b.Valid && !b.Separated && (int)b.OwnerHand==0 &&
+                    b.SourceRevision==revision && (bool)Get(left,"fresh") && (bool)Get(left,"accepted") &&
+                    !(bool)Get(left,"openingVessel") && !(bool)Get(left,"withdrawing") &&
+                    (string)Get(left,"motion")=="accepted";
+                var sample=new TurnObservation{revision=revision,valid=valid,epoch=b.SourceEpoch,
+                    generation=b.BindingGeneration,step=executor.LastPhysicsStepSequence,
+                    time=valid?b.AnchorTimestampS:0d,palm=valid?((Pose)Get(left,"palm")).rotation.normalized:Quaternion.identity};
+                samples.Add(sample);
+                start=peak; peak=end; end=sample;
+            }
+
+            static Vector3 Increment(Quaternion a,Quaternion b)
+            {
+                Quaternion q=b*Quaternion.Inverse(a);
+                return new Vector3(q.x,q.y,q.z)*(q.w<0f?-1f:1f);
+            }
+
+            public Pose Resolve(PhysicalGraspBindingSnapshot b,Pose raw,float dt,bool enable,DriveRecord log)
+            {
+                bool usable=b.Valid && !b.Separated && !b.HasPendingRelativeTarget && (int)b.OwnerHand==0 &&
+                    b.SourceRevision==end.revision && b.SourceEpoch==end.epoch && end.valid &&
+                    b.BindingGeneration==end.generation && b.AnchorTimestampS==end.time;
+                bool window=usable && lastEligible && start.valid && peak.valid &&
+                    start.epoch==end.epoch && peak.epoch==end.epoch &&
+                    start.generation==end.generation && peak.generation==end.generation &&
+                    start.revision==consumed && peak.revision==consumed+1 && end.revision==consumed+2 &&
+                    start.step+1==peak.step && peak.step==end.step && dt>0f && dt<=.025f &&
+                    peak.time>start.time && end.time>peak.time && end.time-peak.time<=dt && peak.time-start.time<=dt;
+                consumed=b.SourceRevision;
+                lastEligible=usable;
+                log.window=window;
+                log.relative=b.PalmRelativeRotationXyzw;
+                if(!window)return raw;
+                Vector3 before=Increment(start.palm,peak.palm),after=Increment(peak.palm,end.palm);
+                // Suppress quaternion noise and large discontinuities. The last
+                // authorized sample stays authoritative for all guard decisions.
+                const float lower=.0008726645f,upper=.017452407f; // half-angles for 0.1 and 2 degrees
+                if(!(before.sqrMagnitude>=lower*lower && after.sqrMagnitude>=lower*lower &&
+                    before.sqrMagnitude<=upper*upper && after.sqrMagnitude<=upper*upper &&
+                    Vector3.Dot(before,after)<-.5f*before.magnitude*after.magnitude))return raw;
+                log.reversal=true;
+                log.peakRevision=peak.revision;
+                if(!enable)return raw;
+                log.active=true;
+                log.filtered.rotation=peak.palm;
+                raw.rotation=(peak.palm*b.PalmRelativeRotationXyzw).normalized;
+                return raw;
+            }
         }
 
         // Validate one factor at a time in the real physics solver. The
@@ -543,6 +616,7 @@ namespace Neuralife.VirtualHand.PlayTests
         sealed class DriveStudy
         {
             internal string variant;
+            internal TurnStudy turns;
             internal int until;
             internal readonly List<DriveRecord> records=new List<DriveRecord>();
             readonly List<(double time,Pose pose)> recent=new List<(double,Pose)>(4);
@@ -554,6 +628,14 @@ namespace Neuralife.VirtualHand.PlayTests
                 var raw=new Pose(b.DesiredWorldPositionM,b.DesiredWorldRotationXyzw);
                 if(b.ObjectId!=1)return raw;
                 long k=b.SourceRevision;
+                if(turns!=null)
+                {
+                    var log=new DriveRecord{revision=k,raw=raw,palm=palm,filtered=palm,
+                        actual=new Pose(b.ActualWorldPositionM,b.ActualWorldRotationXyzw)};
+                    log.drive=turns.Resolve(b,raw,dt,variant=="Turn",log);
+                    records.Add(log);
+                    return log.drive;
+                }
                 double t=b.AnchorTimestampS;
                 bool valid=k>=144 && k<until && b.Valid && !b.Separated && !b.HasPendingRelativeTarget &&
                     !double.IsNaN(t) && !double.IsInfinity(t) && dt>0 && dt<=.025f;
@@ -808,6 +890,16 @@ namespace Neuralife.VirtualHand.PlayTests
                 Interaction.GetProperty("TestOriginalOpening",Fields).SetValue(interaction,priorOpening);
                 var leftState=((Array)Get(interaction,"hands")).GetValue(0);
                 var rightState=((Array)Get(interaction,"hands")).GetValue(1);
+                if(driveTrial=="Turn" || driveTrial=="TurnRaw")
+                {
+                    Assert.IsFalse(padding.HasValue);
+                    probe.turns=new TurnStudy();
+                    var slot=Interaction.GetProperty("TestSkin",Fields);
+                    Assert.IsNull(slot.GetValue(interaction));
+                    slot.SetValue(interaction,(System.Action<long,bool>)((seq,display)=>{
+                        if(!display)probe.turns.Observe(seq,executor,leftState);
+                    }));
+                }
                 var stamp=Interaction.GetMethod("Timestamp",Fields);
                 var gap=Interaction.GetMethod("SkinGap",Fields);
                 var revision=Interaction.GetMethod("Revision",Fields);
@@ -1106,6 +1198,12 @@ namespace Neuralife.VirtualHand.PlayTests
                 if(driveHook!=null && executor && probe!=null)
                 {
                     driveHook.SetValue(executor,null);
+                    if(probe.turns!=null)
+                    {
+                        if(lab)Interaction.GetProperty("TestSkin",Fields).SetValue(Get(lab,"Interaction"),null);
+                        using var turns=new StreamWriter(File.Open(Path.Combine(path,"turn.ndjson"),FileMode.CreateNew));
+                        foreach(var row in probe.turns.samples)turns.WriteLine(JsonUtility.ToJson(row));
+                    }
                     using var data=new StreamWriter(Path.Combine(path,"drive.ndjson"));
                     foreach(var sample in probe.records)data.WriteLine(JsonUtility.ToJson(sample));
                 }
@@ -1367,7 +1465,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 string root=legacy || priorOpening || reference?Path.Combine(Path.GetDirectoryName(destination),
                     legacy?"Legacy":"Reference","PicoGrip"):destination;
                 bool compareLanding=study=="Sector4" || study=="Sector2" || study=="Base12" || study=="Base16" || study=="Velocity12";
-                bool motion=study=="Step" || study=="Smooth" || study=="Sync";
+                bool motion=study=="Step" || study=="Smooth" || study=="Sync" || study=="Turn";
                 bool skinStudy=study=="Skin" || study=="Palm" || study=="Palm51" || study=="SamePalm";
                 bool rolling=study=="P8Roll" || study=="P8Pulse";
                 bool cap=study=="P8Tip" || study=="P8Edge";
@@ -1382,7 +1480,7 @@ namespace Neuralife.VirtualHand.PlayTests
                 if(skinStudy)padding=reference || palmPair || study=="SamePalm" ? 0f :
                     study=="Palm51" ? .0051f : study=="Palm" ? .0042f : .0015f;
                 yield return Once(action,root,i,legacy,priorOpening,drive,align,landing,
-                    motion?(reference?"Raw":study):null,padding,study=="Palm" || study=="Palm51" || study=="SamePalm",
+                    motion?(reference?(study=="Turn"?"TurnRaw":"Raw"):study):null,padding,study=="Palm" || study=="Palm51" || study=="SamePalm",
                     retirement ? (rolling || !reference) : (bool?)null,cap || (palmPair && !reference),safetyPair && !reference,
                     study=="P8Tip" && !reference ? 31 : (study=="V7Palm" || cap && reference ? 0 : -1),
                     rolling ? (reference?0f:6f) : -1f,study=="P8Pulse");
@@ -1448,6 +1546,27 @@ namespace Neuralife.VirtualHand.PlayTests
         [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8RollRotate()=>Run(Action.Rotate,"P8Roll");
         [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8RollLift()=>Run(Action.Lift,"P8Roll");
         [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8RollBottleReturn()=>Run(Action.BottleReturn,"P8Roll");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator TurnRotate()=>Run(Action.Rotate,"Turn");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator TurnLift()=>Run(Action.Lift,"Turn");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator TurnTranslate()=>Run(Action.Translate,"Turn");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator TurnBottleReturn()=>Run(Action.BottleReturn,"Turn");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator TurnSwitchFinger()=>Run(Action.SwitchFinger,"Turn");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator TurnBand50()=>Run(Action.Band50,"Turn");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator TurnSpike()=>Run(Action.Spike,"Turn");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator TurnSustained()=>Run(Action.Sustained,"Turn");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator TurnImpact()=>Run(Action.Impact,"Turn");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator TurnLittle()=>Run(Action.Little,"Turn");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator TurnThumb()=>Run(Action.Thumb,"Turn");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator TurnWrist()=>Run(Action.Wrist,"Turn");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator TurnWhole()=>Run(Action.Whole,"Turn");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator TurnFocus()=>Run(Action.Focus,"Turn");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator TurnRollOpen()=>Run(Action.RollOpen,"Turn");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator TurnReverseOpen()=>Run(Action.ReverseOpen,"Turn");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator TurnTiltedRelease()=>Run(Action.TiltedRelease,"Turn");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator TurnStationary()=>Run(Action.Stationary,"Turn");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator TurnImmediateLift()=>Run(Action.ImmediateLift,"Turn");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator TurnTableRelease()=>Run(Action.TableRelease,"Turn");
+        [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator TurnSlowTranslate()=>Run(Action.SlowTranslate,"Turn");
         [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8PulseRollOpen()=>Run(Action.RollOpen,"P8Pulse");
         [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8PulseReverseOpen()=>Run(Action.ReverseOpen,"P8Pulse");
         [UnityTest,Explicit("Guarded vessel practice"),Timeout(900000)] public IEnumerator P8PulseTiltedRelease()=>Run(Action.TiltedRelease,"P8Pulse");
