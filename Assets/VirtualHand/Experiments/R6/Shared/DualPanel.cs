@@ -293,7 +293,9 @@ namespace Neuralife.Integration
             int n=(int)Slider("回放 ms",State.ms,0,End); if(n!=State.ms)Seek(n);
             GUILayout.BeginHorizontal();ShowTrack("R",Current.R);if(Page!=2)ShowTrack("T",Current.T);GUILayout.EndHorizontal();
         }
+        public Arm7Desk OpenArm7()=>practice.OpenArm7();
         public void Draw(){
+            if(practice.Board){practice.Board.Draw();return;}
             float w=Mathf.Min(940,Screen.width-20);
             GUILayout.BeginArea(new Rect((Screen.width-w)/2,10,w,Screen.height-20),GUI.skin.box);
             scroll=GUILayout.BeginScrollView(scroll);

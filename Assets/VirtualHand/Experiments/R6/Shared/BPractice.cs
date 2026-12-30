@@ -7,6 +7,12 @@ namespace Neuralife.Integration
     // All writes below are local evidence. EX06 reads a finished comparison only.
     public sealed class BPractice
     {
+        public Arm7Desk Board {get;private set;}
+        public Arm7Desk OpenArm7(){
+            Stop();if(p.Playing)p.Toggle();
+            Board=Arm7Desk.Show(p,UnityEngine.Object.FindObjectOfType<UnifiedDesk>());
+            return Board;
+        }
         BWearPanel wearable;
         BStudy study;
         int example=1,method=2,dwell=60;
@@ -119,6 +125,7 @@ namespace Neuralife.Integration
         }
         public BPractice(DualPanel parent){p=parent;}
         public void Stop(){
+            if(Board){Board.Close();Board=null;}
             active=play=false;record=null;
             if(wearable){wearable.Close();wearable=null;}
         }
@@ -341,6 +348,9 @@ namespace Neuralife.Integration
         }
         public bool Draw(){
             if(p.Page!=1&&p.Page!=2&&p.Page!=5&&p.Page!=6)return false;
+            if((p.Page==1||p.Page==5)&&!p.State.stopped&&GUILayout.Button(p.Page==1?"ARM 7   /   七轴负荷 · 五指装配":"ARM 7   /   四路对照 · AdaptiveV2",GUILayout.Height(38))){
+                OpenArm7();return true;
+            }
             if(GUILayout.Button(Visible?"返回原入口 · 保留旧例":"专项  /  "+(p.Page==1?"三维装配与逐关节":p.Page==2?"手动仿真与重算":p.Page==6?"故障副本":"载入本机同源对照"))){
                 Stop();Visible=!Visible;
                 if(p.Playing)p.Toggle();
