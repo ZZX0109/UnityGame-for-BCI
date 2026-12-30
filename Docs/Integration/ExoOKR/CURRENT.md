@@ -1,3 +1,7 @@
+# Hand39 双侧整臂候选 · 2026-12-30
+
+本机 B39-1230/Launch-Hand39.cmd → 外骨骼与遥操作 → EX02 专项 → 打开三维穿戴预览。构建源码 567d0e18，详见 [接入、验证及回退](HAND39.md) 和 [39 件映射](Hand39Mapping.csv)。独立 PICO 仅完成离线验证和 APK 检查。保留以下旧版记录供对照。
+
 # B 三维穿戴与助力 · 2026-12-30
 
 本周 B 节九条软件工作均已执行。验证源码 3b9a11c60eb33e42544fbf34f103d71fbe40c1b8，Unity 2022.3.62f3c1。远端核对值 8e51be20，本轮增量保留本地。工作站的 B-Wear-1230 存放 Launch-Neuralife.cmd、Wear.html、Review.md、Mounts.csv 与 Delivery/Integration.md。见[操作卡](B_MANUAL.md)。只做桌面仿真。

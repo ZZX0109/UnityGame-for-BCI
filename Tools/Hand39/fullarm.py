@@ -23,7 +23,7 @@ def group(parent,name):
 def mirror(v):
     return np.stack((v[:,0],v[:,2],v[:,1]),axis=1)
 def snapshot(side,frame):
-    data=(base/'Release'/f'{side}{frame:03}.geo').read_bytes();k=0
+    data=(base/'Check'/f'{side}{frame:03}.geo').read_bytes();k=0
     assembly=group(scene.collection,f'{side} / {frame:03}')
     collections={key:group(assembly,f'{side} {key}') for key in ['Body','A39','CAD','Guides','Targets']}
     while k<len(data):

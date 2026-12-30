@@ -15,7 +15,7 @@ for finger,g in enumerate(groups):
 def rows(path):
     with path.open(encoding='utf-8-sig') as fp:return list(csv.DictReader(fp))
 by_pair=collections.defaultdict(list);summary=[]
-for study in ('Release','Stress'):
+for study in ('Check','Every'):
     seen={}
     for x in rows(base/study/'hits.csv'):
         a,b=x['a'],x['b']
@@ -28,14 +28,14 @@ for study in ('Release','Stress'):
     with (base/study/'links-with-gaps.csv').open('w',newline='') as fp:
         writer=csv.writer(fp)
         writer.writerow(['sequence']+labels+['minHardwareSkinMm','minBetweenRegionsMm','minReferenceMm','snapshot'])
-        for side in ('LR' if study=='Release' else 'F'):
-            for row in rows(base/study/(side+'-sweep.csv' if study=='Release' else 'chain.csv')):
+        for side in ('LR' if study=='Check' else 'F'):
+            for row in rows(base/study/(side+'-sweep.csv' if study=='Check' else 'chain.csv')):
                 name=side+str(row['frame']).zfill(3)
                 data=seen[name]
-                keys=labels if study=='Stress' else ['finger','deg','strokeMm','holeError','lengthError','residualDeg','valid']
-                if study=='Stress':keys=['digit']+labels[1:]
+                keys=labels if study=='Every' else ['finger','deg','strokeMm','holeError','lengthError','residualDeg','valid']
+                if study=='Every':keys=['digit']+labels[1:]
                 writer.writerow([name]+[row[k] for k in keys]+[data.get(k,'NA') for k in ('skin','cross','target')]+[name+'.png'])
-with (base/'JointReview.csv').open('w',newline='') as fp:
+with (base/'Check'/'JointReview.csv').open('w',newline='') as fp:
     writer=csv.writer(fp)
     writer.writerow(['a','b','link','pivot','samples','first','largestCountView','trianglePairs','maxFaceCentroidRadiusMm','verification'])
     for pair,seq in sorted(by_pair.items()):

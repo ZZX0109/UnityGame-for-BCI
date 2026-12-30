@@ -1,3 +1,7 @@
+# Hand39 双侧整臂候选 · 2026-12-30
+
+本机 B39-1230/Launch-Hand39.cmd → 外骨骼与遥操作 → EX02 专项 → 打开三维穿戴预览。构建源码 567d0e18，详见 [接入、验证及回退](HAND39.md) 和 [39 件映射](Hand39Mapping.csv)。独立 PICO 仅完成离线验证和 APK 检查。保留以下旧版记录供对照。
+
 # 本周三维穿戴与助力操作 · 3b9a11c6
 
 工作站打开 B-Wear-1230/Launch-Neuralife.cmd，确保同目录保留 Windows-3b9a11c6。也可在匹配源码中打开 Neuralife → 00. Project Dashboard。选「外骨骼与遥操作」，F1 返回，F5 新建。禁止实体运动。旧版 8e51be20 位于 B-Wear-1229。
