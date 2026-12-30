@@ -14,6 +14,10 @@ public class Arm7Freeze
         var root=Environment.GetEnvironmentVariable("B_WEAR_OUT");
         if(string.IsNullOrEmpty(root))root=Path.Combine(Application.temporaryCachePath,Guid.NewGuid().ToString());
         Directory.CreateDirectory(root);
+        // Round one is public regression data after the eight reported failures.
+        // The second bank is seeded and frozen before work on the revised policy.
+        int firstSeed=Environment.GetEnvironmentVariable("ARM7_BANK")=="2"?12030719:301230;
+        if(File.Exists(Path.Combine(root,"manifest.csv")))Assert.Fail("Refuse to overwrite frozen inputs");
         var csv=new StringBuilder("id,ms,strength,band,kind,seed,triggerMs,untilMs,sha256\n");
         int count=0;
         void Add(int dt,int band,string kind,int seed)
@@ -48,9 +52,9 @@ public class Arm7Freeze
         }
         foreach(int dt in new[]{10,20,25,50})for(int b=0;b<5;b++)
             foreach(string k in new[]{"lag","pause","jitter"})for(int rep=0;rep<2;rep++)
-                Add(dt,b,k,301230+count*7919);
+                Add(dt,b,k,firstSeed+count*7919);
         foreach(string k in new[]{"release","timeout","tracking","side","stop","zero"})
-            for(int b=0;b<5;b++)Add(25,b,k,301230+count*7919);
+            for(int b=0;b<5;b++)Add(25,b,k,firstSeed+count*7919);
         Assert.AreEqual(150,count);
         File.WriteAllText(Path.Combine(root,"manifest.csv"),csv.ToString());
     }
