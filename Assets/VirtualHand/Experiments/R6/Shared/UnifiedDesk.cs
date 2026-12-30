@@ -114,9 +114,13 @@ namespace Neuralife.Integration
                         yield break;
                     }
                     var id=Panel.State.session;
-                    Panel.Seek(250);Panel.Stop();Panel.Seek(450);
-                    if(Panel.State.ms!=250||!Panel.State.stopped)Debug.LogError("stop");
+                    Panel.Seek(250);
+                    // Inspect the live UI before Stop disposes the EX02 camera.
                     yield return CapturePlayer(output,"EX0"+(n+1));
+                    if(n==1 && !FindObjectOfType<BWearPanel>())
+                        Debug.LogError("[Dual] EX02 missing wearable preview");
+                    Panel.Stop();Panel.Seek(450);
+                    if(Panel.State.ms!=250||!Panel.State.stopped)Debug.LogError("stop");
                     Panel.Export(output);OpenDual(n);
                     if(Panel.Page!=n || Panel.State.session==id || Panel.State.stopped || Panel.State.ms!=0)
                         Debug.LogError("restart");

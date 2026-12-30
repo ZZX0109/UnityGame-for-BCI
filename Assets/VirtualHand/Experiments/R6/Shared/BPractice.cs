@@ -46,7 +46,34 @@ namespace Neuralife.Integration
             return path;
         }
         public BPractice(DualPanel parent){p=parent;}
-        public void Stop(){active=play=false;record=null;}
+        BWearPanel wearable;
+        bool showWear=true;
+        int WearSide=>glove&&mirror ? 1-fit.side : glove||Visible ? fit.side : p.State.side;
+        internal void SetWear(bool enabled){
+            if(enabled && p.Page==1 && !p.State.stopped && !p.State.missing &&
+               !(glove&&drop) && WearSide==0){
+                if(!wearable)wearable=BWearPanel.Open(p);
+                return;
+            }
+            if(wearable)wearable.Close();
+            wearable=null;
+        }
+        public void Stop(){active=play=false;record=null;SetWear(false);}
+        void DrawWear(){
+            if(p.State.stopped){SetWear(false);return;}
+            if(GUILayout.Button(showWear?"收起右臂穿戴预览":"查看右臂穿戴预览"))showWear=!showWear;
+            try{
+                SetWear(showWear);
+                if(!showWear)return;
+                if(p.State.missing || glove&&drop)GUILayout.Label("输入缺测 · 暂停显示");
+                else if(WearSide!=0)GUILayout.Label("三维支具仅适配右臂，左臂可继续使用原装配面板。");
+                else if(wearable)wearable.Draw(p.State.controls,Quaternion.Euler(view.Euler),WearSide,false);
+            }catch(Exception e){
+                SetWear(false);showWear=false;
+                message="穿戴预览不可用 · "+e.Message;
+                Debug.LogError(message);
+            }
+        }
         public void WristRotation(){
             view.Euler.x=BView.Slider("腕 X °",view.Euler.x,-90,90);
             view.Euler.y=BView.Slider("腕 Y °",view.Euler.y,-90,90);
@@ -268,8 +295,10 @@ namespace Neuralife.Integration
             if(p.Page!=1&&p.Page!=2&&p.Page!=5&&p.Page!=6)return false;
             if(GUILayout.Button(Visible?"返回原入口 · 保留旧例":"专项  /  "+(p.Page==1?"三维装配与逐关节":p.Page==2?"手动仿真与重算":p.Page==6?"故障副本":"载入本机同源对照"))){
                 Stop();Visible=!Visible;
+                if(p.Page==1 && !Visible){glove=drop=mirror=false;}
                 if(p.Playing)p.Toggle();
             }
+            if(p.Page==1)DrawWear();
             if(!Visible)return false;
             GUILayout.Label("joint-cup/1   ·   逐关节   ·   解析接触代理   ·   原生抓取未测   ·   无实体输出");
             try{
