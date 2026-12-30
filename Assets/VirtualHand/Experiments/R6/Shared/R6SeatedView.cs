@@ -22,6 +22,7 @@ namespace Neuralife.R6
         sealed class Chain
         {
             readonly Transform a, b, c, hand;
+            readonly float thumbDirection;
             readonly Quaternion qa, qb, qc, handRest;
             readonly Vector3 upper, lower, handOffset;
 
@@ -31,6 +32,7 @@ namespace Neuralife.R6
                 upper = b.position-a.position; lower = c.position-b.position;
                 qa = a.rotation; qb = b.rotation; qc = c.rotation;
                 if (!hand) return;
+                thumbDirection = left ? 1f : -1f;
                 // Elena's mesh pivot is the chair axle. Use the same socket as Orbit and SeatedRider,
                 // turned to face the R6 camera (-Z). Both hands are static open poses.
                 var socket = new Vector3(left ? .27f : -.27f, left ? .745f : .758f, -.17f);
@@ -46,7 +48,13 @@ namespace Neuralife.R6
                 b.SetPositionAndRotation(p.Mid, v*qb);
                 c.SetPositionAndRotation(p.End, hand ? v*qc : qc);
                 if (!hand) return;
-                var aim = Quaternion.FromToRotation(Vector3.back, p.End-p.Mid);
+                // The driving mesh is palm down on a horizontal armrest. A
+                // descending forearm needs the thumb towards the front, with
+                // the palm beside the thigh. Do not displace the wrist socket.
+                var direction=(p.End-p.Mid).normalized;
+                var turn=90f*thumbDirection*Mathf.SmoothStep(0,1,Mathf.Clamp01(-direction.y));
+                var aim = Quaternion.FromToRotation(Vector3.back,direction)*
+                    Quaternion.AngleAxis(turn,Vector3.back);
                 hand.SetPositionAndRotation(p.End+aim*handOffset, aim*handRest);
             }
         }
