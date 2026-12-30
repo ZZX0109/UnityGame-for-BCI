@@ -40,7 +40,7 @@ namespace Neuralife.Integration
             // The fitted pad centres sit inside the actual skinned tips. Stop just
             // before their first surface crossing. The little finger has its own
             // end point within the L carriage travel. User input is never clamped.
-            float reach=id==8?.975f:id==7?1f:.913f;
+            float reach=id==8?.975f:id==7?1f:.919f;
             System.Array.Copy(pinch,0,q,0,4);
             System.Array.Copy(pinch,4,q,id==7?8:id==8?16:4,4);
             for(int i=0;i<20;i++)q[i]=Mathf.Lerp(i%4==3?.5f:0,q[i],reach);

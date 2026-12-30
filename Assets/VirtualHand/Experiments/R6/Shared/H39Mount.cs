@@ -168,11 +168,15 @@ namespace Neuralife.Integration
                 var other=Fingers[2,1].position-Fingers[2,0].position;
                 lateral+=.007f*Mathf.InverseLerp(18,42,Vector3.Angle(other,dir));
             }
-            var seat=b+normal*spacer+S*lateral*(Frame*Vector3.right);
+            // L uses solid shims at the base and a longer lining. Both ends
+            // move by the same offset, preserving the calibrated 55 mm travel.
+            float lift=Detail&&LongSocket?(index==0?.005f:index==1?.007f:index==2?.009f:0):0;
+            var shim=Frame*Vector3.up*lift;
+            var seat=b+shim+normal*spacer+S*lateral*(Frame*Vector3.right);
             var origin=seat-basisNow*H39Chain.Point(chain.Solved[8]);
             Vector3 PinAt(int j)=>origin+basisNow*H39Chain.Point(chain.Solved[j]);
             var original=Frame*Quaternion.AngleAxis(-S*chain.Yaw,Vector3.up);
-            Vector3 BaseAt(int j)=>Centre+original*(H39Chain.Point(chain.Rest[j])+Vector3.right*(S*chain.Lateral));
+            Vector3 BaseAt(int j)=>Centre+shim+original*(H39Chain.Point(chain.Rest[j])+Vector3.right*(S*chain.Lateral));
             // L has an extra rigid 20 mm barrel on each rotating shoe, ahead of the same 55 mm slide.
             float barrel=(ShortSocket?.005f:LongSocket?.020f:0)+(NativeFit&&!ShortSocket?(index==3?.009f:.015f):0);
             float d0=Vector3.Distance(BaseAt(0),PinAt(0)),d1=Vector3.Distance(BaseAt(1),PinAt(1));
@@ -198,6 +202,7 @@ namespace Neuralife.Integration
             for(int j=0;j<2;j++)
             {
                 var a=BaseAt(j);
+                if(lift>0)Rod(tag+"standoff"+j,a-shim,a,.006f,steel);
                 var p=PinAt(j);
                 var end=a+barrel*(p-a).normalized;
                 if(barrel>0){

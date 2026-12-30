@@ -4,7 +4,11 @@ namespace Neuralife.Integration
 {
     public sealed partial class H39Mount
     {
-        public bool Detail;
+        bool detailed;
+        public bool Detail {
+            get=>detailed;
+            set {if(value==detailed)return;detailed=value;BindCableZero();}
+        }
         public float SupportFraction=.8f;
         // Display-only actuator pairs on the replica. No anatomical attachment claims.
         public void Groups(Arm7.Frame f,int channel)

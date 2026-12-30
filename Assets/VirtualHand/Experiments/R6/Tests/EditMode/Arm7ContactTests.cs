@@ -75,6 +75,7 @@ public class Arm7ContactTests
                 var target=p.Visuals[2].Target;
                 string side=left?"L":"R",tag=side+"SML"[size];
                 var patches=Enumerable.Range(0,5).Select(f=>new Patch(target,m,f)).ToArray();
+                if(!left&&size==1&&Environment.GetEnvironmentVariable("ARM7_SEARCH")=="1")SweepTargets(p,patches,skin);
                 var q=new float[20];var from=new float[20];var to=new float[20];
                 H39Motion.Pose(0,from);
                 foreach(int id in new[]{6,7,8,9}){
@@ -178,5 +179,32 @@ public class Arm7ContactTests
             }
         }finally{BWearPreview.Release(baked);}
         Assert.Less(worst,.01f);
+    }
+    static void SweepTargets(BWearPreview p,Patch[] patches,Mesh skin)
+    {
+        var target=p.Visuals[2].Target;
+        using var log=new StreamWriter(Path.Combine(Arm7Tests.Root,"variants.csv"));
+        log.WriteLine("pose,channel,value,strokeMm,valid");
+        foreach(var id in new[]{7,8}){
+            var other=id==7?1:3;
+            using var data=new BinaryWriter(File.Create(Path.Combine(Arm7Tests.Root,id+".sweep")));
+            patches[4].Header(data);patches[other].Header(data);
+            var q=new float[20];
+            foreach(var channel in new[]{0,1,2,3,4+4*other,5+4*other,6+4*other,7+4*other}){
+                H39Motion.Demonstration(id,q);
+                float start=q[channel];
+                for(int i=0;i<=20;i++){
+                    q[channel]=i==0?start:(i-1)/19f;
+                    p.Animate(0,0,0,q,Quaternion.identity);
+                    p.ShapeByPose(1,new[]{true,true,true},true,q,0);
+                    p.Linkage.Update(5);target.BakeMesh(skin,true);
+                    var verts=skin.vertices;
+                    var mat=target.transform.localToWorldMatrix;
+                    foreach(var digit in new[]{4,other})
+                        foreach(var j in patches[digit].Vertices)Point(data,mat.MultiplyPoint3x4(verts[j]));
+                    log.WriteLine(Invariant($"{id},{channel},{q[channel]:R},{p.Linkage.Chains[other].Stroke:R},{p.Linkage.Fault==""}"));
+                }
+            }
+        }
     }
 }
