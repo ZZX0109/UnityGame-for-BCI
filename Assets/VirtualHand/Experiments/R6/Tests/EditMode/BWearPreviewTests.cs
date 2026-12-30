@@ -63,12 +63,16 @@ public class BWearPreviewTests
         float minAngle=180,maxAngle=-180,maxDrift=0;
         var samples=new System.Text.StringBuilder("frame,phase,pads,complete,angle,proxyGapMm,driftMm,barBoxGapMm,cupX,cupY,cupZ,bonesEqual\n");
         var surface=new Mesh();
+        bool draw=Environment.GetEnvironmentVariable("B_WEAR_DRAW_ALL")=="1";
         try
         {
         foreach(var t in copy.need)
         {
-            p.Pose(t.q,t.wrist);p.Render(0,false,false);
-            var before=p.BoneState();p.Render(1,false,false);
+            p.Pose(t.q,t.wrist);
+            var before=p.BoneState();
+            p.Render(0,false,draw);
+            CollectionAssert.AreEqual(before,p.BoneState());
+            p.Render(1,false,draw);
             CollectionAssert.AreEqual(before,p.BoneState());
             var b=p.Brace;
             float gap=p.BoxGapMm(surface);
@@ -85,6 +89,6 @@ public class BWearPreviewTests
         Assert.Greater(minAngle,-1);Assert.Less(maxAngle,110);
         if(!string.IsNullOrEmpty(Output))File.WriteAllText(Path.Combine(Output,"frames.csv"),samples.ToString());
         if(!string.IsNullOrEmpty(Output))File.WriteAllText(Path.Combine(Output,"overlay.txt"),
-            $"{copy.sha256} ticks={copy.need.Count} minMm={min:F4} frame={step} complete={copy.need.Last().complete}");
+            $"{copy.sha256} ticks={copy.need.Count} minMm={min:F4} frame={step} complete={copy.need.Last().complete} cameraDraws={(draw?2*copy.need.Count:0)}");
     }
 }

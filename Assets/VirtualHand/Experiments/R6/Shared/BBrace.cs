@@ -202,6 +202,16 @@ namespace Neuralife.Integration
             Angle=Vector3.SignedAngle(b-a,c-b,x);
             DriftMm=1000*Vector3.Distance(support.position-shift+along*.023f,w);
         }
+#if UNITY_EDITOR
+        // Snapshots in metres for offline surface checks, with no writable handles.
+        public int BarCount=>bars.Count;
+        public void BarBox(int index,out Matrix4x4 worldToBar,out Vector3 halfSize)
+        {
+            Transform bar=bars[index];
+            worldToBar=Matrix4x4.TRS(bar.position,bar.rotation,Vector3.one).inverse;
+            halfSize=bar.lossyScale*.5f;
+        }
+#endif
         // Distances from baked skin vertices to oriented boxes enclosing the three
         // index bars. A negative sample is retained. Unmeasured joints and surfaces
         // are not inferred to be clear from this diagnostic.

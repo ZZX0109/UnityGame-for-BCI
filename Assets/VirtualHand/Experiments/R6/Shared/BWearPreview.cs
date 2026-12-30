@@ -144,22 +144,22 @@ namespace Neuralife.Integration
                 Brace.Visible(false,false);
             }
         }
-        public float BoxGapMm(Mesh baked)
+        public Matrix4x4 BakeHand(Mesh baked)
         {
             var r=(SkinnedMeshRenderer)skin[1];
             r.BakeMesh(baked,true);
-            return Brace.SkinBoxGap(baked,r.transform.localToWorldMatrix);
+            return r.transform.localToWorldMatrix;
         }
+        public float BoxGapMm(Mesh baked)=>Brace.SkinBoxGap(baked,BakeHand(baked));
         // Optional diagnostic only. Vertex samples do not certify triangle clearance.
         public float VertexGapMm(Mesh baked)
         {
-            var r=(SkinnedMeshRenderer)skin[1];
-            r.BakeMesh(baked,true);
+            var world=BakeHand(baked);
             Vector3 a=Brace.IndexPin,b=Brace.EndPin,c=Brace.DistalPin;
             float min=float.PositiveInfinity;
             foreach(var point in baked.vertices)
             {
-                var p=r.transform.TransformPoint(point);
+                var p=world.MultiplyPoint3x4(point);
                 float Gap(Vector3 u,Vector3 v)
                 {
                     var axis=v-u;
