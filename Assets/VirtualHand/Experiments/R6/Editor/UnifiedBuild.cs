@@ -84,7 +84,7 @@ public static class UnifiedBuild
                 throw new InvalidOperationException("Cannot isolate the desktop XR loader list");
             Generate("Neuralife",root=>{CameraForGui();var desk=root.AddComponent<UnifiedDesk>();desk.revision=sha;desk.branch=branch;});
             list.AddRange(UnifiedDesk.Paths);
-            for(int i=0;i<6;i++)Generate("R6_"+i,root=>root.AddComponent<R6Lab>().Page=i);
+            for(int i=0;i<6;i++)Generate("R6_"+i,root=>Neuralife.R6.Editor.OpenLab.AddLab(root,i));
             for(int i=1;i<=12;i++)Generate("R5_"+i,root=>{CameraForGui();root.AddComponent<RehabView>().module="M"+i.ToString("00");});
             Generate(UnifiedDesk.Classic,root=>UnifiedDesk.SetupGame(root,false));
             Generate(UnifiedDesk.Breakfast,root=>UnifiedDesk.SetupGame(root,true));

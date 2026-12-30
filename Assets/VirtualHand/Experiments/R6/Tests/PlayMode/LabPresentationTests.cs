@@ -1,0 +1,97 @@
+#if UNITY_EDITOR
+using System.Collections;
+using System.IO;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace Neuralife.R6.Tests
+{
+    public class LabPresentationTests
+    {
+        static void Record(Camera camera,string name)
+        {
+            string root=System.Environment.GetEnvironmentVariable("NL_HAND_OUTPUT");
+            if(string.IsNullOrEmpty(root))return;
+            string folder=Path.Combine(root,"R6");
+            Directory.CreateDirectory(folder);
+            var rt=RenderTexture.GetTemporary(Screen.width,Screen.height,24);
+            var prior=RenderTexture.active;
+            var target=camera.targetTexture;
+            var image=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
+            try{
+                camera.targetTexture=rt;
+                camera.Render();
+                RenderTexture.active=rt;
+                image.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
+                image.Apply();
+                using(var output=new FileStream(Path.Combine(folder,name+".png"),FileMode.CreateNew))
+                {
+                    var data=image.EncodeToPNG();
+                    output.Write(data,0,data.Length);
+                }
+                var pixels=image.GetPixels32();
+                int count=0;
+                for(int y=0;y<rt.height;y+=4)
+                    for(int x=rt.width/2;x<rt.width;x+=4){
+                        var c=pixels[y*rt.width+x];
+                        if(Mathf.Abs(c.r-pixels[0].r)+Mathf.Abs(c.g-pixels[0].g)+Mathf.Abs(c.b-pixels[0].b)>40)count++;
+                    }
+                Assert.Greater(count,rt.width*rt.height/16000,"Empty model area on "+name);
+            }finally{
+                camera.targetTexture=target;
+                RenderTexture.active=prior;
+                RenderTexture.ReleaseTemporary(rt);
+                Object.Destroy(image);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator VisibleModelsFollowTheCurrentPageWithoutAdvancingTheClock()
+        {
+            var root=new GameObject("R6 lab presentation");
+            var mesh=new Mesh();
+            try{
+                var lab=root.AddComponent<R6Lab>();
+                yield return null;
+                var cam=root.GetComponentInChildren<Camera>();
+                var hand=root.GetComponent<R6HandView>();
+                Assert.NotNull(cam);
+                Assert.NotNull(hand);
+                lab.Paused=true;
+                int tick=lab.Ticks;
+                hand.Show(0);
+                Assert.IsTrue(hand.Ready);
+                var skin=hand.GetComponentInChildren<SkinnedMeshRenderer>();
+                Assert.IsTrue(skin && skin.enabled && skin.sharedMesh && skin.sharedMesh.vertexCount>1000);
+                skin.BakeMesh(mesh);
+                var open=mesh.vertices;
+                Record(cam,"EMG-Open");
+                hand.Show(1);
+                skin.BakeMesh(mesh);
+                var closed=mesh.vertices;
+                Assert.AreEqual(open.Length,closed.Length);
+                float delta=0;
+                for(int i=0;i<open.Length;i++)delta=Mathf.Max(delta,(closed[i]-open[i]).sqrMagnitude);
+                Assert.Greater(delta,1e-10f,"The skin stayed in the same pose");
+                Record(cam,"EMG-Fist");
+                Assert.AreEqual(tick,lab.Ticks);
+                foreach(int page in new[]{1,2,3,0}){
+                    lab.ResetLab(page);
+                    lab.Paused=true;
+                    yield return null;
+                    yield return null;
+                    Assert.AreEqual(0,lab.Ticks);
+                    Assert.AreEqual(page==0,skin.gameObject.activeInHierarchy);
+                    Record(cam,"Page-"+page);
+                }
+            }
+            finally{
+                Object.Destroy(mesh);
+                Object.Destroy(root);
+            }
+            yield return null;
+        }
+    }
+}
+#endif

@@ -26,7 +26,7 @@ namespace Neuralife.R6.Editor
             var path=AssetDatabase.GenerateUniqueAssetPath("Assets/VirtualHand/Experiments/R6/R61Batch.unity");
             try{
                 UnityEngine.SceneManagement.SceneManager.SetActiveScene(scene);
-                new GameObject("R6.1 isolated lab").AddComponent<R6Lab>();
+                AddLab(new GameObject("R6.1 isolated lab"),0);
                 if(!EditorSceneManager.SaveScene(scene,path))throw new System.IO.IOException("Save temporary scene");
                 var report=BuildPipeline.BuildPlayer(new[]{path},output,BuildTarget.StandaloneWindows64,BuildOptions.Development);
                 if(report.summary.result!=UnityEditor.Build.Reporting.BuildResult.Succeeded)
@@ -37,13 +37,22 @@ namespace Neuralife.R6.Editor
                 AssetDatabase.DeleteAsset(path);
             }
         }
+        internal static R6Lab AddLab(GameObject root,int page)
+        {
+            var prefab=AssetDatabase.LoadAssetAtPath<GameObject>(R6HandView.PrefabPath);
+            if(!prefab)throw new System.IO.FileNotFoundException(R6HandView.PrefabPath);
+            root.AddComponent<R6HandView>().handPrefab=prefab;
+            var lab=root.AddComponent<R6Lab>();
+            lab.Page=page;
+            return lab;
+        }
+
         static void Create(int page)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode ||
                 !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
-            var lab=new GameObject("Neuralife R6 | offline").AddComponent<R6Lab>();
-            lab.Page=page;
+            var lab=AddLab(new GameObject("Neuralife R6 | offline"),page);
             Selection.activeGameObject=lab.gameObject;
             Debug.Log("R6 temporary scene ready. Enter Play Mode. No device or external service.");
         }

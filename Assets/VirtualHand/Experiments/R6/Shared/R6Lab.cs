@@ -7,7 +7,7 @@ using Neuralife.VirtualHand.Tracking;
 namespace Neuralife.R6
 {
     // One accumulator for the whole lab. Rendering never advances the simulation.
-    public sealed class R6Lab : MonoBehaviour
+    public sealed partial class R6Lab : MonoBehaviour
     {
         [Range(0,5)] public int Page;
         public bool Stopped { get; private set; }
@@ -16,6 +16,7 @@ namespace Neuralife.R6
             Slate=new Color(.25f,.42f,.52f), White=new Color(.83f,.95f,1);
         readonly List<Transform> shapes=new List<Transform>();
         readonly List<Material> materials=new List<Material>();
+        R6HandView handView;
         int used,tick,material=1;
         float input,flexion;
         LabClock clock=new LabClock();
@@ -254,6 +255,8 @@ namespace Neuralife.R6
             mesh=new Mesh { name="R6 compression" };
             surface.AddComponent<MeshFilter>().sharedMesh=mesh;
             surface.AddComponent<MeshRenderer>().sharedMaterial=CreateMaterial(Aqua);
+            handView=GetComponent<R6HandView>() ?? gameObject.AddComponent<R6HandView>();
+            PrepareProps();
             ResetLab(Page);
         }
         Material CreateMaterial(Color color)
@@ -307,6 +310,7 @@ namespace Neuralife.R6
             CloseRail();
             if(baked)Destroy(baked);
             if(mesh) Destroy(mesh);
+            foreach(var item in labMeshes)if(item)Destroy(item);
             foreach(var mat in materials) if(mat) Destroy(mat);
         }
         public void Advance()
@@ -427,6 +431,8 @@ namespace Neuralife.R6
         }
         void Update()
         {
+            PlaceView();
+            if(Page!=0 || railPanel)handView.Hide();
             if(railPanel){UpdateRail();return;}
             if(Input.GetKeyDown(KeyCode.Escape))Halt();
             else if(Input.GetKeyDown(KeyCode.R))ResetLab(Page);
@@ -454,16 +460,25 @@ namespace Neuralife.R6
             for(int i=used;i<shapes.Count;i++)shapes[i].gameObject.SetActive(false);
         }
         void Box(Vector3 p,Vector3 size,Color color,Quaternion rotation)
+            =>Shape(p,size,color,rotation,null);
+
+        void Shape(Vector3 p,Vector3 size,Color color,Quaternion rotation,Mesh geometry)
         {
             if (used==shapes.Count)
             {
                 var g=GameObject.CreatePrimitive(PrimitiveType.Cube);
                 g.transform.SetParent(transform,false);
-                Destroy(g.GetComponent<Collider>());
+                if(!cubeMesh)cubeMesh=g.GetComponent<MeshFilter>().sharedMesh;
+                var proxy=g.GetComponent<Collider>();
+                proxy.enabled=false;
+                Destroy(proxy);
                 g.GetComponent<Renderer>().sharedMaterial=CreateMaterial(color);
                 shapes.Add(g.transform);
             }
             Transform t=shapes[used++];
+            var filter=t.GetComponent<MeshFilter>();
+            Mesh selected=geometry?geometry:cubeMesh;
+            if(filter.sharedMesh!=selected)filter.sharedMesh=selected;
             t.gameObject.SetActive(true);t.SetPositionAndRotation(p,rotation);t.localScale=size;
             t.GetComponent<Renderer>().sharedMaterial.color=color;
         }
@@ -474,21 +489,11 @@ namespace Neuralife.R6
         void Hand()
         {
             float curl=local?(live!=null&&live.Decision==2?1:0):(float)signal.Closure;
-            Box(new Vector3(0,.68f,0),new Vector3(.56f,.55f,.14f),Slate,Quaternion.identity);
-            Bar(new Vector3(0,-.06f,0),new Vector3(0,.53f,0),.26f,White);
-            for(int i=0;i<5;i++)
-            {
-                Vector3 p=new Vector3((i-2)*.14f,i==0 ? .67f : .95f,0);
-                for(int j=0;j<3;j++)
-                {
-                    Vector3 end=p+Quaternion.Euler(-(j+1)*curl*68,0,i==0?52:0)*Vector3.up*(i==0 ? .13f : .18f);
-                    Bar(p,end,.09f,Aqua);p=end;
-                }
-            }
+            handView.Show(curl,link==1 ? .30f : 0f);
             for(int i=0;i<8;i++)
             {
                 float value=local?(live==null?0:Mathf.Min(.5f,(float)live.Features[i]*10)):(float)signal.Rms[i]*4800;
-                Box(new Vector3(.48f+i*.068f,.46f+.5f*value,0),new Vector3(.04f,.01f+value,.04f),Gold,Quaternion.identity);
+                Box(new Vector3((link==1 ? .78f : .48f)+i*.068f,.46f+.5f*value,0),new Vector3(.04f,.01f+value,.04f),Gold,Quaternion.identity);
             }
             if(local){status=live==null?sourceError:"Local replay  class "+live.Prediction+" accepted "+live.Decision+" p "+live.Confidence.ToString("F2")+"  ms "+live.Last;return;}
             status="Synthetic 8ch RMS  |  closure "+curl.ToString("F2");
@@ -578,12 +583,9 @@ namespace Neuralife.R6
                 status=fixture.Stage+"   retries "+fixture.Retries+"  offset mm "+(fixture.Offset*1000).ToString("F1")+"  angle "+fixture.Angle+"   "+(fixture.Done?"done":"");
                 return;
             }
-            Vector3 axis=new Vector3(-.42f,.8f,0);
+            Vector3 axis=new Vector3(link==1 ? -1.19f : -.42f,.8f,0);
             Quaternion rot=Quaternion.Euler(0,door.Angle,0);
-            Box(axis+rot*Vector3.right*.45f,new Vector3(.9f,1.48f,.06f),Slate,rot);
-            Bar(axis-Vector3.up*.78f,axis+Vector3.up*.78f,.06f,White);
-            Vector3 h=axis+rot*new Vector3(.77f,0,-.12f);
-            Bar(h,h+rot*Quaternion.Euler(0,0,door.Lever)*Vector3.left*.23f,.052f,door.Unlocked?Aqua:Gold);
+            DoorView(axis,rot,axis+rot*new Vector3(.77f,0,-.12f));
             status=(door.Unlocked?"Unlocked":"Locked")+"  lever "+door.Lever.ToString("F1")+"  door "+door.Angle.ToString("F1");
         }
         void Fabric()
@@ -646,7 +648,7 @@ namespace Neuralife.R6
                 Box(p-Vector3.up*(y*.5f+.006f),new Vector3(.227f,y,.227f),Slate,Quaternion.identity);
             }
             Surface.UpdateMesh(mesh,top,5);
-            Bar(new Vector3(0,1.53f,0),top[12],.16f,Gold);
+            CompressionView(top[12]);
             status="One-way XPBD columns  |  depth mm "+((.06-foam.Y[12])*1000).ToString("F2");
         }
         KeySequence sequence; int chain; bool aid=true;
@@ -693,11 +695,8 @@ namespace Neuralife.R6
             var shift=new Vector3(0,.45f-(float)spatial.Rest*5,0);
             var p=shift+5*V3(spatial.Position);
             var rot=Quaternion.LookRotation(V3(spatial.Z),V3(spatial.Y));
-            if(cup&&chain==0)Box(p,new Vector3(.33f,.4f,.33f),Gold,rot);
-            else{
-                Box(p,new Vector3(.24f,.24f,.15f),Gold,rot);
-                Bar(p,p+rot*new Vector3(0,0,.35f),.07f,Gold);
-            }
+            if(cup&&chain==0)CupView(p,rot);
+            else KeyView(p,rot,true);
             if(chain>0){
                 if(chain==2)Box(new Vector3((float)(.07-sequence.Offset)*5,.85f,.45f),new Vector3(.16f,.12f,.05f),Slate,Quaternion.identity);
                 if(spatial.Steps>0)for(int i=4;i<=14;i+=5)
@@ -731,12 +730,11 @@ namespace Neuralife.R6
             }
             Vector3 pos=new Vector3((float)pair.X*5,.45f+5*(float)pair.Y,5*(float)pair.Z);
             Quaternion spin=Quaternion.Euler(0,0,(float)pair.Rad*Mathf.Rad2Deg);
-            if(pair.Cup) Box(pos,new Vector3(.33f,.4f,.33f),Gold,spin);
-            else{
-                Box(pos,new Vector3(.24f,.24f,.15f),Gold,spin);
-                Bar(pos,pos+spin*new Vector3(.35f,0,0),.07f,Gold);
-            }
-            for(int s=-1;s<=1;s+=2)Box(new Vector3((float)(pair.Radius*5+(grip?.04:.18))*s,.45f+(float)padY*5,0),Vector3.one*.08f,s==1||thumb?Aqua:Slate,Quaternion.identity);
+            if(pair.Cup) CupView(pos,spin);
+            else KeyView(pos,spin,false);
+            for(int s=-1;s<=1;s+=2)
+                Shape(new Vector3((float)(pair.Radius*5+(grip?.04:.18))*s,.45f+(float)padY*5,0),
+                    new Vector3(.08f,.12f,.10f),s==1||thumb?Aqua:Slate,Quaternion.identity,buttonMesh);
             if(chain>0){
                 Box(new Vector3(.29f,.85f,.23f),new Vector3(.16f,.12f,.05f),Slate,Quaternion.identity);
                 status=sequence.Stage+"  "+sequence.Reason+"  retries "+sequence.Retries+"  J "+sequence.Work.ToString("F2")+(sequence.Reach==null?"":"  wrist mm "+sequence.Reach.ErrorMm.ToString("F1"));
@@ -769,7 +767,7 @@ namespace Neuralife.R6
                     Bar(b.center-dir,b.center+dir,.005f,Aqua);
                 }
             }
-            if(!wristMesh || !wristMesh.sharedMesh){status+=" | skin unavailable";return;}
+            if(!wristMesh || !wristMesh.sharedMesh){status+=" | wrist surface probe unavailable";return;}
             var mesh=wristMesh.sharedMesh;
             if(!mesh.isReadable){status+=" | skin unreadable";return;}
             if(bones){
@@ -957,7 +955,14 @@ namespace Neuralife.R6
         }
         void OnGUI()
         {
-            GUILayout.BeginArea(new Rect(12,12,Mathf.Min(Screen.width-24,680),Mathf.Min(Screen.height-24,475)),GUI.skin.box);
+            var previous=GUI.matrix;
+            GUI.matrix=Matrix4x4.Scale(new Vector3(PanelScale,PanelScale,1f))*previous;
+            try{DrawPanel();}
+            finally{GUI.matrix=previous;}
+        }
+        void DrawPanel()
+        {
+            GUILayout.BeginArea(new Rect(12,12,680,475),GUI.skin.box);
             panelScroll=GUILayout.BeginScrollView(panelScroll);
             if(railPanel){RailGUI();GUILayout.EndScrollView();GUILayout.EndArea();return;}
             int page=GUILayout.Toolbar(Page,Names);
