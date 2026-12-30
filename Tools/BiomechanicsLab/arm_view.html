@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<title>上肢力学实验 · 七自由度回放</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef2f3;color:#132e37;font:14px/1.55 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1320px;padding:24px 3.6vw;margin:auto}header,.row,.tabs,.hud,.control{display:flex;align-items:center;gap:10px}header,.row{justify-content:space-between;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:23px;letter-spacing:.02em}h2{font-size:16px}small,.note{color:#557078;font-size:12px}
+.brand{letter-spacing:.16em;font-size:11px;font-weight:750;color:#007364}.pill{border-radius:20px;padding:5px 12px;background:#ddeae8;color:#135e56;font-weight:600;font-size:13px}
+.layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(340px,1fr);gap:16px;margin:18px 0 12px}
+section,aside{border-radius:16px;overflow:hidden;background:#fff;border:1px solid #d9e2e5;min-width:0}.stage{position:relative;background:radial-gradient(ellipse at 53% 40%,#193e49 0,#0b2430 80%);color:white}
+#scene{display:block;width:100%;height:clamp(350px,47vh,540px);cursor:grab;touch-action:none}#scene:active{cursor:grabbing}
+.hud{position:absolute;top:14px;left:17px;right:17px;justify-content:space-between;pointer-events:none;font-size:12px;color:#bcdbdf}
+.tabs{gap:4px;pointer-events:auto}button,select{cursor:pointer;font:inherit;color:inherit;border:1px solid #d2ddde;background:white;border-radius:7px;padding:5px 10px}
+button:hover,button:focus-visible{border-color:#119981}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #16a993;outline-offset:2px}
+.tabs button{background:#0f2936bb;border-color:#41616c;padding:5px 9px}.tabs button[aria-pressed=true],#play{background:#087468;color:white;border-color:#14a08b}
+.legend{display:flex;justify-content:space-between;align-items:center;padding:4px 18px 12px;font-size:12px;gap:6px;flex-wrap:wrap;color:#c2dadd}
+label{display:flex;gap:4px;align-items:center}.bar{display:inline-block;width:72px;height:6px;margin:0 6px;background:linear-gradient(90deg,#61c9d8,#ffc65f,#ff684b);border-radius:4px;vertical-align:middle}
+input{accent-color:#008479;min-width:0}#seek{flex:1}#play{width:64px;flex:none}.control{padding:14px 16px;flex-wrap:wrap;border-bottom:1px solid #e8eeef}.control button{padding:5px 9px}
+#time{min-width:64px;text-align:center}.block{padding:16px 20px}.plots{padding-top:12px}#trace{display:block;width:100%;height:126px;touch-action:pan-y;cursor:crosshair}
+aside .block+.block{border-top:1px solid #e1e9ea}.digits{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin:14px 0}
+.digits strong{font:600 20px/1.6 system-ui;display:block;font-variant-numeric:tabular-nums}table{border-collapse:collapse;width:100%;font-size:13px}td,th{text-align:right;padding:6px 3px}th{color:#56717a;font-size:12px;font-weight:500}
+td:first-child,th:first-child{text-align:left}td{border-top:1px solid #eef2f2}tbody tr.active{background:#e6f5f1;color:#06685e}td button{background:none;border:none;padding:1px 3px;font-weight:600}tbody tr:hover{background:#eef8f5;cursor:pointer}
+#status{border-radius:5px;background:#e7f5ee;color:#096447;padding:3px 7px;font-size:12px}#status.warn{background:#fef2e0;color:#9a4600}
+.hot{color:#b44e1f}#paths{margin-top:10px}.muscle{margin:10px 0}.meter{background:#e6edef;border-radius:6px;height:7px;margin:5px 0;overflow:hidden}.meter div{height:100%}
+.muscle b{font-size:13px;overflow-wrap:anywhere}.muscle span{font-size:12px}.key{color:#00766b}.other{color:#826438}footer{padding-bottom:14px;color:#536b76;font-size:12px}
+@media(max-width:900px){.layout{grid-template-columns:1fr}main{padding:16px 12px}.block{padding:14px}.control{gap:6px;padding:11px}h1{font-size:20px}#scene{height:360px}}
+@media(max-width:490px){.hud{left:9px;right:9px;top:9px}.tabs button{padding:5px 6px}.control select{font-size:12px;padding:6px 1px}.legend{padding:0 10px 10px}.legend span:last-child{display:none}.control button{padding:5px 6px}#play{width:50px}.digits strong{font-size:18px}#seek{order:6;flex:0 0 100%}#time{flex:1}}
+</style>
+<main>
+<header><div><div class="brand">BIOMECHANICS LAB　/　ARM 07</div><h1>上肢受力与肌肉激活</h1></div><div class="pill" id="source"></div></header>
+<p id="compare" style="margin-top:12px;color:#285258" hidden></p>
+<div class="layout">
+<section>
+<div class="stage">
+<canvas id="scene" aria-label="三维关节及肌肉路径。可拖动旋转，双击复位。"></canvas>
+<div class="hud"><span id="frame"></span><div class="tabs"><button data-view="0">斜视</button><button data-view="1">侧视</button><button data-view="2">正视</button><button data-view="3">俯视</button></div></div>
+<div class="legend"><label><input type="checkbox" id="muscles" checked>肌肉路径</label><label><input type="checkbox" id="track" checked>手端轨迹</label><span>激活 0<i class="bar"></i>1</span><span>拖动旋转</span></div>
+</div>
+<div class="control"><button id="play">播放</button><button aria-label="前一帧" id="prev">‹</button><button aria-label="后一帧" id="next">›</button>
+<input type="range" id="seek" value="0" min="0" aria-label="时间轴"><span id="time"></span><select id="speed" aria-label="播放速度"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></div>
+<div class="block plots"><div class="row"><h2 id="plotTitle"></h2><small><b class="key">━ 支撑条件下</b>　<b class="other">┄ 无支撑对照</b></small></div>
+<canvas id="trace" aria-label="同一姿态下的净力矩曲线，点击可跳转"></canvas>
+<div class="note">点击曲线定位时刻。两条线使用同一运动轨迹，仅改变支撑条件。</div></div>
+</section>
+<aside>
+<div class="block">
+<div class="row"><h2>当前帧</h2><span id="status"></span></div>
+<div class="digits"><div><small>手端载荷 · kg</small><strong id="kg"></strong></div><div><small>支撑力 · N</small><strong id="force"></strong></div><div><small>最大残差 · N·m</small><strong id="res"></strong></div></div>
+<div class="row"><h2>关节力矩</h2><small>选择一行查看曲线</small></div>
+<table><thead><tr><th>运动</th><th>角度 °</th><th>无支撑</th><th>有支撑¹</th><th>残差</th></tr></thead><tbody id="axes"></tbody></table>
+<p class="note">¹ 当前支撑力可为零。力矩单位 N·m，符号依关节轴定义。</p>
+</div>
+<div class="block">
+<div class="row"><h2 id="muscleTitle"></h2><small>模型估计</small></div><div id="paths"></div>
+<div class="note" id="check"></div>
+</div>
+</aside>
+</div>
+<footer>三维路径与箭头仅示意作用位置和方向。肌肉激活、疲劳与力值来自简化模型，残差超限时尤其需要复核。无法据此测定个人肌力、诊断或设定设备输出。</footer>
+</main>
+<script type="application/json" id="dataset">__ARM_DATA__</script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const data=JSON.parse(el('dataset').textContent), rows=data.rows, end=rows.length-1;
+const names=['肩屈','肩外展','肩内旋','肘屈','前臂旋前','腕屈','腕偏'];
+const fmt=(x,n=2)=>x==null?'—':(Math.abs(x)<.5*10**(-n)?0:x).toFixed(n);
+const maxRes=r=>Math.max(...r.residual_nm.map(Math.abs));
+const mix=(a,b,u)=>a.map((v,i)=>v*(1-u)+b[i]*u);
+const color=a=>{const t=Math.min(1,Math.max(0,a));return 'rgb('+mix(...(t<.5?[[97,201,216],[255,198,95],2*t]:[[255,198,95],[255,104,75],2*t-1])).map(Math.round).join(',')+')'};
+let at=0,axis=3,yaw=.52,pitch=.20,playing=false,start=0,t0=0;
+const buttons=[...document.querySelectorAll('[data-view]')], seek=el('seek');
+seek.max=end;
+el('source').textContent=(data.origin==='synthetic'?'合成轨迹':'导入轨迹')+'　/　'+(data.side===1?'左侧':'右侧')+' · 7 自由度'+(data.mode==='preview'?' · 已知轨迹前馈':' · 因果模型');
+if(data.comparison){
+ const {causal,preview}=data.comparison;
+ el('compare').hidden=false;
+ el('compare').textContent='同一合成轨迹下，因果模型有 '+causal.balanced+'/'+causal.frames+' 帧满足残差阈值，已知下一帧的前馈模型有 '+preview.balanced+'/'+preview.frames+' 帧满足。此对照只检验方程自洽性。'
+}
+const tr=names.map((s,i)=>{
+ const row=el('axes').insertRow(), btn=document.createElement('button');
+ btn.textContent=s;row.insertCell().append(btn);for(let k=0;k<4;k++)row.insertCell();
+ row.onclick=()=>{axis=i;render()};return row;
+});
+function surface(id){
+ const c=el(id),w=c.clientWidth,h=c.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
+ if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}
+ const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);return {g,w,h}
+}
+function line(g,a,b,col,width=1){
+ g.strokeStyle=col;g.lineWidth=width;g.beginPath();g.moveTo(...a.slice(0,2));g.lineTo(...b.slice(0,2));g.stroke()
+}
+const low=[0,0,0],high=[0,0,0];
+for(const r of rows)for(const p of r.joints_m)for(let j=0;j<3;j++){low[j]=Math.min(low[j],p[j]);high[j]=Math.max(high[j],p[j])}
+const center=mix(low,high,.5);
+const trajectory=rows.map(r=>r.joints_m[3]);
+function drawScene(){
+ const {g,w,h}=surface('scene'), r=rows[at];
+ const c=Math.cos(yaw),s=Math.sin(yaw),u=Math.cos(pitch),v=Math.sin(pitch);
+ function rotate([x,y,z]){const d=s*x+c*z;return [c*x-s*z, v*d-u*y, u*d+v*y]}
+ const extent=[0,0];
+ for(let i=0;i<8;i++){
+   const p=rotate(center.map((x,j)=>(i&(1<<j)?high:low)[j]-x));
+   extent[0]=Math.max(extent[0],Math.abs(p[0]));extent[1]=Math.max(extent[1],Math.abs(p[1]));
+ }
+ const sc=Math.min((w-100)/(2*extent[0]+.05),(h-128)/(2*extent[1]+.05),Math.min(w,h)*2.1);
+ function proj(p){const [x,y,d]=rotate(p.map((x,j)=>x-center[j]));return [w*.5+x*sc,h*.51+y*sc,d]}
+ g.lineCap='round';g.lineJoin='round';
+ const floor=low[1]-.055;
+ for(let j=-9;j<=9;j++)for(const ax of [0,2]){
+   const p=[-.9,floor,-.9];p[ax]=j*.1;
+   const q=p.slice();q[2-ax]=.9;
+   line(g,proj(p),proj(q),j===0?'#6397ab55':'#80b8c121');
+ }
+ if(el('track').checked) {
+   g.setLineDash([3,5]);g.lineWidth=1.6;g.strokeStyle='#77e9dbad';g.beginPath();
+   trajectory.forEach((p,i)=>{const [x,y]=proj(p);if(i===0)g.moveTo(x,y);else g.lineTo(x,y)});g.stroke();g.setLineDash([]);
+ }
+ const parts=[], P=r.joints_m.map(proj);
+ function rod(a,b,width,col,edge,d=0){
+   parts.push([(a[2]+b[2])/2+d,()=>{
+     const L=Math.hypot(a[0]-b[0],a[1]-b[1]);if(L<.1)return;
+     const x=width*(a[1]-b[1])/L*.5,y=width*(b[0]-a[0])/L*.5;
+     const gl=g.createLinearGradient(a[0]-x,a[1]-y,a[0]+x,a[1]+y);
+     gl.addColorStop(0,edge);gl.addColorStop(.35,col);gl.addColorStop(1,edge);
+     line(g,a,b,gl,width);
+   }])
+ }
+ for(let j=0;j<3;j++)rod(P[j],P[j+1],Math.max(7,sc*[.033,.027,.031][j]),'#e1f2ee','#577785');
+ if(el('muscles').checked)for(const m of r.muscles){
+   const [a,b]=m.line_m.map(proj), active=m.joint===axis, col=color(m.activation);
+   const p=mix(a,b,.23),q=mix(a,b,.76);
+   rod(a,b,active?3:1.5,col,active?'#b9e6da':'#4f838b',active?1:0);
+   rod(p,q,Math.max(3,sc*(active ? .016 : .008)),col,active?col:'#466373',active?1:0);
+ }
+ for(const [i,[x,y,d]] of P.entries()){
+   const radius=Math.max(6,sc*[.024,.021,.017,.012][i]);
+   const z=g.createRadialGradient(x-radius*.35,y-radius*.4,1,x,y,radius);
+   z.addColorStop(0,'white');z.addColorStop(.64,'#c0d7de');z.addColorStop(1,'#547384');
+   parts.push([d+.015,()=>{g.fillStyle=z;g.beginPath();g.arc(x,y,radius,0,Math.PI*2);g.fill()}]);
+ }
+ parts.sort((a,b)=>a[0]-b[0]).forEach(p=>p[1]());
+ const selected=P[axis<3?0:axis<5?1:2];
+ g.strokeStyle='#ffc660';g.lineWidth=1.5;g.beginPath();g.arc(selected[0],selected[1],Math.max(15,sc*.035),0,Math.PI*2);g.stroke();
+ g.font='12px system-ui';g.textBaseline='middle';
+ function label(x,y,label,col){
+   const l=g.measureText(label).width+12;
+   x=Math.max(3,Math.min(w-l-3,x-l/2));y=Math.max(51,Math.min(h-16,y));
+   g.fillStyle='#0b2632dc';g.fillRect(x,y-10,l,20);g.fillStyle=col;g.fillText(label,x+6,y)
+ }
+ for(let i=0;i<3;i++){
+   const p=P[i],dx=i===2?(p[0]>=proj(r.support_point_m)[0]?1:-1):(p[0]<w/2?-1:1);const x=p[0]+dx*36,y=p[1]+(i===1?25:-25);
+   if(P.some((b,j)=>j<i&&Math.hypot(b[0]-p[0],b[1]-p[1])<24))continue;
+   line(g,p,[x,y],'#b7cfd080');label(x,y,['肩','肘','腕'][i],'#deedf2')
+ }
+ function arrow(p,sign,col,txt){
+   const [x,y]=proj(p),len=50*Math.cos(pitch);
+   if(len<6){label(x,y+25,txt,col);return}
+   const ey=y+len*sign;line(g,[x,y],[x,ey],col,2.5);
+   for(const dx of [-5,5])line(g,[x,ey],[x+dx,ey-8*sign],col,2.5);
+   label(x,ey+sign*13,txt,col)
+ }
+ if(r.support_n!==0)arrow(r.support_point_m,-Math.sign(r.support_n),'#6ef8c9',fmt(r.support_n,1)+' N');
+ if(r.payload_kg>0)arrow(r.joints_m[3],1,'#ffc96c',fmt(r.payload_kg*9.80665,1)+' N');
+ for(let i=0;i<3;i++){
+   const a=[0,0,0];a[i]=1;
+   const [x,y]=rotate(a);if(Math.hypot(x,y)<.1)continue;
+   const col=['#ef9b79','#86ebc7','#94c3fa'][i];
+   line(g,[44,h-42],[44+22*x,h-42+22*y],col,2);g.fillStyle=col;
+   g.fillText('XYZ'[i],39+32*x,h-42+32*y)
+ }
+}
+function plot(){
+ const {g,w,h}=surface('trace'), left=49;
+ let lo=0,hi=0;
+ for(const r of rows)for(const t of [r.required_nm[axis],r.unassisted_nm[axis]]){lo=Math.min(lo,t);hi=Math.max(hi,t)}
+ if(hi-lo<.01){hi+=.01;lo-=.01}
+ const x=r=>left+(w-left-9)*(r.t_s-rows[0].t_s)/(rows[end].t_s-rows[0].t_s||1);
+ const y=t=>12+(h-34)*(1-(t-lo)/(hi-lo));
+ g.font='11px system-ui';g.fillStyle='#59737a';g.textAlign='left';
+ for(const t of [lo,(hi+lo)/2,hi]){line(g,[left,y(t)],[w-9,y(t)],'#dae6e8');g.fillText(fmt(t),0,y(t)+4)}
+ g.fillText(fmt(rows[0].t_s)+' s',left,h-3);g.textAlign='right';g.fillText(fmt(rows[end].t_s)+' s',w-5,h-3);
+ for(const key of ['unassisted_nm','required_nm']){
+   const ref=key==='unassisted_nm';g.setLineDash(ref?[5,3]:[]);
+   g.beginPath();g.lineWidth=2;g.strokeStyle=ref?'#b68034':'#00766b';
+   rows.forEach((r,i)=>{const p=x(r),q=y(r[key][axis]);if(!i)g.moveTo(p,q);else g.lineTo(p,q)});g.stroke()
+ }
+ const r=rows[at];line(g,[x(r),7],[x(r),h-18],'#558991');g.fillStyle='#047e6c';g.beginPath();g.arc(x(r),y(r.required_nm[axis]),4,0,2*Math.PI);g.fill()
+}
+function render(){
+ const r=rows[at];seek.value=at;
+ el('frame').textContent='帧 '+(at+1)+' / '+(end+1);
+ el('time').textContent=fmt(r.t_s)+' s';el('kg').textContent=fmt(r.payload_kg);el('force').textContent=fmt(r.support_n,1);el('res').textContent=fmt(maxRes(r),3);
+ el('status').textContent=r.balanced?'残差在阈值内':'残差超限';el('status').className=r.balanced?'':'warn';
+ tr.forEach((row,i)=>{
+   row.classList.toggle('active',axis===i);row.querySelector('button').setAttribute('aria-pressed',String(i===axis));
+   [fmt(r.q_rad[i]*180/Math.PI,1),fmt(r.unassisted_nm[i]),fmt(r.required_nm[i]),fmt(r.residual_nm[i],3)].forEach((t,k)=>row.cells[k+1].textContent=t);
+   row.cells[4].classList.toggle('hot',Math.abs(r.residual_nm[i])>.05);
+ });
+ el('plotTitle').textContent=names[axis]+' · N·m';el('muscleTitle').textContent=names[axis]+' · 拮抗肌对';
+ el('paths').replaceChildren();
+ for(const m of r.muscles.filter(m=>m.joint===axis)){
+   const block=document.createElement('div');block.className='muscle';
+   block.innerHTML='<div class="row"><b></b><span></span></div><div class="meter"><div></div></div><small></small>';
+   block.querySelector('b').textContent=m.name;block.querySelector('span').textContent='激活 '+fmt(m.activation*100,1)+'%';
+   const fill=block.querySelector('.meter div');fill.style.background=color(m.activation);fill.style.width=(m.activation*100)+'%';
+   block.querySelector('small').textContent='张力 '+fmt(m.force_n,1)+' N　　 疲劳变量 '+fmt(m.fatigue*100,1)+'%';
+   el('paths').append(block)
+ }
+ el('check').textContent=(r.feasible===false?'静态分配无可行解。':'')+'残差按七个轴的最大绝对值判定，阈值 0.05 N·m。';
+ drawScene();plot()
+}
+function stop(){playing=false;el('play').textContent='播放'}
+function go(i){stop();at=Math.max(0,Math.min(end,i));render()}
+function tick(now){
+ if(!playing)return;
+ const t=t0+((now-start)*.001)*Number(el('speed').value);
+ const old=at;while(at<end&&rows[at+1].t_s<=t)at++;
+ if(at!==old)render();if(at===end)stop();else requestAnimationFrame(tick)
+}
+el('play').onclick=()=>{
+ if(playing){stop();return}if(at===end)go(0);
+ playing=true;start=performance.now();t0=rows[at].t_s;el('play').textContent='暂停';requestAnimationFrame(tick)
+};
+el('speed').onchange=()=>{start=performance.now();t0=rows[at].t_s};
+seek.oninput=()=>go(Number(seek.value));el('prev').onclick=()=>go(at-1);el('next').onclick=()=>go(at+1);
+el('trace').onclick=e=>{
+ const b=el('trace').getBoundingClientRect(), t=rows[0].t_s+(e.clientX-b.left-49)/(b.width-58)*(rows[end].t_s-rows[0].t_s);
+ go(rows.reduce((best,r,i)=>Math.abs(r.t_s-t)<Math.abs(rows[best].t_s-t)?i:best,0))
+};
+function view(i){
+ [yaw,pitch]=[[.52,.20],[0,0],[Math.PI/2,0],[0,Math.PI/2]][i];
+ buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));drawScene()
+}
+buttons.forEach((b,i)=>b.onclick=()=>view(i));
+const sc=el('scene');let drag=null;
+sc.onpointerdown=e=>{drag=[e.clientX,e.clientY,yaw,pitch];sc.setPointerCapture(e.pointerId)};
+sc.onpointermove=e=>{
+ if(!drag)return;buttons.forEach(b=>b.setAttribute('aria-pressed','false'));
+ yaw=drag[2]+(e.clientX-drag[0])*.01;pitch=Math.max(-1.57,Math.min(1.57,drag[3]+(e.clientY-drag[1])*.01));drawScene()
+};
+sc.onlostpointercapture=()=>drag=null;sc.ondblclick=()=>view(0);
+el('track').onchange=el('muscles').onchange=drawScene;
+window.onresize=()=>{drawScene();plot()};view(0);render()
+</script></html>
