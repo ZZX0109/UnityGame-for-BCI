@@ -250,6 +250,8 @@ namespace Neuralife.VirtualHand
                     WristEnd.Build(mesh,origin,(fromBone.MultiplyPoint3x4(Vector3.zero)-origin).normalized);
                     Debug.Log("[Daily] Wrist and hand only: " + _side);
                 }
+                else if (rig.gameObject.scene.name == "DailyTaskLab")
+                    WristEnd.ProtectTextureSeam(_forearmSkin.sharedMesh);
                 var bones = hand.GetComponentsInChildren<Transform>(true);
                 var palm = BareHandSkin.FindBone(bones, XRHandJointID.Wrist);
                 var middle = BareHandSkin.FindBone(bones, XRHandJointID.MiddleProximal);
@@ -305,8 +307,22 @@ namespace Neuralife.VirtualHand
             internal void Constrain(DailySurfaces surfaces)
             {
                 if (!_visible) return;
-                if (!_fingers.Contacts.Constrain(surfaces,_space,_space.InverseTransformPoint(_elbow.position))) return;
-                ReapplyDisplay();
+                bool moved=_fingers.Contacts.Constrain(surfaces,_space,Elbow);
+                if (moved) ReapplyDisplay();
+                if (_upperSkin.forceRenderingOff) return;
+                Vector3 outward=_rig.TransformDirection(_pole.x<0 ? Vector3.left : Vector3.right);
+                if(!surfaces.ClearArm(_shoulder.position,_elbow.position,_wrist.position,outward,out var elbow)) return;
+
+                // A table correction is display-only. Keep the previous
+                // optical solve intact for the next hand sample.
+                Vector3 upper=(elbow-_shoulder.position).normalized;
+                Vector3 lower=(_wrist.position-elbow).normalized;
+                Vector3 normal=Vector3.Cross(upper,lower);
+                if(normal.sqrMagnitude<1e-8f)return;
+                float roll=_roll;
+                PlaceBones(upper,lower,normal,_wrist.rotation);
+                _roll=roll;
+                wristBend.RefreshTrackedBend();
             }
 
             internal HandDisplayContacts VisibleContacts => _visible ? _fingers.Contacts : null;
@@ -351,6 +367,19 @@ namespace Neuralife.VirtualHand
                 _previousElbow = _rig.InverseTransformPoint(solved.ElbowPositionMeters);
                 _hasPreviousElbow = true;
 
+                PlaceBones(upper,lower,normal,wristRotation);
+                _fingers.ApplyPreparedFingers(palmWorld * Vector3.up);
+                wristBend.RefreshTrackedBend();
+                SetVisible(true);
+                if (!_reported)
+                {
+                    _reported = true;
+                    Debug.Log($"[Game04 Dual Arms] {_side} full arm updated from tracked hand.");
+                }
+            }
+
+            void PlaceBones(Vector3 upper,Vector3 lower,Vector3 normal,Quaternion wristRotation)
+            {
                 _shoulder.rotation = Quaternion.LookRotation(upper, normal) * _upperOffset;
                 Quaternion forearm = Quaternion.LookRotation(lower, normal) * _forearmOffset;
                 Quaternion wristDelta = wristRotation * Quaternion.Inverse(forearm * _wristInElbow);
@@ -363,14 +392,6 @@ namespace Neuralife.VirtualHand
                 _elbow.rotation = Quaternion.AngleAxis(_roll, lower) * forearm;
                 _wrist.rotation = wristRotation;
                 _twist.ApplyDisplayRoll(_side, _roll, _elbow.InverseTransformDirection(lower));
-                _fingers.ApplyPreparedFingers(palmWorld * Vector3.up);
-                wristBend.RefreshTrackedBend();
-                SetVisible(true);
-                if (!_reported)
-                {
-                    _reported = true;
-                    Debug.Log($"[Game04 Dual Arms] {_side} full arm updated from tracked hand.");
-                }
             }
 
             void SetVisible(bool visible)

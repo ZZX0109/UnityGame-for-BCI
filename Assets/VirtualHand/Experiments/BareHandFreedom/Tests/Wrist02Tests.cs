@@ -62,6 +62,36 @@ namespace Neuralife.VirtualHand.Tests
             finally { if(closeSource)EditorSceneManager.CloseScene(source,true); }
         }
 
+        [TestCase(-1)]
+        [TestCase(1)]
+        public void ElbowSwivelPreservesReachAndRespectsFiniteTable(int side)
+        {
+            var top=new DailySurfaces.Surface
+            {
+                center=new Vector3(0,-.377f,.395f), half=new Vector3(.43f,.022f,.26f),
+                inverse=Quaternion.identity,rotation=Quaternion.identity,table=true
+            };
+            var s=new Vector3(.18f*side,-.24f,-.085f);
+            var w=new Vector3(.16f*side,-.26f,.31f);
+            var e=new Vector3(.216f*side,-.371f,.112f);
+            Vector3 lateral=Vector3.right*side;
+            Assert.True(DailySurfaces.ClearArm(top,s,e,w,lateral,out var next));
+            Assert.Greater(next.y,e.y);
+            Assert.Greater(side*next.x,side*e.x);
+            Assert.AreEqual((s-e).magnitude,(s-next).magnitude,.000001f);
+            Assert.AreEqual((w-e).magnitude,(w-next).magnitude,.000001f);
+            Assert.False(DailySurfaces.ClearArm(top,s,next,w,lateral,out _));
+            var outside=Vector3.right*side;
+            Assert.False(DailySurfaces.ClearArm(top,s+outside,e+outside,w+outside,lateral,out _));
+            Assert.False(DailySurfaces.ClearArm(top,s,(s+w)*.5f,w,lateral,out _));
+            var rot=Quaternion.Euler(12,31,-19);
+            top.center=rot*top.center;
+            top.rotation=rot;
+            top.inverse=Quaternion.Inverse(rot);
+            Assert.True(DailySurfaces.ClearArm(top,rot*s,rot*e,rot*w,rot*lateral,out var rotated));
+            Assert.Less(Vector3.Distance(rot*next,rotated),.000001f);
+        }
+
         [Test] public void SectionNeedsTwoVerifiedMeasurements()
         {
             var s=new WristCalibration.Side();

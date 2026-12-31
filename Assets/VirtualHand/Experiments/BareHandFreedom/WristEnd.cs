@@ -181,11 +181,16 @@ namespace Neuralife.VirtualHand
             }
             mesh.normals=normals;
 
+            ProtectTextureSeam(mesh);
+        }
+
+        internal static void ProtectTextureSeam(Mesh mesh)
+        {
             // A bridge triangle spanning separate hand UV islands samples
             // non-skin texels. Use its authored vertex tone at that seam.
             var uv=mesh.uv;
             var colors=mesh.colors;
-            triangles=mesh.triangles;
+            var triangles=mesh.triangles;
             for(int i=0;i<triangles.Length;i+=3)
             {
                 int a=triangles[i],b=triangles[i+1],c=triangles[i+2];

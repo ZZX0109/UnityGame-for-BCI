@@ -61,6 +61,59 @@ namespace Neuralife.VirtualHand
             }
         }
 
+        // A swivel around the shoulder-to-wrist line preserves both segment
+        // lengths and the tracked hand pose. Only the displayed elbow moves.
+        internal bool ClearArm(Vector3 shoulder, Vector3 elbow, Vector3 wrist, Vector3 outward,
+                               out Vector3 result) =>
+            ClearArm(table,shoulder,elbow,wrist,outward,out result);
+
+        internal static bool ClearArm(Surface top, Vector3 shoulder, Vector3 elbow, Vector3 wrist,
+                                      Vector3 outward, out Vector3 result)
+        {
+            result=elbow;
+            if(top==null)return false;
+            var toLocal=top.inverse;
+            Vector3 e=toLocal*(elbow-top.center), w=toLocal*(wrist-top.center);
+            // Bound the exposed proximal skin by a tapered envelope. The
+            // final 85 mm are the tracked wrist, with separate hand probes.
+            const float elbowRadius=.053f, wristRadius=.029f;
+            if(e.y>=top.half.y+elbowRadius && w.y>=top.half.y+wristRadius)return false;
+            if(w.y < -top.half.y && e.y < -top.half.y)return false;
+            float length=Vector3.Distance(wrist,elbow);
+            if(length<=.085f)return false;
+            float start=0, end=1-.085f/length;
+            bool Clip(float a,float b,float half)
+            {
+                float delta=b-a;
+                half+=elbowRadius;
+                if(Mathf.Abs(delta)<1e-6f)return Mathf.Abs(a)<=half;
+                float p=(-half-a)/delta,q=(half-a)/delta;
+                start=Mathf.Max(start,Mathf.Min(p,q));
+                end=Mathf.Min(end,Mathf.Max(p,q));
+                return start<=end;
+            }
+            if(!Clip(e.x,w.x,top.half.x) || !Clip(e.z,w.z,top.half.z))return false;
+            float Height(float t)=>(top.half.y+Mathf.Lerp(elbowRadius,wristRadius,t)-w.y*t)/(1-t);
+            float rise=Mathf.Max(Height(start),Height(end))-e.y;
+            if(rise<=1e-5f)return false;
+
+            Vector3 axis=(wrist-shoulder).normalized;
+            Vector3 up=Vector3.ProjectOnPlane(top.rotation*Vector3.up,axis);
+            float vertical=up.magnitude;
+            if(vertical<1e-4f || axis.sqrMagnitude<.99f)return false;
+            up/=vertical;
+            Vector3 radial=Vector3.ProjectOnPlane(elbow-shoulder,axis);
+            float radius=radial.magnitude;
+            if(radius<1e-5f)return false;
+            Vector3 tangent=Vector3.Cross(axis,up);
+            float sign=Vector3.Dot(tangent,radial);
+            if(Mathf.Abs(sign)<1e-5f)sign=Vector3.Dot(tangent,outward);
+            float height=Mathf.Min(radius,Vector3.Dot(radial,up)+rise/vertical);
+            float lateral=Mathf.Sqrt(Mathf.Max(0,radius*radius-height*height));
+            result=elbow-radial+up*height+tangent*(Mathf.Sign(sign)*lateral);
+            return (result-elbow).sqrMagnitude>1e-10f;
+        }
+
         readonly List<Surface> solids = new List<Surface>();
         readonly Dictionary<Collider,Surface> grips = new Dictionary<Collider,Surface>();
         Surface deck, table;
