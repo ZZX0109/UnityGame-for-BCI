@@ -1,0 +1,87 @@
+{
+  "file": "tail06.py",
+  "sha": "d1399a88798b2de9542bd859844fc9144560dd712aef12b31fe14c238eda619e",
+  "version": "5.2.3 LTS",
+  "scope": "Reopened 06A, local mm. Evaluated fall and hair elastics tested against the posterior head and fitted 06A jersey at rest. Vertex distances below local Z=1515. Excludes swept scalp hair, wisps, hair-to-hair and hair/elastic contacts. No motion tests.",
+  "parts": {
+    "A · Elastic inner": {
+      "triangles": 8192,
+      "contacts": 0,
+      "minArea": 0.17865249514579773,
+      "zero": 0,
+      "nearestVertexBelow1515mm": null,
+      "headCrossings": 0,
+      "sampledHeadMin": 17.191926956176758,
+      "selfIntersections": 0,
+      "volume": 2387.2143666216093,
+      "nonManifold": 0
+    },
+    "A · Elastic outer": {
+      "triangles": 8192,
+      "contacts": 0,
+      "minArea": 0.1786550134420395,
+      "zero": 0,
+      "nearestVertexBelow1515mm": null,
+      "headCrossings": 0,
+      "sampledHeadMin": 23.147205352783203,
+      "selfIntersections": 0,
+      "volume": 2387.2135228669504,
+      "nonManifold": 0
+    },
+    "A · Tail heart": {
+      "triangles": 31820,
+      "contacts": 0,
+      "minArea": 1.895246413141649e-07,
+      "zero": 0,
+      "nearestVertexBelow1515mm": 13.539774894714355,
+      "headCrossings": 0,
+      "sampledHeadMin": 20.495513916015625,
+      "selfIntersections": 0,
+      "volume": 570534.7795435084,
+      "nonManifold": 0
+    },
+    "A · Tail locks": {
+      "triangles": 203424,
+      "contacts": 0,
+      "minArea": 8.728303328098264e-06,
+      "zero": 0,
+      "nearestVertexBelow1515mm": 4.305590629577637,
+      "headCrossings": 0,
+      "sampledHeadMin": 12.855607986450195
+    },
+    "A · Tail silks": {
+      "triangles": 805792,
+      "contacts": 0,
+      "minArea": 8.66870777826989e-06,
+      "zero": 0,
+      "nearestVertexBelow1515mm": 3.5099728107452393,
+      "headCrossings": 0,
+      "sampledHeadMin": 11.559292793273926
+    },
+    "A · Tail flyaways": {
+      "triangles": 91784,
+      "contacts": 0,
+      "minArea": 8.726107807888184e-06,
+      "zero": 0,
+      "nearestVertexBelow1515mm": 3.148799180984497,
+      "headCrossings": 0,
+      "sampledHeadMin": 7.7474236488342285
+    }
+  },
+  "headScope": "Evaluated posterior triangles with any y > 45 mm. Tested tail triangles with any y < 120 mm.",
+  "blendSHA256": "7434dcb9229fdf15d66d8abd467f53ae3b635afcb87ef337e0daf3502a2f0977",
+  "millimetresPerLocalMm": 0.9445540308952332,
+  "tieContacts": 0,
+  "bounds": [
+    [
+      -52.756858825683594,
+      80.31024169921875,
+      1388.9202880859375
+    ],
+    [
+      52.900264739990234,
+      189.75706481933594,
+      1771.576904296875
+    ]
+  ]
+}

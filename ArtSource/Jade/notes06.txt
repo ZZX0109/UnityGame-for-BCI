@@ -1,0 +1,24 @@
+JADE   /   06 A     ·     LL01-H02     ·     2026-12-30
+Static portrait study in Blender 5.2.3 LTS. Metres. Camera view and F12 for the shaded portrait.
+01   Jade | Head. Resampled, bilaterally paired craniofacial surface, new meridian UV.
+     The default expression is part of the Basis. Leave both Relax smile keys at zero for A.
+     Editable head and body sit together on a matching 224-point ring. Keep the body mask active.
+02   Fitted corneal relief and iris attributes, lash guides and wet rims for the default gaze.
+03   Tapered chestnut hair curves, swept volume, separate fall, temple wisps, elastic and brows.
+04   Training jersey, placket and shorts. Keep the outfit visible during review.
+05   Vitruvian-derived paired ears, with embedded attachment edges.
+90   Studio sweep and lights. F12 opens the front portrait in Cycles.
+The approval target is ../Ponytail06/A.png. This is a posed high-resolution modelling study.
+No runtime LOD, Unity rig, motion validation or device acceptance is supplied in this file.
+
+Jade facial relief, adapted from Digital Reality Lab, HSRD-100 (2025), HSR0028-Body-062 (CC BY 4.0).
+https://creativecommons.org/licenses/by/4.0/
+https://huggingface.co/datasets/digitalrealitylab/HSRD-100/tree/30afa4d7d40a2096bd9394c1d62a27002928a381/data/HSR0028/HSR0028-Body-062/scans
+Modifications include bilateral fitting, orbital depth, lower lid, jaw, smile, cranium, neck,
+material changes and topology. Front skin pigment uses local colour samples from concept A,
+generated for this project from the 05 study. Portrait and commercial permissions are separate.
+Body, ear basis and body textures from CharMorph Vitruvian, CC0, AF fit.
+Sean Buckley, Olaf Delgado-Friedrichs, Upliner and contributors.
+https://github.com/Upliner/CharMorph-Vitruvian/tree/c252d1fc7f00ba59d87b66b3d32fa3471fc6ee44
+Local changes include proportions, hands, feet, neck treatment, visibility masks and ear fitting.
+See sources.json beside the file for detailed inputs and modifications.

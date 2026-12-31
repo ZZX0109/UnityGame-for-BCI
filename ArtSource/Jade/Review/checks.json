@@ -1,0 +1,1313 @@
+{
+  "blend": "Jade-06A.blend",
+  "sha256": "7434dcb9229fdf15d66d8abd467f53ae3b635afcb87ef337e0daf3502a2f0977",
+  "blender": "5.2.3 LTS",
+  "previousBlendSHA256": "99ee98da92b7a7ba3e2c97b59ecd9aa4f74da8b2dcd5960d23b36d3c31ec1a6c",
+  "activeHeadShapeKeys": [],
+  "geometry": {
+    "head": {
+      "matrixWorld": [
+        [
+          0.9445540308952332,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.9445540308952332,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.9445540308952332,
+          -0.0022989462595432997
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "transformsLocal": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "sourcePoints": 936545,
+      "sourcePolygons": 937664,
+      "keys": [
+        {
+          "name": "Jade 06 · A",
+          "value": 1.0
+        },
+        {
+          "name": "Relax smile · R",
+          "value": 0.0
+        },
+        {
+          "name": "Relax smile · L",
+          "value": 0.0
+        }
+      ],
+      "modifiers": [],
+      "duplicateIndexedTriangles": 0,
+      "sharedTriangleEdgeWindingConflicts": 0,
+      "nonAdjacentTriangleContactsLocal": 0,
+      "name": "Jade | Head",
+      "localMin": [
+        -0.06936255097389221,
+        -0.09388832002878189,
+        1.5028491020202637
+      ],
+      "localMax": [
+        0.06936255097389221,
+        0.10445645451545715,
+        1.7543400526046753
+      ],
+      "worldMin": [
+        -0.06551668047904968,
+        -0.08868259191513062,
+        1.4172232151031494
+      ],
+      "worldMax": [
+        0.06551668047904968,
+        0.0986647680401802,
+        1.654770016670227
+      ],
+      "triangles": 1872864,
+      "points": 936545,
+      "looseEdges": 0,
+      "boundaryEdges": 224,
+      "moreThanTwoFacesPerEdge": 0,
+      "zeroArea": 0,
+      "nonAdjacentTriangleContacts": 0,
+      "uv": [
+        "Jade 06 · Auricular and face"
+      ],
+      "materials": [
+        "Jade · 062 | Skin, oil and subdermal scatter"
+      ]
+    },
+    "body": {
+      "matrixWorld": [
+        [
+          0.9445540308952332,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.9445540308952332,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.9445540308952332,
+          -0.0022989462595432997
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "transformsLocal": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "sourcePoints": 598778,
+      "sourcePolygons": 598752,
+      "keys": [],
+      "modifiers": [
+        {
+          "name": "Jade · head interface",
+          "type": "MASK",
+          "viewport": true,
+          "render": true
+        },
+        {
+          "name": "Covered anatomy",
+          "type": "MASK",
+          "viewport": true,
+          "render": true
+        }
+      ],
+      "duplicateIndexedTriangles": 0,
+      "sharedTriangleEdgeWindingConflicts": 0,
+      "nonAdjacentTriangleContactsLocal": 0,
+      "name": "Jade | Body",
+      "localMin": [
+        -0.6045641899108887,
+        -0.16278882324695587,
+        0.002433895831927657
+      ],
+      "localMax": [
+        0.6045642495155334,
+        0.1353732943534851,
+        1.5055251121520996
+      ],
+      "worldMin": [
+        -0.5710435509681702,
+        -0.1537628322839737,
+        -2.3283064365386963e-10
+      ],
+      "worldMax": [
+        0.5710436105728149,
+        0.12786738574504852,
+        1.4197508096694946
+      ],
+      "triangles": 502828,
+      "points": 251886,
+      "looseEdges": 0,
+      "boundaryEdges": 936,
+      "moreThanTwoFacesPerEdge": 0,
+      "zeroArea": 0,
+      "nonAdjacentTriangleContacts": 0,
+      "uv": [
+        "VitruvianUV.UDIM"
+      ],
+      "materials": [
+        "AF | Dermis 1001",
+        "AF | Dermis 1002",
+        "AF | Dermis 1003",
+        "AF | Dermis 1004"
+      ]
+    },
+    "jersey": {
+      "matrixWorld": [
+        [
+          0.9445540308952332,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.9445540308952332,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.9445540308952332,
+          -0.0022989462595432997
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "transformsLocal": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "sourcePoints": 4998,
+      "sourcePolygons": 4911,
+      "keys": [],
+      "modifiers": [
+        {
+          "name": "Pattern fairing",
+          "type": "SUBSURF",
+          "viewport": true,
+          "render": true
+        },
+        {
+          "name": "Knitted shell",
+          "type": "SOLIDIFY",
+          "viewport": true,
+          "render": true
+        }
+      ],
+      "duplicateIndexedTriangles": 0,
+      "sharedTriangleEdgeWindingConflicts": 0,
+      "name": "AF · Training jersey",
+      "localMin": [
+        -0.2845642566680908,
+        -0.10789671540260315,
+        1.0690099000930786
+      ],
+      "localMax": [
+        0.2846318483352661,
+        0.15419882535934448,
+        1.5174551010131836
+      ],
+      "worldMin": [
+        -0.26878631114959717,
+        -0.10191427916288376,
+        1.0074386596679688
+      ],
+      "worldMax": [
+        0.2688501477241516,
+        0.14564912021160126,
+        1.4310194253921509
+      ],
+      "triangles": 315720,
+      "points": 157856,
+      "looseEdges": 0,
+      "boundaryEdges": 0,
+      "moreThanTwoFacesPerEdge": 0,
+      "zeroArea": 0,
+      "nonAdjacentTriangleContacts": 0,
+      "uv": [],
+      "materials": [
+        "AF · Interlock",
+        "AF · Side mesh",
+        "AF · Binding",
+        "AF · Bonded thread",
+        "AF · Side mesh"
+      ]
+    },
+    "shorts": {
+      "matrixWorld": [
+        [
+          0.9445540308952332,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.9445540308952332,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.9445540308952332,
+          -0.0022989462595432997
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "transformsLocal": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "sourcePoints": 8905,
+      "sourcePolygons": 8776,
+      "keys": [],
+      "modifiers": [
+        {
+          "name": "Pattern fairing",
+          "type": "SUBSURF",
+          "viewport": true,
+          "render": true
+        },
+        {
+          "name": "Knitted shell",
+          "type": "SOLIDIFY",
+          "viewport": true,
+          "render": true
+        }
+      ],
+      "duplicateIndexedTriangles": 0,
+      "sharedTriangleEdgeWindingConflicts": 0,
+      "name": "AF · Split running short",
+      "localMin": [
+        -0.2006172239780426,
+        -0.07459008693695068,
+        0.7021979093551636
+      ],
+      "localMax": [
+        0.20079854130744934,
+        0.19454547762870789,
+        1.102988839149475
+      ],
+      "worldMin": [
+        -0.1894938051700592,
+        -0.07045436650514603,
+        0.6609649062156677
+      ],
+      "worldMax": [
+        0.1896650642156601,
+        0.1837587207555771,
+        1.0395336151123047
+      ],
+      "triangles": 563744,
+      "points": 281870,
+      "looseEdges": 0,
+      "boundaryEdges": 0,
+      "moreThanTwoFacesPerEdge": 0,
+      "zeroArea": 0,
+      "nonAdjacentTriangleContacts": 0,
+      "uv": [],
+      "materials": [
+        "AF · Stretch twill",
+        "AF · Side mesh",
+        "AF · Binding",
+        "AF · Side mesh"
+      ]
+    },
+    "placket": {
+      "matrixWorld": [
+        [
+          0.9445540308952332,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.9445540308952332,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.9445540308952332,
+          -0.0022989462595432997
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "transformsLocal": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "sourcePoints": 2415,
+      "sourcePolygons": 2240,
+      "keys": [],
+      "modifiers": [
+        {
+          "name": "Pattern fairing",
+          "type": "SUBSURF",
+          "viewport": true,
+          "render": true
+        },
+        {
+          "name": "Knitted shell",
+          "type": "SOLIDIFY",
+          "viewport": true,
+          "render": true
+        }
+      ],
+      "duplicateIndexedTriangles": 0,
+      "sharedTriangleEdgeWindingConflicts": 0,
+      "name": "AF · Recessed placket",
+      "localMin": [
+        -0.008641059510409832,
+        -0.1087036207318306,
+        1.292486310005188
+      ],
+      "localMax": [
+        0.008641830645501614,
+        -0.0028367205522954464,
+        1.49378502368927
+      ],
+      "worldMin": [
+        -0.008161947131156921,
+        -0.10267644375562668,
+        1.2185242176055908
+      ],
+      "worldMax": [
+        0.008162676356732845,
+        -0.002679435769096017,
+        1.4086617231369019
+      ],
+      "triangles": 37232,
+      "points": 18618,
+      "looseEdges": 0,
+      "boundaryEdges": 0,
+      "moreThanTwoFacesPerEdge": 0,
+      "zeroArea": 0,
+      "nonAdjacentTriangleContacts": 0,
+      "uv": [],
+      "materials": [
+        "AF · Side mesh"
+      ]
+    }
+  },
+  "coreTriangles": 3292388,
+  "additionalObjects": {
+    "Tapered lashes · R": {
+      "type": "CURVE",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "Jade · Lashes Tapered lashes · R"
+      ],
+      "splines": 174,
+      "controlPoints": 1566
+    },
+    "Tapered lashes · L": {
+      "type": "CURVE",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "Jade · Lashes Tapered lashes · L"
+      ],
+      "splines": 174,
+      "controlPoints": 1566
+    },
+    "Lid rims · R": {
+      "type": "CURVE",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "06 · wet rim Lid rims · R"
+      ],
+      "splines": 2,
+      "controlPoints": 162
+    },
+    "Lid rims · L": {
+      "type": "CURVE",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "06 · wet rim Lid rims · L"
+      ],
+      "splines": 2,
+      "controlPoints": 162
+    },
+    "Corneal relief · R": {
+      "type": "MESH",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "Porcelain · neutral iris R"
+      ],
+      "points": 30623,
+      "triangles": 60480,
+      "evaluated": true
+    },
+    "Corneal relief · L": {
+      "type": "MESH",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "Porcelain · neutral iris L"
+      ],
+      "points": 30623,
+      "triangles": 60480,
+      "evaluated": true
+    },
+    "Brow · A · L": {
+      "type": "CURVE",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "06 · Brow hair 0",
+        "06 · Brow hair 1",
+        "06 · Brow hair 2"
+      ],
+      "splines": 274,
+      "controlPoints": 3562
+    },
+    "Brow · A · R": {
+      "type": "CURVE",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "06 · Brow hair 0",
+        "06 · Brow hair 1",
+        "06 · Brow hair 2"
+      ],
+      "splines": 274,
+      "controlPoints": 3562
+    },
+    "A · Elastic inner": {
+      "type": "MESH",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "A · Double-wound charcoal knit"
+      ],
+      "points": 4096,
+      "triangles": 8192,
+      "evaluated": true
+    },
+    "A · Elastic outer": {
+      "type": "MESH",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "A · Double-wound charcoal knit"
+      ],
+      "points": 4096,
+      "triangles": 8192,
+      "evaluated": true
+    },
+    "A · Tail heart": {
+      "type": "MESH",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "A · Pooled chestnut 00",
+        "A · Pooled chestnut 01",
+        "A · Pooled chestnut 02",
+        "A · Pooled chestnut 03",
+        "A · Pooled chestnut 04",
+        "A · Pooled chestnut 05"
+      ],
+      "points": 15912,
+      "triangles": 31820,
+      "evaluated": true
+    },
+    "A · Tail locks": {
+      "type": "CURVE",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "A · Pooled chestnut 00",
+        "A · Pooled chestnut 01",
+        "A · Pooled chestnut 02",
+        "A · Pooled chestnut 03",
+        "A · Pooled chestnut 04",
+        "A · Pooled chestnut 05"
+      ],
+      "splines": 312,
+      "controlPoints": 25584
+    },
+    "A · Tail silks": {
+      "type": "CURVE",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "A · Pooled chestnut 00",
+        "A · Pooled chestnut 01",
+        "A · Pooled chestnut 02",
+        "A · Pooled chestnut 03",
+        "A · Pooled chestnut 04",
+        "A · Pooled chestnut 05"
+      ],
+      "splines": 1352,
+      "controlPoints": 101400
+    },
+    "A · Tail flyaways": {
+      "type": "CURVE",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "A · Pooled chestnut 00",
+        "A · Pooled chestnut 01",
+        "A · Pooled chestnut 02",
+        "A · Pooled chestnut 03",
+        "A · Pooled chestnut 04",
+        "A · Pooled chestnut 05"
+      ],
+      "splines": 154,
+      "controlPoints": 11550
+    },
+    "A · Undercoat": {
+      "type": "MESH",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "A · Pooled chestnut 00.001",
+        "A · Pooled chestnut 01.001",
+        "A · Pooled chestnut 02.001",
+        "A · Pooled chestnut 03.001",
+        "A · Pooled chestnut 04.001",
+        "A · Pooled chestnut 05.001"
+      ],
+      "points": 65520,
+      "triangles": 129480,
+      "evaluated": true
+    },
+    "A · Swept Silk": {
+      "type": "CURVE",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "A · Pooled chestnut 00.001",
+        "A · Pooled chestnut 01.001",
+        "A · Pooled chestnut 02.001",
+        "A · Pooled chestnut 03.001",
+        "A · Pooled chestnut 04.001",
+        "A · Pooled chestnut 05.001"
+      ],
+      "splines": 1130,
+      "controlPoints": 94920
+    },
+    "A · Swept Filaments": {
+      "type": "CURVE",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "A · Pooled chestnut 00.001",
+        "A · Pooled chestnut 01.001",
+        "A · Pooled chestnut 02.001",
+        "A · Pooled chestnut 03.001",
+        "A · Pooled chestnut 04.001",
+        "A · Pooled chestnut 05.001"
+      ],
+      "splines": 2450,
+      "controlPoints": 205800
+    },
+    "A · Swept Taper": {
+      "type": "CURVE",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "A · Pooled chestnut 00.001",
+        "A · Pooled chestnut 01.001",
+        "A · Pooled chestnut 02.001",
+        "A · Pooled chestnut 03.001",
+        "A · Pooled chestnut 04.001",
+        "A · Pooled chestnut 05.001"
+      ],
+      "splines": 880,
+      "controlPoints": 73920
+    },
+    "A · Swept Halo": {
+      "type": "CURVE",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "A · Pooled chestnut 00.001",
+        "A · Pooled chestnut 01.001",
+        "A · Pooled chestnut 02.001",
+        "A · Pooled chestnut 03.001",
+        "A · Pooled chestnut 04.001",
+        "A · Pooled chestnut 05.001"
+      ],
+      "splines": 162,
+      "controlPoints": 13608
+    },
+    "A · Temple -1.0": {
+      "type": "CURVE",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "A · Pooled chestnut 00.001",
+        "A · Pooled chestnut 01.001",
+        "A · Pooled chestnut 02.001",
+        "A · Pooled chestnut 03.001",
+        "A · Pooled chestnut 04.001",
+        "A · Pooled chestnut 05.001"
+      ],
+      "splines": 57,
+      "controlPoints": 3306
+    },
+    "A · Temple 1.0": {
+      "type": "CURVE",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "A · Pooled chestnut 00.001",
+        "A · Pooled chestnut 01.001",
+        "A · Pooled chestnut 02.001",
+        "A · Pooled chestnut 03.001",
+        "A · Pooled chestnut 04.001",
+        "A · Pooled chestnut 05.001"
+      ],
+      "splines": 57,
+      "controlPoints": 3306
+    },
+    "A · Hairline wisp 0": {
+      "type": "CURVE",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "A · Pooled chestnut 00.001",
+        "A · Pooled chestnut 01.001",
+        "A · Pooled chestnut 02.001",
+        "A · Pooled chestnut 03.001",
+        "A · Pooled chestnut 04.001",
+        "A · Pooled chestnut 05.001"
+      ],
+      "splines": 1270,
+      "controlPoints": 49530
+    },
+    "A · Hairline wisp 1": {
+      "type": "CURVE",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "A · Pooled chestnut 00.001",
+        "A · Pooled chestnut 01.001",
+        "A · Pooled chestnut 02.001",
+        "A · Pooled chestnut 03.001",
+        "A · Pooled chestnut 04.001",
+        "A · Pooled chestnut 05.001"
+      ],
+      "splines": 875,
+      "controlPoints": 34125
+    },
+    "A · Hairline wisp 2": {
+      "type": "CURVE",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "A · Pooled chestnut 00.001",
+        "A · Pooled chestnut 01.001",
+        "A · Pooled chestnut 02.001",
+        "A · Pooled chestnut 03.001",
+        "A · Pooled chestnut 04.001",
+        "A · Pooled chestnut 05.001"
+      ],
+      "splines": 393,
+      "controlPoints": 15327
+    },
+    "A · Sideburn -1.0": {
+      "type": "CURVE",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "A · Pooled chestnut 00.001",
+        "A · Pooled chestnut 01.001",
+        "A · Pooled chestnut 02.001",
+        "A · Pooled chestnut 03.001",
+        "A · Pooled chestnut 04.001",
+        "A · Pooled chestnut 05.001"
+      ],
+      "splines": 101,
+      "controlPoints": 4444
+    },
+    "A · Sideburn 1.0": {
+      "type": "CURVE",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "A · Pooled chestnut 00.001",
+        "A · Pooled chestnut 01.001",
+        "A · Pooled chestnut 02.001",
+        "A · Pooled chestnut 03.001",
+        "A · Pooled chestnut 04.001",
+        "A · Pooled chestnut 05.001"
+      ],
+      "splines": 101,
+      "controlPoints": 4444
+    },
+    "A · Nape -1.0": {
+      "type": "CURVE",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "A · Pooled chestnut 00.001",
+        "A · Pooled chestnut 01.001",
+        "A · Pooled chestnut 02.001",
+        "A · Pooled chestnut 03.001",
+        "A · Pooled chestnut 04.001",
+        "A · Pooled chestnut 05.001"
+      ],
+      "splines": 86,
+      "controlPoints": 4128
+    },
+    "A · Nape 1.0": {
+      "type": "CURVE",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "A · Pooled chestnut 00.001",
+        "A · Pooled chestnut 01.001",
+        "A · Pooled chestnut 02.001",
+        "A · Pooled chestnut 03.001",
+        "A · Pooled chestnut 04.001",
+        "A · Pooled chestnut 05.001"
+      ],
+      "splines": 86,
+      "controlPoints": 4128
+    },
+    "A · Parting": {
+      "type": "CURVE",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "A · Pooled chestnut 00.001",
+        "A · Pooled chestnut 01.001",
+        "A · Pooled chestnut 02.001",
+        "A · Pooled chestnut 03.001",
+        "A · Pooled chestnut 04.001",
+        "A · Pooled chestnut 05.001"
+      ],
+      "splines": 323,
+      "controlPoints": 20349
+    },
+    "AF · Flatlock double seam": {
+      "type": "CURVE",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "AF · Lockstitch"
+      ],
+      "splines": 1292,
+      "controlPoints": 3876
+    },
+    "AF · Placket topstitch": {
+      "type": "CURVE",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "AF · Lockstitch"
+      ],
+      "splines": 104,
+      "controlPoints": 208
+    },
+    "AF · Interlocking coil": {
+      "type": "CURVE",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "AF · Brushed alloy"
+      ],
+      "splines": 110,
+      "controlPoints": 330
+    },
+    "AF · Zip slider": {
+      "type": "CURVE",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "AF · Brushed alloy"
+      ],
+      "splines": 5,
+      "controlPoints": 14
+    },
+    "AF · Twin side seam": {
+      "type": "CURVE",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "AF · Side mesh"
+      ],
+      "splines": 1597,
+      "controlPoints": 4791
+    },
+    "Jade | Auricle · L": {
+      "type": "MESH",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "A · Auricle | skin and concha"
+      ],
+      "points": 11238,
+      "triangles": 22318,
+      "evaluated": true
+    },
+    "Jade | Auricle · R": {
+      "type": "MESH",
+      "visibleInViewLayer": true,
+      "renderFlag": true,
+      "materials": [
+        "A · Auricle | skin and concha"
+      ],
+      "points": 11238,
+      "triangles": 22318,
+      "evaluated": true
+    }
+  },
+  "visibleMeshTrianglesExcludingStudioAndCurves": 3635668,
+  "seam": {
+    "headEvaluated": {
+      "matchingPoints": 224,
+      "matchingEdges": 224,
+      "uniqueBoundaryPoints": 224,
+      "count": 224,
+      "missingSeamIndices": []
+    },
+    "bodyEvaluated": {
+      "matchingPoints": 224,
+      "matchingEdges": 224,
+      "uniqueBoundaryPoints": 224,
+      "count": 224,
+      "missingSeamIndices": []
+    },
+    "physicallyWelded": false,
+    "description": "Body ring traced by ordinal index through modifiers. Each remaining body point is mapped to the nearest head boundary vertex in world space. Distances use available pairs only. Objects remain separate.",
+    "originalCount": 224,
+    "availableVertexPairs": 224,
+    "world": {
+      "count": 224,
+      "maxMm": 0.0,
+      "p95Mm": 0.0,
+      "medianMm": 0.0,
+      "withinTolerance": 224,
+      "toleranceMm": 0.001
+    },
+    "local": {
+      "count": 224,
+      "maxMm": 0.0,
+      "p95Mm": 0.0,
+      "medianMm": 0.0,
+      "withinTolerance": 224,
+      "toleranceMm": 0.001
+    },
+    "matchingVertexPairs": 224,
+    "headBoundaryRadialNormals": {
+      "triangles": 1344,
+      "inward": 0,
+      "minimumCosine": 0.21241231887525566,
+      "method": "Triangle normals at the head seam compared with horizontal radial direction from ring centroid in local space."
+    },
+    "customShading": {
+      "maxCutTangentDifference": 0.0,
+      "maxCutTangentUnitError": 5.960464477539063e-08,
+      "cutWeightRange": [
+        1.0,
+        1.0
+      ]
+    }
+  },
+  "intersections": {
+    "head / body": {
+      "raw": 6,
+      "withoutMatchedSeamVertices": 0
+    },
+    "head / jersey": {
+      "raw": 0
+    },
+    "head / shorts": {
+      "raw": 0
+    },
+    "head / placket": {
+      "raw": 0
+    },
+    "body / jersey": {
+      "raw": 0
+    },
+    "body / shorts": {
+      "raw": 0
+    },
+    "body / placket": {
+      "raw": 0
+    },
+    "jersey / shorts": {
+      "raw": 0
+    },
+    "shorts / placket": {
+      "raw": 0
+    }
+  },
+  "facial": {
+    "eyeGapsWorld": {
+      "R": {
+        "available": true,
+        "object": "Corneal relief · R",
+        "visibleSamples": 73546,
+        "sampleIntervalMm": 0.05,
+        "widthMm": 27.050000000000008,
+        "heightMm": 9.499999999999773,
+        "outerBelowInnerMm": 0.375,
+        "lowerRimDescentMm": 3.025000000000091,
+        "medialXZMm": [
+          -16.5,
+          1546.9
+        ],
+        "lateralXZMm": [
+          -43.50000000000001,
+          1546.525
+        ],
+        "visibleAreaMm2": 183.86500000000004,
+        "shellBoundsWorldMm": [
+          [
+            -43.53118133544922,
+            -62.45322799682617,
+            1543.8770751953125
+          ],
+          [
+            -16.472808837890625,
+            -49.02896499633789,
+            1553.53076171875
+          ]
+        ],
+        "rimCurve": {
+          "pairs": 81,
+          "maximumVerticalOpeningMm": 8.7021484375,
+          "horizontalMismatchMm": 1.33514404296875e-05,
+          "centrelineOuterBelowInnerMm": 0.35137939453125
+        }
+      },
+      "L": {
+        "available": true,
+        "object": "Corneal relief · L",
+        "visibleSamples": 73544,
+        "sampleIntervalMm": 0.05,
+        "widthMm": 27.050000000000008,
+        "heightMm": 9.499999999999773,
+        "outerBelowInnerMm": 0.34999999999990905,
+        "lowerRimDescentMm": 3.0,
+        "medialXZMm": [
+          16.5,
+          1546.875
+        ],
+        "lateralXZMm": [
+          43.50000000000001,
+          1546.525
+        ],
+        "visibleAreaMm2": 183.86000000000004,
+        "shellBoundsWorldMm": [
+          [
+            16.472808837890625,
+            -62.45321273803711,
+            1543.8770751953125
+          ],
+          [
+            43.53118133544922,
+            -49.02894973754883,
+            1553.53076171875
+          ]
+        ],
+        "rimCurve": {
+          "pairs": 81,
+          "maximumVerticalOpeningMm": 8.7020263671875,
+          "horizontalMismatchMm": 1.71661376953125e-05,
+          "centrelineOuterBelowInnerMm": 0.35137939453125
+        }
+      }
+    },
+    "absoluteEyeDifferencesMm": {
+      "heightMm": 0.0,
+      "widthMm": 0.0,
+      "outerBelowInnerMm": 0.02500000000009095
+    },
+    "method": "Orthographic -Y to +Y rays in world coordinates at 0.05 mm pitch. At each x, retain the lowest and highest visible corneal samples in front of the evaluated head. Height uses the largest vertical interval. Positive outerBelowInnerMm means the median midline of the outermost three columns sits below that of the innermost three. Ignores hair, lashes and rim overlay geometry. Reported lid curve values, when available, are an independent centreline measurement. Not clinical or pixel-perfect reference metrics."
+  },
+  "images": [
+    {
+      "name": "Light_Skin_Color.1001.exr",
+      "packed": true,
+      "source": "FILE",
+      "dimensions": [
+        4096,
+        4096
+      ],
+      "bytesPacked": 36971766
+    },
+    {
+      "name": "Light_Skin_Color.1002.exr",
+      "packed": true,
+      "source": "FILE",
+      "dimensions": [
+        4096,
+        4096
+      ],
+      "bytesPacked": 32520067
+    },
+    {
+      "name": "Light_Skin_Color.1003.exr",
+      "packed": true,
+      "source": "FILE",
+      "dimensions": [
+        4096,
+        4096
+      ],
+      "bytesPacked": 34827574
+    },
+    {
+      "name": "Light_Skin_Color.1004.exr",
+      "packed": true,
+      "source": "FILE",
+      "dimensions": [
+        4096,
+        4096
+      ],
+      "bytesPacked": 38731973
+    },
+    {
+      "name": "Skin_Height.1001.exr",
+      "packed": true,
+      "source": "FILE",
+      "dimensions": [
+        4096,
+        4096
+      ],
+      "bytesPacked": 14588519
+    },
+    {
+      "name": "Skin_Height.1002.exr",
+      "packed": true,
+      "source": "FILE",
+      "dimensions": [
+        4096,
+        4096
+      ],
+      "bytesPacked": 10570173
+    },
+    {
+      "name": "Skin_Height.1003.exr",
+      "packed": true,
+      "source": "FILE",
+      "dimensions": [
+        4096,
+        4096
+      ],
+      "bytesPacked": 11991172
+    },
+    {
+      "name": "Skin_Height.1004.exr",
+      "packed": true,
+      "source": "FILE",
+      "dimensions": [
+        4096,
+        4096
+      ],
+      "bytesPacked": 12080297
+    },
+    {
+      "name": "Skin_Roughness.1001.exr",
+      "packed": true,
+      "source": "FILE",
+      "dimensions": [
+        4096,
+        4096
+      ],
+      "bytesPacked": 22502069
+    },
+    {
+      "name": "Skin_Roughness.1002.exr",
+      "packed": true,
+      "source": "FILE",
+      "dimensions": [
+        4096,
+        4096
+      ],
+      "bytesPacked": 14917237
+    },
+    {
+      "name": "Skin_Roughness.1003.exr",
+      "packed": true,
+      "source": "FILE",
+      "dimensions": [
+        4096,
+        4096
+      ],
+      "bytesPacked": 16208573
+    },
+    {
+      "name": "Skin_Roughness.1004.exr",
+      "packed": true,
+      "source": "FILE",
+      "dimensions": [
+        4096,
+        4096
+      ],
+      "bytesPacked": 19038429
+    }
+  ],
+  "unpackedImages": [],
+  "linkedLibraries": [],
+  "scriptSHA256": "1c893462a6e050a173c096cda344feb766ac1c72b982fbc92c0ba2b316ee4e7c",
+  "contactCodeSHA256": "92df37f0ffe5d81d0c8fb7aac361bd71f25f5ad9a00e22e3b33515e46bae9df7",
+  "scope": "Reopened static scene. Five evaluated core meshes only for intersection checks. Excludes adjacent self-pairs, masked geometry, separate ears, hair, lashes, corneal overlays, seam curves, small details and the sewn-on placket-to-jersey interface. Single-precision Blender BVH, world metres unless specified. No motion or device testing. No assertion of image identity."
+}

@@ -1,0 +1,338 @@
+{
+  "project": "LL01-H02 · Jade",
+  "version": "06A",
+  "authoring": "Blender 5.2.3 LTS / Cycles",
+  "high": {
+    "file": "Jade-06A.blend",
+    "bytes": 389803873,
+    "sha256": "7434dcb9229fdf15d66d8abd467f53ae3b635afcb87ef337e0daf3502a2f0977"
+  },
+  "derivedFrom": {
+    "file": "Jade-05.blend",
+    "bytes": 410235650,
+    "sha256": "99ee98da92b7a7ba3e2c97b59ecd9aa4f74da8b2dcd5960d23b36d3c31ec1a6c"
+  },
+  "scope": "Local editable A-pose portrait and outfit. Visual sign-off is pending. No new runtime LOD, controller, rig, clinical, movement or device results. The component source licenses apply individually. No independent portrait or commercial use clearance is claimed.",
+  "head": {
+    "credit": "Digital Reality Lab, HSRD-100 (2025) / HSR0028-Body-062, original scan. https://huggingface.co/datasets/digitalrealitylab/HSRD-100 . Scan subject metadata available in companion LOD0 archive. Likeness and privacy permissions are separate.",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "version": "30afa4d7d40a2096bd9394c1d62a27002928a381",
+    "url": "https://huggingface.co/datasets/digitalrealitylab/HSRD-100/resolve/30afa4d7d40a2096bd9394c1d62a27002928a381/data/HSR0028/HSR0028-Body-062/scans/HSR0028-Body-062-Scan.zip",
+    "member": "HSR0028-Body-062.obj",
+    "sha256": "f4e156fd523d58b4a6d52955faa6a040cb1ea7e82f8f2c6fd980fcd05c74a8ba",
+    "modifications": "Retained facial region of Jade HSR0028-Body-062, contour and eye work through 04, new neck, paired seam, removal of scan folds and colour resampling in 05. 06A resampled the 05 facial relief on a bilateral ring mesh, rebuilt the cranium, neck, chin, cheeks, orbital relief and closed smile, added two relax-smile keys and meridian UVs. Facial colour replaced."
+  },
+  "body": {
+    "asset": "CharMorph Vitruvian",
+    "license": "CC0-1.0",
+    "author": "Sean Buckley, Olaf Delgado-Friedrichs, Upliner and contributors",
+    "version": "c252d1fc7f00ba59d87b66b3d32fa3471fc6ee44",
+    "source": "https://github.com/Upliner/CharMorph-Vitruvian/tree/c252d1fc7f00ba59d87b66b3d32fa3471fc6ee44",
+    "reference": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "files": [
+      {
+        "file": "char.blend",
+        "bytes": 27534400,
+        "sha256": "7e9581c30b48f1409dfeec4a5ec0736014318fc8825ca6d4728f2b543bb02126"
+      },
+      {
+        "file": "config.yaml",
+        "bytes": 2477,
+        "sha256": "3a09ac1ba030d39fa90e67690bb280e5c85f2d623a170640720493b624bb92d6"
+      },
+      {
+        "file": "Default.npy",
+        "bytes": 898592,
+        "sha256": "88f288ccd5dddbfbde440993eeb120967e0b5702579c300548cd35ca985a42c4"
+      }
+    ],
+    "modifications": "AF proportion preset, rest-body sculpt, hand and foot fairing, masked original head and hidden clothing areas, paired neck extension and edited shading normals. 06A fits paired auricles to the head using AF pinna topology, separate colour and relief."
+  },
+  "bodyTextures": [
+    {
+      "file": "Light_Skin_Color.1001.exr",
+      "bytes": 36971766,
+      "sha256": "fc24dc691865d28f142bd6d01c50ae7a4c1b084aa62199fd0a313fb553147bc5",
+      "version": "c252d1fc7f00ba59d87b66b3d32fa3471fc6ee44",
+      "license": "CC0-1.0",
+      "url": "https://github.com/Upliner/CharMorph-Vitruvian/tree/c252d1fc7f00ba59d87b66b3d32fa3471fc6ee44/textures/4K",
+      "modifications": "Original EXR packed, shaded via edited Cycles colour, height and roughness nodes."
+    },
+    {
+      "file": "Light_Skin_Color.1002.exr",
+      "bytes": 32520067,
+      "sha256": "1c4f8afda9f11dcd24371236bf9d8bea05df5cfcc497cf11ee3c5f6cfb55f5a3",
+      "version": "c252d1fc7f00ba59d87b66b3d32fa3471fc6ee44",
+      "license": "CC0-1.0",
+      "url": "https://github.com/Upliner/CharMorph-Vitruvian/tree/c252d1fc7f00ba59d87b66b3d32fa3471fc6ee44/textures/4K",
+      "modifications": "Original EXR packed, shaded via edited Cycles colour, height and roughness nodes."
+    },
+    {
+      "file": "Light_Skin_Color.1003.exr",
+      "bytes": 34827574,
+      "sha256": "ea55a824794288a46a4cf10368c8d75707a83565b46a3e1139ead392c8d6a81e",
+      "version": "c252d1fc7f00ba59d87b66b3d32fa3471fc6ee44",
+      "license": "CC0-1.0",
+      "url": "https://github.com/Upliner/CharMorph-Vitruvian/tree/c252d1fc7f00ba59d87b66b3d32fa3471fc6ee44/textures/4K",
+      "modifications": "Original EXR packed, shaded via edited Cycles colour, height and roughness nodes."
+    },
+    {
+      "file": "Light_Skin_Color.1004.exr",
+      "bytes": 38731973,
+      "sha256": "013afd7e6a4d27cfdf0ca2c76bc40cfdeca78da726b396314c6e5035ed1afc65",
+      "version": "c252d1fc7f00ba59d87b66b3d32fa3471fc6ee44",
+      "license": "CC0-1.0",
+      "url": "https://github.com/Upliner/CharMorph-Vitruvian/tree/c252d1fc7f00ba59d87b66b3d32fa3471fc6ee44/textures/4K",
+      "modifications": "Original EXR packed, shaded via edited Cycles colour, height and roughness nodes."
+    },
+    {
+      "file": "Skin_Height.1001.exr",
+      "bytes": 14588519,
+      "sha256": "98ce6827bcb036b5a2d7d40957c40760e49745e3d988331e65fd1a46b1195660",
+      "version": "c252d1fc7f00ba59d87b66b3d32fa3471fc6ee44",
+      "license": "CC0-1.0",
+      "url": "https://github.com/Upliner/CharMorph-Vitruvian/tree/c252d1fc7f00ba59d87b66b3d32fa3471fc6ee44/textures/4K",
+      "modifications": "Original EXR packed, shaded via edited Cycles colour, height and roughness nodes."
+    },
+    {
+      "file": "Skin_Height.1002.exr",
+      "bytes": 10570173,
+      "sha256": "4c1dc8c1520ac94893a176e255c062a9c30111b91f530703e1bbe684ce032748",
+      "version": "c252d1fc7f00ba59d87b66b3d32fa3471fc6ee44",
+      "license": "CC0-1.0",
+      "url": "https://github.com/Upliner/CharMorph-Vitruvian/tree/c252d1fc7f00ba59d87b66b3d32fa3471fc6ee44/textures/4K",
+      "modifications": "Original EXR packed, shaded via edited Cycles colour, height and roughness nodes."
+    },
+    {
+      "file": "Skin_Height.1003.exr",
+      "bytes": 11991172,
+      "sha256": "c108aeb4cfdb44504905c8072c6b0db39a21fcfa7b280ecf74a903d7964d7a24",
+      "version": "c252d1fc7f00ba59d87b66b3d32fa3471fc6ee44",
+      "license": "CC0-1.0",
+      "url": "https://github.com/Upliner/CharMorph-Vitruvian/tree/c252d1fc7f00ba59d87b66b3d32fa3471fc6ee44/textures/4K",
+      "modifications": "Original EXR packed, shaded via edited Cycles colour, height and roughness nodes."
+    },
+    {
+      "file": "Skin_Height.1004.exr",
+      "bytes": 12080297,
+      "sha256": "617aaf47dbfb940f7e0f2c2355b0c28d8e8453ce5b5d86612f1153b7be70cf1a",
+      "version": "c252d1fc7f00ba59d87b66b3d32fa3471fc6ee44",
+      "license": "CC0-1.0",
+      "url": "https://github.com/Upliner/CharMorph-Vitruvian/tree/c252d1fc7f00ba59d87b66b3d32fa3471fc6ee44/textures/4K",
+      "modifications": "Original EXR packed, shaded via edited Cycles colour, height and roughness nodes."
+    },
+    {
+      "file": "Skin_Roughness.1001.exr",
+      "bytes": 22502069,
+      "sha256": "e85a51efca7f420c4343d1c09dd365bc8b3b1a8e0de9f93f40bd1ffc238bbc5c",
+      "version": "c252d1fc7f00ba59d87b66b3d32fa3471fc6ee44",
+      "license": "CC0-1.0",
+      "url": "https://github.com/Upliner/CharMorph-Vitruvian/tree/c252d1fc7f00ba59d87b66b3d32fa3471fc6ee44/textures/4K",
+      "modifications": "Original EXR packed, shaded via edited Cycles colour, height and roughness nodes."
+    },
+    {
+      "file": "Skin_Roughness.1002.exr",
+      "bytes": 14917237,
+      "sha256": "14c39c758d77db08daa14f157373cab2079440b7a82be1d674dc75992b1349f7",
+      "version": "c252d1fc7f00ba59d87b66b3d32fa3471fc6ee44",
+      "license": "CC0-1.0",
+      "url": "https://github.com/Upliner/CharMorph-Vitruvian/tree/c252d1fc7f00ba59d87b66b3d32fa3471fc6ee44/textures/4K",
+      "modifications": "Original EXR packed, shaded via edited Cycles colour, height and roughness nodes."
+    },
+    {
+      "file": "Skin_Roughness.1003.exr",
+      "bytes": 16208573,
+      "sha256": "f1cda10ceb0e8b10017e9626c2ef057b1b6db8f67cb81d3d4e6fe8fe79a39bdc",
+      "version": "c252d1fc7f00ba59d87b66b3d32fa3471fc6ee44",
+      "license": "CC0-1.0",
+      "url": "https://github.com/Upliner/CharMorph-Vitruvian/tree/c252d1fc7f00ba59d87b66b3d32fa3471fc6ee44/textures/4K",
+      "modifications": "Original EXR packed, shaded via edited Cycles colour, height and roughness nodes."
+    },
+    {
+      "file": "Skin_Roughness.1004.exr",
+      "bytes": 19038429,
+      "sha256": "6554f65d0c84c346d38d41dfa1ea4dd1755e26a27d2c3d6d9067c2ad90544a00",
+      "version": "c252d1fc7f00ba59d87b66b3d32fa3471fc6ee44",
+      "license": "CC0-1.0",
+      "url": "https://github.com/Upliner/CharMorph-Vitruvian/tree/c252d1fc7f00ba59d87b66b3d32fa3471fc6ee44/textures/4K",
+      "modifications": "Original EXR packed, shaded via edited Cycles colour, height and roughness nodes."
+    }
+  ],
+  "facialPigment": {
+    "file": "Design-A.png",
+    "bytes": 2609037,
+    "sha256": "814ffdc3248ae1410e8477f15009638ba9078e75adb2da1377b354f68296f4ec",
+    "source": "Design-A.png",
+    "version": "A, 2026-12-30",
+    "authoring": "Project-local AI design generated with image_gen from the 05 renders. See source credits for 05.",
+    "changes": "The approved design guides the three-dimensional sculpt and hairstyle. Local facial colour samples were filtered, mixed with procedural pigmentation and stored on the 06A head as material attributes. Retained gradients can differ between views. Not shipped as a reference picture plane.",
+    "licensing": "Local project material. No additional public asset or commercial likeness license is represented."
+  },
+  "localWork": [
+    {
+      "asset": "C eye aperture, lid fold and rims, iris, lash paths and brows",
+      "source": "LL01-H02 Jade 04 / 05 · ocular04.py and studio05.py",
+      "version": "04–06A",
+      "licensing": "Local custom work on CC BY 4.0 scan",
+      "changes": "C eye shape refitted to A, paired lid arc and wet margin, corneal bulge, brown iris, tapered eyelashes and individually laid brow hairs.",
+      "previous": {
+        "file": "Jade-Eyes04.blend",
+        "bytes": 417307201,
+        "sha256": "8e047ebe8a11fd47f72a2a32d50e9b71cbbaa9e0f70d3a2ecdda6a98e35caf0b"
+      }
+    },
+    {
+      "asset": "Raglan jersey",
+      "version": "05–06A",
+      "source": "LL01-H02 kit05.py",
+      "licensing": "Local patterns fitted to CC0 Vitruvian, procedural materials. No imported clothing.",
+      "changes": "Collar, sleeves, fitted sport knit and flatlock seams. In 06A the collar, zipper, tape and stitching move together to the higher neckline. Knit relief adjusted."
+    },
+    {
+      "asset": "Placket and zip",
+      "version": "05–06A",
+      "source": "LL01-H02 kit05.py",
+      "licensing": "Local patterns fitted to CC0 Vitruvian, procedural materials. No imported clothing.",
+      "changes": "Separate placket, coil, stitching and slider. In 06A the collar, zipper, tape and stitching move together to the higher neckline. Knit relief adjusted."
+    },
+    {
+      "asset": "Training shorts",
+      "version": "05",
+      "source": "LL01-H02 kit05.py",
+      "licensing": "Local patterns fitted to CC0 Vitruvian, procedural materials. No imported clothing.",
+      "changes": "Contoured panels and hems above the knee."
+    },
+    {
+      "asset": "Swept crown, wisp layers and separate ponytail with double hair tie",
+      "source": "comb06.py and tail06.py",
+      "version": "06A",
+      "licensing": "Local procedural construction for the fitted Jade portrait. No outside hair mesh or texture.",
+      "changes": "Root tracing, raised asymmetric part, wisps, chestnut strands, wrapped band and raised falling bundle, clearance at rear shoulder."
+    }
+  ],
+  "camera": "Orthographic. Front at 2.55 comparison pixels per local millimetre, 2.85 degrees down. Lateral at 2.52 pixels per local millimetre. The Blender pair contains resized native camera renders only. Clay retains brows and lashes and a monochrome corneal relief. The comparison page uses the design in a separate layer.",
+  "limitations": "Two views constrain the appearance without defining a unique head or ponytail. The profile crest remains higher and the tip is set farther back for clothing clearance. The static tests do not cover all hair or ocular contacts. The 05 hair-card and LOD assets are excluded.",
+  "renderProof": {
+    "Jade06-front.png": {
+      "file": "Jade06-front.png",
+      "bytes": 2042120,
+      "sha256": "b1a4a42a1a1555d0d9628a7647637284a414184b53ad18119d2d80ed826234ed",
+      "resolution": [
+        1152,
+        1536
+      ]
+    },
+    "Jade06-side.png": {
+      "file": "Jade06-side.png",
+      "bytes": 2220368,
+      "sha256": "b2e93bfa38aac9fa3644d20f67d34ce8e7d2035e5f4b9b623673ed1199564f16",
+      "resolution": [
+        1152,
+        1536
+      ]
+    },
+    "Jade06-angle.png": {
+      "file": "Jade06-angle.png",
+      "bytes": 1994676,
+      "sha256": "85392f552bd68af21861636c18e3fb4f1e8227bb5d27dcf179cd0b4603c1f2de",
+      "resolution": [
+        1152,
+        1536
+      ]
+    },
+    "Jade06-rear.png": {
+      "file": "Jade06-rear.png",
+      "bytes": 1312244,
+      "sha256": "9fe8160d38e3d839245c56d549a3ff3b08cc9ce7475717bdf4ac49812b9c2716",
+      "resolution": [
+        936,
+        1249
+      ]
+    },
+    "Jade06-full.png": {
+      "file": "Jade06-full.png",
+      "bytes": 1685931,
+      "sha256": "7e9247f55bed62b95d0bb800d55b50d4dfdfaf999255fee1f2ceb3615217d016",
+      "resolution": [
+        1220,
+        1647
+      ]
+    },
+    "Jade06-pair.png": {
+      "file": "Jade06-pair.png",
+      "bytes": 2311758,
+      "sha256": "0fc6c593b6167939db721ec023c7e229d1d0b0f95339b2ca987d0b50c1bd5581",
+      "resolution": [
+        1536,
+        1024
+      ]
+    },
+    "Clay/Jade06-front.png": {
+      "file": "Jade06-front.png",
+      "bytes": 1597863,
+      "sha256": "b251fb8c3a67c0bd357b70e63e7d0464302d4b1680f0396c1accdcdbfe3e2ffe",
+      "resolution": [
+        1152,
+        1536
+      ]
+    },
+    "Clay/Jade06-side.png": {
+      "file": "Jade06-side.png",
+      "bytes": 2100970,
+      "sha256": "0e6dcda4f7d71e6db676ba7f3c7e4314065e3e7869de305529c2ab873837ff9a",
+      "resolution": [
+        1152,
+        1536
+      ]
+    },
+    "Clay/Jade06-pair.png": {
+      "file": "Jade06-pair.png",
+      "bytes": 2013029,
+      "sha256": "ea28aca911cf31e38b9201a1271de97e3047fddc0c35d486b0900f77ed9848a8",
+      "resolution": [
+        1536,
+        1024
+      ]
+    }
+  },
+  "sourceScripts": {
+    "base06.py": "cda167096d4452cbe55d6e0bccf9ac38163925b0e4273b9d7bbb95e8e84cdf07",
+    "fit06.py": "aa27325cabcf968346a6eeca0254681e16fc4adc459cce3bf6f5a23e7276938b",
+    "comb06.py": "303b992775cf992759b5a33916f05e6f4913893fcddf3cfc0128343cfc08b95a",
+    "tail06.py": "d1399a88798b2de9542bd859844fc9144560dd712aef12b31fe14c238eda619e",
+    "ear06.py": "d333cbef66444abf7c496411fd9126aadd28984637fa2d0262101c1f9b869fec",
+    "jade06.py": "647274a58d5de79569d0416a5eaf9969da113a8921a7de1daf5c8c5badf459ef",
+    "pair06.py": "829066088532ff255299f64611a3bf355740ab0751ae55b597e81b2d13ac4436",
+    "check06.py": "1c893462a6e050a173c096cda344feb766ac1c72b982fbc92c0ba2b316ee4e7c",
+    "ear06check.py": "0bf7a0e3984aeac1d0c23968d65e466226e8fd9c402cb8da5ba98177011d9ab8",
+    "tail06check.py": "64fc8815cafc375ecdfbe059059b778a023483607944b71c3762e5faa5d0312b",
+    "notes06.txt": "57089de8fa611945882d816b6a3b005f38ae72b98f31c8f883e4be36b5679ca6",
+    "release06.py": "261c3a91e442733be9dbed5993e3f46f0340fd14cc9a58ff1973652db99eb5e9"
+  },
+  "workInputs": {
+    "surface.npy": "2c0f65b18567d0b75486187f8322710c05c4ca9f0bdad9d624fe3d5ad886f888",
+    "skin.npz": "6aa22438038bbccb1fd15c349035c894b0a3a6551b4777d04fb048f0fece823b"
+  },
+  "authoringSource": {
+    "file": "Jade-06A.blend",
+    "bytes": 390915035,
+    "sha256": "af2921d448bace6c2b5f12b54ec96e1b973519e4495ec5017bf9edcad367fb75"
+  },
+  "previousManifestSHA256": "fd88221b0a0b586d3174eef1621904d08818c58486187b8cc5408a67a5699f30",
+  "publication": "Original local blend repackaged for Git LFS. Personal path fields removed, packed EXR hashes and all reported geometry checks verified again after reopening the new file. PNG file paths removed, decoded pixels verified against local renders. Source script hashes in the original checks refer to workstation line endings. The previous 05 work files and rebuild caches are excluded.",
+  "sourceScriptsLF": {
+    "base06.py": "e5bbd068c61241cb40939fe7e23a0f01ee6192b519cf7afbf0f4a05ce2f347b5",
+    "fit06.py": "5cbbed81689b63f00291d049b5c517401a66f3532bb9e41b6e5c83fbe9b12d7d",
+    "comb06.py": "68977581441bc56c4a771f2b5ee3322a5eb35f6b0cccd423d5a5a357bb8f5dbb",
+    "tail06.py": "50540bf378b1b30fe84d18b19faa4dc1cf4e9f68f5817e16d60f932a2bf99840",
+    "ear06.py": "45300e51ac8b08dbfb9e931626cd7473394783a698fdb302a85dfca24d9db6d5",
+    "jade06.py": "6a2fc8d947f35ba4daedfeaf399d5c6b4977c30c3c3fa33753e2bd22ef71cbf8",
+    "pair06.py": "a026e4222a4f9f029c3a0e2cfcc3fa78368271e0f8160ae1dbe26163ed85f754",
+    "check06.py": "a41067fd8f4169ac0c3bb342645db9c8459999824de82f89b922fb59e605e24d",
+    "ear06check.py": "9da9971a42d03436b5a58e0b1f6eb0090912c78352a679e683e90ddd61cf05f7",
+    "tail06check.py": "84f0b978875ba62f6d7f7a0dfc4d1dbdf02707a1285eb56c5daa131602170490",
+    "notes06.txt": "7efea102e26ad7e4ff773b8edcf144177e712443ba61cbe99941192018ccd4db",
+    "release06.py": "925baf69b35db0cb9a1030246dfc786a893365e497dce5a2264c4a3e1e0d1a51"
+  }
+}

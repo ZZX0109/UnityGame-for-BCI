@@ -1,0 +1,90 @@
+{
+  "file": "Jade-06A.blend",
+  "sha256": "7434dcb9229fdf15d66d8abd467f53ae3b635afcb87ef337e0daf3502a2f0977",
+  "head": "Reopened actual local head, sampled lateral rays.",
+  "blender": "5.2.3 LTS",
+  "scriptSHA256": "d333cbef66444abf7c496411fd9126aadd28984637fa2d0262101c1f9b869fec",
+  "derivedFrom": "Sean Buckley, Olaf Delgado-Friedrichs et al., CharMorph Vitruvian c252d1fc, CC0, AF fitted paired ears.",
+  "scope": "Separate static ear meshes. Intended overlap at attachment zone. Lateral head rays at 5 points per open edge, including shared endpoints. Self-contact excludes face pairs with a common index. Overlap with hair and movement not tested. UV set is for lateral preview and does not represent a final bake.",
+  "symmetryMaxDeltaMm": 0.0,
+  "ears": [
+    {
+      "objectName": "Jade | Auricle · L",
+      "points": 11238,
+      "quads": 11159,
+      "triangles": 22318,
+      "minAreaMm2": 0.004209919832646847,
+      "degenerate": 0,
+      "multiEdges": 0,
+      "rimEdges": 156,
+      "rimSamples": 780,
+      "minRimInsetLocalMm": 1.9722543954849243,
+      "maxRimInsetLocalMm": 4.54188871383667,
+      "exposedRimSamples": 0,
+      "exposedVertexRangeLocalMm": [
+        [
+          58.97474670410156,
+          12.410028457641602,
+          1596.82373046875
+        ],
+        [
+          82.48017120361328,
+          51.234893798828125,
+          1653.784423828125
+        ]
+      ],
+      "exposedProfileBoundsPxA": [
+        [
+          1069.2733154296875,
+          340.3032531738281
+        ],
+        [
+          1167.1119384765625,
+          483.8442077636719
+        ]
+      ],
+      "localSelfCrossingPairs": 0,
+      "worldSelfCrossingPairs": 0,
+      "uvOutside": 0
+    },
+    {
+      "objectName": "Jade | Auricle · R",
+      "points": 11238,
+      "quads": 11159,
+      "triangles": 22318,
+      "minAreaMm2": 0.004591561853885651,
+      "degenerate": 0,
+      "multiEdges": 0,
+      "rimEdges": 156,
+      "rimSamples": 780,
+      "minRimInsetLocalMm": 1.9722394943237305,
+      "maxRimInsetLocalMm": 4.543043613433838,
+      "exposedRimSamples": 0,
+      "exposedVertexRangeLocalMm": [
+        [
+          -82.48017120361328,
+          12.410028457641602,
+          1596.82373046875
+        ],
+        [
+          -58.97474670410156,
+          51.234893798828125,
+          1653.784423828125
+        ]
+      ],
+      "exposedProfileBoundsPxA": [
+        [
+          1069.2733154296875,
+          340.3032531738281
+        ],
+        [
+          1167.1119384765625,
+          483.8442077636719
+        ]
+      ],
+      "localSelfCrossingPairs": 0,
+      "worldSelfCrossingPairs": 0,
+      "uvOutside": 0
+    }
+  ]
+}
